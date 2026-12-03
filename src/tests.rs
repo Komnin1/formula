@@ -66,8 +66,8 @@ fn sample() -> crate::doc::Doc {
     let mut d = formats::parse_smiles("CC(=O)Oc1ccccc1C(O)=O").unwrap();
     d.atoms[0].label = Some("OMe".into());
     d.atoms[0].el = 8;
-    d.arrows.push(crate::doc::Arrow { from: egui::pos2(200.0, 0.0), to: egui::pos2(280.0, 0.0), kind: crate::doc::ArrowKind::Equilibrium, color: Some([220, 30, 30]), extra: None, style: Default::default() });
-    d.captions.push(crate::doc::Caption { pos: egui::pos2(0.0, 80.0), text: "H2SO4, heat".into(), size: 12.0, bold: false, italic: false, serif: false, formula: true, color: None, extra: None, seq: None });
+    d.arrows.push(crate::doc::Arrow { from: egui::pos2(200.0, 0.0), to: egui::pos2(280.0, 0.0), kind: crate::doc::ArrowKind::Equilibrium, color: Some([220, 30, 30]), extra: None, style: Default::default(), grouped: 0 });
+    d.captions.push(crate::doc::Caption { pos: egui::pos2(0.0, 80.0), text: "H2SO4, heat".into(), size: 12.0, bold: false, italic: false, serif: false, formula: true, color: None, extra: None, seq: None, align: Default::default(), marks: Vec::new(), grouped: 0 });
     d
 }
 
@@ -233,8 +233,8 @@ fn full_sample() -> crate::doc::Doc {
     d.shapes.push(Shape { label: Some("3".into()), color: Some([200, 0, 0]), ..Shape::new(egui::pos2(-20.0, 120.0), egui::pos2(30.0, 160.0), ShapeKind::Parens) });
     d.shapes.push(Shape::new(egui::pos2(-30.0, -30.0), egui::pos2(150.0, 100.0), ShapeKind::RoundRect));
     d.shapes.push(Shape { color: Some([0, 0, 200]), ..Shape::new(egui::pos2(200.0, 60.0), egui::pos2(260.0, 90.0), ShapeKind::Ellipse) });
-    d.arrows.push(Arrow { from: egui::pos2(200.0, 40.0), to: egui::pos2(280.0, 40.0), kind: ArrowKind::Retro, color: None, extra: None, style: Default::default() });
-    d.captions.push(Caption { pos: egui::pos2(150.0, 140.0), text: "Bold note".into(), size: 14.0, bold: true, italic: true, serif: false, formula: false, color: Some([120, 0, 120]), extra: None, seq: None });
+    d.arrows.push(Arrow { from: egui::pos2(200.0, 40.0), to: egui::pos2(280.0, 40.0), kind: ArrowKind::Retro, color: None, extra: None, style: Default::default(), grouped: 0 });
+    d.captions.push(Caption { pos: egui::pos2(150.0, 140.0), text: "Bold note".into(), size: 14.0, bold: true, italic: true, serif: false, formula: false, color: Some([120, 0, 120]), extra: None, seq: None, align: Default::default(), marks: Vec::new(), grouped: 0 });
     d
 }
 
@@ -727,7 +727,7 @@ fn bridged_caged_and_fused_ring_names() {
     assert_eq!(iupac("C1CO1"), "oxirane");
     assert_eq!(iupac("O=C1CCCCCN1"), "azepan-2-one");
     assert_eq!(iupac("COC(=O)C1C(OC(=O)c2ccccc2)CC2CCC1N2C"), "methyl 3-(benzoyloxy)-8-methyl-8-azabicyclo[3.2.1]octane-2-carboxylate");
-    assert_eq!(iupac("OC(=O)CCCCC1SCC2NC(=O)NC12"), "5-(2-oxohexahydro-1H-thieno[3,4-d]imidazol-4-yl)pentanoic acid");
+    assert_eq!(iupac("OC(=O)CCCCC1SCC2NC(=O)NC12"), "5-(2-oxo-2,3,3a,4,6,6a-hexahydro-1H-thieno[3,4-d]imidazol-4-yl)pentanoic acid");
     assert!(iupac("C[C@]12CC[C@H]3[C@@H](CC=C4C[C@@H](O)CC[C@]34C)[C@@H]1CC[C@@H]2O").contains("tetradecahydro-1H-cyclopenta[a]phenanthrene-3,17-diol"));
     // Both names for a well-known compound.
     let (i, t) = crate::names::structure_names(&formats::parse_smiles("CC(=O)Oc1ccccc1C(=O)O").unwrap());
@@ -794,7 +794,7 @@ fn shortcuts_use_the_systems_key_names() {
 fn scaling_keeps_proportions() {
     use crate::doc::*;
     let mut d = formats::parse_smiles("OC(=O)c1ccccc1.CCN").unwrap();
-    d.captions.push(Caption { pos: egui::pos2(0.0, 80.0), text: "note".into(), size: 12.0, bold: false, italic: false, serif: false, formula: false, color: None, extra: None, seq: None });
+    d.captions.push(Caption { pos: egui::pos2(0.0, 80.0), text: "note".into(), size: 12.0, bold: false, italic: false, serif: false, formula: false, color: None, extra: None, seq: None, align: Default::default(), marks: Vec::new(), grouped: 0 });
     let first: Vec<usize> = d.fragments().into_iter().max_by_key(|f| f.len()).unwrap();
     let mut sel = Selection { atoms: first.iter().copied().collect(), ..Default::default() };
     sel.captions.insert(0);
@@ -1650,7 +1650,7 @@ fn sugar_gallery() {
         let bb = d.bounds_of(None).unwrap();
         let at = egui::pos2((i % 4) as f32 * 170.0, (i / 4) as f32 * 150.0);
         out.merge(&d, at - bb.center());
-        out.captions.push(crate::doc::Caption { pos: at + egui::vec2(-60.0, -70.0), text: format!("{} ({})", c.title(), dr.name()), size: 9.0, bold: false, italic: false, serif: false, formula: false, color: None, extra: None, seq: None });
+        out.captions.push(crate::doc::Caption { pos: at + egui::vec2(-60.0, -70.0), text: format!("{} ({})", c.title(), dr.name()), size: 9.0, bold: false, italic: false, serif: false, formula: false, color: None, extra: None, seq: None, align: Default::default(), marks: Vec::new(), grouped: 0 });
     }
     std::fs::write(path, cdx::write_cdxml(&out)).unwrap();
 }
@@ -1902,7 +1902,7 @@ fn structures_get_systematic_names() {
         ("CCN(C)CC", "N-ethyl-N-methylethanamine"),
         ("CC(C)(C)CCO", "3,3-dimethylbutan-1-ol"),
         ("OC(=O)Cc1ccccc1", "2-phenylacetic acid"),
-        ("CC(C)c1ccc(C)cc1", "1-isopropyl-4-methylbenzene"),
+        ("CC(C)c1ccc(C)cc1", "1-methyl-4-(propan-2-yl)benzene"),
         ("CCC(=O)CC(C)C", "5-methylhexan-3-one"),
         ("OCC(O)CCl", "3-chloropropane-1,2-diol"),
         ("CC=CC=CC=O", "(2E,4E)-hexa-2,4-dienal"),
@@ -1912,7 +1912,7 @@ fn structures_get_systematic_names() {
         ("CN(C)c1ccccc1", "N,N-dimethylaniline"),
         ("CNC(=O)c1ccccc1", "N-methylbenzamide"),
         ("CCN(CC)CC(=O)Nc1c(C)cccc1C", "lidocaine"),
-        ("CCCCCC=CC(=O)NCc1ccccc1", "(E)-N-benzyloct-2-enamide"),
+        ("CCCCCC=CC(=O)NCc1ccccc1", "(2E)-N-benzyloct-2-enamide"),
         ("CSCCC(O)=O", "3-(methylsulfanyl)propanoic acid"),
         ("OC(=O)CCC(=O)NC", "4-(methylamino)-4-oxobutanoic acid"),
     ];
@@ -1976,12 +1976,13 @@ fn show_names_for_the_naming_test_file() {
 fn stereodescriptors_follow_the_cip_rules() {
     let name = |smi: &str| crate::iupac::structure_to_name(&formats::parse_smiles(smi).unwrap());
     // L-alanine is (S); this butan-2-ol is (R); its mirror image (S).
-    assert_eq!(name("N[C@@H](C)C(=O)O").as_deref(), Some("(S)-2-aminopropanoic acid"));
-    assert_eq!(name("N[C@H](C)C(=O)O").as_deref(), Some("(R)-2-aminopropanoic acid"));
-    assert_eq!(name("C[C@@H](O)CC").as_deref(), Some("(R)-butan-2-ol"));
-    assert_eq!(name("C[C@H](O)CC").as_deref(), Some("(S)-butan-2-ol"));
+    // Each descriptor with its locant, as IUPAC names cite them: "(2S)-".
+    assert_eq!(name("N[C@@H](C)C(=O)O").as_deref(), Some("(2S)-2-aminopropanoic acid"));
+    assert_eq!(name("N[C@H](C)C(=O)O").as_deref(), Some("(2R)-2-aminopropanoic acid"));
+    assert_eq!(name("C[C@@H](O)CC").as_deref(), Some("(2R)-butan-2-ol"));
+    assert_eq!(name("C[C@H](O)CC").as_deref(), Some("(2S)-butan-2-ol"));
     // (R)-glyceraldehyde.
-    assert_eq!(name("OC[C@@H](O)C=O").as_deref(), Some("(R)-2,3-dihydroxypropanal"));
+    assert_eq!(name("OC[C@@H](O)C=O").as_deref(), Some("(2R)-2,3-dihydroxypropanal"));
 }
 
 #[test]
@@ -1995,8 +1996,8 @@ fn heterocycles_and_fused_rings_are_named() {
         ("c1ccc2[nH]ccc2c1", "1H-indole"),
         ("CC(=O)c1ccc2ccccc2c1", "1-(naphthalen-2-yl)ethan-1-one"),
         ("OCc1ccco1", "(furan-2-yl)methanol"),
-        ("O=c1ccc2ccccc2o1", "2H-chromen-2-one"),
-        ("C1CCOC1", "tetrahydrofuran"),
+        ("O=c1ccc2ccccc2o1", "2H-1-benzopyran-2-one"),
+        ("C1CCOC1", "oxolane"),
         ("c1ccc(cc1)P(c1ccccc1)c1ccccc1", "triphenylphosphine"),
     ];
     for (smi, want) in cases {
@@ -2004,18 +2005,19 @@ fn heterocycles_and_fused_rings_are_named() {
     }
 }
 
-/// The rules learned from ChemDraw's names, applied to structures that weren't in the file.
+/// Names of structures that weren't in the naming test files: partly saturated fused rings and
+/// ring groups on a carbon, in their IUPAC 2013 forms.
 #[test]
 fn chemdraw_conventions_carry_over_to_new_structures() {
     let name = |smi: &str| crate::iupac::structure_to_name(&formats::parse_smiles(smi).unwrap());
     let cases = [
-        ("O=C1CCOc2ccccc21", "chroman-4-one"),
-        ("O=C1Cc2ccccc2N1", "indolin-2-one"),
-        ("CN1CCc2ccccc21", "1-methylindoline"),
-        ("C1OCCc2ccccc12", "isochromane"),
-        ("Oc1ccccc1Cc1cccnc1", "2-(pyridin-3-ylmethyl)phenol"),
-        ("OC(=O)c1ccc(Cc2cccs2)cc1", "4-(thiophen-2-ylmethyl)benzoic acid"),
-        ("N[C@@H](Cc1c[nH]c2ccccc12)C(=O)O", "(S)-2-amino-3-(1H-indol-3-yl)propanoic acid"),
+        ("O=C1CCOc2ccccc21", "2,3-dihydro-4H-1-benzopyran-4-one"),
+        ("O=C1Cc2ccccc2N1", "1,3-dihydro-2H-indol-2-one"),
+        ("CN1CCc2ccccc21", "1-methyl-2,3-dihydro-1H-indole"),
+        ("C1OCCc2ccccc12", "3,4-dihydro-1H-2-benzopyran"),
+        ("Oc1ccccc1Cc1cccnc1", "2-[(pyridin-3-yl)methyl]phenol"),
+        ("OC(=O)c1ccc(Cc2cccs2)cc1", "4-[(thiophen-2-yl)methyl]benzoic acid"),
+        ("N[C@@H](Cc1c[nH]c2ccccc12)C(=O)O", "(2S)-2-amino-3-(1H-indol-3-yl)propanoic acid"),
     ];
     for (smi, want) in cases {
         assert_eq!(name(smi).as_deref(), Some(want), "{smi}");
@@ -2053,12 +2055,12 @@ fn names_for_the_person_s_naming_test_file() {
     got.sort();
     let mut want = vec![
         "(4-amino-3-fluorophenyl)(piperazin-1-yl)methanone",
-        "(S)-2-(6-hydroxybenzo[d]thiazol-2-yl)-4,5-dihydrothiazole-4-carboxylic acid",
-        "(4-((E)-3-(2-(diphenylphosphoryl)benzoyl)triaz-2-en-1-yl)phenyl)triphenylphosphonium",
-        "6,7-dihydroxy-2-(4-methoxyphenyl)chroman-3-one",
-        "5,5-difluoro-1,3,7,9-tetramethyl-10-phenyl-5H-4λ4,5λ4-dipyrrolo[1,2-c:2',1'-f][1,3,2]diazaborinine",
-        "8-benzyl-2-(furan-2-ylmethyl)-6-phenylimidazo[1,2-a]pyrazin-3(7H)-one",
-        "(R)-2-(6-aminobenzo[d]thiazol-2-yl)-4,5-dihydrothiazole-4-carboxylic acid",
+        "(4S)-2-(6-hydroxy-1,3-benzothiazol-2-yl)-4,5-dihydro-1,3-thiazole-4-carboxylic acid",
+        "(4-{(2E)-3-[2-(diphenylphosphoryl)benzoyl]triaz-2-en-1-yl}phenyl)triphenylphosphonium",
+        "6,7-dihydroxy-2-(4-methoxyphenyl)-2H-1-benzopyran-3(4H)-one",
+        "5,5-difluoro-1,3,7,9-tetramethyl-10-phenyl-5H-4λ⁴,5λ⁴-dipyrrolo[1,2-c:2′,1′-f][1,3,2]diazaborinine",
+        "8-benzyl-2-[(furan-2-yl)methyl]-6-phenylimidazo[1,2-a]pyrazin-3(7H)-one",
+        "(4R)-2-(6-amino-1,3-benzothiazol-2-yl)-4,5-dihydro-1,3-thiazole-4-carboxylic acid",
     ];
     want.sort();
     assert_eq!(got, want);
@@ -2074,22 +2076,24 @@ fn names_for_the_person_s_naming_test_file() {
 #[test]
 fn names_match_the_ones_chemdraw_wrote() {
     // The person's file with ChemDraw's names written as text beside the structures (skipped
-    // when it isn't there): every structure's name must be one of them, and all are used.
+    // when it isn't there). Formula writes IUPAC 2013 names, which differ from ChemDraw's in
+    // places ("1,3-benzothiazol-2-yl" for "benzo[d]thiazol-2-yl", "(4S)-" for "(S)-"), so
+    // the names are compared by the structures they stand for: each of ChemDraw's names and
+    // each of Formula's must read back into one of the drawn structures, and all are used.
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../test for naming CD.cdx");
     let Ok(d) = crate::app::read_any(&path) else { return };
-    let mut want: Vec<String> = d.captions.iter().map(|c| c.text.trim().replace("l4", "λ4")).filter(|t| t.len() > 8).collect();
+    let structures: Vec<crate::doc::Doc> = d.fragments().iter().map(|f| d.extract(&crate::doc::Selection { atoms: f.iter().copied().collect(), ..Default::default() })).collect();
+    let mut want: Vec<String> = structures.iter().map(formula_of).collect();
     want.sort();
-    let mut got: Vec<String> = d
-        .fragments()
-        .iter()
-        .map(|f| {
-            let sub = d.extract(&crate::doc::Selection { atoms: f.iter().copied().collect(), ..Default::default() });
-            names::structure_to_name(&sub).unwrap_or_default()
-        })
-        .collect();
-    got.sort();
-    assert_eq!(got, want);
+    let read = |n: &str| names::name_to_structure(n).map(|b| formula_of(&b)).unwrap_or_else(|| format!("unreadable: {n}"));
+    let mut chemdraw: Vec<String> = d.captions.iter().map(|c| c.text.trim().replace("l4", "λ4")).filter(|t| t.len() > 8).map(|n| read(&n)).collect();
+    chemdraw.sort();
+    assert_eq!(chemdraw, want, "ChemDraw's names");
+    let mut ours: Vec<String> = structures.iter().map(|s| read(&names::structure_to_name(s).unwrap_or_default())).collect();
+    ours.sort();
+    assert_eq!(ours, want, "Formula's names");
 }
+
 #[test]
 fn charges_are_written_as_chemdraw_charge_symbols() {
     let d = formats::parse_smiles("C[N+](C)(C)C.[O-]C(=O)C").unwrap();
@@ -2106,4 +2110,622 @@ fn charges_are_written_as_chemdraw_charge_symbols() {
     let back = cdx::read_cdx(&bin).unwrap();
     assert_eq!(back.atoms.iter().filter(|a| a.charge != 0).count(), 2);
     assert_eq!(cdx::write_cdxml(&back).matches("GraphicType=\"Symbol\"").count(), 2);
+}
+
+#[test]
+fn isotope_labelled_compounds_are_named() {
+    // IUPAC P-82/P-83 (specifically labelled compounds): the nuclide in square brackets just
+    // before the part of the name it belongs to.
+    let name = |smi: &str| names::structure_to_name(&formats::parse_smiles(smi).unwrap());
+    let cases = [
+        // A radiotracer: the label is on a one-atom group.
+        ("N[C@@H](Cc1ccc(OCC[18F])cc1)C(=O)O", "(2S)-2-amino-3-[4-(2-[¹⁸F]fluoroethoxy)phenyl]propanoic acid"),
+        ("[18F]c1ccc(C(=O)O)cc1", "4-[¹⁸F]fluorobenzoic acid"),
+        ("[11CH3]N1CCC(CC1)c1ccccc1", "1-[¹¹C]methyl-4-phenylpiperidine"),
+        ("[18O]=C(C)CC(C)C(=O)O", "2-methyl-4-[¹⁸O]oxopentanoic acid"),
+        // A labelled and an unlabelled group of the same kind: the labelled one is cited
+        // first, and gets the lower locant when the numbering is otherwise free.
+        ("[18F]c1ccc(F)cc1", "1-[¹⁸F]fluoro-4-fluorobenzene"),
+        ("FCC([18F])C(=O)O", "2-[¹⁸F]fluoro-3-fluoropropanoic acid"),
+        // Labels on the parent: locants in the descriptor, before the parent's name; the
+        // suffix locant is then kept ("ethan-1-ol").
+        ("[13CH4]", "[¹³C]methane"),
+        ("CC[13CH2]C", "[2-¹³C]butane"),
+        ("[13CH3]C(Cl)CCC", "2-chloro[1-¹³C]pentane"),
+        ("[13CH3]CO", "[2-¹³C]ethan-1-ol"),
+        ("[13CH3][13CH2]O", "[1,2-¹³C₂]ethan-1-ol"),
+        ("CC[13CH2]C(=O)O", "[2-¹³C]butanoic acid"),
+        ("C[13CH2]C(C)O", "[3-¹³C]butan-2-ol"),
+    ];
+    for (smi, want) in cases {
+        assert_eq!(name(smi).as_deref(), Some(want), "{smi}");
+    }
+    // Labels this namer can't place yet (in the main group, or on groups that would be
+    // multiplied): no name rather than one that leaves the label out.
+    assert_eq!(name("C[13CH2]C[15NH2]"), None);
+    assert_eq!(name("[18F]CC([18F])C(=O)O"), None);
+    assert_eq!(name("CC[13CH3]"), Some("[1-¹³C]propane".into()));
+}
+
+#[test]
+fn n_acyl_lactams_are_named() {
+    // A ring nitrogen next to a ring C=O that also carries an acyl group: the ring is the
+    // parent ketone and the acyl group a prefix.
+    let name = |smi: &str| names::structure_to_name(&formats::parse_smiles(smi).unwrap());
+    let cases = [
+        ("CC(=O)N1CCCC1=O", "1-acetylpyrrolidin-2-one"),
+        ("O=C1CCCN1C(=O)c1ccccc1", "1-benzoylpyrrolidin-2-one"),
+        ("CC(=O)N1CCSC1=O", "3-acetyl-1,3-thiazolidin-2-one"),
+        ("N[C@@H](Cc1ccc(OCC[18F])cc1)C(=O)N1CCSC1=O", "3-{(2S)-2-amino-3-[4-(2-[¹⁸F]fluoroethoxy)phenyl]propanoyl}-1,3-thiazolidin-2-one"),
+    ];
+    for (smi, want) in cases {
+        assert_eq!(name(smi).as_deref(), Some(want), "{smi}");
+    }
+    // The name reads back (without the label, which the reader doesn't take).
+    let back = names::name_to_structure("3-{(2S)-2-amino-3-[4-(2-fluoroethoxy)phenyl]propanoyl}-1,3-thiazolidin-2-one").expect("reads back");
+    assert_eq!(formula_of(&back), formula_of(&formats::parse_smiles("NC(Cc1ccc(OCCF)cc1)C(=O)N1CCSC1=O").unwrap()));
+}
+
+
+#[test]
+fn ring_names_are_the_iupac_2013_ones() {
+    // Preferred IUPAC names of ring systems (P-22, P-25), and indicated hydrogen on the C=O
+    // carbon when that parent exists (P-31.1.4.2.4), added hydrogen otherwise.
+    let name = |smi: &str| crate::iupac::structure_to_name(&formats::parse_smiles(smi).unwrap());
+    let cases = [
+        ("C1CCOC1", "oxolane"),
+        ("C1CCOCC1", "oxane"),
+        ("OC1CCOCC1", "oxan-4-ol"),
+        ("C1CCSCC1", "thiane"),
+        ("Cc1ncc(C)s1", "2,5-dimethyl-1,3-thiazole"),
+        ("Cc1cc(C)on1", "3,5-dimethyl-1,2-oxazole"),
+        ("c1ccc2[nH]cnc2c1", "1H-benzimidazole"),
+        ("Cc1nc2ccccc2o1", "2-methyl-1,3-benzoxazole"),
+        ("c1ccc2occc2c1", "1-benzofuran"),
+        ("c1ccc2sccc2c1", "1-benzothiophene"),
+        ("c1ccc2OCOc2c1", "2H-1,3-benzodioxole"),
+        ("c1ccc2OCCOc2c1", "2,3-dihydro-1,4-benzodioxine"),
+        ("c1ccc2OCCNc2c1", "3,4-dihydro-2H-1,4-benzoxazine"),
+        ("c1ccc2c(c1)Oc1ccccc1O2", "oxanthrene"),
+        ("c1ccc2[nH]nnc2c1", "1H-benzotriazole"),
+        ("O=C1CCOc2ccccc21", "2,3-dihydro-4H-1-benzopyran-4-one"),
+        ("O=C1COc2ccccc2C1", "2H-1-benzopyran-3(4H)-one"),
+        ("O=C1COc2ccccc2N1", "2H-1,4-benzoxazin-3(4H)-one"),
+        ("O=C1Cc2ccccc2N1", "1,3-dihydro-2H-indol-2-one"),
+        ("O=C1CCc2ccccc2N1", "3,4-dihydroquinolin-2(1H)-one"),
+        ("O=c1cc[nH]cc1", "pyridin-4(1H)-one"),
+    ];
+    for (smi, want) in cases {
+        assert_eq!(name(smi).as_deref(), Some(want), "{smi}");
+    }
+    // Older names (ChemDraw's, and names without indicated hydrogen) are still read.
+    for (old, smi) in [("2-methylthiazole", "Cc1nccs1"), ("benzo[d][1,3]dioxol-5-ol", "Oc1ccc2OCOc2c1"), ("chroman-4-one", "O=C1CCOc2ccccc21"), ("indoline", "C1Cc2ccccc2N1"), ("tetrahydrofuran", "C1CCOC1"), ("indole", "c1ccc2[nH]ccc2c1"), ("benzo[d]thiazol-2-amine", "Nc1nc2ccccc2s1")] {
+        let got = names::name_to_structure(old).unwrap_or_else(|| panic!("couldn't read {old}"));
+        assert_eq!(formula_of(&got), formula_of(&formats::parse_smiles(smi).unwrap()), "{old}");
+    }
+}
+
+#[test]
+fn bridged_and_spiro_names_follow_iupac_2013() {
+    // Examples and rules from the IUPAC 2013 recommendations: von Baeyer names (P-23),
+    // their double bonds (P-31.1.4), fusion names only with two rings of five or more members
+    // (P-52.2.4), spiro names (P-24, P-31.1.5).
+    let name = |smi: &str| names::structure_names(&formats::parse_smiles(smi).unwrap()).0.unwrap_or_default();
+    let cases = [
+        // Von Baeyer, heteroatoms by "a" prefixes with low locants
+        ("C1C2CC1C2", "bicyclo[1.1.1]pentane"),
+        ("C12CCCC(CC1)C2", "bicyclo[3.2.1]octane"),
+        ("C12COCC(CC1)C2", "3-oxabicyclo[3.2.1]octane"),
+        ("C12OCSC(CC1)C2", "2-oxa-4-thiabicyclo[3.2.1]octane"),
+        ("C12COCC(OC1)CO2", "3,6,8-trioxabicyclo[3.2.2]nonane"),
+        ("C17C2CC(C7)CC12", "tricyclo[2.2.1.0²,⁶]heptane"),
+        ("C12C3CCC(CC3)C(CC1)CC2", "tricyclo[4.2.2.2²,⁵]dodecane"),
+        ("C1CN2CCC1CC2", "1-azabicyclo[2.2.2]octane"),
+        ("C1CC2CCC1OC2", "2-oxabicyclo[2.2.2]octane"),
+        ("CC1C2CCC1CC2", "7-methylbicyclo[2.2.1]heptane"),
+        // Double bonds: plain locants before compound ones ("oct-6-ene", not "oct-1(8)-ene")
+        ("C12C=CCC(CC1)C2", "bicyclo[3.2.1]oct-2-ene"),
+        ("C1=CC2C=CC1CC2", "bicyclo[2.2.2]octa-2,5-diene"),
+        ("C12=CCC1CCCC2", "bicyclo[4.2.0]oct-6-ene"),
+        ("C12OCC(C=C1)C2", "2-oxabicyclo[2.2.1]hept-5-ene"),
+        ("C12CNCC(C=C1)CC2", "3-azabicyclo[3.2.2]non-6-ene"),
+        // Benzene fused to a small ring: a von Baeyer name, whichever Kekulé form is drawn
+        ("c1ccc2c(c1)C=C2", "bicyclo[4.2.0]octa-1,3,5,7-tetraene"),
+        ("c1ccc2c(c1)C2", "bicyclo[4.1.0]hepta-1,3,5-triene"),
+        ("C1=CC=C2C(=C1)CC2", "bicyclo[4.2.0]octa-1,3,5-triene"),
+        ("C1CC2=C1C=CC=C2", "bicyclo[4.2.0]octa-1,3,5-triene"),
+        ("OC1Cc2ccccc21", "bicyclo[4.2.0]octa-1,3,5-trien-7-ol"),
+        // Fusion names where allowed
+        ("C1CCC2CCCCC2C1", "1,2,3,4,4a,5,6,7,8,8a-decahydronaphthalene"),
+        ("C1CCC2CC2C1", "bicyclo[4.1.0]heptane"),
+        // Spiro
+        ("C1CCC2(C1)CCCCO2", "6-oxaspiro[4.5]decane"),
+        ("C1CCC2(C1)NCCOC2", "9-oxa-6-azaspiro[4.5]decane"),
+        ("C1CCC2(C1)CSCNC2", "7-thia-9-azaspiro[4.5]decane"),
+        ("C1CCC2(C1)C=CCCC2", "spiro[4.5]dec-6-ene"),
+        ("C1=CCCCC12CC=CCC2", "spiro[5.5]undeca-1,8-diene"),
+        ("C1CCC2(CC1)NCC=C2", "1-azaspiro[4.5]dec-3-ene"),
+        // Polyspiro
+        ("C1CCC2(C1)CCC1(CC2)CCCC1", "dispiro[4.2.4⁸.2⁵]tetradecane"),
+        ("C1CCC2(C1)CC1(CCCC1)CC2", "dispiro[4.1.4⁷.2⁵]tridecane"),
+        ("C1CC12CCC1(CCC1)CC2", "dispiro[2.2.3⁶.2³]undecane"),
+        ("C1CCCCC12CC1(CCCCCCCC1)CC2", "dispiro[5.1.8⁸.2⁶]octadecane"),
+        ("C1CC12CCC3(CCC4(CC4)CC3)CC2", "trispiro[2.2.2.2⁹.2⁶.2³]pentadecane"),
+        ("C1CC12CCC3(CC3)CCC3(CC3)CC2", "trispiro[2.2.2⁶.2.2¹¹.2³]pentadecane"),
+        ("C1CCC12C3(CCC3)CC3(CCC3)C2", "trispiro[3.0.3⁵.1.3¹⁰.1⁴]tetradecane"),
+        ("C1CCC2(C1)OCC1(CCCC1)CO2", "6,14-dioxadispiro[4.2.4⁸.2⁵]tetradecane"),
+    ];
+    for (smi, want) in cases {
+        assert_eq!(name(smi), want, "{smi}");
+        // Typed back in, each name gives the same structure (named the same way again).
+        let back = crate::iupac::name_to_smiles(want).unwrap_or_else(|| panic!("{want} does not read back"));
+        assert_eq!(name(&back), want, "{want} read back as {back}");
+    }
+}
+
+#[test]
+fn spiro_names_with_fused_components_follow_iupac_2013() {
+    // IUPAC 2013 P-24.3 and P-24.5: components in alphanumerical order, the second primed,
+    // locant-led names in brackets, indicated hydrogen in front of the whole name.
+    let name = |smi: &str| names::structure_names(&formats::parse_smiles(smi).unwrap()).0.unwrap_or_default();
+    let cases = [
+        // Blue Book examples
+        ("C1CCCCC12C=Cc1ccccc12", "spiro[cyclohexane-1,1′-indene]"),
+        ("C1CNCCC12c1ccccc1Oc1ccccc12", "spiro[piperidine-4,9′-xanthene]"),
+        ("C1=Cc2ccccc2C12C=Cc1ccccc12", "1,1′-spirobi[indene]"),
+        ("C1=Cc2ccccc2OC12C=COc1ccccc12", "2,4′-spirobi[[1]benzopyran]"),
+        ("C1C2(C=Cc3ccccc31)Cc1ccccc1C=C2", "1H,1′H-2,2′-spirobi[naphthalene]"),
+        ("C1NCNC12C=Nc1ccccc1N2", "1′H-spiro[imidazolidine-4,2′-quinoxaline]"),
+        ("C1NCNC12C=NC3CCCCC3N2", "4′a,5′,6′,7′,8′,8′a-hexahydro-1′H-spiro[imidazolidine-4,2′-quinoxaline]"),
+        ("C1CC2CCC1CC23c1ccccc1-c1ccccc13", "spiro[bicyclo[2.2.2]octane-2,9′-fluorene]"),
+        // Hydro prefixes, substituents and suffixes
+        ("C1CCC2(C1)CCc1ccccc12", "2′,3′-dihydrospiro[cyclopentane-1,1′-indene]"),
+        ("C1Cc2ccccc2C12CCc1ccccc12", "2,2′,3,3′-tetrahydro-1,1′-spirobi[indene]"),
+        ("C1CCCCC12CCCc1ccccc12", "3′,4′-dihydro-2′H-spiro[cyclohexane-1,1′-naphthalene]"),
+        ("O1CCOC12C=Cc1ccccc12", "spiro[[1,3]dioxolane-2,1′-indene]"),
+        ("Cc1ccc2c(c1)CCC21CCCC1", "5′-methyl-2′,3′-dihydrospiro[cyclopentane-1,1′-indene]"),
+        ("O=C1CCC2(CC1)CCc1ccccc12", "2′,3′-dihydrospiro[cyclohexane-1,1′-inden]-4-one"),
+        ("C1CCC2(C1)CC(=O)c1ccccc12", "spiro[cyclopentane-1,1′-inden]-3′(2′H)-one"),
+        ("O=C1Nc2ccccc2C12CCNCC2", "spiro[indole-3,4′-piperidin]-2(1H)-one"),
+        ("CC1(C)C2CCC1(C)C1(C2)OCCO1", "1,7,7-trimethylspiro[bicyclo[2.2.1]heptane-2,2′-[1,3]dioxolane]"),
+        // Polyspiro chains (P-24.4, P-24.6), Blue Book examples first
+        ("C1COC2(O1)CC1CC3(OCCO3)C(C1)C2", "dispiro[[1,3]dioxolane-2,3′-bicyclo[3.2.1]octane-6′,2″-[1,3]dioxolane]"),
+        ("C12CC3(CC4CC4C3)CC1C28C7CCCC78", "3,3′:6′,6″-dispiroter[bicyclo[3.1.0]hexane]"),
+        ("C1=Cc2ccccc2C12CCC1(CC2)C=Cc2ccccc12", "dispiro[indene-1,1′-cyclohexane-4′,1″-indene]"),
+        ("C1CC2(CC1)CC1CC3(CCCC3)C(C1)C2", "dispiro[cyclopentane-1,3′-bicyclo[3.2.1]octane-6′,1″-cyclopentane]"),
+        // Heteroatoms in carbon-named components: replacement prefixes (P-24.5.4)
+        ("C1CC2CCC1SC23c1ccccc1-c1ccccc13", "3-thiaspiro[bicyclo[2.2.2]octane-2,9′-fluorene]"),
+        ("C1C2CC(CO2)CC12CC1CC(OC1)C2", "6,6′-dioxa-3,3′-spirobi[bicyclo[3.2.1]octane]"),
+        ("C1CC2CC1CC21OCCCCCCCCCO1", "2′,12′-dioxaspiro[bicyclo[2.2.1]heptane-2,1′-cyclododecane]"),
+        // Double bonds in carbon-named components: "ene" endings (P-31.1.5.2.1)
+        ("C1CC=CC2(C1)CC1=C(O2)C=CCC1", "4,5-dihydro-3H-spiro[[1]benzofuran-2,1′-cyclohexan]-2′-ene"),
+        ("C1C2CC(C=C2)C12CC1CCC2C1", "2,2′-spirobi[bicyclo[2.2.1]heptan]-5-ene"),
+        ("C1CC=CCC12C=Cc1ccccc12", "spiro[cyclohexane-1,1′-inden]-3-ene"),
+        // Branched systems (P-24.7), Blue Book examples
+        ("S1C3(CC4CCC3C4)SC3(CC4CCC3C4)SC13CC4CCC3C4", "trispiro[[1,3,5]trithiane-2,2′:4,2″:6,2‴-tris(bicyclo[2.2.1]heptane)]"),
+        ("c1ccc2c(c1)OC1(O2)C2(OCCO2)CC2(OCCO2)CC1", "trispiro[[1,3]benzodioxole-2,1′-cyclohexane-2′,2″:4′,2‴-bis([1,3]dioxolane)]"),
+        ("c1ccc2c(c1)OCC1(O2)CC2(CCCC2)CC2(CCCC2)CC1", "3H-trispiro[[1,4]benzodioxine-2,1′-cycloheptane-3′,1″:5′,1‴-bis(cyclopentane)]"),
+        ("C1CCC2(C1)CC1(N=CC=N1)CC1(C=Cc3ccccc31)C2", "trispiro[cyclopentane-1,1′-cyclohexane-3′,2″-imidazole-5′,1‴-indene]"),
+        ("S1C2(CCCCC2)CC2(C=C3C=CC=CC3=C2)SC2(CCCCC2)CC1", "trispiro[bis(cyclohexane)-1,2′:6′,1″-[1,5]dithiocane-4′,2‴-indene]"),
+        // Five components, four primes
+        ("C1=Cc2ccccc2C13CCC4(CC3)CCC5(CC4)CCC6(CC5)C=Cc7ccccc76", "tetraspiro[indene-1,1′-cyclohexane-4′,1″-cyclohexane-4″,1‴-cyclohexane-4‴,1′′′′-indene]"),
+        // Monocyclic components only, branched
+        ("C1CC12CC1(CC1)CC1(CC1)C2", "trispiro[2.1.2⁵.1.2⁹.1³]dodecane"),
+        // Ends that are different (P-24.7.2), heteroatom prefixes on a branched system
+        ("S1C2(CCCCC2)CC2(C=C3C=CC=CC3=C2)SC2(CCCC2)CC1", "trispiro[cyclohexane-1,2′-[1,5]dithiocane-6′,1″-cyclopentane-4′,2‴-indene]"),
+        ("C1(N5)C4(c3ccccc3-c3ccccc34)CC5C4(C=Cc3ccccc34)C1", "7′-azadispiro[fluorene-9,2′-bicyclo[2.2.1]heptane-5′,1″-indene]"),
+        ("C15C6(OCC7(OC=CC=C7)OC6)OC(C5)CO1", "3,6-dioxadispiro[bicyclo[2.2.1]heptane-2,2′-[1,4]dioxane-5′,2″-pyran]"),
+        // Unsaturated heteroatom rings with no common name (Hantzsch–Widman)
+        ("C1=COCC2(O1)C=Cc1ccccc12", "3H-spiro[[1,4]dioxine-2,1′-indene]"),
+        ("C1=CSC=CC2(S1)C=Cc1ccccc12", "spiro[[1,4]dithiepine-5,1′-indene]"),
+        // Monocyclic rings spiro-fused together cited as one unit (P-24.7.4)
+        ("O1C9(C7C8C6C9C6C78)C12C9(C7C8C6C9C6C78)C9(C7C8C6C9C6C78)C2", "trispiro{1-oxaspiro[2.3]hexane-2,3′:4,3″:5,3‴-tris(tetracyclo[3.2.0.0²,⁷.0⁴,⁶]heptane)}"),
+        // With no such rings, a branched part is named first and its priming continued (P-24.7.4 b)
+        ("C12(CC3(CC4(C1)C1CC5(C(C4)C1)CCCC5)C5CC1(C(C3)C5)CCCC1)C1CC5(C(C2)C1)CCCC5", "trispiro{trispiro[cyclohexane-1,2′:3,2″:5,2‴-tris(bicyclo[2.2.1]heptane)]-5′,1′′′′:5″,1′′′′′:5‴,1′′′′′′-tris(cyclopentane)}"),
+        ("C1%10(C=Cc2ccccc21)CC1(C=Cc2ccccc21)CC1(C%10)C2CC3(CCCC3)C(C2)C1", "spiro{trispiro[bicyclo[2.2.1]heptane-2,1′-cyclohexane-3′,1″:5′,1‴-bis(indene)]-5,1′′′′-cyclopentane}"),
+    ];
+    for (smi, want) in cases {
+        assert_eq!(name(smi), want, "{smi}");
+        let back = crate::iupac::name_to_smiles(want).unwrap_or_else(|| panic!("{want} does not read back"));
+        assert_eq!(name(&back), want, "{want} read back as {back}");
+    }
+    // As a group.
+    let n = name("OCC1CC2(CCCC2)c2ccccc12");
+    assert!(n.contains("spiro[cyclopentane-1,1′-inden]-3′-yl"), "{n}");
+    assert_eq!(name(&crate::iupac::name_to_smiles(&n).unwrap()), n);
+}
+
+
+
+#[test]
+fn heteromonocycles_follow_iupac_2013() {
+    let name = |smi: &str| names::structure_names(&formats::parse_smiles(smi).unwrap()).0.unwrap_or_default();
+    let cases = [
+        // Hantzsch–Widman names (P-22.2.2): the senior heteroatom is 1, then the lowest set
+        ("O1CCCCCCC1", "oxocane"),
+        ("N1CCCCCCC1", "azocane"),
+        ("O1CCOCCOCC1", "1,4,7-trioxonane"),
+        ("S1CSCSC1", "1,3,5-trithiane"),
+        ("O1SCCCSC1", "1,2,6-oxadithiepane"),
+        ("O1C=COC=C1", "1,4-dioxine"),
+        ("S1C=CSC=CC=C1", "1,4-dithiocine"),
+        ("C1COC=CO1", "2,3-dihydro-1,4-dioxine"),
+        ("CC1OCCCCCC1", "2-methyloxocane"),
+        // More than ten atoms: replacement prefixes on the cycloalkane (P-22.2.3)
+        ("O1CCCCCCCCCCC1", "oxacyclododecane"),
+        ("S1CCCCCCCCCCC1", "thiacyclododecane"),
+        ("O1CCOCCOCCOCC1", "1,4,7,10-tetraoxacyclododecane"),
+        ("O1CCNCCCNCCNCCC1", "1-oxa-4,8,11-triazacyclotetradecane"),
+        ("C1CCCCCCCCCCN1C", "1-methylazacyclododecane"),
+        ("OC(=O)C1CCCCCCCCCCO1", "oxacyclododecane-2-carboxylic acid"),
+        // Their double bonds as "ene" endings (P-22.2.4, P-31.1.4.2.4)
+        ("O1C=CC=CC=CC=CC=C1", "1-oxacycloundeca-2,4,6,8,10-pentaene"),
+        ("N1=CC=CC=CC=CC=CC=CC=C1", "1-azacyclotetradeca-1,3,5,7,9,11,13-heptaene"),
+        ("O1C=CCCCCCCCCC1", "1-oxacyclododec-2-ene"),
+        ("OCC1OCC=CCCCCCCC1", "(1-oxacyclododec-10-en-2-yl)methanol"),
+        // Lowercase (aromatic) SMILES for a large ring still gives its double bonds
+        ("n1ccccccccccccc1", "1-azacyclotetradeca-1,3,5,7,9,11,13-heptaene"),
+        // Se, Te, As, Si, Ge (P-22.2.2.1.3 order; Si and Ge take double bonds like carbon)
+        ("[Se]1CCCCC1", "selenane"),
+        ("C1C[Se]CC[Se]1", "1,4-diselenane"),
+        ("O1CC[Se]CC1", "1,4-oxaselenane"),
+        ("CC1CC[Se]CC1", "4-methylselenane"),
+        ("[Se]1CCCCCC1", "selenepane"),
+        ("[Se]1C=CC=C1", "selenophene"),
+        ("[Te]1C=CC=C1", "tellurophene"),
+        ("[Se]1C=CCC=C1", "4H-selenopyran"),
+        ("[Se]1C=NC=C1", "1,3-selenazole"),
+        ("[Se]1C=CC=CC=C1", "selenepine"),
+        ("[As]1=CC=CC=C1", "arsinine"),
+        ("P1=CC=CC=C1", "phosphinine"),
+        ("P1C=CC=C1", "1H-phosphole"),
+        ("[SiH2]1CCCC1", "silolane"),
+        ("[SiH2]1C=CC=C1", "1H-silole"),
+        ("[SiH2]1CC[SiH2]CC1", "1,4-disilinane"),
+        ("C[Si]1(C)CCCCC1", "1,1-dimethylsilinane"),
+        ("O1C=C[SiH2]C=C1", "4H-1,4-oxasiline"),
+        ("[GeH2]1CCCC1", "germolane"),
+        ("[Te]1CCCCCCCCCCC1", "telluracyclododecane"),
+        ("[SiH2]1CCCCCCC[SiH2]CCC1", "1,5-disilacyclododecane"),
+        // and as replacement prefixes in bridged and spiro systems
+        ("C1CC2CCC1[Se]2", "7-selenabicyclo[2.2.1]heptane"),
+        ("C1C2CC3CC1[SiH2]C(C2)C3", "2-silatricyclo[3.3.1.1³,⁷]decane"),
+        ("C1CC[Se]C12CCCCC2", "1-selenaspiro[4.5]decane"),
+        ("[Se]1CCCC12C=Cc1ccccc12", "spiro[indene-1,2′-selenolane]"),
+    ];
+    for (smi, want) in cases {
+        assert_eq!(name(smi), want, "{smi}");
+        let back = crate::iupac::name_to_smiles(want).unwrap_or_else(|| panic!("{want} does not read back"));
+        assert_eq!(name(&back), want, "{want} read back as {back}");
+    }
+}
+
+/// Sn, Pb, Sb and Bi rings, and open-chain compounds of Si, Ge, Sn, Pb, As, Sb, Bi, Se
+/// and Te (P-21.2, P-44.1.2, P-63.4/5, P-68). Prefixes follow P-16.5.1.3.1: the first
+/// prefix of a mononuclear parent is enclosed only when compound, later ones always.
+#[test]
+fn heteroatom_chains_follow_iupac_2013() {
+    let name = |smi: &str| names::structure_names(&formats::parse_smiles(smi).unwrap()).0.unwrap_or_default();
+    let cases = [
+        // rings of the heavier elements
+        ("[SnH2]1CCCC1", "stannolane"),
+        ("[SbH]1C=CC=C1", "1H-stibole"),
+        ("C1=CC=[Bi]C=C1", "bismine"),
+        ("C[Sn]1(C)CCCCC1", "1,1-dimethylstanninane"),
+        // mononuclear parent hydrides
+        ("C[Si](C)(C)C", "tetramethylsilane"),
+        ("C[Si](C)(C)c1ccccc1", "trimethyl(phenyl)silane"),
+        ("C[Ge](C)(C)C", "tetramethylgermane"),
+        ("CC[Sn](CC)(CC)CC", "tetraethylstannane"),
+        ("CC[Pb](CC)(CC)CC", "tetraethylplumbane"),
+        ("c1ccc(cc1)[As](c1ccccc1)c1ccccc1", "triphenylarsane"),
+        ("c1ccc(cc1)[Sb](c1ccccc1)c1ccccc1", "triphenylstibane"),
+        ("c1ccc(cc1)[Bi](c1ccccc1)c1ccccc1", "triphenylbismuthane"),
+        ("CC(C)(C)[Si](C)(C)Cl", "tert-butyl(chloro)di(methyl)silane"),
+        ("ClC[SiH2]C", "(chloromethyl)(methyl)silane"),
+        ("CC(C)(C)[Si](C)(C)OCC", "tert-butyl(ethoxy)di(methyl)silane"),
+        ("C[Si](C)(C)Oc1ccccc1", "trimethyl(phenoxy)silane"),
+        ("CO[Si](OC)(OC)OC", "tetramethoxysilane"),
+        // the same groups as substituent prefixes
+        ("C[Si](C)(C)CCO", "2-(trimethylsilyl)ethan-1-ol"),
+        ("C[Si](Cl)(Cl)CCO", "2-[dichloro(methyl)silyl]ethan-1-ol"),
+        ("OCCO[Si](C)(C)C(C)(C)C", "2-{[tert-butyldi(methyl)silyl]oxy}ethan-1-ol"),
+        ("C[Si](C)(C)OCC(=O)O", "2-[(trimethylsilyl)oxy]acetic acid"),
+        ("C[Si](C)(C)n1cccc1", "1-(trimethylsilyl)-1H-pyrrole"),
+        ("C[Si](C)(C)c1ccncc1", "4-(trimethylsilyl)pyridine"),
+        // selanes and tellanes are named like sulfides; selenols and tellurols
+        ("C[Se]C", "(methylselanyl)methane"),
+        ("C[Se]c1ccccc1", "(methylselanyl)benzene"),
+        ("C[SeH]", "methaneselenol"),
+        ("[SeH]c1ccccc1", "benzeneselenol"),
+        ("[SeH]C1CCCCC1", "cyclohexaneselenol"),
+        ("CC[TeH]", "ethanetellurol"),
+        // chains: P-21.2.2 and P-21.2.3.1; no locants when every hydrogen is replaced alike
+        // (P-14.3.4.5)
+        ("C[Si](C)(C)O[Si](C)(C)C", "hexamethyldisiloxane"),
+        ("C[Si](C)(C)[Si](C)(C)C", "hexamethyldisilane"),
+        ("C[SiH](C)O[SiH](C)C", "1,1,3,3-tetramethyldisiloxane"),
+        ("C[Si](C)(Cl)[Si](C)(C)C", "1-chloro-1,1,2,2,2-pentamethyldisilane"),
+        ("C[SiH2][SiH2][SiH2]C", "1,3-dimethyltrisilane"),
+        ("C[Ge](C)(C)[Ge](C)(C)C", "hexamethyldigermane"),
+        ("C[Sn](C)(C)O[Sn](C)(C)C", "hexamethyldistannoxane"),
+        ("C[Si](C)(C)S[Si](C)(C)C", "hexamethyldisilathiane"),
+        ("OCC[Si](C)(C)[Si](C)(C)C", "2-(pentamethyldisilanyl)ethan-1-ol"),
+        ("OCC[SiH2][SiH2][SiH3]", "2-(trisilan-1-yl)ethan-1-ol"),
+        ("OCC[SiH2]O[SiH3]", "2-disiloxanylethan-1-ol"),
+        // a cyclic siloxane: Hantzsch–Widman name, locants in citation order (P-22.2.6)
+        ("C[Si]1(C)O[Si](C)(C)O[Si](C)(C)O[Si](C)(C)O1", "2,2,4,4,6,6,8,8-octamethyl-1,3,5,7,2,4,6,8-tetroxatetrasilocane"),
+        // disulfides, diselenides (P-63.3); sulfoxides, selenoxides, selenones (P-63.6)
+        ("CSSC", "(methyldisulfanyl)methane"),
+        ("C[Se][Se]C", "(methyldiselanyl)methane"),
+        ("c1ccccc1[Se][Se]c1ccccc1", "(phenyldiselanyl)benzene"),
+        ("OCCSSCCO", "2-[(2-hydroxyethyl)disulfanyl]ethan-1-ol"),
+        ("CS(=O)C", "(methanesulfinyl)methane"),
+        ("CC(C)S(=O)(=O)C", "2-(methanesulfonyl)propane"),
+        ("C[Se](=O)C", "(methaneseleninyl)methane"),
+        ("c1ccccc1[Se](=O)CC", "(ethaneseleninyl)benzene"),
+        ("C[Se](=O)(=O)C", "(methaneselenonyl)methane"),
+        // two HS groups are "bis(sulfanyl)", not "disulfanyl" (–SSH)
+        ("SCC(S)C(O)CS", "1,3,4-tris(sulfanyl)butan-2-ol"),
+    ];
+    for (smi, want) in cases {
+        assert_eq!(name(smi), want, "{smi}");
+        let back = crate::iupac::name_to_smiles(want).unwrap_or_else(|| panic!("{want} does not read back"));
+        assert_eq!(name(&back), want, "{want} read back as {back}");
+    }
+    // The older forms are still read.
+    for (old, smi) in [("(methylsulfinyl)methane", "CS(C)=O"), ("triphenyl-λ5-phosphanone", "O=P(c1ccccc1)(c1ccccc1)c1ccccc1"), ("triphenylphosphane", "P(c1ccccc1)(c1ccccc1)c1ccccc1")] {
+        let back = crate::iupac::name_to_smiles(old).unwrap_or_else(|| panic!("{old} does not read"));
+        assert_eq!(name(&back), name(smi), "{old}");
+    }
+}
+
+/// Branched groups take the longest chain through the attachment atom (P-29.2, P-29.6):
+/// "propan-2-yl", not "isopropyl" or "1-methylethyl"; "tert-butyl" is kept.
+#[test]
+fn branched_groups_follow_iupac_2013() {
+    let name = |smi: &str| names::structure_names(&formats::parse_smiles(smi).unwrap()).0.unwrap_or_default();
+    let cases = [
+        ("CC(C)c1ccc(C)cc1", "1-methyl-4-(propan-2-yl)benzene"),
+        ("CC(C)Oc1ccccc1", "[(propan-2-yl)oxy]benzene"),
+        ("CC(C)OC(=O)C", "propan-2-yl acetate"),
+        ("CCC(C)c1ccccc1", "(butan-2-yl)benzene"),
+        ("CC(C)COc1ccccc1", "(2-methylpropoxy)benzene"),
+        ("CC(C)C(C)c1ccccc1", "(3-methylbutan-2-yl)benzene"),
+        ("C=CC(C)c1ccccc1", "(but-3-en-2-yl)benzene"),
+        ("CC(C)NC(C)C", "N-(propan-2-yl)propan-2-amine"),
+        ("CC(C)[Se][Se]CCC", "1-[(propan-2-yl)diselanyl]propane"),
+        ("CC(C)(C)c1ccccc1", "tert-butylbenzene"),
+    ];
+    for (smi, want) in cases {
+        assert_eq!(name(smi), want, "{smi}");
+        let back = crate::iupac::name_to_smiles(want).unwrap_or_else(|| panic!("{want} does not read back"));
+        assert_eq!(name(&back), want, "{want} read back as {back}");
+    }
+}
+
+/// Metal complexes get additive names (IUPAC 2005 Red Book, IR-9): ligands in alphabetical
+/// order, the κ convention for chelating ligands, the metal's oxidation number.
+#[test]
+fn metal_complexes_follow_red_book() {
+    let name = |d: &crate::doc::Doc| names::structure_names(d).0.unwrap_or_default();
+    let cases = [
+        ("N[Cu+2](N)(N)N", "tetraamminecopper(II)"),
+        ("Cl[Pd](Cl)(P(c1ccccc1)(c1ccccc1)c1ccccc1)P(c1ccccc1)(c1ccccc1)c1ccccc1", "dichloridobis(triphenylphosphine)palladium(II)"),
+        ("CC(=O)O[Cu]OC(C)=O", "bis(acetato-κO)copper(II)"),
+        ("[Cu+2]1(NCCN1)2NCCN2", "bis(ethane-1,2-diamine-κ²N)copper(II)"),
+        ("C1C(=O)O[Cu]2(N1)OC(=O)CN2", "bis(2-aminoacetato-κ²N,O)copper(II)"),
+        ("O=[Cr](=O)(Cl)Cl", "dichloridodioxidochromium(VI)"),
+        ("N#C[Fe-4](C#N)(C#N)(C#N)(C#N)C#N", "hexacyanidoferrate(II)"),
+        ("O#C[Ni](C#O)(C#O)C#O", "tetracarbonylnickel(0)"),
+        ("Cl[Pt](Cl)(N1=CC=CC=C1)N1=CC=CC=C1", "dichloridobis(pyridine)platinum(II)"),
+        ("Cl[Pt-2](Cl)(Cl)Cl", "tetrachloridoplatinate(II)"),
+        ("CC(C)O[Ti](OC(C)C)(OC(C)C)OC(C)C", "tetrakis(propan-2-olato)titanium(IV)"),
+        ("CS[Cu]", "(methanethiolato)copper(I)"),
+        // donors with locants: ring N1, N4, N7 and the carboxylate O on N1 and N7
+        (
+            "O=C(O%10)N%11%15CCCN%12(C(=O)O%13)CCN%14(C(=O)NCCCCCCCCCCCCCCCC(=O)OC(C)C)CC%15.[Cu]%10%11%12%13%14",
+            "[4-({16-oxo-16-[(propan-2-yl)oxy]hexadecyl}carbamoyl)-1,4,7-triazecane-1,7-dicarboxylato-κ³N¹,N⁴,N⁷,κ²O¹,O⁷]copper(II)",
+        ),
+    ];
+    for (smi, want) in cases {
+        let d = formats::parse_smiles(smi).unwrap();
+        assert_eq!(name(&d), want, "{smi}");
+        let back = crate::iupac::name_to_smiles(want).unwrap_or_else(|| panic!("{want} does not read back"));
+        assert_eq!(name(&formats::parse_smiles(&back).unwrap()), want, "{want} read back as {back}");
+        assert!(names::name_to_structure(want).is_some(), "{want} not accepted by Name ▸ Structure");
+    }
+    // Written hydrogens decide aqua, hydroxido and ammine.
+    for (smi, lab, want) in [("O[Cu+2](O)(O)(O)(O)O", "OH2", "hexaaquacopper(II)"), ("O[Cu]O", "OH", "dihydroxidocopper(II)"), ("N[Co](Cl)(Cl)N", "H3N", "diamminedichloridocobalt(II)")] {
+        let mut d = formats::parse_smiles(smi).unwrap();
+        for a in d.atoms.iter_mut().filter(|a| matches!(a.el, 7 | 8)) {
+            a.label = Some(lab.to_string());
+        }
+        assert_eq!(name(&d), want, "{smi} with {lab}");
+    }
+    // Not named rather than named wrongly: two metals.
+    assert_eq!(name(&formats::parse_smiles("Cl[Cu]Cl[Cu]Cl").unwrap()), "");
+}
+
+#[test]
+fn hapto_complexes_follow_red_book() {
+    let name = |d: &crate::doc::Doc| names::structure_names(d).0.unwrap_or_default();
+    // Rings and chains drawn with each carbon bonded to the metal; π bonds drawn either as
+    // double bonds or as single bonds (the metal bonds in their place).
+    let cases = [
+        ("C1%10C2C3C4C5%10.C6%11C7C8C9C%12%11.[Fe]123456789%12", "bis(η⁵-cyclopentadienyl)iron"),
+        ("C1%10=C2C3=C4C5%10.C6%11=C7C8=C9C%12%11.[Fe]123456789%12", "bis(η⁵-cyclopentadienyl)iron"),
+        ("C1%10C2C3C4C5%10.C6%11C7C8C9C%12%11.[Fe+]123456789%12", "bis(η⁵-cyclopentadienyl)iron(1+)"),
+        ("C1%10C2C3C4C5%10.C6%11C7C8C9C%12%11.Cl[Ti](Cl)123456789%12", "dichloridobis(η⁵-cyclopentadienyl)titanium"),
+        (
+            "C1%10(C)C2(C)C3(C)C4(C)C5%10C.C6%11(C)C7(C)C8(C)C9(C)C%12%11C.[Fe]123456789%12",
+            "bis(η⁵-pentamethylcyclopentadienyl)iron",
+        ),
+        ("CC1%10C2C3C4C5%10.O#C[Mn]12345(C#O)C#O", "tricarbonyl(η⁵-methylcyclopentadienyl)manganese"),
+        ("CC1%10C2C(C(C)C)3C4C5%10.O#C[Mn]12345(C#O)C#O", "tricarbonyl[η⁵-1-methyl-3-(propan-2-yl)cyclopentadienyl]manganese"),
+        ("C1%10=C2C3=C4C5=C6%10.O#C[Cr]123456(C#O)C#O", "(η⁶-benzene)tricarbonylchromium"),
+        ("C1%10C2C3C4C5C6%10.O#C[Cr]123456(C#O)C#O", "(η⁶-benzene)tricarbonylchromium"),
+        ("CC1%10=C2C3=C4C5=C6%10.O#C[Cr]123456(C#O)C#O", "tricarbonyl(η⁶-methylbenzene)chromium"),
+        ("C1%10C2C3C4C5C6C7%10.O#C[Cr+]1234567(C#O)C#O", "tricarbonyl(η⁷-cycloheptatrienyl)chromium(1+)"),
+        ("C1=C2.Cl[Pt-](Cl)(Cl)12", "trichlorido(η²-ethene)platinate(1−)"),
+        ("C1=C2C3=C4.O#C[Fe]1234(C#O)C#O", "(η⁴-buta-1,3-diene)tricarbonyliron"),
+        ("C1%10=C2CCC3=C4CC%10.C5%11=C6CCC7=C8CC%11.[Ni]12345678", "bis(η⁴-cycloocta-1,5-diene)nickel"),
+        ("C1%10=C2C3=C4C5=C6C7=C8%10.O#C[Fe]12345678(C#O)C#O", "tricarbonyl(η⁸-cycloocta-1,3,5,7-tetraene)iron"),
+        ("C1C2C3.Cl[Pd]123", "(η³-allyl)chloridopalladium"),
+        ("C1C(C)2C3.Cl[Pd]123", "chlorido(η³-2-methylallyl)palladium"),
+        ("CC1(C)C2C3.Cl[Pd]123", "chlorido(η³-1,1-dimethylallyl)palladium"),
+        ("CC1C2C(C)3.Cl[Pd]123", "chlorido(η³-1,3-dimethylallyl)palladium"),
+        ("CC1C(C(C)C)2C3.Cl[Pd]123", "chlorido[η³-1-methyl-2-(propan-2-yl)allyl]palladium"),
+        ("C1C(c4ccccc4)2C3.Cl[Pd]123", "chlorido(η³-2-phenylallyl)palladium"),
+    ];
+    for (smi, want) in cases {
+        let d = formats::parse_smiles(smi).unwrap();
+        assert_eq!(name(&d), want, "{smi}");
+        let back = crate::iupac::name_to_smiles(want).unwrap_or_else(|| panic!("{want} does not read back"));
+        let d2 = formats::parse_smiles(&back).unwrap();
+        assert_eq!(name(&d2), want, "{want} read back as {back}");
+        // Read back with every carbon keeping its hydrogens.
+        if !smi.contains('=') {
+            let all = |d: &crate::doc::Doc| crate::chem::atoms_formula(d, &(0..d.atoms.len()).collect::<Vec<_>>());
+            assert_eq!(all(&d2), all(&d), "{want}");
+        }
+        assert!(names::name_to_structure(want).is_some(), "{want} not accepted by Name ▸ Structure");
+    }
+    // The trivial name, and names typed with plain digits.
+    let d = formats::parse_smiles(cases[0].0).unwrap();
+    assert_eq!(names::structure_names(&d).1.as_deref(), Some("ferrocene"));
+    let fc = crate::iupac::name_to_smiles("ferrocene").unwrap();
+    assert_eq!(name(&formats::parse_smiles(&fc).unwrap()), "bis(η⁵-cyclopentadienyl)iron");
+    assert!(names::name_to_structure("bis(η5-cyclopentadienyl)iron").is_some());
+    // Not named rather than named wrongly: η bonds to nitrogen.
+    assert_eq!(name(&formats::parse_smiles("C1N2.[Fe]12(Cl)Cl").unwrap()), "");
+}
+
+
+
+#[test]
+fn caption_marks_alignment_groups_and_label_sizes() {
+    use crate::doc::*;
+    struct Measure;
+    impl crate::render::Canvas for Measure {
+        fn line(&mut self, _: egui::Pos2, _: egui::Pos2, _: f32, _: egui::Color32) {}
+        fn polyline(&mut self, _: &[egui::Pos2], _: f32, _: egui::Color32) {}
+        fn poly(&mut self, _: &[egui::Pos2], _: egui::Color32) {}
+        fn circle(&mut self, _: egui::Pos2, _: f32, _: Option<egui::Color32>, _: Option<(f32, egui::Color32)>) {}
+        fn rect(&mut self, _: egui::Rect, _: f32, _: egui::Color32, _: f32) {}
+        fn ellipse(&mut self, _: egui::Rect, _: f32, _: egui::Color32) {}
+        fn text(&mut self, _: egui::Pos2, _: &str, _: f32, _: egui::Color32, _: crate::render::Face) {}
+        fn measure(&mut self, t: &str, size: f32, _: crate::render::Face) -> egui::Vec2 {
+            egui::vec2(t.chars().count() as f32 * size * 0.5, size)
+        }
+    }
+    let mut c = Caption { pos: egui::pos2(0.0, 0.0), text: "x2 cm".into(), size: 10.0, bold: false, italic: false, serif: false, formula: false, color: None, extra: None, seq: None, align: TextAlign::Left, marks: Vec::new(), grouped: 0 };
+    // Marks on a range, kept as text is typed before and after them.
+    c.toggle_mark(MARK_SUP, 1, 2);
+    assert_eq!(c.marks, vec![0, MARK_SUP, 0, 0, 0]);
+    c.set_text("ax2 cm".into());
+    c.set_text("ax2 cm!".into());
+    assert_eq!(c.mark(2), MARK_SUP);
+    assert_eq!(c.marks.len(), 7);
+    c.toggle_mark(MARK_SUB, 2, 3);
+    assert_eq!(c.mark(2), MARK_SUB, "sub replaces sup");
+    c.toggle_mark(MARK_UNDER, 0, 0);
+    assert!((0..7).all(|i| c.mark(i) & MARK_UNDER != 0));
+    c.toggle_mark(MARK_UNDER, 0, 0);
+    assert!((0..7).all(|i| c.mark(i) & MARK_UNDER == 0));
+    // Alignment: the short line moves right or to the middle; justified lines fill the width.
+    let mut c2 = Caption { text: "a b c d\nab".into(), marks: Vec::new(), ..c.clone() };
+    for (al, x) in [(TextAlign::Left, 0.0), (TextAlign::Center, 12.5), (TextAlign::Right, 25.0)] {
+        c2.align = al;
+        let (pieces, size) = crate::render::caption_layout(&c2, &mut Measure);
+        assert_eq!(size.x, 35.0);
+        let last = pieces.last().unwrap();
+        assert_eq!((last.text.as_str(), last.at.x), ("ab", x), "{al:?}");
+    }
+    c2.text = "a b\nabcdefg".into();
+    c2.align = TextAlign::Justify;
+    let (pieces, _) = crate::render::caption_layout(&c2, &mut Measure);
+    assert_eq!(pieces[1].at.x + 5.0, 35.0, "the second word ends at the right edge");
+    // Marks and alignment survive CDXML and CDX.
+    let mut d = sample();
+    d.captions[0].formula = false;
+    d.captions[0].toggle_mark(MARK_SUB, 1, 2);
+    d.captions[0].toggle_mark(MARK_UNDER, 6, 10);
+    d.captions[0].align = TextAlign::Center;
+    for binary in [false, true] {
+        let r = if binary { cdx::read_cdx(&cdx::write_cdx(&d)).unwrap() } else { cdx::read_cdxml(&cdx::write_cdxml(&d)).unwrap() };
+        assert_eq!(r.captions[0].text, d.captions[0].text);
+        assert_eq!(r.captions[0].marks, d.captions[0].marks, "binary {binary}");
+        assert_eq!(r.captions[0].align, TextAlign::Center, "binary {binary}");
+    }
+    // Groups: selecting one member selects all; pasted copies form a group of their own.
+    let mut d = sample();
+    d.captions[0].grouped = 1;
+    for a in &mut d.atoms {
+        a.grouped = 1;
+    }
+    let mut sel = Selection::default();
+    sel.captions.insert(0);
+    d.widen_to_groups(&mut sel);
+    assert_eq!(sel.atoms.len(), d.atoms.len());
+    let copy = d.clone();
+    let added = d.merge(&copy, egui::vec2(100.0, 0.0));
+    let ids: std::collections::HashSet<u32> = added.atoms.iter().map(|&i| d.atoms[i].grouped).collect();
+    assert_eq!(ids.into_iter().collect::<Vec<_>>(), vec![2]);
+    // Groups survive CDXML and CDX: the structure and caption together, the arrow alone.
+    let mut d = sample();
+    d.captions[0].grouped = 5;
+    for a in &mut d.atoms {
+        a.grouped = 5;
+    }
+    let xml = cdx::write_cdxml(&d);
+    assert_eq!(xml.matches("<group").count(), 1, "{xml}");
+    for binary in [false, true] {
+        let r = if binary { cdx::read_cdx(&cdx::write_cdx(&d)).unwrap() } else { cdx::read_cdxml(&xml).unwrap() };
+        let g = r.captions[0].grouped;
+        assert!(g != 0, "binary {binary}");
+        assert!(r.atoms.iter().all(|a| a.grouped == g), "binary {binary}");
+        assert_eq!(r.arrows[0].grouped, 0, "binary {binary}");
+        assert_eq!(formula(&r).0, formula(&d).0);
+        // Saving again changes nothing.
+        if binary {
+            assert_eq!(cdx::write_cdx(&r), cdx::write_cdx(&cdx::read_cdx(&cdx::write_cdx(&r)).unwrap()));
+        }
+    }
+    // A label's own size goes into the files.
+    let mut d = formats::parse_smiles("CN").unwrap();
+    d.atoms[1].show = true;
+    d.atoms[1].font = 2.0;
+    assert_eq!(d.atoms[1].label_size(d.style.label_size), d.style.label_size * 2.0);
+    let xml = cdx::write_cdxml(&d);
+    assert!(xml.contains(&format!("size=\"{}\"", d.style.label_size * 2.0)) || xml.contains("size=\"20\""), "label size not written");
+}
+
+#[test]
+fn donor_bonds_to_a_metal_add_no_hydrogen() {
+    use crate::doc::Stereo;
+    // A triazacyclononane with three N-methyls, each nitrogen bound to copper (dashed, as
+    // chelates are often drawn): tertiary amines, no NH.
+    let mut d = formats::parse_smiles("CN1CCN(C)CCN(C)CC1").unwrap();
+    let ns: Vec<usize> = (0..d.atoms.len()).filter(|&i| d.atoms[i].el == 7).collect();
+    let cu = d.add_atom(egui::pos2(0.0, 0.0), 29);
+    for &n in &ns {
+        d.add_bond(n, cu, 1, Stereo::Dashed);
+    }
+    assert!(ns.iter().all(|&n| d.implicit_h(n) == 0));
+    assert_eq!(formula(&d).0, "C9H21CuN3");
+    // Pyridine on copper: no pyridinium H.
+    let mut d = formats::parse_smiles("c1ccncc1").unwrap();
+    let n = (0..d.atoms.len()).find(|&i| d.atoms[i].el == 7).unwrap();
+    let cu = d.add_atom(egui::pos2(0.0, 0.0), 29);
+    d.add_bond(n, cu, 1, Stereo::None);
+    assert_eq!(d.implicit_h(n), 0);
+    // Still as before: an alkoxide oxygen and a methyl on a metal, and N with its usual bonds.
+    let mut d = formats::parse_smiles("CO").unwrap();
+    let ti = d.add_atom(egui::pos2(0.0, 0.0), 22);
+    d.add_bond(1, ti, 1, Stereo::None);
+    assert_eq!(d.implicit_h(1), 0);
+    assert_eq!(d.implicit_h(0), 3);
+    let d = formats::parse_smiles("C[N+](C)(C)C").unwrap();
+    assert_eq!(d.implicit_h(1), 0);
 }

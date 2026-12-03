@@ -38,7 +38,12 @@ yourself, see [BUILD.md](BUILD.md).
   the mouse's side.
 - 56 arrow styles: reaction, equilibrium (balanced and unbalanced), retrosynthetic, hollow,
   half-headed, curved (electron-pushing) and rotation arrows, plus "no-go" crosses.
-- Shapes, brackets, text and captions with sub- and superscripts; colours; frames.
+- Shapes, brackets, text and captions with sub- and superscripts, underlining and left,
+  centred, right or justified lines; colours; frames.
+- Group objects (Object ▸ Group) so they are selected and moved together (groups are kept
+  in CDX and CDXML files); move the selection with the arrow keys (Shift for bigger steps).
+- On a Mac the menus are in the menu bar at the top of the screen.
+- Label size of selected atoms (Structure ▸ Atom Label Size).
 - Templates: L- and D-amino acids, aromatics, cycloalkanes and conformers, hexoses and
   pentoses (Fischer, Haworth, chair), nucleic bases, DNA and RNA nucleotides; norbornane,
   norbornene and adamantane in perspective, with bonds broken where they pass behind others.
@@ -117,6 +122,27 @@ the analysis, NMR and naming tools.
   descriptors are supported. About 300 well-known compounds (drugs, vitamins, natural
   products, reagents) also get their trivial names, shown next to the systematic one:
   "2-(acetyloxy)benzoic acid (aspirin)".
+- **Metal complexes** with one d-block metal get additive names (IUPAC Red Book, IR-9):
+  ligands in alphabetical order, the κ convention for chelating ligands and the metal's
+  oxidation number, as in "tetraamminecopper(II)" or "bis(acetato-κO)copper(II)". Bonds to
+  the metal may be drawn plain, dashed or wedged. Hydrogens written in a label decide
+  between aqua, hydroxido and oxido ("OH2", "OH", "O").
+- **η-bonded ligands** (IR-9.2.4.3, IR-10): rings and chains bonded to the metal through
+  several neighbouring carbons get the hapto symbol, as in "bis(η⁵-cyclopentadienyl)iron
+  (ferrocene)", "(η⁶-benzene)tricarbonylchromium", "bis(η⁴-cycloocta-1,5-diene)nickel" or
+  "chlorido(η³-2-methylallyl)palladium". Draw a bond from the metal to each bound carbon; the ring may
+  keep its double bonds or be drawn with single bonds. As usual for organometallic compounds,
+  these names give the charge of an ion ("(1+)") instead of an oxidation number. Only
+  cyclopentadienyl, cycloheptatrienyl and allyl ligands (with groups on them), and ligands
+  bound through all their C=C bonds, are named. Complexes with more than one metal or with
+  bridging ligands are not named.
+- **Where Formula departs from IUPAC: phosphines.** Compounds of three-bonded phosphorus
+  carrying only carbon groups are named with the traditional parent "phosphine", and their
+  oxides as "phosphine oxide": "triphenylphosphine", "triphenylphosphine oxide". The 2013
+  IUPAC recommendations prefer "phosphane" and λ⁵ names ("triphenylphosphane",
+  "triphenyl-λ⁵-phosphanone", P-68.3) and keep "phosphine" for general use only. Formula
+  uses the traditional names because they are the ones found in papers and catalogues; the
+  Name ▸ Structure box reads both forms.
 - Paste or type SMILES, Molfile or CDXML text to get a structure; copy SMILES out.
 
 ![Systematic name with stereodescriptor, pasted under the structure](shots/luciferin.png)

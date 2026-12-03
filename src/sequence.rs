@@ -598,6 +598,9 @@ pub fn caption(rec: &Record, kind: SeqKind, pos: egui::Pos2, size: f32) -> crate
         color: None,
         extra: None,
         seq: Some(kind),
+        align: Default::default(),
+        marks: Vec::new(),
+        grouped: 0,
     }
 }
 

@@ -15,14 +15,14 @@ const STEMS: [&str; 31] = [
     "triacont",
 ];
 const RINGS: [&str; 11] = ["", "", "bi", "tri", "tetra", "penta", "hexa", "hepta", "octa", "nona", "deca"];
-const MULT: [&str; 7] = ["", "", "di", "tri", "tetra", "penta", "hexa"];
+const MULT: [&str; 11] = ["", "", "di", "tri", "tetra", "penta", "hexa", "hepta", "octa", "nona", "deca"];
 
 /// Replacement prefixes in order of seniority (O before S before N…).
-const HETERO: [(u8, &str); 6] = [(8, "oxa"), (16, "thia"), (7, "aza"), (15, "phospha"), (14, "sila"), (5, "bora")];
+use crate::spirofused::HETERO;
 
 /// A von Baeyer or spiro name: `true` for templates made here.
 pub fn is_generated(t: &Template) -> bool {
-    t.name.contains("cyclo[") || t.name.contains("spiro[")
+    (t.name.contains("cyclo[") || t.name.contains("spiro[")) && crate::spirofused::fixed(t).is_none()
 }
 
 fn sup(n: usize) -> String {
@@ -83,7 +83,13 @@ pub fn name_system(atoms: &[usize], el: &dyn Fn(usize) -> u8, ring_nbs: &dyn Fn(
         return None;
     }
     let (numberings, word) = match articulation(&adj) {
-        Some(s) => (spiro(&adj, s)?, "spiro".to_string()),
+        Some(s) => match spiro(&adj, s) {
+            Some(x) => (x, "spiro".to_string()),
+            None => {
+                let (x, count) = polyspiro(&adj)?;
+                (x, format!("{}spiro", MULT.get(count).copied().filter(|m| !m.is_empty())?))
+            }
+        },
         None => (von_baeyer(&adj)?, format!("{}cyclo", RINGS[rings])),
     };
     // The ring rules first, then low locants for all heteroatoms together, then in the order
@@ -107,7 +113,7 @@ pub fn name_system(atoms: &[usize], el: &dyn Fn(usize) -> u8, ring_nbs: &dyn Fn(
         if !prefix.is_empty() {
             prefix.push('-');
         }
-        prefix.push_str(&format!("{}-{}{}", locs.join(","), MULT[locs.len().min(6)], word));
+        prefix.push_str(&format!("{}-{}{}", locs.join(","), MULT[locs.len().min(10)], word));
     }
     let name = format!("{}{}{}{}ane", prefix, word, first.descriptor, STEMS.get(n)?);
     let elements: Vec<u8> = first.order.iter().map(|&i| els[i]).collect();
@@ -144,7 +150,9 @@ fn kept(name: &str, elements: &[u8], mut bonds: Vec<(u8, u8)>) -> &'static Templ
     static KEPT: Mutex<Option<HashMap<String, &'static Template>>> = Mutex::new(None);
     let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
     let kept = kept.get_or_insert_with(HashMap::new);
-    if let Some(t) = kept.get(name) {
+    // The same parent text can carry different replacement atoms ("dispiro[…]" and "6,14-dioxadispiro[…]").
+    let key = format!("{}|{:?}|{:?}", name, elements, bonds);
+    if let Some(t) = kept.get(&key) {
         return t;
     }
     bonds.sort();
@@ -157,7 +165,7 @@ fn kept(name: &str, elements: &[u8], mut bonds: Vec<(u8, u8)>) -> &'static Templ
         saturated: true,
         fixed_prefix: None,
     }));
-    kept.insert(name.to_string(), t);
+    kept.insert(key, t);
     t
 }
 
@@ -242,6 +250,174 @@ fn spiro(adj: &[Vec<usize>], s: usize) -> Option<Vec<Numbering>> {
         }
     }
     Some(out)
+}
+
+/// Three or more simple rings joined only by spiro atoms (each spiro atom in two rings):
+/// "dispiro[4.2.4⁸.2⁵]tetradecane", "trispiro[2.2.2⁶.2.2¹¹.2³]pentadecane" (IUPAC P-24.2.2,
+/// P-24.2.3). Numbering starts in a terminal ring at an atom next to its spiro atom and goes
+/// round each ring as it is reached, a spiro atom leading into the next ring. The descriptor
+/// gives the atoms between spiro atoms in that order, with the spiro atom's locant as a
+/// superscript each time the numbering comes back to it. The lowest numbers are chosen first,
+/// then the lowest spiro locants. Returns the numberings and the number of spiro atoms.
+fn polyspiro(adj: &[Vec<usize>]) -> Option<(Vec<Numbering>, usize)> {
+    let n = adj.len();
+    if adj.iter().any(|v| v.len() != 2 && v.len() != 4) {
+        return None;
+    }
+    let spiro_atoms: Vec<usize> = (0..n).filter(|&i| adj[i].len() == 4).collect();
+    // At a spiro atom, its four neighbours in two pairs, one per ring: two neighbours are in
+    // the same ring when they are still connected with the spiro atom taken out.
+    let mut pair: HashMap<(usize, usize), usize> = HashMap::new();
+    for &s in &spiro_atoms {
+        let reach = |from: usize| -> HashSet<usize> {
+            let mut seen = HashSet::from([s, from]);
+            let mut stack = vec![from];
+            while let Some(v) = stack.pop() {
+                for &w in &adj[v] {
+                    if seen.insert(w) {
+                        stack.push(w);
+                    }
+                }
+            }
+            seen
+        };
+        let r0 = reach(adj[s][0]);
+        let same: Vec<usize> = adj[s].iter().copied().filter(|x| r0.contains(x)).collect();
+        let other: Vec<usize> = adj[s].iter().copied().filter(|x| !r0.contains(x)).collect();
+        if same.len() != 2 || other.len() != 2 {
+            return None;
+        }
+        pair.insert((s, same[0]), same[1]);
+        pair.insert((s, same[1]), same[0]);
+        pair.insert((s, other[0]), other[1]);
+        pair.insert((s, other[1]), other[0]);
+    }
+    // The next atom along a ring, coming from `prev` into `cur`.
+    let next = |prev: usize, cur: usize| -> usize {
+        if adj[cur].len() == 2 {
+            if adj[cur][0] == prev { adj[cur][1] } else { adj[cur][0] }
+        } else {
+            pair[&(cur, prev)]
+        }
+    };
+    // A ring is known by its smallest atom-pair bond: walk it once to get its atoms.
+    let ring_of = |s: usize, f: usize| -> Vec<usize> {
+        let mut atoms = vec![s];
+        let (mut prev, mut cur) = (s, f);
+        while cur != s && atoms.len() <= n {
+            atoms.push(cur);
+            let nx = next(prev, cur);
+            prev = cur;
+            cur = nx;
+        }
+        atoms.sort();
+        atoms
+    };
+    let mut rings: Vec<Vec<usize>> = Vec::new();
+    for &s in &spiro_atoms {
+        for &f in &adj[s] {
+            let r = ring_of(s, f);
+            if !rings.contains(&r) {
+                rings.push(r);
+            }
+        }
+    }
+    if rings.len() < 3 || rings.len() > 8 || spiro_atoms.len() + 1 != rings.len() {
+        return None;
+    }
+    let ring_index = |s: usize, f: usize| -> usize { rings.iter().position(|r| *r == ring_of(s, f)).unwrap_or(0) };
+
+    struct Walk<'a> {
+        next: &'a dyn Fn(usize, usize) -> usize,
+        pair: &'a HashMap<(usize, usize), usize>,
+        adj: &'a [Vec<usize>],
+        ring_index: &'a dyn Fn(usize, usize) -> usize,
+        /// For each ring: which of the entry atom's two neighbours in it comes first.
+        dirs: Vec<usize>,
+        order: Vec<usize>,
+        /// (atoms since the last spiro atom, the spiro atom's locant when coming back to it).
+        desc: Vec<(usize, Option<usize>)>,
+    }
+    impl Walk<'_> {
+        /// Round the ring entered at spiro atom `e` (already numbered unless `start`).
+        fn ring(&mut self, e: usize, f: usize, start: bool) {
+            let (mut prev, mut cur) = (e, f);
+            let mut seg = 0;
+            while cur != e {
+                if self.order.len() > self.adj.len() {
+                    return;
+                }
+                self.order.push(cur);
+                if self.adj[cur].len() == 4 {
+                    // Into the other ring at this spiro atom.
+                    self.desc.push((seg, None));
+                    seg = 0;
+                    let into: Vec<usize> = self.adj[cur].iter().copied().filter(|&x| x != prev && x != self.pair[&(cur, prev)]).collect();
+                    let r = (self.ring_index)(cur, into[0]);
+                    let first = into[self.dirs[r] % 2];
+                    self.ring(cur, first, false);
+                } else {
+                    seg += 1;
+                }
+                let nx = (self.next)(prev, cur);
+                prev = cur;
+                cur = nx;
+            }
+            if start {
+                // The first ring ends at its spiro atom, numbered now, and goes on into the
+                // next ring, which comes back to it.
+                self.order.push(e);
+                self.desc.push((seg, None));
+                let into: Vec<usize> = self.adj[e].iter().copied().filter(|&x| x != prev && x != self.pair[&(e, prev)]).collect();
+                let r = (self.ring_index)(e, into[0]);
+                let first = into[self.dirs[r] % 2];
+                self.ring(e, first, false);
+            } else {
+                let loc = self.order.iter().position(|&x| x == e).map(|p| p + 1).unwrap_or(0);
+                self.desc.push((seg, Some(loc)));
+            }
+        }
+    }
+    let mut out = Vec::new();
+    let nr = rings.len();
+    for (ri, r) in rings.iter().enumerate() {
+        let sp: Vec<usize> = r.iter().copied().filter(|&x| adj[x].len() == 4).collect();
+        if sp.len() != 1 {
+            continue; // not a terminal ring
+        }
+        let s = sp[0];
+        let firsts: Vec<usize> = adj[s].iter().copied().filter(|&x| r.contains(&x)).collect();
+        for &f in &firsts {
+            for bits in 0..(1u32 << nr) {
+                if (bits >> ri) & 1 == 1 {
+                    continue; // the start ring's direction is `f`
+                }
+                let dirs: Vec<usize> = (0..nr).map(|k| ((bits >> k) & 1) as usize).collect();
+                let mut w = Walk { next: &next, pair: &pair, adj, ring_index: &ring_index, dirs, order: Vec::new(), desc: Vec::new() };
+                w.ring(s, f, true);
+                if w.order.len() != n {
+                    continue;
+                }
+                let mut seen = w.order.clone();
+                seen.sort();
+                seen.dedup();
+                if seen.len() != n {
+                    continue;
+                }
+                let mut rank: Vec<i64> = w.desc.iter().map(|d| d.0 as i64).collect();
+                rank.extend(w.desc.iter().filter_map(|d| d.1).map(|l| l as i64));
+                let descriptor = format!("[{}]", w.desc.iter().map(|(c, l)| match l { Some(l) => format!("{}{}", c, sup(*l)), None => c.to_string() }).collect::<Vec<_>>().join("."));
+                out.push(Numbering { order: w.order, rank, descriptor });
+            }
+        }
+    }
+    if out.is_empty() {
+        return None;
+    }
+    // The ring rules decide first; numberings that tie are all kept.
+    let best = out.iter().map(|x| x.rank.clone()).min()?;
+    out.retain(|x| x.rank == best);
+    Some((out, spiro_atoms.len()))
 }
 
 /// Every simple cycle of the greatest length, as vertex walks (both directions, every start
@@ -518,6 +694,20 @@ fn plain_descriptor(d: &str) -> String {
     out
 }
 
+/// "4.2.4(8).2(5)" (a polyspiro descriptor) → [(4, None), (2, None), (4, Some(8)), (2, Some(5))].
+fn parse_spiro_descriptor(d: &str) -> Option<Vec<(usize, Option<usize>)>> {
+    let d = plain_descriptor(d);
+    let mut out = Vec::new();
+    for part in d.split('.') {
+        let len = part.chars().take_while(|c| c.is_ascii_digit()).count();
+        let size: usize = part[..len].parse().ok()?;
+        let rest = &part[len..];
+        let sup = if rest.is_empty() { None } else { Some(rest.strip_prefix('(')?.strip_suffix(')')?.parse().ok()?) };
+        out.push((size, sup));
+    }
+    Some(out)
+}
+
 /// "3.3.1.1(3,7)" → [(3, None), (3, None), (1, None), (1, Some((3, 7)))].
 fn parse_descriptor(d: &str) -> Option<Vec<(usize, Option<(usize, usize)>)>> {
     let d = plain_descriptor(d);
@@ -548,17 +738,27 @@ fn parse_descriptor(d: &str) -> Option<Vec<(usize, Option<(usize, usize)>)>> {
 /// Every bridged or spiro parent in a lower-case name whose brackets are written "( )".
 pub fn read(s: &str) -> Vec<Reading> {
     let mut at: Vec<usize> = s.match_indices("cyclo(").chain(s.match_indices("spiro(")).map(|x| x.0).collect();
+    // Rings of more than ten atoms with replacement prefixes: "1,4,7,10-tetraoxacyclododecane".
+    at.extend(s.match_indices("cyclo").map(|x| x.0).filter(|&i| s[i + 5..].starts_with(|c: char| c.is_ascii_lowercase()) && HETERO.iter().any(|(_, w)| s[..i].ends_with(*w))));
     at.sort();
     at.into_iter().filter_map(|i| read_at(s, i)).collect()
 }
 
 fn read_at(s: &str, at: usize) -> Option<Reading> {
     let spiro = s[at..].starts_with("spiro(");
+    let mono = !spiro && !s[at..].starts_with("cyclo(");
     let open = at + 5;
-    // The ring count before "cyclo".
+    // The ring count before "cyclo", or the spiro atom count before "spiro" ("dispiro").
     let mut start = at;
     let mut rings = 0;
-    if !spiro {
+    let mut spiro_atoms = 1;
+    if spiro {
+        if let Some((k, w)) = MULT.iter().enumerate().skip(2).filter(|(_, w)| s[..at].ends_with(**w)).max_by_key(|(_, w)| w.len()) {
+            start = at - w.len();
+            spiro_atoms = k;
+        }
+    }
+    if !spiro && !mono {
         let (k, w) = RINGS.iter().enumerate().skip(2).filter(|(_, w)| s[..at].ends_with(**w)).max_by_key(|(_, w)| w.len())?;
         start = at - w.len();
         rings = k;
@@ -579,11 +779,68 @@ fn read_at(s: &str, at: usize) -> Option<Reading> {
             _ => {}
         }
     }
-    let close = close?;
-    let items = parse_descriptor(&s[open + 1..close])?;
+    let close = if mono { at + 4 } else { close? };
     let mut bonds: Vec<(usize, usize)> = Vec::new();
     let n;
-    if spiro {
+    if mono {
+        let r = &s[at + 5..];
+        n = STEMS.iter().enumerate().filter(|(_, st)| !st.is_empty() && r.starts_with(**st)).max_by_key(|(_, st)| st.len())?.0;
+        bonds.extend((0..n).map(|k| (k, (k + 1) % n)));
+    } else if spiro && spiro_atoms > 1 {
+        // "dispiro[4.2.4⁸.2⁵]": the walk that made the descriptor, in reverse (see polyspiro).
+        let items = parse_spiro_descriptor(&s[open + 1..close])?;
+        let (first, rest) = items.split_first()?;
+        if first.1.is_some() || first.0 == 0 {
+            return None;
+        }
+        let mut count = 0;
+        // The first ring: atoms 1…a, then its spiro atom.
+        for k in 0..first.0 {
+            if k > 0 {
+                bonds.push((k - 1, k));
+            }
+            count += 1;
+        }
+        let s1 = count;
+        count += 1;
+        bonds.push((first.0 - 1, s1));
+        bonds.push((s1, 0));
+        // Open rings: (spiro atom they started from, the last atom numbered in them).
+        let mut open_rings: Vec<(usize, usize)> = vec![(s1, s1)];
+        let mut spiros = 1;
+        for &(size, back) in rest {
+            let (entry, mut last) = *open_rings.last()?;
+            for _ in 0..size {
+                bonds.push((last, count));
+                last = count;
+                count += 1;
+            }
+            match back {
+                None => {
+                    // A new spiro atom, leading into the next ring.
+                    bonds.push((last, count));
+                    let x = count;
+                    count += 1;
+                    spiros += 1;
+                    open_rings.last_mut()?.1 = x;
+                    open_rings.push((x, x));
+                }
+                Some(l) => {
+                    // Back to the spiro atom this ring started from.
+                    if l != entry + 1 {
+                        return None;
+                    }
+                    bonds.push((last, entry));
+                    open_rings.pop();
+                }
+            }
+        }
+        if !open_rings.is_empty() || spiros != spiro_atoms {
+            return None;
+        }
+        n = count;
+    } else if spiro {
+        let items = parse_descriptor(&s[open + 1..close])?;
         if items.len() != 2 || items.iter().any(|x| x.1.is_some()) {
             return None;
         }
@@ -604,6 +861,7 @@ fn read_at(s: &str, at: usize) -> Option<Reading> {
         }
         bonds.push((prev, a));
     } else {
+        let items = parse_descriptor(&s[open + 1..close])?;
         if items.len() != rings + 1 || items[..3].iter().any(|x| x.1.is_some()) || items[3..].iter().any(|x| x.1.is_none()) {
             return None;
         }
@@ -696,7 +954,15 @@ fn read_at(s: &str, at: usize) -> Option<Reading> {
             Some((m, mw)) => (&body[..body.len() - mw.len()], m),
             None => (body, 1),
         };
-        let body = body.strip_suffix('-')?;
+        let Some(body) = body.strip_suffix('-') else {
+            // A ring's only heteroatom has no locant: "oxacyclododecane".
+            if mono && m == 1 && elements.iter().all(|&e| e == 6) && !body.ends_with(|c: char| c.is_ascii_digit()) {
+                elements[0] = *el;
+                pre = body;
+                break;
+            }
+            return None;
+        };
         let from = body.rfind(|c: char| !(c.is_ascii_digit() || c == ',')).map(|i| i + 1).unwrap_or(0);
         let locs: Vec<usize> = body[from..].split(',').map(|l| l.parse::<usize>().ok().filter(|&x| x >= 1 && x <= n)).collect::<Option<_>>()?;
         if locs.len() != m {
@@ -706,6 +972,9 @@ fn read_at(s: &str, at: usize) -> Option<Reading> {
             elements[l - 1] = *el;
         }
         pre = body[..from].strip_suffix('-').unwrap_or(&body[..from]);
+    }
+    if mono && elements.iter().all(|&e| e == 6) {
+        return None;
     }
     let pairs: Vec<(usize, usize)> = doubles
         .iter()

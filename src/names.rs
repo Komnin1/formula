@@ -299,6 +299,7 @@ pub fn structure_to_name(d: &Doc) -> Option<String> {
     if d.atoms.is_empty() {
         return None;
     }
+    let complex = crate::complex::has_metal(d).then(|| crate::complex::complex_name(d));
     // Labels are expanded first so "OMe" etc. compare as atoms.
     let d = formats::expand_labels(d);
     if d.fragments().len() != 1 {
@@ -312,8 +313,14 @@ pub fn structure_to_name(d: &Doc) -> Option<String> {
             return Some(name.to_string());
         }
     }
+    if complex.as_ref().is_some_and(|c| c.as_deref() == Some(crate::complex::FERROCENE)) {
+        return Some("ferrocene".to_string());
+    }
     // Otherwise a systematic name worked out from the structure.
-    crate::iupac::structure_to_name(&d).or_else(|| hydrocarbon_name(&d))
+    match complex {
+        Some(c) => c,
+        None => systematic(&d),
+    }
 }
 
 /// Both names of a structure: the systematic (IUPAC) name, always worked out from the
@@ -323,6 +330,8 @@ pub fn structure_names(d: &Doc) -> (Option<String>, Option<String>) {
     if d.atoms.is_empty() {
         return (None, None);
     }
+    // Metal complexes: additive names (before labels such as "NH3" lose their hydrogens).
+    let complex = crate::complex::has_metal(d).then(|| crate::complex::complex_name(d));
     let d = formats::expand_labels(d);
     if d.fragments().len() != 1 {
         return (None, None);
@@ -333,10 +342,20 @@ pub fn structure_names(d: &Doc) -> (Option<String>, Option<String>) {
         .iter()
         .find(|(_, c)| c.atoms.len() == n && chem::atoms_formula(c, &(0..n).collect::<Vec<_>>()) == formula && same_structure(&d, c))
         .map(|(name, _)| name.to_string());
-    let iupac = crate::iupac::structure_to_name(&d).or_else(|| hydrocarbon_name(&d));
+    let iupac = match complex {
+        Some(c) => c,
+        None => systematic(&d),
+    };
+    let trivial = trivial.or_else(|| (iupac.as_deref() == Some(crate::complex::FERROCENE)).then(|| "ferrocene".to_string()));
     // A trivial name that is the systematic name itself ("benzene", "naphthalene") is shown once.
     let trivial = trivial.filter(|t| iupac.as_deref().is_none_or(|i| !i.eq_ignore_ascii_case(t)));
     (iupac, trivial)
+}
+
+/// The systematic name. The simpler hydrocarbon namer doesn't know isotope labels, so it
+/// isn't asked about a labelled structure (no name is better than one without the label).
+fn systematic(d: &Doc) -> Option<String> {
+    crate::iupac::structure_to_name(d).or_else(|| if d.atoms.iter().any(|a| a.isotope != 0) { None } else { hydrocarbon_name(d) })
 }
 
 /// The two names as one line: "2-acetoxybenzoic acid (aspirin)".
@@ -517,10 +536,11 @@ fn substituent_name(adj: &[Vec<usize>], start: usize, parent: usize) -> Option<S
     }
     let size = branch.len();
     let deg = |i: usize| adj[i].iter().filter(|&&x| x != parent || i != start).filter(|&&x| branch.contains(&x)).count();
-    // Common branched names.
+    // Branched groups by the 2013 rules (P-29.6): "tert-butyl" is kept; isopropyl, sec-butyl
+    // and isobutyl are "propan-2-yl", "butan-2-yl" and "2-methylpropyl".
     let start_deg = deg(start);
     if size == 3 && start_deg == 2 {
-        return Some("isopropyl".into());
+        return Some("(propan-2-yl)".into());
     }
     if size == 4 && start_deg == 3 {
         return Some("tert-butyl".into());
@@ -528,13 +548,13 @@ fn substituent_name(adj: &[Vec<usize>], start: usize, parent: usize) -> Option<S
     if size == 4 && start_deg == 2 {
         let others: Vec<usize> = adj[start].iter().copied().filter(|&x| x != parent).collect();
         if others.iter().any(|&o| adj[o].len() == 2) {
-            return Some("sec-butyl".into());
+            return Some("(butan-2-yl)".into());
         }
     }
     if size == 4 && start_deg == 1 {
         let next = *adj[start].iter().find(|&&x| x != parent)?;
         if adj[next].len() == 3 {
-            return Some("isobutyl".into());
+            return Some("(2-methylpropyl)".into());
         }
     }
     // Longest chain from the attachment point.

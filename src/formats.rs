@@ -939,15 +939,15 @@ fn lay_out_reaction(re: Vec<Doc>, pr: Vec<Doc>) -> Doc {
     };
     for (k, m) in re.iter().enumerate() {
         if k > 0 {
-            out.captions.push(Caption { pos: pos2(x - BOND_LEN * 0.75, -8.0), text: "+".into(), size: 14.0, bold: false, italic: false, serif: false, formula: false, color: None, extra: None, seq: None });
+            out.captions.push(Caption { pos: pos2(x - BOND_LEN * 0.75, -8.0), text: "+".into(), size: 14.0, bold: false, italic: false, serif: false, formula: false, color: None, extra: None, seq: None, align: Default::default(), marks: Vec::new(), grouped: 0 });
         }
         place(&mut out, m, &mut x);
     }
-    out.arrows.push(Arrow { from: pos2(x, 0.0), to: pos2(x + BOND_LEN * 2.5, 0.0), kind: ArrowKind::Reaction, color: None, extra: None, style: Default::default() });
+    out.arrows.push(Arrow { from: pos2(x, 0.0), to: pos2(x + BOND_LEN * 2.5, 0.0), kind: ArrowKind::Reaction, color: None, extra: None, style: Default::default(), grouped: 0 });
     x += BOND_LEN * 3.5;
     for (k, m) in pr.iter().enumerate() {
         if k > 0 {
-            out.captions.push(Caption { pos: pos2(x - BOND_LEN * 0.75, -8.0), text: "+".into(), size: 14.0, bold: false, italic: false, serif: false, formula: false, color: None, extra: None, seq: None });
+            out.captions.push(Caption { pos: pos2(x - BOND_LEN * 0.75, -8.0), text: "+".into(), size: 14.0, bold: false, italic: false, serif: false, formula: false, color: None, extra: None, seq: None, align: Default::default(), marks: Vec::new(), grouped: 0 });
         }
         place(&mut out, m, &mut x);
     }

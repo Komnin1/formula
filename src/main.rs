@@ -10,6 +10,7 @@ mod bridged;
 mod cdx;
 mod clip;
 mod compounds;
+mod complex;
 mod chem;
 mod cip;
 mod doc;
@@ -33,6 +34,7 @@ mod styles;
 mod sugars;
 mod templates;
 mod sequence;
+mod spirofused;
 mod xml;
 #[cfg(test)]
 mod tests;

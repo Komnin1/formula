@@ -6,6 +6,12 @@ use std::collections::{BTreeSet, HashSet};
 
 pub const BOND_LEN: f32 = 30.0;
 
+/// Metals that bind ligands through donor atoms: the d block, lanthanides and actinides, and
+/// the main-group metals.
+pub fn is_metal_el(z: u8) -> bool {
+    matches!(z, 3 | 4 | 11 | 12 | 13 | 19 | 20 | 21..=31 | 37 | 38 | 39..=50 | 55 | 56 | 57..=83 | 87..=103)
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum Stereo {
     #[default]
@@ -146,12 +152,19 @@ pub struct Atom {
     /// or the selection's corners draws its labels, bond widths and spacing this much larger.
     #[serde(default = "one", skip_serializing_if = "is_one")]
     pub size: f32,
+    /// Size of the atom's label relative to the document's label size (1: as set), on top of
+    /// `size`; set with Structure ▸ Atom Label Size.
+    #[serde(default = "one", skip_serializing_if = "is_one")]
+    pub font: f32,
     /// How far the charge sign was dragged from its usual place (drawing units).
     #[serde(default, skip_serializing_if = "is_zero2")]
     pub charge_off: [f32; 2],
     /// How far the isotope number was dragged from its usual place.
     #[serde(default, skip_serializing_if = "is_zero2")]
     pub iso_off: [f32; 2],
+    /// Group number (0: not in a group): objects of a group are selected together.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub grouped: u32,
 }
 
 fn is_zero2(v: &[f32; 2]) -> bool {
@@ -241,8 +254,13 @@ pub enum MonomerShape {
 }
 
 impl Atom {
+    /// The label's font size in drawing units, for the given document label size.
+    pub fn label_size(&self, style_size: f32) -> f32 {
+        style_size * self.size * self.font
+    }
+
     pub fn new(pos: Pos2, el: u8) -> Self {
-        Atom { pos, el, charge: 0, isotope: 0, radical: 0, label: None, color: None, extra: None, show: false, monomer: None, size: 1.0, charge_off: [0.0; 2], iso_off: [0.0; 2] }
+        Atom { pos, el, charge: 0, isotope: 0, radical: 0, label: None, color: None, extra: None, show: false, monomer: None, size: 1.0, charge_off: [0.0; 2], iso_off: [0.0; 2], grouped: 0, font: 1.0 }
     }
 
     /// A label that only names one element and its hydrogens ("CH3", "H3C", "CH2", "NH2",
@@ -348,11 +366,14 @@ pub struct Arrow {
     pub extra: Option<Box<Extra>>,
     #[serde(default, skip_serializing_if = "ArrowStyle::is_default")]
     pub style: ArrowStyle,
+    /// Group number (0: not in a group): objects of a group are selected together.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub grouped: u32,
 }
 
 impl Arrow {
     pub fn new(from: Pos2, to: Pos2, kind: ArrowKind, style: ArrowStyle) -> Arrow {
-        Arrow { from, to, kind, color: None, extra: None, style }
+        Arrow { from, to, kind, color: None, extra: None, style, grouped: 0 }
     }
 
     /// Points along the arrow's line (its centre line for curved and rotation arrows).
@@ -430,6 +451,90 @@ pub struct Caption {
     /// A protein, DNA or RNA sequence: `text` is then FASTA and is shown in numbered blocks.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seq: Option<crate::sequence::SeqKind>,
+    /// How the lines line up with each other.
+    #[serde(default, skip_serializing_if = "TextAlign::is_left")]
+    pub align: TextAlign,
+    /// Per character of `text`: MARK_SUB, MARK_SUP and MARK_UNDER bits (empty: none).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub marks: Vec<u8>,
+    /// Group number (0: not in a group): objects of a group are selected together.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub grouped: u32,
+}
+
+fn is_zero(x: &u32) -> bool {
+    *x == 0
+}
+
+pub const MARK_SUB: u8 = 1;
+pub const MARK_SUP: u8 = 2;
+pub const MARK_UNDER: u8 = 4;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TextAlign {
+    #[default]
+    Left,
+    Center,
+    Right,
+    Justify,
+}
+
+impl TextAlign {
+    pub fn is_left(&self) -> bool {
+        *self == TextAlign::Left
+    }
+}
+
+impl Caption {
+    /// The marks of character i.
+    pub fn mark(&self, i: usize) -> u8 {
+        self.marks.get(i).copied().unwrap_or(0)
+    }
+
+    /// Everything that decides how the caption looks, to tell whether it changed.
+    pub fn look(&self) -> String {
+        format!("{}|{}{}{}{}|{:?}|{:?}|{:.2}|{:?}", self.text, self.bold, self.italic, self.formula, self.serif, self.align, self.marks, self.size, self.color)
+    }
+
+    /// New text: the marks follow the characters kept; typed characters take the marks of
+    /// the one before them.
+    pub fn set_text(&mut self, new: String) {
+        if !self.marks.is_empty() {
+            let old: Vec<char> = self.text.chars().collect();
+            let nw: Vec<char> = new.chars().collect();
+            let p = old.iter().zip(&nw).take_while(|(a, b)| a == b).count();
+            let s = old[p..].iter().rev().zip(nw[p..].iter().rev()).take_while(|(a, b)| a == b).count();
+            let mut m: Vec<u8> = (0..p).map(|i| self.mark(i)).collect();
+            let fill = if p > 0 { self.mark(p - 1) } else { 0 };
+            m.extend(std::iter::repeat_n(fill, nw.len() - p - s));
+            m.extend((old.len() - s..old.len()).map(|i| self.mark(i)));
+            self.marks = if m.iter().all(|&x| x == 0) { Vec::new() } else { m };
+        }
+        self.text = new;
+    }
+
+    /// Turn a mark on or off for characters a..b (all characters when a == b); sub- and
+    /// superscript exclude each other.
+    pub fn toggle_mark(&mut self, bit: u8, a: usize, b: usize) {
+        let n = self.text.chars().count();
+        let (a, b) = if a == b { (0, n) } else { (a.min(b).min(n), a.max(b).min(n)) };
+        let on = !(a..b).all(|i| self.mark(i) & bit != 0);
+        let mut m: Vec<u8> = (0..n).map(|i| self.mark(i)).collect();
+        for x in &mut m[a..b] {
+            if on {
+                *x |= bit;
+                if bit == MARK_SUB {
+                    *x &= !MARK_SUP;
+                }
+                if bit == MARK_SUP {
+                    *x &= !MARK_SUB;
+                }
+            } else {
+                *x &= !bit;
+            }
+        }
+        self.marks = if m.iter().all(|&x| x == 0) { Vec::new() } else { m };
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -451,11 +556,14 @@ pub struct Shape {
     /// The file's bracketed-group record for these brackets (which atoms repeat).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group: Option<Box<Extra>>,
+    /// Group number (0: not in a group): objects of a group are selected together.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub grouped: u32,
 }
 
 impl Shape {
     pub fn new(min: Pos2, max: Pos2, kind: ShapeKind) -> Self {
-        Shape { min, max, kind, color: None, extra: None, label: None, pair: None, group: None }
+        Shape { min, max, kind, color: None, extra: None, label: None, pair: None, group: None, grouped: 0 }
     }
     pub fn is_bracket(&self) -> bool {
         matches!(self.kind, ShapeKind::Brackets | ShapeKind::Parens)
@@ -694,6 +802,18 @@ impl Doc {
         }
         let used = self.bond_order_sum(i) + a.radical as i32;
         let vals = crate::elements::charged_valences(a.el, a.charge as i32);
+        // A bond to a metal that takes an atom past its usual valence is a donor bond (the
+        // amine nitrogens of a chelator, a pyridine on copper): it adds no hydrogen to reach
+        // a higher valence.
+        if let Some(&low) = vals.first()
+            && used > low
+            && !is_metal_el(a.el)
+        {
+            let to_metal: i32 = self.bonds.iter().filter(|b| (b.a == i || b.b == i) && is_metal_el(self.atoms[b.other(i)].el)).map(|b| b.order as i32).sum();
+            if to_metal > 0 && used - to_metal <= low {
+                return low - (used - to_metal);
+            }
+        }
         for v in vals {
             if v >= used {
                 return v - used;
@@ -900,12 +1020,42 @@ impl Doc {
     }
 
     /// Add another drawing into this one; returns a selection of what was added.
+    /// The largest group number in use.
+    pub fn max_group(&self) -> u32 {
+        let a = self.atoms.iter().map(|x| x.grouped);
+        let b = self.arrows.iter().map(|x| x.grouped);
+        let c = self.captions.iter().map(|x| x.grouped);
+        let d = self.shapes.iter().map(|x| x.grouped);
+        a.chain(b).chain(c).chain(d).max().unwrap_or(0)
+    }
+
+    /// Add every object of a group that has a member in the selection.
+    pub fn widen_to_groups(&self, sel: &mut Selection) {
+        let mut ids: HashSet<u32> = HashSet::new();
+        ids.extend(sel.atoms.iter().filter_map(|&i| self.atoms.get(i)).map(|x| x.grouped));
+        ids.extend(sel.arrows.iter().filter_map(|&i| self.arrows.get(i)).map(|x| x.grouped));
+        ids.extend(sel.captions.iter().filter_map(|&i| self.captions.get(i)).map(|x| x.grouped));
+        ids.extend(sel.shapes.iter().filter_map(|&i| self.shapes.get(i)).map(|x| x.grouped));
+        ids.remove(&0);
+        if ids.is_empty() {
+            return;
+        }
+        sel.atoms.extend((0..self.atoms.len()).filter(|&i| ids.contains(&self.atoms[i].grouped)));
+        sel.arrows.extend((0..self.arrows.len()).filter(|&i| ids.contains(&self.arrows[i].grouped)));
+        sel.captions.extend((0..self.captions.len()).filter(|&i| ids.contains(&self.captions[i].grouped)));
+        sel.shapes.extend((0..self.shapes.len()).filter(|&i| ids.contains(&self.shapes[i].grouped)));
+    }
+
     pub fn merge(&mut self, other: &Doc, offset: Vec2) -> Selection {
         let mut sel = Selection::default();
+        // Groups of the added objects get new numbers, apart from the ones here.
+        let shift = self.max_group();
+        let regroup = |g: u32| if g == 0 { 0 } else { g + shift };
         let base = self.atoms.len();
         for a in &other.atoms {
             let mut a = a.clone();
             a.extra = None;
+            a.grouped = regroup(a.grouped);
             a.pos += offset;
             sel.atoms.insert(self.atoms.len());
             self.atoms.push(a);
@@ -920,6 +1070,7 @@ impl Doc {
         for a in &other.arrows {
             let mut a = a.clone();
             a.extra = None;
+            a.grouped = regroup(a.grouped);
             a.from += offset;
             a.to += offset;
             sel.arrows.insert(self.arrows.len());
@@ -928,6 +1079,7 @@ impl Doc {
         for c in &other.captions {
             let mut c = c.clone();
             c.extra = None;
+            c.grouped = regroup(c.grouped);
             c.pos += offset;
             sel.captions.insert(self.captions.len());
             self.captions.push(c);
@@ -935,6 +1087,7 @@ impl Doc {
         for s in &other.shapes {
             let mut s = s.clone();
             s.extra = None;
+            s.grouped = regroup(s.grouped);
             s.min += offset;
             s.max += offset;
             sel.shapes.insert(self.shapes.len());
@@ -1263,8 +1416,23 @@ pub enum RingAnchor {
     Bond(usize),
 }
 
-/// Rough box of a caption (exact size comes from the renderer, this is for hit tests).
+/// The app's egui context, for measuring text outside drawing code (set once fonts exist).
+static MEASURE: std::sync::OnceLock<egui::Context> = std::sync::OnceLock::new();
+
+/// Let caption boxes be measured with the real fonts from now on.
+pub fn set_measure_context(ctx: &egui::Context) {
+    let _ = MEASURE.set(ctx.clone());
+}
+
+/// Box of a caption: measured with the fonts in the running app (so selection frames, hit
+/// tests and alignment fit the text), estimated elsewhere.
 pub fn caption_rect(c: &Caption) -> egui::Rect {
+    if let Some(ctx) = MEASURE.get() {
+        let painter = egui::Painter::new(ctx.clone(), egui::LayerId::background(), egui::Rect::EVERYTHING);
+        let mut cv = crate::render::EguiCanvas { painter: &painter, origin: Pos2::ZERO, zoom: 1.0 };
+        let size = crate::render::caption_size(c, &mut cv as &mut dyn crate::render::Canvas);
+        return egui::Rect::from_min_size(c.pos, size);
+    }
     if c.seq.is_some() {
         let lines = crate::sequence::shown_lines(&c.text);
         let w = lines.iter().map(|l| l.number.chars().count() + l.text.chars().count()).max().unwrap_or(1).max(1) as f32 * c.size * 0.6;

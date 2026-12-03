@@ -196,7 +196,7 @@ fn label_parts(doc: &Doc, i: usize) -> (Vec<Part>, usize, usize) {
 /// charge written next to the symbol. Returns the centre of the dot (or of the pair).
 pub fn radical_spot(doc: &Doc, i: usize, lab: Option<&LabelLayout>) -> (Pos2, Vec2) {
     let a = &doc.atoms[i];
-    let size = doc.style.label_size * a.size;
+    let size = a.label_size(doc.style.label_size);
     let bonds: Vec<Vec2> = doc.neighbors(i).iter().map(|&n| (doc.atoms[n].pos - a.pos).normalized()).filter(|v| v.length() > 0.5).collect();
     let mut cands: Vec<Vec2> = Vec::new();
     let sum: Vec2 = bonds.iter().copied().fold(Vec2::ZERO, |s, v| s + v);
@@ -243,7 +243,7 @@ fn draw_radical(doc: &Doc, i: usize, lab: Option<&LabelLayout>, cv: &mut dyn Can
         return;
     }
     let (c, d) = radical_spot(doc, i, lab);
-    let r = doc.style.label_size * doc.atoms[i].size * 0.09;
+    let r = doc.atoms[i].label_size(doc.style.label_size) * 0.09;
     if n == 1 {
         cv.circle(c, r, Some(col), None);
     } else {
@@ -255,7 +255,7 @@ fn draw_radical(doc: &Doc, i: usize, lab: Option<&LabelLayout>, cv: &mut dyn Can
 
 pub fn layout_label(doc: &Doc, i: usize, cv: &mut dyn Canvas) -> LabelLayout {
     // Scaled structures carry their own size (Object ▸ Scale, the selection's corners).
-    let size = doc.style.label_size * doc.atoms[i].size;
+    let size = doc.atoms[i].label_size(doc.style.label_size);
     let face = label_face(&doc.style);
     let (parts, s, e) = label_parts(doc, i);
     let small = size * 0.68;
@@ -310,7 +310,7 @@ pub fn layout_label(doc: &Doc, i: usize, cv: &mut dyn Canvas) -> LabelLayout {
 pub fn carbon_charge_spot(doc: &Doc, i: usize) -> Pos2 {
     let a = &doc.atoms[i];
     let d = if doc.degree(i) > 0 { doc.free_direction(i) } else { -doc.free_direction(i) };
-    a.pos + d * doc.style.label_size * a.size * 0.55
+    a.pos + d * a.label_size(doc.style.label_size) * 0.55
 }
 
 /// The charge sign and isotope number of atom `i` as drawn, for picking them up.
@@ -326,7 +326,7 @@ pub fn atom_marks(doc: &Doc, i: usize, cv: &mut dyn Canvas) -> Vec<(AtomMark, Re
         return vec![];
     }
     let c = carbon_charge_spot(doc, i) + vec2(a.charge_off[0], a.charge_off[1]);
-    let s = doc.style.label_size * a.size * 0.75;
+    let s = a.label_size(doc.style.label_size) * 0.75;
     vec![(AtomMark::Charge, Rect::from_center_size(c, vec2(s * 0.9, s * 0.9)))]
 }
 
@@ -543,7 +543,7 @@ pub fn draw_doc(doc: &Doc, cv: &mut dyn Canvas, opts: &RenderOpts) {
                 t.push_str(&a.charge.abs().to_string());
             }
             t.push(if a.charge > 0 { '+' } else { '−' });
-            let sz = st.label_size * a.size * 0.75;
+            let sz = a.label_size(st.label_size) * 0.75;
             let m = cv.measure(&t, sz, face);
             cv.text(c - m / 2.0, &t, sz, col, face);
         }
@@ -1052,18 +1052,88 @@ pub fn draw_caption(c: &Caption, cv: &mut dyn Canvas, ink: Color32) {
         return;
     }
     let face = caption_face(c);
-    let mut y = c.pos.y;
-    for line in c.text.split('\n') {
-        let mut x = c.pos.x;
-        let h = cv.measure("Hg", c.size, face).y;
-        for (run, sub) in caption_runs(line, c.formula) {
-            let sz = if sub { c.size * 0.7 } else { c.size };
-            let yy = if sub { y + h * 0.4 } else { y };
-            cv.text(pos2(x, yy), &run, sz, col, face);
-            x += cv.measure(&run, sz, face).x;
+    let (pieces, _) = caption_layout(c, cv);
+    for p in pieces {
+        cv.text(c.pos + p.at, &p.text, p.size, col, face);
+        if let Some((y, x0, x1)) = p.under {
+            cv.line(c.pos + vec2(x0, y), c.pos + vec2(x1, y), (c.size * 0.06).max(0.5), col);
         }
-        y += h;
     }
+}
+
+/// A piece of a caption drawn in one go: its place (from the caption's corner), text, size and
+/// underline (height, from, to).
+pub struct Piece {
+    pub at: Vec2,
+    pub text: String,
+    pub size: f32,
+    pub under: Option<(f32, f32, f32)>,
+}
+
+/// Lay out a caption: lines lined up as the caption says, runs in sub- and superscript, and
+/// underlines. Also the size of the whole.
+pub fn caption_layout(c: &Caption, cv: &mut dyn Canvas) -> (Vec<Piece>, Vec2) {
+    use crate::doc::{MARK_SUB, MARK_SUP, MARK_UNDER, TextAlign};
+    let face = caption_face(c);
+    let h = cv.measure("Hg", c.size, face).y;
+    let justify = c.align == TextAlign::Justify;
+    // Each line: pieces of (text, kind: 0 plain, 1 sub, 2 sup; underline; ends in a space).
+    let mut lines: Vec<Vec<(String, u8, bool, bool)>> = Vec::new();
+    let mut i = 0;
+    for line in c.text.split('\n') {
+        let mut out: Vec<(String, u8, bool, bool)> = Vec::new();
+        let mut k = 0;
+        for (run, auto_sub) in caption_runs(line, c.formula) {
+            for ch in run.chars() {
+                let m = c.mark(i + k);
+                let kind = if auto_sub || m & MARK_SUB != 0 { 1 } else if m & MARK_SUP != 0 { 2 } else { 0 };
+                let under = m & MARK_UNDER != 0;
+                match out.last_mut() {
+                    Some(last) if last.1 == kind && last.2 == under && !(justify && last.3) => last.0.push(ch),
+                    _ => out.push((ch.to_string(), kind, under, false)),
+                }
+                if ch == ' ' {
+                    out.last_mut().unwrap().3 = true;
+                }
+                k += 1;
+            }
+        }
+        i += line.chars().count() + 1;
+        lines.push(out);
+    }
+    let widths: Vec<Vec<f32>> = lines.iter().map(|l| l.iter().map(|p| cv.measure(&p.0, if p.1 == 0 { c.size } else { c.size * 0.7 }, face).x).collect()).collect();
+    let line_w: Vec<f32> = widths.iter().map(|w| w.iter().sum()).collect();
+    let full = line_w.iter().copied().fold(4.0f32, f32::max);
+    let mut pieces = Vec::new();
+    let n = lines.len();
+    let mut bottom = h * n.max(1) as f32;
+    for (li, (line, ws)) in lines.into_iter().zip(&widths).enumerate() {
+        let spare = full - line_w[li];
+        let gaps = line.iter().filter(|p| p.3).count() - usize::from(line.last().is_some_and(|p| p.3));
+        let (mut x, gap) = match c.align {
+            TextAlign::Left => (0.0, 0.0),
+            TextAlign::Center => (spare / 2.0, 0.0),
+            TextAlign::Right => (spare, 0.0),
+            TextAlign::Justify if li + 1 < n && gaps > 0 => (0.0, spare / gaps as f32),
+            TextAlign::Justify => (0.0, 0.0),
+        };
+        let y = li as f32 * h;
+        let count = line.len();
+        for (pi, ((text, kind, under, space), w)) in line.into_iter().zip(ws).enumerate() {
+            let (size, dy) = match kind {
+                1 => (c.size * 0.7, h * 0.4),
+                2 => (c.size * 0.7, -h * 0.1),
+                _ => (c.size, 0.0),
+            };
+            let extra = if space && pi + 1 < count { gap } else { 0.0 };
+            // The underline follows the piece's own baseline, so it clears a lowered subscript.
+            let ph = h * size / c.size;
+            bottom = bottom.max(y + dy + ph);
+            pieces.push(Piece { at: vec2(x, y + dy), text, size, under: under.then_some((y + dy + ph * 0.92, x, x + w + extra)) });
+            x += w + extra;
+        }
+    }
+    (pieces, vec2(full, bottom))
 }
 
 pub fn caption_size(c: &Caption, cv: &mut dyn Canvas) -> Vec2 {
@@ -1076,18 +1146,7 @@ pub fn caption_size(c: &Caption, cv: &mut dyn Canvas) -> Vec2 {
             .fold(4.0f32, f32::max);
         return vec2(w, h * lines.len().max(1) as f32);
     }
-    let face = caption_face(c);
-    let mut w: f32 = 0.0;
-    let mut h = 0.0;
-    for line in c.text.split('\n') {
-        let mut x = 0.0;
-        for (run, sub) in caption_runs(line, c.formula) {
-            x += cv.measure(&run, if sub { c.size * 0.7 } else { c.size }, face).x;
-        }
-        w = w.max(x);
-        h += cv.measure("Hg", c.size, face).y;
-    }
-    vec2(w.max(4.0), h)
+    caption_layout(c, cv).1
 }
 
 // ---------------------------------------------------------------------------

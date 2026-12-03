@@ -88,6 +88,43 @@ impl App {
         }
     }
 
+    /// The Isotope menu in the Mac menu bar: the same choices as the egui one, but other mass
+    /// numbers only from the right-click menu.
+    pub(super) fn isotope_items(&mut self, m: &mut dyn super::Menu) {
+        let targets = self.isotope_targets(None);
+        let Some(&first) = targets.first() else {
+            m.note("Select atoms, or right-click one.");
+            return;
+        };
+        let mut count: Vec<(u8, usize)> = Vec::new();
+        for &i in &targets {
+            let z = self.doc.atoms[i].el;
+            match count.iter_mut().find(|c| c.0 == z) {
+                Some(c) => c.1 += 1,
+                None => count.push((z, 1)),
+            }
+        }
+        let el = count.iter().max_by_key(|c| c.1).map(|c| c.0).unwrap_or(self.doc.atoms[first].el);
+        let sym = elements::symbol(el);
+        let current = self.doc.atoms[first].isotope;
+        if m.check(current == 0, &format!("Natural {}", sym), "") {
+            self.set_isotope(&targets, el, 0);
+        }
+        for a in elements::known_isotopes(el) {
+            let name = match (el, a) {
+                (1, 2) => "²H (D, deuterium)".to_string(),
+                (1, 3) => "³H (T, tritium)".to_string(),
+                _ => format!("{}{}", elements::superscript_number(a), sym),
+            };
+            let mass = elements::isotope_mass(el, a).map(|m| format!("  {:.4}", m)).unwrap_or_default();
+            if m.check(current == a, &format!("{}{}", name, mass), "") {
+                self.set_isotope(&targets, el, a);
+            }
+        }
+        m.separator();
+        m.note("Other mass numbers: right-click an atom ▸ Isotope.");
+    }
+
     /// Right-click menu on an atom.
     pub(super) fn atom_context_menu(&mut self, ui: &mut egui::Ui) {
         let Some(a) = self.ctx_atom.filter(|a| *a < self.doc.atoms.len()) else {

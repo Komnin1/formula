@@ -50,6 +50,7 @@ const P_DBLPOS: u16 = 0x0603;
 const P_BEGIN: u16 = 0x0604;
 const P_END: u16 = 0x0605;
 const P_TEXT: u16 = 0x0700;
+const P_JUSTIFICATION: u16 = 0x0701;
 const P_GRAPHICTYPE: u16 = 0x0A00;
 /// A graphic's symbol kind (8 = plus, 9 = minus) and the atom property it stands for.
 const P_SYMBOLTYPE: u16 = 0x0A07;
@@ -214,6 +215,95 @@ fn cdx_string(d: &[u8]) -> (String, Option<(u16, u16, f32, u16)>) {
     (text.replace('\r', "\n"), style)
 }
 
+/// Style runs of a CDX string: (first character, face).
+fn cdx_runs(d: &[u8]) -> Vec<(usize, u16)> {
+    let n = if d.len() >= 2 { u16::from_le_bytes([d[0], d[1]]) as usize } else { 0 };
+    (0..n)
+        .filter_map(|k| {
+            let o = 2 + k * 10;
+            let r = d.get(o..o + 10)?;
+            Some((u16::from_le_bytes([r[0], r[1]]) as usize, u16::from_le_bytes([r[4], r[5]])))
+        })
+        .collect()
+}
+
+/// A caption's marks from its style runs: (first character, face) in order.
+fn marks_from_runs(runs: &[(usize, u16)], len: usize) -> Vec<u8> {
+    let mut m = vec![0u8; len];
+    for (k, &(start, face)) in runs.iter().enumerate() {
+        let end = runs.get(k + 1).map(|r| r.0).unwrap_or(len).min(len);
+        let mut bits = if face & 4 != 0 { crate::doc::MARK_UNDER } else { 0 };
+        if face & 0x60 == 0x20 {
+            bits |= crate::doc::MARK_SUB;
+        } else if face & 0x60 == 0x40 {
+            bits |= crate::doc::MARK_SUP;
+        }
+        for x in m.iter_mut().take(end).skip(start) {
+            *x = bits;
+        }
+    }
+    if m.iter().all(|&x| x == 0) { Vec::new() } else { m }
+}
+
+/// A caption's style runs: (first character, face), splitting where the marks change.
+fn caption_runs_out(c: &Caption) -> Vec<(usize, String, u16)> {
+    let base = (if c.bold { 1 } else { 0 }) | (if c.italic { 2 } else { 0 }) | (if c.formula { 0x60 } else { 0 });
+    let mut out: Vec<(usize, String, u16)> = Vec::new();
+    for (i, ch) in c.text.chars().enumerate() {
+        let m = c.mark(i);
+        let mut face = base | if m & crate::doc::MARK_UNDER != 0 { 4 } else { 0 };
+        if !c.formula {
+            face |= if m & crate::doc::MARK_SUB != 0 { 0x20 } else if m & crate::doc::MARK_SUP != 0 { 0x40 } else { 0 };
+        }
+        match out.last_mut() {
+            Some(last) if last.2 == face => last.1.push(ch),
+            _ => out.push((i, ch.to_string(), face)),
+        }
+    }
+    if out.is_empty() {
+        out.push((0, String::new(), base));
+    }
+    out
+}
+
+fn align_from_cdx(v: i8) -> crate::doc::TextAlign {
+    match v {
+        -1 => crate::doc::TextAlign::Right,
+        1 => crate::doc::TextAlign::Center,
+        2 => crate::doc::TextAlign::Justify,
+        _ => crate::doc::TextAlign::Left,
+    }
+}
+
+fn align_name(a: crate::doc::TextAlign) -> &'static str {
+    match a {
+        crate::doc::TextAlign::Left => "Left",
+        crate::doc::TextAlign::Center => "Center",
+        crate::doc::TextAlign::Right => "Right",
+        crate::doc::TextAlign::Justify => "Full",
+    }
+}
+
+/// A CDX string with one style run for each change of face.
+fn make_cdx_string_runs(c: &Caption, font: u16, size: f32, color: u16) -> Vec<u8> {
+    let runs = caption_runs_out(c);
+    let mut v = Vec::new();
+    v.extend_from_slice(&(runs.len() as u16).to_le_bytes());
+    for (start, _, face) in &runs {
+        v.extend_from_slice(&(*start as u16).to_le_bytes());
+        v.extend_from_slice(&font.to_le_bytes());
+        v.extend_from_slice(&face.to_le_bytes());
+        v.extend_from_slice(&((size * 20.0).round() as u16).to_le_bytes());
+        v.extend_from_slice(&color.to_le_bytes());
+    }
+    for ch in c.text.replace('\n', "\r").chars() {
+        let x = ch as u32;
+        v.push(if x < 256 { x as u8 } else if ch == '−' { b'-' } else { b'?' });
+    }
+    v
+}
+
+#[allow(dead_code)]
 fn make_cdx_string(text: &str, font: u16, face: u16, size: f32, color: u16) -> Vec<u8> {
     let mut v = Vec::new();
     v.extend_from_slice(&1u16.to_le_bytes());
@@ -347,7 +437,37 @@ struct Reader {
     serif_fonts: Vec<u16>,
     /// Font size (pt) of each atom label read from a binary file, to find scaled structures.
     label_pt: Vec<(usize, f32)>,
+    /// The group being read (0: none) and the last group number handed out.
+    cur_group: u32,
+    next_group: u32,
 }
+
+/// Reading a file's group: everything read inside it (groups within groups too) becomes one
+/// Formula group.
+macro_rules! group_reading {
+    ($t:ty) => {
+        impl $t {
+            fn in_group(&mut self, read: impl FnOnce(&mut Self)) {
+                if self.cur_group != 0 {
+                    return read(self);
+                }
+                self.next_group += 1;
+                self.cur_group = self.next_group;
+                let n = (self.doc.atoms.len(), self.doc.captions.len(), self.doc.shapes.len(), self.graphic_arrows.len(), self.object_arrows.len());
+                read(self);
+                let g = self.cur_group;
+                self.cur_group = 0;
+                self.doc.atoms[n.0..].iter_mut().for_each(|a| a.grouped = g);
+                self.doc.captions[n.1..].iter_mut().for_each(|a| a.grouped = g);
+                self.doc.shapes[n.2..].iter_mut().for_each(|a| a.grouped = g);
+                self.graphic_arrows[n.3..].iter_mut().for_each(|a| a.grouped = g);
+                self.object_arrows[n.4..].iter_mut().for_each(|a| a.grouped = g);
+            }
+        }
+    };
+}
+
+group_reading!(Reader);
 
 pub fn read_cdx(buf: &[u8]) -> Result<Doc, String> {
     if buf.len() < 24 || &buf[0..8] != HEADER {
@@ -397,7 +517,7 @@ impl Reader {
             self.max_id = self.max_id.max(c.id);
             match c.tag {
                 T_FRAGMENT => self.fragment(c),
-                T_GROUP => self.page_children(&c.children),
+                T_GROUP => self.in_group(|r| r.page_children(&c.children)),
                 T_TEXT => self.caption(c),
                 // A "+"/"−" symbol standing for an atom's charge (or radical): rebuilt from
                 // the atom when saving, so it isn't kept twice.
@@ -542,7 +662,12 @@ impl Reader {
         let (font, face, size, color) = style.unwrap_or((0, 0, 10.0, 0));
         let base = t.prop(P_POS2D).map(|d| pos2(rd_i32(d, 1), rd_i32(d, 0))).unwrap_or(Pos2::ZERO);
         let size = if size > 0.5 { size } else { 10.0 };
+        let marks = marks_from_runs(&cdx_runs(d), text.chars().count());
+        let align = align_from_cdx(t.prop(P_JUSTIFICATION).and_then(|v| v.first()).map(|&b| b as i8).unwrap_or(0));
         self.doc.captions.push(Caption {
+            align,
+            marks,
+            grouped: 0,
             pos: pos2(base.x, base.y - size * 0.8),
             text: text.clone(),
             size,
@@ -556,10 +681,12 @@ impl Reader {
                 id: t.id,
                 cdx_props: t.props.iter().filter(|p| p.0 != P_POS2D && p.0 != P_BBOX).cloned().collect(),
                 cdx_children: t.children.iter().map(|c| c.raw.clone()).collect(),
-                source_label: Some(text),
                 ..Default::default()
             })),
         });
+        let c = self.doc.captions.last_mut().unwrap();
+        let look = c.look();
+        c.extra.as_mut().unwrap().source_label = Some(look);
     }
 
     fn graphic(&mut self, g: &CObj) -> bool {
@@ -592,7 +719,7 @@ impl Reader {
                     _ => ArrowKind::Reaction,
                 };
                 extra.source_label = Some(format!("{:?}", kind));
-                self.graphic_arrows.push(Arrow { from: p2, to: p1, kind, color, extra: Some(Box::new(extra)), style: Default::default() });
+                self.graphic_arrows.push(Arrow { from: p2, to: p1, kind, color, extra: Some(Box::new(extra)), style: Default::default(), grouped: 0 });
                 true
             }
             3 => {
@@ -645,7 +772,7 @@ impl Reader {
             ..Default::default()
         };
         let color = a.int(P_FGCOLOR).and_then(|i| color_from_index(&self.fx.colors, i));
-        self.object_arrows.push(Arrow { from, to, kind, color, extra: Some(Box::new(extra)), style });
+        self.object_arrows.push(Arrow { from, to, kind, color, extra: Some(Box::new(extra)), style, grouped: 0 });
     }
 
     fn finish(mut self) -> Result<Doc, String> {
@@ -740,6 +867,10 @@ impl Reader {
         }
         for c in &mut self.doc.captions {
             c.size *= s;
+            let look = c.look();
+            if let Some(e) = c.extra.as_mut() {
+                e.source_label = Some(look);
+            }
         }
         self.doc.style.label_size = 10.0 * s;
         self.doc.style.caption_size = 10.0 * s;
@@ -1754,6 +1885,41 @@ fn rect4(top: f32, left: f32, bottom: f32, right: f32) -> Vec<u8> {
     v
 }
 
+/// A structure's group: that of its first grouped atom.
+fn frag_group(doc: &Doc, frag: &[usize]) -> u32 {
+    frag.iter().map(|&i| doc.atoms[i].grouped).find(|g| *g != 0).unwrap_or(0)
+}
+
+/// Put the objects of each group (byte spans starting at `marks`) inside a group object, where
+/// the group's first object was.
+fn wrap_groups_cdx(body: &mut W, first: usize, marks: &[(usize, u32)], cx: &mut Ctx) {
+    if marks.iter().all(|m| m.1 == 0) {
+        return;
+    }
+    let tail = body.out.split_off(first);
+    let span = |k: usize| {
+        let end = marks.get(k + 1).map(|m| m.0).unwrap_or(first + tail.len());
+        &tail[marks[k].0 - first..end - first]
+    };
+    let mut done = std::collections::HashSet::new();
+    for k in 0..marks.len() {
+        let g = marks[k].1;
+        if g == 0 {
+            body.raw(span(k));
+        } else if done.insert(g) {
+            // The same number on every save: derived from the group's.
+            let id = cx.id(Some(0x0200_0000 | g));
+            body.obj(T_GROUP, id);
+            for j in k..marks.len() {
+                if marks[j].1 == g {
+                    body.raw(span(j));
+                }
+            }
+            body.end();
+        }
+    }
+}
+
 pub fn write_cdx(doc: &Doc) -> Vec<u8> {
     let mut cx = Ctx::new(doc);
     let fx = doc.file.as_deref();
@@ -1776,7 +1942,11 @@ pub fn write_cdx(doc: &Doc) -> Vec<u8> {
         fx.map(|f| f.cdx_frags.iter().map(|(i, p, c)| (*i, (p.clone(), c.clone()))).collect()).unwrap_or_default();
     let atom_ids: Vec<u32> = doc.atoms.iter().map(|a| cx.id(a.extra.as_ref().map(|e| e.id))).collect();
     let bond_ids: Vec<u32> = doc.bonds.iter().map(|b| cx.id(b.extra.as_ref().map(|e| e.id))).collect();
+    // Where each top-level object starts, and its group, to wrap groups when done.
+    let first = body.out.len();
+    let mut marks: Vec<(usize, u32)> = Vec::new();
     for (frag, fid) in fragments_with_ids(doc) {
+        marks.push((body.out.len(), frag_group(doc, &frag)));
         let id = cx.id(fid);
         body.obj(T_FRAGMENT, id);
         if let Some((p, _)) = fid.and_then(|f| frag_extra.get(&f)) {
@@ -1823,7 +1993,7 @@ pub fn write_cdx(doc: &Doc) -> Vec<u8> {
             }
             if let Some(text) = label_display(doc, i) {
                 // A scaled structure's labels are written at their real size.
-                let size = doc.style.label_size * a.size / cx.scale;
+                let size = a.label_size(doc.style.label_size) / cx.scale;
                 let tid = cx.id(a.extra.as_ref().map(|e| e.text_id).filter(|i| *i != 0));
                 body.obj(T_TEXT, tid);
                 body.prop(P_POS2D, &point2d(pos2(p.x - size * 0.35, p.y + size * 0.36)));
@@ -1914,9 +2084,10 @@ pub fn write_cdx(doc: &Doc) -> Vec<u8> {
             continue;
         }
         // The same number on every save: derived from the atom's.
+        marks.push((body.out.len(), a.grouped));
         let id = cx.id(Some(atom_ids[i] | 0x0100_0000));
         body.obj(T_GRAPHIC, id);
-        let size = doc.style.label_size * a.size / cx.scale;
+        let size = a.label_size(doc.style.label_size) / cx.scale;
         let p = cx.p(a.pos);
         let s = pos2(p.x + size * 0.55, p.y - size * 0.55);
         body.prop(P_BBOX, &rect4(s.y, s.x, s.y, s.x));
@@ -1928,24 +2099,32 @@ pub fn write_cdx(doc: &Doc) -> Vec<u8> {
         body.end();
     }
     for c in &doc.captions {
+        marks.push((body.out.len(), c.grouped));
         let id = cx.id(c.extra.as_ref().map(|e| e.id));
         body.obj(T_TEXT, id);
         let size = c.size / cx.scale;
         let p = cx.p(c.pos);
         body.prop(P_POS2D, &point2d(pos2(p.x, p.y + size * 0.8)));
-        let unchanged = c.extra.as_ref().map(|e| e.source_label.as_deref() == Some(c.text.as_str())).unwrap_or(false);
+        let unchanged = c.extra.as_ref().map(|e| e.source_label.as_deref() == Some(c.look().as_str())).unwrap_or(false);
         if let Some(e) = &c.extra {
             for (t, d) in &e.cdx_props {
-                if *t == P_TEXT && !unchanged {
+                if (*t == P_TEXT || *t == P_JUSTIFICATION) && !unchanged {
                     continue;
                 }
                 body.prop(*t, d);
             }
         }
         if !unchanged {
-            let face = (if c.bold { 1 } else { 0 }) | (if c.italic { 2 } else { 0 }) | (if c.formula { 0x60 } else { 0 });
             let ci = cx.color_index(c.color).unwrap_or(0);
-            body.prop(P_TEXT, &make_cdx_string(&c.text, if c.serif { serif_id } else { sans_id }, face, size, ci));
+            body.prop(P_TEXT, &make_cdx_string_runs(c, if c.serif { serif_id } else { sans_id }, size, ci));
+            if !c.align.is_left() {
+                let v: i8 = match c.align {
+                    crate::doc::TextAlign::Right => -1,
+                    crate::doc::TextAlign::Center => 1,
+                    _ => 2,
+                };
+                body.prop(P_JUSTIFICATION, &[v as u8]);
+            }
         }
         if let Some(e) = &c.extra {
             for k in &e.cdx_children {
@@ -1955,6 +2134,7 @@ pub fn write_cdx(doc: &Doc) -> Vec<u8> {
         body.end();
     }
     for a in &doc.arrows {
+        marks.push((body.out.len(), a.grouped));
         let keep = same_kind(a);
         let is_object = a.extra.as_ref().map(|e| e.frag == FROM_ARROW_OBJECT).unwrap_or(false);
         let head = cx.p(a.to);
@@ -2010,6 +2190,7 @@ pub fn write_cdx(doc: &Doc) -> Vec<u8> {
         body.end();
     }
     for s in &doc.shapes {
+        marks.push((body.out.len(), s.grouped));
         if s.is_bracket() {
             write_bracket_cdx(&mut body, &mut cx, doc, s, &atom_ids, &bond_ids, font_id);
             continue;
@@ -2046,11 +2227,13 @@ pub fn write_cdx(doc: &Doc) -> Vec<u8> {
         }
         body.end();
     }
+    marks.push((body.out.len(), 0));
     if let Some(f) = fx {
         for k in &f.cdx_page_children {
             body.raw(k);
         }
     }
+    wrap_groups_cdx(&mut body, first, &marks, &mut cx);
     body.end(); // page
 
     let mut w = W { out: Vec::new() };
@@ -2207,7 +2390,11 @@ struct XReader {
     groups: Vec<BracketGroupRec>,
     serif_fonts: Vec<u16>,
     label_pt: Vec<(usize, f32)>,
+    cur_group: u32,
+    next_group: u32,
 }
+
+group_reading!(XReader);
 
 impl XReader {
     fn color(&self, n: &Node) -> Option<Rgb> {
@@ -2218,7 +2405,7 @@ impl XReader {
             self.max_id = self.max_id.max(id_of(c));
             match c.name.as_str() {
                 "fragment" => self.fragment(c),
-                "group" => self.page(c),
+                "group" => self.in_group(|r| r.page(c)),
                 "t" => self.caption(c),
                 "graphic" => {
                     // A charge symbol linked to an atom is rebuilt from the atom when saving.
@@ -2337,7 +2524,24 @@ impl XReader {
         let face: u32 = first.and_then(|s| s.attr("face")).and_then(|v| v.parse().ok()).unwrap_or(0);
         let font: Option<u16> = first.and_then(|s| s.attr("font")).and_then(|v| v.parse().ok());
         let text = t.text();
+        // Faces of the runs, for sub- and superscripts and underlines.
+        let mut runs: Vec<(usize, u16)> = Vec::new();
+        let mut at = 0;
+        for s in t.elements().filter(|c| c.name == "s") {
+            runs.push((at, s.attr("face").and_then(|v| v.parse().ok()).unwrap_or(0)));
+            at += s.text().chars().count();
+        }
+        let marks = if at == text.chars().count() { marks_from_runs(&runs, at) } else { Vec::new() };
+        let align = match t.attr("Justification").unwrap_or("") {
+            "Right" => crate::doc::TextAlign::Right,
+            "Center" => crate::doc::TextAlign::Center,
+            "Full" => crate::doc::TextAlign::Justify,
+            _ => crate::doc::TextAlign::Left,
+        };
         self.doc.captions.push(Caption {
+            align,
+            marks,
+            grouped: 0,
             pos: pos2(base.x, base.y - size * 0.8),
             text: text.clone(),
             size,
@@ -2349,12 +2553,14 @@ impl XReader {
             seq: crate::sequence::detect(&text),
             extra: Some(Box::new(Extra {
                 id: id_of(t),
-                xml_attrs: keep_attrs(t, &["id", "p", "BoundingBox"]),
+                xml_attrs: keep_attrs(t, &["id", "p", "BoundingBox", "Justification"]),
                 xml_children: t.elements().map(xml::to_string).collect(),
-                source_label: Some(text),
                 ..Default::default()
             })),
         });
+        let c = self.doc.captions.last_mut().unwrap();
+        let look = c.look();
+        c.extra.as_mut().unwrap().source_label = Some(look);
     }
     fn graphic(&mut self, g: &Node) -> bool {
         let bb = nums(g.attr("BoundingBox"));
@@ -2388,7 +2594,7 @@ impl XReader {
                 extra.source_label = Some(format!("{:?}", kind));
                 // Marks this as a line graphic (not an arrow object) for writing back.
                 extra.xml_attrs.insert(0, ("#graphic".into(), String::new()));
-                self.graphic_arrows.push(Arrow { from: p2, to: p1, kind, color, extra: Some(Box::new(extra)), style: Default::default() });
+                self.graphic_arrows.push(Arrow { from: p2, to: p1, kind, color, extra: Some(Box::new(extra)), style: Default::default(), grouped: 0 });
                 true
             }
             "Rectangle" => {
@@ -2452,7 +2658,7 @@ impl XReader {
             ..Default::default()
         };
         let color = self.color(a);
-        self.object_arrows.push(Arrow { from, to, kind, color, extra: Some(Box::new(extra)), style });
+        self.object_arrows.push(Arrow { from, to, kind, color, extra: Some(Box::new(extra)), style, grouped: 0 });
         true
     }
     fn finish(mut self) -> Result<Doc, String> {
@@ -2535,6 +2741,33 @@ fn clean_attrs(v: &[(String, String)]) -> impl Iterator<Item = (String, String)>
     v.iter().filter(|(k, _)| !k.starts_with('#')).cloned()
 }
 
+/// Put the page children of each group inside a `<group>`, where the group's first child was.
+fn wrap_groups_xml(page: &mut Node, tags: &[u32], cx: &mut Ctx) {
+    if tags.iter().all(|g| *g == 0) {
+        return;
+    }
+    let kids = std::mem::take(&mut page.children);
+    let mut slots: Vec<Option<Child>> = kids.into_iter().map(Some).collect();
+    for k in 0..slots.len() {
+        let g = tags.get(k).copied().unwrap_or(0);
+        if g == 0 {
+            if let Some(c) = slots[k].take() {
+                page.children.push(c);
+            }
+        } else if slots[k].is_some() {
+            let mut grp = xml::el("group", vec![("id", cx.id(Some(0x0200_0000 | g)).to_string())]);
+            for j in k..slots.len() {
+                if tags.get(j) == Some(&g) {
+                    if let Some(c) = slots[j].take() {
+                        grp.children.push(c);
+                    }
+                }
+            }
+            page.children.push(Child::El(grp));
+        }
+    }
+}
+
 pub fn write_cdxml(doc: &Doc) -> String {
     let mut cx = Ctx::new(doc);
     let fx = doc.file.as_deref();
@@ -2609,6 +2842,8 @@ pub fn write_cdxml(doc: &Doc) -> String {
     let bond_ids: Vec<u32> = doc.bonds.iter().map(|b| cx.id(b.extra.as_ref().map(|e| e.id))).collect();
     let label_font = label_id.to_string();
     let label_font = label_font.as_str();
+    // The group of each page child, to wrap groups when done.
+    let mut tags: Vec<u32> = Vec::new();
     for (frag, fid) in fragments_with_ids(doc) {
         let id = cx.id(fid);
         let mut fnode = xml::el("fragment", vec![("id", id.to_string())]);
@@ -2658,7 +2893,7 @@ pub fn write_cdxml(doc: &Doc) -> String {
             }
             if let Some(text) = label_display(doc, i) {
                 // A scaled structure's labels are written at their real size.
-                let size = doc.style.label_size * a.size / cx.scale;
+                let size = a.label_size(doc.style.label_size) / cx.scale;
                 let tid = cx.id(a.extra.as_ref().map(|e| e.text_id).filter(|i| *i != 0));
                 let mut t = xml::el("t", vec![("id", tid.to_string()), ("p", format!("{} {}", f2(p.x - size * 0.35), f2(p.y + size * 0.36))), ("LabelJustification", "Left".into())]);
                 let mut s = xml::el("s", vec![("font", label_font.into()), ("size", f2(size)), ("face", "96".into())]);
@@ -2732,6 +2967,7 @@ pub fn write_cdxml(doc: &Doc) -> String {
             push_raw(&mut fnode.children, kids);
         }
         page.children.push(Child::El(fnode));
+        tags.resize(page.children.len(), frag_group(doc, &frag));
     }
     // Charge symbols linked to their atoms, as ChemDraw writes them.
     for (i, a) in doc.atoms.iter().enumerate() {
@@ -2739,7 +2975,7 @@ pub fn write_cdxml(doc: &Doc) -> String {
             continue;
         }
         let id = cx.id(Some(atom_ids[i] | 0x0100_0000));
-        let size = doc.style.label_size * a.size / cx.scale;
+        let size = a.label_size(doc.style.label_size) / cx.scale;
         let p = cx.p(a.pos);
         let (x, y) = (f2(p.x + size * 0.55), f2(p.y - size * 0.55));
         let mut g = xml::el(
@@ -2753,29 +2989,35 @@ pub fn write_cdxml(doc: &Doc) -> String {
         );
         g.children.push(Child::El(xml::el("represent", vec![("attribute", "Charge".into()), ("object", atom_ids[i].to_string())])));
         page.children.push(Child::El(g));
+        tags.resize(page.children.len(), a.grouped);
     }
     for c in &doc.captions {
         let id = cx.id(c.extra.as_ref().map(|e| e.id));
         let size = c.size / cx.scale;
         let p = cx.p(c.pos);
         let mut t = xml::el("t", vec![("id", id.to_string()), ("p", format!("{} {}", f2(p.x), f2(p.y + size * 0.8)))]);
-        let unchanged = c.extra.as_ref().map(|e| e.source_label.as_deref() == Some(c.text.as_str()) && !e.xml_children.is_empty()).unwrap_or(false);
+        let unchanged = c.extra.as_ref().map(|e| e.source_label.as_deref() == Some(c.look().as_str()) && !e.xml_children.is_empty()).unwrap_or(false);
         if let Some(e) = &c.extra {
             t.attrs.extend(clean_attrs(&e.xml_attrs));
+        }
+        if !c.align.is_left() {
+            t.attrs.push(("Justification".into(), align_name(c.align).into()));
         }
         if unchanged {
             push_raw(&mut t.children, &c.extra.as_ref().unwrap().xml_children);
         } else {
-            let face = (if c.bold { 1 } else { 0 }) | (if c.italic { 2 } else { 0 }) | (if c.formula { 0x60 } else { 0 });
             let cfont = if c.serif { serif_id } else { sans_id };
-            let mut s = xml::el("s", vec![("font", cfont.to_string()), ("size", f2(size)), ("face", face.to_string())]);
-            if let Some(ci) = cx.color_index(c.color) {
-                s.attrs.push(("color".into(), ci.to_string()));
+            for (_, run, face) in caption_runs_out(c) {
+                let mut s = xml::el("s", vec![("font", cfont.to_string()), ("size", f2(size)), ("face", face.to_string())]);
+                if let Some(ci) = cx.color_index(c.color) {
+                    s.attrs.push(("color".into(), ci.to_string()));
+                }
+                s.children.push(Child::Text(run));
+                t.children.push(Child::El(s));
             }
-            s.children.push(Child::Text(c.text.clone()));
-            t.children.push(Child::El(s));
         }
         page.children.push(Child::El(t));
+        tags.resize(page.children.len(), c.grouped);
     }
     for a in &doc.arrows {
         let id = cx.id(a.extra.as_ref().map(|e| e.id));
@@ -2825,12 +3067,14 @@ pub fn write_cdxml(doc: &Doc) -> String {
             n.attrs.push(("color".into(), ci.to_string()));
         }
         page.children.push(Child::El(n));
+        tags.resize(page.children.len(), a.grouped);
     }
     let mut groups = Vec::new();
     for s in &doc.shapes {
         if s.is_bracket() {
             let (gs, g) = write_bracket_xml(&mut cx, doc, s, &atom_ids, &bond_ids, label_font);
             page.children.extend(gs.into_iter().map(Child::El));
+            tags.resize(page.children.len(), s.grouped);
             groups.extend(g);
             continue;
         }
@@ -2861,11 +3105,14 @@ pub fn write_cdxml(doc: &Doc) -> String {
             push_raw(&mut n.children, &e.xml_children);
         }
         page.children.push(Child::El(n));
+        tags.resize(page.children.len(), s.grouped);
     }
     page.children.extend(groups.into_iter().map(Child::El));
     if let Some(f) = fx {
         push_raw(&mut page.children, &f.xml_page_children);
     }
+    tags.resize(page.children.len(), 0);
+    wrap_groups_xml(&mut page, &tags, &mut cx);
     let mut ct = xml::el("colortable", vec![]);
     for c in &cx.colors {
         ct.children.push(Child::El(xml::el("color", vec![("r", f4(c[0] as f32 / 255.0)), ("g", f4(c[1] as f32 / 255.0)), ("b", f4(c[2] as f32 / 255.0))])));

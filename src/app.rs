@@ -12,9 +12,12 @@ use std::collections::{HashSet, hash_map::DefaultHasher};
 use std::hash::{Hash, Hasher};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
+use menubar::{Entry, Menu};
+pub(crate) use menubar::{Kind as MenuKind, Spec as MenuSpec};
 
 mod arrowpick;
 mod isotope;
+mod menubar;
 mod menus;
 mod nmrui;
 mod panels;
@@ -170,6 +173,12 @@ pub struct App {
     caption_bold: bool,
     caption_italic: bool,
     caption_formula: bool,
+    caption_align: crate::doc::TextAlign,
+    /// The frame of the last arrow-key move of the selection.
+    nudge_frame: u64,
+    /// Width the current tool options took last frame; when they do not fit beside the main
+    /// buttons they get a second toolbar row.
+    options_width: f32,
     view_initialized: bool,
     init_frames: u32,
     /// The atom hot keys act on when the pointer isn't over the structure (shown as a green dot).
@@ -345,6 +354,9 @@ impl App {
             caption_bold: false,
             caption_italic: false,
             caption_formula: false,
+            caption_align: Default::default(),
+            nudge_frame: 0,
+            options_width: 0.0,
             view_initialized: false,
             hotspot: None,
             bracket_label: "n".into(),
@@ -1123,7 +1135,7 @@ impl App {
                 if !fresh {
                     self.checkpoint();
                 }
-                self.doc.captions[idx].text = text;
+                self.doc.captions[idx].set_text(text);
                 self.dirty = true;
             }
         }
@@ -1815,6 +1827,7 @@ impl Windows {
 impl eframe::App for Windows {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        crate::doc::set_measure_context(&ctx);
         if !self.main.gone {
             self.main.window_ui(ui);
         } else {
@@ -1883,7 +1896,11 @@ impl eframe::App for Windows {
         // a click on the Dock icon opens a new window.
         if self.main.gone {
             let stay = cfg!(target_os = "macos") && !self.quitting && self.main.shot_path.is_none() && !self.main.embedded;
-            if self.others.is_empty() && stay {
+            if self.others.is_empty() && stay && crate::macapp::quit_chosen() {
+                // Quit from the menu bar with every window closed.
+                self.quitting = true;
+                ctx.request_repaint();
+            } else if self.others.is_empty() && stay {
                 if ctx.input_for(egui::ViewportId::ROOT, |i| i.viewport().close_requested()) {
                     ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::CancelClose);
                 }
@@ -1923,13 +1940,26 @@ impl App {
         self.ole_frame(&ctx);
         self.handle_close(&ctx);
         self.tidy_selection();
+        if matches!(self.tool, Tool::Lasso | Tool::Marquee) {
+            let mut sel = std::mem::take(&mut self.sel);
+            self.doc.widen_to_groups(&mut sel);
+            self.sel = sel;
+        }
+        self.sync_text_settings();
         self.update_title(&ctx);
         self.shortcuts(&ctx);
         self.update_analysis();
 
-        egui::Panel::top("menu").frame(egui::Frame::default().fill(PANEL_BG).inner_margin(egui::Margin::symmetric(6, 2))).show(ui, |ui| {
-            egui::MenuBar::new().ui(ui, |ui| self.menus(ui, &ctx));
-        });
+        if self.mac_menu_bar() {
+            // The menus are in the Mac menu bar, showing the front window's state.
+            if ctx.input(|i| i.viewport().focused) == Some(true) {
+                self.native_menus(&ctx);
+            }
+        } else {
+            egui::Panel::top("menu").frame(egui::Frame::default().fill(PANEL_BG).inner_margin(egui::Margin::symmetric(6, 2))).show(ui, |ui| {
+                egui::MenuBar::new().ui(ui, |ui| self.menus(&mut menubar::EguiMenu { ui }, &ctx));
+            });
+        }
         egui::Panel::top("toolbar").frame(egui::Frame::default().fill(PANEL_BG).inner_margin(egui::Margin::symmetric(8, 4))).show(ui, |ui| {
             self.toolbar(ui, &ctx);
         });
@@ -2459,6 +2489,15 @@ impl App {
             let c = self.canvas.center();
             self.set_zoom(self.zoom / 2.0, c);
         }
+        if cmd(Key::U) {
+            self.apply_mark(crate::doc::MARK_UNDER, ctx);
+        }
+        if cmd(Key::G) {
+            self.group_selection(true);
+        }
+        if cmd_shift(Key::G) {
+            self.group_selection(false);
+        }
         for (k, st) in [(Key::T, menus::TextStyle::Plain), (Key::B, menus::TextStyle::Bold), (Key::I, menus::TextStyle::Italic), (Key::F, menus::TextStyle::Formula)] {
             if cmd(k) {
                 self.set_text_style(st);
@@ -2551,6 +2590,20 @@ impl App {
                             Key::ArrowUp => vec2(0.0, -1.0),
                             _ => vec2(0.0, 1.0),
                         };
+                        // A selection moves: 1 pt a press, 10 pt with Shift (one undo step for
+                        // presses in a row).
+                        if !self.sel.is_empty() && !modifiers.command {
+                            let pt = BOND_LEN / self.doc.style.bond_length.max(1.0);
+                            let step = if modifiers.shift { 10.0 * pt } else { pt };
+                            if self.frame > self.nudge_frame + 60 {
+                                self.checkpoint();
+                            }
+                            self.nudge_frame = self.frame;
+                            let sel = self.sel.clone();
+                            self.doc.translate(&sel, d * step);
+                            self.dirty = true;
+                            continue;
+                        }
                         let from = self.hotspot.or(match self.hover {
                             Some(Hit::Atom(i)) => Some(i),
                             _ => None,
@@ -2599,7 +2652,7 @@ impl App {
     // Menus and bars
 
     fn toolbar(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        ui.horizontal(|ui| {
+        let room = ui.horizontal(|ui| {
             if ui.button("New").on_hover_text(keys("New document in a new window (⌘N)")).clicked() {
                 self.new_window(None);
             }
@@ -2634,8 +2687,28 @@ impl App {
                 self.clean_up();
             }
             ui.separator();
-            // Options for the current tool.
-            match self.tool {
+            // Options for the current tool; in a narrow window they move to a second row rather
+            // than run under the Side Panel button or get cut off.
+            let room = ui.available_width() - 110.0;
+            if self.options_width <= room {
+                self.options_width = ui.horizontal(|ui| self.tool_options(ui, ctx)).response.rect.width();
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui.selectable_label(self.show_panel, "Side Panel").clicked() {
+                    self.show_panel = !self.show_panel;
+                }
+            });
+            room
+        }).inner;
+        if self.options_width > room {
+            let w = ui.horizontal(|ui| self.tool_options(ui, ctx)).response.rect.width();
+            // Back to one row once the window is wide enough again.
+            self.options_width = w;
+        }
+    }
+
+    fn tool_options(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        match self.tool {
                 Tool::Arrow => self.arrow_toolbar_ui(ui),
                 Tool::Shape => {
                     for k in [ShapeKind::Rect, ShapeKind::RoundRect, ShapeKind::Ellipse, ShapeKind::Brackets, ShapeKind::Parens] {
@@ -2668,36 +2741,21 @@ impl App {
                         self.template_window = Some(self.template.map(|t| t.0).unwrap_or(0));
                     }
                 }
-                Tool::Text => {
-                    ui.label("Caption:");
-                    ui.add(egui::DragValue::new(&mut self.caption_size).range(6.0..=48.0).suffix(" pt"));
-                    ui.toggle_value(&mut self.caption_bold, egui::RichText::new("B").strong());
-                    ui.toggle_value(&mut self.caption_italic, egui::RichText::new("I").italics());
-                    ui.toggle_value(&mut self.caption_formula, "Formula").on_hover_text("Numbers after letters become subscripts");
+                _ if self.tool == Tool::Text || !self.text_targets().is_empty() => {
+                    self.text_ribbon(ui, ctx);
+                    if !self.sel.atoms.is_empty() {
+                        ui.separator();
+                        self.label_ribbon(ui);
+                    }
                 }
+                Tool::Lasso | Tool::Marquee if !self.sel.atoms.is_empty() => self.label_ribbon(ui),
                 _ => {
                     ui.label(egui::RichText::new(self.tool.name()).color(Color32::DARK_GRAY));
                     if self.sel.shapes.iter().any(|&i| self.doc.shapes.get(i).is_some_and(|s| s.is_bracket())) {
                         self.bracket_index_ui(ui);
                     }
                 }
-            }
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.selectable_label(self.show_panel, "Side Panel").clicked() {
-                    self.show_panel = !self.show_panel;
-                }
-                ui.separator();
-                for (name, c) in COLORS.iter().rev() {
-                    let (resp, painter) = ui.allocate_painter(vec2(16.0, 16.0), Sense::click());
-                    let col = c.map(|c| Color32::from_rgb(c[0], c[1], c[2])).unwrap_or(Color32::BLACK);
-                    painter.rect_filled(resp.rect.shrink(1.0), 3.0, col);
-                    if resp.on_hover_text(format!("Colour selection: {}", name)).clicked() {
-                        self.apply_color(*c);
-                    }
-                }
-                ui.label("Colour:");
-            });
-        });
+        }
     }
 
     fn status_bar(&mut self, ui: &mut egui::Ui) {
@@ -2853,9 +2911,33 @@ impl App {
     }
 
     /// The list of ready-made drawing settings, plus "Other…" to copy them from a file.
-    fn style_menu(&mut self, ui: &mut egui::Ui) {
-        if ui.button("Other…").on_hover_text("Use the drawing settings of another document or stationery file").clicked() {
-            ui.close();
+    /// On a Mac the menus go in the menu bar at the top of the screen.
+    fn mac_menu_bar(&self) -> bool {
+        cfg!(target_os = "macos") && !self.embedded
+    }
+
+    /// Write the menus down for the Mac menu bar, doing what was chosen there.
+    fn native_menus(&mut self, ctx: &egui::Context) {
+        let fire = match crate::macapp::take_menu_action() {
+            Some(crate::macapp::Fired::Item(i)) => Some(i),
+            Some(crate::macapp::Fired::Quit) => {
+                // Every window closes (each asks to save its changes first).
+                self.quit_request = true;
+                None
+            }
+            Some(crate::macapp::Fired::About) => {
+                self.show_about = true;
+                None
+            }
+            None => None,
+        };
+        let mut r = menubar::Recorder { out: Vec::new(), fire };
+        self.menus(&mut r, ctx);
+        crate::macapp::set_menus(&r.out);
+    }
+
+    fn style_menu(&mut self, m: &mut dyn Menu) {
+        if m.item_tip(true, "Other…", "", "Use the drawing settings of another document or stationery file") {
             let f = rfd::FileDialog::new()
                 .add_filter("CDX and CDXML documents and stationery", &["cdx", "cdxml", "ctp"])
                 .pick_file();
@@ -2870,11 +2952,10 @@ impl App {
                 }
             }
         }
-        ui.separator();
+        m.separator();
         for p in styles::PRESETS {
             let on = self.doc.style.name == p.name;
-            if ui.add(egui::Button::selectable(on, p.name)).clicked() {
-                ui.close();
+            if m.check(on, p.name, "") {
                 self.apply_style(styles::to_style(p, self.doc.style.show_warnings));
             }
         }
@@ -3380,6 +3461,9 @@ impl App {
                         color: None,
                         extra: None,
                         seq: None,
+                        align: self.caption_align,
+                        marks: Vec::new(),
+                        grouped: 0,
                     });
                     let idx = self.doc.captions.len() - 1;
                     self.editing = Some(Editing::Caption { idx, text: String::new(), fresh: true });
@@ -3414,7 +3498,7 @@ impl App {
             },
             Tool::Arrow => {
                 self.checkpoint();
-                self.doc.arrows.push(Arrow { from: p, to: p + vec2(BOND_LEN * 2.5, 0.0), kind: self.arrow_kind, color: None, extra: None, style: self.arrow_style });
+                self.doc.arrows.push(Arrow { from: p, to: p + vec2(BOND_LEN * 2.5, 0.0), kind: self.arrow_kind, color: None, extra: None, style: self.arrow_style, grouped: 0 });
             }
             Tool::Shape => {}
         }
@@ -3471,7 +3555,7 @@ impl App {
                     } else {
                         cur
                     };
-                    self.doc.arrows.push(Arrow { from: start, to: end, kind: self.arrow_kind, color: None, extra: None, style: self.arrow_style });
+                    self.doc.arrows.push(Arrow { from: start, to: end, kind: self.arrow_kind, color: None, extra: None, style: self.arrow_style, grouped: 0 });
                 }
             }
             Drag::Shape { start, cur } => {
@@ -3704,7 +3788,7 @@ impl App {
                 cv.painter.add(egui::Shape::dashed_line(&s, Stroke::new(1.0, ACCENT), 4.0, 3.0));
             }
             Some(Drag::Arrow { start, cur }) => {
-                let a = Arrow { from: *start, to: *cur, kind: self.arrow_kind, color: Some([90, 140, 230]), extra: None, style: self.arrow_style };
+                let a = Arrow { from: *start, to: *cur, kind: self.arrow_kind, color: Some([90, 140, 230]), extra: None, style: self.arrow_style, grouped: 0 };
                 render::draw_arrow(&a, cv, self.doc.style.line_width, self.doc.style.ink());
             }
             Some(Drag::Shape { start, cur }) => {
@@ -3761,7 +3845,7 @@ impl App {
                 let te = if is_label {
                     egui::TextEdit::singleline(text).desired_width(90.0).hint_text("e.g. OH")
                 } else {
-                    egui::TextEdit::multiline(text).desired_width(220.0).desired_rows(2).hint_text("caption text")
+                    egui::TextEdit::multiline(text).id(egui::Id::new(menus::CAPTION_EDIT)).desired_width(220.0).desired_rows(2).hint_text("caption text")
                 };
                 let r = ui.add(te);
                 if focus {
@@ -3862,16 +3946,6 @@ impl App {
         }
     }
 }
-
-const COLORS: &[(&str, Option<Rgb>)] = &[
-    ("Black", None),
-    ("Red", Some([220, 30, 30])),
-    ("Orange", Some([235, 130, 0])),
-    ("Green", Some([20, 150, 50])),
-    ("Blue", Some([30, 80, 220])),
-    ("Purple", Some([130, 40, 180])),
-    ("Grey", Some([120, 120, 120])),
-];
 
 /// Key combinations as the system writes them. Texts use the Mac symbols (⌘ ⌥ ⇧); on Windows
 /// and Linux they become "Ctrl+Alt+Shift+K" in that order (⌘ is the Ctrl key there).
