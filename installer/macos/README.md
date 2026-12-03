@@ -32,4 +32,10 @@ The script works from any folder, including iCloud Drive.
 - `build-on-mac.command`: installs what's missing, then runs `build-dmg.sh`.
 - `build-dmg.sh`: builds `Formula.app` and the disk image. The version comes from
   `Cargo.toml`.
-- `icon-1024.png`: the app icon, drawn by `tools/make_icon.py`.
+- `Formula.icon`: the app icon as an Icon Composer file (a blue background and the azulene
+  drawing as a white vector layer), written by `tools/make_icon.py`. It follows Apple's rules
+  for macOS 26 icons: macOS adds the rounded shape, Liquid Glass and the dark, clear and tinted
+  looks. Open it in Icon Composer (comes with Xcode) to preview or adjust it.
+- `icon-compiled/`: `Formula.icon` compiled by Xcode's `actool` into `Assets.car` (macOS 26
+  and newer) and `Formula.icns` (older macOS). `build-dmg.sh` recompiles it when Xcode is
+  installed and uses these copies when it isn't.

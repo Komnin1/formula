@@ -58,5 +58,5 @@ The steps are in `.github/workflows/windows-installer.yml`.
   Word as objects; double-click one to edit it. Uninstalling removes the registration.
 - **Fonts:** atom labels use Arial and Times New Roman, which come with Windows.
 - **Changing the icon:** the icon is drawn by `app/tools/make_icon.py`, which saves
-  `formula.ico` here, `assets/icon.png` for the window and `installer/macos/icon-1024.png`
+  `formula.ico` here, `assets/icon.png` for the window and `installer/macos/Formula.icon`
   for the Mac app.

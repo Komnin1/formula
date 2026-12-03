@@ -13,7 +13,11 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
-## 0.0.9 — not yet released
+## Not yet released
+
+- The Mac app icon follows Apple's rules for macOS 26 icons: it is an Icon Composer file with a square, unmasked background and the azulene drawing as a vector layer, so macOS gives it its rounded shape, Liquid Glass and the dark, clear and tinted looks. Older macOS versions get an icon generated from the same file.
+
+## 0.0.9 — 2026-12-02
 
 - Names for open chains of silicon, germanium, tin and lead atoms, joined directly or through oxygen, sulfur, selenium or tellurium (siloxanes among them), both as parent compounds and as substituent groups. Cyclic siloxanes are named too.
 - Names for disulfides, diselenides and ditellurides, and for selenoxides and selenones.
