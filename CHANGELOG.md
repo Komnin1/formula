@@ -13,7 +13,7 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
-## Not yet released
+## 0.0.10 — 2026-12-08
 
 - Names for inorganic compounds, drawn or written as text: oxoacids (sulfuric, sulfurous, thionic, nitric, phosphoric, boric, halogen oxoacids and others), hydrides, oxides and halides. Formulae written as text are named too: acids ("H2SO4"), salts with the metal's charge where it varies ("FeCl3" → iron(III) chloride, "CuSO4·5H2O" → copper(II) sulfate pentahydrate), binary compounds ("N2O5" → dinitrogen pentaoxide) and alkanes ("C2H6" → ethane). A formula typed into the name box inserts the compound.
 - ¹H NMR: protonated nitrogen (iminium, ammonium, pyridinium N–H, 8–15 ppm) and iminium C–H are predicted far downfield, as are H-bonded and acidic O–H: enols of 1,3-dicarbonyls (15.5 ppm), phenols with an ortho carbonyl, imine or nitro group (10.6–13.2 ppm), sulfonic and phosphoric acids, and oximes.

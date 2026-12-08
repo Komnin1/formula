@@ -4,7 +4,7 @@ A free desktop editor for chemical structures and reactions, for macOS, Windows 
 Draw molecules for papers and reports, check formulas and masses, predict NMR spectra and
 exchange files in CDX/CDXML, Molfile and SMILES — all offline.
 
-Version 0.0.9 (see [CHANGELOG.md](CHANGELOG.md)). Developed by Arkadiy Bazhin with the help
+Version 0.0.10 (see [CHANGELOG.md](CHANGELOG.md)). Developed by Arkadiy Bazhin with the help
 of CraftAnything and Claude Code.
 
 ![Formula with the ACS Document 1996 style](shots/acs.png)
