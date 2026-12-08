@@ -21,6 +21,7 @@ mod formats;
 mod hetero;
 mod hotkeys;
 mod icons;
+mod inorganic;
 mod iupac;
 mod macapp;
 mod names;
@@ -121,6 +122,7 @@ fn main() -> eframe::Result {
         clipboard_shortcuts: !clip::NATIVE,
         ..Default::default()
     };
+    macapp::before_launch();
     let result = eframe::run_native(app::APP_NAME, options, Box::new(move |cc| {
         let first = app::App::new(cc, shot, open);
         Ok(Box::new(app::Windows::new(first, &cc.egui_ctx)))

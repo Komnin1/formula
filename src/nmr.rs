@@ -537,6 +537,34 @@ impl Mol {
 
     /// An acceptor ortho to an aroyl group that the amide N–H can hydrogen-bond to
     /// (P=O, ester or ketone C=O, NO2, OR): a six- or seven-membered ring.
+    /// A phenol O–H H-bonded to a group on the next ring atom, and its shift: salicylaldimine
+    /// 13.2, 2'-hydroxyacetophenone 12.2, salicylaldehyde 11.0, methyl salicylate 10.8,
+    /// 2-nitrophenol 10.6.
+    fn ortho_hbond(&self, r: usize) -> Option<f64> {
+        let mut best: Option<f64> = None;
+        for q in self.nbrs(r).filter(|q| self.arom[*q]) {
+            for y in self.nbrs(q).filter(|y| !self.arom[*y] && *y != r) {
+                let v = if self.carbonyl(y) {
+                    if self.h[y] > 0 {
+                        11.0
+                    } else if self.nbrs(y).any(|z| matches!(self.el[z], 8 | 7) && self.order(y, z) == 1) {
+                        10.8
+                    } else {
+                        12.2
+                    }
+                } else if self.el[y] == 6 && self.adj[y].iter().any(|(z, o)| *o == 2 && self.el[*z] == 7) {
+                    13.2
+                } else if self.el[y] == 7 && self.nbrs(y).filter(|z| self.el[*z] == 8).count() >= 2 {
+                    10.6
+                } else {
+                    continue;
+                };
+                best = Some(best.map_or(v, |b: f64| b.max(v)));
+            }
+        }
+        best
+    }
+
     fn ortho_acceptor(&self, c: usize) -> bool {
         let Some(r) = self.nbrs(c).find(|y| self.arom[*y]) else { return false };
         for q in self.nbrs(r).filter(|q| *q != c && self.arom[*q]) {
@@ -620,8 +648,13 @@ impl Mol {
                         out.push(site(if conj { 3.05 } else { 1.95 }, "≡CH", false));
                     } else if let Some(b) = self.adj[a].iter().find(|(y, o)| *o == 2 && self.el[*y] == 6).map(|x| x.0) {
                         out.extend(self.alkene_h(a, b));
-                    } else if self.adj[a].iter().any(|(y, o)| *o == 2 && self.el[*y] == 7) {
-                        out.push(site(8.1, "CH=N", false));
+                    } else if let Some(&(y, _)) = self.adj[a].iter().find(|(y, o)| *o == 2 && self.el[*y] == 7) {
+                        // Iminium C–H (CH=N⁺) is further downfield than an imine's.
+                        if self.charge[y] > 0 {
+                            out.push(site(9.0, "CH=N⁺", false));
+                        } else {
+                            out.push(site(8.1, "CH=N", false));
+                        }
                     } else if self.sp3(a) {
                         let (s, w) = self.sp3_h(a);
                         out.push(site(s, w, false));
@@ -632,13 +665,48 @@ impl Mol {
                 7 if self.amide_c(a).is_some() => out.extend(self.amide_h(a)),
                 8 => {
                     let nb: Vec<usize> = self.nbrs(a).collect();
-                    let s = match nb.first() {
-                        Some(&y) if self.carbonyl(y) => 11.5,
-                        Some(&y) if self.arom[y] || self.adj[y].iter().any(|(_, o)| *o == 2) => 5.5,
-                        Some(_) => 2.0,
-                        None => 1.56,
+                    let oxo = |y: usize| self.adj[y].iter().filter(|(z, o)| *o == 2 && self.el[*z] == 8).count();
+                    let (s, what) = match nb.first() {
+                        Some(&y) if self.carbonyl(y) => (if self.nbrs(y).any(|z| self.arom[z]) { 12.0 } else { 11.5 }, "COOH"),
+                        // Sulfonic and phosphoric/phosphonic acids.
+                        Some(&y) if self.el[y] == 16 && oxo(y) >= 2 => (11.0, "SO3H"),
+                        Some(&y) if self.el[y] == 15 && oxo(y) >= 1 => (10.5, "P–OH"),
+                        // Oximes C=N–OH.
+                        Some(&y) if self.el[y] == 7 && self.charge[y] == 0 && self.adj[y].iter().any(|(_, o)| *o == 2) => (9.5, "=N–OH"),
+                        Some(&y) if self.arom[y] => match self.ortho_hbond(y) {
+                            Some(v) => (v, "OH (H-bonded)"),
+                            None => (5.5, "OH"),
+                        },
+                        Some(&y) if self.adj[y].iter().any(|(_, o)| *o == 2) => {
+                            // Enols of 1,3-dicarbonyls, H-bonded in a six-membered ring
+                            // (acetylacetone enol 15.5).
+                            let enol = self.adj[y].iter().any(|(z, o)| *o == 2 && self.el[*z] == 6 && self.nbrs(*z).any(|w| w != y && self.carbonyl(w)));
+                            if enol { (15.5, "enol OH (H-bonded)") } else { (5.5, "OH") }
+                        }
+                        Some(_) => (2.0, "OH"),
+                        None => (1.56, "OH"),
                     };
-                    out.push(site(s, if s > 10.0 { "COOH" } else { "OH" }, true));
+                    out.push(site(s, what, true));
+                }
+                // Protonated nitrogen: iminium, ammonium and pyridinium N–H, far downfield in
+                // CDCl3 (Et3NH⁺ 11.7, pyridinium 14–16, iminium 12–14).
+                7 if self.charge[a] > 0 => {
+                    let nb: Vec<usize> = self.nbrs(a).collect();
+                    let aryl = nb.iter().any(|y| self.arom[*y]);
+                    let (s, what) = if self.arom[a] {
+                        let more_n = self.aring_of(a).is_some_and(|r| r.iter().filter(|x| self.el[**x] == 7).count() > 1);
+                        (if more_n { 13.5 } else { 14.5 }, "NH⁺ (aromatic)")
+                    } else if let Some(&(c, _)) = self.adj[a].iter().find(|(y, o)| *o == 2 && self.el[*y] == 6) {
+                        // Amidinium and guanidinium N–H share the charge and are less shifted.
+                        if self.nbrs(c).any(|y| y != a && self.el[y] == 7) { (8.5, "NH⁺ (amidinium)") } else { (13.0, "NH⁺ (iminium)") }
+                    } else {
+                        match self.h[a] {
+                            1 => (if aryl { 10.5 } else { 11.5 }, "NH⁺ (ammonium)"),
+                            2 => (if aryl { 10.0 } else { 9.5 }, "NH₂⁺ (ammonium)"),
+                            _ => (if aryl { 10.0 } else { 8.2 }, "NH₃⁺ (ammonium)"),
+                        }
+                    };
+                    out.push(site(s, what, true));
                 }
                 7 => {
                     let nb: Vec<usize> = self.nbrs(a).collect();

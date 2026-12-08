@@ -70,10 +70,100 @@ cat > "$BUNDLE/Contents/Info.plist" <<PLIST
     <key>LSMinimumSystemVersion</key><string>11.0</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.education</string>
     <key>NSHighResolutionCapable</key><true/>
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key><string>ChemDraw Drawing</string>
+            <key>CFBundleTypeRole</key><string>Editor</string>
+            <key>LSHandlerRank</key><string>Alternate</string>
+            <key>LSItemContentTypes</key>
+            <array><string>com.revvity.cdx</string><string>com.perkinelmer.cdx</string><string>com.cambridgesoft.cdx</string></array>
+        </dict>
+        <dict>
+            <key>CFBundleTypeName</key><string>ChemDraw XML Drawing</string>
+            <key>CFBundleTypeRole</key><string>Editor</string>
+            <key>LSHandlerRank</key><string>Alternate</string>
+            <key>LSItemContentTypes</key>
+            <array><string>com.revvity.cdxml</string><string>com.perkinelmer.cdxml</string><string>com.cambridgesoft.cdxml</string></array>
+        </dict>
+        <dict>
+            <key>CFBundleTypeName</key><string>ChemDraw Template</string>
+            <key>CFBundleTypeRole</key><string>Viewer</string>
+            <key>LSHandlerRank</key><string>Alternate</string>
+            <key>LSItemContentTypes</key>
+            <array><string>com.revvity.ctp</string><string>com.perkinelmer.ctp</string><string>com.cambridgesoft.ctp</string></array>
+        </dict>
+        <dict>
+            <key>CFBundleTypeName</key><string>MDL Molfile</string>
+            <key>CFBundleTypeRole</key><string>Editor</string>
+            <key>LSHandlerRank</key><string>Alternate</string>
+            <key>LSItemContentTypes</key>
+            <array><string>com.mdli.molfile</string><string>com.revvity.external.mdl3000</string></array>
+        </dict>
+        <dict>
+            <key>CFBundleTypeName</key><string>Chemical structure file</string>
+            <key>CFBundleTypeRole</key><string>Viewer</string>
+            <key>LSHandlerRank</key><string>Alternate</string>
+            <key>LSItemContentTypes</key>
+            <array><string>com.mdli.sketchfile</string><string>com.revvity.external.sdf3</string><string>com.revvity.external.rxn</string><string>com.revvity.external.rxn3</string><string>com.revvity.external.cml</string><string>org.opensmiles.smiles</string></array>
+        </dict>
+    </array>
+    <key>UTImportedTypeDeclarations</key>
+    <array>
+        <dict>
+            <key>UTTypeIdentifier</key><string>com.cambridgesoft.cdx</string>
+            <key>UTTypeDescription</key><string>ChemDraw Drawing</string>
+            <key>UTTypeConformsTo</key><array><string>public.data</string></array>
+            <key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>cdx</string></array></dict>
+        </dict>
+        <dict>
+            <key>UTTypeIdentifier</key><string>com.cambridgesoft.cdxml</string>
+            <key>UTTypeDescription</key><string>ChemDraw XML Drawing</string>
+            <key>UTTypeConformsTo</key><array><string>public.xml</string></array>
+            <key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>cdxml</string></array></dict>
+        </dict>
+        <dict>
+            <key>UTTypeIdentifier</key><string>com.cambridgesoft.ctp</string>
+            <key>UTTypeDescription</key><string>ChemDraw Template</string>
+            <key>UTTypeConformsTo</key><array><string>public.data</string></array>
+            <key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>ctp</string></array></dict>
+        </dict>
+        <dict>
+            <key>UTTypeIdentifier</key><string>com.mdli.molfile</string>
+            <key>UTTypeDescription</key><string>MDL Molfile</string>
+            <key>UTTypeConformsTo</key><array><string>public.text</string></array>
+            <key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>mol</string></array></dict>
+        </dict>
+        <dict>
+            <key>UTTypeIdentifier</key><string>com.mdli.sketchfile</string>
+            <key>UTTypeDescription</key><string>MDL SDfile</string>
+            <key>UTTypeConformsTo</key><array><string>public.text</string></array>
+            <key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>sdf</string><string>sd</string></array></dict>
+        </dict>
+        <dict>
+            <key>UTTypeIdentifier</key><string>com.revvity.external.rxn</string>
+            <key>UTTypeDescription</key><string>Reaction Molfile</string>
+            <key>UTTypeConformsTo</key><array><string>public.text</string></array>
+            <key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>rxn</string></array></dict>
+        </dict>
+        <dict>
+            <key>UTTypeIdentifier</key><string>com.revvity.external.cml</string>
+            <key>UTTypeDescription</key><string>Chemical Markup Language</string>
+            <key>UTTypeConformsTo</key><array><string>public.text</string></array>
+            <key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>cml</string></array></dict>
+        </dict>
+        <dict>
+            <key>UTTypeIdentifier</key><string>org.opensmiles.smiles</string>
+            <key>UTTypeDescription</key><string>SMILES</string>
+            <key>UTTypeConformsTo</key><array><string>public.text</string></array>
+            <key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>smi</string></array></dict>
+        </dict>
+    </array>
     <key>NSHumanReadableCopyright</key><string>Copyright © Arkadiy Bazhin. MIT License.</string>
 </dict>
 </plist>
 PLIST
+plutil -lint "$BUNDLE/Contents/Info.plist" >/dev/null
 cp "$APP_DIR/LICENSE" "$BUNDLE/Contents/Resources/LICENSE.txt"
 cp "$APP_DIR/THIRD-PARTY.md" "$BUNDLE/Contents/Resources/THIRD-PARTY.txt"
 

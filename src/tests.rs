@@ -2729,3 +2729,152 @@ fn donor_bonds_to_a_metal_add_no_hydrogen() {
     let d = formats::parse_smiles("C[N+](C)(C)C").unwrap();
     assert_eq!(d.implicit_h(1), 0);
 }
+
+/// Inorganic compounds and alkanes: named when drawn and when written as a formula, and the
+/// formula typed into the name box gives the structure.
+#[test]
+fn inorganic_compounds_and_formulae_are_named() {
+    use crate::inorganic::formula_name;
+    let drawn = |smi: &str| names::structure_names(&formats::parse_smiles(smi).unwrap()).1.or(names::structure_names(&formats::parse_smiles(smi).unwrap()).0);
+    for (smi, want) in [
+        ("O=S(O)O", "sulfurous acid"),
+        ("O=S(=O)(O)O", "sulfuric acid"),
+        ("O=S(=O)(O)SSS(O)(=O)=O", "tetrathionic acid"),
+        ("OB(O)O", "boric acid"),
+        ("OP(=O)(O)O", "phosphoric acid"),
+        ("O[N+](=O)[O-]", "nitric acid"),
+        ("OC(=O)O", "carbonic acid"),
+        ("OCl(=O)(=O)=O", "perchloric acid"),
+    ] {
+        assert_eq!(drawn(smi).as_deref(), Some(want), "{smi}");
+    }
+    for (f, want) in [
+        ("C2H6", "ethane"),
+        ("CH4", "methane"),
+        ("C3H8", "propane"),
+        ("C4H10", "butane or 2-methylpropane"),
+        ("H2SO4", "sulfuric acid"),
+        ("H₂SO₄", "sulfuric acid"),
+        ("H2CO3", "carbonic acid"),
+        ("HNO3", "nitric acid"),
+        ("H3BO3", "boric acid"),
+        ("NaCl", "sodium chloride"),
+        ("K2SO4", "potassium sulfate"),
+        ("Ca(OH)2", "calcium hydroxide"),
+        ("(NH4)2SO4", "ammonium sulfate"),
+        ("NaHCO3", "sodium hydrogen carbonate"),
+        ("Na2O2", "sodium peroxide"),
+        ("FeCl3", "iron(III) chloride"),
+        ("Fe2(SO4)3", "iron(III) sulfate"),
+        ("MnO2", "manganese(IV) oxide"),
+        ("KMnO4", "potassium permanganate"),
+        ("CuSO4·5H2O", "copper(II) sulfate pentahydrate"),
+        ("N2O5", "dinitrogen pentaoxide"),
+        ("CCl4", "carbon tetrachloride"),
+        ("CO2", "carbon dioxide"),
+        ("SF6", "sulfur hexafluoride"),
+        ("Cl2O", "dichlorine oxide"),
+    ] {
+        assert_eq!(formula_name(f).as_deref(), Some(want), "{f}");
+    }
+    for f in ["O", "Cl", "OH", "Me", "Ph", "hello", "CH3CH3", "C6H6", "Reaction 1"] {
+        assert_eq!(formula_name(f), None, "{f}");
+    }
+    for (f, want) in [("H2SO4", "H2O4S"), ("C2H6", "C2H6"), ("HNO3", "HNO3"), ("B(OH)3", "BH3O3")] {
+        let d = names::name_to_structure(f).unwrap_or_else(|| panic!("{f}"));
+        assert_eq!(formula_of(&d), want, "{f}");
+    }
+}
+
+/// Protons far downfield: N–H of iminium, ammonium and pyridinium ions, and O–H that is
+/// H-bonded (enols, ortho-acyl phenols) or strongly acidic.
+#[test]
+fn nmr_extreme_downfield_protons() {
+    let top = |smi: &str| {
+        let d = formats::parse_smiles(smi).unwrap();
+        let all: Vec<usize> = (0..d.atoms.len()).collect();
+        let p = crate::nmr::predict(&d, &all);
+        p.h.iter().map(|x| x.shift).fold(f64::MIN, f64::max)
+    };
+    for (smi, want, what) in [
+        ("CC(C)=[NH+]C", 13.0, "iminium N-H"),
+        ("C[NH+](C)C", 11.5, "trimethylammonium"),
+        ("c1cc[nH+]cc1", 14.5, "pyridinium"),
+        ("CC(O)=CC(C)=O", 15.5, "acetylacetone enol"),
+        ("O=Cc1ccccc1O", 11.0, "salicylaldehyde"),
+        ("CC(=O)c1ccccc1O", 12.2, "2'-hydroxyacetophenone"),
+        ("CS(=O)(=O)O", 11.0, "methanesulfonic acid"),
+        ("CC=NO", 9.5, "acetaldoxime"),
+        ("OC(=O)c1ccccc1", 12.0, "benzoic acid"),
+    ] {
+        let got = top(smi);
+        assert!((got - want).abs() < 0.6, "{what}: {got}");
+    }
+    // Iminium C–H.
+    let d = formats::parse_smiles("C[N+](C)=Cc1ccccc1").unwrap();
+    let all: Vec<usize> = (0..d.atoms.len()).collect();
+    let p = crate::nmr::predict(&d, &all);
+    assert!(p.h.iter().any(|x| (x.shift - 9.0).abs() < 0.6), "{:?}", p.h.iter().map(|x| x.shift).collect::<Vec<_>>());
+}
+
+/// A structure inserted where one already is goes beside it, not on top of it.
+#[test]
+fn inserted_structures_do_not_overlap() {
+    let mut doc = formats::parse_smiles("CC(=O)Oc1ccccc1C(O)=O").unwrap();
+    let new = formats::parse_smiles("CCO").unwrap();
+    for _ in 0..4 {
+        let b = new.bounds_of(None).unwrap();
+        let centre = doc.bounds_of(None).unwrap().center();
+        let at = crate::app::free_spot(&doc, b.size(), centre);
+        let placed = egui::Rect::from_center_size(at, b.size());
+        // Clear of every atom already there.
+        assert!(doc.atoms.iter().all(|a| !placed.expand(5.0).contains(a.pos)), "{placed:?}");
+        doc.merge(&new, at - b.center());
+    }
+    // An empty page: the structure goes where it was asked to.
+    let empty = crate::doc::Doc::default();
+    assert_eq!(crate::app::free_spot(&empty, egui::vec2(50.0, 30.0), egui::pos2(100.0, 100.0)), egui::pos2(100.0, 100.0));
+}
+
+#[test]
+fn line_shapes_and_line_styles() {
+    use crate::doc::{LineDash, Selection, Shape, ShapeKind};
+    let mut d = full_sample();
+    let n = d.shapes.len();
+    // A line drawn right to left keeps its direction; a dashed box with rounded ends.
+    d.shapes.push(Shape { color: Some([0, 160, 0]), width: Some(2.5), dash: LineDash::LongShort, round: true, ..Shape::new(egui::pos2(300.0, 200.0), egui::pos2(220.0, 240.0), ShapeKind::Line) });
+    d.shapes.push(Shape { dash: LineDash::Dotted, ..Shape::new(egui::pos2(0.0, 200.0), egui::pos2(60.0, 230.0), ShapeKind::Rect) });
+    for binary in [true, false] {
+        let r = if binary { cdx::read_cdx(&cdx::write_cdx(&d)).unwrap() } else { cdx::read_cdxml(&cdx::write_cdxml(&d)).unwrap() };
+        assert_eq!(r.shapes.len(), n + 2, "binary {binary}");
+        let l = r.shapes.iter().find(|s| s.kind == ShapeKind::Line).expect("line read back");
+        assert!(l.min.x > l.max.x && l.min.y < l.max.y, "direction kept: {:?} {:?}", l.min, l.max);
+        assert_eq!((l.dash, l.round, l.color), (LineDash::LongShort, true, Some([0, 160, 0])));
+        let k = r.style.bond_length / d.style.bond_length;
+        assert!((l.width.unwrap() - 2.5 * k).abs() < 0.05, "width {:?}", l.width);
+        let b = r.shapes.iter().find(|s| s.kind == ShapeKind::Rect).unwrap();
+        assert_eq!((b.dash, b.round, b.width), (LineDash::Dotted, false, None));
+        // No line arrow appears instead of the line.
+        assert_eq!(r.arrows.len(), d.arrows.len());
+    }
+    // The original's dashed lines (no Formula note) read as long dashes.
+    let x = r#"<?xml version="1.0" encoding="UTF-8" ?><CDXML BondLength="14.40"><page id="1"><graphic id="2" BoundingBox="50 10 10 10" GraphicType="Line" ArrowType="NoHead" LineType="Dashed"/></page></CDXML>"#;
+    let r = cdx::read_cdxml(x).unwrap();
+    assert_eq!((r.shapes.len(), r.arrows.len()), (1, 0));
+    assert_eq!((r.shapes[0].kind, r.shapes[0].dash), (ShapeKind::Line, LineDash::Dashed));
+    // A line is hit along its length, not over its box; rotating it keeps it a line.
+    let mut e = crate::doc::Doc::default();
+    e.shapes.push(Shape::new(egui::pos2(0.0, 0.0), egui::pos2(100.0, 100.0), ShapeKind::Line));
+    assert!(e.hit(egui::pos2(50.0, 51.0), 3.0).is_some());
+    assert!(e.hit(egui::pos2(90.0, 10.0), 3.0).is_none());
+    crate::arrange::rotate(&mut e, &Selection { shapes: [0].into(), ..Default::default() }, egui::pos2(50.0, 50.0), 90.0);
+    let s = &e.shapes[0];
+    assert!((s.min - egui::pos2(100.0, 0.0)).length() < 0.01 && (s.max - egui::pos2(0.0, 100.0)).length() < 0.01, "{:?} {:?}", s.min, s.max);
+    // Dashes cover the pattern along a corner, and dots keep their spacing.
+    let pts = [egui::pos2(0.0, 0.0), egui::pos2(10.0, 0.0), egui::pos2(10.0, 10.0)];
+    let runs = crate::render::dash_runs(&pts, &[3.0, 2.0]);
+    assert_eq!(runs.len(), 4);
+    assert_eq!(runs[2], vec![egui::pos2(10.0, 0.0), egui::pos2(10.0, 3.0)]);
+    let dots = crate::render::dash_runs(&[egui::pos2(0.0, 0.0), egui::pos2(9.0, 0.0)], &[0.0, 3.0]);
+    assert_eq!(dots.len(), 4);
+}

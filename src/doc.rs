@@ -117,6 +117,50 @@ pub enum ShapeKind {
     Ellipse,
     Brackets,
     Parens,
+    /// A straight line from `min` to `max` (the two ends, in drawing order; not a box).
+    Line,
+}
+
+/// How a shape's outline is drawn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum LineDash {
+    #[default]
+    Solid,
+    /// Long dashes.
+    Dashed,
+    /// Short dashes.
+    Short,
+    /// Long and short dashes in turn.
+    LongShort,
+    Dotted,
+}
+
+impl LineDash {
+    pub const ALL: [LineDash; 5] = [LineDash::Solid, LineDash::Dashed, LineDash::Short, LineDash::LongShort, LineDash::Dotted];
+    pub fn name(self) -> &'static str {
+        match self {
+            LineDash::Solid => "Solid",
+            LineDash::Dashed => "Long dashes",
+            LineDash::Short => "Short dashes",
+            LineDash::LongShort => "Long and short dashes",
+            LineDash::Dotted => "Dotted",
+        }
+    }
+    pub fn key(self) -> &'static str {
+        match self {
+            LineDash::Solid => "solid",
+            LineDash::Dashed => "dashed",
+            LineDash::Short => "short",
+            LineDash::LongShort => "longshort",
+            LineDash::Dotted => "dotted",
+        }
+    }
+    pub fn from_key(k: &str) -> Option<LineDash> {
+        LineDash::ALL.into_iter().find(|d| d.key() == k)
+    }
+    fn is_solid(&self) -> bool {
+        *self == LineDash::Solid
+    }
 }
 
 pub type Rgb = [u8; 3];
@@ -559,11 +603,22 @@ pub struct Shape {
     /// Group number (0: not in a group): objects of a group are selected together.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub grouped: u32,
+    /// Line width in drawing units (None: the document's line width).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width: Option<f32>,
+    #[serde(default, skip_serializing_if = "LineDash::is_solid")]
+    pub dash: LineDash,
+    /// Rounded line ends (and dots); otherwise straight (square-cut).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub round: bool,
 }
 
 impl Shape {
     pub fn new(min: Pos2, max: Pos2, kind: ShapeKind) -> Self {
-        Shape { min, max, kind, color: None, extra: None, label: None, pair: None, group: None, grouped: 0 }
+        Shape { min, max, kind, color: None, extra: None, label: None, pair: None, group: None, grouped: 0, width: None, dash: LineDash::Solid, round: false }
+    }
+    pub fn is_line(&self) -> bool {
+        self.kind == ShapeKind::Line
     }
     pub fn is_bracket(&self) -> bool {
         matches!(self.kind, ShapeKind::Brackets | ShapeKind::Parens)
@@ -880,6 +935,12 @@ impl Doc {
             }
         }
         for (i, s) in self.shapes.iter().enumerate() {
+            if s.is_line() {
+                if dist_to_segment(p, s.min, s.max) < tol {
+                    return Some(Hit::Shape(i));
+                }
+                continue;
+            }
             let r = egui::Rect::from_two_pos(s.min, s.max);
             if r.expand(tol).contains(p) && !r.shrink(tol).contains(p) {
                 return Some(Hit::Shape(i));
@@ -1176,6 +1237,12 @@ impl Doc {
         for &i in &sel.shapes {
             let a = f(self.shapes[i].min);
             let b = f(self.shapes[i].max);
+            // A line keeps its two ends; a box is kept upright.
+            if self.shapes[i].is_line() {
+                self.shapes[i].min = a;
+                self.shapes[i].max = b;
+                continue;
+            }
             self.shapes[i].min = pos2(a.x.min(b.x), a.y.min(b.y));
             self.shapes[i].max = pos2(a.x.max(b.x), a.y.max(b.y));
         }

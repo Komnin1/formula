@@ -15,6 +15,14 @@ To release a new version:
 
 ## Not yet released
 
+- Names for inorganic compounds, drawn or written as text: oxoacids (sulfuric, sulfurous, thionic, nitric, phosphoric, boric, halogen oxoacids and others), hydrides, oxides and halides. Formulae written as text are named too: acids ("H2SO4"), salts with the metal's charge where it varies ("FeCl3" → iron(III) chloride, "CuSO4·5H2O" → copper(II) sulfate pentahydrate), binary compounds ("N2O5" → dinitrogen pentaoxide) and alkanes ("C2H6" → ethane). A formula typed into the name box inserts the compound.
+- ¹H NMR: protonated nitrogen (iminium, ammonium, pyridinium N–H, 8–15 ppm) and iminium C–H are predicted far downfield, as are H-bonded and acidic O–H: enols of 1,3-dicarbonyls (15.5 ppm), phenols with an ortho carbonyl, imine or nitro group (10.6–13.2 ppm), sulfonic and phosphoric acids, and oximes.
+- Text is edited where it stands, in its dashed box on the canvas, in its own font, size, sub- and superscripts and alignment (no separate editing window). Click outside, press Esc or ⌘Enter to finish.
+- A structure inserted from the name box, SMILES, templates or a file goes beside what is already drawn instead of on top of it.
+- Mac: Formula appears in Finder's Open With for ChemDraw (CDX, CDXML, CTP), Molfile, SDfile, RXN, CML and SMILES files, and opens files chosen there or dropped on its Dock icon. ChemDraw stays the default app until you choose Formula with "Always Open With".
+- Lines as shapes: the Shape tool's first button draws a straight line (Shift: 15° steps). A selected line has a handle at each end to move it.
+- Selected shapes have handles at the middle of each side as well as at the corners, so they can be stretched in one direction; a corner resizes freely, and Shift keeps the proportions. A selection that includes structures, arrows or text still scales as a whole.
+- A Shape tab in the side panel sets the colour, line width, line type (solid, long dashes, short dashes, long and short dashes, dotted) and line ends (straight or rounded) of the selected shapes and of new ones, and has Bring to Front and Send to Back. These are kept in CDX and CDXML files; ChemDraw shows any dashed type as dashed. Plain lines in ChemDraw files open as line shapes.
 - The Mac app icon follows Apple's rules for macOS 26 icons: it is an Icon Composer file with a square, unmasked background and the azulene drawing as a vector layer, so macOS gives it its rounded shape, Liquid Glass and the dark, clear and tinted looks. Older macOS versions get an icon generated from the same file.
 
 ## 0.0.9 — 2026-12-02

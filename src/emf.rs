@@ -258,7 +258,7 @@ pub fn to_emf(doc: &Doc, ctx: &egui::Context, color_atoms: bool, data: Option<&[
     if doc.style.dark {
         cv.poly(&[b.min, pos2(b.max.x, b.min.y), b.max, pos2(b.min.x, b.max.y)], doc.style.paper());
     }
-    render::draw_doc(doc, &mut cv, &render::RenderOpts { color_atoms, warnings: false });
+    render::draw_doc(doc, &mut cv, &render::RenderOpts { color_atoms, warnings: false, hide_caption: None });
     cv.rec_u32s(EMR_EOF, &[0, 16, 20]);
     let body = std::mem::take(&mut cv.out);
     let records = cv.records + 1;

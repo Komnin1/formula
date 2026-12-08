@@ -709,6 +709,13 @@ impl Reader {
             return true;
         }
         match gt {
+            // A plain line (no heads) is a line shape.
+            1 if g.i16(P_ARROWTYPE).unwrap_or(0) == 0 => {
+                let mut s = Shape { color, extra: Some(Box::new(extra)), ..Shape::new(p2, p1, ShapeKind::Line) };
+                shape_line_cdx(g, &mut s);
+                self.doc.shapes.push(s);
+                true
+            }
             1 => {
                 let kind = match g.i16(P_ARROWTYPE).unwrap_or(0) {
                     0 => ArrowKind::Line,
@@ -725,7 +732,9 @@ impl Reader {
             3 => {
                 let kind = if g.i16(P_RECTTYPE).unwrap_or(0) & 1 != 0 { ShapeKind::RoundRect } else { ShapeKind::Rect };
                 let r = egui::Rect::from_two_pos(p1, p2);
-                self.doc.shapes.push(Shape { color, extra: Some(Box::new(extra)), ..Shape::new(r.min, r.max, kind) });
+                let mut s = Shape { color, extra: Some(Box::new(extra)), ..Shape::new(r.min, r.max, kind) };
+                shape_line_cdx(g, &mut s);
+                self.doc.shapes.push(s);
                 true
             }
             6 => {
@@ -742,7 +751,9 @@ impl Reader {
                 let rx = (pos2(rd_i32(ma, 0), rd_i32(ma, 1)) - c).length();
                 let ry = (pos2(rd_i32(mi, 0), rd_i32(mi, 1)) - c).length();
                 extra.cdx_props.retain(|p| ![P_CENTER3D, P_MAJOR3D, P_MINOR3D].contains(&p.0));
-                self.doc.shapes.push(Shape { color, extra: Some(Box::new(extra)), ..Shape::new(c - vec2(rx, ry), c + vec2(rx, ry), ShapeKind::Ellipse) });
+                let mut s = Shape { color, extra: Some(Box::new(extra)), ..Shape::new(c - vec2(rx, ry), c + vec2(rx, ry), ShapeKind::Ellipse) };
+                shape_line_cdx(g, &mut s);
+                self.doc.shapes.push(s);
                 true
             }
             _ => false,
@@ -870,6 +881,11 @@ impl Reader {
             let look = c.look();
             if let Some(e) = c.extra.as_mut() {
                 e.source_label = Some(look);
+            }
+        }
+        for sh in &mut self.doc.shapes {
+            if let Some(w) = sh.width.as_mut() {
+                *w *= s;
             }
         }
         self.doc.style.label_size = 10.0 * s;
@@ -1341,6 +1357,54 @@ fn parse_arrow_note(v: &str) -> Option<(ArrowKind, ArrowStyle)> {
 }
 
 const ARROW_NOTE: &str = "FormulaArrowStyle";
+/// A shape's dash type and line ends ("dotted round"), which the original's files can't say
+/// beyond "dashed". CDXML attribute; in binary files a property of Formula's own (readers skip
+/// properties they don't know).
+const LINE_NOTE: &str = "FormulaLineStyle";
+const P_FORMULA_LINE: u16 = 0x7E01;
+
+fn line_note(s: &Shape) -> Option<String> {
+    (s.dash != LineDash::Solid || s.round).then(|| format!("{}{}", s.dash.key(), if s.round { " round" } else { "" }))
+}
+
+fn apply_line_note(s: &mut Shape, note: &str) {
+    if let Some(d) = note.split_whitespace().next().and_then(LineDash::from_key) {
+        s.dash = d;
+    }
+    s.round = note.split_whitespace().any(|w| w == "round");
+}
+
+/// Line type, width (file units, scaled with the drawing) and Formula's note of a binary graphic.
+fn shape_line_cdx(g: &CObj, s: &mut Shape) {
+    if g.i16(P_ARROW_LINETYPE).unwrap_or(0) & 1 != 0 {
+        s.dash = LineDash::Dashed;
+    }
+    if let Some(w) = g.prop(P_LINEWIDTH).filter(|d| d.len() >= 4).map(|d| rd_i32(d, 0)).filter(|w| *w > 0.0 && *w < 100.0) {
+        s.width = Some(w);
+    }
+    if let Some(n) = g.prop(P_FORMULA_LINE) {
+        apply_line_note(s, &String::from_utf8_lossy(n));
+    }
+    if let Some(e) = s.extra.as_mut() {
+        e.cdx_props.retain(|p| ![P_ARROW_LINETYPE, P_LINEWIDTH, P_FORMULA_LINE].contains(&p.0));
+    }
+}
+
+/// The same for a CDXML graphic.
+fn shape_line_xml(g: &Node, s: &mut Shape) {
+    if g.attr("LineType").is_some_and(|v| v.contains("Dashed")) {
+        s.dash = LineDash::Dashed;
+    }
+    if let Some(w) = g.attr("LineWidth").and_then(|v| v.trim().parse::<f32>().ok()).filter(|w| *w > 0.0 && *w < 100.0) {
+        s.width = Some(w);
+    }
+    if let Some(n) = g.attr(LINE_NOTE) {
+        apply_line_note(s, n);
+    }
+    if let Some(e) = s.extra.as_mut() {
+        e.xml_attrs.retain(|(k, _)| !["LineType", "LineWidth", LINE_NOTE].contains(&k.as_str()));
+    }
+}
 /// An atom's size relative to the document style (scaled structures), kept in CDXML for Formula.
 const ATOM_SIZE_NOTE: &str = "FormulaSize";
 /// Where a dragged charge sign and isotope number sit, relative to their usual place
@@ -2199,8 +2263,17 @@ pub fn write_cdx(doc: &Doc) -> Vec<u8> {
         body.obj(T_GRAPHIC, id);
         let a = cx.p(s.min);
         let b = cx.p(s.max);
-        body.prop(P_BBOX, &rect4(a.y, a.x, b.y, b.x));
+        // A line's first point is its head (here its second end).
+        if s.is_line() {
+            body.prop(P_BBOX, &rect4(b.y, b.x, a.y, a.x));
+        } else {
+            body.prop(P_BBOX, &rect4(a.y, a.x, b.y, b.x));
+        }
         match s.kind {
+            ShapeKind::Line => {
+                body.i16(P_GRAPHICTYPE, 1);
+                body.i16(P_ARROWTYPE, 0);
+            }
             ShapeKind::Rect | ShapeKind::RoundRect => {
                 body.i16(P_GRAPHICTYPE, 3);
                 if s.kind == ShapeKind::RoundRect {
@@ -2218,6 +2291,15 @@ pub fn write_cdx(doc: &Doc) -> Vec<u8> {
         }
         if let Some(ci) = cx.color_index(s.color) {
             body.i16(P_FGCOLOR, ci as i16);
+        }
+        if s.dash != LineDash::Solid {
+            body.i16(P_ARROW_LINETYPE, 1);
+        }
+        if let Some(w) = s.width {
+            body.prop(P_LINEWIDTH, &fx32(w / cx.scale));
+        }
+        if let Some(n) = line_note(s) {
+            body.prop(P_FORMULA_LINE, n.as_bytes());
         }
         if let Some(e) = &s.extra {
             body.props(&e.cdx_props);
@@ -2582,6 +2664,12 @@ impl XReader {
             ..Default::default()
         };
         match g.attr("GraphicType").unwrap_or("") {
+            "Line" if g.attr("ArrowType").unwrap_or("NoHead") == "NoHead" => {
+                let mut s = Shape { color, extra: Some(Box::new(extra)), ..Shape::new(p2, p1, ShapeKind::Line) };
+                shape_line_xml(g, &mut s);
+                self.doc.shapes.push(s);
+                true
+            }
             "Line" => {
                 let kind = match g.attr("ArrowType").unwrap_or("NoHead") {
                     "NoHead" => ArrowKind::Line,
@@ -2600,7 +2688,9 @@ impl XReader {
             "Rectangle" => {
                 let kind = if g.attr("RectangleType").map(|v| v.contains("RoundEdge")).unwrap_or(false) { ShapeKind::RoundRect } else { ShapeKind::Rect };
                 let r = egui::Rect::from_two_pos(p1, p2);
-                self.doc.shapes.push(Shape { color, extra: Some(Box::new(extra)), ..Shape::new(r.min, r.max, kind) });
+                let mut s = Shape { color, extra: Some(Box::new(extra)), ..Shape::new(r.min, r.max, kind) };
+                shape_line_xml(g, &mut s);
+                self.doc.shapes.push(s);
                 true
             }
             "Bracket" => {
@@ -2624,7 +2714,9 @@ impl XReader {
                 let cc = pos2(c[0], c[1]);
                 let rx = (pos2(ma[0], ma[1]) - cc).length();
                 let ry = (pos2(mi[0], mi[1]) - cc).length();
-                self.doc.shapes.push(Shape { color, extra: Some(Box::new(extra)), ..Shape::new(cc - vec2(rx, ry), cc + vec2(rx, ry), ShapeKind::Ellipse) });
+                let mut s = Shape { color, extra: Some(Box::new(extra)), ..Shape::new(cc - vec2(rx, ry), cc + vec2(rx, ry), ShapeKind::Ellipse) };
+                shape_line_xml(g, &mut s);
+                self.doc.shapes.push(s);
                 true
             }
             _ => false,
@@ -3081,8 +3173,13 @@ pub fn write_cdxml(doc: &Doc) -> String {
         let id = cx.id(s.extra.as_ref().map(|e| e.id));
         let a = cx.p(s.min);
         let b = cx.p(s.max);
-        let mut n = xml::el("graphic", vec![("id", id.to_string()), ("BoundingBox", format!("{} {} {} {}", f2(a.x), f2(a.y), f2(b.x), f2(b.y)))]);
+        let (p, q) = if s.is_line() { (b, a) } else { (a, b) };
+        let mut n = xml::el("graphic", vec![("id", id.to_string()), ("BoundingBox", format!("{} {} {} {}", f2(p.x), f2(p.y), f2(q.x), f2(q.y)))]);
         match s.kind {
+            ShapeKind::Line => {
+                n.attrs.push(("GraphicType".into(), "Line".into()));
+                n.attrs.push(("ArrowType".into(), "NoHead".into()));
+            }
             ShapeKind::Rect => n.attrs.push(("GraphicType".into(), "Rectangle".into())),
             ShapeKind::RoundRect => {
                 n.attrs.push(("GraphicType".into(), "Rectangle".into()));
@@ -3099,6 +3196,15 @@ pub fn write_cdxml(doc: &Doc) -> String {
         }
         if let Some(ci) = cx.color_index(s.color) {
             n.attrs.push(("color".into(), ci.to_string()));
+        }
+        if s.dash != LineDash::Solid {
+            n.attrs.push(("LineType".into(), "Dashed".into()));
+        }
+        if let Some(w) = s.width {
+            n.attrs.push(("LineWidth".into(), f2(w / cx.scale)));
+        }
+        if let Some(note) = line_note(s) {
+            n.attrs.push((LINE_NOTE.into(), note));
         }
         if let Some(e) = &s.extra {
             n.attrs.extend(clean_attrs(&e.xml_attrs));

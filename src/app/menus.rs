@@ -47,7 +47,7 @@ pub(super) const CAPTION_EDIT: &str = "caption-edit";
 const TEXT_SIZES: [f32; 10] = [5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 12.0, 14.0, 18.0, 24.0];
 
 /// Colours of the Colors menu: name and colour (None = the foreground colour).
-const MENU_COLORS: &[(&str, Option<Rgb>)] = &[
+pub(super) const MENU_COLORS: &[(&str, Option<Rgb>)] = &[
     ("Red", Some([230, 0, 0])),
     ("Yellow", Some([230, 200, 0])),
     ("Green", Some([0, 160, 0])),
@@ -151,7 +151,8 @@ impl App {
         let m = BOND_LEN * 0.3;
         let r = b.expand(m);
         self.checkpoint();
-        self.doc.shapes.push(Shape::new(r.min, r.max, kind));
+        let lk = self.shape_look;
+        self.doc.shapes.push(Shape { color: lk.color, width: lk.width, dash: lk.dash, round: lk.round, ..Shape::new(r.min, r.max, kind) });
         self.sel.shapes.insert(self.doc.shapes.len() - 1);
         self.status("Added a frame");
     }

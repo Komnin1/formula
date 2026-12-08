@@ -94,6 +94,8 @@ struct Part {
 pub struct RenderOpts {
     pub color_atoms: bool,
     pub warnings: bool,
+    /// A caption not drawn: the one being edited, which its editor shows.
+    pub hide_caption: Option<usize>,
 }
 
 /// Measured label for an atom: where its parts go and how big the box around the symbol is.
@@ -555,8 +557,10 @@ pub fn draw_doc(doc: &Doc, cv: &mut dyn Canvas, opts: &RenderOpts) {
     for a in &doc.arrows {
         draw_arrow(a, cv, lw, ink);
     }
-    for c in &doc.captions {
-        draw_caption(c, cv, ink);
+    for (i, c) in doc.captions.iter().enumerate() {
+        if opts.hide_caption != Some(i) {
+            draw_caption(c, cv, ink);
+        }
     }
 }
 
@@ -975,31 +979,157 @@ pub fn bracket_label_box(s: &Shape, cv: &mut dyn Canvas, text_size: f32) -> Opti
 
 pub fn draw_shape(s: &Shape, cv: &mut dyn Canvas, lw: f32, ink: Color32, text_size: f32) {
     let col = rgb(s.color, ink);
+    let lw = s.width.filter(|w| *w > 0.0).unwrap_or(lw);
     let r = Rect::from_two_pos(s.min, s.max);
     if let Some((p, sz, _)) = bracket_label_box(s, cv, text_size) {
         cv.text(p, s.label.as_deref().unwrap_or(""), sz, col, Face::Regular);
     }
+    // Plain outlines use the canvas's own rectangles and ovals (cleaner in exported files).
+    if s.dash == LineDash::Solid && !s.round {
+        match s.kind {
+            ShapeKind::Rect => return cv.rect(r, lw, col, 0.0),
+            ShapeKind::RoundRect => return cv.rect(r, lw, col, round_radius(r)),
+            ShapeKind::Ellipse => return cv.ellipse(r, lw, col),
+            ShapeKind::Line => return cv.line(s.min, s.max, lw, col),
+            _ => {}
+        }
+    }
+    for path in shape_paths(s) {
+        styled_path(cv, &path, lw, col, s.dash, s.round);
+    }
+}
+
+fn round_radius(r: Rect) -> f32 {
+    (r.width().min(r.height()) * 0.15).min(12.0)
+}
+
+/// A shape's outline as polylines (closed ones end where they start).
+pub fn shape_paths(s: &Shape) -> Vec<Vec<Pos2>> {
+    let r = Rect::from_two_pos(s.min, s.max);
+    let arc = |c: Pos2, rx: f32, ry: f32, a0: f32, a1: f32, n: usize| -> Vec<Pos2> {
+        (0..=n)
+            .map(|k| {
+                let a = (a0 + (a1 - a0) * k as f32 / n as f32).to_radians();
+                pos2(c.x + rx * a.cos(), c.y + ry * a.sin())
+            })
+            .collect()
+    };
     match s.kind {
-        ShapeKind::Rect => cv.rect(r, lw, col, 0.0),
-        ShapeKind::RoundRect => cv.rect(r, lw, col, (r.width().min(r.height()) * 0.15).min(12.0)),
-        ShapeKind::Ellipse => cv.ellipse(r, lw, col),
+        ShapeKind::Line => vec![vec![s.min, s.max]],
+        ShapeKind::Rect => vec![vec![r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom(), r.left_top()]],
+        ShapeKind::RoundRect => {
+            let k = round_radius(r);
+            let mut pts = Vec::new();
+            pts.extend(arc(pos2(r.min.x + k, r.min.y + k), k, k, 180.0, 270.0, 8));
+            pts.extend(arc(pos2(r.max.x - k, r.min.y + k), k, k, 270.0, 360.0, 8));
+            pts.extend(arc(pos2(r.max.x - k, r.max.y - k), k, k, 0.0, 90.0, 8));
+            pts.extend(arc(pos2(r.min.x + k, r.max.y - k), k, k, 90.0, 180.0, 8));
+            pts.push(pts[0]);
+            vec![pts]
+        }
+        ShapeKind::Ellipse => vec![arc(r.center(), r.width() / 2.0, r.height() / 2.0, 0.0, 360.0, 96)],
         ShapeKind::Brackets => {
             let t = (r.height() * 0.08).clamp(4.0, 10.0);
-            cv.polyline(&[pos2(r.min.x + t, r.min.y), r.min, pos2(r.min.x, r.max.y), pos2(r.min.x + t, r.max.y)], lw, col);
-            cv.polyline(&[pos2(r.max.x - t, r.min.y), pos2(r.max.x, r.min.y), r.max, pos2(r.max.x - t, r.max.y)], lw, col);
+            vec![
+                vec![pos2(r.min.x + t, r.min.y), r.min, pos2(r.min.x, r.max.y), pos2(r.min.x + t, r.max.y)],
+                vec![pos2(r.max.x - t, r.min.y), pos2(r.max.x, r.min.y), r.max, pos2(r.max.x - t, r.max.y)],
+            ]
         }
         ShapeKind::Parens => {
             let bulge = (r.height() * 0.12).clamp(4.0, 14.0);
-            for (x, s) in [(r.min.x, -1.0f32), (r.max.x, 1.0)] {
-                let pts: Vec<Pos2> = (0..=20)
-                    .map(|k| {
-                        let t = k as f32 / 20.0;
-                        let y = r.min.y + r.height() * t;
-                        let off = (t * std::f32::consts::PI).sin() * bulge * s;
-                        pos2(x + off - s * bulge * 0.0, y)
-                    })
-                    .collect();
-                cv.polyline(&pts, lw, col);
+            [(r.min.x, -1.0f32), (r.max.x, 1.0)]
+                .into_iter()
+                .map(|(x, side)| {
+                    (0..=20)
+                        .map(|k| {
+                            let t = k as f32 / 20.0;
+                            pos2(x + (t * std::f32::consts::PI).sin() * bulge * side, r.min.y + r.height() * t)
+                        })
+                        .collect()
+                })
+                .collect()
+        }
+    }
+}
+
+/// Dash lengths (on, off, on, off…) for a line `w` wide, measured from end to end of each
+/// dash with straight ends.
+pub fn dash_pattern(dash: LineDash, w: f32) -> Vec<f32> {
+    let u = w.max(0.6);
+    match dash {
+        LineDash::Solid => vec![],
+        LineDash::Dashed => vec![6.0 * u, 3.5 * u],
+        LineDash::Short => vec![2.5 * u, 2.5 * u],
+        LineDash::LongShort => vec![6.0 * u, 2.5 * u, 1.8 * u, 2.5 * u],
+        LineDash::Dotted => vec![u, 2.0 * u],
+    }
+}
+
+/// Cut a polyline into dashes; `pattern` alternates on and off lengths (off ones above zero).
+pub fn dash_runs(pts: &[Pos2], pattern: &[f32]) -> Vec<Vec<Pos2>> {
+    if pts.len() < 2 || pattern.len() < 2 || pattern.iter().skip(1).step_by(2).any(|x| *x <= 0.0) {
+        return vec![pts.to_vec()];
+    }
+    let mut out = Vec::new();
+    let mut cur = vec![pts[0]];
+    let mut on = true;
+    let mut k = 0;
+    let mut left = pattern[0];
+    for w in pts.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        let seg = (b - a).length();
+        if seg < 1e-6 {
+            continue;
+        }
+        let dir = (b - a) / seg;
+        let mut t = 0.0;
+        while seg - t >= left {
+            t += left;
+            let p = a + dir * t;
+            if on {
+                cur.push(p);
+                out.push(std::mem::take(&mut cur));
+            } else {
+                cur = vec![p];
+            }
+            on = !on;
+            k = (k + 1) % pattern.len();
+            left = pattern[k];
+        }
+        left -= seg - t;
+        if on && cur.last().is_none_or(|l| (*l - b).length() > 1e-6) {
+            cur.push(b);
+        }
+    }
+    // The last dash, unless it only just started (a dash pattern, not dots).
+    if on && !cur.is_empty() && (cur.len() > 1 || pattern[0] <= 0.0) {
+        out.push(cur);
+    }
+    out
+}
+
+/// A polyline drawn solid or dashed, with straight or rounded ends.
+pub fn styled_path(cv: &mut dyn Canvas, pts: &[Pos2], w: f32, col: Color32, dash: LineDash, round: bool) {
+    let closed = pts.len() > 2 && (pts[0] - pts[pts.len() - 1]).length() < 1e-4;
+    let mut pattern = dash_pattern(dash, w);
+    // Rounded ends reach half a width past each dash: shorten the dashes to match.
+    if round {
+        for (i, x) in pattern.iter_mut().enumerate() {
+            *x = if i % 2 == 0 { (*x - w).max(0.0) } else { *x + w };
+        }
+        if dash == LineDash::Dotted {
+            pattern[0] = 0.0;
+        }
+    }
+    let runs = if pattern.is_empty() { vec![pts.to_vec()] } else { dash_runs(pts, &pattern) };
+    for run in runs {
+        let len: f32 = run.windows(2).map(|p| (p[1] - p[0]).length()).sum();
+        if len > 1e-4 {
+            cv.polyline(&run, w, col);
+        }
+        if round && !(closed && pattern.is_empty()) {
+            for p in [run[0], run[run.len() - 1]] {
+                cv.circle(p, w / 2.0, Some(col), None);
             }
         }
     }
@@ -1311,7 +1441,7 @@ impl Canvas for SvgCanvas<'_> {
 pub fn to_svg(doc: &Doc, ctx: &egui::Context, color_atoms: bool) -> String {
     let bounds = doc.bounds_of(None).unwrap_or(Rect::from_min_size(Pos2::ZERO, vec2(100.0, 100.0))).expand(BOND_LEN);
     let mut cv = SvgCanvas { out: String::new(), ctx, offset: -bounds.min.to_vec2() };
-    draw_doc(doc, &mut cv, &RenderOpts { color_atoms, warnings: false });
+    draw_doc(doc, &mut cv, &RenderOpts { color_atoms, warnings: false, hide_caption: None });
     // Printed size follows the style's bond length.
     let k = doc.style.bond_length / BOND_LEN;
     format!(

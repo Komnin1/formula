@@ -5,11 +5,27 @@
 //! here notes it, shows the program's hidden window so its drawing code runs again, and wakes
 //! the program; `take_reopen` then gives the window a fresh document.
 
-use std::sync::OnceLock;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, OnceLock};
 
 static REOPEN: AtomicBool = AtomicBool::new(false);
 static CTX: OnceLock<egui::Context> = OnceLock::new();
+/// Files macOS asked Formula to open (Finder's Open With, a double-click, a file dropped on
+/// the Dock icon), not yet opened.
+static OPENED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+/// Files macOS asked Formula to open since the last call.
+pub fn take_opened() -> Vec<PathBuf> {
+    std::mem::take(&mut *OPENED.lock().unwrap())
+}
+
+/// Get ready for the "open documents" Apple event before the program starts (macOS; nothing
+/// elsewhere). Called before the event loop runs, so a file that starts Formula is caught too.
+pub fn before_launch() {
+    #[cfg(target_os = "macos")]
+    imp::before_launch();
+}
 
 /// The Dock icon was clicked since the last call.
 pub fn take_reopen() -> bool {
@@ -82,6 +98,26 @@ mod imp {
 
         impl ReopenHandler {
             /// The "reopen application" Apple event (a click on the Dock icon).
+            /// AppKit is about to finish starting: from now on Formula opens the files macOS
+            /// passes it (AppKit's own handler, replaced here, would refuse them).
+            #[unsafe(method(willFinishLaunching:))]
+            fn will_finish_launching(&self, _note: *mut AnyObject) {
+                // SAFETY: called once on the main thread by the notification centre.
+                unsafe { handle(self, b"aevt", b"odoc", sel!(handleOpen:withReply:)) };
+            }
+
+            /// The "open documents" Apple event: a list of files.
+            #[unsafe(method(handleOpen:withReply:))]
+            fn handle_open(&self, event: *mut AnyObject, _reply: *mut AnyObject) {
+                // SAFETY: Apple event descriptors, read on the main thread.
+                let files = unsafe { event_files(event) };
+                super::OPENED.lock().unwrap().extend(files);
+                unsafe { show_a_window() };
+                if let Some(c) = super::CTX.get() {
+                    c.request_repaint();
+                }
+            }
+
             #[unsafe(method(handleReopen:withReply:))]
             fn handle_reopen(&self, _event: *mut AnyObject, _reply: *mut AnyObject) {
                 super::REOPEN.store(true, std::sync::atomic::Ordering::SeqCst);
@@ -94,6 +130,76 @@ mod imp {
             }
         }
     );
+
+    /// Have Apple events of this class and kind sent to the handler.
+    unsafe fn handle(h: &ReopenHandler, class: &[u8; 4], id: &[u8; 4], sel: objc2::runtime::Sel) {
+        unsafe {
+            let mgr: *mut AnyObject = msg_send![class!(NSAppleEventManager), sharedAppleEventManager];
+            if !mgr.is_null() {
+                let h: &AnyObject = h;
+                let _: () = msg_send![mgr, setEventHandler: h, andSelector: sel, forEventClass: u32::from_be_bytes(*class), andEventID: u32::from_be_bytes(*id)];
+            }
+        }
+    }
+
+    /// The files of an "open documents" event (its direct object: a list of file URLs).
+    unsafe fn event_files(event: *mut AnyObject) -> Vec<std::path::PathBuf> {
+        let mut out = Vec::new();
+        if event.is_null() {
+            return out;
+        }
+        unsafe {
+            let list: *mut AnyObject = msg_send![event, paramDescriptorForKeyword: u32::from_be_bytes(*b"----")];
+            if list.is_null() {
+                return out;
+            }
+            let n: isize = msg_send![list, numberOfItems];
+            // One file sent on its own is not a list.
+            let items: Vec<*mut AnyObject> = if n == 0 { vec![list] } else { (1..=n).map(|i| msg_send![list, descriptorAtIndex: i]).collect() };
+            for d in items {
+                if d.is_null() {
+                    continue;
+                }
+                let url: *mut AnyObject = msg_send![d, fileURLValue];
+                if url.is_null() {
+                    continue;
+                }
+                let path: *mut AnyObject = msg_send![url, path];
+                if path.is_null() {
+                    continue;
+                }
+                let c: *const std::ffi::c_char = msg_send![path, UTF8String];
+                if !c.is_null() {
+                    out.push(std::path::PathBuf::from(std::ffi::CStr::from_ptr(c).to_string_lossy().into_owned()));
+                }
+            }
+        }
+        out
+    }
+
+    fn handler() -> &'static ReopenHandler {
+        static H: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+        let p = *H.get_or_init(|| {
+            let this = ReopenHandler::alloc().set_ivars(());
+            // SAFETY: NSObject's init on a freshly allocated object; never released.
+            let h: Retained<ReopenHandler> = unsafe { msg_send![super(this), init] };
+            Retained::into_raw(h) as usize
+        });
+        // SAFETY: the object is kept alive for the rest of the program (see above).
+        unsafe { &*(p as *const ReopenHandler) }
+    }
+
+    /// Watch for AppKit finishing its start, to take over "open documents" then.
+    pub fn before_launch() {
+        let h = handler();
+        unsafe {
+            let centre: *mut AnyObject = msg_send![class!(NSNotificationCenter), defaultCenter];
+            let name = objc2_foundation::NSString::from_str("NSApplicationWillFinishLaunchingNotification");
+            let none: *mut AnyObject = std::ptr::null_mut();
+            let obs: &AnyObject = h;
+            let _: () = msg_send![centre, addObserver: obs, selector: sel!(willFinishLaunching:), name: &*name, object: none];
+        }
+    }
 
     /// With no window on screen, bring back the program's (hidden) main window, so the
     /// program draws again and can put a new document in it.
@@ -595,21 +701,8 @@ mod imp {
     }
 
     pub fn install() {
-        let this = ReopenHandler::alloc().set_ivars(());
-        // SAFETY: NSObject's init on a freshly allocated object.
-        let handler: Retained<ReopenHandler> = unsafe { msg_send![super(this), init] };
-        // 'aevt' / 'rapp': kCoreEventClass / kAEReopenApplication.
-        let class_id = u32::from_be_bytes(*b"aevt");
-        let event_id = u32::from_be_bytes(*b"rapp");
-        // SAFETY: the handler lives for the rest of the program (it is never released), and
-        // the selector matches the method above (two object arguments, no result).
-        unsafe {
-            let mgr: *mut AnyObject = msg_send![class!(NSAppleEventManager), sharedAppleEventManager];
-            if !mgr.is_null() {
-                let h: &AnyObject = &handler;
-                let _: () = msg_send![mgr, setEventHandler: h, andSelector: sel!(handleReopen:withReply:), forEventClass: class_id, andEventID: event_id];
-            }
-        }
-        std::mem::forget(handler);
+        // 'aevt' / 'rapp': kCoreEventClass / kAEReopenApplication. SAFETY: the handler lives
+        // for the rest of the program, and the selector matches the method above.
+        unsafe { handle(handler(), b"aevt", b"rapp", sel!(handleReopen:withReply:)) };
     }
 }

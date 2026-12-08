@@ -38,7 +38,7 @@ pub(super) fn thumbnail(painter: &egui::Painter, rect: Rect, d: &Doc) {
     let origin = rect.center() - b.center().to_vec2() * zoom;
     let clip = painter.with_clip_rect(rect);
     let mut cv = EguiCanvas { painter: &clip, origin, zoom };
-    render::draw_doc(d, &mut cv, &RenderOpts { color_atoms: false, warnings: false });
+    render::draw_doc(d, &mut cv, &RenderOpts { color_atoms: false, warnings: false, hide_caption: None });
 }
 
 impl App {

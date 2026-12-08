@@ -142,10 +142,10 @@ const ALK: [&str; 21] = [
 
 const MULT: [&str; 11] = ["", "", "di", "tri", "tetra", "penta", "hexa", "hepta", "octa", "nona", "deca"];
 
-/// Every built-in name: the common list and the longer list of drugs, natural products,
-/// vitamins and reagents.
+/// Every built-in name: the common list, inorganic compounds and the longer list of drugs,
+/// natural products, vitamins and reagents.
 pub fn all_names() -> impl Iterator<Item = &'static (&'static str, &'static str)> {
-    COMMON.iter().chain(crate::compounds::MORE.iter())
+    COMMON.iter().chain(crate::inorganic::NAMES.iter()).chain(crate::compounds::MORE.iter())
 }
 
 /// Make a structure from a name: the built-in list first, then a systematic (IUPAC) name,
@@ -164,6 +164,18 @@ pub fn name_to_structure(name: &str) -> Option<Doc> {
         .trim_start_matches("d-");
     if let Some(smi) = lookup(&plain).or_else(|| lookup(bare)) {
         return formats::parse_smiles(smi).ok();
+    }
+    // A formula that stands for one compound ("H2SO4", "C2H6"): the compound by its name.
+    if let Some(smi) = crate::inorganic::formula_smiles(name) {
+        return formats::parse_smiles(smi).ok();
+    }
+    if let Some(f) = crate::inorganic::formula_name(name).filter(|f| !f.contains(" or ")) {
+        if let Some(smi) = lookup(&f) {
+            return formats::parse_smiles(smi).ok();
+        }
+        if let Some(d) = crate::iupac::name_to_structure(&f) {
+            return Some(d);
+        }
     }
     if let Some(d) = crate::iupac::name_to_structure(&plain) {
         return Some(d);

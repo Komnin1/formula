@@ -168,7 +168,7 @@ fn draw_ops(doc: &Doc, ctx: &egui::Context, ps: bool, color_atoms: bool) -> (Str
         // Background first.
         cv.poly(&[b.min, pos2(b.max.x, b.min.y), b.max, pos2(b.min.x, b.max.y)], doc.style.paper());
     }
-    render::draw_doc(doc, &mut cv, &render::RenderOpts { color_atoms, warnings: false });
+    render::draw_doc(doc, &mut cv, &render::RenderOpts { color_atoms, warnings: false, hide_caption: None });
     (cv.ops, w, h)
 }
 

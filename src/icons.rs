@@ -257,6 +257,6 @@ pub fn draw(p: &Painter, rect: Rect, tool: Tool, element: &str, col: Color32) {
 pub fn shape_icon(p: &Painter, rect: Rect, kind: ShapeKind) {
     let r = rect.shrink2(vec2(6.0, 5.0));
     let mut cv = crate::render::EguiCanvas { painter: p, origin: Pos2::ZERO, zoom: 1.0 };
-    let s = crate::doc::Shape::new(r.min, r.max, kind);
+    let s = if kind == ShapeKind::Line { crate::doc::Shape::new(r.left_bottom(), r.right_top(), kind) } else { crate::doc::Shape::new(r.min, r.max, kind) };
     crate::render::draw_shape(&s, &mut cv, 1.2, Color32::BLACK, 10.0);
 }

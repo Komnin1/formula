@@ -22,6 +22,7 @@ mod menus;
 mod nmrui;
 mod panels;
 mod seq;
+mod shapeui;
 mod tpl;
 
 pub const APP_NAME: &str = "Formula";
@@ -46,7 +47,19 @@ enum Tab {
     Sequence,
     Nmr,
     Style,
+    Shape,
     Help,
+}
+
+/// What a selection handle does when dragged.
+#[derive(Clone, Copy, PartialEq)]
+enum Grip {
+    /// Scale everything selected, keeping proportions.
+    Scale,
+    /// Resize the selected shapes along x, y or both.
+    Stretch { x: bool, y: bool },
+    /// Move one end of a line.
+    LineEnd { shape: usize, end: bool },
 }
 
 enum Drag {
@@ -67,6 +80,27 @@ enum Drag {
     Mark { atom: usize, mark: AtomMark, last: Pos2 },
     /// Dragging a corner of the selection box: scale about the opposite corner.
     Scale { anchor: Pos2, start: Pos2, orig: Box<Doc>, k: f32 },
+    /// Dragging a side or corner of selected shapes: resize them about the opposite side.
+    Stretch { anchor: Pos2, start: Pos2, x: bool, y: bool, orig: Box<Doc> },
+    /// Dragging one end of a line (`end`: the second end).
+    LineEnd { shape: usize, end: bool },
+}
+
+/// Settings given to new shapes (and changed for selected ones) in the Shape panel.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct ShapeLook {
+    pub color: Option<Rgb>,
+    pub width: Option<f32>,
+    pub dash: LineDash,
+    pub round: bool,
+}
+
+/// `to` turned about `from` to the nearest 15° step.
+fn snap_15(from: Pos2, to: Pos2) -> Pos2 {
+    let d = to - from;
+    let step = 15f32.to_radians();
+    let a = (d.y.atan2(d.x) / step).round() * step;
+    from + vec2(a.cos(), a.sin()) * d.length()
 }
 
 /// Small windows that ask for a number.
@@ -141,6 +175,7 @@ pub struct App {
     arrow_menu_fresh: bool,
     arrow_menu_at: Pos2,
     shape_kind: ShapeKind,
+    shape_look: ShapeLook,
     element: u8,
     zoom: f32,
     pan: Vec2,
@@ -322,6 +357,7 @@ impl App {
             arrow_menu_fresh: false,
             arrow_menu_at: Pos2::ZERO,
             shape_kind: ShapeKind::Rect,
+            shape_look: ShapeLook::default(),
             element: elements::N,
             zoom: 1.5,
             pan: vec2(0.0, 0.0),
@@ -1051,9 +1087,10 @@ impl App {
     fn insert_doc(&mut self, mut d: Doc, msg: &str) {
         d.file = None;
         let at = self.view_center();
-        let b = d.bounds_of(None).map(|r| r.center()).unwrap_or(Pos2::ZERO);
+        let b = d.bounds_of(None).unwrap_or(Rect::from_center_size(Pos2::ZERO, Vec2::ZERO));
+        let at = free_spot(&self.doc, b.size(), at);
         self.checkpoint();
-        self.sel = self.doc.merge(&d, at - b);
+        self.sel = self.doc.merge(&d, at - b.center());
         self.status(msg.to_string());
     }
 
@@ -1445,18 +1482,51 @@ impl App {
         Some(pos2(r.max.x + 10.0, r.min.y - 10.0))
     }
 
-    /// The four corner handles of the selection box: (screen position, the corner in the drawing,
-    /// the opposite corner it scales about).
-    fn scale_handles(&self) -> Vec<(Pos2, Pos2, Pos2)> {
+    /// The handles of the selection box: (screen position, the point in the drawing it drags,
+    /// the point it scales about, what it does). Corners scale everything selected; when only
+    /// shapes are selected, the corners and the middles of the sides resize them instead, and a
+    /// single line gets a handle at each end.
+    fn scale_handles(&self) -> Vec<(Pos2, Pos2, Pos2, Grip)> {
         if self.sel.is_empty() || !matches!(self.tool, Tool::Lasso | Tool::Marquee) {
             return vec![];
         }
+        let shapes_only = self.sel.atoms.is_empty() && self.sel.arrows.is_empty() && self.sel.captions.is_empty();
+        if shapes_only && self.sel.shapes.len() == 1 {
+            let i = *self.sel.shapes.iter().next().unwrap();
+            if let Some(l) = self.doc.shapes.get(i).filter(|l| l.is_line()) {
+                return vec![(self.to_screen(l.min), l.min, l.max, Grip::LineEnd { shape: i, end: false }), (self.to_screen(l.max), l.max, l.min, Grip::LineEnd { shape: i, end: true })];
+            }
+        }
         let Some(b) = self.doc.bounds_of(Some(&self.sel)) else { return vec![] };
-        if b.width() < 1e-3 && b.height() < 1e-3 {
+        let (wide, tall) = (b.width() >= 1e-3, b.height() >= 1e-3);
+        if !wide && !tall {
             return vec![];
         }
         let r = Rect::from_two_pos(self.to_screen(b.min), self.to_screen(b.max)).expand(8.0);
-        [(r.left_top(), b.left_top(), b.right_bottom()), (r.right_top(), b.right_top(), b.left_bottom()), (r.right_bottom(), b.right_bottom(), b.left_top()), (r.left_bottom(), b.left_bottom(), b.right_top())].to_vec()
+        let corner = if shapes_only { Grip::Stretch { x: wide, y: tall } } else { Grip::Scale };
+        let mut out = vec![(r.left_top(), b.left_top(), b.right_bottom(), corner), (r.right_top(), b.right_top(), b.left_bottom(), corner), (r.right_bottom(), b.right_bottom(), b.left_top(), corner), (r.left_bottom(), b.left_bottom(), b.right_top(), corner)];
+        if shapes_only {
+            let x = Grip::Stretch { x: true, y: false };
+            let y = Grip::Stretch { x: false, y: true };
+            if wide {
+                out.push((r.left_center(), b.left_center(), b.right_center(), x));
+                out.push((r.right_center(), b.right_center(), b.left_center(), x));
+            }
+            if tall {
+                out.push((r.center_top(), b.center_top(), b.center_bottom(), y));
+                out.push((r.center_bottom(), b.center_bottom(), b.center_top(), y));
+            }
+        }
+        out
+    }
+
+    /// Resize the selected shapes of `orig` about `anchor`, by `kx` across and `ky` down.
+    fn stretch_shapes(&mut self, orig: &Doc, anchor: Pos2, kx: f32, ky: f32) {
+        let mut d = orig.clone();
+        let f = |p: Pos2| pos2(anchor.x + (p.x - anchor.x) * kx, anchor.y + (p.y - anchor.y) * ky);
+        d.transform(&Selection { shapes: self.sel.shapes.clone(), ..Default::default() }, f);
+        self.doc = d;
+        self.dirty = true;
     }
 
     fn open_dialog_box(&mut self, d: Dialog) {
@@ -1876,7 +1946,26 @@ impl eframe::App for Windows {
             ctx.request_repaint();
         }
         // File ▸ Open / Open Recent with a document already in the window: a new window.
-        let files: Vec<PathBuf> = std::iter::once(&mut self.main).chain(self.others.iter_mut()).filter_map(|a| a.open_request.take()).collect();
+        let mut files: Vec<PathBuf> = std::iter::once(&mut self.main).chain(self.others.iter_mut()).filter_map(|a| a.open_request.take()).collect();
+        // Files from Finder (Open With, a double-click): the first goes into the empty
+        // window Formula starts with, or into a new one when every window was closed.
+        let mut from_finder = crate::macapp::take_opened();
+        if !from_finder.is_empty() {
+            let blank = |a: &App| !a.gone && a.doc.is_empty() && !a.dirty && a.doc.file.is_none();
+            if self.main.gone && self.others.is_empty() {
+                self.main = App::another(self.next, None);
+                self.next += 1;
+                self.main_hidden = false;
+                ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Visible(true));
+                ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Focus);
+            }
+            if blank(&self.main) && self.others.is_empty() {
+                let p = from_finder.remove(0);
+                self.main.open_path(p, &ctx);
+            }
+            files.extend(from_finder);
+            ctx.request_repaint();
+        }
         for p in files {
             let mut app = App::another(self.next, None);
             self.next += 1;
@@ -2711,7 +2800,7 @@ impl App {
         match self.tool {
                 Tool::Arrow => self.arrow_toolbar_ui(ui),
                 Tool::Shape => {
-                    for k in [ShapeKind::Rect, ShapeKind::RoundRect, ShapeKind::Ellipse, ShapeKind::Brackets, ShapeKind::Parens] {
+                    for k in [ShapeKind::Line, ShapeKind::Rect, ShapeKind::RoundRect, ShapeKind::Ellipse, ShapeKind::Brackets, ShapeKind::Parens] {
                         let (resp, painter) = ui.allocate_painter(vec2(34.0, 22.0), Sense::click());
                         let on = self.shape_kind == k;
                         painter.rect_filled(resp.rect, 4.0, if on { Color32::from_rgb(200, 220, 250) } else if resp.hovered() { Color32::from_rgb(225, 225, 228) } else { Color32::TRANSPARENT });
@@ -2721,6 +2810,11 @@ impl App {
                         }
                     }
                     self.bracket_index_ui(ui);
+                    ui.separator();
+                    if ui.button("Line Style…").on_hover_text("Colour, width, dashes and line ends: in the side panel").clicked() {
+                        self.tab = Tab::Shape;
+                        self.show_panel = true;
+                    }
                 }
                 Tool::Element => {
                     for z in [6u8, 7, 8, 16, 15, 9, 17, 35, 53, 1, 14, 5] {
@@ -2753,6 +2847,10 @@ impl App {
                     ui.label(egui::RichText::new(self.tool.name()).color(Color32::DARK_GRAY));
                     if self.sel.shapes.iter().any(|&i| self.doc.shapes.get(i).is_some_and(|s| s.is_bracket())) {
                         self.bracket_index_ui(ui);
+                    }
+                    if !self.sel.shapes.is_empty() && ui.button("Line Style…").on_hover_text("Colour, width, dashes and line ends of the selected shapes").clicked() {
+                        self.tab = Tab::Shape;
+                        self.show_panel = true;
                     }
                 }
         }
@@ -2893,8 +2991,22 @@ impl App {
         }
         ui.add_space(12.0);
         ui.label(egui::RichText::new("Structure to Name").strong());
-        let name = self.analysis.lines.iter().map(|f| f.name.clone().unwrap_or("(no name found)".into())).collect::<Vec<_>>().join("\n");
-        ui.label(if name.is_empty() { "Draw or select a structure.".to_string() } else { name });
+        // Structures, then formulae written as text ("H2SO4"): the selected ones, or all of
+        // them when nothing is selected.
+        let only_text = self.sel.atoms.is_empty() && !self.sel.captions.is_empty();
+        let mut names: Vec<String> = if only_text { Vec::new() } else { self.analysis.lines.iter().map(|f| f.name.clone().unwrap_or("(no name found)".into())).collect() };
+        let mut caps: Vec<usize> = if self.sel.is_empty() { (0..self.doc.captions.len()).collect() } else { self.sel.captions.iter().copied().collect() };
+        caps.sort_unstable();
+        for i in caps {
+            let t = self.doc.captions[i].text.trim();
+            if let Some(n) = crate::inorganic::formula_name(t) {
+                names.push(format!("{}: {}", t, n));
+            } else if only_text {
+                names.push(format!("{}: (no name found)", t));
+            }
+        }
+        let name = names.join("\n");
+        ui.label(if name.is_empty() { "Draw or select a structure, or a formula written as text.".to_string() } else { name });
         ui.add_space(12.0);
         ui.label(egui::RichText::new("Templates").strong());
         ui.horizontal_wrapped(|ui| {
@@ -3149,7 +3261,11 @@ impl App {
         if !exporting {
             self.draw_selection(&mut cv);
         }
-        let opts = RenderOpts { color_atoms: self.color_atoms, warnings: !exporting };
+        let hide_caption = match &self.editing {
+            Some(Editing::Caption { idx, .. }) if !exporting => Some(*idx),
+            _ => None,
+        };
+        let opts = RenderOpts { color_atoms: self.color_atoms, warnings: !exporting, hide_caption };
         render::draw_doc(&self.doc, &mut cv, &opts);
         if !exporting {
             self.draw_hover(&mut cv);
@@ -3194,11 +3310,15 @@ impl App {
             let start = self.to_doc(origin);
             let hit = self.doc.hit(start, tol);
             let on_handle = self.rotate_handle().is_some_and(|h| (h - origin).length() <= 10.0);
-            let corner = if on_handle { None } else { self.scale_handles().into_iter().find(|(h, _, _)| (*h - origin).length() <= 7.0) };
+            let corner = if on_handle { None } else { self.scale_handles().into_iter().find(|(h, _, _, _)| (*h - origin).length() <= 7.0) };
             let pivot = if on_handle { arrange::rotation_pivot(&self.doc, &self.sel) } else { None };
-            self.drag = if let Some((_, start_corner, anchor)) = corner {
+            self.drag = if let Some((_, start_corner, anchor, grip)) = corner {
                 self.checkpoint();
-                Some(Drag::Scale { anchor, start: start_corner, orig: Box::new(self.doc.clone()), k: 1.0 })
+                match grip {
+                    Grip::Scale => Some(Drag::Scale { anchor, start: start_corner, orig: Box::new(self.doc.clone()), k: 1.0 }),
+                    Grip::Stretch { x, y } => Some(Drag::Stretch { anchor, start: start_corner, x, y, orig: Box::new(self.doc.clone()) }),
+                    Grip::LineEnd { shape, end } => Some(Drag::LineEnd { shape, end }),
+                }
             } else if let Some(pivot) = pivot {
                 self.checkpoint();
                 Some(Drag::Rotate { pivot, start_ang: angle_of(start - pivot), orig: Box::new(self.doc.clone()), angle: 0.0 })
@@ -3266,7 +3386,34 @@ impl App {
                 let mut erase = None;
                 let mut turn = None;
                 let mut grow = None;
+                let mut stretch = None;
                 match &mut self.drag {
+                    Some(Drag::Stretch { anchor, start, x, y, .. }) => {
+                        let d = *start - *anchor;
+                        let k = |c: f32, s: f32, on: bool| {
+                            if !on || s.abs() < 1e-4 {
+                                return 1.0;
+                            }
+                            let k = c / s;
+                            if k.abs() < 0.02 { 0.02f32.copysign(s * c) } else { k }
+                        };
+                        let (mut kx, mut ky) = (k(cur.x - anchor.x, d.x, *x), k(cur.y - anchor.y, d.y, *y));
+                        // Shift keeps the proportions at a corner.
+                        if mods.shift && *x && *y {
+                            let p = ((cur - *anchor).dot(d) / d.length_sq().max(1e-6)).max(0.02);
+                            (kx, ky) = (p, p);
+                        }
+                        stretch = Some((*anchor, kx, ky));
+                    }
+                    Some(Drag::LineEnd { shape, end }) => {
+                        if let Some(l) = self.doc.shapes.get_mut(*shape) {
+                            let other = if *end { l.min } else { l.max };
+                            let p = if mods.shift { snap_15(other, cur) } else { cur };
+                            if *end { l.max = p } else { l.min = p }
+                            self.dirty = true;
+                        }
+                    }
+                    Some(Drag::Shape { start, cur: c }) if self.shape_kind == ShapeKind::Line && mods.shift => *c = snap_15(*start, cur),
                     Some(Drag::Scale { anchor, start, k, .. }) => {
                         // Proportional: the corner moves along the diagonal from the anchor.
                         let d = *start - *anchor;
@@ -3326,6 +3473,11 @@ impl App {
                 }
                 if let Some(h) = erase {
                     self.erase_hit(h);
+                }
+                if let (Some((anchor, kx, ky)), Some(Drag::Stretch { orig, .. })) = (stretch, &self.drag) {
+                    let orig = (**orig).clone();
+                    self.stretch_shapes(&orig, anchor, kx, ky);
+                    self.status = if kx == ky { format!("Resizing to {}%", fmt_deg(kx * 100.0)) } else { format!("Resizing to {}% × {}%  (Shift at a corner keeps the proportions)", fmt_deg(kx.abs() * 100.0), fmt_deg(ky.abs() * 100.0)) };
                 }
                 if let (Some(k), Some(Drag::Scale { anchor, orig, .. })) = (grow, &self.drag) {
                     let (anchor, mut d) = (*anchor, (**orig).clone());
@@ -3560,11 +3712,21 @@ impl App {
             }
             Drag::Shape { start, cur } => {
                 let r = Rect::from_two_pos(start, cur);
-                if r.width() > 3.0 && r.height() > 3.0 {
+                let lk = self.shape_look;
+                let look = |s: Shape| Shape { color: lk.color, width: lk.width, dash: lk.dash, round: lk.round, ..s };
+                if self.shape_kind == ShapeKind::Line {
+                    let end = if shift { snap_15(start, cur) } else { cur };
+                    if (end - start).length() > 3.0 {
+                        self.checkpoint();
+                        self.doc.shapes.push(look(Shape::new(start, end, ShapeKind::Line)));
+                    }
+                } else if r.width() > 3.0 && r.height() > 3.0 {
                     self.checkpoint();
-                    self.doc.shapes.push(Shape { label: self.new_bracket_label(), ..Shape::new(r.min, r.max, self.shape_kind) });
+                    self.doc.shapes.push(look(Shape { label: self.new_bracket_label(), ..Shape::new(r.min, r.max, self.shape_kind) }));
                 }
             }
+            Drag::Stretch { .. } => self.status("Resized"),
+            Drag::LineEnd { .. } => self.status("Moved the line's end"),
             Drag::Move { .. } => {
                 // Merge moved atoms that landed on others (e.g. joining two structures).
                 self.merge_overlaps();
@@ -3656,12 +3818,19 @@ impl App {
             p.line_segment([cv.to_screen(a.from), cv.to_screen(a.to)], Stroke::new(8.0, SEL_FILL));
         }
         for &i in &self.sel.captions {
+            if matches!(&self.editing, Some(Editing::Caption { idx, .. }) if *idx == i) {
+                continue;
+            }
             let c = &self.doc.captions[i];
             let size = render::caption_size(c, cv);
             p.rect_filled(Rect::from_min_size(cv.to_screen(c.pos), size * self.zoom).expand(2.0), 2.0, SEL_FILL);
         }
         for &i in &self.sel.shapes {
             let s = &self.doc.shapes[i];
+            if s.is_line() {
+                p.line_segment([cv.to_screen(s.min), cv.to_screen(s.max)], Stroke::new(7.0, SEL_FILL));
+                continue;
+            }
             p.rect_stroke(Rect::from_two_pos(cv.to_screen(s.min), cv.to_screen(s.max)).expand(3.0), 2.0, Stroke::new(4.0, SEL_FILL), egui::StrokeKind::Middle);
         }
         if let Some(b) = self.doc.bounds_of(Some(&self.sel)) {
@@ -3681,15 +3850,23 @@ impl App {
             painter.circle_stroke(c, 3.0, s);
         }
         // Corner squares: drag to scale.
-        let scaling = matches!(self.drag, Some(Drag::Scale { .. }));
-        for (c, _, _) in self.scale_handles() {
+        let scaling = matches!(self.drag, Some(Drag::Scale { .. } | Drag::Stretch { .. } | Drag::LineEnd { .. }));
+        for (c, at, anchor, grip) in self.scale_handles() {
             let hot = pointer.is_some_and(|p| (p - c).length() <= 7.0) && self.drag.is_none();
             let r = Rect::from_center_size(c, vec2(7.0, 7.0));
             painter.rect_filled(r, 1.0, if hot || scaling { Color32::from_rgb(200, 220, 250) } else { Color32::WHITE });
             painter.rect_stroke(r, 1.0, Stroke::new(1.2, ACCENT), egui::StrokeKind::Middle);
             if hot {
-                painter.ctx().set_cursor_icon(egui::CursorIcon::ResizeNwSe);
-                painter.text(c + vec2(8.0, -6.0), egui::Align2::LEFT_BOTTOM, "drag to scale", egui::FontId::proportional(11.0), Color32::GRAY);
+                let d = at - anchor;
+                let (icon, hint) = match grip {
+                    Grip::Scale => (if d.x * d.y >= 0.0 { egui::CursorIcon::ResizeNwSe } else { egui::CursorIcon::ResizeNeSw }, "drag to scale"),
+                    Grip::Stretch { x: true, y: false } => (egui::CursorIcon::ResizeHorizontal, "drag to resize"),
+                    Grip::Stretch { x: false, y: true } => (egui::CursorIcon::ResizeVertical, "drag to resize"),
+                    Grip::Stretch { .. } => (if d.x * d.y >= 0.0 { egui::CursorIcon::ResizeNwSe } else { egui::CursorIcon::ResizeNeSw }, "drag to resize (Shift keeps proportions)"),
+                    Grip::LineEnd { .. } => (egui::CursorIcon::Crosshair, "drag to move this end (Shift: 15° steps)"),
+                };
+                painter.ctx().set_cursor_icon(icon);
+                painter.text(c + vec2(8.0, -6.0), egui::Align2::LEFT_BOTTOM, hint, egui::FontId::proportional(11.0), Color32::GRAY);
             }
         }
         let Some(h) = self.rotate_handle() else { return };
@@ -3754,6 +3931,10 @@ impl App {
             }
             Hit::Shape(i) => {
                 let Some(s) = self.doc.shapes.get(i) else { return };
+                if s.is_line() {
+                    p.line_segment([cv.to_screen(s.min), cv.to_screen(s.max)], Stroke::new(6.0, Color32::from_rgba_premultiplied(40, 110, 220, 50)));
+                    return;
+                }
                 p.rect_stroke(Rect::from_two_pos(cv.to_screen(s.min), cv.to_screen(s.max)).expand(2.0), 2.0, Stroke::new(1.0, col), egui::StrokeKind::Middle);
             }
         }
@@ -3793,7 +3974,9 @@ impl App {
             }
             Some(Drag::Shape { start, cur }) => {
                 let r = Rect::from_two_pos(*start, *cur);
-                let s = Shape { color: Some([90, 140, 230]), label: self.new_bracket_label(), ..Shape::new(r.min, r.max, self.shape_kind) };
+                let (a, b) = if self.shape_kind == ShapeKind::Line { (*start, *cur) } else { (r.min, r.max) };
+                let lk = self.shape_look;
+                let s = Shape { color: Some([90, 140, 230]), label: self.new_bracket_label(), width: lk.width, dash: lk.dash, round: lk.round, ..Shape::new(a, b, self.shape_kind) };
                 render::draw_shape(&s, cv, self.doc.style.line_width, self.doc.style.ink(), self.doc.style.label_size);
             }
             Some(Drag::Ring { n, aromatic, anchor, cur }) => {
@@ -3816,7 +3999,64 @@ impl App {
         }
     }
 
+    /// Text is edited where it stands: the caption's box on the canvas becomes the editor,
+    /// in the caption's own font, size, sub- and superscripts and alignment. A click outside,
+    /// Esc or ⌘Enter finishes.
+    fn caption_editor(&mut self, ctx: &egui::Context) {
+        let Some(Editing::Caption { idx, .. }) = &self.editing else { return };
+        let idx = *idx;
+        if idx >= self.doc.captions.len() {
+            self.editing = None;
+            return;
+        }
+        let mut cap = self.doc.captions[idx].clone();
+        let zoom = self.zoom;
+        let pos = self.canvas.min + self.pan + cap.pos.to_vec2() * zoom;
+        let col = render::rgb(cap.color, self.doc.style.ink());
+        let family = render::font_family(render::caption_face(&cap));
+        let align = match cap.align {
+            crate::doc::TextAlign::Center => egui::Align::Center,
+            crate::doc::TextAlign::Right => egui::Align::RIGHT,
+            _ => egui::Align::LEFT,
+        };
+        let focus = std::mem::take(&mut self.edit_focus);
+        let Some(Editing::Caption { text, .. }) = &mut self.editing else { return };
+        let mut layouter = |ui: &egui::Ui, buf: &dyn egui::TextBuffer, _wrap: f32| {
+            // The caption with the text as typed so far (its marks follow the edit).
+            cap.set_text(buf.as_str().to_string());
+            ui.fonts_mut(|f| f.layout_job(caption_job(&cap, zoom, &family, col)))
+        };
+        let shown = egui::Area::new(egui::Id::new("caption-editor")).fixed_pos(pos).order(egui::Order::Foreground).show(ctx, |ui| {
+            let r = ui.add(
+                egui::TextEdit::multiline(text)
+                    .id(egui::Id::new(menus::CAPTION_EDIT))
+                    .frame(egui::Frame::NONE)
+                    .margin(egui::Margin::ZERO)
+                    .background_color(Color32::TRANSPARENT)
+                    .desired_width(4.0)
+                    .desired_rows(1)
+                    .clip_text(false)
+                    .horizontal_align(align)
+                    .layouter(&mut layouter),
+            );
+            if focus {
+                r.request_focus();
+            }
+            r
+        });
+        // The dashed box of the text being edited.
+        let r = shown.inner.rect.expand(3.0);
+        let pts = vec![r.min, pos2(r.max.x, r.min.y), r.max, pos2(r.min.x, r.max.y), r.min];
+        ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("caption-editor-box"))).add(egui::Shape::dashed_line(&pts, Stroke::new(1.0, ACCENT), 4.0, 3.0));
+        if ctx.input(|i| i.key_pressed(Key::Escape) || (i.key_pressed(Key::Enter) && i.modifiers.command)) {
+            self.commit_edit();
+        }
+    }
+
     fn edit_overlay(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        if matches!(self.editing, Some(Editing::Caption { .. })) {
+            return self.caption_editor(ctx);
+        }
         let Some(ed) = &mut self.editing else { return };
         let (pos, is_label) = match ed {
             Editing::Label { atom, .. } => {
@@ -4154,4 +4394,82 @@ pub fn new_drawing() -> Doc {
         d.style = styles::to_style(p, d.style.show_warnings);
     }
     d
+}
+
+/// A caption laid out for its editor, as `render::caption_layout` draws it: the caption's
+/// font at the zoomed size, sub- and superscripts (also the automatic ones of a formula) at
+/// 70 %, and underlines.
+fn caption_job(c: &Caption, zoom: f32, family: &egui::FontFamily, col: Color32) -> egui::text::LayoutJob {
+    use crate::doc::{MARK_SUB, MARK_SUP, MARK_UNDER};
+    let mut job = egui::text::LayoutJob::default();
+    let size = (c.size * zoom).max(1.0);
+    let fmt = |kind: u8, under: bool| egui::TextFormat {
+        font_id: egui::FontId::new(if kind == 0 { size } else { size * 0.7 }, family.clone()),
+        color: col,
+        valign: match kind {
+            1 => egui::Align::BOTTOM,
+            2 => egui::Align::TOP,
+            _ => egui::Align::Center,
+        },
+        underline: if under { Stroke::new((c.size * 0.06 * zoom).max(0.5), col) } else { Stroke::NONE },
+        ..Default::default()
+    };
+    // An empty caption still has the height of a line, for the cursor.
+    job.append("", 0.0, fmt(0, false));
+    let mut i = 0;
+    for (li, line) in c.text.split('\n').enumerate() {
+        if li > 0 {
+            job.append("\n", 0.0, fmt(0, false));
+            i += 1;
+        }
+        for (run, auto_sub) in render::caption_runs(line, c.formula) {
+            for ch in run.chars() {
+                let m = c.mark(i);
+                let kind = if auto_sub || m & MARK_SUB != 0 { 1 } else if m & MARK_SUP != 0 { 2 } else { 0 };
+                let mut b = [0u8; 4];
+                job.append(ch.encode_utf8(&mut b), 0.0, fmt(kind, m & MARK_UNDER != 0));
+                i += 1;
+            }
+        }
+    }
+    job.wrap.max_width = f32::INFINITY;
+    job
+}
+
+/// Where to put a new structure of this size so that it overlaps nothing already drawn: the
+/// place itself when it is free, otherwise the nearest free place beside, below or above
+/// what is there (to the right first).
+pub(crate) fn free_spot(doc: &Doc, size: Vec2, at: Pos2) -> Pos2 {
+    // What is drawn, one box per structure, text, arrow and shape.
+    let mut taken: Vec<Rect> = Vec::new();
+    for f in doc.fragments() {
+        let sel = Selection { atoms: f.into_iter().collect(), ..Default::default() };
+        taken.extend(doc.bounds_of(Some(&sel)));
+    }
+    for i in 0..doc.captions.len() {
+        taken.extend(doc.bounds_of(Some(&Selection { captions: [i].into(), ..Default::default() })));
+    }
+    for i in 0..doc.arrows.len() {
+        taken.extend(doc.bounds_of(Some(&Selection { arrows: [i].into(), ..Default::default() })));
+    }
+    for i in 0..doc.shapes.len() {
+        taken.extend(doc.bounds_of(Some(&Selection { shapes: [i].into(), ..Default::default() })));
+    }
+    let gap = BOND_LEN * 0.8;
+    let free = |c: Pos2| {
+        let r = Rect::from_center_size(c, size).expand(gap / 2.0);
+        !taken.iter().any(|t| t.expand(gap / 2.0).intersects(r))
+    };
+    if free(at) {
+        return at;
+    }
+    // Steps of the new structure's own size (plus the gap), nearest first, rightwards before
+    // leftwards and down before up.
+    let (sx, sy) = ((size.x + gap).max(BOND_LEN * 2.0), (size.y + gap).max(BOND_LEN * 2.0));
+    let mut steps: Vec<(i32, i32)> = (-6..=6).flat_map(|i| (-6..=6).map(move |j| (i, j))).filter(|&s| s != (0, 0)).collect();
+    steps.sort_by(|a, b| {
+        let cost = |&(i, j): &(i32, i32)| ((i as f32 * sx).hypot(j as f32 * sy), i < 0, j < 0);
+        cost(a).partial_cmp(&cost(b)).unwrap()
+    });
+    steps.into_iter().map(|(i, j)| at + vec2(i as f32 * sx, j as f32 * sy)).find(|&c| free(c)).unwrap_or(at)
 }

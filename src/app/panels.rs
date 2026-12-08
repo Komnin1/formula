@@ -38,6 +38,7 @@ impl App {
                 (Tab::Sequence, "Sequence"),
                 (Tab::Nmr, "NMR"),
                 (Tab::Style, "Document"),
+                (Tab::Shape, "Shape"),
                 (Tab::Help, "Help"),
             ] {
                 if ui.selectable_label(self.tab == t, name).clicked() {
@@ -55,6 +56,7 @@ impl App {
             Tab::Sequence => self.sequence_ui(ui, ctx),
             Tab::Nmr => self.nmr_ui(ui, ctx),
             Tab::Style => self.style_ui(ui),
+            Tab::Shape => self.shape_ui(ui),
             Tab::Help => help_ui(ui),
         });
     }
