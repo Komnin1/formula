@@ -2878,3 +2878,165 @@ fn line_shapes_and_line_styles() {
     let dots = crate::render::dash_runs(&[egui::pos2(0.0, 0.0), egui::pos2(9.0, 0.0)], &[0.0, 3.0]);
     assert_eq!(dots.len(), 4);
 }
+
+/// The composition of a structure as (symbol, count), sorted.
+fn comp_of(d: &crate::doc::Doc) -> Vec<(String, u32)> {
+    let (f, _) = crate::chem::atoms_formula(d, &(0..d.atoms.len()).collect::<Vec<_>>());
+    let mut v: Vec<(String, u32)> = f.into_iter().filter(|(_, n)| *n > 0).map(|(z, n)| (crate::elements::symbol(z).to_string(), n as u32)).collect();
+    v.sort();
+    v
+}
+
+fn comp_of_formula(f: &str) -> Vec<(String, u32)> {
+    let mut v = crate::inorganic::composition(f).unwrap();
+    v.sort();
+    v
+}
+
+#[test]
+fn oxides_of_every_element_both_ways() {
+    let mut bad = Vec::new();
+    for z in 3..=95u8 {
+        if matches!(z, 9 | 10 | 18 | 36 | 54 | 86) {
+            continue;
+        }
+        for &q in crate::salts::states(z) {
+            // The oxide's formula: MxOy.
+            let g = { let (mut a, mut b) = (q as u32, 2u32); while b != 0 { let t = a % b; a = b; b = t; } a };
+            let (x, y) = (2 / g, q as u32 / g);
+            let sym = crate::elements::symbol(z);
+            let f = format!("{}{}O{}", sym, if x > 1 { x.to_string() } else { String::new() }, if y > 1 { y.to_string() } else { String::new() });
+            let Some(name) = crate::inorganic::formula_name(&f) else { bad.push(format!("{f}: no name")); continue };
+            // The name, and the formula typed in the name box, both give the oxide.
+            for typed in [name.as_str(), f.as_str()] {
+                match names::name_to_structure(typed) {
+                    Some(d) if comp_of(&d) == comp_of_formula(&f) => {
+                        let back = names::structure_to_name(&d);
+                        if back.as_deref() != Some(name.as_str()) {
+                            bad.push(format!("{f} ({typed}): drawn, named {back:?}, not {name}"));
+                        }
+                    }
+                    Some(d) => bad.push(format!("{f} ({typed}): wrong structure {}", crate::formats::write_smiles(&d))),
+                    None => bad.push(format!("{f} ({typed}): no structure")),
+                }
+            }
+            // A metal's oxide by its name with the charge.
+            if crate::salts::is_metal(z) {
+                let n = format!("{} oxide", crate::salts::cation_name(z, q));
+                if names::name_to_structure(&n).is_none_or(|d| comp_of(&d) != comp_of_formula(&f)) {
+                    bad.push(format!("{n}: no structure"));
+                }
+            }
+        }
+    }
+    // Spellings people use.
+    for (n, f) in [("vanadium (V) oxide", "V2O5"), ("vanadium pentoxide", "V2O5"), ("divanadium pentaoxide", "V2O5"), ("iron(III) oxide", "Fe2O3"), ("ferric oxide", "Fe2O3"), ("titanium dioxide", "TiO2"), ("chromium trioxide", "CrO3"), ("osmium tetroxide", "OsO4"), ("dinitrogen pentoxide", "N2O5"), ("phosphorus pentoxide", "P2O5"), ("nitrogen dioxide", "NO2"), ("aluminum oxide", "Al2O3"), ("cesium oxide", "Cs2O"), ("sodium peroxide", "Na2O2"), ("lead(IV) oxide", "PbO2"), ("mercury(I) oxide", "Hg2O")] {
+        match names::name_to_structure(n) {
+            Some(d) if comp_of(&d) == comp_of_formula(f) => {}
+            other => bad.push(format!("{n}: {:?}", other.map(|d| crate::formats::write_smiles(&d)))),
+        }
+    }
+    assert!(bad.is_empty(), "{} problems:\n{}", bad.len(), bad.join("\n"));
+}
+
+#[test]
+fn salts_of_common_acids_both_ways() {
+    let cations: &[(&str, &str, i32)] = &[
+        ("lithium", "Li", 1), ("sodium", "Na", 1), ("potassium", "K", 1), ("caesium", "Cs", 1), ("silver", "Ag", 1), ("ammonium", "NH4", 1),
+        ("magnesium", "Mg", 2), ("calcium", "Ca", 2), ("barium", "Ba", 2), ("zinc", "Zn", 2), ("iron(II)", "Fe", 2), ("copper(II)", "Cu", 2),
+        ("lead(II)", "Pb", 2), ("copper(I)", "Cu", 1), ("iron(III)", "Fe", 3), ("aluminium", "Al", 3), ("chromium(III)", "Cr", 3), ("cobalt(II)", "Co", 2),
+    ];
+    let anions = [
+        "nitrate", "nitrite", "sulfate", "sulfite", "sulfide", "hydrogen sulfate", "chloride", "fluoride", "bromide", "iodide", "phosphate",
+        "hydrogen phosphate", "dihydrogen phosphate", "borate", "aluminate", "carbonate", "hydrogen carbonate", "perchlorate", "chlorate",
+        "hypochlorite", "acetate", "cyanide", "thiocyanate", "hydroxide", "oxalate", "permanganate", "chromate", "dichromate", "silicate", "iodate",
+    ];
+    let mut bad = Vec::new();
+    for &(cn, cs, cq) in cations {
+        for an in anions {
+            if an == "aluminate" && cn == "aluminium" {
+                continue;
+            }
+            let name = format!("{} {}", cn, an);
+            let af = crate::inorganic::anion_formula(an).unwrap();
+            let aq: i32 = match an {
+                "sulfate" | "sulfite" | "sulfide" | "hydrogen phosphate" | "carbonate" | "oxalate" | "chromate" | "dichromate" | "silicate" => 2,
+                "phosphate" | "borate" => 3,
+                _ => 1,
+            };
+            let g = { let (mut a, mut b) = (cq, aq); while b != 0 { let t = a % b; a = b; b = t; } a };
+            let (nc, na) = (aq / g, cq / g);
+            let group = |s: &str, n: i32| if n == 1 { s.to_string() } else if s.len() > 2 || s.chars().filter(|c| c.is_ascii_uppercase()).count() > 1 { format!("({}){}", s, n) } else { format!("{}{}", s, n) };
+            let f = format!("{}{}", group(cs, nc), group(af, na));
+            match names::name_to_structure(&name) {
+                Some(d) if comp_of(&d) == comp_of_formula(&f) => {
+                    let back = names::structure_to_name(&d);
+                    if back.as_deref() != Some(name.as_str()) {
+                        bad.push(format!("{name}: named back {back:?}"));
+                    }
+                }
+                Some(d) => bad.push(format!("{name}: wrong structure {} (want {f})", crate::formats::write_smiles(&d))),
+                None => bad.push(format!("{name}: no structure")),
+            }
+            if crate::inorganic::formula_name(&f).as_deref() != Some(name.as_str()) {
+                bad.push(format!("{f}: named {:?}, not {name}", crate::inorganic::formula_name(&f)));
+            }
+            if names::name_to_structure(&f).is_none_or(|d| comp_of(&d) != comp_of_formula(&f)) {
+                bad.push(format!("{f}: typed formula gives no structure"));
+            }
+        }
+    }
+    // Hydrates, spellings and traditional names.
+    for (n, f) in [("copper(II) sulfate pentahydrate", "CuSO4·5H2O"), ("sodium carbonate decahydrate", "Na2CO3·10H2O"), ("sodium bicarbonate", "NaHCO3"), ("ferric chloride", "FeCl3"), ("ammonium iron(II) sulfate", "(NH4)2Fe(SO4)2"), ("potassium sodium tartrate", "KNaC4H4O6"), ("aluminum sulphate", "Al2(SO4)3"), ("mercury(I) chloride", "Hg2Cl2"), ("titanium(IV) chloride", "TiCl4"), ("tin(IV) chloride", "SnCl4"), ("phosphorus pentachloride", "PCl5"), ("silicon tetrachloride", "SiCl4"), ("sulfur hexafluoride", "SF6"), ("disulfur dichloride", "S2Cl2")] {
+        match names::name_to_structure(n) {
+            Some(d) if comp_of(&d) == comp_of_formula(f) => {}
+            other => bad.push(format!("{n}: {:?}", other.map(|d| crate::formats::write_smiles(&d)))),
+        }
+    }
+    assert!(bad.is_empty(), "{} problems:\n{}", bad.len(), bad.join("\n"));
+}
+
+#[test]
+fn salts_of_organic_acids_both_ways() {
+    let mut bad = Vec::new();
+    for (n, f) in [
+        ("sodium benzoate", "C7H5NaO2"), ("sodium acetate", "C2H3NaO2"), ("calcium acetate", "C4H6CaO4"), ("potassium hydrogen phthalate", "C8H5KO4"),
+        ("disodium succinate", "C4H4Na2O4"), ("sodium succinate", "C4H4Na2O4"), ("sodium citrate", "C6H5Na3O7"), ("magnesium stearate", "C36H70MgO4"),
+        ("sodium methoxide", "CH3NaO"), ("sodium ethoxide", "C2H5NaO"), ("potassium tert-butoxide", "C4H9KO"), ("sodium phenoxide", "C6H5NaO"),
+        ("sodium phenolate", "C6H5NaO"), ("lithium formate", "CHLiO2"), ("sodium lactate", "C3H5NaO3"), ("monosodium glutamate", "C5H8NNaO4"),
+        ("sodium benzenesulfonate", "C6H5NaO3S"), ("sodium hexanoate", "C6H11NaO2"), ("potassium sorbate", "C6H7KO2"), ("sodium salicylate", "C7H5NaO3"),
+        ("ammonium acetate", "C2H7NO2"), ("zinc acetate dihydrate", "C4H10O6Zn"), ("iron(III) citrate", "C6H5FeO7"),
+    ] {
+        match names::name_to_structure(n) {
+            Some(d) if comp_of(&d) == comp_of_formula(f) => {
+                // Named back, and that name gives the same salt again.
+                match names::structure_to_name(&d) {
+                    Some(back) => match names::name_to_structure(&back) {
+                        Some(e) if comp_of(&e) == comp_of(&d) => {}
+                        _ => bad.push(format!("{n}: named back {back:?}, which doesn't read again")),
+                    },
+                    None => bad.push(format!("{n}: no name back")),
+                }
+            }
+            Some(d) => bad.push(format!("{n}: wrong structure {} (want {f})", crate::formats::write_smiles(&d))),
+            None => bad.push(format!("{n}: no structure")),
+        }
+    }
+    // Drawn with the metal bonded to the oxygen, and as ions.
+    for (smi, want) in [("[Na]OC(=O)c1ccccc1", "sodium benzoate"), ("[Na+].[O-]C(=O)c1ccccc1", "sodium benzoate"), ("[Na]Cl", "sodium chloride"), ("[K]OC(C)(C)C", "potassium 2-methylpropan-2-olate"), ("O=[V](=O)O[V](=O)=O", "vanadium(V) oxide"), ("O=[Si]=O", "silicon dioxide"), ("[Na+].[O-][N+](=O)[O-]", "sodium nitrate")] {
+        let d = crate::formats::parse_smiles(smi).unwrap();
+        let got = names::structure_to_name(&d);
+        if got.as_deref() != Some(want) {
+            bad.push(format!("{smi}: {got:?}, not {want}"));
+        }
+    }
+    // Esters and other names aren't read as salts.
+    for n in ["ethyl acetate", "methyl benzoate"] {
+        if let Some(d) = names::name_to_structure(n) {
+            if d.atoms.iter().any(|a| a.charge != 0) {
+                bad.push(format!("{n}: read as a salt"));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{} problems:\n{}", bad.len(), bad.join("\n"));
+}

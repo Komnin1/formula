@@ -13,6 +13,13 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## Not yet released
+
+- Salts and oxides by name, both ways. Typing "sodium nitrate", "vanadium (V) oxide", "vanadium pentoxide", "ferric chloride", "copper(II) sulfate pentahydrate" or "potassium dihydrogen phosphate" inserts the compound: a salt as its ions, an oxide or halide of a non-metal or of a metal in a high oxidation state as a molecule (O=V(=O)–O–V(=O)=O). This covers the oxides of every element that forms them, and the nitrates, nitrites, sulfates, sulfites, sulfides, halides, phosphates, borates, aluminates, carbonates and other salts of common acids with all metals and ammonium. A formula typed as text inserts the compound too. A drawing made of ions is named as one salt, and a drawn oxide or halide by its formula ("titanium(IV) oxide", "phosphorus pentachloride").
+- Salts of organic acids and alcohols by name, both ways: "sodium benzoate", "calcium acetate", "disodium succinate", "potassium hydrogen phthalate", "sodium methoxide", "potassium tert-butoxide", "sodium phenolate". A drawn salt is named the same way, whether the metal is drawn as an ion or bonded to the oxygen.
+- Mac: clicking Formula's Dock icon no longer opens a new document. It brings back a minimised window; File ▸ New opens a new one.
+- Mac: Formula's icon in the Dock is now the same size as other apps' icons while the app is running.
+
 ## 0.0.10 — 2026-12-08
 
 - Names for inorganic compounds, drawn or written as text: oxoacids (sulfuric, sulfurous, thionic, nitric, phosphoric, boric, halogen oxoacids and others), hydrides, oxides and halides. Formulae written as text are named too: acids ("H2SO4"), salts with the metal's charge where it varies ("FeCl3" → iron(III) chloride, "CuSO4·5H2O" → copper(II) sulfate pentahydrate), binary compounds ("N2O5" → dinitrogen pentaoxide) and alkanes ("C2H6" → ethane). A formula typed into the name box inserts the compound.

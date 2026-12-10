@@ -22,6 +22,7 @@ mod hetero;
 mod hotkeys;
 mod icons;
 mod inorganic;
+mod salts;
 mod iupac;
 mod macapp;
 mod names;
@@ -43,6 +44,17 @@ mod tests;
 mod tests_windows;
 
 use std::path::PathBuf;
+
+/// The window's icon. On macOS none is set, so the Dock shows the app bundle's own icon (sized
+/// and shaped like other apps', with the system's light, dark and tinted looks) rather than a
+/// flat picture filling the whole square.
+fn window_icon() -> egui::IconData {
+    if cfg!(target_os = "macos") {
+        egui::IconData::default()
+    } else {
+        eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon.png")).unwrap_or_default()
+    }
+}
 
 fn main() -> eframe::Result {
     recover::install_panic_hook();
@@ -116,7 +128,7 @@ fn main() -> eframe::Result {
             // For an object the window stays hidden until the document asks to edit it: programs
             // such as LibreOffice start Formula briefly just to read an object when pasting.
             .with_visible(!embedding)
-            .with_icon(eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon.png")).unwrap_or_default()),
+            .with_icon(window_icon()),
         // On macOS and Windows the app reads and writes the clipboard itself, so pictures with
         // the structure inside can be copied to and from other programs.
         clipboard_shortcuts: !clip::NATIVE,

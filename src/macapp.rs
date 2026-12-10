@@ -1,9 +1,10 @@
 //! macOS: like other Mac programs, Formula keeps running when its last window is closed (the
-//! menu bar and Dock icon stay). Clicking the Dock icon then opens a new, empty window.
+//! menu bar and Dock icon stay). A command from the menu bar then opens a window to carry it
+//! out (File ▸ New, File ▸ Open…).
 //!
-//! macOS tells a program its Dock icon was clicked with a "reopen" Apple event. The handler
-//! here notes it, shows the program's hidden window so its drawing code runs again, and wakes
-//! the program; `take_reopen` then gives the window a fresh document.
+//! macOS tells a program its Dock icon was clicked with a "reopen" Apple event. Formula then
+//! brings back a minimised window, if every window is minimised, and otherwise does nothing:
+//! a click on the Dock icon doesn't start a new document.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -27,7 +28,8 @@ pub fn before_launch() {
     imp::before_launch();
 }
 
-/// The Dock icon was clicked since the last call.
+/// A menu-bar command was chosen with every window closed, since the last call: a window
+/// with a new document is needed to carry it out.
 pub fn take_reopen() -> bool {
     REOPEN.swap(false, Ordering::SeqCst)
 }
@@ -120,10 +122,9 @@ mod imp {
 
             #[unsafe(method(handleReopen:withReply:))]
             fn handle_reopen(&self, _event: *mut AnyObject, _reply: *mut AnyObject) {
-                super::REOPEN.store(true, std::sync::atomic::Ordering::SeqCst);
                 // SAFETY: Apple events are delivered on the main thread; these are plain
                 // AppKit messages on NSApplication and its windows.
-                unsafe { show_a_window() };
+                unsafe { restore_minimised() };
                 if let Some(c) = super::CTX.get() {
                     c.request_repaint();
                 }
@@ -236,6 +237,42 @@ mod imp {
             if !first.is_null() {
                 let none: *mut AnyObject = std::ptr::null_mut();
                 let _: () = msg_send![first, makeKeyAndOrderFront: none];
+            }
+        }
+    }
+
+    /// A click on the Dock icon: when no window is on screen but some are minimised, the first
+    /// of them comes back (what AppKit does for other programs). Hidden windows (every
+    /// document closed) stay hidden.
+    unsafe fn restore_minimised() {
+        unsafe {
+            let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
+            if app.is_null() {
+                return;
+            }
+            let windows: *mut AnyObject = msg_send![app, windows];
+            if windows.is_null() {
+                return;
+            }
+            let n: usize = msg_send![windows, count];
+            let mut mini: *mut AnyObject = std::ptr::null_mut();
+            for i in 0..n {
+                let w: *mut AnyObject = msg_send![windows, objectAtIndex: i];
+                if w.is_null() {
+                    continue;
+                }
+                let visible: bool = msg_send![w, isVisible];
+                if visible {
+                    return;
+                }
+                let minimised: bool = msg_send![w, isMiniaturized];
+                if mini.is_null() && minimised {
+                    mini = w;
+                }
+            }
+            if !mini.is_null() {
+                let none: *mut AnyObject = std::ptr::null_mut();
+                let _: () = msg_send![mini, deminiaturize: none];
             }
         }
     }

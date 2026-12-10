@@ -126,6 +126,13 @@ impl App {
         ui.add_space(8.0);
         self.spectrum_ui(ui, ctx, &a);
         ui.add_space(8.0);
+        if let Some(salt) = &a.salt {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(egui::RichText::new("Salt:").strong());
+                ui.label(salt.as_str()).on_hover_text("The ions drawn, named together as one salt.");
+            });
+            ui.add_space(4.0);
+        }
         for (k, f) in a.lines.iter().enumerate() {
             ui.label(egui::RichText::new(if a.lines.len() > 1 { format!("Structure {}", k + 1) } else { "Details".into() }).strong());
             egui::Grid::new(format!("an{}", k)).num_columns(2).spacing(vec2(10.0, 4.0)).striped(true).show(ui, |ui| {

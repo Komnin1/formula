@@ -173,9 +173,21 @@ pub fn name_to_structure(name: &str) -> Option<Doc> {
         if let Some(smi) = lookup(&f) {
             return formats::parse_smiles(smi).ok();
         }
+        if let Some(d) = crate::salts::name_to_structure(&f) {
+            return Some(d);
+        }
         if let Some(d) = crate::iupac::name_to_structure(&f) {
             return Some(d);
         }
+    }
+    // Salts, oxides and halides: "sodium nitrate", "vanadium(V) oxide", "sodium benzoate".
+    // The usual spelling of a name with a shortened prefix ("dinitrogen pentoxide") first.
+    let full = plain.replace("pentoxide", "pentaoxide").replace("tetroxide", "tetraoxide").replace("heptoxide", "heptaoxide").replace("hexoxide", "hexaoxide");
+    if let Some(smi) = lookup(&full) {
+        return formats::parse_smiles(smi).ok();
+    }
+    if let Some(d) = crate::salts::name_to_structure(&plain) {
+        return Some(d);
     }
     if let Some(d) = crate::iupac::name_to_structure(&plain) {
         return Some(d);
@@ -210,7 +222,7 @@ pub fn name_to_structure(name: &str) -> Option<Doc> {
 }
 
 /// Graph match: same atoms, charges and bond orders (aromatic bonds compared as aromatic).
-fn same_structure(a: &Doc, b: &Doc) -> bool {
+pub(crate) fn same_structure(a: &Doc, b: &Doc) -> bool {
     if a.atoms.len() != b.atoms.len() || a.bonds.len() != b.bonds.len() {
         return false;
     }
@@ -311,6 +323,37 @@ pub fn structure_to_name(d: &Doc) -> Option<String> {
     if d.atoms.is_empty() {
         return None;
     }
+    if let Some(n) = crate::salts::structure_name(d) {
+        return Some(n);
+    }
+    if let Some(n) = binary_name(d) {
+        return Some(n);
+    }
+    structure_to_name_plain(d).or_else(|| inorganic_name(d))
+}
+
+/// Compounds of two elements are named from the formula ("titanium(IV) oxide", "sulfur
+/// hexafluoride"), not by additive names ("dioxidotitanium").
+fn binary_name(d: &Doc) -> Option<String> {
+    let e = formats::expand_labels(d);
+    let (f, _) = chem::atoms_formula(&e, &(0..e.atoms.len()).collect::<Vec<_>>());
+    if f.values().filter(|n| **n > 0).count() != 2 {
+        return None;
+    }
+    inorganic_name(d)
+}
+
+/// An inorganic molecule (oxide, halide…) named from its formula ("V2O5").
+fn inorganic_name(d: &Doc) -> Option<String> {
+    let e = formats::expand_labels(d);
+    if e.fragments().len() != 1 {
+        return None;
+    }
+    crate::salts::inorganic_formula(&e).and_then(|f| crate::inorganic::formula_name(&f)).filter(|n| !n.contains(" or "))
+}
+
+/// The name before salts and inorganic formulae are considered.
+fn structure_to_name_plain(d: &Doc) -> Option<String> {
     let complex = crate::complex::has_metal(d).then(|| crate::complex::complex_name(d));
     // Labels are expanded first so "OMe" etc. compare as atoms.
     let d = formats::expand_labels(d);
@@ -342,6 +385,24 @@ pub fn structure_names(d: &Doc) -> (Option<String>, Option<String>) {
     if d.atoms.is_empty() {
         return (None, None);
     }
+    // Salts: ions drawn apart, or a sodium (etc.) drawn bonded to the acid's oxygen.
+    if let Some(n) = crate::salts::structure_name(d) {
+        return (Some(n), None);
+    }
+    if let Some(n) = binary_name(d) {
+        // A well-known name is kept as the trivial one ("water").
+        let (_, t) = structure_names_plain(d);
+        return (Some(n.clone()), t.filter(|t| *t != n));
+    }
+    let (i, t) = structure_names_plain(d);
+    if i.is_some() || t.is_some() {
+        return (i, t);
+    }
+    // Oxides, halides and other inorganic molecules, by their formula ("V2O5").
+    (inorganic_name(d), None)
+}
+
+fn structure_names_plain(d: &Doc) -> (Option<String>, Option<String>) {
     // Metal complexes: additive names (before labels such as "NH3" lose their hydrogens).
     let complex = crate::complex::has_metal(d).then(|| crate::complex::complex_name(d));
     let d = formats::expand_labels(d);

@@ -138,6 +138,8 @@ struct Analysis {
     smiles: String,
     /// Estimated chemical properties, when exactly one structure is analysed.
     chem: Option<crate::props::ChemProps>,
+    /// The name of a salt drawn as separate ions ("sodium nitrate"), naming them together.
+    salt: Option<String>,
 }
 
 #[derive(Default, Clone)]
@@ -1759,7 +1761,8 @@ impl App {
         let frags: Vec<Vec<usize>> = self.doc.fragments().into_iter().map(|f| f.into_iter().filter(|i| atoms.contains(i)).collect::<Vec<_>>()).filter(|f| !f.is_empty()).collect();
         let chem = if frags.len() == 1 { Some(crate::props::compute(&self.doc, &frags[0])) } else { None };
         let sub = self.doc.extract(&Selection { atoms: atoms.iter().copied().collect(), ..Default::default() });
-        self.analysis = Analysis { key, lines, total_formula: parts.join(" · "), warnings, smiles: if sub.atoms.is_empty() { String::new() } else { formats::write_smiles(&sub) }, chem };
+        let salt = if frags.len() > 1 && sub.atoms.len() <= 200 { crate::salts::structure_name(&sub) } else { None };
+        self.analysis = Analysis { key, lines, total_formula: parts.join(" · "), warnings, smiles: if sub.atoms.is_empty() { String::new() } else { formats::write_smiles(&sub) }, chem, salt };
     }
 }
 
@@ -1982,7 +1985,7 @@ impl eframe::App for Windows {
         }
         // The first window: hidden while others are open. Elsewhere the program ends with the
         // last window; on a Mac it keeps running (menu bar and Dock icon stay) until Quit, and
-        // a click on the Dock icon opens a new window.
+        // a command from the menu bar (File ▸ New, Open…) opens a new window.
         if self.main.gone {
             let stay = cfg!(target_os = "macos") && !self.quitting && self.main.shot_path.is_none() && !self.main.embedded;
             if self.others.is_empty() && stay && crate::macapp::quit_chosen() {
@@ -2994,7 +2997,14 @@ impl App {
         // Structures, then formulae written as text ("H2SO4"): the selected ones, or all of
         // them when nothing is selected.
         let only_text = self.sel.atoms.is_empty() && !self.sel.captions.is_empty();
-        let mut names: Vec<String> = if only_text { Vec::new() } else { self.analysis.lines.iter().map(|f| f.name.clone().unwrap_or("(no name found)".into())).collect() };
+        let mut names: Vec<String> = if only_text {
+            Vec::new()
+        } else if let Some(s) = &self.analysis.salt {
+            // Ions drawn apart are one salt.
+            vec![s.clone()]
+        } else {
+            self.analysis.lines.iter().map(|f| f.name.clone().unwrap_or("(no name found)".into())).collect()
+        };
         let mut caps: Vec<usize> = if self.sel.is_empty() { (0..self.doc.captions.len()).collect() } else { self.sel.captions.iter().copied().collect() };
         caps.sort_unstable();
         for i in caps {

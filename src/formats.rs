@@ -167,7 +167,7 @@ pub fn parse_smiles_oriented(s: &str, orient: &dyn Fn(&mut Doc)) -> Result<Doc, 
             let imp = d.implicit_h(k);
             if imp > *h && d.atoms[k].label.is_none() {
                 let diff = imp - h;
-                if d.atoms[k].el == elements::C || d.atoms[k].el == elements::N || d.atoms[k].el == elements::O {
+                if d.atoms[k].el == elements::C || d.atoms[k].el == elements::N || d.atoms[k].el == elements::O || (diff == 1 && !elements::valences(d.atoms[k].el).is_empty()) {
                     d.atoms[k].radical = diff.min(2) as u8;
                 }
             }

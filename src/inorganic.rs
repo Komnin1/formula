@@ -27,6 +27,10 @@ pub const NAMES: &[(&str, &str)] = &[
     ("nitrous oxide", "[N-]=[N+]=O"),
     ("dinitrogen tetraoxide", "[O-][N+](=O)[N+]([O-])=O"),
     ("dinitrogen pentaoxide", "[O-][N+](=O)O[N+]([O-])=O"),
+    ("nitric oxide", "[N]=O"),
+    ("nitrogen monoxide", "[N]=O"),
+    ("nitrogen dioxide", "[O][N+]([O-])"),
+    ("dinitrogen trioxide", "O=N[N+](=O)[O-]"),
     // Phosphorus and arsenic.
     ("phosphoric acid", "OP(=O)(O)O"),
     ("phosphonic acid", "O[PH](=O)O"),
@@ -40,6 +44,8 @@ pub const NAMES: &[(&str, &str)] = &[
     ("phosphorus trichloride", "ClP(Cl)Cl"),
     ("phosphorus pentachloride", "ClP(Cl)(Cl)(Cl)Cl"),
     ("phosphoryl chloride", "ClP(Cl)(Cl)=O"),
+    ("tetraphosphorus hexaoxide", "P12OP3OP(O1)OP(O3)O2"),
+    ("tetraphosphorus decaoxide", "O=P12OP3(=O)OP(=O)(O1)OP(=O)(O3)O2"),
     // Carbon.
     ("carbonic acid", "OC(=O)O"),
     ("hydrogen cyanide", "C#N"),
@@ -56,6 +62,7 @@ pub const NAMES: &[(&str, &str)] = &[
     ("chlorous acid", "OCl=O"),
     ("chloric acid", "OCl(=O)=O"),
     ("perchloric acid", "OCl(=O)(=O)=O"),
+    ("chlorine dioxide", "O=[Cl]=O"),
     ("hypobromous acid", "OBr"),
     ("bromic acid", "OBr(=O)=O"),
     ("perbromic acid", "OBr(=O)(=O)=O"),
@@ -167,62 +174,6 @@ const WRITTEN: &[(&str, &str)] = &[
     ("I2", "iodine"),
 ];
 
-/// Cations with one charge: (as written, name, charge).
-const CATIONS: &[(&str, &str, i32)] = &[
-    ("NH4", "ammonium", 1),
-    ("Li", "lithium", 1),
-    ("Na", "sodium", 1),
-    ("K", "potassium", 1),
-    ("Rb", "rubidium", 1),
-    ("Cs", "caesium", 1),
-    ("Ag", "silver", 1),
-    ("Be", "beryllium", 2),
-    ("Mg", "magnesium", 2),
-    ("Ca", "calcium", 2),
-    ("Sr", "strontium", 2),
-    ("Ba", "barium", 2),
-    ("Zn", "zinc", 2),
-    ("Cd", "cadmium", 2),
-    ("Al", "aluminium", 3),
-    ("Ga", "gallium", 3),
-    ("Sc", "scandium", 3),
-    ("La", "lanthanum", 3),
-];
-
-/// Metals whose charge varies, named with the charge in Roman numerals ("iron(III)"):
-/// (as written, name, the charges they take).
-const METALS: &[(&str, &str, &[i32])] = &[
-    ("Fe", "iron", &[2, 3]),
-    ("Cu", "copper", &[1, 2]),
-    ("Co", "cobalt", &[2, 3]),
-    ("Ni", "nickel", &[2, 3]),
-    ("Mn", "manganese", &[2, 3, 4, 7]),
-    ("Cr", "chromium", &[2, 3, 6]),
-    ("Pb", "lead", &[2, 4]),
-    ("Sn", "tin", &[2, 4]),
-    ("Hg", "mercury", &[1, 2]),
-    ("Ti", "titanium", &[2, 3, 4]),
-    ("V", "vanadium", &[2, 3, 4, 5]),
-    ("Au", "gold", &[1, 3]),
-    ("Pt", "platinum", &[2, 4]),
-    ("Pd", "palladium", &[2, 4]),
-    ("Ru", "ruthenium", &[2, 3, 4]),
-    ("Rh", "rhodium", &[3]),
-    ("Ir", "iridium", &[3, 4]),
-    ("Os", "osmium", &[4, 8]),
-    ("Mo", "molybdenum", &[4, 6]),
-    ("W", "tungsten", &[4, 6]),
-    ("Ce", "cerium", &[3, 4]),
-    ("Tl", "thallium", &[1, 3]),
-    ("Bi", "bismuth", &[3, 5]),
-    ("Sb", "antimony", &[3, 5]),
-    ("Zr", "zirconium", &[4]),
-    ("Hf", "hafnium", &[4]),
-    ("Ge", "germanium", &[2, 4]),
-    ("In", "indium", &[1, 3]),
-    ("Y", "yttrium", &[3]),
-];
-
 /// Anions: (as written, name, charge). Longer spellings come first so "HSO4" is read before
 /// "SO4".
 const ANIONS: &[(&str, &str, i32)] = &[
@@ -256,6 +207,8 @@ const ANIONS: &[(&str, &str, i32)] = &[
     ("MnO4", "permanganate", 1),
     ("CrO4", "chromate", 2),
     ("SiO3", "silicate", 2),
+    ("AlO2", "aluminate", 1),
+    ("BO3", "borate", 3),
     ("BF4", "tetrafluoroborate", 1),
     ("PF6", "hexafluorophosphate", 1),
     ("SCN", "thiocyanate", 1),
@@ -301,7 +254,6 @@ const NONMETALS: &[(&str, &str, &str)] = &[
 ];
 
 const MULT: [&str; 13] = ["", "mono", "di", "tri", "tetra", "penta", "hexa", "hepta", "octa", "nona", "deca", "undeca", "dodeca"];
-const ROMAN: [&str; 9] = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII"];
 const ALKANES: [&str; 21] = [
     "", "methane", "ethane", "propane", "butane", "pentane", "hexane", "heptane", "octane", "nonane", "decane", "undecane", "dodecane",
     "tridecane", "tetradecane", "pentadecane", "hexadecane", "heptadecane", "octadecane", "nonadecane", "icosane",
@@ -438,6 +390,11 @@ pub fn formula_smiles(text: &str) -> Option<&'static str> {
     crate::names::all_names().find(|(n, _)| *n == name).map(|x| x.1)
 }
 
+/// The written formula of an anion named in words ("sulfate" → "SO4").
+pub fn anion_formula(name: &str) -> Option<&'static str> {
+    ANIONS.iter().find(|a| a.1 == name).map(|a| a.0)
+}
+
 /// One ion read from the front of `s`: the ion, how many there are, and what is left.
 /// Accepts "SO4", "(SO4)3", "NH4" and "(NH4)2".
 fn take<'a, T: Copy>(s: &'a str, table: &[(&str, T)]) -> Vec<(T, u32, &'a str)> {
@@ -464,33 +421,34 @@ fn take<'a, T: Copy>(s: &'a str, table: &[(&str, T)]) -> Vec<(T, u32, &'a str)> 
     out
 }
 
-/// Salts of a metal (or ammonium) and one anion: "K2SO4", "Fe2(SO4)3", "NaHCO3", "FeCl3".
+/// Salts of a metal (or ammonium) and one anion: "K2SO4", "Fe2(SO4)3", "NaHCO3", "FeCl3",
+/// "V2O5". A metal with more than one usual charge is named with it ("iron(III) chloride").
 fn salt_name(s: &str) -> Option<String> {
     let anions: Vec<(&str, (&str, i32))> = ANIONS.iter().map(|&(w, n, q)| (w, (n, q))).collect();
     // Every way the rest reads as one anion ("O2" is a peroxide or two oxides).
     let anion = |rest: &str| -> Vec<(&str, i32, u32)> {
         take(rest, &anions).into_iter().filter(|(_, _, r)| r.is_empty()).map(|((n, q), k, _)| (n, q, k)).collect()
     };
-    let fixed: Vec<(&str, (&str, i32))> = CATIONS.iter().map(|&(w, n, q)| (w, (n, q))).collect();
-    for ((cname, cq), cn, rest) in take(s, &fixed) {
+    // Cations: ammonium, and metals (with germanium and antimony) by symbol.
+    let syms: Vec<(&'static str, u8)> = std::iter::once(("NH4", 0u8))
+        .chain((1..=95u8).filter(|&z| crate::salts::cation_like(z) && !crate::salts::states(z).is_empty()).map(|z| (crate::elements::symbol(z), z)))
+        .collect();
+    for (z, cn, rest) in take(s, &syms) {
         for (aname, aq, an) in anion(rest) {
-            if cq * cn as i32 == aq * an as i32 {
-                return Some(format!("{} {}", cname, aname));
-            }
-        }
-    }
-    // Metals whose charge varies: "MnO2" and "PbO2" are oxides of the metal in a higher
-    // state, not peroxides.
-    let var: Vec<(&str, (&str, &[i32]))> = METALS.iter().map(|&(w, n, q)| (w, (n, q))).collect();
-    for ((mname, charges), mn, rest) in take(s, &var) {
-        for (aname, aq, an) in anion(rest) {
-            if aname == "peroxide" {
+            let total = aq * an as i32;
+            if z == 0 {
+                if cn as i32 == total {
+                    return Some(format!("ammonium {}", aname));
+                }
                 continue;
             }
-            let total = aq * an as i32;
-            if total % mn as i32 == 0 && charges.contains(&(total / mn as i32)) {
-                let q = (total / mn as i32) as usize;
-                return Some(if charges.len() == 1 { format!("{} {}", mname, aname) } else { format!("{}({}) {}", mname, ROMAN[q], aname) });
+            let st = crate::salts::states(z);
+            // "MnO2" and "PbO2" are oxides of the metal in a higher state, not peroxides.
+            if aname == "peroxide" && st.len() > 1 {
+                continue;
+            }
+            if total % cn as i32 == 0 && st.contains(&(total / cn as i32)) {
+                return Some(format!("{} {}", crate::salts::cation_name(z, total / cn as i32), aname));
             }
         }
     }
