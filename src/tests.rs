@@ -2879,6 +2879,66 @@ fn line_shapes_and_line_styles() {
     assert_eq!(dots.len(), 4);
 }
 
+#[test]
+fn shapes_turn_and_keep_their_size() {
+    use crate::doc::{Doc, Selection, Shape, ShapeKind};
+    use egui::{pos2, vec2};
+    let one = |i: usize| Selection { shapes: [i].into(), ..Default::default() };
+    let near = |a: egui::Pos2, b: egui::Pos2, tol: f32| (a - b).length() < tol;
+    let kinds = [ShapeKind::Rect, ShapeKind::RoundRect, ShapeKind::Ellipse, ShapeKind::Brackets, ShapeKind::Parens];
+    let mut d = Doc::default();
+    for (k, kind) in kinds.into_iter().enumerate() {
+        let at = pos2(150.0 * k as f32, 50.0);
+        let label = matches!(kind, ShapeKind::Brackets | ShapeKind::Parens).then(|| "n".to_string());
+        d.shapes.push(Shape { label, ..Shape::new(at, at + vec2(80.0, 40.0), kind) });
+        let c = d.shapes[k].center();
+        crate::arrange::rotate(&mut d, &one(k), c, 30.0);
+        let s = &d.shapes[k];
+        assert!(near(s.center(), c, 0.01) && ((s.max - s.min) - vec2(80.0, 40.0)).length() < 0.01, "{kind:?} {s:?}");
+        assert!((s.angle.to_degrees() - 30.0).abs() < 0.01, "{kind:?} {}", s.angle);
+        // It is hit on its turned outline, not where the upright one was.
+        assert_eq!(d.hit(s.turned(s.min + vec2(40.0, 0.0)), 2.0), Some(crate::doc::Hit::Shape(k)));
+        assert_eq!(d.hit(c - vec2(0.0, 20.0), 2.0), None);
+    }
+    // Files keep the angle, in both formats.
+    for binary in [true, false] {
+        let r = if binary { cdx::read_cdx(&cdx::write_cdx(&d)).unwrap() } else { cdx::read_cdxml(&cdx::write_cdxml(&d)).unwrap() };
+        assert_eq!(r.shapes.len(), kinds.len());
+        let off = r.shapes.iter().find(|s| s.kind == ShapeKind::Rect).unwrap().center() - d.shapes[0].center();
+        for s in &d.shapes {
+            let q = r.shapes.iter().find(|q| q.kind == s.kind).unwrap();
+            assert!((q.angle - s.angle).abs() < 0.005 && near(q.center(), s.center() + off, 0.1), "binary {binary}: {s:?} {q:?}");
+            assert!(((q.max - q.min) - (s.max - s.min)).length() < 0.1 && q.label == s.label, "binary {binary}: {s:?} {q:?}");
+        }
+    }
+    // Turned on by 60°: a quarter turn in all. Boxes are upright again, brackets lie down.
+    for k in 0..kinds.len() {
+        let c = d.shapes[k].center();
+        crate::arrange::rotate(&mut d, &one(k), c, 60.0);
+        let s = &d.shapes[k];
+        assert!((s.bounds().size() - vec2(40.0, 80.0)).length() < 0.02, "{s:?}");
+        assert_eq!(s.angle != 0.0, s.is_bracket(), "{s:?}");
+    }
+    for r in [cdx::read_cdx(&cdx::write_cdx(&d)).unwrap(), cdx::read_cdxml(&cdx::write_cdxml(&d)).unwrap()] {
+        for q in r.shapes.iter().filter(|s| s.is_bracket()) {
+            assert!((q.bounds().size() - vec2(40.0, 80.0)).length() < 0.1 && (q.angle.to_degrees() - 90.0).abs() < 0.1, "{q:?}");
+        }
+    }
+    // A mirror image leans the other way; growing one side along the shape keeps its angle.
+    let mut e = Doc::default();
+    e.shapes.push(Shape::new(pos2(0.0, 0.0), pos2(80.0, 40.0), ShapeKind::Rect));
+    crate::arrange::rotate(&mut e, &one(0), pos2(40.0, 20.0), 30.0);
+    e.transform(&one(0), |p| pos2(-p.x, p.y));
+    assert!((e.shapes[0].angle.to_degrees() + 30.0).abs() < 0.01);
+    // As the original writes a turned rectangle and oval.
+    let x = r#"<?xml version="1.0" encoding="UTF-8" ?><CDXML BondLength="14.40"><page id="1"><graphic id="2" BoundingBox="148.93 125.92 165.08 129.22" GraphicType="Rectangle" RectangleType="Plain" Center3D="157.01 127.57 0" MajorAxisEnd3D="156.47 128.91 0" MinorAxisEnd3D="149.46 124.58 0"/><graphic id="3" BoundingBox="85.71 51.95 76.16 55.7" GraphicType="Oval" Center3D="76.16 55.7 0" MajorAxisEnd3D="85.71 51.95 0" MinorAxisEnd3D="78.79 62.41 0"/></page></CDXML>"#;
+    let r = cdx::read_cdxml(x).unwrap();
+    assert!((r.shapes[0].angle.to_degrees() + 68.4).abs() < 0.5 && (r.shapes[1].angle.to_degrees() + 21.4).abs() < 0.5, "{:?}", r.shapes);
+    let y = cdx::write_cdxml(&r);
+    let z = cdx::read_cdxml(&y).unwrap();
+    assert!((0..2).all(|i| (z.shapes[i].angle - r.shapes[i].angle).abs() < 0.01), "{y}");
+}
+
 /// The composition of a structure as (symbol, count), sorted.
 fn comp_of(d: &crate::doc::Doc) -> Vec<(String, u32)> {
     let (f, _) = crate::chem::atoms_formula(d, &(0..d.atoms.len()).collect::<Vec<_>>());

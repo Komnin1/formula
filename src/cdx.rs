@@ -732,7 +732,13 @@ impl Reader {
             3 => {
                 let kind = if g.i16(P_RECTTYPE).unwrap_or(0) & 1 != 0 { ShapeKind::RoundRect } else { ShapeKind::Rect };
                 let r = egui::Rect::from_two_pos(p1, p2);
+                let pt = |k| g.prop(k).filter(|d| d.len() >= 8).map(|d| pos2(rd_i32(d, 0), rd_i32(d, 1)));
+                let axes = pt(P_CENTER3D).zip(pt(P_MAJOR3D)).zip(pt(P_MINOR3D));
+                extra.cdx_props.retain(|p| ![P_CENTER3D, P_MAJOR3D, P_MINOR3D].contains(&p.0));
                 let mut s = Shape { color, extra: Some(Box::new(extra)), ..Shape::new(r.min, r.max, kind) };
+                if let Some(((c, ma), mi)) = axes {
+                    turn_box(&mut s, p1, c, ma, mi);
+                }
                 shape_line_cdx(g, &mut s);
                 self.doc.shapes.push(s);
                 true
@@ -748,10 +754,10 @@ impl Reader {
             4 => {
                 let (Some(c), Some(ma), Some(mi)) = (g.prop(P_CENTER3D), g.prop(P_MAJOR3D), g.prop(P_MINOR3D)) else { return false };
                 let c = pos2(rd_i32(c, 0), rd_i32(c, 1));
-                let rx = (pos2(rd_i32(ma, 0), rd_i32(ma, 1)) - c).length();
-                let ry = (pos2(rd_i32(mi, 0), rd_i32(mi, 1)) - c).length();
+                let (ma, mi) = (pos2(rd_i32(ma, 0), rd_i32(ma, 1)), pos2(rd_i32(mi, 0), rd_i32(mi, 1)));
                 extra.cdx_props.retain(|p| ![P_CENTER3D, P_MAJOR3D, P_MINOR3D].contains(&p.0));
-                let mut s = Shape { color, extra: Some(Box::new(extra)), ..Shape::new(c - vec2(rx, ry), c + vec2(rx, ry), ShapeKind::Ellipse) };
+                let mut s = Shape { color, extra: Some(Box::new(extra)), ..Shape::new(c, c, ShapeKind::Ellipse) };
+                s.set_axes(c, ma - c, mi - c);
                 shape_line_cdx(g, &mut s);
                 self.doc.shapes.push(s);
                 true
@@ -1362,6 +1368,34 @@ const ARROW_NOTE: &str = "FormulaArrowStyle";
 /// properties they don't know).
 const LINE_NOTE: &str = "FormulaLineStyle";
 const P_FORMULA_LINE: u16 = 0x7E01;
+
+/// A rectangle's axes as files give them: the two corners of its bounding box are then the
+/// centre plus and minus both half axes, at any angle. Axes that don't fit the box (left over
+/// from before it was moved) are ignored.
+fn turn_box(s: &mut Shape, corner: Pos2, c: Pos2, major: Pos2, minor: Pos2) {
+    let (u, v) = (major - c, minor - c);
+    let (lu, lv) = (u.length(), v.length());
+    let near = 0.1 + (lu + lv) * 0.01;
+    let fits = [u + v, u - v].iter().any(|d| (c + *d - corner).length() < near || (c - *d - corner).length() < near);
+    if !fits || lu < 1e-3 || lv < 1e-3 || u.dot(v).abs() > near * (lu + lv) {
+        return;
+    }
+    // An upright box keeps the corners it was given.
+    let mut t = s.clone();
+    t.set_axes(c, u, v);
+    if t.angle != 0.0 {
+        *s = t;
+    }
+}
+
+/// A shape's corner or rim point, centre and the ends of its half axes, in file units: where
+/// `GraphicType` rectangles and ovals keep their angle.
+fn file_axes(s: &Shape, cx: &Ctx) -> (Pos2, Pos2, Pos2, Pos2) {
+    let c = cx.p(s.center());
+    let (u, v) = s.axes();
+    let (u, v) = (u / cx.scale, v / cx.scale);
+    (c + u, c + v, c, if s.kind == ShapeKind::Ellipse { c + u } else { c + u + v })
+}
 
 fn line_note(s: &Shape) -> Option<String> {
     (s.dash != LineDash::Solid || s.round).then(|| format!("{}{}", s.dash.key(), if s.round { " round" } else { "" }))
@@ -2264,8 +2298,12 @@ pub fn write_cdx(doc: &Doc) -> Vec<u8> {
         let a = cx.p(s.min);
         let b = cx.p(s.max);
         // A line's first point is its head (here its second end).
+        let (major, minor, mid, rim) = file_axes(s, &cx);
         if s.is_line() {
             body.prop(P_BBOX, &rect4(b.y, b.x, a.y, a.x));
+        } else if s.angle != 0.0 {
+            let far = if s.kind == ShapeKind::Ellipse { mid } else { mid - (rim - mid) };
+            body.prop(P_BBOX, &rect4(rim.y, rim.x, far.y, far.x));
         } else {
             body.prop(P_BBOX, &rect4(a.y, a.x, b.y, b.x));
         }
@@ -2279,13 +2317,15 @@ pub fn write_cdx(doc: &Doc) -> Vec<u8> {
                 if s.kind == ShapeKind::RoundRect {
                     body.i16(P_RECTTYPE, 1);
                 }
+                body.prop(P_CENTER3D, &point3d(mid));
+                body.prop(P_MAJOR3D, &point3d(major));
+                body.prop(P_MINOR3D, &point3d(minor));
             }
             ShapeKind::Ellipse => {
                 body.i16(P_GRAPHICTYPE, 4);
-                let c = pos2((a.x + b.x) / 2.0, (a.y + b.y) / 2.0);
-                body.prop(P_CENTER3D, &point3d(c));
-                body.prop(P_MAJOR3D, &point3d(pos2(b.x, c.y)));
-                body.prop(P_MINOR3D, &point3d(pos2(c.x, b.y)));
+                body.prop(P_CENTER3D, &point3d(mid));
+                body.prop(P_MAJOR3D, &point3d(major));
+                body.prop(P_MINOR3D, &point3d(minor));
             }
             ShapeKind::Brackets | ShapeKind::Parens => unreachable!(),
         }
@@ -2689,6 +2729,10 @@ impl XReader {
                 let kind = if g.attr("RectangleType").map(|v| v.contains("RoundEdge")).unwrap_or(false) { ShapeKind::RoundRect } else { ShapeKind::Rect };
                 let r = egui::Rect::from_two_pos(p1, p2);
                 let mut s = Shape { color, extra: Some(Box::new(extra)), ..Shape::new(r.min, r.max, kind) };
+                let pt = |k| Some(nums(g.attr(k))).filter(|v| v.len() >= 2).map(|v| pos2(v[0], v[1]));
+                if let (Some(c), Some(ma), Some(mi)) = (pt("Center3D"), pt("MajorAxisEnd3D"), pt("MinorAxisEnd3D")) {
+                    turn_box(&mut s, p1, c, ma, mi);
+                }
                 shape_line_xml(g, &mut s);
                 self.doc.shapes.push(s);
                 true
@@ -2712,9 +2756,8 @@ impl XReader {
                     return false;
                 }
                 let cc = pos2(c[0], c[1]);
-                let rx = (pos2(ma[0], ma[1]) - cc).length();
-                let ry = (pos2(mi[0], mi[1]) - cc).length();
-                let mut s = Shape { color, extra: Some(Box::new(extra)), ..Shape::new(cc - vec2(rx, ry), cc + vec2(rx, ry), ShapeKind::Ellipse) };
+                let mut s = Shape { color, extra: Some(Box::new(extra)), ..Shape::new(cc, cc, ShapeKind::Ellipse) };
+                s.set_axes(cc, pos2(ma[0], ma[1]) - cc, pos2(mi[0], mi[1]) - cc);
                 shape_line_xml(g, &mut s);
                 self.doc.shapes.push(s);
                 true
@@ -3173,24 +3216,37 @@ pub fn write_cdxml(doc: &Doc) -> String {
         let id = cx.id(s.extra.as_ref().map(|e| e.id));
         let a = cx.p(s.min);
         let b = cx.p(s.max);
-        let (p, q) = if s.is_line() { (b, a) } else { (a, b) };
+        let (major, minor, mid, rim) = file_axes(s, &cx);
+        let (p, q) = if s.is_line() {
+            (b, a)
+        } else if s.angle != 0.0 {
+            (rim, if s.kind == ShapeKind::Ellipse { mid } else { mid - (rim - mid) })
+        } else {
+            (a, b)
+        };
+        let axes = |n: &mut Node| {
+            for (k, p) in [("Center3D", mid), ("MajorAxisEnd3D", major), ("MinorAxisEnd3D", minor)] {
+                n.attrs.push((k.into(), format!("{} {} 0", f2(p.x), f2(p.y))));
+            }
+        };
         let mut n = xml::el("graphic", vec![("id", id.to_string()), ("BoundingBox", format!("{} {} {} {}", f2(p.x), f2(p.y), f2(q.x), f2(q.y)))]);
         match s.kind {
             ShapeKind::Line => {
                 n.attrs.push(("GraphicType".into(), "Line".into()));
                 n.attrs.push(("ArrowType".into(), "NoHead".into()));
             }
-            ShapeKind::Rect => n.attrs.push(("GraphicType".into(), "Rectangle".into())),
+            ShapeKind::Rect => {
+                n.attrs.push(("GraphicType".into(), "Rectangle".into()));
+                axes(&mut n);
+            }
             ShapeKind::RoundRect => {
                 n.attrs.push(("GraphicType".into(), "Rectangle".into()));
                 n.attrs.push(("RectangleType".into(), "RoundEdge".into()));
+                axes(&mut n);
             }
             ShapeKind::Ellipse => {
-                let c = pos2((a.x + b.x) / 2.0, (a.y + b.y) / 2.0);
                 n.attrs.push(("GraphicType".into(), "Oval".into()));
-                n.attrs.push(("Center3D".into(), format!("{} {} 0", f2(c.x), f2(c.y))));
-                n.attrs.push(("MajorAxisEnd3D".into(), format!("{} {} 0", f2(b.x), f2(c.y))));
-                n.attrs.push(("MinorAxisEnd3D".into(), format!("{} {} 0", f2(c.x), f2(b.y))));
+                axes(&mut n);
             }
             ShapeKind::Brackets | ShapeKind::Parens => unreachable!(),
         }
@@ -3384,7 +3440,7 @@ fn bracket_usage(label: &str) -> (u8, &'static str, Option<i16>) {
 fn bracket_contents(doc: &Doc, s: &Shape) -> (Vec<usize>, Vec<(usize, usize, bool)>) {
     let r = egui::Rect::from_two_pos(s.min, s.max);
     let inside = |i: usize| {
-        let p = doc.atoms[i].pos;
+        let p = s.unturned(doc.atoms[i].pos);
         p.x > r.min.x && p.x < r.max.x && p.y > r.min.y - 2.0 && p.y < r.max.y + 2.0
     };
     let atoms: Vec<usize> = (0..doc.atoms.len()).filter(|&i| inside(i)).collect();
@@ -3393,7 +3449,7 @@ fn bracket_contents(doc: &Doc, s: &Shape) -> (Vec<usize>, Vec<(usize, usize, boo
         let (ia, ib) = (inside(b.a), inside(b.b));
         if ia != ib {
             let (inner, outer) = if ia { (b.a, b.b) } else { (b.b, b.a) };
-            crossing.push((bi, inner, doc.atoms[outer].pos.x > r.center().x));
+            crossing.push((bi, inner, s.unturned(doc.atoms[outer].pos).x > r.center().x));
         }
     }
     (atoms, crossing)
@@ -3405,9 +3461,21 @@ impl Reader {
     fn pair_brackets(&mut self) {
         let sides = std::mem::take(&mut self.sides);
         let mut used = vec![false; sides.len()];
-        let vertical = |s: &BracketSide| (s.a.x - s.b.x).abs() < 0.5 && (s.a.y - s.b.y).abs() > 1.0;
-        let opens = |s: &BracketSide| s.b.y < s.a.y; // drawn upwards: lips to the right
-        let span = |s: &BracketSide| (s.a.y.min(s.b.y), s.a.y.max(s.b.y));
+        // A one-sided bracket runs from `a` to `b` with its lips on the right. The angle of a pair
+        // is the way the left one's lips point: 0 for upright brackets.
+        let angle = |s: &BracketSide| -> Option<f32> {
+            let d = s.b - s.a;
+            if d.length() <= 1.0 {
+                return None;
+            }
+            if d.x.abs() < 0.5 {
+                return Some(if d.y < 0.0 { 0.0 } else { std::f32::consts::PI });
+            }
+            if d.y.abs() < 0.5 {
+                return Some(std::f32::consts::FRAC_PI_2.copysign(d.x));
+            }
+            Some(d.x.atan2(-d.y))
+        };
         let mut shapes = Vec::new();
         for i in 0..sides.len() {
             let s = &sides[i];
@@ -3422,17 +3490,24 @@ impl Reader {
         }
         for i in 0..sides.len() {
             let l = &sides[i];
-            if used[i] || !l.single || !vertical(l) || !opens(l) {
+            if used[i] || !l.single {
                 continue;
             }
-            let (t0, b0) = span(l);
+            let quarter = std::f32::consts::FRAC_PI_2;
+            let Some(ang) = angle(l).filter(|a| *a > -quarter + 1e-3 && *a < quarter + 1e-3) else { continue };
+            // Seen upright: from `l.a`, with the left bracket vertical and its end at the top.
+            let up = |p: Pos2| rot(p - l.a, -ang);
+            let top = up(l.b).y;
             let best = (0..sides.len())
                 .filter(|&j| {
                     let r = &sides[j];
-                    let (t1, b1) = span(r);
-                    !used[j] && r.single && vertical(r) && !opens(r) && r.kind == l.kind && r.a.x > l.a.x + 1.0 && (t0 - t1).abs() < 1.5 && (b0 - b1).abs() < 1.5
+                    if used[j] || j == i || !r.single || r.kind != l.kind {
+                        return false;
+                    }
+                    let (a, b) = (up(r.a), up(r.b));
+                    (a.x - b.x).abs() < 0.5 && a.y < b.y && a.x > 1.0 && (a.y - top).abs() < 1.5 && b.y.abs() < 1.5
                 })
-                .min_by(|&x, &y| sides[x].a.x.partial_cmp(&sides[y].a.x).unwrap());
+                .min_by(|&x, &y| up(sides[x].a).x.partial_cmp(&up(sides[y].a).x).unwrap());
             let Some(j) = best else { continue };
             used[i] = true;
             used[j] = true;
@@ -3442,8 +3517,9 @@ impl Reader {
             let mut re = r.extra.clone();
             le.source_label = label.clone();
             re.source_label = label.clone();
-            let (min, max) = (pos2(l.a.x, t0), pos2(r.a.x, b0));
-            shapes.push(Shape { color: l.color, extra: Some(Box::new(le)), pair: Some(Box::new(re)), label, ..Shape::new(min, max, l.kind) });
+            let size = vec2(up(r.a).x, -top);
+            let mid = l.a + rot(vec2(size.x, -size.y) / 2.0, ang);
+            shapes.push(Shape { color: l.color, extra: Some(Box::new(le)), pair: Some(Box::new(re)), label, angle: ang, ..Shape::new(mid - size / 2.0, mid + size / 2.0, l.kind) });
         }
         for (i, s) in sides.into_iter().enumerate() {
             if !used[i] {
@@ -3493,13 +3569,17 @@ fn label_unchanged(e: Option<&Extra>, label: Option<&str>) -> bool {
 #[allow(clippy::too_many_arguments)]
 fn write_bracket_cdx(body: &mut W, cx: &mut Ctx, doc: &Doc, s: &Shape, atom_ids: &[u32], bond_ids: &[u32], font_id: u16) {
     let r = egui::Rect::from_two_pos(cx.p(s.min), cx.p(s.max));
+    // Turned brackets: each side is a line from end to end, at the same angle.
+    let at = |p: Pos2| if s.angle == 0.0 { p } else { r.center() + rot(p - r.center(), s.angle) };
+    let [tl, tr, br, bl] = [r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom()].map(at);
     let label = s.label.as_deref().map(str::trim).filter(|l| !l.is_empty());
     let has = |e: Option<&Extra>, t: u16| e.map(|e| e.cdx_props.iter().any(|p| p.0 == t)).unwrap_or(false);
     let left = s.extra.as_deref();
     let right = s.pair.as_deref();
     let color = cx.color_index(s.color);
     // A pair stored as one graphic stays one graphic while its index is unchanged.
-    let one_graphic = right.is_none()
+    let one_graphic = s.angle == 0.0
+        && right.is_none()
         && left.map(|e| e.cdx_props.iter().any(|p| p.0 == P_BRACKETTYPE && p.1.len() >= 2 && i16::from_le_bytes([p.1[0], p.1[1]]) <= 2)).unwrap_or(false)
         && label_unchanged(left, label);
     if one_graphic {
@@ -3522,7 +3602,7 @@ fn write_bracket_cdx(body: &mut W, cx: &mut Ctx, doc: &Doc, s: &Shape, atom_ids:
     let side_type: i16 = if s.kind == ShapeKind::Parens { 5 } else { 3 };
     let left_id = cx.id(left.map(|e| e.id));
     body.obj(T_GRAPHIC, left_id);
-    body.prop(P_BBOX, &rect4(r.max.y, r.min.x, r.min.y, r.min.x)); // bottom to top: lips right
+    body.prop(P_BBOX, &rect4(bl.y, bl.x, tl.y, tl.x)); // bottom to top: lips right
     body.i16(P_GRAPHICTYPE, 6);
     if let Some(e) = left.filter(|e| has(Some(e), P_BRACKETTYPE) && s.pair.is_some()) {
         body.props(&e.cdx_props);
@@ -3546,7 +3626,7 @@ fn write_bracket_cdx(body: &mut W, cx: &mut Ctx, doc: &Doc, s: &Shape, atom_ids:
     let same = label_unchanged(right, label) && right.is_some_and(|e| e.xml_attrs.is_empty());
     let right_id = cx.id(right.map(|e| e.id));
     body.obj(T_GRAPHIC, right_id);
-    body.prop(P_BBOX, &rect4(r.min.y, r.max.x, r.max.y, r.max.x)); // top to bottom: lips left
+    body.prop(P_BBOX, &rect4(tr.y, tr.x, br.y, br.x)); // top to bottom: lips left
     body.i16(P_GRAPHICTYPE, 6);
     if !has(right, P_BRACKETTYPE) {
         body.i16(P_BRACKETTYPE, side_type);
@@ -3574,7 +3654,7 @@ fn write_bracket_cdx(body: &mut W, cx: &mut Ctx, doc: &Doc, s: &Shape, atom_ids:
         body.prop(P_TAGVALUE, &plain_cdx_string(l));
         let text_id = cx.id(None);
         body.obj(T_TEXT, text_id);
-        body.prop(P_POS2D, &point2d(pos2(r.max.x + sz * 0.45, r.max.y + sz * 0.35)));
+        body.prop(P_POS2D, &point2d(index_spot(r, l, sz, at)));
         body.prop(P_TEXT, &make_cdx_string(l, font_id, 0, sz, 0));
         body.end();
         body.end();
@@ -3622,9 +3702,19 @@ fn write_bracket_cdx(body: &mut W, cx: &mut Ctx, doc: &Doc, s: &Shape, atom_ids:
     body.end();
 }
 
+/// Where the index text of brackets starts (on its baseline). The text stays upright when the
+/// brackets are turned, so it is its middle that follows them.
+fn index_spot(r: egui::Rect, label: &str, sz: f32, at: impl Fn(Pos2) -> Pos2) -> Pos2 {
+    let half = vec2(label.chars().count() as f32 * sz * 0.28, -sz * 0.35);
+    at(pos2(r.max.x + sz * 0.45, r.max.y + sz * 0.35) + half) - half
+}
+
 /// Write a pair of brackets (XML). Returns the graphics, then the group record if any.
 fn write_bracket_xml(cx: &mut Ctx, doc: &Doc, s: &Shape, atom_ids: &[u32], bond_ids: &[u32], font: &str) -> (Vec<Node>, Option<Node>) {
     let r = egui::Rect::from_two_pos(cx.p(s.min), cx.p(s.max));
+    // Turned brackets: each side is a line from end to end, at the same angle.
+    let at = |p: Pos2| if s.angle == 0.0 { p } else { r.center() + rot(p - r.center(), s.angle) };
+    let [tl, tr, br, bl] = [r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom()].map(at);
     let label = s.label.as_deref().map(str::trim).filter(|l| !l.is_empty());
     let left = s.extra.as_deref();
     let right = s.pair.as_deref();
@@ -3641,7 +3731,7 @@ fn write_bracket_xml(cx: &mut Ctx, doc: &Doc, s: &Shape, atom_ids: &[u32], bond_
             push_raw(&mut n.children, &kids);
         }
     };
-    let one_graphic = right.is_none() && attr(left, "BracketType").map(|t| t.ends_with("Pair")).unwrap_or(false) && label_unchanged(left, label);
+    let one_graphic = s.angle == 0.0 && right.is_none() && attr(left, "BracketType").map(|t| t.ends_with("Pair")).unwrap_or(false) && label_unchanged(left, label);
     if one_graphic {
         let id = cx.id(left.map(|e| e.id));
         let mut n = xml::el("graphic", vec![("id", id.to_string()), ("BoundingBox", bbox(r.min, r.max)), ("GraphicType", "Bracket".into())]);
@@ -3651,7 +3741,7 @@ fn write_bracket_xml(cx: &mut Ctx, doc: &Doc, s: &Shape, atom_ids: &[u32], bond_
     let side_type = if s.kind == ShapeKind::Parens { "Round" } else { "Square" };
     let keep_type = |e: Option<&Extra>| attr(e, "BracketType").filter(|t| !t.ends_with("Pair") && s.pair.is_some());
     let left_id = cx.id(left.map(|e| e.id));
-    let mut ln = xml::el("graphic", vec![("id", left_id.to_string()), ("BoundingBox", bbox(pos2(r.min.x, r.max.y), pos2(r.min.x, r.min.y))), ("GraphicType", "Bracket".into())]);
+    let mut ln = xml::el("graphic", vec![("id", left_id.to_string()), ("BoundingBox", bbox(bl, tl)), ("GraphicType", "Bracket".into())]);
     if keep_type(left).is_none() {
         ln.attrs.push(("BracketType".into(), side_type.into()));
         finish(&mut ln, left, false, &["BracketType"]);
@@ -3660,7 +3750,7 @@ fn write_bracket_xml(cx: &mut Ctx, doc: &Doc, s: &Shape, atom_ids: &[u32], bond_
     }
     let same = label_unchanged(right, label) && right.is_some_and(|e| !e.xml_attrs.is_empty());
     let right_id = cx.id(right.map(|e| e.id));
-    let mut rn = xml::el("graphic", vec![("id", right_id.to_string()), ("BoundingBox", bbox(pos2(r.max.x, r.min.y), pos2(r.max.x, r.max.y))), ("GraphicType", "Bracket".into())]);
+    let mut rn = xml::el("graphic", vec![("id", right_id.to_string()), ("BoundingBox", bbox(tr, br)), ("GraphicType", "Bracket".into())]);
     let mut skip: Vec<&str> = Vec::new();
     if keep_type(right).is_none() {
         rn.attrs.push(("BracketType".into(), side_type.into()));
@@ -3674,7 +3764,8 @@ fn write_bracket_xml(cx: &mut Ctx, doc: &Doc, s: &Shape, atom_ids: &[u32], bond_
     if let Some(l) = label.filter(|_| !same) {
         let sz = doc.style.label_size / cx.scale * 0.75;
         let mut tag = xml::el("objecttag", vec![("TagType", "String".into()), ("Name", BRACKET_TAG.into()), ("Value", l.to_string())]);
-        let mut t = xml::el("t", vec![("p", format!("{} {}", f2(r.max.x + sz * 0.45), f2(r.max.y + sz * 0.35)))]);
+        let spot = index_spot(r, l, sz, at);
+        let mut t = xml::el("t", vec![("p", format!("{} {}", f2(spot.x), f2(spot.y)))]);
         let mut run = xml::el("s", vec![("font", font.to_string()), ("size", f2(sz)), ("color", "0".into())]);
         run.children.push(Child::Text(l.to_string()));
         t.children.push(Child::El(run));

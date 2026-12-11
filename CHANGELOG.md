@@ -13,6 +13,11 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## Not yet released
+
+- Shapes can be rotated. Dragging the round handle of a rectangle, rounded rectangle, ellipse or pair of brackets turned its corners but kept the shape upright, so it was resized instead; now the shape itself turns, as structures and lines do. The same goes for Rotate…, Rotate by and flipping. The selection box and its handles turn with a single selected shape, so a turned shape is resized along its own sides.
+- The angle of rectangles and ellipses is read from and written to CDX and CDXML files the way the original stores it, and turned brackets are saved as two one-sided brackets. Turned shapes in existing files used to open upright.
+
 ## 0.0.11 — 2026-12-11
 
 - Salts and oxides by name, both ways. Typing "sodium nitrate", "vanadium (V) oxide", "vanadium pentoxide", "ferric chloride", "copper(II) sulfate pentahydrate" or "potassium dihydrogen phosphate" inserts the compound: a salt as its ions, an oxide or halide of a non-metal or of a metal in a high oxidation state as a molecule (O=V(=O)–O–V(=O)=O). This covers the oxides of every element that forms them, and the nitrates, nitrites, sulfates, sulfites, sulfides, halides, phosphates, borates, aluminates, carbonates and other salts of common acids with all metals and ammonium. A formula typed as text inserts the compound too. A drawing made of ions is named as one salt, and a drawn oxide or halide by its formula ("titanium(IV) oxide", "phosphorus pentachloride").

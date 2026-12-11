@@ -611,17 +611,92 @@ pub struct Shape {
     /// Rounded line ends (and dots); otherwise straight (square-cut).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub round: bool,
+    /// How far the box from `min` to `max` is turned about its centre (radians, clockwise on
+    /// screen; more than -90° and at most 90°). Always 0 for lines.
+    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    pub angle: f32,
+}
+
+fn is_zero_f32(v: &f32) -> bool {
+    *v == 0.0
 }
 
 impl Shape {
     pub fn new(min: Pos2, max: Pos2, kind: ShapeKind) -> Self {
-        Shape { min, max, kind, color: None, extra: None, label: None, pair: None, group: None, grouped: 0, width: None, dash: LineDash::Solid, round: false }
+        Shape { min, max, kind, color: None, extra: None, label: None, pair: None, group: None, grouped: 0, width: None, dash: LineDash::Solid, round: false, angle: 0.0 }
     }
     pub fn is_line(&self) -> bool {
         self.kind == ShapeKind::Line
     }
     pub fn is_bracket(&self) -> bool {
         matches!(self.kind, ShapeKind::Brackets | ShapeKind::Parens)
+    }
+    pub fn center(&self) -> Pos2 {
+        self.min + (self.max - self.min) / 2.0
+    }
+    /// A point of the upright box, turned with the shape.
+    pub fn turned(&self, p: Pos2) -> Pos2 {
+        if self.angle == 0.0 { p } else { self.center() + rot(p - self.center(), self.angle) }
+    }
+    /// The opposite: where a point of the drawing lies on the upright box.
+    pub fn unturned(&self, p: Pos2) -> Pos2 {
+        if self.angle == 0.0 { p } else { self.center() + rot(p - self.center(), -self.angle) }
+    }
+    /// The corners of the box grown by `grow` on every side, as they are on the page: top left,
+    /// top right, bottom right, bottom left of the upright box.
+    pub fn corners(&self, grow: f32) -> [Pos2; 4] {
+        let r = egui::Rect::from_two_pos(self.min, self.max).expand(grow);
+        [r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom()].map(|p| self.turned(p))
+    }
+    /// The upright rectangle the shape takes up on the page.
+    pub fn bounds(&self) -> egui::Rect {
+        if self.angle == 0.0 || self.is_line() {
+            return egui::Rect::from_two_pos(self.min, self.max);
+        }
+        if self.kind == ShapeKind::Ellipse {
+            let (h, (s, c)) = ((self.max - self.min) / 2.0, self.angle.sin_cos());
+            return egui::Rect::from_center_size(self.center(), vec2((h.x * c).hypot(h.y * s), (h.x * s).hypot(h.y * c)) * 2.0);
+        }
+        egui::Rect::from_points(&self.corners(0.0))
+    }
+    /// Set the box from its centre and the two half axes (centre to the middle of the right and
+    /// of the bottom side), which need not be upright. A quarter turn of anything but brackets
+    /// is an upright box again.
+    pub fn set_axes(&mut self, c: Pos2, u: Vec2, v: Vec2) {
+        use std::f32::consts::{FRAC_PI_2, PI};
+        let (lu, lv) = (u.length(), v.length());
+        // The longer axis gives the angle; the other one is taken square to it.
+        let (mut a, mut h) = if lu >= lv {
+            let a = u.y.atan2(u.x);
+            (a, vec2(lu, rot(v, -a).y.abs()))
+        } else {
+            let a = v.y.atan2(v.x) - FRAC_PI_2;
+            (a, vec2(rot(u, -a).x.abs(), lv))
+        };
+        const NEAR: f32 = 2e-4;
+        while a > FRAC_PI_2 + NEAR {
+            a -= PI;
+        }
+        while a <= -FRAC_PI_2 + NEAR {
+            a += PI;
+        }
+        if a.abs() < NEAR {
+            a = 0.0;
+        } else if (a - FRAC_PI_2).abs() <= NEAR {
+            a = FRAC_PI_2;
+            if !self.is_bracket() {
+                a = 0.0;
+                h = vec2(h.y, h.x);
+            }
+        }
+        self.min = c - h;
+        self.max = c + h;
+        self.angle = a;
+    }
+    /// The half axes of the box as they are on the page.
+    pub fn axes(&self) -> (Vec2, Vec2) {
+        let h = (self.max - self.min) / 2.0;
+        (rot(vec2(h.x, 0.0), self.angle), rot(vec2(0.0, h.y), self.angle))
     }
 }
 
@@ -942,6 +1017,7 @@ impl Doc {
                 continue;
             }
             let r = egui::Rect::from_two_pos(s.min, s.max);
+            let p = s.unturned(p);
             if r.expand(tol).contains(p) && !r.shrink(tol).contains(p) {
                 return Some(Hit::Shape(i));
             }
@@ -1183,8 +1259,9 @@ impl Doc {
         }
         for (i, s) in self.shapes.iter().enumerate() {
             if sel.map(|x| x.shapes.contains(&i)).unwrap_or(true) {
-                r.extend_with(s.min);
-                r.extend_with(s.max);
+                let b = s.bounds();
+                r.extend_with(b.min);
+                r.extend_with(b.max);
             }
         }
         if r.is_positive() || (r.min.x <= r.max.x && r.min.y <= r.max.y) { Some(r) } else { None }
@@ -1235,16 +1312,24 @@ impl Doc {
             c.pos += nc - r.center();
         }
         for &i in &sel.shapes {
-            let a = f(self.shapes[i].min);
-            let b = f(self.shapes[i].max);
-            // A line keeps its two ends; a box is kept upright.
-            if self.shapes[i].is_line() {
-                self.shapes[i].min = a;
-                self.shapes[i].max = b;
+            let s = &mut self.shapes[i];
+            let (a, b) = (f(s.min), f(s.max));
+            // A line keeps its two ends.
+            if s.is_line() {
+                s.min = a;
+                s.max = b;
                 continue;
             }
-            self.shapes[i].min = pos2(a.x.min(b.x), a.y.min(b.y));
-            self.shapes[i].max = pos2(a.x.max(b.x), a.y.max(b.y));
+            let (u, v) = s.axes();
+            let (c, fc) = (s.center(), f(s.center()));
+            let (fu, fv) = (f(c + u) - fc, f(c + v) - fc);
+            // An upright box that stays upright.
+            if s.angle == 0.0 && fu.y.abs() < 1e-3 && fv.x.abs() < 1e-3 {
+                s.min = pos2(a.x.min(b.x), a.y.min(b.y));
+                s.max = pos2(a.x.max(b.x), a.y.max(b.y));
+                continue;
+            }
+            s.set_axes(fc, fu, fv);
         }
     }
 

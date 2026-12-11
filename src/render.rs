@@ -974,7 +974,9 @@ pub fn bracket_label_box(s: &Shape, cv: &mut dyn Canvas, text_size: f32) -> Opti
     let r = Rect::from_two_pos(s.min, s.max);
     let sz = text_size * 0.75;
     let m = cv.measure(label, sz, Face::Regular);
-    Some((pos2(r.max.x + sz * 0.3, r.max.y - m.y * 0.45), sz, m))
+    // The text itself stays upright when the brackets are turned.
+    let mid = s.turned(pos2(r.max.x + sz * 0.3, r.max.y - m.y * 0.45) + m / 2.0);
+    Some((mid - m / 2.0, sz, m))
 }
 
 pub fn draw_shape(s: &Shape, cv: &mut dyn Canvas, lw: f32, ink: Color32, text_size: f32) {
@@ -985,7 +987,7 @@ pub fn draw_shape(s: &Shape, cv: &mut dyn Canvas, lw: f32, ink: Color32, text_si
         cv.text(p, s.label.as_deref().unwrap_or(""), sz, col, Face::Regular);
     }
     // Plain outlines use the canvas's own rectangles and ovals (cleaner in exported files).
-    if s.dash == LineDash::Solid && !s.round {
+    if s.dash == LineDash::Solid && !s.round && s.angle == 0.0 {
         match s.kind {
             ShapeKind::Rect => return cv.rect(r, lw, col, 0.0),
             ShapeKind::RoundRect => return cv.rect(r, lw, col, round_radius(r)),
@@ -1005,6 +1007,25 @@ fn round_radius(r: Rect) -> f32 {
 
 /// A shape's outline as polylines (closed ones end where they start).
 pub fn shape_paths(s: &Shape) -> Vec<Vec<Pos2>> {
+    let mut paths = upright_paths(s);
+    if s.angle != 0.0 {
+        for p in paths.iter_mut().flatten() {
+            *p = s.turned(*p);
+        }
+        // A solid box starts in the middle of a side, so its four corners are drawn alike.
+        if s.kind == ShapeKind::Rect && s.dash == LineDash::Solid {
+            let p = &mut paths[0];
+            let mid = p[0] + (p[1] - p[0]) / 2.0;
+            p[0] = mid;
+            p.push(p[4]);
+            p[4] = s.turned(s.min);
+            p[5] = mid;
+        }
+    }
+    paths
+}
+
+fn upright_paths(s: &Shape) -> Vec<Vec<Pos2>> {
     let r = Rect::from_two_pos(s.min, s.max);
     let arc = |c: Pos2, rx: f32, ry: f32, a0: f32, a1: f32, n: usize| -> Vec<Pos2> {
         (0..=n)

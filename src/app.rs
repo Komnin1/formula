@@ -81,7 +81,8 @@ enum Drag {
     /// Dragging a corner of the selection box: scale about the opposite corner.
     Scale { anchor: Pos2, start: Pos2, orig: Box<Doc>, k: f32 },
     /// Dragging a side or corner of selected shapes: resize them about the opposite side.
-    Stretch { anchor: Pos2, start: Pos2, x: bool, y: bool, orig: Box<Doc> },
+    /// `ang` is the angle of the sides (a single turned shape).
+    Stretch { anchor: Pos2, start: Pos2, x: bool, y: bool, ang: f32, orig: Box<Doc> },
     /// Dragging one end of a line (`end`: the second end).
     LineEnd { shape: usize, end: bool },
 }
@@ -1378,7 +1379,7 @@ impl App {
             }
         }
         for (i, s) in self.doc.shapes.iter().enumerate() {
-            if inside(s.min) && inside(s.max) {
+            if (s.is_line() && inside(s.min) && inside(s.max)) || (!s.is_line() && s.corners(0.0).into_iter().all(&inside)) {
                 self.sel.shapes.insert(i);
             }
         }
@@ -1474,10 +1475,26 @@ impl App {
         });
     }
 
+    /// The selected shape, when it is the only thing selected and stands at an angle: its
+    /// selection box and handles are turned with it.
+    fn turned_shape(&self) -> Option<&Shape> {
+        let s = &self.sel;
+        if !(s.atoms.is_empty() && s.arrows.is_empty() && s.captions.is_empty() && s.shapes.len() == 1) {
+            return None;
+        }
+        self.doc.shapes.get(*s.shapes.iter().next()?).filter(|s| s.angle != 0.0)
+    }
+
     /// Where the round rotation handle sits on screen (top-right of the selection box).
     fn rotate_handle(&self) -> Option<Pos2> {
         if self.sel.is_empty() || !matches!(self.tool, Tool::Lasso | Tool::Marquee) {
             return None;
+        }
+        if let Some(s) = self.turned_shape() {
+            // Beside the corner nearest the top right of the page.
+            let far = |p: &Pos2| p.x - p.y;
+            let k = (0..4).max_by(|&i, &j| far(&s.corners(0.0)[i]).total_cmp(&far(&s.corners(0.0)[j])))?;
+            return Some(self.to_screen(s.corners(18.0 / self.zoom)[k]));
         }
         let b = self.doc.bounds_of(Some(&self.sel))?;
         let r = Rect::from_two_pos(self.to_screen(b.min), self.to_screen(b.max)).expand(8.0);
@@ -1499,7 +1516,9 @@ impl App {
                 return vec![(self.to_screen(l.min), l.min, l.max, Grip::LineEnd { shape: i, end: false }), (self.to_screen(l.max), l.max, l.min, Grip::LineEnd { shape: i, end: true })];
             }
         }
-        let Some(b) = self.doc.bounds_of(Some(&self.sel)) else { return vec![] };
+        // Worked out on the upright box and then turned with the shape.
+        let turned = self.turned_shape();
+        let Some(b) = turned.map(|s| Rect::from_two_pos(s.min, s.max)).or_else(|| self.doc.bounds_of(Some(&self.sel))) else { return vec![] };
         let (wide, tall) = (b.width() >= 1e-3, b.height() >= 1e-3);
         if !wide && !tall {
             return vec![];
@@ -1519,13 +1538,25 @@ impl App {
                 out.push((r.center_bottom(), b.center_bottom(), b.center_top(), y));
             }
         }
+        if let Some(s) = turned {
+            let c = self.to_screen(s.center());
+            for (h, at, anchor, _) in &mut out {
+                *h = c + crate::doc::rot(*h - c, s.angle);
+                *at = s.turned(*at);
+                *anchor = s.turned(*anchor);
+            }
+        }
         out
     }
 
-    /// Resize the selected shapes of `orig` about `anchor`, by `kx` across and `ky` down.
-    fn stretch_shapes(&mut self, orig: &Doc, anchor: Pos2, kx: f32, ky: f32) {
+    /// Resize the selected shapes of `orig` about `anchor`, by `kx` across and `ky` down
+    /// (directions turned by `ang`).
+    fn stretch_shapes(&mut self, orig: &Doc, anchor: Pos2, ang: f32, kx: f32, ky: f32) {
         let mut d = orig.clone();
-        let f = |p: Pos2| pos2(anchor.x + (p.x - anchor.x) * kx, anchor.y + (p.y - anchor.y) * ky);
+        let f = |p: Pos2| {
+            let v = crate::doc::rot(p - anchor, -ang);
+            anchor + crate::doc::rot(vec2(v.x * kx, v.y * ky), ang)
+        };
         d.transform(&Selection { shapes: self.sel.shapes.clone(), ..Default::default() }, f);
         self.doc = d;
         self.dirty = true;
@@ -3326,7 +3357,7 @@ impl App {
                 self.checkpoint();
                 match grip {
                     Grip::Scale => Some(Drag::Scale { anchor, start: start_corner, orig: Box::new(self.doc.clone()), k: 1.0 }),
-                    Grip::Stretch { x, y } => Some(Drag::Stretch { anchor, start: start_corner, x, y, orig: Box::new(self.doc.clone()) }),
+                    Grip::Stretch { x, y } => Some(Drag::Stretch { anchor, start: start_corner, x, y, ang: self.turned_shape().map_or(0.0, |s| s.angle), orig: Box::new(self.doc.clone()) }),
                     Grip::LineEnd { shape, end } => Some(Drag::LineEnd { shape, end }),
                 }
             } else if let Some(pivot) = pivot {
@@ -3398,8 +3429,9 @@ impl App {
                 let mut grow = None;
                 let mut stretch = None;
                 match &mut self.drag {
-                    Some(Drag::Stretch { anchor, start, x, y, .. }) => {
-                        let d = *start - *anchor;
+                    Some(Drag::Stretch { anchor, start, x, y, ang, .. }) => {
+                        let d = crate::doc::rot(*start - *anchor, -*ang);
+                        let to = crate::doc::rot(cur - *anchor, -*ang);
                         let k = |c: f32, s: f32, on: bool| {
                             if !on || s.abs() < 1e-4 {
                                 return 1.0;
@@ -3407,13 +3439,13 @@ impl App {
                             let k = c / s;
                             if k.abs() < 0.02 { 0.02f32.copysign(s * c) } else { k }
                         };
-                        let (mut kx, mut ky) = (k(cur.x - anchor.x, d.x, *x), k(cur.y - anchor.y, d.y, *y));
+                        let (mut kx, mut ky) = (k(to.x, d.x, *x), k(to.y, d.y, *y));
                         // Shift keeps the proportions at a corner.
                         if mods.shift && *x && *y {
-                            let p = ((cur - *anchor).dot(d) / d.length_sq().max(1e-6)).max(0.02);
+                            let p = (to.dot(d) / d.length_sq().max(1e-6)).max(0.02);
                             (kx, ky) = (p, p);
                         }
-                        stretch = Some((*anchor, kx, ky));
+                        stretch = Some((*anchor, *ang, kx, ky));
                     }
                     Some(Drag::LineEnd { shape, end }) => {
                         if let Some(l) = self.doc.shapes.get_mut(*shape) {
@@ -3484,9 +3516,9 @@ impl App {
                 if let Some(h) = erase {
                     self.erase_hit(h);
                 }
-                if let (Some((anchor, kx, ky)), Some(Drag::Stretch { orig, .. })) = (stretch, &self.drag) {
+                if let (Some((anchor, ang, kx, ky)), Some(Drag::Stretch { orig, .. })) = (stretch, &self.drag) {
                     let orig = (**orig).clone();
-                    self.stretch_shapes(&orig, anchor, kx, ky);
+                    self.stretch_shapes(&orig, anchor, ang, kx, ky);
                     self.status = if kx == ky { format!("Resizing to {}%", fmt_deg(kx * 100.0)) } else { format!("Resizing to {}% × {}%  (Shift at a corner keeps the proportions)", fmt_deg(kx.abs() * 100.0), fmt_deg(ky.abs() * 100.0)) };
                 }
                 if let (Some(k), Some(Drag::Scale { anchor, orig, .. })) = (grow, &self.drag) {
@@ -3841,9 +3873,17 @@ impl App {
                 p.line_segment([cv.to_screen(s.min), cv.to_screen(s.max)], Stroke::new(7.0, SEL_FILL));
                 continue;
             }
+            if s.angle != 0.0 {
+                p.add(egui::Shape::closed_line(s.corners(3.0 / self.zoom).map(|q| cv.to_screen(q)).to_vec(), Stroke::new(4.0, SEL_FILL)));
+                continue;
+            }
             p.rect_stroke(Rect::from_two_pos(cv.to_screen(s.min), cv.to_screen(s.max)).expand(3.0), 2.0, Stroke::new(4.0, SEL_FILL), egui::StrokeKind::Middle);
         }
-        if let Some(b) = self.doc.bounds_of(Some(&self.sel)) {
+        if let Some(s) = self.turned_shape() {
+            let mut pts = s.corners(8.0 / self.zoom).map(|q| cv.to_screen(q)).to_vec();
+            pts.push(pts[0]);
+            p.add(egui::Shape::dashed_line(&pts, Stroke::new(1.0, ACCENT), 4.0, 3.0));
+        } else if let Some(b) = self.doc.bounds_of(Some(&self.sel)) {
             let r = Rect::from_two_pos(cv.to_screen(b.min), cv.to_screen(b.max)).expand(8.0);
             let pts = vec![r.min, pos2(r.max.x, r.min.y), r.max, pos2(r.min.x, r.max.y), r.min];
             p.add(egui::Shape::dashed_line(&pts, Stroke::new(1.0, ACCENT), 4.0, 3.0));
@@ -3869,6 +3909,15 @@ impl App {
             if hot {
                 let d = at - anchor;
                 let (icon, hint) = match grip {
+                    Grip::Stretch { x, y } if self.turned_shape().is_some() => {
+                        let icon = match (d.y.atan2(d.x).to_degrees().rem_euclid(180.0) / 45.0).round() as i32 % 4 {
+                            0 => egui::CursorIcon::ResizeHorizontal,
+                            1 => egui::CursorIcon::ResizeNwSe,
+                            2 => egui::CursorIcon::ResizeVertical,
+                            _ => egui::CursorIcon::ResizeNeSw,
+                        };
+                        (icon, if x && y { "drag to resize (Shift keeps proportions)" } else { "drag to resize" })
+                    }
                     Grip::Scale => (if d.x * d.y >= 0.0 { egui::CursorIcon::ResizeNwSe } else { egui::CursorIcon::ResizeNeSw }, "drag to scale"),
                     Grip::Stretch { x: true, y: false } => (egui::CursorIcon::ResizeHorizontal, "drag to resize"),
                     Grip::Stretch { x: false, y: true } => (egui::CursorIcon::ResizeVertical, "drag to resize"),
@@ -3943,6 +3992,10 @@ impl App {
                 let Some(s) = self.doc.shapes.get(i) else { return };
                 if s.is_line() {
                     p.line_segment([cv.to_screen(s.min), cv.to_screen(s.max)], Stroke::new(6.0, Color32::from_rgba_premultiplied(40, 110, 220, 50)));
+                    return;
+                }
+                if s.angle != 0.0 {
+                    p.add(egui::Shape::closed_line(s.corners(2.0 / self.zoom).map(|q| cv.to_screen(q)).to_vec(), Stroke::new(1.0, col)));
                     return;
                 }
                 p.rect_stroke(Rect::from_two_pos(cv.to_screen(s.min), cv.to_screen(s.max)).expand(2.0), 2.0, Stroke::new(1.0, col), egui::StrokeKind::Middle);
