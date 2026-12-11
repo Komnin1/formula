@@ -579,7 +579,7 @@ fn copied_structure_becomes_a_picture() {
     let ctx = egui::Context::default();
     ctx.run_ui(Default::default(), |_| {}).textures_delta.clear();
     let svg = crate::render::to_svg(&d, &ctx, false);
-    let (w, h, px) = crate::clip::rasterize_svg(&svg).expect("picture");
+    let (w, h, px) = crate::clip::rasterize_svg(&svg, 2400.0).expect("picture");
     assert!(w > 100 && h > 100, "{w}×{h}");
     assert_eq!(px.len(), (w * h * 4) as usize);
     let dark = px.chunks(4).filter(|p| p[0] < 100 && p[3] > 200).count();
@@ -596,7 +596,7 @@ fn debug_bridged_templates_picture() {
     let cyc = cats.iter().find(|c| c.name == "Cycloalkanes").unwrap();
     for t in cyc.items.iter().filter(|t| t.name.starts_with("Norborn") || t.name == "Adamantane") {
         let svg = crate::render::to_svg(&t.doc, &ctx, false);
-        let (w, h, px) = crate::clip::rasterize_svg(&svg).unwrap();
+        let (w, h, px) = crate::clip::rasterize_svg(&svg, 2400.0).unwrap();
         let img = image::RgbaImage::from_raw(w, h, px).unwrap();
         img.save(std::env::temp_dir().join(format!("tpl-{}.png", t.name))).unwrap();
     }
@@ -3039,4 +3039,48 @@ fn salts_of_organic_acids_both_ways() {
         }
     }
     assert!(bad.is_empty(), "{} problems:\n{}", bad.len(), bad.join("\n"));
+}
+
+/// Pictures of predicted spectra in every format; with FORMULA_SPECTRA set they are kept there.
+#[test]
+fn spectrum_pictures() {
+    use crate::spectrum::{Spectrum, save};
+    let ctx = egui::Context::default();
+    ctx.run_ui(Default::default(), |_| {}).textures_delta.clear();
+    let keep = std::env::var_os("FORMULA_SPECTRA").map(std::path::PathBuf::from);
+    let dir = keep.clone().unwrap_or_else(|| std::env::temp_dir().join(format!("formula-spectra-{}", std::process::id())));
+    std::fs::create_dir_all(&dir).unwrap();
+    let d = formats::parse_smiles("CCOC(=O)c1ccc(O)c(F)c1").unwrap();
+    let p = crate::nmr::predict(&d, &(0..d.atoms.len()).collect::<Vec<_>>());
+    let spec = |nucleus: u8| Spectrum {
+        peaks: match nucleus { 13 => &p.c, 19 => &p.f, _ => &p.h }.iter().collect(),
+        nucleus,
+        mhz: 400,
+        solvent: "CDCl₃",
+        residual: (Some(7.26), Some(77.16)),
+    };
+    for (n, name) in [(1u8, "h"), (13, "c"), (19, "f")] {
+        for ext in ["png", "jpg", "tif", "svg", "pdf", "eps"] {
+            let f = dir.join(format!("{name}.{ext}"));
+            save(&spec(n), &ctx, &f).unwrap_or_else(|e| panic!("{name}.{ext}: {e}"));
+            assert!(std::fs::metadata(&f).unwrap().len() > 2000, "{name}.{ext} is nearly empty");
+        }
+        // Peaks have width: the blue curve is wider near the axis than at its tip.
+        let img = image::open(dir.join(format!("{name}.png"))).unwrap().to_rgb8();
+        let (w, h) = img.dimensions();
+        assert!(w > 3000 && h > 1300, "{w}×{h}");
+        let span = |y: u32| (0..w).filter(|x| { let c = img.get_pixel(*x, y); c[2] as i32 > c[0] as i32 + 60 }).count();
+        let rows: Vec<usize> = (0..h).map(span).collect();
+        let first = rows.iter().position(|n| *n > 0).expect("a curve");
+        let last = rows.iter().rposition(|n| *n > 0).unwrap();
+        assert!(rows[last] > 500, "no baseline in {name}");
+        assert!(rows[last - 25] > rows[first + 25] / 2, "{name}: {} {}", rows[last - 25], rows[first + 25]);
+    }
+    assert!(save(&spec(1), &ctx, &dir.join("x.docx")).is_err());
+    // PDF and PostScript fonts have no raised or lowered digits or Greek: none may become "?".
+    let eps = std::fs::read_to_string(dir.join("c.eps")).unwrap();
+    assert!(!eps.contains("?") && eps.contains("(CDCl)"));
+    if keep.is_none() {
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

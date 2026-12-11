@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::nmr::{self, Peak, Prediction};
+use crate::spectrum::{self, Spectrum};
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
@@ -77,6 +78,47 @@ impl App {
             31 => r.p.p.iter().collect(),
             15 => r.p.n.iter().collect(),
             _ => r.p.h.iter().filter(|p| !(exchanges && p.mult == "br s")).collect(),
+        }
+    }
+
+    /// The spectrum to draw for the current nucleus, spectrometer and solvent.
+    fn nmr_spectrum<'a>(&self, r: &'a NmrResult) -> Spectrum<'a> {
+        let s = SOLVENTS[self.nmr_solvent];
+        Spectrum { peaks: self.nmr_peaks(r), nucleus: self.nmr_nucleus, mhz: self.nmr_mhz, solvent: s.0, residual: (s.1, s.2) }
+    }
+
+    /// Ask for a file and save the spectrum there as a picture. `n` tells several structures'
+    /// spectra apart.
+    fn nmr_save_picture(&mut self, r: &NmrResult, n: Option<usize>, ctx: &egui::Context) {
+        let name = match self.path.as_ref().and_then(|p| p.file_stem()) {
+            Some(s) => s.to_string_lossy().to_string(),
+            None => self.untitled_name(),
+        };
+        let nucleus = match self.nmr_nucleus {
+            13 => "13C",
+            15 => "15N",
+            19 => "19F",
+            31 => "31P",
+            _ => "1H",
+        };
+        let n = n.map(|n| format!(" structure {}", n)).unwrap_or_default();
+        let f = rfd::FileDialog::new()
+            .set_title("Save Spectrum as Picture")
+            .set_file_name(format!("{}{} {} NMR.png", name, n, nucleus))
+            .add_filter("PNG (*.png)", &["png"])
+            .add_filter("JPEG (*.jpg)", &["jpg", "jpeg"])
+            .add_filter("TIFF (*.tif)", &["tif", "tiff"])
+            .add_filter("SVG picture (*.svg)", &["svg"])
+            .add_filter("PDF (*.pdf)", &["pdf"])
+            .add_filter("Encapsulated PostScript (*.eps)", &["eps"])
+            .save_file();
+        let Some(mut p) = f else { return };
+        if p.extension().is_none() {
+            p.set_extension("png");
+        }
+        match spectrum::save(&self.nmr_spectrum(r), ctx, &p) {
+            Ok(()) => self.status(format!("Saved the spectrum as {}", file_name(&p))),
+            Err(e) => self.status(format!("Could not save the spectrum: {}", e)),
         }
     }
 
@@ -155,7 +197,7 @@ impl App {
                     ui.label(egui::RichText::new(if self.nmr_nucleus == 19 { "No fluorine in this structure." } else { "No phosphorus in this structure." }).color(Color32::GRAY));
                     return;
                 }
-                if let Some(a) = nmr_plot(ui, &peaks, self.nmr_nucleus, self.nmr_mhz as f64, SOLVENTS[self.nmr_solvent]) {
+                if let Some(a) = nmr_plot(ui, &self.nmr_spectrum(r)) {
                     hover = a;
                 }
                 match self.nmr_nucleus {
@@ -214,6 +256,9 @@ impl App {
                         self.sel = old;
                         self.status("Pasted the predicted NMR peaks under the structure");
                     }
+                    if ui.button("Save picture…").on_hover_text("Save this spectrum as a picture (PNG, JPEG, TIFF, SVG, PDF or EPS)").clicked() {
+                        self.nmr_save_picture(r, (res.len() > 1).then_some(k + 1), ctx);
+                    }
                 });
                 if !r.p.skipped.is_empty() {
                     ui.colored_label(Color32::from_rgb(170, 90, 0), format!("Not included (label not understood): {}", r.p.skipped.join(", ")));
@@ -270,111 +315,16 @@ impl App {
     }
 }
 
-/// The spectrum: ppm axis running right to left, sticks for every line of every multiplet,
-/// shift labels and the solvent's residual peak. Returns the atoms of the peak under the
-/// pointer.
-fn nmr_plot(ui: &mut egui::Ui, peaks: &[&Peak], nucleus: u8, mhz: f64, solvent: (&str, Option<f64>, Option<f64>, bool)) -> Option<Vec<usize>> {
+/// The spectrum in the panel, with the details of the peak under the pointer. Returns the atoms
+/// of that peak.
+fn nmr_plot(ui: &mut egui::Ui, s: &Spectrum) -> Option<Vec<usize>> {
     let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 182.0), egui::Sense::hover());
-    let p = ui.painter_at(rect);
-    let grey = Color32::from_gray(150);
-    let font = egui::FontId::proportional(9.5);
-    let plot = Rect::from_min_max(rect.min + vec2(10.0, 18.0), rect.max - vec2(10.0, 30.0));
-    let carbon = nucleus == 13;
-    // ¹⁹F and ³¹P: wide, signed ppm ranges around the peaks.
-    let hetero = matches!(nucleus, 15 | 19 | 31);
-    let max_s = peaks.iter().map(|x| x.shift).fold(f64::MIN, f64::max);
-    let min_s = peaks.iter().map(|x| x.shift).fold(f64::MAX, f64::min);
-    let (lo, hi, step) = if hetero {
-        let (a, b) = if peaks.is_empty() { (-50.0, 50.0) } else { (min_s - 20.0, max_s + 20.0) };
-        let span = (b - a).max(80.0);
-        let step = [5.0, 10.0, 20.0, 50.0, 100.0].into_iter().find(|s| span / s <= 8.0).unwrap_or(200.0);
-        let mid = (a + b) / 2.0;
-        (((mid - span / 2.0) / step).floor() * step, ((mid + span / 2.0) / step).ceil() * step, step)
-    } else if carbon {
-        ((min_s - 10.0).min(0.0).floor(), if max_s > 190.0 { 220.0 } else { 200.0 }, 20.0)
-    } else {
-        ((min_s - 0.5).min(0.0).floor(), (max_s + 0.5).max(10.0).ceil(), 1.0)
-    };
-    // Spectrometer frequency for this nucleus (couplings in Hz → ppm).
-    let mhz = mhz * match nucleus {
-        19 => 0.9408,
-        31 => 0.4048,
-        15 => 0.1013,
-        13 => 0.2515,
-        _ => 1.0,
-    };
-    let carbon = carbon || hetero;
-    let x = |ppm: f64| plot.right() - ((ppm - lo) / (hi - lo)) as f32 * plot.width();
-    p.line_segment([plot.left_bottom(), plot.right_bottom()], egui::Stroke::new(1.0, grey));
-    let mut t = (lo / step).ceil() * step;
-    while t <= hi + 1e-9 {
-        let px = x(t);
-        p.line_segment([pos2(px, plot.bottom()), pos2(px, plot.bottom() + 3.0)], egui::Stroke::new(1.0, grey));
-        p.text(pos2(px, plot.bottom() + 4.0), egui::Align2::CENTER_TOP, format!("{}", t as i32), font.clone(), grey);
-        t += step;
-    }
-    p.text(pos2(plot.center().x, rect.bottom() - 1.0), egui::Align2::CENTER_BOTTOM, "δ (ppm)", font.clone(), grey);
-    // Residual solvent peak.
-    let residual = match nucleus {
-        1 => solvent.1,
-        13 => solvent.2,
-        _ => None,
-    };
-    if let Some(s) = residual {
-        if s > lo && s < hi {
-            let px = x(s);
-            let h = plot.height() * 0.25;
-            p.line_segment([pos2(px, plot.bottom()), pos2(px, plot.bottom() - h)], egui::Stroke::new(1.0, Color32::from_gray(190)));
-            p.text(pos2(px, plot.bottom() - h - 1.0), egui::Align2::CENTER_BOTTOM, solvent.0, egui::FontId::proportional(8.5), Color32::from_gray(170));
-        }
-    }
-    if peaks.is_empty() {
-        return None;
-    }
-    // Lines of each multiplet, scaled so the tallest line reaches the top.
-    let all: Vec<(usize, Vec<(f64, f64)>)> = peaks
-        .iter()
-        .enumerate()
-        .map(|(k, pk)| {
-            let mut l = if nucleus == 13 && pk.pattern.is_empty() { vec![(pk.shift, pk.count as f64)] } else { nmr::lines(pk, mhz) };
-            // A ¹³C-enriched carbon stands far above natural-abundance peaks.
-            if nucleus == 13 && pk.what.contains("(¹³C)") {
-                for x in &mut l {
-                    x.1 *= 5.0;
-                }
-            }
-            (k, l)
-        })
-        .collect();
-    let top = all.iter().flat_map(|(_, l)| l.iter().map(|x| x.1)).fold(0.0f64, f64::max).max(1e-6);
-    let hover_x = resp.hover_pos().map(|h| h.x);
-    let near = hover_x.and_then(|hx| peaks.iter().enumerate().map(|(k, pk)| (k, (x(pk.shift) - hx).abs())).filter(|(_, d)| *d < 8.0).min_by(|a, b| a.1.partial_cmp(&b.1).unwrap()).map(|x| x.0));
-    for (k, lines) in &all {
-        let col = if Some(*k) == near { Color32::from_rgb(220, 90, 30) } else { ACCENT };
-        for (ppm, h) in lines {
-            let y = plot.bottom() - (h / top) as f32 * plot.height() * 0.92;
-            p.line_segment([pos2(x(*ppm), plot.bottom()), pos2(x(*ppm), y)], egui::Stroke::new(1.5, col));
-        }
-    }
-    // Shift labels, strongest first, without overlaps.
-    let mut order: Vec<usize> = (0..peaks.len()).collect();
-    order.sort_by(|a, b| peaks[*b].count.cmp(&peaks[*a].count));
-    let mut used: Vec<Rect> = Vec::new();
-    for k in order {
-        let pk = peaks[k];
-        let text = if carbon { format!("{:.1}", pk.shift) } else { format!("{:.2}", pk.shift) };
-        let g = ui.painter().layout_no_wrap(text, font.clone(), Color32::from_gray(60));
-        let r = Rect::from_center_size(pos2(x(pk.shift), rect.top() + 2.0 + g.size().y / 2.0), g.size() + vec2(4.0, 0.0));
-        if used.iter().any(|u| u.intersects(r)) || r.left() < rect.left() || r.right() > rect.right() {
-            continue;
-        }
-        p.galley(r.min + vec2(2.0, 0.0), g, Color32::from_gray(60));
-        used.push(r);
-    }
-    let k = near?;
-    let pk = peaks[k];
+    let painter = ui.painter_at(rect);
+    let mut cv = render::EguiCanvas { painter: &painter, origin: Pos2::ZERO, zoom: 1.0 };
+    let k = spectrum::draw(&mut cv, rect, s, &spectrum::PANEL, resp.hover_pos().map(|h| h.x))?;
+    let pk = s.peaks[k];
     let j = if pk.j.is_empty() || pk.mult == "m" { String::new() } else { format!(", J = {} Hz", pk.j.iter().map(|j| format!("{:.1}", j)).collect::<Vec<_>>().join(", ")) };
-    let n = format!("{} {}", pk.count, match nucleus {
+    let n = format!("{} {}", pk.count, match s.nucleus {
         13 => "C",
         19 => "F",
         31 => "P",

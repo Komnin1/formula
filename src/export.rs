@@ -184,6 +184,18 @@ pub const PDF_STRUCTURE_VENDOR: &str = "com.cambridgesoft.chemdraw.12";
 /// PDF picture; with `cdxml` the structure is stored in the document's metadata stream.
 pub fn to_pdf_with_data(doc: &Doc, ctx: &egui::Context, color_atoms: bool, cdxml: Option<&str>) -> Vec<u8> {
     let (ops, w, h) = draw_ops(doc, ctx, false, color_atoms);
+    pdf_file(&ops, w, h, cdxml)
+}
+
+/// A one-page PDF or PostScript picture of `size` points, drawn by `draw` in points from the
+/// top left.
+pub fn page(ctx: &egui::Context, size: Vec2, ps: bool, draw: impl FnOnce(&mut dyn Canvas)) -> Vec<u8> {
+    let mut cv = PageCanvas { ops: String::new(), ctx, height: size.y, offset: Vec2::ZERO, ps, k: 1.0 };
+    draw(&mut cv);
+    if ps { eps_file(&cv.ops, size.x, size.y).into_bytes() } else { pdf_file(&cv.ops, size.x, size.y, None) }
+}
+
+fn pdf_file(ops: &str, w: f32, h: f32, cdxml: Option<&str>) -> Vec<u8> {
     let mut objs: Vec<String> = Vec::new();
     objs.push(if cdxml.is_some() { "<< /Type /Catalog /Pages 2 0 R /Metadata 10 0 R >>".into() } else { "<< /Type /Catalog /Pages 2 0 R >>".into() });
     objs.push("<< /Type /Pages /Kids [3 0 R] /Count 1 >>".into());
@@ -222,6 +234,10 @@ pub fn to_pdf_with_data(doc: &Doc, ctx: &egui::Context, color_atoms: bool, cdxml
 
 pub fn to_eps(doc: &Doc, ctx: &egui::Context, color_atoms: bool) -> String {
     let (ops, w, h) = draw_ops(doc, ctx, true, color_atoms);
+    eps_file(&ops, w, h)
+}
+
+fn eps_file(ops: &str, w: f32, h: f32) -> String {
     format!(
         "%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 {} {}\n%%HiResBoundingBox: 0 0 {:.2} {:.2}\n%%Creator: Formula\n%%EndComments\ngsave\n{}grestore\nshowpage\n%%EOF\n",
         w.ceil() as i32, h.ceil() as i32, w, h, ops

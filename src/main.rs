@@ -36,6 +36,7 @@ mod styles;
 mod sugars;
 mod templates;
 mod sequence;
+mod spectrum;
 mod spirofused;
 mod xml;
 #[cfg(test)]

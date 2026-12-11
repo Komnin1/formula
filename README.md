@@ -103,8 +103,9 @@ the analysis, NMR and naming tools.
 - ¹H, ¹³C, ¹⁹F, ³¹P and ¹⁵N chemical shifts, predicted offline from standard increment
   rules, with corrections learned from published spectra.
 - Multiplicities and coupling constants (H–H, and couplings to P, F, ¹³C, ¹⁵N and D).
-- Stick spectrum at 300–800 MHz with the solvent peak, a peak table, and shifts written next
+- Spectrum with real peak shapes at 300–800 MHz with the solvent peak, a peak table, and shifts written next
   to the atoms; hover a peak to see its atoms.
+- Save the spectrum as a picture (PNG, JPEG, TIFF, SVG, PDF or EPS).
 - Copy the peak list as text in the common experimental-section style (close to ACS), e.g.
   "¹H NMR (predicted, 400 MHz, CDCl₃) δ 4.10 (q, J = 7.0 Hz, 2H), …".
 - Isotope labels (¹³C, ¹⁵N, ²H) are taken into account, including partial enrichment.

@@ -563,17 +563,16 @@ mod sys {
     }
 }
 
-#[cfg(any(all(unix, not(target_os = "macos")), test))]
-/// The SVG drawn into RGBA pixels on white, about 300 dpi (at most 2400 pixels across).
-pub fn rasterize_svg(svg: &str) -> Option<(u32, u32, Vec<u8>)> {
+/// The SVG drawn into RGBA pixels on white, about 300 dpi (at most `max` pixels across).
+pub fn rasterize_svg(svg: &str, max: f32) -> Option<(u32, u32, Vec<u8>)> {
     let mut opt = resvg::usvg::Options::default();
     opt.fontdb_mut().load_system_fonts();
     let tree = resvg::usvg::Tree::from_str(svg, &opt).ok()?;
     let size = tree.size();
     let mut k = 300.0 / 72.0;
     let longest = size.width().max(size.height()) * k;
-    if longest > 2400.0 {
-        k *= 2400.0 / longest;
+    if longest > max {
+        k *= max / longest;
     }
     let (w, h) = ((size.width() * k).ceil().max(1.0) as u32, (size.height() * k).ceil().max(1.0) as u32);
     let mut pm = resvg::tiny_skia::Pixmap::new(w, h)?;
@@ -606,7 +605,7 @@ mod sys {
     }
 
     pub fn write(r: &Rich) -> Result<(), String> {
-        let (w, h, px) = rasterize_svg(&r.svg).ok_or("the picture could not be drawn")?;
+        let (w, h, px) = rasterize_svg(&r.svg, 2400.0).ok_or("the picture could not be drawn")?;
         let b = board().ok_or("no clipboard (is a desktop session running?)")?;
         let mut b = b.lock().map_err(|_| "clipboard busy")?;
         let fp = fingerprint(&px);
