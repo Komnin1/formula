@@ -12,6 +12,9 @@
 - Predicted spectra are drawn with real peak shapes instead of lines: every line of a multiplet has a width, broad O–H and N–H signals are low and wide, and the area of a peak follows the number of nuclei.
 - Save picture… in the NMR tab saves the spectrum as a PNG, JPEG, TIFF, SVG, PDF or EPS file, with its axis, shifts, nucleus, frequency and solvent.
 
+## Shapes
+- Fixed: rotating a rectangle, ellipse or pair of brackets turns it, instead of resizing it. The angle is kept in CDX and CDXML files, and turned shapes in existing files open at their angle.
+
 ## Mac
 - Clicking Formula's Dock icon no longer opens a new document. It brings back a minimised window; File ▸ New opens a new one.
 - The Dock icon is the same size as other apps' icons while Formula is running.
