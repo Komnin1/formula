@@ -39,8 +39,8 @@ If winget is not available, install these by hand, then run the .bat file again:
 
 1. Put the `app` folder in a GitHub repository; `app` is the top folder of the repository.
 2. On GitHub, go to **Actions** → **Windows installer** → **Run workflow**.
-3. After about 10 minutes, open the finished run and download **Formula-Setup** under
-   *Artifacts*. It is a zip with the installer inside.
+3. After about 10 minutes, open the finished run and download **Formula-Setup** (64-bit) and
+   **Formula-Setup-x86** (32-bit) under *Artifacts*. Each is a zip with the installer inside.
 
 The steps are in `.github/workflows/windows-installer.yml`.
 
