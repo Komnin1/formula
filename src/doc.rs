@@ -139,11 +139,11 @@ impl LineDash {
     pub const ALL: [LineDash; 5] = [LineDash::Solid, LineDash::Dashed, LineDash::Short, LineDash::LongShort, LineDash::Dotted];
     pub fn name(self) -> &'static str {
         match self {
-            LineDash::Solid => "Solid",
-            LineDash::Dashed => "Long dashes",
-            LineDash::Short => "Short dashes",
-            LineDash::LongShort => "Long and short dashes",
-            LineDash::Dotted => "Dotted",
+            LineDash::Solid => crate::lang::tr("Solid"),
+            LineDash::Dashed => crate::lang::tr("Long dashes"),
+            LineDash::Short => crate::lang::tr("Short dashes"),
+            LineDash::LongShort => crate::lang::tr("Long and short dashes"),
+            LineDash::Dotted => crate::lang::tr("Dotted"),
         }
     }
     pub fn key(self) -> &'static str {
@@ -743,11 +743,11 @@ impl Page {
         let (a, b) = (self.paper_w.min(self.paper_h), self.paper_w.max(self.paper_h));
         let near = |s: (f32, f32)| (a - s.0).abs() < 0.05 && (b - s.1).abs() < 0.05;
         if near(LETTER) {
-            "Letter"
+            txt!("Letter")
         } else if near(A4) {
             "A4"
         } else {
-            "Custom"
+            txt!("Custom")
         }
     }
 }
@@ -1592,7 +1592,9 @@ pub fn caption_rect(c: &Caption) -> egui::Rect {
         return egui::Rect::from_min_size(c.pos, vec2(w, h));
     }
     let lines: Vec<&str> = c.text.split('\n').collect();
-    let w = lines.iter().map(|l| l.chars().count()).max().unwrap_or(1).max(1) as f32 * c.size * 0.55;
+    // Chinese, Japanese and Korean characters are as wide as they are high.
+    let width = |l: &&str| l.chars().map(|c| if c >= '\u{1100}' && !('\u{2000}'..'\u{2E80}').contains(&c) { 1.0 } else { 0.55 }).sum::<f32>();
+    let w = lines.iter().map(width).fold(0.55, f32::max) * c.size;
     let h = lines.len().max(1) as f32 * c.size * 1.2;
     egui::Rect::from_min_size(c.pos, vec2(w, h))
 }

@@ -27,8 +27,20 @@ The script works from any folder, including iCloud Drive.
   After that it starts normally. On another Mac, if macOS still refuses, go to System
   Settings ▸ Privacy & Security and click *Open Anyway*.
 
+## Mac App Store version
+
+`sh installer/macos/build-app-store.sh` makes `Output/Formula-<version>-AppStore.pkg`, the
+package to upload with Apple's Transporter app. It is the same program, signed for the App
+Store and run in Apple's sandbox, with the ID `io.github.Komnin1.Formula`.
+
+It needs Xcode, the *Apple Distribution* and *Mac Installer Distribution* certificates in the
+keychain, and the *Mac App Store Connect* provisioning profile for that ID in Downloads (or give
+its path after the command). Don't put the profile in this folder: it isn't meant to be public.
+To upload the same version again, give a higher build number: `BUILD=0.0.12 sh …`.
+
 ## Files
 
+- `build-app-store.sh`, `app-store.entitlements`: the App Store package and what its app may do.
 - `build-on-mac.command`: installs what's missing, then runs `build-dmg.sh`.
 - `build-dmg.sh`: builds `Formula.app` and the disk image. The version comes from
   `Cargo.toml`.

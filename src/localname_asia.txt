@@ -1,0 +1,872 @@
+# Parts and words of compound names: English | Japanese | Korean
+#
+# Both languages write the sounds of the English name, so a part can end or begin in the middle
+# of a syllable. A small Latin letter (Japanese) or a single consonant (Korean) at the end of a
+# part waits for the vowel of the next one: "ブt" + "aン" is "ブタン", "뷰ㅌ" + "안" is "뷰탄".
+# "c" is "k" before a and o, "s" before e and i.
+# "n" without a vowel is "ン"; "h" is the "n" of "non", which becomes "ノナ" instead.
+# A part without such marks is never joined to its neighbour: "アミn" after "エタン" gives
+# "エタンアミン", and "올" after "에탄" gives "에탄올".
+# "benzen(e)" and "al$" as in localname_latin.txt. Korean "~ane" is "에인", "~an" is "안".
+
+[parts]
+meth | メt | 메ㅌ
+eth | エt | 에ㅌ
+prop | プロp | 프로ㅍ
+but | ブt | 뷰ㅌ
+pent | ペンt | 펜ㅌ
+hex | ヘキs | 헥ㅅ
+hept | ヘプt | 헵ㅌ
+oct | オクt | 옥ㅌ
+non | ノh | 노ㄴ
+dec | デc | 데ㅋ
+undec | ウンデc | 운데ㅋ
+dodec | ドデc | 도데ㅋ
+tridec | トリデc | 트라이데ㅋ
+tetradec | テトラデc | 테트라데ㅋ
+pentadec | ペンタデc | 펜타데ㅋ
+hexadec | ヘキサデc | 헥사데ㅋ
+heptadec | ヘプタデc | 헵타데ㅋ
+octadec | オクタデc | 옥타데ㅋ
+nonadec | ノナデc | 노나데ㅋ
+icos | イコs | 아이코ㅅ
+an(e) | an | 에인
+en(e) | en | 엔
+yn(e) | in | 아인
+a$ | a | 아
+cyclo | シクロ | 사이클로
+bicyclo | ビシクロ | 바이사이클로
+spiro | スピロ | 스파이로
+bi | ビ | 바이
+ter | テル | 터
+di | ジ | 다이
+tri | トリ | 트라이
+tetra | テトラ | 테트라
+penta | ペンタ | 펜타
+hexa | ヘキサ | 헥사
+hepta | ヘプタ | 헵타
+octa | オクタ | 옥타
+nona | ノナ | 노나
+deca | デカ | 데카
+undeca | ウンデカ | 운데카
+dodeca | ドデカ | 도데카
+icosa | イコサ | 아이코사
+tetr | テトr | 테트ㄹ
+bis | ビス | 비스
+tris | トリス | 트리스
+tetrakis | テトラキス | 테트라키스
+pentakis | ペンタキス | 펜타키스
+hexakis | ヘキサキス | 헥사키스
+heptakis | ヘプタキス | 헵타키스
+octakis | オクタキス | 옥타키스
+tert | tert | tert
+sec | sec | sec
+cis | cis | cis
+trans | trans | trans
+ol | oール | 올
+thiol | チオール | 싸이올
+selenol | セレノール | 셀레놀
+tellurol | テルロール | 텔루롤
+one | on | 온
+thione | チオn | 싸이온
+al$ | aール | 알
+amin(e) | アミn | 아민
+imin(e) | イミn | 이민
+amid(e) | アミド | 아마이드
+nitrile | ニトリル | 나이트릴
+carbaldehyde | カルバルデヒド | 카브알데하이드
+carbonitrile | カルボニトリル | 카보나이트릴
+carboxamid(e) | カルボキサミド | 카복사마이드
+sulfonamid(e) | スルホンアミド | 설폰아마이드
+hydrazid(e) | ヒドラジド | 하이드라자이드
+oat(e) | oアート | 오에이트
+carboxylat(e) | カルボキシラート | 카복실레이트
+sulfonat(e) | スルホナート | 설포네이트
+olat(e) | oラート | 올레이트
+thiolat(e) | チオラート | 싸이올레이트
+ium | iウム | 이움
+oic | 酸 | 산
+dioic | 二酸 | 다이오산
+trioic | 三酸 | 트라이오산
+tetraoic | 四酸 | 테트라오산
+carboxylic | カルボン酸 | 카복실산
+sulfonic | スルホン酸 | 설폰산
+sulfinic | スルフィン酸 | 설핀산
+phosphonic | ホスホン酸 | 포스폰산
+boronic | ボロン酸 | 보론산
+acetic | 酢酸 | 아세트산
+formic | ギ酸 | 폼산
+benzoic | 安息香酸 | 벤조산
+acetat(e) | アセタート | 아세테이트
+format(e) | ホルマート | 폼에이트
+benzoat(e) | ベンゾアート | 벤조에이트
+phenolat(e) | フェノラート | 페놀레이트
+acetamid(e) | アセトアミド | 아세트아마이드
+formamid(e) | ホルムアミド | 폼아마이드
+benzamid(e) | ベンズアミド | 벤즈아마이드
+acetonitrile | アセトニトリル | 아세토나이트릴
+benzonitrile | ベンゾニトリル | 벤조나이트릴
+acetaldehyde | アセトアルデヒド | 아세트알데하이드
+formaldehyde | ホルムアルデヒド | 폼알데하이드
+benzaldehyde | ベンズアルデヒド | 벤즈알데하이드
+yl | iル | 일
+ylidene | iリデン | 일리덴
+ylidyne | iリジン | 일리다인
+oyl | oイル | 오일
+oxy | オキシ | 옥시
+fluoro | フルオロ | 플루오로
+chloro | クロロ | 클로로
+bromo | ブロモ | 브로모
+iodo | ヨード | 아이오도
+hydroxy | ヒドロキシ | 하이드록시
+methoxy | メトキシ | 메톡시
+ethoxy | エトキシ | 에톡시
+propoxy | プロポキシ | 프로폭시
+butoxy | ブトキシ | 뷰톡시
+phenoxy | フェノキシ | 페녹시
+oxo | オキソ | 옥소
+thioxo | チオキソ | 싸이옥소
+amino | アミノ | 아미노
+imino | イミノ | 이미노
+nitro | ニトロ | 나이트로
+nitroso | ニトロソ | 나이트로소
+cyano | シアノ | 사이아노
+azido | アジド | 아자이도
+isocyano | イソシアノ | 아이소사이아노
+cyanato | シアナト | 사이아나토
+isocyanato | イソシアナト | 아이소사이아나토
+thiocyanato | チオシアナト | 싸이오사이아나토
+isothiocyanato | イソチオシアナト | 아이소싸이오사이아나토
+phenyl | フェニル | 페닐
+benzyl | ベンジル | 벤질
+benzoyl | ベンゾイル | 벤조일
+allyl | アリル | 알릴
+anilino | アニリノ | 아닐리노
+phen | フェn | 페ㄴ
+formyl | ホルミル | 폼일
+acetyl | アセチル | 아세틸
+acetamido | アセトアミド | 아세트아미도
+formamido | ホルムアミド | 폼아미도
+benzamido | ベンズアミド | 벤즈아미도
+amido | アミド | 아미도
+carboxy | カルボキシ | 카복시
+carbonyl | カルボニル | 카보닐
+carbamoyl | カルバモイル | 카바모일
+sulfo | スルホ | 설포
+sulfanyl | スルファニル | 설판일
+selanyl | セラニル | 셀란일
+tellanyl | テラニル | 텔란일
+sulfinyl | スルフィニル | 설피닐
+sulfonyl | スルホニル | 설포닐
+sulfamoyl | スルファモイル | 설파모일
+seleninyl | セレニニル | 셀레니닐
+selenonyl | セレノニル | 셀레노닐
+tellurinyl | テルリニル | 텔루리닐
+telluronyl | テルロニル | 텔루로닐
+hydrazinyl | ヒドラジニル | 하이드라진일
+diazenyl | ジアゼニル | 다이아젠일
+azanyl | アザニル | 아잔일
+hydro | ヒドロ | 하이드로
+phosphoryl | ホスホリル | 포스포릴
+phosphanyl | ホスファニル | 포스판일
+phosphono | ホスホノ | 포스포노
+borono | ボロノ | 보로노
+arsanyl | アルサニル | 아르산일
+stibanyl | スチバニル | 스티반일
+bismuthanyl | ビスムタニル | 비스무탄일
+benzen(e) | ベンゼn | 벤젠
+phenol | フェノール | 페놀
+anilin(e) | アニリn | 아닐린
+toluen(e) | トルエn | 톨루엔
+naphthalen(e) | ナフタレn | 나프탈렌
+anthracen(e) | アントラセn | 안트라센
+phenanthren(e) | フェナントレn | 페난트렌
+azulen(e) | アズレn | 아줄렌
+pentalen(e) | ペンタレn | 펜탈렌
+inden(e) | インデn | 인덴
+fluoren(e) | フルオレn | 플루오렌
+pyren(e) | ピレn | 파이렌
+chrysen(e) | クリセn | 크라이센
+tetracen(e) | テトラセn | 테트라센
+annulen(e) | アヌレn | 아눌렌
+acenaphthylen(e) | アセナフチレn | 아세나프틸렌
+furan(e) | フラn | 퓨란
+pyran(e) | ピラn | 피란
+thiophen(e) | チオフェn | 싸이오펜
+selenophen(e) | セレノフェn | 셀레노펜
+tellurophen(e) | テルロフェn | 텔루로펜
+thiopyran(e) | チオピラn | 싸이오피란
+selenopyran(e) | セレノピラn | 셀레노피란
+telluropyran(e) | テルロピラn | 텔루로피란
+pyrrol(e) | ピロール | 피롤
+pyrrolidin(e) | ピロリジn | 피롤리딘
+imidazol(e) | イミダゾール | 이미다졸
+imidazolidin(e) | イミダゾリジn | 이미다졸리딘
+pyrazol(e) | ピラゾール | 피라졸
+pyrazolidin(e) | ピラゾリジn | 피라졸리딘
+pyridin(e) | ピリジn | 피리딘
+pyridazin(e) | ピリダジn | 피리다진
+pyrimidin(e) | ピリミジn | 피리미딘
+pyrazin(e) | ピラジn | 피라진
+piperidin(e) | ピペリジn | 피페리딘
+piperazin(e) | ピペラジn | 피페라진
+morpholin(e) | モルホリn | 모르폴린
+thiomorpholin(e) | チオモルホリn | 싸이오모르폴린
+indol(e) | インドール | 인돌
+isoindol(e) | イソインドール | 아이소인돌
+indolizin(e) | インドリジn | 인돌리진
+indazol(e) | インダゾール | 인다졸
+benzimidazol(e) | ベンゾイミダゾール | 벤즈이미다졸
+purin(e) | プリn | 퓨린
+quinolin(e) | キノリn | 퀴놀린
+isoquinolin(e) | イソキノリn | 아이소퀴놀린
+quinazolin(e) | キナゾリn | 퀴나졸린
+quinoxalin(e) | キノキサリn | 퀴녹살린
+quinolizin(e) | キノリジn | 퀴놀리진
+cinnolin(e) | シンノリn | 신놀린
+phthalazin(e) | フタラジn | 프탈라진
+naphthyridin(e) | ナフチリジn | 나프티리딘
+pteridin(e) | プテリジn | 프테리딘
+# Japanese writes pyrrolizine and pyrrolidine alike, so such a name stays English.
+pyrrolizin(e) | - | 피롤리진
+acridin(e) | アクリジn | 아크리딘
+carbazol(e) | カルバゾール | 카바졸
+xanthen(e) | キサンテn | 잔텐
+thioxanthen(e) | チオキサンテn | 싸이오잔텐
+phenothiazin(e) | フェノチアジn | 페노싸이아진
+phenoxazin(e) | フェノキサジn | 페녹사진
+phenazin(e) | フェナジn | 페나진
+oxanthren(e) | オキサントレn | 옥산트렌
+thianthren(e) | チアントレn | 싸이안트렌
+phenanthridin(e) | フェナントリジn | 페난트리딘
+phenanthrolin(e) | フェナントロリn | 페난트롤린
+benzo | ベンゾ | 벤조
+benz | ベンゾ | 벤ㅈ
+furo | フロ | 퓨로
+thieno | チエノ | 싸이에노
+pyrrolo | ピロロ | 피롤로
+imidazo | イミダゾ | 이미다조
+pyrazolo | ピラゾロ | 피라졸로
+pyrido | ピリド | 피리도
+pyrimido | ピリミド | 피리미도
+pyrazino | ピラジノ | 피라지노
+pyridazino | ピリダジノ | 피리다지노
+naphtho | ナフト | 나프토
+indeno | インデノ | 인데노
+indolo | インドロ | 인돌로
+quinolino | キノリノ | 퀴놀리노
+thiazolo | チアゾロ | 싸이아졸로
+oxazolo | オキサゾロ | 옥사졸로
+triazolo | トリアゾロ | 트라이아졸로
+oxa | oキサ | 옥사
+ox | oキs | 옥ㅅ
+thia | チア | 싸이아
+thi | チ | 싸이
+selena | セレナ | 셀레나
+selen | セレn | 셀레ㄴ
+tellura | テルラ | 텔루라
+tellur | テルr | 텔루ㄹ
+aza | aザ | 아자
+az | az | 아ㅈ
+phospha | ホスファ | 포스파
+phosph | ホスf | 포스ㅍ
+arsa | aルサ | 아르사
+ars | aルs | 아르ㅅ
+stiba | スチバ | 스티바
+stib | スチb | 스티ㅂ
+bisma | ビスマ | 비스마
+bism | ビスm | 비스ㅁ
+sila | シラ | 실라
+sil | シl | 실ㄹ
+germa | ゲルマ | 저마
+germ | ゲルm | 저ㅁ
+stanna | スタンナ | 스탄나
+stann | スタンn | 스탄ㄴ
+plumba | プルンバ | 플럼바
+plumb | プルンb | 플럼ㅂ
+bora | ボラ | 보라
+bor | ボr | 보ㄹ
+iridin(e) | iリジn | 이리딘
+iran(e) | iラn | 이레인
+etidin(e) | eチジn | 에티딘
+etan(e) | eタn | 에테인
+olidin(e) | oリジn | 올리딘
+olan(e) | oラn | 올레인
+inan(e) | iナn | 이네인
+epan(e) | eパn | 에페인
+ocan(e) | oカn | 오케인
+onan(e) | oナn | 오네인
+ecan(e) | eカn | 에케인
+irin(e) | iリn | 이린
+iren(e) | iレn | 이렌
+ete | eト | 에트
+ol(e) | oール | 올
+# Rings whose names would otherwise be cut in the wrong place ("thiol" + "ane").
+thiolan(e) | チオラn | 싸이올레인
+selenolan(e) | セレノラn | 셀레놀레인
+tellurolan(e) | テルロラn | 텔루롤레인
+phosphinan(e) | ホスフィナn | 포스피네인
+phosphinin(e) | ホスフィニn | 포스피닌
+arsinan(e) | アルシナn | 아르시네인
+arsinin(e) | アルシニn | 아르시닌
+stibinan(e) | スチビナn | 스티비네인
+stibinin(e) | スチビニn | 스티비닌
+bisminan(e) | ビスミナn | 비스미네인
+bisminin(e) | ビスミニn | 비스미닌
+in(e) | in | 인
+inin(e) | iニn | 이닌
+epin(e) | eピn | 에핀
+ocin(e) | oシn | 오신
+onin(e) | oニn | 오닌
+ecin(e) | eシn | 에신
+hydrazin(e) | ヒドラジn | 하이드라진
+ammonia | アンモニア | 암모니아
+ammonium | アンモニウム | 암모늄
+phosphin(e) | ホスフィn | 포스핀
+phosphan(e) | ホスファn | 포스페인
+phosphonium | ホスホニウム | 포스포늄
+arsin(e) | アルシn | 아르신
+stibin(e) | スチビn | 스티빈
+bismin(e) | ビスミn | 비스민
+bismuthan(e) | ビスムタn | 비스무테인
+boran(e) | ボラn | 보레인
+urea | 尿素 | 요소
+hydrido | ヒドリド | 하이드리도
+fluorido | フルオリド | 플루오리도
+chlorido | クロリド | 클로리도
+bromido | ブロミド | 브로미도
+iodido | ヨージド | 아이오디도
+oxido | オキシド | 옥시도
+hydroxido | ヒドロキシド | 하이드록시도
+aqua | アクア | 아쿠아
+sulfido | スルフィド | 설피도
+sulfanido | スルファニド | 설파니도
+ammine | アンミン | 암민
+azanido | アザニド | 아자니도
+nitrosyl | ニトロシル | 나이트로실
+cyanido | シアニド | 사이아니도
+acetato | アセタト | 아세타토
+formato | ホルマト | 포마토
+benzoato | ベンゾアト | 벤조아토
+oato | oアト | 오아토
+carboxylato | カルボキシラト | 카복실라토
+olato | oラト | 올라토
+thiolato | チオラト | 싸이올라토
+phenolato | フェノラト | 페놀라토
+
+[elements]
+hydrogen | 水素 | 수소
+helium | ヘリウム | 헬륨
+lithium | リチウム | 리튬
+beryllium | ベリリウム | 베릴륨
+boron | ホウ素 | 붕소
+carbon | 炭素 | 탄소
+nitrogen | 窒素 | 질소
+oxygen | 酸素 | 산소
+fluorine | フッ素 | 플루오린
+neon | ネオン | 네온
+sodium | ナトリウム | 소듐
+magnesium | マグネシウム | 마그네슘
+aluminium | アルミニウム | 알루미늄
+silicon | ケイ素 | 규소
+phosphorus | リン | 인
+sulfur | 硫黄 | 황
+chlorine | 塩素 | 염소
+argon | アルゴン | 아르곤
+potassium | カリウム | 포타슘
+calcium | カルシウム | 칼슘
+scandium | スカンジウム | 스칸듐
+titanium | チタン | 타이타늄
+vanadium | バナジウム | 바나듐
+chromium | クロム | 크로뮴
+manganese | マンガン | 망가니즈
+iron | 鉄 | 철
+cobalt | コバルト | 코발트
+nickel | ニッケル | 니켈
+copper | 銅 | 구리
+zinc | 亜鉛 | 아연
+gallium | ガリウム | 갈륨
+germanium | ゲルマニウム | 저마늄
+arsenic | ヒ素 | 비소
+selenium | セレン | 셀레늄
+bromine | 臭素 | 브로민
+krypton | クリプトン | 크립톤
+rubidium | ルビジウム | 루비듐
+strontium | ストロンチウム | 스트론튬
+yttrium | イットリウム | 이트륨
+zirconium | ジルコニウム | 지르코늄
+niobium | ニオブ | 나이오븀
+molybdenum | モリブデン | 몰리브데넘
+technetium | テクネチウム | 테크네튬
+ruthenium | ルテニウム | 루테늄
+rhodium | ロジウム | 로듐
+palladium | パラジウム | 팔라듐
+silver | 銀 | 은
+cadmium | カドミウム | 카드뮴
+indium | インジウム | 인듐
+tin | スズ | 주석
+antimony | アンチモン | 안티모니
+tellurium | テルル | 텔루륨
+iodine | ヨウ素 | 아이오딘
+xenon | キセノン | 제논
+caesium | セシウム | 세슘
+cesium | セシウム | 세슘
+barium | バリウム | 바륨
+lanthanum | ランタン | 란타넘
+cerium | セリウム | 세륨
+praseodymium | プラセオジム | 프라세오디뮴
+neodymium | ネオジム | 네오디뮴
+promethium | プロメチウム | 프로메튬
+samarium | サマリウム | 사마륨
+europium | ユウロピウム | 유로퓸
+gadolinium | ガドリニウム | 가돌리늄
+terbium | テルビウム | 터븀
+dysprosium | ジスプロシウム | 디스프로슘
+holmium | ホルミウム | 홀뮴
+erbium | エルビウム | 어븀
+thulium | ツリウム | 툴륨
+ytterbium | イッテルビウム | 이터븀
+lutetium | ルテチウム | 루테튬
+hafnium | ハフニウム | 하프늄
+tantalum | タンタル | 탄탈럼
+tungsten | タングステン | 텅스텐
+rhenium | レニウム | 레늄
+osmium | オスミウム | 오스뮴
+iridium | イリジウム | 이리듐
+platinum | 白金 | 백금
+gold | 金 | 금
+mercury | 水銀 | 수은
+thallium | タリウム | 탈륨
+lead | 鉛 | 납
+bismuth | ビスマス | 비스무트
+polonium | ポロニウム | 폴로늄
+astatine | アスタチン | 아스타틴
+radon | ラドン | 라돈
+francium | フランシウム | 프랑슘
+radium | ラジウム | 라듐
+actinium | アクチニウム | 악티늄
+thorium | トリウム | 토륨
+protactinium | プロトアクチニウム | 프로트악티늄
+uranium | ウラン | 우라늄
+neptunium | ネプツニウム | 넵투늄
+plutonium | プルトニウム | 플루토늄
+americium | アメリシウム | 아메리슘
+ammonium | アンモニウム | 암모늄
+
+[anions]
+oxide | 酸化 | 산화
+peroxide | 過酸化 | 과산화
+hydroxide | 水酸化 | 수산화
+hydride | 水素化 | 수소화
+fluoride | フッ化 | 플루오린화
+chloride | 塩化 | 염화
+bromide | 臭化 | 브로민화
+iodide | ヨウ化 | 아이오딘화
+sulfide | 硫化 | 황화
+selenide | セレン化 | 셀레늄화
+telluride | テルル化 | 텔루륨화
+nitride | 窒化 | 질화
+phosphide | リン化 | 인화
+azide | アジ化 | 아자이드화
+cyanide | シアン化 | 사이안화
+cyanate | シアン酸 | 사이안산
+thiocyanate | チオシアン酸 | 싸이오사이안산
+nitrate | 硝酸 | 질산
+nitrite | 亜硝酸 | 아질산
+sulfate | 硫酸 | 황산
+sulfite | 亜硫酸 | 아황산
+thiosulfate | チオ硫酸 | 싸이오황산
+disulfite | 二亜硫酸 | 이아황산
+peroxydisulfate | ペルオキソ二硫酸 | 퍼옥소이황산
+phosphate | リン酸 | 인산
+diphosphate | 二リン酸 | 이인산
+phosphonate | ホスホン酸 | 포스폰산
+carbonate | 炭酸 | 탄산
+oxalate | シュウ酸 | 옥살산
+borate | ホウ酸 | 붕산
+tetrafluoroborate | テトラフルオロホウ酸 | 테트라플루오로붕산
+aluminate | アルミン酸 | 알루민산
+silicate | ケイ酸 | 규산
+hexafluorosilicate | ヘキサフルオロケイ酸 | 헥사플루오로규산
+hexafluorophosphate | ヘキサフルオロリン酸 | 헥사플루오로인산
+perchlorate | 過塩素酸 | 과염소산
+chlorate | 塩素酸 | 염소산
+chlorite | 亜塩素酸 | 아염소산
+hypochlorite | 次亜塩素酸 | 하이포아염소산
+perbromate | 過臭素酸 | 과브로민산
+bromate | 臭素酸 | 브로민산
+hypobromite | 次亜臭素酸 | 하이포아브로민산
+periodate | 過ヨウ素酸 | 과아이오딘산
+iodate | ヨウ素酸 | 아이오딘산
+permanganate | 過マンガン酸 | 과망가니즈산
+manganate | マンガン酸 | 망가니즈산
+chromate | クロム酸 | 크로뮴산
+dichromate | 二クロム酸 | 다이크로뮴산
+molybdate | モリブデン酸 | 몰리브데넘산
+tungstate | タングステン酸 | 텅스텐산
+vanadate | バナジン酸 | 바나듐산
+arsenate | ヒ酸 | 비소산
+arsenite | 亜ヒ酸 | 아비소산
+selenate | セレン酸 | 셀레늄산
+selenite | 亜セレン酸 | 아셀레늄산
+carbide | 炭化 | 탄화
+boride | ホウ化 | 붕소화
+silicide | ケイ化 | 규소화
+arsenide | ヒ化 | 비소화
+xenide | キセノン化 | 제논화
+tartrate | 酒石酸 | 타타르산
+citrate | クエン酸 | 시트르산
+lactate | 乳酸 | 락트산
+phthalate | フタル酸 | 프탈산
+benzene-1,2-dicarboxylate | フタル酸 | 프탈산
+stearate | ステアリン酸 | 스테아르산
+palmitate | パルミチン酸 | 팔미트산
+oleate | オレイン酸 | 올레산
+salicylate | サリチル酸 | 살리실산
+succinate | コハク酸 | 석신산
+malonate | マロン酸 | 말론산
+maleate | マレイン酸 | 말레산
+fumarate | フマル酸 | 푸마르산
+ascorbate | アスコルビン酸 | 아스코브산
+
+[common]
+water | 水 | 물
+ammonia | アンモニア | 암모니아
+ozone | オゾン | 오존
+hydrogen | 水素 | 수소
+oxygen | 酸素 | 산소
+nitrogen | 窒素 | 질소
+fluorine | フッ素 | 플루오린
+chlorine | 塩素 | 염소
+bromine | 臭素 | 브로민
+iodine | ヨウ素 | 아이오딘
+hydrogen chloride | 塩化水素 | 염화 수소
+hydrogen fluoride | フッ化水素 | 플루오린화 수소
+hydrogen bromide | 臭化水素 | 브로민화 수소
+hydrogen iodide | ヨウ化水素 | 아이오딘화 수소
+hydrogen sulfide | 硫化水素 | 황화 수소
+hydrogen selenide | セレン化水素 | 셀레늄화 수소
+hydrogen cyanide | シアン化水素 | 사이안화 수소
+hydrogen peroxide | 過酸化水素 | 과산화 수소
+nitric oxide | 一酸化窒素 | 일산화 질소
+nitrogen monoxide | 一酸化窒素 | 일산화 질소
+nitrous oxide | 亜酸化窒素 | 아산화 질소
+carbon monoxide | 一酸化炭素 | 일산화 탄소
+hydrochloric acid | 塩酸 | 염산
+sulfuric acid | 硫酸 | 황산
+sulfurous acid | 亜硫酸 | 아황산
+thiosulfuric acid | チオ硫酸 | 싸이오황산
+disulfuric acid | 二硫酸 | 이황산
+peroxymonosulfuric acid | ペルオキソ一硫酸 | 퍼옥소일황산
+peroxydisulfuric acid | ペルオキソ二硫酸 | 퍼옥소이황산
+dithionous acid | 亜ジチオン酸 | 아다이싸이온산
+dithionic acid | ジチオン酸 | 다이싸이온산
+trithionic acid | 三チオン酸 | 트라이싸이온산
+tetrathionic acid | 四チオン酸 | 테트라싸이온산
+pentathionic acid | 五チオン酸 | 펜타싸이온산
+disulfurous acid | 二亜硫酸 | 이아황산
+nitric acid | 硝酸 | 질산
+nitrous acid | 亜硝酸 | 아질산
+hydrazoic acid | アジ化水素酸 | 아자이드화수소산
+hydroxylamine | ヒドロキシルアミン | 하이드록실아민
+phosphoric acid | リン酸 | 인산
+phosphonic acid | ホスホン酸 | 포스폰산
+phosphorous acid | 亜リン酸 | 아인산
+phosphinic acid | ホスフィン酸 | 포스핀산
+diphosphoric acid | 二リン酸 | 이인산
+arsenic acid | ヒ酸 | 비소산
+arsenous acid | 亜ヒ酸 | 아비소산
+carbonic acid | 炭酸 | 탄산
+cyanic acid | シアン酸 | 사이안산
+isocyanic acid | イソシアン酸 | 아이소사이안산
+thiocyanic acid | チオシアン酸 | 싸이오사이안산
+phosgene | ホスゲン | 포스젠
+hypochlorous acid | 次亜塩素酸 | 하이포아염소산
+chlorous acid | 亜塩素酸 | 아염소산
+chloric acid | 塩素酸 | 염소산
+perchloric acid | 過塩素酸 | 과염소산
+hypobromous acid | 次亜臭素酸 | 하이포아브로민산
+bromic acid | 臭素酸 | 브로민산
+perbromic acid | 過臭素酸 | 과브로민산
+hypoiodous acid | 次亜ヨウ素酸 | 하이포아아이오딘산
+iodic acid | ヨウ素酸 | 아이오딘산
+periodic acid | 過ヨウ素酸 | 과아이오딘산
+orthoperiodic acid | オルト過ヨウ素酸 | 오쏘과아이오딘산
+boric acid | ホウ酸 | 붕산
+silicic acid | ケイ酸 | 규산
+selenic acid | セレン酸 | 셀레늄산
+selenous acid | 亜セレン酸 | 아셀레늄산
+chromic acid | クロム酸 | 크로뮴산
+permanganic acid | 過マンガン酸 | 과망가니즈산
+thionyl chloride | 塩化チオニル | 염화 싸이오닐
+sulfuryl chloride | 塩化スルフリル | 염화 설퓨릴
+phosphoryl chloride | 塩化ホスホリル | 염화 포스포릴
+ethylene glycol | エチレングリコール | 에틸렌 글리콜
+ethylene oxide | エチレンオキシド | 에틸렌 옥사이드
+propylene oxide | プロピレンオキシド | 프로필렌 옥사이드
+glycerol | グリセリン | 글리세롤
+isopropanol | イソプロパノール | 아이소프로판올
+isopropyl alcohol | イソプロピルアルコール | 아이소프로필 알코올
+benzyl alcohol | ベンジルアルコール | 벤질 알코올
+tert-butanol | tert-ブタノール | tert-뷰탄올
+acetone | アセトン | 아세톤
+butanone | ブタノン | 뷰탄온
+propionic acid | プロピオン酸 | 프로피온산
+butyric acid | 酪酸 | 뷰티르산
+valeric acid | 吉草酸 | 발레르산
+caproic acid | カプロン酸 | 카프로산
+palmitic acid | パルミチン酸 | 팔미트산
+stearic acid | ステアリン酸 | 스테아르산
+oleic acid | オレイン酸 | 올레산
+linoleic acid | リノール酸 | 리놀레산
+sorbic acid | ソルビン酸 | 소브산
+oxalic acid | シュウ酸 | 옥살산
+malonic acid | マロン酸 | 말론산
+succinic acid | コハク酸 | 석신산
+glutaric acid | グルタル酸 | 글루타르산
+adipic acid | アジピン酸 | 아디프산
+maleic acid | マレイン酸 | 말레산
+fumaric acid | フマル酸 | 푸마르산
+lactic acid | 乳酸 | 락트산
+citric acid | クエン酸 | 시트르산
+tartaric acid | 酒石酸 | 타타르산
+malic acid | リンゴ酸 | 말산
+pyruvic acid | ピルビン酸 | 피루브산
+glycolic acid | グリコール酸 | 글리콜산
+acrylic acid | アクリル酸 | 아크릴산
+salicylic acid | サリチル酸 | 살리실산
+gallic acid | 没食子酸 | 갈산
+cinnamic acid | ケイ皮酸 | 신남산
+phthalic acid | フタル酸 | 프탈산
+terephthalic acid | テレフタル酸 | 테레프탈산
+picric acid | ピクリン酸 | 피크르산
+uric acid | 尿酸 | 요산
+ascorbic acid | アスコルビン酸 | 아스코브산
+nicotinic acid | ニコチン酸 | 니코틴산
+retinoic acid | レチノイン酸 | 레티노산
+p-toluenesulfonic acid | p-トルエンスルホン酸 | p-톨루엔설폰산
+triflic acid | トリフルオロメタンスルホン酸 | 트라이플루오로메테인설폰산
+tfa | トリフルオロ酢酸 | 트라이플루오로아세트산
+acetic anhydride | 無水酢酸 | 아세트산 무수물
+phthalic anhydride | 無水フタル酸 | 프탈산 무수물
+boc anhydride | 二炭酸ジ-tert-ブチル | 이탄산 다이-tert-뷰틸
+di-tert-butyl dicarbonate | 二炭酸ジ-tert-ブチル | 이탄산 다이-tert-뷰틸
+dimethyl sulfoxide | ジメチルスルホキシド | 다이메틸 설폭사이드
+dmso | DMSO | DMSO
+dmf | DMF | DMF
+thf | THF | THF
+dme | ジメトキシエタン | 다이메톡시에테인
+hmpa | HMPA | HMPA
+nmp | N-メチルピロリドン | N-메틸피롤리돈
+n-methyl-2-pyrrolidone | N-メチル-2-ピロリドン | N-메틸-2-피롤리돈
+sulfolane | スルホラン | 설폴레인
+diethyl ether | ジエチルエーテル | 다이에틸 에터
+methyl tert-butyl ether | tert-ブチルメチルエーテル | 메틸 tert-뷰틸 에터
+mtbe | tert-ブチルメチルエーテル | 메틸 tert-뷰틸 에터
+chloroform | クロロホルム | 클로로폼
+isoprene | イソプレン | 아이소프렌
+vinyl chloride | 塩化ビニル | 염화 바이닐
+acrylonitrile | アクリロニトリル | 아크릴로나이트릴
+methyl methacrylate | メタクリル酸メチル | 메타크릴산 메틸
+ethyl acetoacetate | アセト酢酸エチル | 아세토아세트산 에틸
+diethyl malonate | マロン酸ジエチル | 말론산 다이에틸
+dimethyl carbonate | 炭酸ジメチル | 탄산 다이메틸
+acetylacetone | アセチルアセトン | 아세틸아세톤
+epichlorohydrin | エピクロロヒドリン | 에피클로로하이드린
+caprolactam | カプロラクタム | 카프로락탐
+gamma-butyrolactone | γ-ブチロラクトン | γ-뷰티로락톤
+ethanolamine | エタノールアミン | 에탄올아민
+diisopropylethylamine | ジイソプロピルエチルアミン | 다이아이소프로필에틸아민
+dipea | ジイソプロピルエチルアミン | 다이아이소프로필에틸아민
+dicyclohexylcarbodiimide | ジシクロヘキシルカルボジイミド | 다이사이클로헥실카보다이이미드
+dcc | ジシクロヘキシルカルボジイミド | 다이사이클로헥실카보다이이미드
+dmap | 4-ジメチルアミノピリジン | 4-다이메틸아미노피리딘
+dbu | DBU | DBU
+edta | EDTA | EDTA
+n-bromosuccinimide | N-ブロモスクシンイミド | N-브로모석신이미드
+nbs | N-ブロモスクシンイミド | N-브로모석신이미드
+succinimide | スクシンイミド | 석신이미드
+tosyl chloride | 塩化トシル | 염화 토실
+mesyl chloride | 塩化メシル | 염화 메실
+trityl chloride | 塩化トリチル | 염화 트리틸
+2-mercaptoethanol | 2-メルカプトエタノール | 2-머캅토에탄올
+dithiothreitol | ジチオトレイトール | 다이싸이오트레이톨
+dtt | ジチオトレイトール | 다이싸이오트레이톨
+xylene | キシレン | 자일렌
+o-xylene | o-キシレン | o-자일렌
+m-xylene | m-キシレン | m-자일렌
+p-xylene | p-キシレン | p-자일렌
+styrene | スチレン | 스타이렌
+mesitylene | メシチレン | 메시틸렌
+cumene | クメン | 큐멘
+anisole | アニソール | 아니솔
+acetophenone | アセトフェノン | 아세토페논
+benzophenone | ベンゾフェノン | 벤조페논
+benzil | ベンジル | 벤질
+benzoin | ベンゾイン | 벤조인
+hydroquinone | ヒドロキノン | 하이드로퀴논
+catechol | カテコール | 카테콜
+resorcinol | レゾルシノール | 레조시놀
+benzoquinone | ベンゾキノン | 벤조퀴논
+p-benzoquinone | p-ベンゾキノン | p-벤조퀴논
+trinitrotoluene | トリニトロトルエン | 트라이나이트로톨루엔
+tnt | TNT | TNT
+bisphenol a | ビスフェノールA | 비스페놀 A
+phenolphthalein | フェノールフタレイン | 페놀프탈레인
+glycine | グリシン | 글라이신
+alanine | アラニン | 알라닌
+valine | バリン | 발린
+leucine | ロイシン | 류신
+isoleucine | イソロイシン | 아이소류신
+serine | セリン | 세린
+threonine | トレオニン | 트레오닌
+cysteine | システイン | 시스테인
+methionine | メチオニン | 메싸이오닌
+phenylalanine | フェニルアラニン | 페닐알라닌
+tyrosine | チロシン | 타이로신
+tryptophan | トリプトファン | 트립토판
+proline | プロリン | 프롤린
+aspartic acid | アスパラギン酸 | 아스파트산
+glutamic acid | グルタミン酸 | 글루탐산
+asparagine | アスパラギン | 아스파라진
+glutamine | グルタミン | 글루타민
+lysine | リシン | 라이신
+arginine | アルギニン | 아르지닌
+histidine | ヒスチジン | 히스티딘
+taurine | タウリン | 타우린
+creatine | クレアチン | 크레아틴
+gamma-aminobutyric acid | γ-アミノ酪酸 | γ-아미노뷰티르산
+gaba | GABA | GABA
+adenine | アデニン | 아데닌
+guanine | グアニン | 구아닌
+cytosine | シトシン | 사이토신
+thymine | チミン | 티민
+uracil | ウラシル | 유라실
+adenosine | アデノシン | 아데노신
+glucose | グルコース | 글루코스
+fructose | フルクトース | 프럭토스
+sucrose | スクロース | 수크로스
+ribose | リボース | 리보스
+deoxyribose | デオキシリボース | 디옥시리보스
+galactose | ガラクトース | 갈락토스
+mannose | マンノース | 만노스
+sorbitol | ソルビトール | 소비톨
+mannitol | マンニトール | 만니톨
+atropine | アトロピン | 아트로핀
+hyoscyamine | ヒヨスチアミン | 히오시아민
+scopolamine | スコポラミン | 스코폴라민
+hyoscine | スコポラミン | 스코폴라민
+cocaine | コカイン | 코카인
+tropine | トロピン | 트로핀
+morphine | モルヒネ | 모르핀
+codeine | コデイン | 코데인
+quinine | キニーネ | 퀴닌
+capsaicin | カプサイシン | 캡사이신
+caffeine | カフェイン | 카페인
+theobromine | テオブロミン | 테오브로민
+theophylline | テオフィリン | 테오필린
+nicotine | ニコチン | 니코틴
+ephedrine | エフェドリン | 에페드린
+pseudoephedrine | プソイドエフェドリン | 슈도에페드린
+amphetamine | アンフェタミン | 암페타민
+methamphetamine | メタンフェタミン | 메스암페타민
+mescaline | メスカリン | 메스칼린
+tetrahydrocannabinol | テトラヒドロカンナビノール | 테트라하이드로칸나비놀
+thc | テトラヒドロカンナビノール | 테트라하이드로칸나비놀
+cannabidiol | カンナビジオール | 칸나비디올
+cbd | カンナビジオール | 칸나비디올
+histamine | ヒスタミン | 히스타민
+dopamine | ドーパミン | 도파민
+serotonin | セロトニン | 세로토닌
+adrenaline | アドレナリン | 아드레날린
+epinephrine | アドレナリン | 에피네프린
+noradrenaline | ノルアドレナリン | 노르아드레날린
+norepinephrine | ノルアドレナリン | 노르에피네프린
+melatonin | メラトニン | 멜라토닌
+acetylcholine | アセチルコリン | 아세틸콜린
+choline | コリン | 콜린
+levodopa | レボドパ | 레보도파
+l-dopa | レボドパ | 레보도파
+testosterone | テストステロン | 테스토스테론
+progesterone | プロゲステロン | 프로게스테론
+estradiol | エストラジオール | 에스트라디올
+cortisol | コルチゾール | 코르티솔
+hydrocortisone | ヒドロコルチゾン | 하이드로코르티손
+cholesterol | コレステロール | 콜레스테롤
+retinol | レチノール | 레티놀
+vitamin a | レチノール | 레티놀
+retinal | レチナール | 레티날
+tretinoin | トレチノイン | 트레티노인
+beta-carotene | β-カロテン | β-카로텐
+vitamin c | アスコルビン酸 | 아스코브산
+nicotinamide | ニコチンアミド | 니코틴아마이드
+niacinamide | ニコチンアミド | 니코틴아마이드
+niacin | ナイアシン | 나이아신
+vitamin b3 | ナイアシン | 나이아신
+pyridoxine | ピリドキシン | 피리독신
+vitamin b6 | ピリドキシン | 피리독신
+thiamine | チアミン | 티아민
+vitamin b1 | チアミン | 티아민
+riboflavin | リボフラビン | 리보플래빈
+vitamin b2 | リボフラビン | 리보플래빈
+biotin | ビオチン | 바이오틴
+alpha-tocopherol | α-トコフェロール | α-토코페롤
+vitamin e | α-トコフェロール | α-토코페롤
+aspirin | アスピリン | 아스피린
+acetylsalicylic acid | アセチルサリチル酸 | 아세틸살리실산
+paracetamol | アセトアミノフェン | 아세트아미노펜
+acetaminophen | アセトアミノフェン | 아세트아미노펜
+ibuprofen | イブプロフェン | 이부프로펜
+naproxen | ナプロキセン | 나프록센
+diclofenac | ジクロフェナク | 디클로페낙
+ketoprofen | ケトプロフェン | 케토프로펜
+indomethacin | インドメタシン | 인도메타신
+metformin | メトホルミン | 메트포르민
+lidocaine | リドカイン | 리도카인
+procaine | プロカイン | 프로카인
+benzocaine | ベンゾカイン | 벤조카인
+diazepam | ジアゼパム | 디아제팜
+fluoxetine | フルオキセチン | 플루옥세틴
+diphenhydramine | ジフェンヒドラミン | 디펜히드라민
+omeprazole | オメプラゾール | 오메프라졸
+warfarin | ワルファリン | 와파린
+chlorpromazine | クロルプロマジン | 클로르프로마진
+haloperidol | ハロペリドール | 할로페리돌
+propranolol | プロプラノロール | 프로프라놀롤
+salbutamol | サルブタモール | 살부타몰
+albuterol | サルブタモール | 살부타몰
+atenolol | アテノロール | 아테놀롤
+captopril | カプトプリル | 캅토프릴
+tamoxifen | タモキシフェン | 타목시펜
+ciprofloxacin | シプロフロキサシン | 시프로플록사신
+metronidazole | メトロニダゾール | 메트로니다졸
+sulfanilamide | スルファニルアミド | 설파닐아마이드
+sulfamethoxazole | スルファメトキサゾール | 설파메톡사졸
+trimethoprim | トリメトプリム | 트리메토프림
+chloramphenicol | クロラムフェニコール | 클로람페니콜
+isoniazid | イソニアジド | 이소니아지드
+acyclovir | アシクロビル | 아시클로버
+penicillin g | ベンジルペニシリン | 벤질페니실린
+benzylpenicillin | ベンジルペニシリン | 벤질페니실린
+amoxicillin | アモキシシリン | 아목시실린
+vanillin | バニリン | 바닐린
+menthol | メントール | 멘톨
+menthone | メントン | 멘톤
+citral | シトラール | 시트랄
+geraniol | ゲラニオール | 제라니올
+linalool | リナロール | 리날로올
+limonene | リモネン | 리모넨
+camphor | カンファー | 캠퍼
+carvone | カルボン | 카르본
+eugenol | オイゲノール | 유제놀
+thymol | チモール | 티몰
+carvacrol | カルバクロール | 카바크롤
+cinnamaldehyde | シンナムアルデヒド | 신남알데하이드
+coumarin | クマリン | 쿠마린
+safrole | サフロール | 사프롤
+anethole | アネトール | 아네톨
+alpha-pinene | α-ピネン | α-피넨
+curcumin | クルクミン | 커큐민
+resveratrol | レスベラトロール | 레스베라트롤
+quercetin | ケルセチン | 퀘르세틴
+ferrocene | フェロセン | 페로센

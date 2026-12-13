@@ -3,6 +3,9 @@
 // On Windows the release build opens without an extra console window.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+#[macro_use]
+mod lang;
+mod access;
 mod app;
 mod arrange;
 mod arrows;
@@ -24,6 +27,7 @@ mod icons;
 mod inorganic;
 mod salts;
 mod iupac;
+mod localname;
 mod macapp;
 mod names;
 mod nmr;
@@ -70,7 +74,7 @@ fn main() -> eframe::Result {
                 args.next();
                 args.next();
             }
-            "--style" | "--tab" | "--templates" | "--stationery" | "--also-open" => {
+            "--appearance" | "--style" | "--tab" | "--templates" | "--stationery" | "--also-open" => {
                 args.next();
             }
             s if ole::is_embedding_arg(s) => {}
@@ -135,6 +139,7 @@ fn main() -> eframe::Result {
         clipboard_shortcuts: !clip::NATIVE,
         ..Default::default()
     };
+    app::choose_language();
     macapp::before_launch();
     let result = eframe::run_native(app::APP_NAME, options, Box::new(move |cc| {
         let first = app::App::new(cc, shot, open);

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- What the App Store version may do in Apple's sandbox. Not used for the .dmg. -->
+<plist version="1.0">
+<dict>
+    <key>com.apple.security.app-sandbox</key><true/>
+    <!-- Open and save the files the user picks. -->
+    <key>com.apple.security.files.user-selected.read-write</key><true/>
+    <!-- Open them again later, from Open Recent (src/access.rs). -->
+    <key>com.apple.security.files.bookmarks.app-scope</key><true/>
+    <!-- File ▸ Print. -->
+    <key>com.apple.security.print</key><true/>
+</dict>
+</plist>

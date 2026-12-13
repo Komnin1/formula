@@ -91,7 +91,7 @@ pub const NAMES: &[(&str, &str)] = &[
 
 /// Formulae as people write them, with the compound's name. Looked up before the general
 /// rules below, because acids are named as acids ("sulfuric acid", not "dihydrogen sulfate").
-const WRITTEN: &[(&str, &str)] = &[
+pub const WRITTEN: &[(&str, &str)] = &[
     ("H2O", "water"),
     ("H2O2", "hydrogen peroxide"),
     ("NH3", "ammonia"),

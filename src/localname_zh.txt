@@ -1,0 +1,874 @@
+# Parts and words of compound names: English | Chinese
+#
+# Chinese translates the parts, and how some are written depends on their neighbours. These
+# signs mark them; localname_zh.rs resolves them:
+#   ~    "an(e)": 烷, left out before an ending (丁-2-醇, 丁基)
+#   +    an ending that goes straight on a chain (+醇, +基)
+#   !    a double or triple bond; after a chain counted in numbers it needs 碳 (十八碳-9-烯酸)
+#   #十二&  a chain counted in numbers
+#   ^    the "a" of "penta": before a locant it is a chain (环戊-1,3-二烯), before "[" a fused
+#        ring (环戊并), otherwise a number (五氟)
+#   *    an atom that replaces carbon in a ring: 氧杂, or part of a ring name (噁唑, 二噁英)
+#   @5s  the end of a ring name: its size (0 is ten) and s saturated, i "-idine", u unsaturated
+#   %    a group on oxygen or sulfur, which takes the 基 off the one before it (甲氧基)
+#   ·    the end of a ligand
+# "benzen(e)" and "al$" as in localname_latin.txt.
+
+[parts]
+meth | 甲
+eth | 乙
+prop | 丙
+but | 丁
+pent | 戊
+hex | 己
+hept | 庚
+oct | 辛
+non | 壬
+dec | 癸
+undec | #十一&
+dodec | #十二&
+tridec | #十三&
+tetradec | #十四&
+pentadec | #十五&
+hexadec | #十六&
+heptadec | #十七&
+octadec | #十八&
+nonadec | #十九&
+icos | #二十&
+an(e) | ~
+en(e) | !烯
+yn(e) | !炔
+a$ | ^
+cyclo | 环
+bicyclo | 双环
+spiro | 螺
+biphenyl | 联苯
+bi | 联
+ter | 三联
+di | 二
+tri | 三
+tetra | 四
+penta | 五^
+hexa | 六^
+hepta | 七^
+octa | 八^
+nona | 九^
+deca | 十^
+undeca | #十一&^
+dodeca | #十二&^
+trideca | #十三&^
+tetradeca | #十四&^
+pentadeca | #十五&^
+hexadeca | #十六&^
+heptadeca | #十七&^
+octadeca | #十八&^
+nonadeca | #十九&^
+icosa | #二十&^
+tetr | 四
+bis | 双
+tris | 三
+tetrakis | 四
+pentakis | 五
+hexakis | 六
+heptakis | 七
+octakis | 八
+tert | 叔
+sec | 仲
+cis | 顺
+trans | 反
+ol | +醇
+thiol | +硫醇
+selenol | +硒醇
+tellurol | +碲醇
+one | +酮
+thione | +硫酮
+al$ | +醛
+amin(e) | +胺
+imin(e) | +亚胺
+amid(e) | +酰胺
+nitrile | +腈
+carbaldehyde | 甲醛
+carbonitrile | 甲腈
+carboxamid(e) | 甲酰胺
+sulfonamid(e) | +磺酰胺
+hydrazid(e) | +酰肼
+ium | +鎓
+oic | +酸
+carboxylic | 甲酸
+sulfonic | +磺酸
+sulfinic | +亚磺酸
+phosphonic | +膦酸
+boronic | +硼酸
+acetic | 乙酸
+formic | 甲酸
+benzoic | 苯甲酸
+acetamid(e) | 乙酰胺
+formamid(e) | 甲酰胺
+benzamid(e) | 苯甲酰胺
+acetonitrile | 乙腈
+benzonitrile | 苯甲腈
+acetaldehyde | 乙醛
+formaldehyde | 甲醛
+benzaldehyde | 苯甲醛
+yl | +基
+ylidene | +亚基
+ylidyne | +次基
+oyl | +酰基
+oxy | %氧基
+fluoro | 氟
+chloro | 氯
+bromo | 溴
+iodo | 碘
+hydroxy | 羟基
+methoxy | 甲氧基
+ethoxy | 乙氧基
+propoxy | 丙氧基
+butoxy | 丁氧基
+phenoxy | 苯氧基
+oxo | 氧代
+thioxo | 硫代
+amino | 氨基
+imino | 亚氨基
+nitro | 硝基
+nitroso | 亚硝基
+cyano | 氰基
+azido | 叠氮基
+isocyano | 异氰基
+cyanato | 氰酸基
+isocyanato | 异氰酸基
+thiocyanato | 硫氰酸基
+isothiocyanato | 异硫氰酸基
+phenyl | 苯基
+benzyl | 苄基
+benzoyl | 苯甲酰基
+allyl | 烯丙基
+anilino | 苯氨基
+phen | 苯
+formyl | 甲酰基
+acetyl | 乙酰基
+acetamido | 乙酰氨基
+formamido | 甲酰氨基
+benzamido | 苯甲酰氨基
+amido | +酰氨基
+carboxy | 羧基
+carbonyl | 羰基
+carbamoyl | 氨甲酰基
+sulfo | 磺酸基
+sulfanyl | %硫基
+selanyl | %硒基
+tellanyl | %碲基
+sulfinyl | +亚磺酰基
+sulfonyl | +磺酰基
+sulfamoyl | 氨磺酰基
+seleninyl | +亚硒酰基
+selenonyl | +硒酰基
+tellurinyl | +亚碲酰基
+telluronyl | +碲酰基
+hydrazinyl | 肼基
+diazenyl | 二氮烯基
+azanyl | 氮烷基
+hydro | 氢
+phosphoryl | 磷酰基
+phosphanyl | 磷烷基
+phosphono | 膦酸基
+borono | 二羟硼基
+arsanyl | 砷烷基
+stibanyl | 锑烷基
+bismuthanyl | 铋烷基
+benzen(e) | 苯
+phenol | 苯酚
+anilin(e) | 苯胺
+toluen(e) | 甲苯
+naphthalen(e) | 萘
+anthracen(e) | 蒽
+phenanthren(e) | 菲
+azulen(e) | 薁
+pentalen(e) | 并环戊二烯
+inden(e) | 茚
+fluoren(e) | 芴
+pyren(e) | 芘
+chrysen(e) | 䓛
+tetracen(e) | 并四苯
+annulen(e) | 轮烯
+acenaphthylen(e) | 苊烯
+furan(e) | 呋喃
+pyran(e) | 吡喃
+thiophen(e) | 噻吩
+selenophen(e) | 硒吩
+tellurophen(e) | 碲吩
+thiopyran(e) | 噻喃
+selenopyran(e) | 硒喃
+telluropyran(e) | 碲喃
+pyrrol(e) | 吡咯
+pyrrolidin(e) | 吡咯烷
+imidazol(e) | 咪唑
+imidazolidin(e) | 咪唑烷
+pyrazol(e) | 吡唑
+pyrazolidin(e) | 吡唑烷
+pyridin(e) | 吡啶
+pyridazin(e) | 哒嗪
+pyrimidin(e) | 嘧啶
+pyrazin(e) | 吡嗪
+piperidin(e) | 哌啶
+piperazin(e) | 哌嗪
+morpholin(e) | 吗啉
+thiomorpholin(e) | 硫代吗啉
+indol(e) | 吲哚
+isoindol(e) | 异吲哚
+indolizin(e) | 吲嗪
+indazol(e) | 吲唑
+benzimidazol(e) | 苯并咪唑
+purin(e) | 嘌呤
+quinolin(e) | 喹啉
+isoquinolin(e) | 异喹啉
+quinazolin(e) | 喹唑啉
+quinoxalin(e) | 喹喔啉
+quinolizin(e) | 喹嗪
+cinnolin(e) | 噌啉
+phthalazin(e) | 酞嗪
+naphthyridin(e) | 萘啶
+pteridin(e) | 蝶啶
+pyrrolizin(e) | 吡咯嗪
+acridin(e) | 吖啶
+carbazol(e) | 咔唑
+xanthen(e) | 呫吨
+thioxanthen(e) | 噻吨
+phenothiazin(e) | 吩噻嗪
+phenoxazin(e) | 吩噁嗪
+phenazin(e) | 吩嗪
+oxanthren(e) | 噁蒽
+thianthren(e) | 噻蒽
+phenanthridin(e) | 菲啶
+phenanthrolin(e) | 菲咯啉
+benzo | 苯并
+benz | 苯并
+furo | 呋喃并
+thieno | 噻吩并
+pyrrolo | 吡咯并
+imidazo | 咪唑并
+pyrazolo | 吡唑并
+pyrido | 吡啶并
+pyrimido | 嘧啶并
+pyrazino | 吡嗪并
+pyridazino | 哒嗪并
+naphtho | 萘并
+indeno | 茚并
+indolo | 吲哚并
+quinolino | 喹啉并
+thiazolo | 噻唑并
+oxazolo | 噁唑并
+triazolo | 三唑并
+oxa | 氧*
+ox | 氧*
+thia | 硫*
+thi | 硫*
+selena | 硒*
+selen | 硒*
+tellura | 碲*
+tellur | 碲*
+aza | 氮*
+az | 氮*
+phospha | 磷*
+phosph | 磷*
+arsa | 砷*
+ars | 砷*
+stiba | 锑*
+stib | 锑*
+bisma | 铋*
+bism | 铋*
+sila | 硅*
+sil | 硅*
+germa | 锗*
+germ | 锗*
+stanna | 锡*
+stann | 锡*
+plumba | 铅*
+plumb | 铅*
+bora | 硼*
+bor | 硼*
+iridin(e) | @3s
+iran(e) | @3s
+etidin(e) | @4s
+etan(e) | @4s
+olidin(e) | @5i
+olan(e) | @5s
+inan(e) | @6s
+epan(e) | @7s
+ocan(e) | @8s
+onan(e) | @9s
+ecan(e) | @0s
+irin(e) | @3u
+iren(e) | @3u
+ete | @4u
+ole | @5u
+in(e) | @6u
+inin(e) | @6u
+epin(e) | @7u
+ocin(e) | @8u
+onin(e) | @9u
+ecin(e) | @0u
+# Rings whose names would otherwise be cut in the wrong place ("thiol" + "ane").
+thiolan(e) | 硫*@5s
+thiole | 硫*@5u
+selenolan(e) | 硒*@5s
+tellurolan(e) | 碲*@5s
+phosphinan(e) | 磷*@6s
+phosphinin(e) | 磷*@6u
+arsinan(e) | 砷*@6s
+arsinin(e) | 砷*@6u
+stibinan(e) | 锑*@6s
+stibinin(e) | 锑*@6u
+bisminan(e) | 铋*@6s
+bisminin(e) | 铋*@6u
+borinan(e) | 硼*@6s
+hydrazin(e) | 肼
+ammonia | 氨
+ammonium | 铵
+phosphin(e) | 膦
+phosphan(e) | 磷烷
+phosphonium | 鏻
+arsin(e) | 胂
+stibin(e) | 䏲
+bismin(e) | 铋烷
+bismuthan(e) | 铋烷
+boran(e) | 硼烷
+urea | 脲
+hydrido | 氢·
+fluorido | 氟·
+chlorido | 氯·
+bromido | 溴·
+iodido | 碘·
+oxido | 氧·
+hydroxido | 羟基·
+aqua | 水·
+sulfido | 硫·
+sulfanido | 巯基·
+ammine | 氨·
+azanido | 氨基·
+nitrosyl | 亚硝酰·
+cyanido | 氰·
+acetato | 乙酸根·
+formato | 甲酸根·
+benzoato | 苯甲酸根·
+oato | +酸根·
+carboxylato | 甲酸根·
+olato | +醇根·
+thiolato | +硫醇根·
+phenolato | 苯酚根·
+
+[elements]
+hydrogen | 氢
+helium | 氦
+lithium | 锂
+beryllium | 铍
+boron | 硼
+carbon | 碳
+nitrogen | 氮
+oxygen | 氧
+fluorine | 氟
+neon | 氖
+sodium | 钠
+magnesium | 镁
+aluminium | 铝
+silicon | 硅
+phosphorus | 磷
+sulfur | 硫
+chlorine | 氯
+argon | 氩
+potassium | 钾
+calcium | 钙
+scandium | 钪
+titanium | 钛
+vanadium | 钒
+chromium | 铬
+manganese | 锰
+iron | 铁
+cobalt | 钴
+nickel | 镍
+copper | 铜
+zinc | 锌
+gallium | 镓
+germanium | 锗
+arsenic | 砷
+selenium | 硒
+bromine | 溴
+krypton | 氪
+rubidium | 铷
+strontium | 锶
+yttrium | 钇
+zirconium | 锆
+niobium | 铌
+molybdenum | 钼
+technetium | 锝
+ruthenium | 钌
+rhodium | 铑
+palladium | 钯
+silver | 银
+cadmium | 镉
+indium | 铟
+tin | 锡
+antimony | 锑
+tellurium | 碲
+iodine | 碘
+xenon | 氙
+caesium | 铯
+cesium | 铯
+barium | 钡
+lanthanum | 镧
+cerium | 铈
+praseodymium | 镨
+neodymium | 钕
+promethium | 钷
+samarium | 钐
+europium | 铕
+gadolinium | 钆
+terbium | 铽
+dysprosium | 镝
+holmium | 钬
+erbium | 铒
+thulium | 铥
+ytterbium | 镱
+lutetium | 镥
+hafnium | 铪
+tantalum | 钽
+tungsten | 钨
+rhenium | 铼
+osmium | 锇
+iridium | 铱
+platinum | 铂
+gold | 金
+mercury | 汞
+thallium | 铊
+lead | 铅
+bismuth | 铋
+polonium | 钋
+astatine | 砹
+radon | 氡
+francium | 钫
+radium | 镭
+actinium | 锕
+thorium | 钍
+protactinium | 镤
+uranium | 铀
+neptunium | 镎
+plutonium | 钚
+americium | 镅
+ammonium | 铵
+
+[anions]
+oxide | 氧化
+peroxide | 过氧化
+hydroxide | 氢氧化
+hydride | 氢化
+fluoride | 氟化
+chloride | 氯化
+bromide | 溴化
+iodide | 碘化
+sulfide | 硫化
+selenide | 硒化
+telluride | 碲化
+nitride | 氮化
+phosphide | 磷化
+azide | 叠氮化
+cyanide | 氰化
+cyanate | 氰酸
+thiocyanate | 硫氰酸
+nitrate | 硝酸
+nitrite | 亚硝酸
+sulfate | 硫酸
+sulfite | 亚硫酸
+thiosulfate | 硫代硫酸
+disulfite | 焦亚硫酸
+peroxydisulfate | 过二硫酸
+phosphate | 磷酸
+diphosphate | 焦磷酸
+phosphonate | 膦酸
+carbonate | 碳酸
+oxalate | 草酸
+borate | 硼酸
+tetrafluoroborate | 四氟硼酸
+aluminate | 铝酸
+silicate | 硅酸
+hexafluorosilicate | 六氟硅酸
+hexafluorophosphate | 六氟磷酸
+perchlorate | 高氯酸
+chlorate | 氯酸
+chlorite | 亚氯酸
+hypochlorite | 次氯酸
+perbromate | 高溴酸
+bromate | 溴酸
+hypobromite | 次溴酸
+periodate | 高碘酸
+iodate | 碘酸
+permanganate | 高锰酸
+manganate | 锰酸
+chromate | 铬酸
+dichromate | 重铬酸
+molybdate | 钼酸
+tungstate | 钨酸
+vanadate | 钒酸
+arsenate | 砷酸
+arsenite | 亚砷酸
+selenate | 硒酸
+selenite | 亚硒酸
+carbide | 碳化
+boride | 硼化
+silicide | 硅化
+arsenide | 砷化
+xenide | 氙化
+tartrate | 酒石酸
+citrate | 柠檬酸
+lactate | 乳酸
+phthalate | 邻苯二甲酸
+benzene-1,2-dicarboxylate | 邻苯二甲酸
+stearate | 硬脂酸
+palmitate | 棕榈酸
+oleate | 油酸
+salicylate | 水杨酸
+succinate | 琥珀酸
+malonate | 丙二酸
+maleate | 马来酸
+fumarate | 富马酸
+ascorbate | 抗坏血酸
+
+[common]
+water | 水
+ammonia | 氨
+ozone | 臭氧
+hydrogen | 氢气
+oxygen | 氧气
+nitrogen | 氮气
+fluorine | 氟气
+chlorine | 氯气
+bromine | 溴
+iodine | 碘
+hydrogen chloride | 氯化氢
+hydrogen fluoride | 氟化氢
+hydrogen bromide | 溴化氢
+hydrogen iodide | 碘化氢
+hydrogen sulfide | 硫化氢
+hydrogen selenide | 硒化氢
+hydrogen cyanide | 氰化氢
+hydrogen peroxide | 过氧化氢
+nitric oxide | 一氧化氮
+nitrogen monoxide | 一氧化氮
+nitrous oxide | 氧化亚氮
+carbon monoxide | 一氧化碳
+hydrochloric acid | 盐酸
+sulfuric acid | 硫酸
+sulfurous acid | 亚硫酸
+thiosulfuric acid | 硫代硫酸
+disulfuric acid | 焦硫酸
+peroxymonosulfuric acid | 过一硫酸
+peroxydisulfuric acid | 过二硫酸
+dithionous acid | 连二亚硫酸
+dithionic acid | 连二硫酸
+trithionic acid | 连三硫酸
+tetrathionic acid | 连四硫酸
+pentathionic acid | 连五硫酸
+disulfurous acid | 焦亚硫酸
+nitric acid | 硝酸
+nitrous acid | 亚硝酸
+hydrazoic acid | 叠氮酸
+hydroxylamine | 羟胺
+phosphoric acid | 磷酸
+phosphonic acid | 膦酸
+phosphorous acid | 亚磷酸
+phosphinic acid | 次膦酸
+diphosphoric acid | 焦磷酸
+arsenic acid | 砷酸
+arsenous acid | 亚砷酸
+carbonic acid | 碳酸
+cyanic acid | 氰酸
+isocyanic acid | 异氰酸
+thiocyanic acid | 硫氰酸
+phosgene | 光气
+hypochlorous acid | 次氯酸
+chlorous acid | 亚氯酸
+chloric acid | 氯酸
+perchloric acid | 高氯酸
+hypobromous acid | 次溴酸
+bromic acid | 溴酸
+perbromic acid | 高溴酸
+hypoiodous acid | 次碘酸
+iodic acid | 碘酸
+periodic acid | 高碘酸
+orthoperiodic acid | 原高碘酸
+boric acid | 硼酸
+silicic acid | 硅酸
+selenic acid | 硒酸
+selenous acid | 亚硒酸
+chromic acid | 铬酸
+permanganic acid | 高锰酸
+thionyl chloride | 亚硫酰氯
+sulfuryl chloride | 硫酰氯
+phosphoryl chloride | 磷酰氯
+ethylene glycol | 乙二醇
+ethylene oxide | 环氧乙烷
+propylene oxide | 环氧丙烷
+glycerol | 甘油
+isopropanol | 异丙醇
+isopropyl alcohol | 异丙醇
+benzyl alcohol | 苄醇
+tert-butanol | 叔丁醇
+acetone | 丙酮
+butanone | 丁酮
+propionic acid | 丙酸
+butyric acid | 丁酸
+valeric acid | 戊酸
+caproic acid | 己酸
+palmitic acid | 棕榈酸
+stearic acid | 硬脂酸
+oleic acid | 油酸
+linoleic acid | 亚油酸
+sorbic acid | 山梨酸
+oxalic acid | 草酸
+malonic acid | 丙二酸
+succinic acid | 琥珀酸
+glutaric acid | 戊二酸
+adipic acid | 己二酸
+maleic acid | 马来酸
+fumaric acid | 富马酸
+lactic acid | 乳酸
+citric acid | 柠檬酸
+tartaric acid | 酒石酸
+malic acid | 苹果酸
+pyruvic acid | 丙酮酸
+glycolic acid | 乙醇酸
+acrylic acid | 丙烯酸
+salicylic acid | 水杨酸
+gallic acid | 没食子酸
+cinnamic acid | 肉桂酸
+phthalic acid | 邻苯二甲酸
+terephthalic acid | 对苯二甲酸
+picric acid | 苦味酸
+uric acid | 尿酸
+ascorbic acid | 抗坏血酸
+nicotinic acid | 烟酸
+retinoic acid | 视黄酸
+p-toluenesulfonic acid | 对甲苯磺酸
+triflic acid | 三氟甲磺酸
+tfa | 三氟乙酸
+acetic anhydride | 乙酸酐
+phthalic anhydride | 邻苯二甲酸酐
+boc anhydride | 二碳酸二叔丁酯
+di-tert-butyl dicarbonate | 二碳酸二叔丁酯
+dimethyl sulfoxide | 二甲基亚砜
+dmso | DMSO
+dmf | DMF
+thf | THF
+dme | 乙二醇二甲醚
+hmpa | HMPA
+nmp | N-甲基吡咯烷酮
+n-methyl-2-pyrrolidone | N-甲基-2-吡咯烷酮
+sulfolane | 环丁砜
+diethyl ether | 乙醚
+methyl tert-butyl ether | 甲基叔丁基醚
+mtbe | 甲基叔丁基醚
+chloroform | 氯仿
+isoprene | 异戊二烯
+vinyl chloride | 氯乙烯
+acrylonitrile | 丙烯腈
+methyl methacrylate | 甲基丙烯酸甲酯
+ethyl acetoacetate | 乙酰乙酸乙酯
+diethyl malonate | 丙二酸二乙酯
+dimethyl carbonate | 碳酸二甲酯
+acetylacetone | 乙酰丙酮
+epichlorohydrin | 环氧氯丙烷
+caprolactam | 己内酰胺
+gamma-butyrolactone | γ-丁内酯
+ethanolamine | 乙醇胺
+diisopropylethylamine | 二异丙基乙胺
+dipea | 二异丙基乙胺
+dicyclohexylcarbodiimide | 二环己基碳二亚胺
+dcc | 二环己基碳二亚胺
+dmap | 4-二甲氨基吡啶
+dbu | DBU
+edta | EDTA
+n-bromosuccinimide | N-溴代琥珀酰亚胺
+nbs | N-溴代琥珀酰亚胺
+succinimide | 琥珀酰亚胺
+tosyl chloride | 对甲苯磺酰氯
+mesyl chloride | 甲磺酰氯
+trityl chloride | 三苯甲基氯
+2-mercaptoethanol | 2-巯基乙醇
+dithiothreitol | 二硫苏糖醇
+dtt | 二硫苏糖醇
+xylene | 二甲苯
+o-xylene | 邻二甲苯
+m-xylene | 间二甲苯
+p-xylene | 对二甲苯
+styrene | 苯乙烯
+mesitylene | 均三甲苯
+cumene | 异丙苯
+anisole | 苯甲醚
+acetophenone | 苯乙酮
+benzophenone | 二苯甲酮
+benzil | 苯偶酰
+benzoin | 苯偶姻
+hydroquinone | 对苯二酚
+catechol | 邻苯二酚
+resorcinol | 间苯二酚
+benzoquinone | 苯醌
+p-benzoquinone | 对苯醌
+trinitrotoluene | 三硝基甲苯
+tnt | TNT
+bisphenol a | 双酚A
+phenolphthalein | 酚酞
+glycine | 甘氨酸
+alanine | 丙氨酸
+valine | 缬氨酸
+leucine | 亮氨酸
+isoleucine | 异亮氨酸
+serine | 丝氨酸
+threonine | 苏氨酸
+cysteine | 半胱氨酸
+methionine | 甲硫氨酸
+phenylalanine | 苯丙氨酸
+tyrosine | 酪氨酸
+tryptophan | 色氨酸
+proline | 脯氨酸
+aspartic acid | 天冬氨酸
+glutamic acid | 谷氨酸
+asparagine | 天冬酰胺
+glutamine | 谷氨酰胺
+lysine | 赖氨酸
+arginine | 精氨酸
+histidine | 组氨酸
+taurine | 牛磺酸
+creatine | 肌酸
+gamma-aminobutyric acid | γ-氨基丁酸
+gaba | GABA
+adenine | 腺嘌呤
+guanine | 鸟嘌呤
+cytosine | 胞嘧啶
+thymine | 胸腺嘧啶
+uracil | 尿嘧啶
+adenosine | 腺苷
+glucose | 葡萄糖
+fructose | 果糖
+sucrose | 蔗糖
+ribose | 核糖
+deoxyribose | 脱氧核糖
+galactose | 半乳糖
+mannose | 甘露糖
+sorbitol | 山梨糖醇
+mannitol | 甘露糖醇
+atropine | 阿托品
+hyoscyamine | 莨菪碱
+scopolamine | 东莨菪碱
+hyoscine | 东莨菪碱
+cocaine | 可卡因
+tropine | 托品醇
+morphine | 吗啡
+codeine | 可待因
+quinine | 奎宁
+capsaicin | 辣椒素
+caffeine | 咖啡因
+theobromine | 可可碱
+theophylline | 茶碱
+nicotine | 尼古丁
+ephedrine | 麻黄碱
+pseudoephedrine | 伪麻黄碱
+amphetamine | 苯丙胺
+methamphetamine | 甲基苯丙胺
+mescaline | 麦司卡林
+tetrahydrocannabinol | 四氢大麻酚
+thc | 四氢大麻酚
+cannabidiol | 大麻二酚
+cbd | 大麻二酚
+histamine | 组胺
+dopamine | 多巴胺
+serotonin | 血清素
+adrenaline | 肾上腺素
+epinephrine | 肾上腺素
+noradrenaline | 去甲肾上腺素
+norepinephrine | 去甲肾上腺素
+melatonin | 褪黑素
+acetylcholine | 乙酰胆碱
+choline | 胆碱
+levodopa | 左旋多巴
+l-dopa | 左旋多巴
+testosterone | 睾酮
+progesterone | 孕酮
+estradiol | 雌二醇
+cortisol | 皮质醇
+hydrocortisone | 氢化可的松
+cholesterol | 胆固醇
+retinol | 视黄醇
+vitamin a | 视黄醇
+retinal | 视黄醛
+tretinoin | 维A酸
+beta-carotene | β-胡萝卜素
+vitamin c | 抗坏血酸
+nicotinamide | 烟酰胺
+niacinamide | 烟酰胺
+niacin | 烟酸
+vitamin b3 | 烟酸
+pyridoxine | 吡哆醇
+vitamin b6 | 吡哆醇
+thiamine | 硫胺素
+vitamin b1 | 硫胺素
+riboflavin | 核黄素
+vitamin b2 | 核黄素
+biotin | 生物素
+alpha-tocopherol | α-生育酚
+vitamin e | α-生育酚
+aspirin | 阿司匹林
+acetylsalicylic acid | 乙酰水杨酸
+paracetamol | 对乙酰氨基酚
+acetaminophen | 对乙酰氨基酚
+ibuprofen | 布洛芬
+naproxen | 萘普生
+diclofenac | 双氯芬酸
+ketoprofen | 酮洛芬
+indomethacin | 吲哚美辛
+metformin | 二甲双胍
+lidocaine | 利多卡因
+procaine | 普鲁卡因
+benzocaine | 苯佐卡因
+diazepam | 地西泮
+fluoxetine | 氟西汀
+diphenhydramine | 苯海拉明
+omeprazole | 奥美拉唑
+warfarin | 华法林
+chlorpromazine | 氯丙嗪
+haloperidol | 氟哌啶醇
+propranolol | 普萘洛尔
+salbutamol | 沙丁胺醇
+albuterol | 沙丁胺醇
+atenolol | 阿替洛尔
+captopril | 卡托普利
+tamoxifen | 他莫昔芬
+ciprofloxacin | 环丙沙星
+metronidazole | 甲硝唑
+sulfanilamide | 磺胺
+sulfamethoxazole | 磺胺甲噁唑
+trimethoprim | 甲氧苄啶
+chloramphenicol | 氯霉素
+isoniazid | 异烟肼
+acyclovir | 阿昔洛韦
+penicillin g | 青霉素G
+benzylpenicillin | 青霉素G
+amoxicillin | 阿莫西林
+vanillin | 香草醛
+menthol | 薄荷醇
+menthone | 薄荷酮
+citral | 柠檬醛
+geraniol | 香叶醇
+linalool | 芳樟醇
+limonene | 柠檬烯
+camphor | 樟脑
+carvone | 香芹酮
+eugenol | 丁香酚
+thymol | 百里酚
+carvacrol | 香芹酚
+cinnamaldehyde | 肉桂醛
+coumarin | 香豆素
+safrole | 黄樟素
+anethole | 茴香脑
+alpha-pinene | α-蒎烯
+curcumin | 姜黄素
+resveratrol | 白藜芦醇
+quercetin | 槲皮素
+ferrocene | 二茂铁

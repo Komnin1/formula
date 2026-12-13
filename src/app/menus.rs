@@ -5,40 +5,40 @@ use super::*;
 
 /// Every menu command that has a key, for the Shortcuts cheat sheet.
 pub(super) const SHORTCUTS: &[(&str, &str)] = &[
-    ("New Document", "⌘N"),
-    ("Open…", "⌘O"),
-    ("Close", "⌘W"),
-    ("Save", "⌘S"),
-    ("Save As…", "⇧⌘S"),
-    ("Print…", "⌘P"),
-    ("Undo", "⌘Z"),
-    ("Redo", "⇧⌘Z"),
-    ("Cut / Copy / Paste", "⌘X / ⌘C / ⌘V"),
-    ("Copy for LibreOffice / for Word (the other one from ⌘C, Windows)", "⇧⌘C"),
-    ("Select All", "⌘A"),
-    ("Invert Selection", "⇧⌘I"),
-    ("Show Crosshair", "⌥⌘X"),
-    ("Show Rulers", "⌘;"),
-    ("Show Document", "⌘/"),
-    ("Magnify / Reduce", "⇧⌘> / ⇧⌘<"),
-    ("Zoom In / Out", "⌘+ / ⌘−"),
-    ("Fit to Window", "⌘0"),
-    ("Fixed Lengths", "⌘L"),
-    ("Fixed Angles", "⌘E"),
-    ("Scale…", "⌘K"),
-    ("Bring to Front / Send to Back", "⌘[ / ⌘]"),
-    ("Group / Ungroup", "⌘G / ⇧⌘G"),
-    ("Move selection by 1 pt / 10 pt", "arrow keys / ⇧ arrow keys"),
-    ("Align Left / L-R Centers / Right", "⌥⇧⌘L / ⌥⇧⌘C / ⌥⇧⌘R"),
-    ("Align Top / T-B Centers / Bottom", "⌥⇧⌘T / ⌥⇧⌘M / ⌥⇧⌘B"),
-    ("Distribute Horizontally / Vertically", "⌥⇧⌘H / ⌥⇧⌘V"),
-    ("Rotate…", "⌘R"),
-    ("Rotate 180° Horizontal / Vertical", "⇧⌘H / ⇧⌘V"),
-    ("Clean Up Structure", "⇧⌘K"),
-    ("Convert Name to Structure", "⇧⌘N"),
-    ("Convert Structure to Name", "⌥⌘N"),
-    ("Plain / Bold / Italic / Formula text", "⌘T / ⌘B / ⌘I / ⌘F"),
-    ("Underline text", "⌘U"),
+    (txt!("New Document"), "⌘N"),
+    (txt!("Open…"), "⌘O"),
+    (txt!("Close"), "⌘W"),
+    (txt!("Save"), "⌘S"),
+    (txt!("Save As…"), "⇧⌘S"),
+    (txt!("Print…"), "⌘P"),
+    (txt!("Undo"), "⌘Z"),
+    (txt!("Redo"), "⇧⌘Z"),
+    (txt!("Cut / Copy / Paste"), "⌘X / ⌘C / ⌘V"),
+    (txt!("Copy for LibreOffice / for Word (the other one from ⌘C, Windows)"), "⇧⌘C"),
+    (txt!("Select All"), "⌘A"),
+    (txt!("Invert Selection"), "⇧⌘I"),
+    (txt!("Show Crosshair"), "⌥⌘X"),
+    (txt!("Show Rulers"), "⌘;"),
+    (txt!("Show Document"), "⌘/"),
+    (txt!("Magnify / Reduce"), "⇧⌘> / ⇧⌘<"),
+    (txt!("Zoom In / Out"), "⌘+ / ⌘−"),
+    (txt!("Fit to Window"), "⌘0"),
+    (txt!("Fixed Lengths"), "⌘L"),
+    (txt!("Fixed Angles"), "⌘E"),
+    (txt!("Scale…"), "⌘K"),
+    (txt!("Bring to Front / Send to Back"), "⌘[ / ⌘]"),
+    (txt!("Group / Ungroup"), "⌘G / ⇧⌘G"),
+    (txt!("Move selection by 1 pt / 10 pt"), txt!("arrow keys / ⇧ arrow keys")),
+    (txt!("Align Left / L-R Centers / Right"), "⌥⇧⌘L / ⌥⇧⌘C / ⌥⇧⌘R"),
+    (txt!("Align Top / T-B Centers / Bottom"), "⌥⇧⌘T / ⌥⇧⌘M / ⌥⇧⌘B"),
+    (txt!("Distribute Horizontally / Vertically"), "⌥⇧⌘H / ⌥⇧⌘V"),
+    (txt!("Rotate…"), "⌘R"),
+    (txt!("Rotate 180° Horizontal / Vertical"), "⇧⌘H / ⇧⌘V"),
+    (txt!("Clean Up Structure"), "⇧⌘K"),
+    (txt!("Convert Name to Structure"), "⇧⌘N"),
+    (txt!("Convert Structure to Name"), "⌥⌘N"),
+    (txt!("Plain / Bold / Italic / Formula text"), "⌘T / ⌘B / ⌘I / ⌘F"),
+    (txt!("Underline text"), "⌘U"),
 ];
 
 /// The id of the box where caption text is edited.
@@ -46,17 +46,20 @@ pub(super) const CAPTION_EDIT: &str = "caption-edit";
 
 const TEXT_SIZES: [f32; 10] = [5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 12.0, 14.0, 18.0, 24.0];
 
+/// The paper with the NMR shifts of common impurities.
+const IMPURITIES: &str = "G. R. Fulmer, A. J. M. Miller, N. H. Sherden, H. E. Gottlieb, A. Nudelman, B. M. Stoltz, J. E. Bercaw, K. I. Goldberg, “NMR Chemical Shifts of Trace Impurities: Common Laboratory Solvents, Organics, and Gases in Deuterated Solvents Relevant to the Organometallic Chemist”, Organometallics 2010, 29, 2176–2179.";
+
 /// Colours of the Colors menu: name and colour (None = the foreground colour).
 pub(super) const MENU_COLORS: &[(&str, Option<Rgb>)] = &[
-    ("Red", Some([230, 0, 0])),
-    ("Yellow", Some([230, 200, 0])),
-    ("Green", Some([0, 160, 0])),
-    ("Cyan", Some([0, 170, 200])),
-    ("Blue", Some([0, 0, 230])),
-    ("Magenta", Some([200, 0, 200])),
-    ("Orange", Some([235, 130, 0])),
-    ("Purple", Some([130, 40, 180])),
-    ("Grey", Some([120, 120, 120])),
+    (txt!("Red"), Some([230, 0, 0])),
+    (txt!("Yellow"), Some([230, 200, 0])),
+    (txt!("Green"), Some([0, 160, 0])),
+    (txt!("Cyan"), Some([0, 170, 200])),
+    (txt!("Blue"), Some([0, 0, 230])),
+    (txt!("Magenta"), Some([200, 0, 200])),
+    (txt!("Orange"), Some([235, 130, 0])),
+    (txt!("Purple"), Some([130, 40, 180])),
+    (txt!("Gray"), Some([120, 120, 120])),
 ];
 
 #[derive(Clone, Copy)]
@@ -90,6 +93,15 @@ pub(super) struct Settings {
     /// Copy puts only the editable object on the clipboard (Windows).
     #[serde(default)]
     pub copy_object: bool,
+    /// The interface language chosen in View ▸ Language; none is English.
+    #[serde(default)]
+    pub language: Option<String>,
+    /// "light" or "dark"; none follows the system (Mac).
+    #[serde(default)]
+    pub appearance: Option<String>,
+    /// The language chosen for compound names, used while the interface is in it; none is English.
+    #[serde(default)]
+    pub name_language: Option<String>,
 }
 
 fn settings_file() -> Option<PathBuf> {
@@ -99,6 +111,9 @@ fn settings_file() -> Option<PathBuf> {
 pub(super) fn load_settings() -> Settings {
     settings_file().and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
 }
+
+/// The command that brings the English interface back. It is never translated.
+pub(super) const BACK_TO_ENGLISH: &str = "Switch to English UI";
 
 fn save_settings(s: &Settings) {
     if let Some(f) = settings_file() {
@@ -111,12 +126,42 @@ fn save_settings(s: &Settings) {
 
 
 impl App {
+    /// Change the language of the interface, now and for the next start.
+    pub(super) fn set_language(&mut self, code: Option<&str>, ctx: &egui::Context) {
+        lang::choose(code);
+        super::setup_fonts(ctx, None);
+        save_settings(&Settings { language: code.map(str::to_string), ..load_settings() });
+        // The last message is still in the other language.
+        self.status(tr("Ready"));
+        ctx.request_repaint();
+    }
+
+    /// Compound names in the language of the interface, or in English again: a warning first, if
+    /// no native speaker has checked them.
+    pub(super) fn ask_name_language(&mut self, on: bool) {
+        let checked = crate::localname::available().is_some_and(|g| crate::localname::CHECKED.contains(&g.code));
+        if on && !checked {
+            self.open_dialog_box(Dialog::NameLanguage);
+        } else {
+            self.set_name_language(on);
+        }
+    }
+
+    pub(super) fn set_name_language(&mut self, on: bool) {
+        let code = crate::localname::available().filter(|_| on).map(|g| g.code.to_string());
+        crate::localname::choose(code.as_deref());
+        save_settings(&Settings { name_language: code, ..load_settings() });
+    }
+
     pub(super) fn remember_recent(&mut self, p: &std::path::Path) {
         let p = p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+        // Another window may have added files since this one read the list.
+        self.recent = load_recent();
         self.recent.retain(|q| *q != p);
-        self.recent.insert(0, p);
+        self.recent.insert(0, p.clone());
         self.recent.truncate(10);
         save_recent(&self.recent);
+        crate::access::remember(&self.recent, Some(&p));
     }
 
     pub(super) fn invert_selection(&mut self) {
@@ -131,12 +176,12 @@ impl App {
     /// Insert a structure or drawing from a file into this document.
     pub(super) fn insert_file(&mut self) {
         let f = rfd::FileDialog::new()
-            .add_filter("Chemical structures", &["cdx", "cdxml", "ctp", "mol", "sdf", "rxn", "cml", "smi", "json"])
+            .add_filter(tr("Chemical structures"), &["cdx", "cdxml", "ctp", "mol", "sdf", "rxn", "cml", "smi", "json"])
             .pick_file();
         if let Some(p) = f {
             match read_any(&p) {
-                Ok(d) => self.insert_doc(d, &format!("Inserted {}", file_name(&p))),
-                Err(e) => self.status(format!("Could not read {}: {}", file_name(&p), e)),
+                Ok(d) => self.insert_doc(d, &trf!("Inserted {}", file_name(&p))),
+                Err(e) => self.status(trf!("Could not read {}: {}", file_name(&p), e)),
             }
         }
     }
@@ -145,7 +190,7 @@ impl App {
     pub(super) fn add_frame(&mut self, kind: ShapeKind, ctx: &egui::Context) {
         let sel = self.selection_or_all();
         let Some(b) = arrange::visual_bounds(&self.doc, &sel, ctx).or_else(|| self.doc.bounds_of(Some(&sel))) else {
-            self.status("Draw or select something to frame");
+            self.status(tr("Draw or select something to frame"));
             return;
         };
         let m = BOND_LEN * 0.3;
@@ -154,7 +199,7 @@ impl App {
         let lk = self.shape_look;
         self.doc.shapes.push(Shape { color: lk.color, width: lk.width, dash: lk.dash, round: lk.round, ..Shape::new(r.min, r.max, kind) });
         self.sel.shapes.insert(self.doc.shapes.len() - 1);
-        self.status("Added a frame");
+        self.status(tr("Added a frame"));
     }
 
     /// Bring the selected shapes, arrows and captions in front of the others (or send them behind).
@@ -177,21 +222,21 @@ impl App {
             (start..start + n).collect()
         }
         if self.sel.shapes.is_empty() && self.sel.arrows.is_empty() && self.sel.captions.is_empty() {
-            self.status("Select shapes, arrows or text to change their stacking order");
+            self.status(tr("Select shapes, arrows or text to change their stacking order"));
             return;
         }
         self.checkpoint();
         self.sel.shapes = reorder(&mut self.doc.shapes, &self.sel.shapes, front);
         self.sel.arrows = reorder(&mut self.doc.arrows, &self.sel.arrows, front);
         self.sel.captions = reorder(&mut self.doc.captions, &self.sel.captions, front);
-        self.status(if front { "Brought to front" } else { "Sent to back" });
+        self.status(if front { tr("Brought to front") } else { tr("Sent to back") });
     }
 
     /// Object ▸ Group: the selected objects (whole structures) become one group, selected and
     /// moved together. Ungroup takes the selected groups apart.
     pub(super) fn group_selection(&mut self, group: bool) {
         if self.sel.is_empty() {
-            self.status("Select the objects to group or ungroup");
+            self.status(tr("Select the objects to group or ungroup"));
             return;
         }
         let mut sel = self.sel.clone();
@@ -204,7 +249,7 @@ impl App {
         if group {
             let pieces = self.doc.fragments().iter().filter(|f| f.iter().any(|a| sel.atoms.contains(a))).count() + sel.arrows.len() + sel.captions.len() + sel.shapes.len();
             if pieces < 2 {
-                self.status("Select two or more objects to group");
+                self.status(tr("Select two or more objects to group"));
                 return;
             }
         }
@@ -223,7 +268,7 @@ impl App {
             self.doc.shapes[i].grouped = id;
         }
         self.sel = sel;
-        self.status(if group { "Grouped: the objects are now selected and moved together" } else { "Ungrouped" });
+        self.status(if group { tr("Grouped: the objects are now selected and moved together") } else { tr("Ungrouped") });
     }
 
     /// The printed size of the first selected atom's label.
@@ -237,7 +282,7 @@ impl App {
     /// the document style sets them.
     pub(super) fn set_label_pt(&mut self, pt: Option<f32>) {
         if self.sel.atoms.is_empty() {
-            self.status("Select atoms or a structure to change its label size");
+            self.status(tr("Select atoms or a structure to change its label size"));
             return;
         }
         self.checkpoint();
@@ -261,9 +306,9 @@ impl App {
     /// Toolbar box for the label size of the selected atoms.
     pub(super) fn label_ribbon(&mut self, ui: &mut egui::Ui) {
         let Some(cur) = self.label_pt() else { return };
-        ui.label("Atom labels:");
+        ui.label(tr("Atom labels:"));
         let mut pt = (cur * 10.0).round() / 10.0;
-        let r = ui.add(egui::DragValue::new(&mut pt).range(3.0..=72.0).speed(0.2).suffix(" pt")).on_hover_text("Font size of the labels of the selected atoms");
+        let r = look::named(ui.add(egui::DragValue::new(&mut pt).range(3.0..=72.0).speed(0.2).suffix(tr(" pt"))), tr("Font size of the labels of the selected atoms")).on_hover_text(tr("Font size of the labels of the selected atoms"));
         if r.changed() {
             if r.drag_started() || !r.dragged() {
                 self.checkpoint();
@@ -297,7 +342,7 @@ impl App {
     pub(super) fn apply_mark(&mut self, bit: u8, ctx: &egui::Context) {
         let targets = self.text_targets();
         if targets.is_empty() {
-            self.status("Select text, or characters in the text being edited");
+            self.status(tr("Select text, or characters in the text being edited"));
             return;
         }
         self.checkpoint();
@@ -334,9 +379,9 @@ impl App {
     pub(super) fn text_ribbon(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         use crate::doc::{MARK_SUB, MARK_SUP, MARK_UNDER, TextAlign};
         let targets = self.text_targets();
-        ui.label("Text:");
+        ui.label(tr("Text:"));
         let mut pt = (self.caption_pt() * 10.0).round() / 10.0;
-        let r = ui.add(egui::DragValue::new(&mut pt).range(3.0..=96.0).speed(0.2).suffix(" pt")).on_hover_text("Font size of the selected text and of new text");
+        let r = look::named(ui.add(egui::DragValue::new(&mut pt).range(3.0..=96.0).speed(0.2).suffix(tr(" pt"))), tr("Font size of the selected text and of new text")).on_hover_text(tr("Font size of the selected text and of new text"));
         if r.changed() {
             if r.drag_started() || !r.dragged() {
                 self.set_text_size(pt);
@@ -350,11 +395,11 @@ impl App {
             }
             self.dirty = true;
         }
-        let toggle = |ui: &mut egui::Ui, on: bool, text: egui::RichText, tip: &str| ui.selectable_label(on, text).on_hover_text(keys(tip)).clicked();
-        if toggle(ui, self.caption_bold, egui::RichText::new("B").strong(), "Bold (⌘B)") {
+        let toggle = |ui: &mut egui::Ui, on: bool, text: egui::RichText, tip: &str| look::named(ui.selectable_label(on, text), &keys(tip)).on_hover_text(keys(tip)).clicked();
+        if toggle(ui, self.caption_bold, egui::RichText::new("B").strong(), tr("Bold (⌘B)")) {
             self.set_text_style(TextStyle::Bold);
         }
-        if toggle(ui, self.caption_italic, egui::RichText::new("I").italics(), "Italic (⌘I)") {
+        if toggle(ui, self.caption_italic, egui::RichText::new("I").italics(), tr("Italic (⌘I)")) {
             self.set_text_style(TextStyle::Italic);
         }
         // Marks: on when every character of the targets has them.
@@ -367,23 +412,24 @@ impl App {
                 })
         };
         let (u, sub, sup) = (all(MARK_UNDER), all(MARK_SUB), all(MARK_SUP));
-        if toggle(ui, u, egui::RichText::new("U").underline(), "Underline (⌘U); in text being edited, the selected characters") {
+        if toggle(ui, u, egui::RichText::new("U").underline(), tr("Underline (⌘U); in text being edited, the selected characters")) {
             self.apply_mark(MARK_UNDER, ctx);
         }
-        if toggle(ui, sub, egui::RichText::new("x₂"), "Subscript; in text being edited, the selected characters") {
+        if toggle(ui, sub, egui::RichText::new("x₂"), tr("Subscript; in text being edited, the selected characters")) {
             self.apply_mark(MARK_SUB, ctx);
         }
-        if toggle(ui, sup, egui::RichText::new("x²"), "Superscript; in text being edited, the selected characters") {
+        if toggle(ui, sup, egui::RichText::new("x²"), tr("Superscript; in text being edited, the selected characters")) {
             self.apply_mark(MARK_SUP, ctx);
         }
-        if toggle(ui, self.caption_formula, egui::RichText::new("Formula"), "Numbers after letters become subscripts (⌘F)") {
+        if toggle(ui, self.caption_formula, egui::RichText::new(trc("text style", "Formula")), tr("Numbers after letters become subscripts (⌘F)")) {
             self.set_text_style(TextStyle::Formula);
         }
         ui.separator();
-        for (a, tip) in [(TextAlign::Left, "Align left"), (TextAlign::Center, "Centre"), (TextAlign::Right, "Align right"), (TextAlign::Justify, "Justify")] {
+        for (a, tip) in [(TextAlign::Left, tr("Align left")), (TextAlign::Center, tr("Center")), (TextAlign::Right, tr("Align right")), (TextAlign::Justify, tr("Justify"))] {
             let (resp, painter) = ui.allocate_painter(vec2(24.0, 20.0), Sense::click());
             let on = self.caption_align == a;
-            painter.rect_filled(resp.rect, 3.0, if on { Color32::from_rgb(200, 220, 250) } else if resp.hovered() { Color32::from_rgb(225, 225, 228) } else { Color32::TRANSPARENT });
+            painter.rect_filled(resp.rect, 3.0, look::cell(ui, on, &resp, Color32::TRANSPARENT));
+            look::describe(ui, &resp, Role::RadioButton, on, tip);
             let r = resp.rect.shrink2(vec2(5.0, 4.0));
             for (k, frac) in [1.0f32, 0.6, 0.85, 0.5].iter().enumerate() {
                 let w = if a == TextAlign::Justify && k < 3 { r.width() } else { r.width() * frac };
@@ -393,7 +439,7 @@ impl App {
                     TextAlign::Right => r.max.x - w,
                 };
                 let y = r.min.y + k as f32 * r.height() / 3.0;
-                painter.line_segment([pos2(x0, y), pos2(x0 + w, y)], Stroke::new(1.3, Color32::from_gray(40)));
+                painter.line_segment([pos2(x0, y), pos2(x0 + w, y)], Stroke::new(1.3, look::ink(ui)));
             }
             if resp.on_hover_text(tip).clicked() {
                 self.set_text_align(a);
@@ -486,24 +532,39 @@ impl App {
     }
 
     pub(super) fn structure_to_name(&mut self, ctx: &egui::Context) {
-        let names: Vec<String> = self.analysis.lines.iter().filter_map(|f| f.name.clone()).collect();
+        let names: Vec<String> = match &self.analysis.salt {
+            // Ions drawn apart are one salt, named as the Name ↔ Structure tab shows it.
+            Some(s) => vec![s.clone()],
+            None => self.analysis.lines.iter().filter_map(|f| f.name.clone()).collect(),
+        };
         if names.is_empty() {
-            self.status("No name found for this structure (names come from a built-in list and rules for simple compounds)");
+            self.status(tr("No name found for this structure (names come from a built-in list and rules for simple compounds)"));
             return;
         }
         self.caption_below(names.join("\n"), false, ctx);
-        self.status("Added the name under the structure");
+        self.status(tr("Added the name under the structure"));
     }
 
     /// Print: the drawing goes to a PDF that opens in the system viewer, which prints it.
     pub(super) fn print(&mut self, ctx: &egui::Context) {
         if self.doc.is_empty() {
-            self.status("Nothing to print");
+            self.status(tr("Nothing to print"));
             return;
         }
+        #[cfg(target_os = "macos")]
+        {
+            let pdf = export::to_pdf(&self.doc, ctx, self.color_atoms);
+            match crate::macapp::print_pdf(&pdf, &self.title) {
+                Ok(true) => self.status(tr("Sent to the printer")),
+                Ok(false) => {}
+                Err(e) => self.problem(tr("The drawing could not be printed.").to_string(), &e),
+            }
+            return;
+        }
+        #[allow(unreachable_code)]
         let path = std::env::temp_dir().join(format!("{} print.pdf", APP_NAME));
         if let Err(e) = std::fs::write(&path, export::to_pdf(&self.doc, ctx, self.color_atoms)) {
-            self.status(format!("Could not prepare printing: {}", e));
+            self.status(trf!("Could not prepare printing: {}", e));
             return;
         }
         let r = if cfg!(target_os = "macos") {
@@ -514,8 +575,8 @@ impl App {
             std::process::Command::new("xdg-open").arg(&path).spawn()
         };
         self.status(match r {
-            Ok(_) => "Opened the drawing in the system viewer; print from there".to_string(),
-            Err(e) => format!("Could not open the viewer: {}", e),
+            Ok(_) => tr("Opened the drawing in the system viewer; print from there").to_string(),
+            Err(e) => trf!("Could not open the viewer: {}", e),
         });
     }
 
@@ -538,67 +599,75 @@ impl App {
     }
 
     pub(super) fn menus(&mut self, m: &mut dyn Menu, ctx: &egui::Context) {
-        m.sub("File", &mut |m| {
-            if m.item("New Document", "⌘N") {
+        m.sub(tr("File"), &mut |m| {
+            if m.item(tr("New Document"), "⌘N") {
                 self.new_window(None);
             }
-            m.sub("New from Stationery", &mut |m| {
+            m.sub(tr("New from Stationery"), &mut |m| {
                 for p in styles::PRESETS {
                     if m.button(p.name) {
                         self.new_window(Some(p.name));
                     }
                 }
             });
-            m.sub("Open Templates", &mut |m| {
+            m.sub(tr("Open Templates"), &mut |m| {
                 for (k, c) in crate::templates::all().iter().enumerate() {
-                    if m.button(c.name) {
+                    if m.button(tr(c.name)) {
                         self.template_window = Some(k);
                         self.tool = Tool::Template;
                     }
                 }
             });
-            if m.item("Open…", "⌘O") {
+            if m.item(tr("Open…"), "⌘O") {
                 self.open_dialog(ctx);
             }
-            m.sub("Open Recent", &mut |m| {
+            m.sub(tr("Open Recent"), &mut |m| {
                 if self.recent.is_empty() {
-                    m.item_on(false, "No recent documents", "");
+                    m.item_on(false, tr("No recent documents"), "");
                 }
                 for p in self.recent.clone() {
                     if m.item_tip(true, &file_name(&p), "", &p.display().to_string()) {
-                        self.open_file(p, ctx);
+                        let now = crate::access::regain(&p);
+                        if now != p {
+                            // Renamed or moved since: it goes back on the list where it is now.
+                            self.recent = load_recent();
+                            self.recent.retain(|q| *q != p);
+                            save_recent(&self.recent);
+                        }
+                        self.open_file(now, ctx);
                     }
                 }
                 m.separator();
-                if m.item_on(!self.recent.is_empty(), "Clear Menu", "") {
+                if m.item_on(!self.recent.is_empty(), tr("Clear Menu"), "") {
                     self.recent.clear();
                     save_recent(&self.recent);
+                    crate::access::remember(&self.recent, None);
                 }
             });
             m.separator();
-            if m.item("Close", "⌘W") {
+            if m.item(tr("Close"), "⌘W") {
                 self.request_close(ctx);
             }
-            if m.item("Save", "⌘S") {
+            if m.item(tr("Save"), "⌘S") {
                 self.save(ctx);
             }
-            if m.item("Save As…", "⇧⌘S") {
+            if m.item(tr("Save As…"), "⇧⌘S") {
                 self.save_as(ctx);
             }
-            m.sub("Export", &mut |m| {
+            m.sub(tr("Export"), &mut |m| {
                 let items: [(&str, &str, bool); 18] = [
-                    ("CDXML document (*.cdxml)", "cdxml", false),
-                    ("CDX stationery (*.ctp)", "ctp", false),
-                    ("MDL Molfile V2000 (*.mol)", "mol", false),
-                    ("MDL Molfile V3000 (*.mol)", "mol", true),
-                    ("SDfile (*.sdf)", "sdf", false),
-                    ("Reaction Molfile V2000 (*.rxn)", "rxn", false),
-                    ("Reaction Molfile V3000 (*.rxn)", "rxn", true),
-                    ("Chemical Markup Language (*.cml)", "cml", false),
+                    (tr("CDXML document (*.cdxml)"), "cdxml", false),
+                    (tr("CDX stationery (*.ctp)"), "ctp", false),
+                    (tr("MDL Molfile V2000 (*.mol)"), "mol", false),
+                    (tr("MDL Molfile V3000 (*.mol)"), "mol", true),
+                    (tr("SDfile (*.sdf)"), "sdf", false),
+                    (tr("Reaction Molfile V2000 (*.rxn)"), "rxn", false),
+                    (tr("Reaction Molfile V3000 (*.rxn)"), "rxn", true),
+                    (tr("Chemical Markup Language (*.cml)"), "cml", false),
                     ("SMILES (*.smi)", "smi", false),
-                    ("FASTA sequences (*.fasta)", "fasta", false),
+                    (tr("FASTA sequences (*.fasta)"), "fasta", false),
                     ("PDF (*.pdf)", "pdf", false),
-                    ("Encapsulated PostScript (*.eps)", "eps", false),
+                    (tr("Encapsulated PostScript (*.eps)"), "eps", false),
                     ("SVG (*.svg)", "svg", false),
                     ("PNG (*.png)", "png", false),
                     ("JPEG (*.jpg)", "jpg", false),
@@ -613,24 +682,24 @@ impl App {
                 }
             });
             m.separator();
-            if m.button(&"Document Settings…") {
+            if m.button(&tr("Document Settings")) {
                 self.show_panel = true;
                 self.tab = Tab::Style;
             }
-            m.sub("Apply Document Settings from", &mut |m| {
+            m.sub(tr("Apply Document Settings from"), &mut |m| {
                 self.style_menu(m);
             });
             m.separator();
-            if m.button(&"List Nicknames…") {
+            if m.button(&tr("List Nicknames")) {
                 self.show_nicknames = true;
             }
             m.separator();
-            if m.item("Print…", "⌘P") {
+            if m.item(tr("Print…"), "⌘P") {
                 self.print(ctx);
             }
             if !m.mac_bar() && {
                 m.separator();
-                m.item("Quit", "⌘Q")
+                m.item(tr("Quit"), "⌘Q")
             } {
                 // Every window closes (each asks to save its changes first).
                 if self.embedded {
@@ -640,87 +709,87 @@ impl App {
                 }
             }
         });
-        m.sub("Edit", &mut |m| {
-            if m.item_on(!self.undo.is_empty(), "Undo", "⌘Z") {
+        m.sub(tr("Edit"), &mut |m| {
+            if m.item_on(!self.undo.is_empty(), tr("Undo"), "⌘Z") {
                 self.do_undo();
             }
-            if m.item_on(!self.redo.is_empty(), "Redo", "⇧⌘Z") {
+            if m.item_on(!self.redo.is_empty(), tr("Redo"), "⇧⌘Z") {
                 self.do_redo();
             }
             m.separator();
             let has = !self.sel.is_empty();
-            if m.item_on(has, "Cut", "⌘X") {
+            if m.item_on(has, tr("Cut"), "⌘X") {
                 self.copy(ctx, true);
             }
-            if m.item_on(has, "Copy", "⌘C") {
+            if m.item_on(has, tr("Copy"), "⌘C") {
                 self.copy(ctx, false);
             }
             if cfg!(windows) {
                 // ⇧⌘C copies the other way from ⌘C.
                 let (label, tip) = if self.copy_object {
-                    ("Copy for Word and Other Programs", "The object with its pictures: Word, PowerPoint and Excel paste an object you can double-click to edit here; programs that can't hold objects (WordCraft, DeckCraft, image editors) paste the picture. LibreOffice pastes a picture.")
+                    (tr("Copy for Word and Other Programs"), tr("The object with its pictures: Word, PowerPoint and Excel paste an object you can double-click to edit here; programs that can't hold objects (WordCraft, DeckCraft, image editors) paste the picture. LibreOffice pastes a picture."))
                 } else {
-                    ("Copy for LibreOffice", "Only the object, no pictures: LibreOffice (Writer, Calc, Impress, Draw) pastes an object you can double-click to edit here. Word can't paste this copy; use the normal Copy for Word.")
+                    (tr("Copy for LibreOffice"), tr("Only the object, no pictures: LibreOffice (Writer, Calc, Impress, Draw) pastes an object you can double-click to edit here. Word can't paste this copy; use the normal Copy for Word."))
                 };
                 if m.item_tip(has, label, "⇧⌘C", tip) {
                     self.copy_as(ctx, false, !self.copy_object);
                 }
                 if m.entry(Entry {
-                    label: "Copy for LibreOffice by Default",
+                    label: tr("Copy for LibreOffice by Default"),
                     keys: "",
                     enabled: true,
                     checked: Some(self.copy_object),
-                    tip: "On: Copy (Ctrl+C) makes the copy for LibreOffice (an object you can double-click to edit here), and Ctrl+Shift+C the copy for Word and other programs. Off: the other way round. Word can't paste the LibreOffice copy. Remembered.",
+                    tip: tr("On: Copy (Ctrl+C) makes the copy for LibreOffice (an object you can double-click to edit here), and Ctrl+Shift+C the copy for Word and other programs. Off: the other way round. Word can't paste the LibreOffice copy. Remembered."),
                     swatch: None,
                 }) {
                     self.copy_object = !self.copy_object;
-                    save_settings(&Settings { copy_object: self.copy_object });
+                    save_settings(&Settings { copy_object: self.copy_object, ..load_settings() });
                     self.status(if self.copy_object {
-                        "Copy now makes the copy for LibreOffice (Ctrl+Shift+C makes the one for Word and other programs)"
+                        tr("Copy now makes the copy for LibreOffice (Ctrl+Shift+C makes the one for Word and other programs)")
                     } else {
-                        "Copy now makes the copy for Word and other programs (Ctrl+Shift+C makes the one for LibreOffice)"
+                        tr("Copy now makes the copy for Word and other programs (Ctrl+Shift+C makes the one for LibreOffice)")
                     });
                 }
             }
-            m.sub("Copy As", &mut |m| {
+            m.sub(tr("Copy As"), &mut |m| {
                 // Worked out only when an item is chosen (the Mac menu bar is written down often).
                 let part = |a: &App| if a.sel.is_empty() { a.doc.clone() } else { a.doc.extract(&a.sel) };
                 if m.button(&"SMILES") {
                     ctx.copy_text(formats::write_smiles(&part(self)));
-                    self.status("Copied SMILES");
+                    self.status(tr("Copied SMILES"));
                 }
-                if m.button(&"Molfile") {
+                if m.button(&tr("Molfile")) {
                     ctx.copy_text(formats::write_molfile_v2000(&part(self), ""));
-                    self.status("Copied molfile text");
+                    self.status(tr("Copied molfile text"));
                 }
-                if m.button(&"CDXML Text") {
+                if m.button(&tr("CDXML Text")) {
                     let mut p = part(self);
                     p.file = None;
                     ctx.copy_text(cdx::write_cdxml(&p));
-                    self.status("Copied CDXML text");
+                    self.status(tr("Copied CDXML text"));
                 }
-                if m.button(&"Name") {
+                if m.button(&tr("Name")) {
                     let n: Vec<String> = self.analysis.lines.iter().filter_map(|f| f.name.clone()).collect();
                     if n.is_empty() {
-                        self.status("No name found for this structure");
+                        self.status(tr("No name found for this structure"));
                     } else {
                         ctx.copy_text(n.join("\n"));
-                        self.status("Copied the name");
+                        self.status(tr("Copied the name"));
                     }
                 }
             });
-            if m.item_on(clip::NATIVE || self.clipboard.is_some(), "Paste", "⌘V") {
+            if m.item_on(clip::NATIVE || self.clipboard.is_some(), tr("Paste"), "⌘V") {
                 self.paste();
             }
-            m.sub("Paste Special", &mut |m| {
+            m.sub(tr("Paste Special"), &mut |m| {
                 let text = || if clip::NATIVE { clip::read_text() } else { None };
-                if m.button(&"Structure from Text (SMILES, Molfile, CDXML or Name)") {
+                if m.button(&tr("Structure from Text (SMILES, Molfile, CDXML or Name)")) {
                     match text() {
                         Some(t) => self.paste_text(&t),
-                        None => self.status("There is no text on the clipboard"),
+                        None => self.status(tr("There is no text on the clipboard")),
                     }
                 }
-                if m.button(&"Text as Caption") {
+                if m.button(&tr("Text as Caption")) {
                     match text() {
                         Some(t) if !t.trim().is_empty() => {
                             let size = self.caption_size;
@@ -728,103 +797,135 @@ impl App {
                             self.doc.captions.push(Caption { pos: self.view_center(), text: t.trim().to_string(), size, bold: false, italic: false, serif: self.doc.style.caption_font == crate::doc::LabelFont::Serif, formula: false, color: None, extra: None, seq: None, align: Default::default(), marks: Vec::new(), grouped: 0 });
                             self.sel = Selection { captions: [self.doc.captions.len() - 1].into_iter().collect(), ..Default::default() };
                         }
-                        _ => self.status("There is no text on the clipboard"),
+                        _ => self.status(tr("There is no text on the clipboard")),
                     }
                 }
             });
-            if m.item_on(has, "Clear", "⌫") {
+            if m.item_on(has, tr("Clear"), "⌫") {
                 self.checkpoint();
                 let s = self.sel.clone();
                 self.doc.delete_selection(&s);
                 self.sel.clear();
             }
             m.separator();
-            if m.item("Select All", "⌘A") {
+            if m.item(tr("Select All"), "⌘A") {
                 self.sel = self.doc.select_all();
             }
-            if m.item("Invert Selection", "⇧⌘I") {
+            if m.item(tr("Invert Selection"), "⇧⌘I") {
                 self.invert_selection();
             }
             m.separator();
-            if m.button(&"Insert File…") {
+            if m.item_tip(true, tr("Insert File…"), "", tr("Add the drawing from another file to this one (ChemDraw, MOL, SDF, RXN, CML or SMILES)")) {
                 self.insert_file();
             }
         });
-        m.sub("View", &mut |m| {
-            if m.check(self.show_crosshair, "Show Crosshair", "⌥⌘X") {
+        m.sub(tr("View"), &mut |m| {
+            if m.check(self.show_crosshair, tr("Show Crosshair"), "⌥⌘X") {
                 self.show_crosshair = !self.show_crosshair;
             }
-            if m.check(self.show_rulers, "Show Rulers", "⌘;") {
+            if m.check(self.show_rulers, tr("Show Rulers"), "⌘;") {
                 self.show_rulers = !self.show_rulers;
             }
-            if m.check(self.show_page, "Show Page", "") {
+            if m.check(self.show_page, tr("Show Page"), "") {
                 self.show_page = !self.show_page;
             }
-            if m.check(self.show_grid, "Show Grid", "") {
+            if m.check(self.show_grid, tr("Show Grid"), "") {
                 self.show_grid = !self.show_grid;
             }
             m.separator();
-            if m.item("Actual Size", "") {
+            if m.item(tr("Actual Size"), "") {
                 let c = self.canvas.center();
                 self.set_zoom(1.0, c);
             }
-            if m.item("Show Document", "⌘/") {
+            if m.item(tr("Show Document"), "⌘/") {
                 if self.show_page {
                     self.fit_pages();
                 } else {
                     self.fit_view();
                 }
             }
-            if m.item("Magnify", "⇧⌘>") {
+            if m.item(tr("Magnify"), "⇧⌘>") {
                 self.zoom_by(2.0);
             }
-            if m.item("Reduce", "⇧⌘<") {
+            if m.item(tr("Reduce"), "⇧⌘<") {
                 self.zoom_by(0.5);
             }
-            if m.item("Zoom In", "⌘+") {
+            if m.item(tr("Zoom In"), "⌘+") {
                 self.zoom_by(1.25);
             }
-            if m.item("Zoom Out", "⌘−") {
+            if m.item(tr("Zoom Out"), "⌘−") {
                 self.zoom_by(0.8);
             }
             m.separator();
             for (t, name) in [
-                (Tab::Analysis, "Show Analysis Window"),
-                (Tab::Properties, "Show Chemical Properties Window"),
-                (Tab::Info, "Show Info Window"),
-                (Tab::Elements, "Show Periodic Table Window"),
-                (Tab::Names, "Show Name ↔ Structure Window"),
-                (Tab::Sequence, "Show Sequence Editor"),
-                (Tab::Nmr, "Show NMR Window"),
-                (Tab::Style, "Show Document Settings"),
+                (Tab::Analysis, tr("Show Analysis Window")),
+                (Tab::Properties, tr("Show Chemical Properties Window")),
+                (Tab::Info, tr("Show Info Window")),
+                (Tab::Elements, tr("Show Periodic Table Window")),
+                (Tab::Names, tr("Show Name ↔ Structure Window")),
+                (Tab::Sequence, tr("Show Biopolymer Window")),
+                (Tab::Nmr, tr("Show NMR Window")),
+                (Tab::Style, tr("Show Document Settings")),
             ] {
                 if m.check(self.panel_on(t), name, "") {
                     self.toggle_panel(t);
                 }
             }
+            if m.mac_bar() {
+                m.separator();
+                let full = ctx.input(|i| i.viewport().fullscreen).unwrap_or(false);
+                if m.item(if full { tr("Exit Full Screen") } else { tr("Enter Full Screen") }, "⌃⌘F") {
+                    self.toggle_full_screen(ctx);
+                }
+            }
             m.separator();
-            if m.check(self.color_atoms, "Colour Atoms by Element", "") {
+            if m.check(self.color_atoms, tr("Color Atoms by Element"), "") {
                 self.color_atoms = !self.color_atoms;
             }
-            if m.check(self.doc.style.show_carbons, "Show Carbon Labels", "") {
+            if m.check(self.doc.style.show_carbons, tr("Show Carbon Labels"), "") {
                 self.doc.style.show_carbons = !self.doc.style.show_carbons;
             }
-            if m.check(self.doc.style.show_warnings, "Show Chemical Warnings", "") {
+            if m.check(self.doc.style.show_warnings, tr("Show Chemical Warnings"), "") {
                 self.doc.style.show_warnings = !self.doc.style.show_warnings;
             }
+            // Only with a choice to make.
+            if !lang::LANGUAGES.is_empty() {
+                m.separator();
+                m.sub(tr("Language"), &mut |m| {
+                    let current = lang::code();
+                    if m.check(current == lang::ENGLISH, "English", "") {
+                        self.set_language(None, ctx);
+                    }
+                    for &(code, name, _) in lang::LANGUAGES.iter().filter(|l| lang::can_show(l.0)) {
+                        if m.check(current == code, name, "") && current != code {
+                            self.ask_language(code, name, ctx);
+                        }
+                    }
+                });
+                if crate::localname::available().is_some() {
+                    let on = crate::localname::current().is_some();
+                    if m.check(on, tr("Compound Names in This Language"), "") {
+                        self.ask_name_language(!on);
+                    }
+                }
+                // In English on purpose, for whoever can't read the language in use.
+                if lang::code() != lang::ENGLISH && m.item(BACK_TO_ENGLISH, "") {
+                    self.set_language(None, ctx);
+                }
+            }
         });
-        m.sub("Object", &mut |m| {
-            if m.check(self.fixed_lengths, "Fixed Lengths", "⌘L") {
+        m.sub(tr("Object"), &mut |m| {
+            if m.check(self.fixed_lengths, tr("Fixed Lengths"), "⌘L") {
                 self.fixed_lengths = !self.fixed_lengths;
             }
-            if m.check(self.fixed_angles, "Fixed Angles", "⌘E") {
+            if m.check(self.fixed_angles, tr("Fixed Angles"), "⌘E") {
                 self.fixed_angles = !self.fixed_angles;
             }
             m.separator();
-            if m.item("Scale…", "⌘K") {
+            if m.item(tr("Scale…"), "⌘K") {
                 self.open_dialog_box(Dialog::Scale);
             }
-            if m.button(&"Center on Page") {
+            if m.button(&tr("Center on Page")) {
                 let sel = self.selection_or_all();
                 if let Some(b) = self.doc.bounds_of(Some(&sel)) {
                     self.checkpoint();
@@ -832,29 +933,29 @@ impl App {
                     self.doc.translate(&sel, d);
                 }
             }
-            m.sub("Add Frame", &mut |m| {
-                for (k, name) in [(ShapeKind::Brackets, "Brackets"), (ShapeKind::Parens, "Parentheses"), (ShapeKind::Rect, "Rectangle"), (ShapeKind::RoundRect, "Rounded Rectangle"), (ShapeKind::Ellipse, "Oval")] {
-                    if m.button(name) {
+            m.sub(tr("Add Frame"), &mut |m| {
+                for k in [ShapeKind::Brackets, ShapeKind::Parens, ShapeKind::Rect, ShapeKind::RoundRect, ShapeKind::Ellipse] {
+                    if m.button(super::shape_name(k)) {
                         self.add_frame(k, ctx);
                     }
                 }
             });
             m.separator();
-            if m.item("Bring to Front", "⌘[") {
+            if m.item(tr("Bring to Front"), "⌘[") {
                 self.restack(true);
             }
-            if m.item("Send to Back", "⌘]") {
+            if m.item(tr("Send to Back"), "⌘]") {
                 self.restack(false);
             }
             m.separator();
-            if m.item("Group", "⌘G") {
+            if m.item(trc("verb", "Group"), "⌘G") {
                 self.group_selection(true);
             }
-            if m.item("Ungroup", "⇧⌘G") {
+            if m.item(tr("Ungroup"), "⇧⌘G") {
                 self.group_selection(false);
             }
             m.separator();
-            m.sub("Align", &mut |m| {
+            m.sub(tr("Align"), &mut |m| {
                 for (e, keys) in [(Edge::Left, "⌥⇧⌘L"), (Edge::CentreX, "⌥⇧⌘C"), (Edge::Right, "⌥⇧⌘R")] {
                     if m.item(e.label(), keys) {
                         self.align(e, ctx);
@@ -867,227 +968,283 @@ impl App {
                     }
                 }
             });
-            m.sub("Distribute", &mut |m| {
-                for (axis, horizontal, keys) in [("Horizontally", true, "⌥⇧⌘H"), ("Vertically", false, "⌥⇧⌘V")] {
+            m.sub(tr("Distribute"), &mut |m| {
+                for (axis, horizontal, keys) in [(tr("Horizontally"), true, "⌥⇧⌘H"), (tr("Vertically"), false, "⌥⇧⌘V")] {
                     m.sub(axis, &mut |m| {
-                        if m.item("Evenly", keys) {
+                        if m.item(tr("Evenly"), keys) {
                             self.distribute(horizontal, None, ctx);
                         }
-                        if m.item_tip(true, "Gap…", "", "A fixed distance in millimetres between objects") {
+                        if m.item_tip(true, tr("Gap…"), "", tr("A fixed distance in millimeters between objects")) {
                             self.open_dialog_box(Dialog::Gap { horizontal });
                         }
                     });
                 }
             });
             m.separator();
-            if m.button(&"Flip Horizontal") {
+            if m.button(&tr("Flip Horizontal")) {
                 self.flip(true);
             }
-            if m.button(&"Flip Vertical") {
+            if m.button(&tr("Flip Vertical")) {
                 self.flip(false);
             }
-            if m.item_tip(true, "Rotate 180° Horizontal", "⇧⌘H", "Turn over left-to-right, keeping the stereochemistry. A selected part joined by one bond turns about that bond.") {
+            if m.item_tip(true, tr("Rotate 180° Horizontal"), "⇧⌘H", tr("Turn over left-to-right, keeping the stereochemistry. A selected part joined by one bond turns about that bond.")) {
                 self.rotate_180(true);
             }
-            if m.item_tip(true, "Rotate 180° Vertical", "⇧⌘V", "Turn over top-to-bottom, keeping the stereochemistry. A selected part joined by one bond turns about that bond.") {
+            if m.item_tip(true, tr("Rotate 180° Vertical"), "⇧⌘V", tr("Turn over top-to-bottom, keeping the stereochemistry. A selected part joined by one bond turns about that bond.")) {
                 self.rotate_180(false);
             }
-            if m.item("Rotate…", "⌘R") {
+            if m.item(tr("Rotate…"), "⌘R") {
                 self.open_dialog_box(Dialog::Rotate);
             }
-            m.sub("Rotate by", &mut |m| {
-                for (label, deg) in [("90° Clockwise", 90.0f32), ("90° Counter-clockwise", -90.0), ("15° Clockwise", 15.0), ("15° Counter-clockwise", -15.0), ("180°", 180.0)] {
+            m.sub(tr("Rotate by"), &mut |m| {
+                for (label, deg) in [(tr("90° Clockwise"), 90.0f32), (tr("90° Counter-clockwise"), -90.0), (tr("15° Clockwise"), 15.0), (tr("15° Counter-clockwise"), -15.0), ("180°", 180.0)] {
                     if m.button(label) {
                         self.rotate_by(deg);
                     }
                 }
             });
         });
-        m.sub("Structure", &mut |m| {
-            if m.item("Clean Up Structure", "⇧⌘K") {
+        m.sub(tr("Structure"), &mut |m| {
+            if m.item(tr("Clean Up Structure"), "⇧⌘K") {
                 self.clean_up();
             }
-            m.sub("Isotope", &mut |m| match m.egui() {
+            m.sub(tr("Isotope"), &mut |m| match m.egui() {
                 Some(ui) => self.isotope_menu(ui, None),
                 None => self.isotope_items(m),
             });
-            if m.button(&"Expand Label") {
+            if m.button(&tr("Expand Label")) {
                 self.expand_labels();
             }
-            m.sub("Atom Label Size", &mut |m| {
+            m.sub(tr("Atom Label Size"), &mut |m| {
                 let cur = self.label_pt();
                 for pt in TEXT_SIZES {
-                    if m.check(cur.is_some_and(|c| (c - pt).abs() < 0.05), &format!("{} pt", pt), "") {
+                    if m.check(cur.is_some_and(|c| (c - pt).abs() < 0.05), &trf!("{} pt", pt), "") {
                         self.set_label_pt(Some(pt));
                     }
                 }
                 m.separator();
-                if m.button(&"As in the Document Style") {
+                if m.button(&tr("As in the Document Style")) {
                     self.set_label_pt(None);
                 }
-                m.note("Applies to the labels of the selected atoms.");
+                m.note(tr("Applies to the labels of the selected atoms."));
             });
             m.separator();
-            if m.item("Convert Name to Structure", "⇧⌘N") {
+            if m.item(tr("Convert Name to Structure"), "⇧⌘N") {
                 self.tab = Tab::Names;
                 self.show_panel = true;
             }
-            if m.item("Convert Structure to Name", "⌥⌘N") {
+            if m.item(tr("Convert Structure to Name"), "⌥⌘N") {
                 self.structure_to_name(ctx);
             }
-            if m.button(&"Insert SMILES…") {
+            if m.button(&tr("Insert SMILES…")) {
                 self.tab = Tab::Names;
                 self.show_panel = true;
             }
             m.separator();
-            if m.button(&"Check Structure") {
+            if m.button(&tr("Check Structure")) {
                 let n = self.analysis.warnings;
-                self.status(if n == 0 { "No problems found".to_string() } else { format!("{} atom(s) have too many bonds (marked with red boxes)", n) });
+                self.status(if n == 0 { tr("No problems found").to_string() } else { trn!(n, "{} atom has too many bonds (marked with a red box)", "{} atoms have too many bonds (marked with red boxes)", n) });
             }
-            if m.button(&"Analysis") {
+            if m.button(&tr("Analysis")) {
                 self.tab = Tab::Analysis;
                 self.show_panel = true;
             }
             m.separator();
-            if m.button(&"Predict ¹H-NMR Shifts") {
+            if m.button(&tr("Predict ¹H-NMR Shifts")) {
                 self.nmr_nucleus = 1;
                 self.tab = Tab::Nmr;
                 self.show_panel = true;
             }
-            if m.button(&"Predict ¹³C-NMR Shifts") {
+            if m.button(&tr("Predict ¹³C-NMR Shifts")) {
                 self.nmr_nucleus = 13;
                 self.tab = Tab::Nmr;
                 self.show_panel = true;
             }
             // ¹⁵N only when a nitrogen is marked as ¹⁵N.
             let has_15n = self.doc.atoms.iter().any(|a| a.isotope == 15 && a.el == 7);
-            if m.item_tip(has_15n, "Predict ¹⁵N-NMR Shifts", "", if has_15n { "" } else { "Mark a nitrogen as ¹⁵N first (right-click ▸ Isotope, or type 15N)" }) {
+            if m.item_tip(has_15n, tr("Predict ¹⁵N-NMR Shifts"), "", if has_15n { "" } else { tr("Mark a nitrogen as ¹⁵N first (right-click ▸ Isotope, or type 15N)") }) {
                 self.nmr_nucleus = 15;
                 self.tab = Tab::Nmr;
                 self.show_panel = true;
             }
-            for (n, label) in [(19u8, "Predict ¹⁹F-NMR Shifts"), (31, "Predict ³¹P-NMR Shifts")] {
+            for (n, label) in [(19u8, tr("Predict ¹⁹F-NMR Shifts")), (31, tr("Predict ³¹P-NMR Shifts"))] {
                 if m.button(label) {
                     self.nmr_nucleus = n;
                     self.tab = Tab::Nmr;
                     self.show_panel = true;
                 }
             }
-            if m.button(&"Chemical Properties") {
+            if m.button(&tr("Chemical Properties")) {
                 self.tab = Tab::Properties;
                 self.show_panel = true;
             }
         });
-        m.sub("Text", &mut |m| {
-            m.sub("Style", &mut |m| {
+        m.sub(tr("Text"), &mut |m| {
+            m.sub(tr("Style"), &mut |m| {
                 let plain = !self.caption_bold && !self.caption_italic && !self.caption_formula;
                 for (st, on, name, keys) in [
-                    (TextStyle::Plain, plain, "Plain", "⌘T"),
-                    (TextStyle::Bold, self.caption_bold, "Bold", "⌘B"),
-                    (TextStyle::Italic, self.caption_italic, "Italic", "⌘I"),
-                    (TextStyle::Formula, self.caption_formula, "Formula", "⌘F"),
+                    (TextStyle::Plain, plain, tr("Plain"), "⌘T"),
+                    (TextStyle::Bold, self.caption_bold, tr("Bold"), "⌘B"),
+                    (TextStyle::Italic, self.caption_italic, tr("Italic"), "⌘I"),
+                    (TextStyle::Formula, self.caption_formula, trc("text style", "Formula"), "⌘F"),
                 ] {
                     if m.check(on, name, keys) {
                         self.set_text_style(st);
                     }
                 }
             });
-            m.sub("Underline, Sub- and Superscript", &mut |m| {
-                for (bit, name, k) in [(crate::doc::MARK_UNDER, "Underline", "⌘U"), (crate::doc::MARK_SUB, "Subscript", ""), (crate::doc::MARK_SUP, "Superscript", "")] {
+            m.sub(tr("Underline, Sub- and Superscript"), &mut |m| {
+                for (bit, name, k) in [(crate::doc::MARK_UNDER, tr("Underline"), "⌘U"), (crate::doc::MARK_SUB, tr("Subscript"), ""), (crate::doc::MARK_SUP, tr("Superscript"), "")] {
                     if m.check(false, name, k) {
                         self.apply_mark(bit, ctx);
                     }
                 }
             });
-            m.sub("Alignment", &mut |m| {
-                for (a, name) in [(crate::doc::TextAlign::Left, "Left"), (crate::doc::TextAlign::Center, "Centre"), (crate::doc::TextAlign::Right, "Right"), (crate::doc::TextAlign::Justify, "Justified")] {
+            m.sub(tr("Alignment"), &mut |m| {
+                for (a, name) in [(crate::doc::TextAlign::Left, tr("Left")), (crate::doc::TextAlign::Center, tr("Center")), (crate::doc::TextAlign::Right, tr("Right")), (crate::doc::TextAlign::Justify, tr("Justified"))] {
                     if m.check(self.caption_align == a, name, "") {
                         self.set_text_align(a);
                     }
                 }
             });
-            m.sub("Size", &mut |m| {
+            m.sub(tr("Size"), &mut |m| {
                 let cur = self.caption_pt();
                 for pt in TEXT_SIZES {
-                    if m.check((cur - pt).abs() < 0.05, &format!("{} pt", pt), "") {
+                    if m.check((cur - pt).abs() < 0.05, &trf!("{} pt", pt), "") {
                         self.set_text_size(pt);
                     }
                 }
             });
             m.separator();
-            m.note("Applies to the selected captions and to new ones; underline and sub- and superscript also to the characters selected in text being edited.");
+            m.note(tr("Applies to the selected captions and to new ones; underline and sub- and superscript also to the characters selected in text being edited."));
         });
-        m.sub("Curves", &mut |m| {
+        m.sub(tr("Curves"), &mut |m| {
             for (k, name) in [
-                (ArrowKind::Reaction, "Reaction Arrow"),
-                (ArrowKind::Equilibrium, "Equilibrium Arrow"),
-                (ArrowKind::Retro, "Retrosynthetic Arrow"),
-                (ArrowKind::Resonance, "Resonance Arrow"),
-                (ArrowKind::Curved, "Curved Arrow"),
-                (ArrowKind::Dashed, "Dashed Arrow"),
-                (ArrowKind::NoGo, "No-Go Arrow"),
-                (ArrowKind::Line, "Plain Line"),
+                (ArrowKind::Reaction, tr("Reaction Arrow")),
+                (ArrowKind::Equilibrium, tr("Equilibrium Arrow")),
+                (ArrowKind::Retro, tr("Retrosynthetic Arrow")),
+                (ArrowKind::Resonance, tr("Resonance Arrow")),
+                (ArrowKind::Curved, tr("Curved Arrow")),
+                (ArrowKind::Dashed, tr("Dashed Arrow")),
+                (ArrowKind::NoGo, tr("No-Go Arrow")),
+                (ArrowKind::Line, tr("Plain Line")),
             ] {
                 if m.check(self.arrow_kind == k && self.arrow_style.is_default(), name, "") {
                     self.set_arrow_kind(k, ArrowStyle::default());
                 }
             }
             m.separator();
-            if m.button(&"All Arrow Styles…") {
+            if m.button(&tr("All Arrow Styles…")) {
                 self.arrow_menu = true;
                 self.arrow_menu_fresh = true;
                 self.arrow_menu_at = self.canvas.min + vec2(8.0, 8.0);
             }
             m.separator();
-            m.note("Changes the selected arrows, or picks the arrow drawn next.");
+            m.note(tr("Changes the selected arrows, or picks the arrow drawn next."));
         });
-        m.sub("Colors", &mut |m| {
-            if m.button(&"Foreground (Black)") {
+        m.sub(tr("Colors"), &mut |m| {
+            if m.button(&tr("Foreground (Black)")) {
                 self.apply_color(None);
             }
             m.separator();
-            for (k, (name, c)) in MENU_COLORS.iter().enumerate() {
+            for (name, c) in MENU_COLORS {
                 let col = c.map(|c| Color32::from_rgb(c[0], c[1], c[2])).unwrap_or(Color32::BLACK);
-                let label = format!("Other #{} — {}", k + 1, name);
-                if m.entry(Entry { label: &label, keys: "", enabled: true, checked: None, tip: "", swatch: Some(col) }) {
+                if m.entry(Entry { label: tr(name), keys: "", enabled: true, checked: None, tip: "", swatch: Some(col) }) {
                     self.apply_color(*c);
                 }
             }
             m.separator();
-            if m.button(&"Other…") {
-                self.open_dialog_box(Dialog::Color);
+            if m.button(&tr("Other…")) {
+                self.open_color_window();
             }
-            if m.check(self.color_atoms, "By Element", "") {
+            if m.check(self.color_atoms, tr("By Element"), "") {
                 self.color_atoms = !self.color_atoms;
             }
         });
-        m.sub("Help", &mut |m| {
-            if m.button(&"Hotkeys Cheat Sheet") {
+        m.sub(tr("Help"), &mut |m| {
+            if m.button(&tr("Hot Keys Cheat Sheet")) {
                 self.tab = Tab::Help;
                 self.show_panel = true;
             }
-            if m.button(&"Shortcuts Cheat Sheet") {
+            if m.button(&tr("Shortcuts Cheat Sheet")) {
                 self.show_shortcuts = true;
+            }
+            if m.button(tr("NMR Shifts of Impurities")) {
+                self.show_impurities = true;
             }
             if !m.mac_bar() && {
                 m.separator();
-                m.button(&format!("About {}", APP_NAME))
+                m.button(&trf!("About {}", APP_NAME))
             } {
                 self.show_about = true;
             }
         });
     }
 
+    /// Switch the language, after a warning if nobody has checked the translation.
+    fn ask_language(&mut self, code: &'static str, name: &'static str, ctx: &egui::Context) {
+        if lang::CHECKED.contains(&code) {
+            self.set_language(Some(code), ctx);
+        } else {
+            // The warning shows the language's own name.
+            super::setup_fonts(ctx, Some(code));
+            self.open_dialog_box(Dialog::Language { code, name });
+        }
+    }
+
+    /// Formula ▸ Settings… (Mac): what stays the same from one document to the next.
+    pub(super) fn settings_window(&mut self, ctx: &egui::Context) {
+        if !self.show_settings {
+            return;
+        }
+        let mut open = true;
+        egui::Window::new(tr("Settings")).open(&mut open).collapsible(false).resizable(false).pivot(egui::Align2::CENTER_CENTER).default_pos(ctx.content_rect().center()).show(ctx, |ui| {
+            let saved = load_settings();
+            egui::Grid::new("settings").num_columns(2).spacing(vec2(12.0, 10.0)).show(ui, |ui| {
+                ui.label(tr("Appearance:"));
+                ui.horizontal(|ui| {
+                    for (code, name) in [(None, tr("Same as the Mac")), (Some("light"), tr("Light")), (Some("dark"), tr("Dark"))] {
+                        if ui.radio(saved.appearance.as_deref() == code, name).clicked() {
+                            look::set_appearance(ctx, code);
+                            save_settings(&Settings { appearance: code.map(str::to_string), ..load_settings() });
+                        }
+                    }
+                });
+                ui.end_row();
+                ui.label(tr("Language:"));
+                let current = lang::code();
+                let shown = lang::LANGUAGES.iter().find(|l| l.0 == current).map_or("English", |l| l.1);
+                egui::ComboBox::from_id_salt("settings-language").selected_text(shown).show_ui(ui, |ui| {
+                    if ui.selectable_label(current == lang::ENGLISH, "English").clicked() {
+                        self.set_language(None, ctx);
+                    }
+                    for &(code, name, _) in lang::LANGUAGES.iter().filter(|l| lang::can_show(l.0)) {
+                        if ui.selectable_label(current == code, name).clicked() && current != code {
+                            self.ask_language(code, name, ctx);
+                        }
+                    }
+                });
+                ui.end_row();
+            });
+            ui.add_space(4.0);
+            ui.label(egui::RichText::new(tr("The page itself keeps the colors of the document.")).size(11.0).color(look::muted(ui)));
+        });
+        if ctx.input(|i| i.key_pressed(Key::Escape)) && self.dialog.is_none() {
+            open = false;
+        }
+        self.show_settings = open;
+    }
+
     /// Small windows opened from the menus: shortcuts, nicknames, property report.
     pub(super) fn extra_windows(&mut self, ctx: &egui::Context) {
         if self.show_shortcuts {
             let mut open = true;
-            egui::Window::new("Shortcuts Cheat Sheet").open(&mut open).default_width(420.0).show(ctx, |ui| {
+            egui::Window::new(tr("Shortcuts Cheat Sheet")).open(&mut open).default_width(420.0).show(ctx, |ui| {
                 egui::ScrollArea::vertical().max_height(480.0).show(ui, |ui| {
                     egui::Grid::new("sc").striped(true).num_columns(2).show(ui, |ui| {
                         for (a, k) in SHORTCUTS {
-                            ui.label(super::keys(a));
-                            ui.label(egui::RichText::new(super::keys(k)).monospace());
+                            ui.label(super::keys(tr(a)));
+                            ui.label(egui::RichText::new(super::keys(tr(k))).monospace());
                             ui.end_row();
                         }
                     });
@@ -1095,15 +1252,29 @@ impl App {
             });
             self.show_shortcuts = open;
         }
+        if self.show_impurities {
+            let mut open = true;
+            egui::Window::new(tr("NMR Shifts of Impurities")).open(&mut open).default_pos(self.canvas.min + vec2(24.0, 24.0)).default_width(400.0).show(ctx, |ui| {
+                ui.label(tr("Leftover solvents, water, grease and other common impurities give known peaks in ¹H and ¹³C spectra. This paper lists them in 12 deuterated solvents, CDCl₃, DMSO-d₆ and CD₂Cl₂ among them:"));
+                ui.add_space(4.0);
+                ui.label(IMPURITIES);
+                ui.add_space(4.0);
+                ui.hyperlink_to(tr("The paper at the publisher (ACS)"), "https://doi.org/10.1021/om100106e");
+                ui.hyperlink_to(tr("Its tables, also sorted by shift (free PDF at the Caltech library)"), "https://authors.library.caltech.edu/records/q3m5b-fec90");
+                ui.add_space(4.0);
+                ui.label(egui::RichText::new(tr("The links open in your web browser. The tables belong to the publisher, so they are not copied into Formula.")).size(11.0).color(look::muted(ui)));
+            });
+            self.show_impurities = open;
+        }
         if self.show_nicknames {
             let mut open = true;
             let mut insert = None;
-            egui::Window::new("Nicknames").open(&mut open).default_width(340.0).show(ctx, |ui| {
-                ui.label("Type a nickname as an atom label (or press its key over an atom). Click one to add it to the drawing.");
+            egui::Window::new(tr("Nicknames")).open(&mut open).default_width(340.0).show(ctx, |ui| {
+                ui.label(tr("Click an atom with the Text tool and type a nickname. Some also have a hot key: press it over an atom. Click a nickname below to add it to the drawing."));
                 egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
                     egui::Grid::new("nn").striped(true).num_columns(2).show(ui, |ui| {
-                        ui.label(egui::RichText::new("Nickname").strong());
-                        ui.label(egui::RichText::new("Formula").strong());
+                        ui.label(egui::RichText::new(tr("Nickname")).strong());
+                        ui.label(egui::RichText::new(tr("Formula")).strong());
                         ui.end_row();
                         for (n, f, smi) in chem::ABBREVIATIONS {
                             if ui.link(*n).clicked() {
@@ -1118,19 +1289,19 @@ impl App {
             self.show_nicknames = open;
             if let Some((n, smi)) = insert {
                 if let Ok(d) = formats::parse_smiles(smi) {
-                    self.insert_doc(d, &format!("Inserted {}", n));
+                    self.insert_doc(d, &trf!("Inserted {}", n));
                 }
             }
         }
         if self.show_report {
             let text = self.properties_report();
             let mut open = true;
-            egui::Window::new("Chemical Properties Report").open(&mut open).default_width(420.0).show(ctx, |ui| {
+            egui::Window::new(tr("Chemical Properties Report")).open(&mut open).default_width(420.0).show(ctx, |ui| {
                 let mut t = text.clone();
                 ui.add(egui::TextEdit::multiline(&mut t).font(egui::TextStyle::Monospace).desired_width(f32::INFINITY).desired_rows(16));
-                if ui.button("Copy").clicked() {
+                if ui.button(tr("Copy")).clicked() {
                     ctx.copy_text(text.clone());
-                    self.status("Copied the report");
+                    self.status(tr("Copied the report"));
                 }
             });
             self.show_report = open;

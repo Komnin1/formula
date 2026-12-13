@@ -1,0 +1,4962 @@
+# The Simplified Chinese translation of Formula's user interface (see README.md in this folder).
+msgid ""
+msgstr ""
+"Project-Id-Version: Formula\n"
+"Language: zh_CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: app.rs
+msgid " % of length"
+msgstr " % 长度"
+
+#: app.rs
+msgid " cm"
+msgstr " cm"
+
+#: app.rs
+msgid " mm"
+msgstr " mm"
+
+#: app.rs app/menus.rs app/shapeui.rs
+msgid " pt"
+msgstr " pt"
+
+#: app.rs
+msgid "(no name found)"
+msgstr "（未找到名称）"
+
+#: app/menus.rs
+msgid "15° Clockwise"
+msgstr "顺时针 15°"
+
+#: app/menus.rs
+msgid "15° Counter-clockwise"
+msgstr "逆时针 15°"
+
+#: sugars.rs
+msgid "2-Deoxy-{}-ribofuranose"
+msgstr "2-脱氧-{}-呋喃核糖"
+
+#: sugars.rs
+msgid "2-Deoxy-{}-ribopyranose"
+msgstr "2-脱氧-{}-吡喃核糖"
+
+#: sugars.rs
+msgid "2-Deoxy-{}-ribose"
+msgstr "2-脱氧-{}-核糖"
+
+#: sugars.rs
+msgid "2-Deoxyribose"
+msgstr "2-脱氧核糖"
+
+#: templates.rs
+msgid "2′-Deoxyadenosine 5′-monophosphate (A)"
+msgstr "2′-脱氧腺苷 5′-单磷酸 (A)"
+
+#: templates.rs
+msgid "2′-Deoxycytidine 5′-monophosphate (C)"
+msgstr "2′-脱氧胞苷 5′-单磷酸 (C)"
+
+#: templates.rs
+msgid "2′-Deoxyguanosine 5′-monophosphate (G)"
+msgstr "2′-脱氧鸟苷 5′-单磷酸 (G)"
+
+#: app/menus.rs
+msgid "90° Clockwise"
+msgstr "顺时针 90°"
+
+#: app/menus.rs
+msgid "90° Counter-clockwise"
+msgstr "逆时针 90°"
+
+#: app.rs
+msgid "A crash log with the details was saved."
+msgstr "已保存包含详细信息的崩溃日志。"
+
+#: app.rs
+msgid "A desktop editor for chemical structures and reactions."
+msgstr "用于绘制化学结构和反应的桌面编辑器。"
+
+#: app/menus.rs
+msgid "A fixed distance in millimeters between objects"
+msgstr "对象之间的固定距离（毫米）"
+
+#: app.rs
+msgid "A name that Formula can't write in this language is shown in English."
+msgstr "Formula 无法用中文写出的名称会以英文显示。"
+
+#: app.rs
+msgid "A selected branch turns around the atom it is attached to."
+msgstr "选中的支链绕其所连接的原子旋转。"
+
+#: templates.rs
+msgid "AMP"
+msgstr "AMP"
+
+#: app.rs
+msgid "About"
+msgstr "关于"
+
+#: macapp.rs
+msgid "About Formula"
+msgstr "关于 Formula"
+
+#: app/menus.rs
+msgid "About {}"
+msgstr "关于 {}"
+
+#: elements.rs
+msgid "Actinium"
+msgstr "锕"
+
+#: app/menus.rs
+msgid "Actual Size"
+msgstr "实际大小"
+
+#: icons.rs
+msgid "Acyclic Chain"
+msgstr "无环链"
+
+#: templates.rs
+msgid "Adamantane"
+msgstr "金刚烷"
+
+#: app/menus.rs
+msgid "Add Frame"
+msgstr "添加边框"
+
+#: app/menus.rs
+msgid "Add the drawing from another file to this one (ChemDraw, MOL, SDF, RXN, CML or SMILES)"
+msgstr "将另一个文件中的图添加到当前图中（ChemDraw、MOL、SDF、RXN、CML 或 SMILES）"
+
+#: app.rs
+msgid "Add the name as text under the structure (⌥⌘N)"
+msgstr "将名称以文本形式添加到结构下方 (⌥⌘N)"
+
+#: app/nmrui.rs
+msgid "Add the peak list as text under the structure"
+msgstr "将峰列表以文本形式添加到结构下方"
+
+#: app/panels.rs
+msgid "Add the ticked lines as text under the structure"
+msgstr "将勾选的行以文本形式添加到结构下方"
+
+#: app/panels.rs
+msgid "Add the ticked properties as text under the structure"
+msgstr "将勾选的性质以文本形式添加到结构下方"
+
+#: app/seq.rs
+msgid "Add to Drawing"
+msgstr "添加到文档"
+
+#: hotkeys.rs
+msgid "Added C=C"
+msgstr "已添加 C=C"
+
+#: hotkeys.rs
+msgid "Added C=O"
+msgstr "已添加 C=O"
+
+#: hotkeys.rs
+msgid "Added C≡C"
+msgstr "已添加 C≡C"
+
+#: hotkeys.rs
+msgid "Added SO2"
+msgstr "已添加 SO2"
+
+#: hotkeys.rs
+msgid "Added a benzene ring"
+msgstr "已添加苯环"
+
+#: hotkeys.rs
+msgid "Added a bond"
+msgstr "已添加化学键"
+
+#: hotkeys.rs
+msgid "Added a cyclohexane chair"
+msgstr "已添加环己烷椅式"
+
+#: app/menus.rs
+msgid "Added a frame"
+msgstr "已添加边框"
+
+#: hotkeys.rs
+msgid "Added a tert-butyl group"
+msgstr "已添加叔丁基"
+
+#: hotkeys.rs
+msgid "Added a wedged and a hashed bond"
+msgstr "已添加一条实楔形键和一条虚楔形键"
+
+#: hotkeys.rs
+msgid "Added a {}-membered ring"
+msgstr "已添加 {} 元环"
+
+#: app/menus.rs
+msgid "Added the name under the structure"
+msgstr "已在结构下方添加名称"
+
+#: app/seq.rs
+msgid "Added the sequence to the drawing"
+msgstr "已将序列添加到文档"
+
+#: hotkeys.rs
+msgid "Added two bonds"
+msgstr "已添加两条键"
+
+#: app/seq.rs
+msgid "Added {} sequence from {}"
+msgid_plural "Added {} sequences from {}"
+msgstr[0] "已添加 {} 条序列，来自 {}"
+
+#: templates.rs
+msgid "Adenine"
+msgstr "腺嘌呤"
+
+#: templates.rs
+msgid "Adenine (A), a purine base of DNA and RNA"
+msgstr "腺嘌呤 (A)，DNA 和 RNA 中的嘌呤碱基"
+
+#: templates.rs
+msgid "Adenosine 5′-monophosphate (A)"
+msgstr "腺苷 5′-单磷酸 (A)"
+
+#: app.rs templates.rs
+msgid "Alanine"
+msgstr "丙氨酸"
+
+#: app/menus.rs
+msgid "Align"
+msgstr "对齐"
+
+#: app/menus.rs
+msgid "Align Left / L-R Centers / Right"
+msgstr "左对齐 / 水平居中 / 右对齐"
+
+#: app/menus.rs
+msgid "Align Top / T-B Centers / Bottom"
+msgstr "顶端对齐 / 垂直居中 / 底端对齐"
+
+#: app/menus.rs
+msgid "Align left"
+msgstr "左对齐"
+
+#: app/menus.rs
+msgid "Align right"
+msgstr "右对齐"
+
+#: app.rs
+msgid "Aligned {} object: {}"
+msgid_plural "Aligned {} objects: {}"
+msgstr[0] "已对齐 {} 个对象：{}"
+
+#: app/menus.rs
+msgid "Alignment"
+msgstr "对齐方式"
+
+#: app/menus.rs
+msgid "All Arrow Styles…"
+msgstr "所有箭头样式…"
+
+#: app.rs
+msgid "All chemistry documents"
+msgstr "所有化学文档"
+
+#: sugars.rs
+msgid "Allo"
+msgstr "阿洛"
+
+#: sugars.rs
+msgid "Allose"
+msgstr "阿洛糖"
+
+#: sugars.rs
+msgid "Altro"
+msgstr "阿卓"
+
+#: sugars.rs
+msgid "Altrose"
+msgstr "阿卓糖"
+
+#: elements.rs
+msgid "Aluminium"
+msgstr "铝"
+
+#: elements.rs
+msgid "Americium"
+msgstr "镅"
+
+#: templates.rs
+msgid "Amino Acids"
+msgstr "氨基酸"
+
+#: app/menus.rs app/panels.rs
+msgid "Analysis"
+msgstr "分析"
+
+#: app.rs app/panels.rs
+msgid "Angle:"
+msgstr "角度："
+
+#: app.rs templates.rs
+msgid "Anthracene"
+msgstr "蒽"
+
+#: elements.rs
+msgid "Antimony"
+msgstr "锑"
+
+#: app/shapeui.rs
+msgid "Any other color: color wheel and numbers"
+msgstr "任意其他颜色：色环和数值"
+
+#: app.rs
+msgid "Applied the “{}” drawing settings"
+msgstr "已应用“{}”绘图设置"
+
+#: app.rs
+msgid "Applied to the selected objects."
+msgstr "已应用到选中的对象。"
+
+#: app/menus.rs
+msgid "Applies to the labels of the selected atoms."
+msgstr "应用于选中原子的标签。"
+
+#: app/menus.rs
+msgid "Applies to the selected captions and to new ones; underline and sub- and superscript also to the characters selected in text being edited."
+msgstr "应用于选中的和新建的文本；下划线、下标和上标也应用于正在编辑的文本中选中的字符。"
+
+#: app/menus.rs
+msgid "Apply Document Settings from"
+msgstr "应用以下来源的文档设置"
+
+#: sugars.rs
+msgid "Arabino"
+msgstr "阿拉伯"
+
+#: sugars.rs
+msgid "Arabinose"
+msgstr "阿拉伯糖"
+
+#: templates.rs
+msgid "Arginine"
+msgstr "精氨酸"
+
+#: elements.rs
+msgid "Argon"
+msgstr "氩"
+
+#: templates.rs
+msgid "Aromatics"
+msgstr "芳香化合物"
+
+#: app/arrowpick.rs
+msgid "Arrow styles"
+msgstr "箭头样式"
+
+#: icons.rs
+msgid "Arrows"
+msgstr "箭头"
+
+#: elements.rs
+msgid "Arsenic"
+msgstr "砷"
+
+#: app/menus.rs
+msgid "As in the Document Style"
+msgstr "与文档样式相同"
+
+#: templates.rs
+msgid "Asparagine"
+msgstr "天冬酰胺"
+
+#: templates.rs
+msgid "Aspartic acid"
+msgstr "天冬氨酸"
+
+#: app.rs
+msgid "Aspirin"
+msgstr "阿司匹林"
+
+#: elements.rs
+msgid "Astatine"
+msgstr "砹"
+
+#: icons.rs
+msgid "Atom Label"
+msgstr "原子标签"
+
+#: app/menus.rs
+msgid "Atom Label Size"
+msgstr "原子标签大小"
+
+#: app.rs
+msgid "Atom label size"
+msgstr "原子标签大小"
+
+#: app/menus.rs
+msgid "Atom labels:"
+msgstr "原子标签："
+
+#: app/isotope.rs
+msgid "Atom: {}"
+msgstr "原子：{}"
+
+#: app.rs
+msgid ""
+"Atomic number: {}\n"
+"Atomic weight: {:.4}\n"
+"Most abundant isotope: {:.6}"
+msgstr ""
+"原子序数：{}\n"
+"原子量：{:.4}\n"
+"丰度最高的同位素：{:.6}"
+
+#: app/seq.rs
+msgid "Back-transcribe to DNA"
+msgstr "逆转录为 DNA"
+
+#: props.rs
+msgid "Bar"
+msgstr "bar"
+
+#: elements.rs
+msgid "Barium"
+msgstr "钡"
+
+#: app/shapeui.rs
+msgid "Behind the other shapes, arrows and text (⌘])"
+msgstr "置于其他形状、箭头和文本之后 (⌘])"
+
+#: app.rs icons.rs templates.rs
+msgid "Benzene"
+msgstr "苯"
+
+#: elements.rs
+msgid "Berkelium"
+msgstr "锫"
+
+#: elements.rs
+msgid "Beryllium"
+msgstr "铍"
+
+#: templates.rs
+msgid "Bicyclo[2.2.1]hept-2-ene"
+msgstr "双环[2.2.1]庚-2-烯"
+
+#: templates.rs
+msgid "Bicyclo[2.2.1]heptane"
+msgstr "双环[2.2.1]庚烷"
+
+#: app/panels.rs
+msgid "Biopolymer"
+msgstr "生物聚合物"
+
+#: app/seq.rs
+msgid "Biopolymer (FASTA)"
+msgstr "生物聚合物 (FASTA)"
+
+#: elements.rs
+msgid "Bismuth"
+msgstr "铋"
+
+#: app/colorpick.rs app/shapeui.rs
+msgid "Black"
+msgstr "黑色"
+
+#: arrows.rs
+msgid "Block arrow"
+msgstr "块状箭头"
+
+#: app/colorpick.rs app/menus.rs
+msgid "Blue"
+msgstr "蓝色"
+
+#: sugars.rs
+msgid "Boat"
+msgstr "船式"
+
+#: elements.rs
+msgid "Bohrium"
+msgstr "𬭛"
+
+#: props.rs
+msgid "Boiling Point"
+msgstr "沸点"
+
+#: app/menus.rs
+msgid "Bold"
+msgstr "粗体"
+
+#: app/menus.rs
+msgid "Bold (⌘B)"
+msgstr "粗体 (⌘B)"
+
+#: icons.rs
+msgid "Bold Bond"
+msgstr "粗键"
+
+#: app.rs
+msgid "Bold atom labels"
+msgstr "粗体原子标签"
+
+#: app.rs
+msgid "Bold width"
+msgstr "粗键宽度"
+
+#: icons.rs
+msgid "Bond"
+msgstr "化学键"
+
+#: hotkeys.rs
+msgid "Bond changed"
+msgstr "已更改化学键"
+
+#: app.rs
+msgid "Bond length"
+msgstr "键长"
+
+#: elements.rs
+msgid "Boron"
+msgstr "硼"
+
+#: arrange.rs
+msgid "Bottom Edges"
+msgstr "底边"
+
+#: app.rs
+msgid "Brackets"
+msgstr "方括号"
+
+#: app/colorpick.rs
+msgid "Brightness"
+msgstr "亮度"
+
+#: macapp.rs
+msgid "Bring All to Front"
+msgstr "前置全部窗口"
+
+#: app/menus.rs app/shapeui.rs
+msgid "Bring to Front"
+msgstr "置于顶层"
+
+#: app/menus.rs
+msgid "Bring to Front / Send to Back"
+msgstr "置于顶层 / 置于底层"
+
+#: elements.rs
+msgid "Bromine"
+msgstr "溴"
+
+#: app/menus.rs
+msgid "Brought to front"
+msgstr "已置于顶层"
+
+#: app/menus.rs
+msgid "By Element"
+msgstr "按元素"
+
+#: hotkeys.rs
+msgid "C=O; at a chain end the chain goes on from the carbonyl"
+msgstr "C=O；在链端时，碳链从羰基继续延伸"
+
+#: app.rs
+msgid "CDX and CDXML documents and stationery"
+msgstr "CDX 和 CDXML 文档及模板"
+
+#: app.rs
+msgid "CDX document (*.cdx)"
+msgstr "CDX 文档 (*.cdx)"
+
+#: app.rs app/menus.rs
+msgid "CDX stationery (*.ctp)"
+msgstr "CDX 文档模板 (*.ctp)"
+
+#: app/menus.rs
+msgid "CDXML Text"
+msgstr "CDXML 文本"
+
+#: app.rs app/menus.rs
+msgid "CDXML document (*.cdxml)"
+msgstr "CDXML 文档 (*.cdxml)"
+
+#: app/panels.rs
+msgid "CLogP"
+msgstr "CLogP"
+
+#: templates.rs
+msgid "CMP"
+msgstr "CMP"
+
+#: app/panels.rs
+msgid "CMR"
+msgstr "CMR"
+
+#: elements.rs
+msgid "Cadmium"
+msgstr "镉"
+
+#: elements.rs
+msgid "Caesium"
+msgstr "铯"
+
+#: app.rs
+msgid "Caffeine"
+msgstr "咖啡因"
+
+#: elements.rs
+msgid "Calcium"
+msgstr "钙"
+
+#: elements.rs
+msgid "Californium"
+msgstr "锎"
+
+#: app.rs
+msgid "Cancel"
+msgstr "取消"
+
+#: app.rs
+msgid "Caption font"
+msgstr "文本字体"
+
+#: app.rs
+msgid "Caption size"
+msgstr "文本大小"
+
+#: elements.rs
+msgid "Carbon"
+msgstr "碳"
+
+#: app/menus.rs
+msgid "Center on Page"
+msgstr "在页面上居中"
+
+#: app/menus.rs
+msgid "Center"
+msgstr "居中"
+
+#: elements.rs
+msgid "Cerium"
+msgstr "铈"
+
+#: sugars.rs
+msgid "Chair"
+msgstr "椅式"
+
+#: app.rs
+msgid "Change the Language"
+msgstr "更改语言"
+
+#: app/shapeui.rs
+msgid "Changes apply to the selected shape and to new ones."
+msgstr "更改将应用于选中的形状和新建的形状。"
+
+#: app/shapeui.rs
+msgid "Changes apply to the {} selected shape and to new ones."
+msgid_plural "Changes apply to the {} selected shapes and to new ones."
+msgstr[0] "更改将应用于选中的 {} 个形状和新建的形状。"
+
+#: app/menus.rs
+msgid "Changes the selected arrows, or picks the arrow drawn next."
+msgstr "更改选中的箭头，或选择接下来要绘制的箭头。"
+
+#: app/isotope.rs
+msgid "Charge +1"
+msgstr "电荷 +1"
+
+#: hotkeys.rs
+msgid "Charge lowered"
+msgstr "已降低电荷"
+
+#: hotkeys.rs
+msgid "Charge raised"
+msgstr "已升高电荷"
+
+#: app/isotope.rs
+msgid "Charge −1"
+msgstr "电荷 −1"
+
+#: app/menus.rs
+msgid "Check Structure"
+msgstr "检查结构"
+
+#: app.rs app/menus.rs
+msgid "Chemical Markup Language (*.cml)"
+msgstr "化学标记语言 (*.cml)"
+
+#: app/menus.rs app/panels.rs
+msgid "Chemical Properties"
+msgstr "化学性质"
+
+#: app/menus.rs
+msgid "Chemical Properties Report"
+msgstr "化学性质报告"
+
+#: app/menus.rs
+msgid "Chemical structures"
+msgstr "化学结构"
+
+#: elements.rs
+msgid "Chlorine"
+msgstr "氯"
+
+#: app.rs
+msgid "Cholesterol"
+msgstr "胆固醇"
+
+#: app.rs
+msgid "Choose…"
+msgstr "选择…"
+
+#: elements.rs
+msgid "Chromium"
+msgstr "铬"
+
+#: templates.rs
+msgid "Citrulline"
+msgstr "瓜氨酸"
+
+#: app.rs
+msgid "Clean Up"
+msgstr "整理"
+
+#: app/menus.rs
+msgid "Clean Up Structure"
+msgstr "整理结构"
+
+#: app.rs
+msgid "Cleaned up structure"
+msgstr "已整理结构"
+
+#: app/menus.rs
+msgid "Clear"
+msgstr "清除"
+
+#: app/menus.rs
+msgid "Clear Menu"
+msgstr "清除菜单"
+
+#: icons.rs
+msgid "Click an atom to add or remove a radical dot."
+msgstr "点击原子可添加或移除自由基点。"
+
+#: icons.rs
+msgid "Click an atom to change its charge."
+msgstr "点击原子可更改其电荷。"
+
+#: icons.rs
+msgid "Click an atom to change its element, or empty space to add an atom."
+msgstr "点击原子可更改其元素，点击空白处可添加原子。"
+
+#: icons.rs
+msgid "Click an atom to type its label (e.g. N, OH, CO2Me). Click empty space to add a caption."
+msgstr "点击原子可输入其标签（例如 N、OH、CO2Me）。点击空白处可添加文本。"
+
+#: app/menus.rs
+msgid "Click an atom with the Text tool and type a nickname. Some also have a hot key: press it over an atom. Click a nickname below to add it to the drawing."
+msgstr "用“文本”工具点击原子，然后输入缩写。有些缩写还有快捷键：将指针放在原子上按下即可。点击下方的缩写可将其添加到文档。"
+
+#: app.rs
+msgid "Click an element to use it with the Atom Label tool. If atoms are selected, they change to it."
+msgstr "点击元素后即可用“原子标签”工具绘制该元素。选中的原子会变为该元素。"
+
+#: icons.rs
+msgid "Click empty space for a new ring, an atom for a spiro ring, or a bond to fuse a ring. Hold the button and move to place it; pull far from an atom to attach it by a bond."
+msgstr "点击空白处可新建环，点击原子可添加螺环，点击化学键可稠合环。按住按钮并移动可确定位置；拖离原子较远处则通过一条键连接。"
+
+#: icons.rs
+msgid "Click or drag over atoms, bonds and objects to delete them."
+msgstr "点击或拖过原子、化学键和对象可将其删除。"
+
+#: icons.rs
+msgid "Click to add a bond, drag to draw one in any direction. Click a bond to change it."
+msgstr "点击可添加化学键，拖动可沿任意方向绘制。点击化学键可更改它。"
+
+#: app.rs
+msgid "Clipboard text isn't a structure this app understands"
+msgstr "剪贴板中的文本不是本程序能识别的结构"
+
+#: app.rs
+msgid "Clockwise"
+msgstr "顺时针"
+
+#: app/menus.rs
+msgid "Close"
+msgstr "关闭"
+
+#: elements.rs
+msgid "Cobalt"
+msgstr "钴"
+
+#: app/menus.rs
+msgid "Colors"
+msgstr "颜色"
+
+#: app/shapeui.rs
+msgid "Color"
+msgstr "颜色"
+
+#: app/menus.rs
+msgid "Color Atoms by Element"
+msgstr "按元素为原子着色"
+
+#: app/seq.rs
+msgid "Complement"
+msgstr "互补链"
+
+#: app/seq.rs
+msgid "Composition:"
+msgstr "组成："
+
+#: app.rs
+msgid "Compound Names"
+msgstr "化合物名称"
+
+#: app/menus.rs
+msgid "Compound Names in This Language"
+msgstr "使用中文化合物名称"
+
+#: app.rs
+msgid "Compound names in this language"
+msgstr "使用中文化合物名称"
+
+#: templates.rs
+msgid "Conformers"
+msgstr "构象异构体"
+
+#: app/menus.rs
+msgid "Convert Name to Structure"
+msgstr "将名称转换为结构"
+
+#: app/menus.rs
+msgid "Convert Structure to Name"
+msgstr "将结构转换为名称"
+
+#: elements.rs
+msgid "Copernicium"
+msgstr "鿔"
+
+#: app.rs
+msgid "Copied (as a drawing, and as SMILES text for other apps)"
+msgstr "已复制（作为绘图，并作为 SMILES 文本供其他程序使用）"
+
+#: app/menus.rs
+msgid "Copied CDXML text"
+msgstr "已复制 CDXML 文本"
+
+#: app/menus.rs app/panels.rs
+msgid "Copied SMILES"
+msgstr "已复制 SMILES"
+
+#: app.rs
+msgid "Copied as a picture with the structure inside: paste it into Word or PowerPoint, or copy it back from there to edit it here"
+msgstr "已复制为包含结构的图片：可粘贴到 Word 或 PowerPoint，也可从那里复制回来在此编辑"
+
+#: app.rs
+msgid "Copied for LibreOffice: paste it there, then double-click it to edit it here (for Word, use the other copy)"
+msgstr "已为 LibreOffice 复制：粘贴到 LibreOffice 后双击即可在此编辑（用于 Word 请使用另一种复制方式）"
+
+#: app/panels.rs
+msgid "Copied formula"
+msgstr "已复制分子式"
+
+#: app/menus.rs
+msgid "Copied molfile text"
+msgstr "已复制 molfile 文本"
+
+#: app/menus.rs
+msgid "Copied the name"
+msgstr "已复制名称"
+
+#: app/nmrui.rs
+msgid "Copied the predicted NMR peaks"
+msgstr "已复制预测的 NMR 峰"
+
+#: app/panels.rs
+msgid "Copied the predicted peaks"
+msgstr "已复制预测的峰"
+
+#: app/menus.rs
+msgid "Copied the report"
+msgstr "已复制报告"
+
+#: app/seq.rs
+msgid "Copied the sequence as FASTA"
+msgstr "已将序列复制为 FASTA"
+
+#: elements.rs
+msgid "Copper"
+msgstr "铜"
+
+#: app/menus.rs
+msgid "Copy"
+msgstr "复制"
+
+#: app.rs
+msgid "Copy (⌘C) puts the drawing on the clipboard as a picture with the structure stored inside it. Paste it into Word, PowerPoint or Excel: it shows as a picture. Later, copy that picture there and paste it here (⌘V) to get the editable structure back."
+msgstr "“复制”(⌘C) 会将绘图作为图片放入剪贴板，图片内保存有结构。粘贴到 Word、PowerPoint 或 Excel 后显示为图片。之后可在那里复制该图片并粘贴到此处 (⌘V)，重新得到可编辑的结构。"
+
+#: app/menus.rs
+msgid "Copy As"
+msgstr "复制为"
+
+#: app/seq.rs
+msgid "Copy FASTA"
+msgstr "复制 FASTA"
+
+#: app/panels.rs
+msgid "Copy SMILES"
+msgstr "复制 SMILES"
+
+#: app/menus.rs
+msgid "Copy for LibreOffice"
+msgstr "为 LibreOffice 复制"
+
+#: app/menus.rs
+msgid "Copy for LibreOffice / for Word (the other one from ⌘C, Windows)"
+msgstr "为 LibreOffice / 为 Word 复制（与 ⌘C 相反的方式，Windows）"
+
+#: app/menus.rs
+msgid "Copy for LibreOffice by Default"
+msgstr "默认为 LibreOffice 复制"
+
+#: app/menus.rs
+msgid "Copy for Word and Other Programs"
+msgstr "为 Word 和其他程序复制"
+
+#: app/panels.rs
+msgid "Copy formula"
+msgstr "复制分子式"
+
+#: app/menus.rs
+msgid "Copy now makes the copy for LibreOffice (Ctrl+Shift+C makes the one for Word and other programs)"
+msgstr "“复制”现在用于 LibreOffice（Ctrl+Shift+C 用于 Word 和其他程序）"
+
+#: app/menus.rs
+msgid "Copy now makes the copy for Word and other programs (Ctrl+Shift+C makes the one for LibreOffice)"
+msgstr "“复制”现在用于 Word 和其他程序（Ctrl+Shift+C 用于 LibreOffice）"
+
+#: app/nmrui.rs
+msgid "Copy peak list"
+msgstr "复制峰列表"
+
+#: app/panels.rs
+msgid "Copy peaks"
+msgstr "复制峰"
+
+#: app/panels.rs
+msgid "Copy the peak list as text (m/z and intensity, tab separated)"
+msgstr "将峰列表复制为文本（m/z 和强度，以制表符分隔）"
+
+#: app/nmrui.rs
+msgid "Copy the peaks as written in an experimental section"
+msgstr "按实验部分的写法复制峰"
+
+#: app/nmrui.rs
+msgid "Corrected with measured spectra: {} published compound with the same surroundings"
+msgid_plural "Corrected with measured spectra: {} published compounds with the same surroundings"
+msgstr[0] "已用实测谱图校正：{} 个具有相同化学环境的已发表化合物"
+
+#: app/menus.rs
+msgid "Could not open the viewer: {}"
+msgstr "无法打开查看器：{}"
+
+#: app.rs
+msgid "Could not open {}: {}"
+msgstr "无法打开 {}：{}"
+
+#: app/menus.rs
+msgid "Could not prepare printing: {}"
+msgstr "无法准备打印：{}"
+
+#: app.rs app/menus.rs app/seq.rs
+msgid "Could not read {}: {}"
+msgstr "无法读取 {}：{}"
+
+#: app.rs
+msgid "Could not restore the drawing: {}"
+msgstr "无法恢复绘图：{}"
+
+#: app.rs
+msgid "Could not save picture: {}"
+msgstr "无法保存图片：{}"
+
+#: app/nmrui.rs
+msgid "Could not save the spectrum: {}"
+msgstr "无法保存谱图：{}"
+
+#: app.rs app/seq.rs
+msgid "Could not save {}: {}"
+msgstr "无法保存 {}：{}"
+
+#: app.rs
+msgid "Could not save: {}"
+msgstr "无法保存：{}"
+
+#: app.rs
+msgid "Couldn't put a picture on the clipboard ({}); copied SMILES text instead"
+msgstr "无法将图片放入剪贴板（{}）；已改为复制 SMILES 文本"
+
+#: app.rs
+msgid "Couldn't read that SMILES: {}"
+msgstr "无法读取该 SMILES：{}"
+
+#: app.rs
+msgid "Couldn't read that name: it isn't in the built-in list of known compounds and isn't a systematic name Formula can read (chains, single rings, benzene and common groups). Try the systematic name or SMILES."
+msgstr "无法读取该名称：它不在内置的已知化合物列表中，也不是 Formula 能读取的系统命名（链、单环、苯和常见基团）。请尝试系统名称或 SMILES。"
+
+#: app.rs
+msgid "Counter-clockwise"
+msgstr "逆时针"
+
+#: props.rs
+msgid "Critical Pres"
+msgstr "临界压力"
+
+#: props.rs
+msgid "Critical Temp"
+msgstr "临界温度"
+
+#: props.rs
+msgid "Critical Vol"
+msgstr "临界体积"
+
+#: elements.rs
+msgid "Curium"
+msgstr "锔"
+
+#: app/menus.rs
+msgid "Curved Arrow"
+msgstr "弯箭头"
+
+#: arrows.rs
+msgid "Curved arrow"
+msgstr "弯箭头"
+
+#: app/menus.rs
+msgid "Curves"
+msgstr "箭头"
+
+#: app.rs doc.rs
+msgid "Custom"
+msgstr "自定义"
+
+#: app.rs
+msgid "Custom (type the size)"
+msgstr "自定义（输入尺寸）"
+
+#: app/menus.rs
+msgid "Cut"
+msgstr "剪切"
+
+#: app.rs
+msgid "Cut (as a drawing, and as SMILES text for other apps)"
+msgstr "已剪切（作为绘图，并作为 SMILES 文本供其他程序使用）"
+
+#: app/menus.rs
+msgid "Cut / Copy / Paste"
+msgstr "剪切 / 复制 / 粘贴"
+
+#: app.rs
+msgid "Cut as a picture with the structure inside: paste it into Word or PowerPoint, or copy it back from there to edit it here"
+msgstr "已剪切为包含结构的图片：可粘贴到 Word 或 PowerPoint，也可从那里复制回来在此编辑"
+
+#: app.rs
+msgid "Cut for LibreOffice: paste it there, then double-click it to edit it here (for Word, use the other copy)"
+msgstr "已为 LibreOffice 剪切：粘贴到 LibreOffice 后双击即可在此编辑（用于 Word 请使用另一种复制方式）"
+
+#: app/menus.rs
+msgid "Cyan"
+msgstr "青色"
+
+#: app/seq.rs
+msgid "Cyclic (head to tail)"
+msgstr "环状（头尾相连）"
+
+#: templates.rs
+msgid "Cycloalkanes"
+msgstr "环烷烃"
+
+#: icons.rs templates.rs
+msgid "Cyclobutane"
+msgstr "环丁烷"
+
+#: icons.rs templates.rs
+msgid "Cycloheptane"
+msgstr "环庚烷"
+
+#: icons.rs templates.rs
+msgid "Cyclohexane"
+msgstr "环己烷"
+
+#: app.rs
+msgid "Cyclohexanone"
+msgstr "环己酮"
+
+#: icons.rs templates.rs
+msgid "Cyclooctane"
+msgstr "环辛烷"
+
+#: icons.rs
+msgid "Cyclopentadiene"
+msgstr "环戊二烯"
+
+#: icons.rs templates.rs
+msgid "Cyclopentane"
+msgstr "环戊烷"
+
+#: icons.rs templates.rs
+msgid "Cyclopropane"
+msgstr "环丙烷"
+
+#: templates.rs
+msgid "Cysteine"
+msgstr "半胱氨酸"
+
+#: templates.rs
+msgid "Cytidine 5′-monophosphate (C)"
+msgstr "胞苷 5′-单磷酸 (C)"
+
+#: templates.rs
+msgid "Cytosine"
+msgstr "胞嘧啶"
+
+#: templates.rs
+msgid "Cytosine (C), a pyrimidine base of DNA and RNA"
+msgstr "胞嘧啶 (C)，DNA 和 RNA 中的嘧啶碱基"
+
+#: templates.rs
+msgid "D-Amino Acids"
+msgstr "D-氨基酸"
+
+#: sequence.rs
+msgid "DNA"
+msgstr "DNA"
+
+#: templates.rs
+msgid "DNA Templates"
+msgstr "DNA 模板"
+
+#: app.rs
+msgid "Dark background"
+msgstr "深色背景"
+
+#: elements.rs
+msgid "Darmstadtium"
+msgstr "𫟼"
+
+#: app/menus.rs
+msgid "Dashed Arrow"
+msgstr "虚线箭头"
+
+#: icons.rs
+msgid "Dashed Bond"
+msgstr "虚线键"
+
+#: arrows.rs
+msgid "Dashed arrow"
+msgstr "虚线箭头"
+
+#: templates.rs
+msgid "Decahydronaphthalene"
+msgstr "十氢化萘"
+
+#: templates.rs
+msgid "Decalin"
+msgstr "十氢萘"
+
+#: app/panels.rs
+msgid "Decimals:"
+msgstr "小数位数："
+
+#: app/panels.rs
+msgid "Details"
+msgstr "详细信息"
+
+#: app.rs
+msgid "Developed by Arkadiy Bazhin with the help of CraftAnything and Claude Code."
+msgstr "由 Arkadiy Bazhin 在 CraftAnything 和 Claude Code 的协助下开发。"
+
+#: app.rs
+msgid "Discard"
+msgstr "放弃"
+
+#: app/panels.rs
+msgid "Distance:"
+msgstr "距离："
+
+#: app/menus.rs
+msgid "Distribute"
+msgstr "分布"
+
+#: app/menus.rs
+msgid "Distribute Horizontally / Vertically"
+msgstr "水平分布 / 垂直分布"
+
+#: app.rs
+msgid "Distribute Horizontally with Gap"
+msgstr "按间距水平分布"
+
+#: app.rs
+msgid "Distribute Vertically with Gap"
+msgstr "按间距垂直分布"
+
+#: app.rs
+msgid "Distributed {} object evenly horizontally"
+msgid_plural "Distributed {} objects evenly horizontally"
+msgstr[0] "已将 {} 个对象水平均匀分布"
+
+#: app.rs
+msgid "Distributed {} object evenly vertically"
+msgid_plural "Distributed {} objects evenly vertically"
+msgstr[0] "已将 {} 个对象垂直均匀分布"
+
+#: app.rs
+msgid "Distributed {} object horizontally with a {} mm gap"
+msgid_plural "Distributed {} objects horizontally with a {} mm gap"
+msgstr[0] "已将 {} 个对象水平分布，间距 {} mm"
+
+#: app.rs
+msgid "Distributed {} object vertically with a {} mm gap"
+msgid_plural "Distributed {} objects vertically with a {} mm gap"
+msgstr[0] "已将 {} 个对象垂直分布，间距 {} mm"
+
+#: app/panels.rs
+msgid "Document"
+msgstr "文档"
+
+#: app/menus.rs
+msgid "Document Settings"
+msgstr "文档设置"
+
+#: app/shapeui.rs
+msgid "Document width"
+msgstr "与文档相同"
+
+#: app.rs
+msgid "Don't Save"
+msgstr "不保存"
+
+#: app/seq.rs
+msgid "Done"
+msgstr "完成"
+
+#: doc.rs
+msgid "Dotted"
+msgstr "点线"
+
+#: icons.rs
+msgid "Double Bond"
+msgstr "双键"
+
+#: app.rs
+msgid "Double bond spacing"
+msgstr "双键间距"
+
+#: app/seq.rs
+msgid "Double-click a sequence in the drawing to edit it here."
+msgstr "双击文档中的序列可在此编辑。"
+
+#: icons.rs
+msgid "Drag a box to select. Drag a selection to move it. Double-click selects a whole structure."
+msgstr "拖出方框进行选择。拖动选中内容可移动它。双击可选中整个结构。"
+
+#: icons.rs
+msgid "Drag around objects to select them. Drag a selection to move it. Double-click selects a whole structure."
+msgstr "圈住对象进行选择。拖动选中内容可移动它。双击可选中整个结构。"
+
+#: icons.rs
+msgid "Drag to draw a shape or brackets. Pick the kind in the side panel."
+msgstr "拖动可绘制形状或括号。在侧边栏中选择类型。"
+
+#: icons.rs
+msgid "Drag to draw a zig-zag carbon chain."
+msgstr "拖动可绘制锯齿形碳链。"
+
+#: icons.rs
+msgid "Drag to draw an arrow. Pick the style in the toolbar above or from the list under this button."
+msgstr "拖动可绘制箭头。在上方工具栏或此按钮下的列表中选择样式。"
+
+#: app/seq.rs
+msgid "Draw Structure"
+msgstr "绘制结构"
+
+#: app/panels.rs
+msgid "Draw a structure to estimate its properties."
+msgstr "绘制结构以估算其性质。"
+
+#: app/panels.rs
+msgid "Draw a structure to see its formula, masses and properties here."
+msgstr "绘制结构后，可在此查看其分子式、质量和性质。"
+
+#: app/nmrui.rs
+msgid "Draw a structure to see its predicted ¹H and ¹³C NMR spectra here."
+msgstr "绘制结构后，可在此查看预测的 ¹H 和 ¹³C NMR 谱图。"
+
+#: app/seq.rs
+msgid "Draw as Monomers (HELM)"
+msgstr "以单体形式绘制 (HELM)"
+
+#: app.rs
+msgid "Draw or select a structure, or a formula written as text."
+msgstr "请绘制或选中一个结构，或以文本形式写出的化学式。"
+
+#: app/menus.rs
+msgid "Draw or select something to frame"
+msgstr "请绘制或选中要加边框的内容"
+
+#: app/seq.rs
+msgid "Draw the peptide as a chain of amino-acid circles, as the HELM editor does (dA, dF… for D-amino acids)"
+msgstr "将肽绘制为一串氨基酸圆圈，与 HELM 编辑器相同（D-氨基酸为 dA、dF…）"
+
+#: app/seq.rs
+msgid "Draw the peptide atom by atom (up to 40 residues). Lower-case letters are D-amino acids."
+msgstr "逐个原子绘制肽（最多 40 个残基）。小写字母表示 D-氨基酸。"
+
+#: app/seq.rs
+msgid "Draw the strand as HELM monomers: sugars (R or dR) joined by phosphates (P), each carrying its base"
+msgstr "将链绘制为 HELM 单体：由磷酸 (P) 连接的糖（R 或 dR），每个糖带有碱基"
+
+#: app.rs
+msgid "Drawing"
+msgstr "绘图方法"
+
+#: app.rs
+msgid "Drawing area: {:.2} × {:.2} cm per page, about {:.0} × {:.0} bond lengths ({:.2} cm each)."
+msgstr "绘图区域：每页 {:.2} × {:.2} cm，约 {:.0} × {:.0} 个键长（每个 {:.2} cm）。"
+
+#: app.rs
+msgid "Drawing settings"
+msgstr "绘图设置"
+
+#: app/tpl.rs
+msgid "Drawing:"
+msgstr "表示方式："
+
+#: app/seq.rs
+msgid "Drew the DNA as monomers"
+msgstr "已将 DNA 绘制为单体"
+
+#: app/seq.rs
+msgid "Drew the RNA as monomers"
+msgstr "已将 RNA 绘制为单体"
+
+#: app/seq.rs
+msgid "Drew the cyclic peptide"
+msgstr "已绘制环肽"
+
+#: app/seq.rs
+msgid "Drew the peptide as monomers"
+msgstr "已将肽绘制为单体"
+
+#: app/seq.rs
+msgid "Drew the peptide structure"
+msgstr "已绘制肽的结构"
+
+#: elements.rs
+msgid "Dubnium"
+msgstr "𬭊"
+
+#: elements.rs
+msgid "Dysprosium"
+msgstr "镝"
+
+#: app/menus.rs
+msgid "Edit"
+msgstr "编辑"
+
+#: app/isotope.rs
+msgid "Edit Label…"
+msgstr "编辑标签…"
+
+#: app/seq.rs
+msgid "Edit the selected sequence"
+msgstr "编辑选中的序列"
+
+#: app/seq.rs
+msgid "Editing the sequence in the drawing"
+msgstr "正在编辑文档中的序列"
+
+#: app.rs
+msgid "Editing the structure from the document ({} atom): close this window (or use Save) to put your changes into it"
+msgid_plural "Editing the structure from the document ({} atoms): close this window (or use Save) to put your changes into it"
+msgstr[0] "正在编辑来自文档的结构（{} 个原子）：关闭此窗口（或使用“保存”）即可将更改写入文档"
+
+#: elements.rs
+msgid "Einsteinium"
+msgstr "锿"
+
+#: app/panels.rs
+msgid "Elem. Anal.:"
+msgstr "元素分析："
+
+#: app.rs app/menus.rs app/nmrui.rs
+msgid "Encapsulated PostScript (*.eps)"
+msgstr "Encapsulated PostScript (*.eps)"
+
+#: hotkeys.rs
+msgid "Enter"
+msgstr "Enter"
+
+#: app.rs
+msgid "Enter to apply"
+msgstr "按 Enter 应用"
+
+#: sugars.rs
+msgid "Envelope"
+msgstr "信封式"
+
+#: app/menus.rs
+msgid "Equilibrium Arrow"
+msgstr "平衡箭头"
+
+#: arrows.rs
+msgid "Equilibrium arrow"
+msgstr "平衡箭头"
+
+#: icons.rs
+msgid "Eraser"
+msgstr "橡皮擦"
+
+#: elements.rs
+msgid "Erbium"
+msgstr "铒"
+
+#: app/nmrui.rs
+msgid "Estimated offline from additive increment rules, corrected (✓) with measured shifts from about 3,500 published compounds with the same surroundings (typical error ±0.2 ppm for ¹H, ±2–5 ppm for ¹³C). Equivalent atoms share a peak; diastereotopic protons, long-range couplings and second-order effects are not modelled. OH and NH shifts depend on concentration and solvent."
+msgstr "根据加和增量规则离线估算，并用约 3500 个具有相同化学环境的已发表化合物的实测位移校正 (✓)（典型误差：¹H 为 ±0.2 ppm，¹³C 为 ±2–5 ppm）。等价原子共用一个峰；未模拟非对映异位质子、远程耦合和二级效应。OH 和 NH 的位移取决于浓度和溶剂。"
+
+#: app/panels.rs
+msgid "Estimates calculated on this computer: Joback group contributions (temperatures, critical values, energies), Moriguchi Log P, atom-refractivity MR and Ertl tPSA."
+msgstr "在本机上计算的估算值：Joback 基团贡献法（温度、临界值、能量）、Moriguchi Log P、原子折射度 MR 和 Ertl tPSA。"
+
+#: elements.rs
+msgid "Europium"
+msgstr "铕"
+
+#: app/menus.rs
+msgid "Evenly"
+msgstr "均匀"
+
+#: app/arrowpick.rs
+msgid "Every arrow style: head sizes, half heads, curved, block, no-go, equilibrium and rotation arrows"
+msgstr "所有箭头样式：箭头大小、半箭头、弯箭头、块状箭头、禁止箭头、平衡箭头和旋转箭头"
+
+#: app/panels.rs app/seq.rs
+msgid "Exact Mass:"
+msgstr "精确质量："
+
+#: app/menus.rs
+msgid "Expand Label"
+msgstr "展开标签"
+
+#: app.rs
+msgid "Expanded {} label"
+msgid_plural "Expanded {} labels"
+msgstr[0] "已展开 {} 个标签"
+
+#: app/menus.rs
+msgid "Export"
+msgstr "导出"
+
+#: app.rs app/menus.rs
+msgid "FASTA sequences (*.fasta)"
+msgstr "FASTA 序列 (*.fasta)"
+
+#: elements.rs
+msgid "Fermium"
+msgstr "镄"
+
+#: app/menus.rs
+msgid "File"
+msgstr "文件"
+
+#: app.rs
+msgid "Files"
+msgstr "文件"
+
+#: sugars.rs
+msgid "Fischer projection"
+msgstr "Fischer 投影式"
+
+#: app.rs
+msgid "Fit"
+msgstr "适合"
+
+#: app.rs
+msgid "Fit drawing to window (⌘0)"
+msgstr "使绘图适合窗口 (⌘0)"
+
+#: app/menus.rs
+msgid "Fit to Window"
+msgstr "适合窗口"
+
+#: app/menus.rs
+msgid "Fixed Angles"
+msgstr "固定角度"
+
+#: app/menus.rs
+msgid "Fixed Lengths"
+msgstr "固定长度"
+
+#: app.rs
+msgid "Fixed angles off"
+msgstr "固定角度已关闭"
+
+#: app.rs
+msgid "Fixed angles on"
+msgstr "固定角度已开启"
+
+#: app.rs
+msgid "Fixed lengths off"
+msgstr "固定长度已关闭"
+
+#: app.rs
+msgid "Fixed lengths on"
+msgstr "固定长度已开启"
+
+#: elements.rs
+msgid "Flerovium"
+msgstr "𫓧"
+
+#: app/menus.rs
+msgid "Flip Horizontal"
+msgstr "水平翻转"
+
+#: app/menus.rs
+msgid "Flip Vertical"
+msgstr "垂直翻转"
+
+#: app.rs
+msgid "Flipped horizontally"
+msgstr "已水平翻转"
+
+#: app.rs
+msgid "Flipped vertically"
+msgstr "已垂直翻转"
+
+#: elements.rs
+msgid "Fluorine"
+msgstr "氟"
+
+#: app/menus.rs
+msgid "Font size of the labels of the selected atoms"
+msgstr "选中原子标签的字号"
+
+#: app/menus.rs
+msgid "Font size of the selected text and of new text"
+msgstr "选中文本和新建文本的字号"
+
+#: app.rs
+msgid "For new lines and shapes."
+msgstr "用于新建的线条和形状。"
+
+#: app.rs
+msgid "For the selected shapes and new ones."
+msgstr "用于选中的形状和新建的形状。"
+
+#: app/menus.rs
+msgid "Foreground (Black)"
+msgstr "前景（黑色）"
+
+#: app/tpl.rs
+msgid "Form:"
+msgstr "形式："
+
+#: app/menus.rs
+msgid "Formula"
+msgstr "分子式"
+
+#: app/menus.rs
+msgctxt "text style"
+msgid "Formula"
+msgstr "化学式"
+
+#: app/panels.rs app/seq.rs
+msgid "Formula:"
+msgstr "分子式："
+
+#: elements.rs
+msgid "Francium"
+msgstr "钫"
+
+#: app.rs
+msgid "Free software under the MIT License."
+msgstr "采用 MIT 许可证的自由软件。"
+
+#: cdx.rs
+msgid "From the file"
+msgstr "来自文件"
+
+#: sugars.rs
+msgid "Fructo"
+msgstr "果"
+
+#: sugars.rs
+msgid "Fructose"
+msgstr "果糖"
+
+#: sugars.rs
+msgid "Fuco"
+msgstr "岩藻"
+
+#: sugars.rs
+msgid "Fucose (6-deoxygalactose)"
+msgstr "岩藻糖 (6-脱氧半乳糖)"
+
+#: templates.rs
+msgid "Furan"
+msgstr "呋喃"
+
+#: app/tpl.rs
+msgid "Furanose"
+msgstr "呋喃糖"
+
+#: app/seq.rs
+msgid "GC content:"
+msgstr "GC 含量："
+
+#: templates.rs
+msgid "GMP"
+msgstr "GMP"
+
+#: elements.rs
+msgid "Gadolinium"
+msgstr "钆"
+
+#: sugars.rs
+msgid "Galacto"
+msgstr "半乳"
+
+#: sugars.rs
+msgid "Galactose"
+msgstr "半乳糖"
+
+#: elements.rs
+msgid "Gallium"
+msgstr "镓"
+
+#: app.rs
+msgid "Gap between objects:"
+msgstr "对象间距："
+
+#: app/menus.rs
+msgid "Gap…"
+msgstr "间距…"
+
+#: elements.rs
+msgid "Germanium"
+msgstr "锗"
+
+#: props.rs
+msgid "Gibbs Energy"
+msgstr "吉布斯能"
+
+#: sugars.rs
+msgid "Gluco"
+msgstr "葡萄"
+
+#: app.rs sugars.rs
+msgid "Glucose"
+msgstr "葡萄糖"
+
+#: templates.rs
+msgid "Glutamic acid"
+msgstr "谷氨酸"
+
+#: templates.rs
+msgid "Glutamine"
+msgstr "谷氨酰胺"
+
+#: templates.rs
+msgid "Glycine"
+msgstr "甘氨酸"
+
+#: elements.rs
+msgid "Gold"
+msgstr "金"
+
+#: app/colorpick.rs app/menus.rs
+msgid "Green"
+msgstr "绿色"
+
+#: app/menus.rs
+msgid "Gray"
+msgstr "灰色"
+
+#: app/nmrui.rs
+msgid "Group"
+msgstr "基团"
+
+#: app/menus.rs
+msgctxt "verb"
+msgid "Group"
+msgstr "组合"
+
+#: app/menus.rs
+msgid "Group / Ungroup"
+msgstr "组合 / 取消组合"
+
+#: app/menus.rs
+msgid "Grouped: the objects are now selected and moved together"
+msgstr "已组合：这些对象现在会一起被选中和移动"
+
+#: templates.rs
+msgid "Guanine"
+msgstr "鸟嘌呤"
+
+#: templates.rs
+msgid "Guanine (G), a purine base of DNA and RNA"
+msgstr "鸟嘌呤 (G)，DNA 和 RNA 中的嘌呤碱基"
+
+#: templates.rs
+msgid "Guanosine 5′-monophosphate (G)"
+msgstr "鸟苷 5′-单磷酸 (G)"
+
+#: sugars.rs
+msgid "Gulo"
+msgstr "古洛"
+
+#: sugars.rs
+msgid "Gulose"
+msgstr "古洛糖"
+
+#: app/panels.rs
+msgid "H-bond acceptors:"
+msgstr "氢键受体："
+
+#: app/panels.rs
+msgid "H-bond donors:"
+msgstr "氢键供体："
+
+#: elements.rs
+msgid "Hafnium"
+msgstr "铪"
+
+#: sugars.rs
+msgid "Half-chair"
+msgstr "半椅式"
+
+#: app.rs
+msgid "Hash spacing"
+msgstr "虚楔形线间距"
+
+#: icons.rs
+msgid "Hashed Wedged Bond"
+msgstr "虚楔形键"
+
+#: elements.rs
+msgid "Hassium"
+msgstr "𬭶"
+
+#: sugars.rs
+msgid "Haworth projection"
+msgstr "Haworth 投影式"
+
+#: props.rs
+msgid "Heat of Form"
+msgstr "生成焓"
+
+#: app/panels.rs
+msgid "Heavy atoms:"
+msgstr "重原子："
+
+#: app/panels.rs
+msgid "Height:"
+msgstr "高度："
+
+#: elements.rs
+msgid "Helium"
+msgstr "氦"
+
+#: app/menus.rs app/panels.rs macapp.rs
+msgid "Help"
+msgstr "帮助"
+
+#: app/panels.rs
+msgid "Henry's Law"
+msgstr "亨利常数"
+
+#: app/colorpick.rs
+msgid "Hex code of the color, as on web pages"
+msgstr "颜色的十六进制代码，与网页中相同"
+
+#: templates.rs
+msgid "Hexoses"
+msgstr "己糖"
+
+#: macapp.rs
+msgid "Hide Formula"
+msgstr "隐藏 Formula"
+
+#: macapp.rs
+msgid "Hide Others"
+msgstr "隐藏其他"
+
+#: app.rs
+msgid "Hide implicit hydrogens"
+msgstr "隐藏隐式氢"
+
+#: templates.rs
+msgid "Histidine"
+msgstr "组氨酸"
+
+#: elements.rs
+msgid "Holmium"
+msgstr "钬"
+
+#: app/menus.rs
+msgid "Horizontally"
+msgstr "水平"
+
+#: app/menus.rs
+msgid "Hot Keys Cheat Sheet"
+msgstr "快捷键速查表"
+
+#: app.rs
+msgid "Hot key {}: {}"
+msgstr "快捷键 {}：{}"
+
+#: app.rs
+msgid "Hot keys"
+msgstr "快捷键"
+
+#: app/colorpick.rs
+msgid "Hue"
+msgstr "色相"
+
+#: elements.rs
+msgid "Hydrogen"
+msgstr "氢"
+
+#: app.rs
+msgid "ISIS/Sketch files use a closed, undocumented format, so this app can't read them. Save them as .mol or .cdxml from the program that made them."
+msgstr "ISIS/Sketch 文件采用封闭且未公开的格式，本程序无法读取。请在创建它们的程序中另存为 .mol 或 .cdxml。"
+
+#: app/panels.rs
+msgid "IUPAC name:"
+msgstr "IUPAC 名称："
+
+#: sugars.rs
+msgid "Ido"
+msgstr "艾杜"
+
+#: sugars.rs
+msgid "Idose"
+msgstr "艾杜糖"
+
+#: templates.rs
+msgid "Imidazole"
+msgstr "咪唑"
+
+#: app/shapeui.rs
+msgid "In front of the other shapes, arrows and text (⌘[)"
+msgstr "置于其他形状、箭头和文本之前 (⌘[)"
+
+#: app.rs
+msgid "Independent project, not affiliated with or endorsed by any chemistry software company or publisher. File-format and journal names are used only to describe compatibility."
+msgstr "独立项目，与任何化学软件公司或出版社均无关联，也未获其认可。文件格式和期刊名称仅用于说明兼容性。"
+
+#: app.rs
+msgid "Index:"
+msgstr "下标："
+
+#: elements.rs
+msgid "Indium"
+msgstr "铟"
+
+#: app.rs templates.rs
+msgid "Indole"
+msgstr "吲哚"
+
+#: app/panels.rs
+msgid "Info"
+msgstr "信息"
+
+#: app/menus.rs
+msgid "Insert File…"
+msgstr "插入文件…"
+
+#: app.rs
+msgid "Insert Name"
+msgstr "插入名称"
+
+#: app.rs
+msgid "Insert SMILES"
+msgstr "插入 SMILES"
+
+#: app/menus.rs
+msgid "Insert SMILES…"
+msgstr "插入 SMILES…"
+
+#: app.rs
+msgid "Insert Structure"
+msgstr "插入结构"
+
+#: app.rs
+msgid "Inserted structure from SMILES"
+msgstr "已从 SMILES 插入结构"
+
+#: app.rs app/menus.rs
+msgid "Inserted {}"
+msgstr "已插入 {}"
+
+#: app/panels.rs
+msgid "Intensity"
+msgstr "强度"
+
+#: app/menus.rs
+msgid "Invert Selection"
+msgstr "反选"
+
+#: elements.rs
+msgid "Iodine"
+msgstr "碘"
+
+#: app/panels.rs
+msgid "Ion:"
+msgstr "离子："
+
+#: elements.rs
+msgid "Iridium"
+msgstr "铱"
+
+#: elements.rs
+msgid "Iron"
+msgstr "铁"
+
+#: templates.rs
+msgid "Isoleucine"
+msgstr "异亮氨酸"
+
+#: app/isotope.rs app/menus.rs
+msgid "Isotope"
+msgstr "同位素"
+
+#: app/nmrui.rs
+msgid "Isotope enrichment:"
+msgstr "同位素富集度："
+
+#: app/panels.rs
+msgid "Isotope peaks of the ion a mass spectrometer sees: [M+H]⁺ for a neutral molecule, the molecule itself if it is a cation or an anion"
+msgstr "质谱仪检测到的离子的同位素峰：中性分子为 [M+H]⁺，阳离子或阴离子则为其本身"
+
+#: app.rs
+msgid "It is larger than one page."
+msgstr "它大于一页。"
+
+#: app.rs
+msgid "It spreads over {} page ({} across, {} down)."
+msgid_plural "It spreads over {} pages ({} across, {} down)."
+msgstr[0] "它占 {} 页（横向 {}，纵向 {}）。"
+
+#: app/menus.rs
+msgid "Italic"
+msgstr "斜体"
+
+#: app/menus.rs
+msgid "Italic (⌘I)"
+msgstr "斜体 (⌘I)"
+
+#: app/menus.rs
+msgid "Its tables, also sorted by shift (free PDF at the Caltech library)"
+msgstr "论文的数据表，也有按化学位移排序的版本（加州理工学院图书馆的免费 PDF）"
+
+#: app/nmrui.rs
+msgid "J (Hz)"
+msgstr "J (Hz)"
+
+#: app.rs
+msgid "Joined atoms"
+msgstr "已连接原子"
+
+#: app/menus.rs
+msgid "Justified"
+msgstr "两端对齐"
+
+#: app/menus.rs
+msgid "Justify"
+msgstr "两端对齐"
+
+#: props.rs
+msgid "K"
+msgstr "K"
+
+#: app.rs
+msgid "Keys"
+msgstr "按键"
+
+#: elements.rs
+msgid "Krypton"
+msgstr "氪"
+
+#: arrange.rs
+msgid "L/R Centers"
+msgstr "水平居中"
+
+#: app.rs
+msgid "Label font"
+msgstr "标签字体"
+
+#: hotkeys.rs
+msgid "Label {}"
+msgstr "标签 {}"
+
+#: app.rs
+msgid "Labels: {}"
+msgstr "标签：{}"
+
+#: app.rs
+msgid "Landscape"
+msgstr "横向"
+
+#: app/menus.rs
+msgid "Language"
+msgstr "语言"
+
+#: elements.rs
+msgid "Lanthanum"
+msgstr "镧"
+
+#: icons.rs
+msgid "Lasso"
+msgstr "套索"
+
+#: elements.rs
+msgid "Lawrencium"
+msgstr "铹"
+
+#: elements.rs
+msgid "Lead"
+msgstr "铅"
+
+#: app/menus.rs
+msgid "Left"
+msgstr "左对齐"
+
+#: arrange.rs
+msgid "Left Edges"
+msgstr "左边缘"
+
+#: app/menus.rs
+msgid "Leftover solvents, water, grease and other common impurities give known peaks in ¹H and ¹³C spectra. This paper lists them in 12 deuterated solvents, CDCl₃, DMSO-d₆ and CD₂Cl₂ among them:"
+msgstr "残留溶剂、水、润滑脂和其他常见杂质在 ¹H 和 ¹³C 谱图中会产生已知的峰。这篇论文列出了它们在 12 种氘代溶剂中的数据，包括 CDCl₃、DMSO-d₆ 和 CD₂Cl₂："
+
+#: app/seq.rs
+msgid "Length:"
+msgstr "长度："
+
+#: doc.rs
+msgid "Letter"
+msgstr "Letter"
+
+#: templates.rs
+msgid "Leucine"
+msgstr "亮氨酸"
+
+#: app.rs
+msgid "LibreOffice (Writer, Calc, Impress, Draw) pastes a picture whenever the copy includes one, while Word needs the picture to paste an object. So for LibreOffice use Edit ▸ Copy for LibreOffice (Ctrl+Shift+C), or turn on Edit ▸ Copy for LibreOffice by Default; the normal Copy is for Word and other programs. In LibreOffice, Paste Special ▸ Formula Structure also works after a normal Copy."
+msgstr "只要复制内容中包含图片，LibreOffice（Writer、Calc、Impress、Draw）就会粘贴图片，而 Word 需要图片才能粘贴对象。因此用于 LibreOffice 时，请使用 编辑 ▸ 为 LibreOffice 复制 (Ctrl+Shift+C)，或开启 编辑 ▸ 默认为 LibreOffice 复制；普通的“复制”用于 Word 和其他程序。在 LibreOffice 中，普通复制后也可使用 选择性粘贴 ▸ Formula Structure。"
+
+#: app.rs
+msgid "Line"
+msgstr "线条"
+
+#: app/shapeui.rs
+msgid "Line ends"
+msgstr "线端"
+
+#: app/shapeui.rs
+msgid "Line type"
+msgstr "线型"
+
+#: app.rs
+msgid "Line width"
+msgstr "线宽"
+
+#: app/shapeui.rs
+msgid "Lines and shapes"
+msgstr "线条和形状"
+
+#: app/menus.rs
+msgid "List Nicknames"
+msgstr "缩写列表"
+
+#: elements.rs
+msgid "Lithium"
+msgstr "锂"
+
+#: elements.rs
+msgid "Livermorium"
+msgstr "𫟷"
+
+#: props.rs
+msgid "Log P"
+msgstr "Log P"
+
+#: doc.rs
+msgid "Long and short dashes"
+msgstr "点划线"
+
+#: doc.rs
+msgid "Long dashes"
+msgstr "长虚线"
+
+#: elements.rs
+msgid "Lutetium"
+msgstr "镥"
+
+#: templates.rs
+msgid "Lysine"
+msgstr "赖氨酸"
+
+#: sugars.rs
+msgid "Lyxo"
+msgstr "来苏"
+
+#: sugars.rs
+msgid "Lyxose"
+msgstr "来苏糖"
+
+#: app.rs
+msgid "MDL Molfile (*.mol)"
+msgstr "MDL Molfile (*.mol)"
+
+#: app.rs app/menus.rs
+msgid "MDL Molfile V2000 (*.mol)"
+msgstr "MDL Molfile V2000 (*.mol)"
+
+#: app/menus.rs
+msgid "MDL Molfile V3000 (*.mol)"
+msgstr "MDL Molfile V3000 (*.mol)"
+
+#: props.rs
+msgid "MR"
+msgstr "MR"
+
+#: app/menus.rs
+msgid "Magenta"
+msgstr "品红色"
+
+#: elements.rs
+msgid "Magnesium"
+msgstr "镁"
+
+#: app/menus.rs
+msgid "Magnify"
+msgstr "放大"
+
+#: app/menus.rs
+msgid "Magnify / Reduce"
+msgstr "放大 / 缩小"
+
+#: elements.rs
+msgid "Manganese"
+msgstr "锰"
+
+#: sugars.rs
+msgid "Manno"
+msgstr "甘露"
+
+#: sugars.rs
+msgid "Mannose"
+msgstr "甘露糖"
+
+#: app.rs
+msgid "Margin width"
+msgstr "边距宽度"
+
+#: app.rs
+msgid "Margins"
+msgstr "页边距"
+
+#: app/menus.rs
+msgid "Mark a nitrogen as ¹⁵N first (right-click ▸ Isotope, or type 15N)"
+msgstr "请先将一个氮标记为 ¹⁵N（右键点击 ▸ 同位素，或输入 15N）"
+
+#: icons.rs
+msgid "Marquee"
+msgstr "矩形选择"
+
+#: app.rs
+msgid "Marquee or Lasso: drag around things; Shift adds. Double-click selects a whole structure. Drag a selection to move it; dropping an atom onto another joins them."
+msgstr "矩形选择或套索：圈住对象；Shift 可添加到选择。双击可选中整个结构。拖动选中内容可移动它；将一个原子放到另一个原子上可将其连接。"
+
+#: app/panels.rs
+msgid "Mass Spectrum (predicted)"
+msgstr "质谱（预测）"
+
+#: app/isotope.rs
+msgid "Mass number:"
+msgstr "质量数："
+
+#: app.rs
+msgid "Measured from the edge of one object to the edge of the next; the first object stays in place."
+msgstr "从一个对象的边缘到下一个对象的边缘测量；第一个对象保持不动。"
+
+#: elements.rs
+msgid "Meitnerium"
+msgstr "鿏"
+
+#: props.rs
+msgid "Melting Point"
+msgstr "熔点"
+
+#: elements.rs
+msgid "Mendelevium"
+msgstr "钔"
+
+#: elements.rs
+msgid "Mercury"
+msgstr "汞"
+
+#: templates.rs
+msgid "Methionine"
+msgstr "甲硫氨酸"
+
+#: macapp.rs
+msgid "Minimize"
+msgstr "最小化"
+
+#: app/panels.rs app/seq.rs
+msgid "Mol. Wt.:"
+msgstr "分子量："
+
+#: app/menus.rs
+msgid "Molfile"
+msgstr "Molfile"
+
+#: elements.rs
+msgid "Molybdenum"
+msgstr "钼"
+
+#: app/panels.rs
+msgid "Monoisotopic m/z:"
+msgstr "单同位素 m/z："
+
+#: app/panels.rs
+msgid "Monoisotopic mass: the most abundant isotope of every element (an ion's charge is included)"
+msgstr "单同位素质量：每种元素取丰度最高的同位素（已计入离子的电荷）"
+
+#: app/arrowpick.rs
+msgid "More Styles ▾"
+msgstr "更多样式 ▾"
+
+#: elements.rs
+msgid "Moscovium"
+msgstr "镆"
+
+#: app/panels.rs
+msgid "Most abundant m/z:"
+msgstr "丰度最高的 m/z："
+
+#: app/menus.rs
+msgid "Move selection by 1 pt / 10 pt"
+msgstr "将选中内容移动 1 pt / 10 pt"
+
+#: app.rs
+msgid "Move the mouse to place the ring; release to add it (pull far from an atom to hang it by a bond)"
+msgstr "移动鼠标确定环的位置，松开即可添加（拖离原子较远处则通过一条键连接）"
+
+#: app.rs
+msgid "Moved the charge sign (double-click it to put it back)"
+msgstr "已移动电荷符号（双击可放回原处）"
+
+#: app.rs
+msgid "Moved the isotope number (double-click it to put it back)"
+msgstr "已移动同位素数字（双击可放回原处）"
+
+#: app.rs
+msgid "Moved the line's end"
+msgstr "已移动线条端点"
+
+#: app/nmrui.rs
+msgid "Mult."
+msgstr "多重性"
+
+#: nmr.rs
+msgid "N on phosphorane"
+msgstr "膦烷上的 N"
+
+#: nmr.rs
+msgid "NH (amide)"
+msgstr "NH（酰胺）"
+
+#: nmr.rs
+msgid "NH⁺ (amidinium)"
+msgstr "NH⁺（脒鎓）"
+
+#: nmr.rs
+msgid "NH⁺ (ammonium)"
+msgstr "NH⁺（铵）"
+
+#: nmr.rs
+msgid "NH⁺ (aromatic)"
+msgstr "NH⁺（芳香）"
+
+#: nmr.rs
+msgid "NH⁺ (iminium)"
+msgstr "NH⁺（亚胺鎓）"
+
+#: nmr.rs
+msgid "NH₂⁺ (ammonium)"
+msgstr "NH₂⁺（铵）"
+
+#: nmr.rs
+msgid "NH₃⁺ (ammonium)"
+msgstr "NH₃⁺（铵）"
+
+#: app/panels.rs
+msgid "NMR"
+msgstr "NMR"
+
+#: app/menus.rs
+msgid "NMR Shifts of Impurities"
+msgstr "杂质的 NMR 化学位移"
+
+#: app/nmrui.rs
+msgid "NMR Spectrum (predicted)"
+msgstr "NMR 谱图（预测）"
+
+#: app/menus.rs
+msgid "Name"
+msgstr "名称"
+
+#: app.rs
+msgid "Name to Structure"
+msgstr "名称转结构"
+
+#: app/panels.rs
+msgid "Name ↔ Structure"
+msgstr "名称 ↔ 结构"
+
+#: app/seq.rs
+msgid "Name:"
+msgstr "名称："
+
+#: app.rs templates.rs
+msgid "Naphthalene"
+msgstr "萘"
+
+#: app/isotope.rs
+msgid "Natural {}"
+msgstr "天然{}"
+
+#: app/panels.rs
+msgid "Needs a licensed calculator that is not included"
+msgstr "需要未包含的授权计算程序"
+
+#: icons.rs
+msgid "Negative Charge"
+msgstr "负电荷"
+
+#: elements.rs
+msgid "Neodymium"
+msgstr "钕"
+
+#: elements.rs
+msgid "Neon"
+msgstr "氖"
+
+#: elements.rs
+msgid "Neptunium"
+msgstr "镎"
+
+#: app.rs
+msgid "New"
+msgstr "新建"
+
+#: app/seq.rs
+msgctxt "sequence"
+msgid "New"
+msgstr "新建"
+
+#: app/menus.rs
+msgid "New Document"
+msgstr "新建文档"
+
+#: app.rs
+msgid "New document"
+msgstr "新建文档"
+
+#: app.rs
+msgid "New document in a new window (⌘N)"
+msgstr "在新窗口中新建文档 (⌘N)"
+
+#: app.rs
+msgid "New document with the “{}” settings"
+msgstr "已按“{}”设置新建文档"
+
+#: app/menus.rs
+msgid "New from Stationery"
+msgstr "从模板新建"
+
+#: elements.rs
+msgid "Nickel"
+msgstr "镍"
+
+#: app/menus.rs
+msgid "Nickname"
+msgstr "缩写"
+
+#: app/menus.rs
+msgid "Nicknames"
+msgstr "缩写"
+
+#: elements.rs
+msgid "Nihonium"
+msgstr "鿭"
+
+#: elements.rs
+msgid "Niobium"
+msgstr "铌"
+
+#: elements.rs
+msgid "Nitrogen"
+msgstr "氮"
+
+#: app/nmrui.rs
+msgid "No fluorine in this structure."
+msgstr "此结构中没有氟。"
+
+#: app/seq.rs
+msgid "No formula: the sequence has letters without a fixed composition (X, N, B, Z, gaps or stops)."
+msgstr "无分子式：序列中含有组成不确定的字母（X、N、B、Z、空位或终止符）。"
+
+#: app.rs
+msgid "No group labels to expand (known: Me, Et, Ph, OMe, CO2H, NO2, Boc, …)"
+msgstr "没有可展开的基团标签（已知：Me、Et、Ph、OMe、CO2H、NO2、Boc…）"
+
+#: app/menus.rs
+msgid "No name found for this structure"
+msgstr "未找到此结构的名称"
+
+#: app/menus.rs
+msgid "No name found for this structure (names come from a built-in list and rules for simple compounds)"
+msgstr "未找到此结构的名称（名称来自内置列表和简单化合物的命名规则）"
+
+#: app/nmrui.rs
+msgid "No phosphorus in this structure."
+msgstr "此结构中没有磷。"
+
+#: app/menus.rs
+msgid "No problems found"
+msgstr "未发现问题"
+
+#: app/menus.rs
+msgid "No recent documents"
+msgstr "没有最近使用的文档"
+
+#: app/seq.rs
+msgid "No sequence found in that text"
+msgstr "在该文本中未找到序列"
+
+#: app/seq.rs
+msgid "No sequences in {}"
+msgstr "{} 中没有序列"
+
+#: app/menus.rs
+msgid "No-Go Arrow"
+msgstr "禁止箭头"
+
+#: arrows.rs
+msgid "No-go arrow (crossed)"
+msgstr "禁止箭头（叉号）"
+
+#: arrows.rs
+msgid "No-go arrow (slashed)"
+msgstr "禁止箭头（斜线）"
+
+#: elements.rs
+msgid "Nobelium"
+msgstr "锘"
+
+#: templates.rs
+msgid "Norbornane"
+msgstr "降冰片烷"
+
+#: templates.rs
+msgid "Norbornene"
+msgstr "降冰片烯"
+
+#: app/isotope.rs
+msgid "Not in the isotope table: shown, but masses use the natural element."
+msgstr "不在同位素表中：会显示，但质量按天然元素计算。"
+
+#: app.rs
+msgid "Not included"
+msgstr "未包含"
+
+#: app/nmrui.rs
+msgid "Not included (label not understood): {}"
+msgstr "未计入（无法识别的标签）：{}"
+
+#: app/seq.rs
+msgid "Not {} letters: {}{}"
+msgstr "无效字母（{}）：{}{}"
+
+#: app/menus.rs
+msgid "Nothing to print"
+msgstr "没有可打印的内容"
+
+#: templates.rs
+msgid "Nucleic Bases"
+msgstr "核酸碱基"
+
+#: app.rs
+msgid "Number of repeats (e.g. 3) or a label such as n, shown at the lower right of the brackets. Leave empty for none."
+msgstr "重复次数（例如 3）或 n 之类的标记，显示在括号右下角。留空则不显示。"
+
+#: app/menus.rs
+msgid "Numbers after letters become subscripts (⌘F)"
+msgstr "字母后的数字变为下标 (⌘F)"
+
+#: nmr.rs
+msgid "OH (H-bonded)"
+msgstr "OH（氢键）"
+
+#: app.rs
+msgid "OK"
+msgstr "好"
+
+#: app/menus.rs
+msgid "Object"
+msgstr "对象"
+
+#: elements.rs
+msgid "Oganesson"
+msgstr "鿫"
+
+#: app.rs
+msgid "On Windows, Word, PowerPoint and Excel paste it as a Formula Structure object. Double-click the object to edit it here; closing this window (or Save) puts the changes back into the document or slide. Their Insert ▸ Object also lists Formula Structure."
+msgstr "在 Windows 上，Word、PowerPoint 和 Excel 会将其粘贴为“Formula Structure”对象。双击该对象可在此编辑；关闭此窗口（或使用“保存”）会将更改写回文档或幻灯片。这些程序的 插入 ▸ 对象 中也列有“Formula Structure”。"
+
+#: app.rs
+msgid "On a bond"
+msgstr "在化学键上"
+
+#: app.rs
+msgid "On an atom"
+msgstr "在原子上"
+
+#: app/menus.rs
+msgid "On: Copy (Ctrl+C) makes the copy for LibreOffice (an object you can double-click to edit here), and Ctrl+Shift+C the copy for Word and other programs. Off: the other way round. Word can't paste the LibreOffice copy. Remembered."
+msgstr "开启：“复制”(Ctrl+C) 用于 LibreOffice（可双击在此编辑的对象），Ctrl+Shift+C 用于 Word 和其他程序。关闭：相反。Word 无法粘贴 LibreOffice 的复制内容。此选择会被记住。"
+
+#: app.rs
+msgid "Online features run by the original vendor (cloud storage and sharing, account sign-in, online name and property services) are left out. Everything here works offline."
+msgstr "不包含原厂商运营的在线功能（云存储与共享、账户登录、在线命名与性质服务）。这里的一切均可离线使用。"
+
+#: app/seq.rs
+msgid "Only the 20 standard amino acids (and U) can be drawn as a structure"
+msgstr "只有 20 种标准氨基酸（和 U）可以绘制为结构"
+
+#: app/menus.rs
+msgid "Only the object, no pictures: LibreOffice (Writer, Calc, Impress, Draw) pastes an object you can double-click to edit here. Word can't paste this copy; use the normal Copy for Word."
+msgstr "仅对象，不含图片：LibreOffice（Writer、Calc、Impress、Draw）会粘贴一个可双击在此编辑的对象。Word 无法粘贴此内容；用于 Word 请使用普通的“复制”。"
+
+#: app.rs
+msgid "Open"
+msgstr "打开"
+
+#: app/seq.rs
+msgid "Open FASTA…"
+msgstr "打开 FASTA…"
+
+#: app/menus.rs
+msgid "Open Recent"
+msgstr "打开最近使用的文档"
+
+#: app/menus.rs
+msgid "Open Templates"
+msgstr "打开模板"
+
+#: app.rs
+msgid "Open a file (⌘O)"
+msgstr "打开文件 (⌘O)"
+
+#: app/tpl.rs
+msgid "Open chain"
+msgstr "开链"
+
+#: app.rs
+msgid "Open the embedded objects log"
+msgstr "打开嵌入对象日志"
+
+#: app.rs
+msgid "Opened a new document in a new window; this drawing stays here"
+msgstr "已在新窗口中打开新文档；此文档仍保留在这里"
+
+#: app/menus.rs
+msgid "Opened the drawing in the system viewer; print from there"
+msgstr "已在系统查看器中打开绘图；请从那里打印"
+
+#: app.rs
+msgid "Opened {}"
+msgstr "已打开 {}"
+
+#: app.rs
+msgid "Opened {} — {} item this app can't show is kept and will be saved back unchanged"
+msgid_plural "Opened {} — {} items this app can't show are kept and will be saved back unchanged"
+msgstr[0] "已打开 {} — {} 个本程序无法显示的项目已保留，保存时将原样写回"
+
+#: app.rs
+msgid "Opening {} in a new window"
+msgstr "正在新窗口中打开 {}"
+
+#: app.rs
+msgid "Opens and saves CDX and CDXML documents (.cdx, .cdxml, .ctp), molfiles V2000/V3000, SD files, reaction files V2000/V3000, CML and SMILES. Exports PDF, EPS, SVG, PNG, JPEG, GIF, BMP and TIFF. Parts of a CDX or CDXML document this app can't show are kept and written back when you save in the same format."
+msgstr "可打开和保存 CDX 与 CDXML 文档（.cdx、.cdxml、.ctp）、molfile V2000/V3000、SD 文件、反应文件 V2000/V3000、CML 和 SMILES。可导出 PDF、EPS、SVG、PNG、JPEG、GIF、BMP 和 TIFF。CDX 或 CDXML 文档中本程序无法显示的部分会被保留，并在以相同格式保存时写回。"
+
+#: app/menus.rs
+msgid "Open…"
+msgstr "打开…"
+
+#: app/menus.rs
+msgid "Orange"
+msgstr "橙色"
+
+#: app/shapeui.rs
+msgctxt "stacking"
+msgid "Order"
+msgstr "顺序"
+
+#: elements.rs
+msgid "Osmium"
+msgstr "锇"
+
+#: app.rs
+msgid "Other Color"
+msgstr "其他颜色"
+
+#: app/isotope.rs
+msgid "Other mass numbers: right-click an atom ▸ Isotope."
+msgstr "其他质量数：右键点击原子 ▸ 同位素。"
+
+#: app.rs app/menus.rs
+msgid "Other…"
+msgstr "其他…"
+
+#: app.rs
+msgid "Oval"
+msgstr "椭圆"
+
+#: app/shapeui.rs
+msgid "Own color"
+msgstr "自定颜色"
+
+#: elements.rs
+msgid "Oxygen"
+msgstr "氧"
+
+#: app.rs
+msgid "Page"
+msgstr "页面"
+
+#: elements.rs
+msgid "Palladium"
+msgstr "钯"
+
+#: app.rs
+msgid "Paper"
+msgstr "纸张"
+
+#: app.rs
+msgid "Paper size"
+msgstr "纸张大小"
+
+#: app.rs
+msgid "Parentheses"
+msgstr "圆括号"
+
+#: app/menus.rs app/nmrui.rs app/panels.rs
+msgid "Paste"
+msgstr "粘贴"
+
+#: app/seq.rs
+msgid "Paste FASTA"
+msgstr "粘贴 FASTA"
+
+#: app/menus.rs
+msgid "Paste Special"
+msgstr "选择性粘贴"
+
+#: app.rs
+msgid "Pasted"
+msgstr "已粘贴"
+
+#: app/panels.rs
+msgid "Pasted the analysis under the structure"
+msgstr "已将分析结果粘贴到结构下方"
+
+#: app/nmrui.rs
+msgid "Pasted the predicted NMR peaks under the structure"
+msgstr "已将预测的 NMR 峰粘贴到结构下方"
+
+#: app/panels.rs
+msgid "Pasted the properties under the structure"
+msgstr "已将性质粘贴到结构下方"
+
+#: app.rs
+msgid "Pasted the structure from the clipboard; edit it, then Copy and paste it back"
+msgstr "已从剪贴板粘贴结构；编辑后复制并粘贴回去"
+
+#: app/panels.rs
+msgid "Peaks ({})"
+msgstr "峰 ({})"
+
+#: templates.rs
+msgid "Pentoses"
+msgstr "戊糖"
+
+#: app/panels.rs
+msgid "Periodic Table"
+msgstr "元素周期表"
+
+#: templates.rs
+msgid "Phenanthrene"
+msgstr "菲"
+
+#: templates.rs
+msgid "Phenylalanine"
+msgstr "苯丙氨酸"
+
+#: elements.rs
+msgid "Phosphorus"
+msgstr "磷"
+
+#: app/shapeui.rs
+msgid "Pick a shape above and drag in the drawing. Select one shape and drag the squares on its sides and corners to resize it; Shift at a corner keeps the proportions. A selected line has a square at each end."
+msgstr "在上方选择形状，然后在图中拖动。选中一个形状，拖动其边和角上的方块可调整大小；在角上按住 Shift 可保持比例。选中的线条两端各有一个方块。"
+
+#: app/tpl.rs
+msgid "Pick a template first"
+msgstr "请先选择模板"
+
+#: icons.rs
+msgid "Pick a template from the list, then click in the drawing to place it."
+msgstr "从列表中选择模板，然后在文档中点击以放置。"
+
+#: app.rs
+msgid "Pick a tool on the left and click or drag here to draw."
+msgstr "在左侧选择工具，然后在此处点击或拖动进行绘制。"
+
+#: app/tpl.rs
+msgid "Placed {}"
+msgstr "已放置 {}"
+
+#: app/menus.rs
+msgid "Plain"
+msgstr "常规"
+
+#: app/menus.rs
+msgid "Plain / Bold / Italic / Formula text"
+msgstr "常规 / 粗体 / 斜体 / 化学式文本"
+
+#: app/menus.rs
+msgid "Plain Line"
+msgstr "普通线条"
+
+#: arrows.rs
+msgid "Plain line"
+msgstr "普通线条"
+
+#: app/arrowpick.rs
+msgid "Plain line. Picking a style also changes the selected arrows."
+msgstr "普通线条。选择样式时，选中的箭头也会随之更改。"
+
+#: elements.rs
+msgid "Platinum"
+msgstr "铂"
+
+#: elements.rs
+msgid "Plutonium"
+msgstr "钚"
+
+#: app.rs
+msgid "Point at an atom or a bond and type a key. When the pointer is away from the structure, keys act on the hotspot (green dot): the atom you last changed. Arrow keys move the hotspot along bonds; Esc clears it; Delete removes what you point at."
+msgstr "将指针指向原子或化学键并按键。当指针远离结构时，按键作用于活动原子（绿点），即最后更改的原子。方向键可沿化学键移动活动原子；Esc 取消标记；Delete 删除所指内容。"
+
+#: elements.rs
+msgid "Polonium"
+msgstr "钋"
+
+#: app.rs
+msgid "Portrait"
+msgstr "纵向"
+
+#: app/panels.rs
+msgid "Positions are measured from the ruler origin; Y grows downwards. Angles are counter-clockwise from the right."
+msgstr "位置从标尺原点开始测量；Y 向下增大。角度从右侧起按逆时针计算。"
+
+#: icons.rs
+msgid "Positive Charge"
+msgstr "正电荷"
+
+#: elements.rs
+msgid "Potassium"
+msgstr "钾"
+
+#: elements.rs
+msgid "Praseodymium"
+msgstr "镨"
+
+#: app/menus.rs
+msgid "Predict ³¹P-NMR Shifts"
+msgstr "预测 ³¹P NMR 化学位移"
+
+#: app/menus.rs
+msgid "Predict ¹H-NMR Shifts"
+msgstr "预测 ¹H NMR 化学位移"
+
+#: app/menus.rs
+msgid "Predict ¹³C-NMR Shifts"
+msgstr "预测 ¹³C NMR 化学位移"
+
+#: app/menus.rs
+msgid "Predict ¹⁵N-NMR Shifts"
+msgstr "预测 ¹⁵N NMR 化学位移"
+
+#: app/menus.rs
+msgid "Predict ¹⁹F-NMR Shifts"
+msgstr "预测 ¹⁹F NMR 化学位移"
+
+#: app/menus.rs
+msgid "Print…"
+msgstr "打印…"
+
+#: app.rs
+msgid "Programs that can't hold embedded objects at all (WordCraft, DeckCraft, image editors) always paste a sharp picture with a see-through background. The structure is stored inside that picture, so if the program keeps the picture as it is, copying it back and pasting here gives the editable structure."
+msgstr "完全不支持嵌入对象的程序（WordCraft、DeckCraft、图像编辑器）始终会粘贴一张背景透明的清晰图片。结构保存在该图片中，因此只要程序不改动图片，将其复制回来并粘贴到此处即可得到可编辑的结构。"
+
+#: templates.rs
+msgid "Proline"
+msgstr "脯氨酸"
+
+#: elements.rs
+msgid "Promethium"
+msgstr "钷"
+
+#: app/panels.rs
+msgid "Properties"
+msgstr "性质"
+
+#: app/panels.rs
+msgid "Property"
+msgstr "性质"
+
+#: elements.rs
+msgid "Protactinium"
+msgstr "镤"
+
+#: sequence.rs
+msgid "Protein"
+msgstr "蛋白质"
+
+#: sugars.rs
+msgid "Psico"
+msgstr "阿洛酮"
+
+#: sugars.rs
+msgid "Psicose"
+msgstr "阿洛酮糖"
+
+#: app.rs templates.rs
+msgid "Purine"
+msgstr "嘌呤"
+
+#: app/menus.rs
+msgid "Purple"
+msgstr "紫色"
+
+#: app.rs
+msgid "Put back in its usual place"
+msgstr "已放回通常位置"
+
+#: app.rs
+msgid "Putting the changes into {}…"
+msgstr "正在将更改写入 {}…"
+
+#: app/tpl.rs
+msgid "Pyranose"
+msgstr "吡喃糖"
+
+#: app.rs templates.rs
+msgid "Pyridine"
+msgstr "吡啶"
+
+#: templates.rs
+msgid "Pyrimidine"
+msgstr "嘧啶"
+
+#: templates.rs
+msgid "Pyrrole"
+msgstr "吡咯"
+
+#: templates.rs
+msgid "Quinoline"
+msgstr "喹啉"
+
+#: app/menus.rs
+msgid "Quit"
+msgstr "退出"
+
+#: macapp.rs
+msgid "Quit Formula"
+msgstr "退出 Formula"
+
+#: sequence.rs
+msgid "RNA"
+msgstr "RNA"
+
+#: templates.rs
+msgid "RNA Templates"
+msgstr "RNA 模板"
+
+#: icons.rs
+msgid "Radical"
+msgstr "自由基"
+
+#: elements.rs
+msgid "Radium"
+msgstr "镭"
+
+#: elements.rs
+msgid "Radon"
+msgstr "氡"
+
+#: app/menus.rs
+msgid "Reaction Arrow"
+msgstr "反应箭头"
+
+#: app.rs
+msgid "Reaction Molfile (*.rxn)"
+msgstr "反应 Molfile (*.rxn)"
+
+#: app.rs app/menus.rs
+msgid "Reaction Molfile V2000 (*.rxn)"
+msgstr "反应 Molfile V2000 (*.rxn)"
+
+#: app/menus.rs
+msgid "Reaction Molfile V3000 (*.rxn)"
+msgstr "反应 Molfile V3000 (*.rxn)"
+
+#: arrows.rs
+msgid "Reaction arrow"
+msgstr "反应箭头"
+
+#: app.rs app/menus.rs
+msgid "Ready"
+msgstr "就绪"
+
+#: app.rs
+msgid "Rectangle"
+msgstr "矩形"
+
+#: app/colorpick.rs app/menus.rs
+msgid "Red"
+msgstr "红色"
+
+#: app/menus.rs
+msgid "Redo"
+msgstr "重做"
+
+#: app/menus.rs
+msgid "Reduce"
+msgstr "缩小"
+
+#: app.rs
+msgid "Removed the charge (erase again to remove the atom)"
+msgstr "已移除电荷（再次擦除可删除原子）"
+
+#: app.rs
+msgid "Removed the radical (erase again to remove the atom)"
+msgstr "已移除自由基（再次擦除可删除原子）"
+
+#: app/panels.rs
+msgid "Report…"
+msgstr "报告…"
+
+#: app.rs
+msgid "Resized"
+msgstr "已调整大小"
+
+#: app.rs
+msgid "Resizing to {}%"
+msgstr "正在调整大小至 {}%"
+
+#: app.rs
+msgid "Resizing to {}% × {}%  (Shift at a corner keeps the proportions)"
+msgstr "正在调整大小至 {}% × {}%  （在角上按住 Shift 可保持比例）"
+
+#: app/menus.rs
+msgid "Resonance Arrow"
+msgstr "共振箭头"
+
+#: arrows.rs
+msgid "Resonance arrow"
+msgstr "共振箭头"
+
+#: app.rs
+msgid "Restore"
+msgstr "恢复"
+
+#: app.rs
+msgid "Restored the drawing. Save it to keep it."
+msgstr "已恢复绘图。请保存以保留它。"
+
+#: app/menus.rs
+msgid "Retrosynthetic Arrow"
+msgstr "逆合成箭头"
+
+#: arrows.rs
+msgid "Retrosynthetic arrow"
+msgstr "逆合成箭头"
+
+#: app/seq.rs
+msgid "Reverse Complement"
+msgstr "反向互补链"
+
+#: sugars.rs
+msgid "Rhamno"
+msgstr "鼠李"
+
+#: sugars.rs
+msgid "Rhamnose (6-deoxymannose)"
+msgstr "鼠李糖 (6-脱氧甘露糖)"
+
+#: elements.rs
+msgid "Rhenium"
+msgstr "铼"
+
+#: elements.rs
+msgid "Rhodium"
+msgstr "铑"
+
+#: sugars.rs
+msgid "Ribo"
+msgstr "核"
+
+#: sugars.rs
+msgid "Ribose"
+msgstr "核糖"
+
+#: sugars.rs
+msgid "Ribulo"
+msgstr "核酮"
+
+#: sugars.rs
+msgid "Ribulose"
+msgstr "核酮糖"
+
+#: app/menus.rs
+msgid "Right"
+msgstr "右对齐"
+
+#: arrange.rs
+msgid "Right Edges"
+msgstr "右边缘"
+
+#: app.rs
+msgid "Ring added"
+msgstr "已添加环"
+
+#: app/panels.rs
+msgid "Rings:"
+msgstr "环："
+
+#: elements.rs
+msgid "Roentgenium"
+msgstr "𬬭"
+
+#: app/panels.rs
+msgid "Rotatable bonds:"
+msgstr "可旋转键："
+
+#: app.rs
+msgid "Rotate"
+msgstr "旋转"
+
+#: app/menus.rs
+msgid "Rotate 180° Horizontal"
+msgstr "水平翻转 180°（保持构型）"
+
+#: app/menus.rs
+msgid "Rotate 180° Horizontal / Vertical"
+msgstr "水平 / 垂直翻转 180°（保持构型）"
+
+#: app/menus.rs
+msgid "Rotate 180° Vertical"
+msgstr "垂直翻转 180°（保持构型）"
+
+#: app/menus.rs
+msgid "Rotate by"
+msgstr "旋转角度"
+
+#: app.rs
+msgid "Rotated 180° about the horizontal axis"
+msgstr "已绕水平轴旋转 180°"
+
+#: app.rs
+msgid "Rotated 180° about the vertical axis"
+msgstr "已绕垂直轴旋转 180°"
+
+#: app.rs
+msgid "Rotated the selected part 180° about the bond joining it to the rest"
+msgstr "已将选中部分绕其与其余部分相连的键旋转 180°"
+
+#: app.rs
+msgid "Rotated {}° clockwise"
+msgstr "已顺时针旋转 {}°"
+
+#: app.rs
+msgid "Rotated {}° counter-clockwise"
+msgstr "已逆时针旋转 {}°"
+
+#: app/menus.rs
+msgid "Rotate…"
+msgstr "旋转…"
+
+#: app.rs
+msgid "Rotating {}°  (hold Shift for 15° steps)"
+msgstr "正在旋转 {}°  （按住 Shift 以 15° 为步长）"
+
+#: arrows.rs
+msgid "Rotation arrow"
+msgstr "旋转箭头"
+
+#: app/shapeui.rs
+msgid "Rounded"
+msgstr "圆角"
+
+#: app.rs
+msgid "Rounded Rectangle"
+msgstr "圆角矩形"
+
+#: elements.rs
+msgid "Rubidium"
+msgstr "铷"
+
+#: elements.rs
+msgid "Ruthenium"
+msgstr "钌"
+
+#: elements.rs
+msgid "Rutherfordium"
+msgstr "𬬻"
+
+#: app.rs app/menus.rs
+msgid "SDfile (*.sdf)"
+msgstr "SD 文件 (*.sdf)"
+
+#: app.rs app/nmrui.rs
+msgid "SVG picture (*.svg)"
+msgstr "SVG 图片 (*.svg)"
+
+#: app/panels.rs
+msgid "Salt:"
+msgstr "盐："
+
+#: elements.rs
+msgid "Samarium"
+msgstr "钐"
+
+#: app.rs
+msgid "Sans-serif"
+msgstr "无衬线"
+
+#: app/colorpick.rs
+msgid "Saturation"
+msgstr "饱和度"
+
+#: app.rs app/menus.rs
+msgid "Save"
+msgstr "保存"
+
+#: app.rs
+msgid "Save (⌘S)"
+msgstr "保存 (⌘S)"
+
+#: app/menus.rs
+msgid "Save As…"
+msgstr "另存为…"
+
+#: app/seq.rs
+msgid "Save FASTA…"
+msgstr "保存 FASTA…"
+
+#: app/nmrui.rs
+msgid "Save Spectrum as Picture"
+msgstr "将谱图另存为图片"
+
+#: app.rs
+msgid "Save changes before closing?"
+msgstr "关闭前是否保存更改？"
+
+#: app/nmrui.rs
+msgid "Save picture…"
+msgstr "保存图片…"
+
+#: app/nmrui.rs
+msgid "Save this spectrum as a picture (PNG, JPEG, TIFF, SVG, PDF or EPS)"
+msgstr "将此谱图保存为图片（PNG、JPEG、TIFF、SVG、PDF 或 EPS）"
+
+#: app.rs
+msgid "Saved picture {}"
+msgstr "已保存图片 {}"
+
+#: app/nmrui.rs
+msgid "Saved the spectrum as {}"
+msgstr "已将谱图保存为 {}"
+
+#: app.rs app/seq.rs
+msgid "Saved {}"
+msgstr "已保存 {}"
+
+#: app.rs
+msgid "Saving picture {}…"
+msgstr "正在保存图片 {}…"
+
+#: app.rs
+msgid "Scale"
+msgstr "缩放"
+
+#: app.rs
+msgid "Scale to:"
+msgstr "缩放至："
+
+#: app.rs
+msgid "Scaled to {}% (bonds, line widths and labels together)"
+msgstr "已缩放至 {}%（键、线宽和标签一起缩放）"
+
+#: app/menus.rs
+msgid "Scale…"
+msgstr "缩放…"
+
+#: app.rs
+msgid "Scaling to {}%"
+msgstr "正在缩放至 {}%"
+
+#: elements.rs
+msgid "Scandium"
+msgstr "钪"
+
+#: elements.rs
+msgid "Seaborgium"
+msgstr "𬭳"
+
+#: app/panels.rs
+msgid "Sel X:"
+msgstr "选区 X："
+
+#: app/panels.rs
+msgid "Sel Y:"
+msgstr "选区 Y："
+
+#: app/menus.rs
+msgid "Select All"
+msgstr "全选"
+
+#: app/panels.rs
+msgid "Select a single structure to see its properties."
+msgstr "选中单个结构以查看其性质。"
+
+#: app/panels.rs
+msgid "Select a single structure."
+msgstr "请选中单个结构。"
+
+#: app/menus.rs
+msgid "Select atoms or a structure to change its label size"
+msgstr "选中原子或结构以更改其标签大小"
+
+#: app/isotope.rs
+msgid "Select atoms, or right-click one."
+msgstr "请选中原子，或右键点击一个原子。"
+
+#: app/menus.rs
+msgid "Select shapes, arrows or text to change their stacking order"
+msgstr "选中形状、箭头或文本以更改其叠放顺序"
+
+#: app.rs
+msgid "Select something first, then pick a color"
+msgstr "请先选中内容，然后选择颜色"
+
+#: app/menus.rs
+msgid "Select text, or characters in the text being edited"
+msgstr "请选中文本，或正在编辑的文本中的字符"
+
+#: app/menus.rs
+msgid "Select the objects to group or ungroup"
+msgstr "请选中要组合或取消组合的对象"
+
+#: app.rs
+msgid "Select three or more objects to distribute"
+msgstr "请选中三个或更多对象进行分布"
+
+#: app.rs
+msgid "Select two or more objects to align"
+msgstr "请选中两个或更多对象进行对齐"
+
+#: app.rs
+msgid "Select two or more objects to distribute"
+msgstr "请选中两个或更多对象进行分布"
+
+#: app/menus.rs
+msgid "Select two or more objects to group"
+msgstr "请选中两个或更多对象进行组合"
+
+#: app.rs
+msgid "Selecting"
+msgstr "选择方法"
+
+#: app/panels.rs
+msgid "Selection"
+msgstr "选中内容"
+
+#: elements.rs
+msgid "Selenium"
+msgstr "硒"
+
+#: app/menus.rs app/shapeui.rs
+msgid "Send to Back"
+msgstr "置于底层"
+
+#: app/menus.rs
+msgid "Sent to back"
+msgstr "已置于底层"
+
+#: app.rs
+msgid "Serif"
+msgstr "衬线"
+
+#: templates.rs
+msgid "Serine"
+msgstr "丝氨酸"
+
+#: macapp.rs
+msgid "Services"
+msgstr "服务"
+
+#: app/isotope.rs
+msgid "Set"
+msgstr "设置"
+
+#: app/shapeui.rs
+msgid "Settings for new lines and shapes. Select shapes to change them."
+msgstr "新建线条和形状的设置。选中形状可更改它们。"
+
+#: app/panels.rs
+msgid "Shape"
+msgstr "形状"
+
+#: app/shapeui.rs icons.rs
+msgid "Shapes and Brackets"
+msgstr "形状和括号"
+
+#: app/nmrui.rs
+msgid "Share of molecules carrying the label. Below 100 %, a ¹⁵N–H shows as a doublet (labelled) over a singlet (unlabelled)."
+msgstr "带有标记的分子所占比例。低于 100 % 时，¹⁵N–H 显示为双峰（已标记）叠加在单峰（未标记）上。"
+
+#: doc.rs
+msgid "Short dashes"
+msgstr "短虚线"
+
+#: app/menus.rs
+msgid "Shortcuts Cheat Sheet"
+msgstr "键盘快捷键速查表"
+
+#: macapp.rs
+msgid "Show All"
+msgstr "全部显示"
+
+#: app/menus.rs
+msgid "Show Analysis Window"
+msgstr "显示分析窗口"
+
+#: app/menus.rs
+msgid "Show Biopolymer Window"
+msgstr "显示生物聚合物窗口"
+
+#: app/menus.rs
+msgid "Show Carbon Labels"
+msgstr "显示碳标签"
+
+#: app/menus.rs
+msgid "Show Chemical Properties Window"
+msgstr "显示化学性质窗口"
+
+#: app/menus.rs
+msgid "Show Chemical Warnings"
+msgstr "显示化学警告"
+
+#: app.rs
+msgid "Show Crash Log"
+msgstr "显示崩溃日志"
+
+#: app/menus.rs
+msgid "Show Crosshair"
+msgstr "显示十字光标"
+
+#: app/menus.rs
+msgid "Show Document"
+msgstr "显示文档"
+
+#: app/menus.rs
+msgid "Show Document Settings"
+msgstr "显示文档设置"
+
+#: app/menus.rs
+msgid "Show Grid"
+msgstr "显示网格"
+
+#: app/menus.rs
+msgid "Show Info Window"
+msgstr "显示信息窗口"
+
+#: app/menus.rs
+msgid "Show NMR Window"
+msgstr "显示 NMR 窗口"
+
+#: app/menus.rs
+msgid "Show Name ↔ Structure Window"
+msgstr "显示 名称 ↔ 结构 窗口"
+
+#: app/menus.rs
+msgid "Show Page"
+msgstr "显示页面"
+
+#: app/menus.rs
+msgid "Show Periodic Table Window"
+msgstr "显示元素周期表"
+
+#: app/menus.rs
+msgid "Show Rulers"
+msgstr "显示标尺"
+
+#: app.rs
+msgid "Show Whole Page"
+msgstr "显示整页"
+
+#: app.rs
+msgid "Show carbon labels"
+msgstr "显示碳标签"
+
+#: app.rs
+msgid "Show chemical warnings"
+msgstr "显示化学警告"
+
+#: app/nmrui.rs
+msgid "Show shifts on the structure"
+msgstr "在结构上显示化学位移"
+
+#: app.rs
+msgid "Show terminal carbon labels"
+msgstr "显示末端碳标签"
+
+#: app.rs
+msgid "Show the page"
+msgstr "显示页面"
+
+#: app.rs
+msgid "Side Panel"
+msgstr "侧边栏"
+
+#: elements.rs
+msgid "Silicon"
+msgstr "硅"
+
+#: elements.rs
+msgid "Silver"
+msgstr "银"
+
+#: app/seq.rs
+msgid "Single strand with 5′-OH and 3′-OH ends."
+msgstr "具有 5′-OH 和 3′-OH 末端的单链。"
+
+#: app/menus.rs
+msgid "Size"
+msgstr "大小"
+
+#: sugars.rs
+msgid "Skew-boat"
+msgstr "扭船式"
+
+#: elements.rs
+msgid "Sodium"
+msgstr "钠"
+
+#: doc.rs
+msgid "Solid"
+msgstr "实线"
+
+#: icons.rs
+msgid "Solid Bond"
+msgstr "单键"
+
+#: sugars.rs
+msgid "Sorbo"
+msgstr "山梨"
+
+#: sugars.rs
+msgid "Sorbose"
+msgstr "山梨糖"
+
+#: app/seq.rs
+msgid "Standard genetic code, first reading frame; * marks a stop"
+msgstr "标准遗传密码，第一阅读框；* 表示终止密码子"
+
+#: app.rs
+msgid "Started by a document, but could not connect to it; details are in {}"
+msgstr "由文档启动，但无法连接到该文档；详情见 {}"
+
+#: app/shapeui.rs
+msgid "Straight"
+msgstr "直角"
+
+#: elements.rs
+msgid "Strontium"
+msgstr "锶"
+
+#: app/menus.rs
+msgid "Structure"
+msgstr "结构"
+
+#: app/menus.rs
+msgid "Structure from Text (SMILES, Molfile, CDXML or Name)"
+msgstr "从文本生成结构（SMILES、Molfile、CDXML 或名称）"
+
+#: app.rs
+msgid "Structure in {}"
+msgstr "{} 中的结构"
+
+#: app.rs
+msgid "Structure to Name"
+msgstr "结构转名称"
+
+#: app/nmrui.rs app/panels.rs
+msgid "Structure {}"
+msgstr "结构 {}"
+
+#: app/menus.rs
+msgid "Style"
+msgstr "样式"
+
+#: app.rs
+msgid "Style:"
+msgstr "样式："
+
+#: app/menus.rs
+msgid "Subscript"
+msgstr "下标"
+
+#: app/menus.rs
+msgid "Subscript; in text being edited, the selected characters"
+msgstr "下标；在正在编辑的文本中应用于选中的字符"
+
+#: app/tpl.rs
+msgid "Sugar Builder: any sugar, any projection or conformer"
+msgstr "糖构建器：任意糖、任意投影式或构象"
+
+#: app/tpl.rs
+msgid "Sugar:"
+msgstr "糖："
+
+#: elements.rs
+msgid "Sulfur"
+msgstr "硫"
+
+#: app/menus.rs
+msgid "Superscript"
+msgstr "上标"
+
+#: app/menus.rs
+msgid "Superscript; in text being edited, the selected characters"
+msgstr "上标；在正在编辑的文本中应用于选中的字符"
+
+#: app/panels.rs
+msgid "Systematic name worked out from the structure by the IUPAC rules; no online service is used."
+msgstr "根据 IUPAC 规则由结构推导出的系统名称；不使用任何在线服务。"
+
+#: arrange.rs
+msgid "T/B Centers"
+msgstr "垂直居中"
+
+#: app.rs
+msgid "Table…"
+msgstr "元素表…"
+
+#: sugars.rs
+msgid "Tagato"
+msgstr "塔格"
+
+#: sugars.rs
+msgid "Tagatose"
+msgstr "塔格糖"
+
+#: sugars.rs
+msgid "Talo"
+msgstr "塔罗"
+
+#: sugars.rs
+msgid "Talose"
+msgstr "塔罗糖"
+
+#: elements.rs
+msgid "Tantalum"
+msgstr "钽"
+
+#: elements.rs
+msgid "Technetium"
+msgstr "锝"
+
+#: elements.rs
+msgid "Tellurium"
+msgstr "碲"
+
+#: app.rs
+msgid "Template:"
+msgstr "模板："
+
+#: app.rs icons.rs
+msgid "Templates"
+msgstr "模板"
+
+#: elements.rs
+msgid "Tennessine"
+msgstr "鿬"
+
+#: elements.rs
+msgid "Terbium"
+msgstr "铽"
+
+#: app/menus.rs icons.rs
+msgid "Text"
+msgstr "文本"
+
+#: app/menus.rs
+msgid "Text as Caption"
+msgstr "作为普通文本"
+
+#: app/menus.rs
+msgid "Text:"
+msgstr "文本："
+
+#: elements.rs
+msgid "Thallium"
+msgstr "铊"
+
+#: cdx.rs
+msgid "The CDX document object was not found."
+msgstr "未找到 CDX 文档对象。"
+
+#: app.rs
+msgid "The clipboard has no structure or text this app understands"
+msgstr "剪贴板中没有本程序能识别的结构或文本"
+
+#: app/colorpick.rs
+msgid "The color before: click to go back to it"
+msgstr "原来的颜色：点击可恢复"
+
+#: app.rs
+msgid "The document holding this structure isn't connected any more; use Save As to keep a copy"
+msgstr "包含此结构的文档已断开连接；请用“另存为”保留一份副本"
+
+#: app.rs
+msgid "The document sent no structure: draw one here, then close this window to put it into the document"
+msgstr "文档未发送结构：请在此绘制一个，然后关闭此窗口将其放入文档"
+
+#: app/panels.rs
+msgid "The ions drawn, named together as one salt."
+msgstr "所绘制的离子，合并命名为一种盐。"
+
+#: app/menus.rs
+msgid "The links open in your web browser. The tables belong to the publisher, so they are not copied into Formula."
+msgstr "链接会在网页浏览器中打开。这些数据表归出版社所有，因此没有复制到 Formula 中。"
+
+#: app.rs
+msgid "The names of compounds in this language have not been checked by a native speaker, and some may be wrong."
+msgstr "中文化合物名称未经母语人士检查，其中一些可能有误。"
+
+#: app/colorpick.rs
+msgid "The new color"
+msgstr "新颜色"
+
+#: app/menus.rs
+msgid "The object with its pictures: Word, PowerPoint and Excel paste an object you can double-click to edit here; programs that can't hold objects (WordCraft, DeckCraft, image editors) paste the picture. LibreOffice pastes a picture."
+msgstr "对象及其图片：Word、PowerPoint 和 Excel 会粘贴一个可双击在此编辑的对象；不支持对象的程序（WordCraft、DeckCraft、图像编辑器）会粘贴图片。LibreOffice 会粘贴图片。"
+
+#: app/menus.rs
+msgid "The paper at the publisher (ACS)"
+msgstr "出版社网站上的论文 (ACS)"
+
+#: app.rs
+msgid "The selection (or the whole drawing) grows or shrinks around its center."
+msgstr "选中内容（或整个绘图）以其中心为基准放大或缩小。"
+
+#: app.rs
+msgid "The structure from the document could not be read ({})"
+msgstr "无法读取来自文档的结构（{}）"
+
+#: app.rs
+msgid "The translation into {} has not been checked by a native speaker. Its quality is not guaranteed."
+msgstr "{} 翻译未经母语人士校对，不保证翻译质量。"
+
+#: app/nmrui.rs
+msgid "There is no fluorine in the drawing (or the selection)."
+msgstr "文档（或选中内容）中没有氟。"
+
+#: app/nmrui.rs
+msgid "There is no phosphorus in the drawing (or the selection)."
+msgstr "文档（或选中内容）中没有磷。"
+
+#: app/menus.rs app/seq.rs
+msgid "There is no text on the clipboard"
+msgstr "剪贴板中没有文本"
+
+#: templates.rs
+msgid "Thiophene"
+msgstr "噻吩"
+
+#: app.rs
+msgid "This document"
+msgstr "此文档"
+
+#: app.rs
+msgid "This drawing: {:.2} × {:.2} cm, {:.0} % of the page width and {:.0} % of its height."
+msgstr "此绘图：{:.2} × {:.2} cm，占页面宽度的 {:.0} % 和高度的 {:.0} %。"
+
+#: cdx.rs
+msgid "This is not a CDX file (its header is missing)."
+msgstr "这不是 CDX 文件（缺少文件头）。"
+
+#: cdx.rs
+msgid "This is not a CDXML file."
+msgstr "这不是 CDXML 文件。"
+
+#: app/panels.rs
+msgid "This structure has a group the estimation method has no value for"
+msgstr "此结构含有估算方法没有对应数值的基团"
+
+#: elements.rs
+msgid "Thorium"
+msgstr "钍"
+
+#: templates.rs
+msgid "Threonine"
+msgstr "苏氨酸"
+
+#: elements.rs
+msgid "Thulium"
+msgstr "铥"
+
+#: templates.rs
+msgid "Thymidine 5′-monophosphate (T)"
+msgstr "胸苷 5′-单磷酸 (T)"
+
+#: templates.rs
+msgid "Thymine"
+msgstr "胸腺嘧啶"
+
+#: templates.rs
+msgid "Thymine (T), a pyrimidine base of DNA"
+msgstr "胸腺嘧啶 (T)，DNA 中的嘧啶碱基"
+
+#: app.rs
+msgid "Tidy bond lengths and angles (⇧⌘K)"
+msgstr "整理键长和键角 (⇧⌘K)"
+
+#: elements.rs
+msgid "Tin"
+msgstr "锡"
+
+#: elements.rs
+msgid "Titanium"
+msgstr "钛"
+
+#: app.rs
+msgid "To go back, choose “{}” in the same menu."
+msgstr "要恢复为英文，请在同一菜单中选择“{}”。"
+
+#: app/seq.rs
+msgid "Tools"
+msgstr "工具"
+
+#: arrange.rs
+msgid "Top Edges"
+msgstr "顶边"
+
+#: app/panels.rs
+msgid "Tracking"
+msgstr "指针位置"
+
+#: app/seq.rs
+msgid "Transcribe to RNA"
+msgstr "转录为 RNA"
+
+#: app/seq.rs
+msgid "Translate to Protein"
+msgstr "翻译为蛋白质"
+
+#: app.rs
+msgid "Transportable Graphics files use a closed, undocumented format, so this app can't read them."
+msgstr "Transportable Graphics 文件采用封闭且未公开的格式，本程序无法读取。"
+
+#: templates.rs
+msgid "Tricyclo[3.3.1.1³,⁷]decane"
+msgstr "三环[3.3.1.1³,⁷]癸烷"
+
+#: icons.rs
+msgid "Triple Bond"
+msgstr "三键"
+
+#: app/panels.rs
+msgid "Trivial name:"
+msgstr "俗名："
+
+#: templates.rs
+msgid "Tryptophan"
+msgstr "色氨酸"
+
+#: elements.rs
+msgid "Tungsten"
+msgstr "钨"
+
+#: app/menus.rs
+msgid "Turn over left-to-right, keeping the stereochemistry. A selected part joined by one bond turns about that bond."
+msgstr "左右翻转，保持立体化学。通过一条键相连的选中部分绕该键旋转。"
+
+#: app/menus.rs
+msgid "Turn over top-to-bottom, keeping the stereochemistry. A selected part joined by one bond turns about that bond."
+msgstr "上下翻转，保持立体化学。通过一条键相连的选中部分绕该键旋转。"
+
+#: sugars.rs
+msgid "Twist"
+msgstr "扭曲式"
+
+#: app.rs
+msgid "Type a name (e.g. caffeine, 2-methylbutane, cyclohexane) or SMILES."
+msgstr "输入英文名称（例如 caffeine、2-methylbutane、cyclohexane）或 SMILES。"
+
+#: app/seq.rs
+msgid "Type or paste letters (MKTAYIAKQR…, ATGGCC…) or a whole FASTA record"
+msgstr "输入或粘贴字母（MKTAYIAKQR…、ATGGCC…）或完整的 FASTA 记录"
+
+#: app/seq.rs
+msgid "Type:"
+msgstr "类型："
+
+#: templates.rs
+msgid "Tyrosine"
+msgstr "酪氨酸"
+
+#: templates.rs
+msgid "UMP"
+msgstr "UMP"
+
+#: arrows.rs
+msgid "Unbalanced equilibrium"
+msgstr "偏移的平衡"
+
+#: app/menus.rs
+msgid "Underline"
+msgstr "下划线"
+
+#: app/menus.rs
+msgid "Underline (⌘U); in text being edited, the selected characters"
+msgstr "下划线 (⌘U)；在正在编辑的文本中应用于选中的字符"
+
+#: app/menus.rs
+msgid "Underline text"
+msgstr "为文本添加下划线"
+
+#: app/menus.rs
+msgid "Underline, Sub- and Superscript"
+msgstr "下划线、下标和上标"
+
+#: app/menus.rs
+msgid "Undo"
+msgstr "撤销"
+
+#: app/menus.rs
+msgid "Ungroup"
+msgstr "取消组合"
+
+#: app/menus.rs
+msgid "Ungrouped"
+msgstr "已取消组合"
+
+#: app/panels.rs
+msgid "Unit"
+msgstr "单位"
+
+#: app.rs
+msgid "Untitled_{}"
+msgstr "未命名_{}"
+
+#: app.rs
+msgid "Updated the structure in {}"
+msgstr "已更新 {} 中的结构"
+
+#: templates.rs
+msgid "Uracil"
+msgstr "尿嘧啶"
+
+#: templates.rs
+msgid "Uracil (U), a pyrimidine base of RNA"
+msgstr "尿嘧啶 (U)，RNA 中的嘧啶碱基"
+
+#: elements.rs
+msgid "Uranium"
+msgstr "铀"
+
+#: templates.rs
+msgid "Uridine 5′-monophosphate (U)"
+msgstr "尿苷 5′-单磷酸 (U)"
+
+#: app/tpl.rs
+msgid "Use This Drawing"
+msgstr "使用此图形"
+
+#: app/shapeui.rs
+msgid "Use the document's line width (Document tab)"
+msgstr "使用文档的线宽（“文档”选项卡）"
+
+#: app.rs
+msgid "Use the drawing settings of another document or stationery file"
+msgstr "使用其他文档或模板文件的绘图设置"
+
+#: app/panels.rs
+msgid "Usual name of a well-known compound, from the built-in list."
+msgstr "常见化合物的惯用名，来自内置列表。"
+
+#: templates.rs
+msgid "Valine"
+msgstr "缬氨酸"
+
+#: app/panels.rs
+msgid "Value"
+msgstr "数值"
+
+#: elements.rs
+msgid "Vanadium"
+msgstr "钒"
+
+#: app.rs
+msgid "Version 3.x .chm files use an old undocumented format, so this app can't read them."
+msgstr "3.x 版本的 .chm 文件采用未公开的旧格式，本程序无法读取。"
+
+#: app.rs
+msgid "Version {}"
+msgstr "版本 {}"
+
+#: app/menus.rs
+msgid "Vertically"
+msgstr "垂直"
+
+#: app/menus.rs
+msgid "View"
+msgstr "显示"
+
+#: app.rs
+msgid "Waiting for the document to send the structure…"
+msgstr "正在等待文档发送结构…"
+
+#: icons.rs
+msgid "Wavy Bond"
+msgstr "波浪键"
+
+#: icons.rs
+msgid "Wedged Bond"
+msgstr "实楔形键"
+
+#: app.rs
+msgid "What Word or PowerPoint asked Formula to do, step by step (useful when something goes wrong)"
+msgstr "Word 或 PowerPoint 要求 Formula 执行的操作，逐步列出（出现问题时很有用）"
+
+#: app/panels.rs
+msgid "Whole drawing"
+msgstr "整个绘图"
+
+#: app/shapeui.rs
+msgid "Width"
+msgstr "线宽"
+
+#: app/panels.rs
+msgid "Width:"
+msgstr "宽度："
+
+#: macapp.rs
+msgid "Window"
+msgstr "窗口"
+
+#: app.rs
+msgid "Word, PowerPoint and other documents"
+msgstr "Word、PowerPoint 和其他文档"
+
+#: elements.rs
+msgid "Xenon"
+msgstr "氙"
+
+#: sugars.rs
+msgid "Xylo"
+msgstr "木"
+
+#: sugars.rs
+msgid "Xylose"
+msgstr "木糖"
+
+#: sugars.rs
+msgid "Xylulo"
+msgstr "木酮"
+
+#: sugars.rs
+msgid "Xylulose"
+msgstr "木酮糖"
+
+#: app/menus.rs
+msgid "Yellow"
+msgstr "黄色"
+
+#: app.rs
+msgid "Your changes will be lost if you don't save them."
+msgstr "如果不保存，您的更改将会丢失。"
+
+#: app.rs
+msgid "Your unsaved drawing was kept ({}). Restore it?"
+msgstr "已保留您未保存的绘图（{}）。要恢复吗？"
+
+#: elements.rs
+msgid "Ytterbium"
+msgstr "镱"
+
+#: elements.rs
+msgid "Yttrium"
+msgstr "钇"
+
+#: elements.rs
+msgid "Zinc"
+msgstr "锌"
+
+#: elements.rs
+msgid "Zirconium"
+msgstr "锆"
+
+#: macapp.rs
+msgid "Zoom"
+msgstr "缩放"
+
+#: app/menus.rs
+msgid "Zoom In"
+msgstr "放大"
+
+#: app/menus.rs
+msgid "Zoom In / Out"
+msgstr "放大 / 缩小视图"
+
+#: app/menus.rs
+msgid "Zoom Out"
+msgstr "缩小"
+
+#: app.rs
+msgid "Zoom in"
+msgstr "放大"
+
+#: app.rs
+msgid "Zoom out"
+msgstr "缩小"
+
+#: app.rs
+msgid "a document"
+msgstr "某个文档"
+
+#: recover.rs
+msgid "a minute ago"
+msgstr "一分钟前"
+
+#: cdx.rs
+msgid "a property runs past the end of the file"
+msgstr "某个属性超出了文件末尾"
+
+#: hotkeys.rs
+msgid "alkyne (C≡C)"
+msgstr "炔 (C≡C)"
+
+#: nmr.rs
+msgid "amidine N="
+msgstr "脒 N="
+
+#: nmr.rs
+msgid "amine N"
+msgstr "胺 N"
+
+#: nmr.rs
+msgid "aminophosphine"
+msgstr "氨基膦"
+
+#: nmr.rs
+msgid "ammonium N"
+msgstr "铵 N"
+
+#: recover.rs
+msgid "an hour ago"
+msgstr "一小时前"
+
+#: arrows.rs
+msgid "anticlockwise"
+msgstr "逆时针"
+
+#: app/menus.rs
+msgid "arrow keys / ⇧ arrow keys"
+msgstr "方向键 / ⇧ 方向键"
+
+#: nmr.rs
+msgid "arylamine N"
+msgstr "芳胺 N"
+
+#: nmr.rs
+msgid "aza-ylide P=N"
+msgstr "氮杂叶立德 P=N"
+
+#: nmr.rs
+msgid "azide Nα"
+msgstr "叠氮 Nα"
+
+#: nmr.rs
+msgid "azide Nβ"
+msgstr "叠氮 Nβ"
+
+#: nmr.rs
+msgid "azide Nγ"
+msgstr "叠氮 Nγ"
+
+#: nmr.rs
+msgid "azo N"
+msgstr "偶氮 N"
+
+#: nmr.rs
+msgid "azole N"
+msgstr "唑 N"
+
+#: formats.rs
+msgid "bad aromatic atom"
+msgstr "无效的芳香原子"
+
+#: formats.rs
+msgid "bad bond"
+msgstr "无效的化学键"
+
+#: xml.rs
+msgid "bad close tag"
+msgstr "无效的结束标签"
+
+#: formats.rs
+msgid "bad counts line"
+msgstr "无效的计数行"
+
+#: formats.rs
+msgid "bad ring number"
+msgstr "无效的环编号"
+
+#: hotkeys.rs
+msgid "bold"
+msgstr "粗"
+
+#: hotkeys.rs
+msgid "bold double"
+msgstr "带一条粗线的双键"
+
+#: app.rs
+msgid "bottom"
+msgstr "下"
+
+#: formats.rs
+msgid "branch before atom"
+msgstr "原子之前出现支链"
+
+#: arrows.rs
+msgid "bulging down"
+msgstr "向下弯曲"
+
+#: arrows.rs
+msgid "bulging up"
+msgstr "向上弯曲"
+
+#: app.rs
+msgid "can't write .{} files from the command line"
+msgstr "无法从命令行写入 .{} 文件"
+
+#: app.rs
+msgid "caption text"
+msgstr "输入文本"
+
+#: nmr.rs
+msgid "carbamate N"
+msgstr "氨基甲酸酯 N"
+
+#: clip.rs
+msgid "clipboard busy"
+msgstr "剪贴板正忙"
+
+#: arrows.rs
+msgid "clockwise"
+msgstr "顺时针"
+
+#: app/panels.rs props.rs
+msgid "cm³/mol"
+msgstr "cm³/mol"
+
+#: formats.rs
+msgid "could not assign aromatic double bonds"
+msgstr "无法分配芳香双键"
+
+#: hotkeys.rs
+msgid "cyclohexane chair, two orientations"
+msgstr "环己烷椅式，两种取向"
+
+#: templates.rs
+msgid "dAMP"
+msgstr "dAMP"
+
+#: templates.rs
+msgid "dCMP"
+msgstr "dCMP"
+
+#: templates.rs
+msgid "dGMP"
+msgstr "dGMP"
+
+#: templates.rs
+msgid "dTMP"
+msgstr "dTMP"
+
+#: hotkeys.rs
+msgid "dashed"
+msgstr "虚线"
+
+#: nmr.rs
+msgid "diarylamine N"
+msgstr "二芳胺 N"
+
+#: hotkeys.rs
+msgid "double with one dashed line"
+msgstr "带一条虚线的双键"
+
+#: app.rs
+msgid "drag to move this end (Shift: 15° steps)"
+msgstr "拖动可移动此端点（Shift：以 15° 为步长）"
+
+#: app.rs
+msgid "drag to resize"
+msgstr "拖动可调整大小"
+
+#: app.rs
+msgid "drag to resize (Shift keeps proportions)"
+msgstr "拖动可调整大小（Shift 保持比例）"
+
+#: app.rs
+msgid "drag to rotate"
+msgstr "拖动可旋转"
+
+#: app.rs
+msgid "drag to scale"
+msgstr "拖动可缩放"
+
+#: app.rs
+msgid "e.g. CC(=O)Oc1ccccc1C(O)=O"
+msgstr "例如 CC(=O)Oc1ccccc1C(O)=O"
+
+#: app.rs
+msgid "e.g. OH"
+msgstr "例如 OH"
+
+#: app/seq.rs
+msgid "e.g. sp|P69905|HBA_HUMAN"
+msgstr "例如 sp|P69905|HBA_HUMAN"
+
+#: hotkeys.rs
+msgid "edit the label"
+msgstr "编辑标签"
+
+#: formats.rs
+msgid "empty SMILES"
+msgstr "SMILES 为空"
+
+#: formats.rs
+msgid "empty bracket atom"
+msgstr "方括号内没有原子"
+
+#: nmr.rs
+msgid "enamine N"
+msgstr "烯胺 N"
+
+#: nmr.rs
+msgid "enol OH (H-bonded)"
+msgstr "烯醇 OH（氢键）"
+
+#: cdx.rs
+msgid "file ends early"
+msgstr "文件提前结束"
+
+#: cdx.rs
+msgid "file nests objects too deeply"
+msgstr "文件中的对象嵌套过深"
+
+#: arrows.rs
+msgid "full head (electron pair)"
+msgstr "完整箭头（电子对）"
+
+#: hotkeys.rs
+msgid "fuse a benzene ring"
+msgstr "稠合苯环"
+
+#: hotkeys.rs
+msgid "fuse a cyclohexane chair, two orientations"
+msgstr "稠合环己烷椅式，两种取向"
+
+#: hotkeys.rs
+msgid "fuse a five-membered ring with two double bonds"
+msgstr "稠合含两个双键的五元环"
+
+#: hotkeys.rs
+msgid "fuse a ring of 3 / 4 / 5 / 6 / 7 / 8 atoms"
+msgstr "稠合 3 / 4 / 5 / 6 / 7 / 8 元环"
+
+#: hotkeys.rs
+msgid "hashed (even width)"
+msgstr "等宽虚线键"
+
+#: hotkeys.rs
+msgid "hashed wedge"
+msgstr "虚楔形"
+
+#: arrows.rs
+msgid "heads at both ends"
+msgstr "两端都有箭头"
+
+#: app/tpl.rs
+msgid "hexose"
+msgstr "己糖"
+
+#: nmr.rs
+msgid "hydrazine N"
+msgstr "肼 N"
+
+#: nmr.rs
+msgid "hydrazone N="
+msgstr "腙 N="
+
+#: nmr.rs
+msgid "imide N"
+msgstr "酰亚胺 N"
+
+#: nmr.rs
+msgid "imine N"
+msgstr "亚胺 N"
+
+#: app/seq.rs
+msgid "is this a protein?"
+msgstr "这是蛋白质吗？"
+
+#: props.rs
+msgid "kJ/mol"
+msgstr "kJ/mol"
+
+#: arrows.rs
+msgid "large head"
+msgstr "大箭头"
+
+#: app.rs
+msgid "left"
+msgstr "左"
+
+#: recover.rs
+msgid "less than a minute ago"
+msgstr "不到一分钟前"
+
+#: app/seq.rs
+msgid "lower case = D-amino acid"
+msgstr "小写字母 = D-氨基酸"
+
+#: arrows.rs
+msgid "lower half head"
+msgstr "下半箭头"
+
+#: arrows.rs
+msgid "medium head"
+msgstr "中等箭头"
+
+#: formats.rs
+msgid "missing atom line"
+msgstr "缺少原子行"
+
+#: formats.rs
+msgid "missing bond line"
+msgstr "缺少化学键行"
+
+#: formats.rs
+msgid "missing counts"
+msgstr "缺少计数"
+
+#: formats.rs
+msgid "molfile too short"
+msgstr "molfile 太短"
+
+#: app/panels.rs
+msgid "n/a"
+msgstr "无数据"
+
+#: app.rs
+msgid "name"
+msgstr "英文名称"
+
+#: xml.rs
+msgid "no XML element found"
+msgstr "未找到 XML 元素"
+
+#: formats.rs
+msgid "no atoms in CML"
+msgstr "CML 中没有原子"
+
+#: clip.rs
+msgid "no clipboard (is a desktop session running?)"
+msgstr "没有剪贴板（桌面会话是否在运行？）"
+
+#: recover.rs
+msgid "no folder for the recovery copy"
+msgstr "没有存放恢复副本的文件夹"
+
+#: sequence.rs
+msgid "no sequences found in the file"
+msgstr "文件中未找到序列"
+
+#: formats.rs
+msgid "no structures found"
+msgstr "未找到结构"
+
+#: app.rs
+msgid "none chosen"
+msgstr "未选择"
+
+#: formats.rs
+msgid "not a reaction file"
+msgstr "不是反应文件"
+
+#: export.rs
+msgid "nothing to save"
+msgstr "没有可保存的内容"
+
+#: nmr.rs
+msgid "oxime N"
+msgstr "肟 N"
+
+#: app/tpl.rs
+msgid "pentose"
+msgstr "戊糖"
+
+#: nmr.rs
+msgid "phosphate"
+msgstr "磷酸酯"
+
+#: nmr.rs
+msgid "phosphinate"
+msgstr "次膦酸酯"
+
+#: nmr.rs
+msgid "phosphine"
+msgstr "膦"
+
+#: nmr.rs
+msgid "phosphine oxide"
+msgstr "氧化膦"
+
+#: nmr.rs
+msgid "phosphite"
+msgstr "亚磷酸酯"
+
+#: nmr.rs
+msgid "phosphonate"
+msgstr "膦酸酯"
+
+#: nmr.rs
+msgid "phosphonium"
+msgstr "鏻"
+
+#: nmr.rs
+msgid "phosphorane"
+msgstr "膦烷"
+
+#: clip.rs
+msgid "pictures on the clipboard aren't supported on this system"
+msgstr "此系统不支持剪贴板中的图片"
+
+#: nmr.rs
+msgid "primary amide"
+msgstr "伯酰胺"
+
+#: nmr.rs
+msgid "pyridine-type N"
+msgstr "吡啶型 N"
+
+#: nmr.rs
+msgid "pyridinium N"
+msgstr "吡啶鎓 N"
+
+#: nmr.rs
+msgid "pyrrole-type N"
+msgstr "吡咯型 N"
+
+#: hotkeys.rs
+msgid "raise / lower the charge"
+msgstr "升高 / 降低电荷"
+
+#: app.rs
+msgid "right"
+msgstr "右"
+
+#: formats.rs
+msgid "ring bond before atom"
+msgstr "原子之前出现环键"
+
+#: hotkeys.rs
+msgid "ring: benzene"
+msgstr "环：苯"
+
+#: hotkeys.rs
+msgid "ring: six / five / four / three (spiro on a chain atom); hotspot to the far ring atom"
+msgstr "环：六 / 五 / 四 / 三元（在链原子上为螺环）；活动原子移到环的对侧原子"
+
+#: nmr.rs
+msgid "secondary amide"
+msgstr "仲酰胺"
+
+#: hotkeys.rs
+msgid "single / double / triple"
+msgstr "单键 / 双键 / 三键"
+
+#: hotkeys.rs
+msgid "single bond (hotspot moves to the new atom)"
+msgstr "单键（活动原子移到新原子）"
+
+#: hotkeys.rs
+msgid "single bond, other zig-zag direction; straight out from a chain atom"
+msgstr "单键，沿锯齿的另一方向；在链原子上则直接向外"
+
+#: arrows.rs
+msgid "small head"
+msgstr "小箭头"
+
+#: nmr.rs
+msgid "sulfonamide"
+msgstr "磺酰胺"
+
+#: hotkeys.rs
+msgid "sulfonyl (SO2); at a chain end the chain goes on from the S"
+msgstr "磺酰基 (SO2)；在链端时，碳链从 S 继续延伸"
+
+#: props.rs
+msgid "tPSA"
+msgstr "tPSA"
+
+#: nmr.rs
+msgid "tertiary amide"
+msgstr "叔酰胺"
+
+#: clip.rs
+msgid "the clipboard is busy"
+msgstr "剪贴板正忙"
+
+#: clip.rs
+msgid "the clipboard refused the picture"
+msgstr "剪贴板拒绝了图片"
+
+#: app.rs
+msgid "the document"
+msgstr "该文档"
+
+#: sequence.rs
+msgid "the drawing has no sequences (add one in the Biopolymer panel)"
+msgstr "文档中没有序列（请在“生物聚合物”面板中添加）"
+
+#: app.rs
+msgid "the drawing is empty"
+msgstr "文档为空"
+
+#: clip.rs spectrum.rs
+msgid "the picture could not be drawn"
+msgstr "无法绘制图片"
+
+#: app.rs
+msgid "this format is closed and undocumented, so it can't be written here; use .cdx or .cdxml instead"
+msgstr "此格式封闭且未公开，无法在此写入；请改用 .cdx 或 .cdxml"
+
+#: hotkeys.rs
+msgid "three bonds (tert-butyl); on a chain atom: two bonds, wedge and hash"
+msgstr "三条键（叔丁基）；在链原子上：两条键，一条实楔形、一条虚楔形"
+
+#: app.rs
+msgid "top"
+msgstr "上"
+
+#: nmr.rs
+msgid "triazene N1"
+msgstr "三氮烯 N1"
+
+#: nmr.rs
+msgid "triazene N2"
+msgstr "三氮烯 N2"
+
+#: nmr.rs
+msgid "triazene N3"
+msgstr "三氮烯 N3"
+
+#: hotkeys.rs
+msgid "two bonds (branch or gem-dimethyl)"
+msgstr "两条键（支链或偕二甲基）"
+
+#: hotkeys.rs
+msgid "two bonds, one wedged / hashed; the chain goes on along the plain one"
+msgstr "两条键，其中一条为实楔形 / 虚楔形；碳链沿普通键继续延伸"
+
+#: formats.rs
+msgid "unbalanced )"
+msgstr "多余的 )"
+
+#: xml.rs
+msgid "unclosed CDATA"
+msgstr "CDATA 未闭合"
+
+#: formats.rs
+msgid "unclosed ["
+msgstr "[ 未闭合"
+
+#: xml.rs
+msgid "unclosed attribute"
+msgstr "属性未闭合"
+
+#: xml.rs
+msgid "unclosed comment"
+msgstr "注释未闭合"
+
+#: formats.rs
+msgid "unclosed ring"
+msgstr "环未闭合"
+
+#: formats.rs
+msgid "unexpected '{}'"
+msgstr "意外的“{}”"
+
+#: xml.rs
+msgid "unexpected end"
+msgstr "意外结束"
+
+#: formats.rs
+msgid "unknown element"
+msgstr "未知元素"
+
+#: formats.rs
+msgid "unknown element {}"
+msgstr "未知元素 {}"
+
+#: app.rs
+msgid "unknown file type .{}"
+msgstr "未知文件类型 .{}"
+
+#: spectrum.rs
+msgid "unknown picture type .{}"
+msgstr "未知图片类型 .{}"
+
+#: arrows.rs
+msgid "upper half head"
+msgstr "上半箭头"
+
+#: nmr.rs
+msgid "urea N"
+msgstr "脲 N"
+
+#: hotkeys.rs
+msgid "vinyl (C=C)"
+msgstr "乙烯基 (C=C)"
+
+#: hotkeys.rs
+msgid "wavy"
+msgstr "波浪线"
+
+#: hotkeys.rs
+msgid "wedge"
+msgstr "实楔形"
+
+#: arrows.rs
+msgid "wide"
+msgstr "宽"
+
+#: nmr.rs
+msgid "ylide P=C"
+msgstr "叶立德 P=C"
+
+#: app/panels.rs
+msgid "{:.2} cm"
+msgstr "{:.2} cm"
+
+#: app.rs
+msgid ""
+"{} ({})\n"
+"Atomic number {}\n"
+"Atomic weight {:.3}"
+msgstr ""
+"{} ({})\n"
+"原子序数 {}\n"
+"原子量 {:.3}"
+
+#: app/seq.rs
+msgid "{} D-amino acid"
+msgid_plural "{} D-amino acids"
+msgstr[0] "{} 个 D-氨基酸"
+
+#: app/nmrui.rs
+msgid "{} MHz"
+msgstr "{} MHz"
+
+#: app/menus.rs
+msgid "{} atom has too many bonds (marked with a red box)"
+msgid_plural "{} atoms have too many bonds (marked with red boxes)"
+msgstr[0] "{} 个原子的键过多（以红框标出）"
+
+#: app/isotope.rs
+msgid "{} atom labelled as {}{}"
+msgid_plural "{} atoms labelled as {}{}"
+msgstr[0] "{} 个原子已标记为 {}{}"
+
+#: app/isotope.rs
+msgid "{} atom set to natural {}"
+msgid_plural "{} atoms set to natural {}"
+msgstr[0] "{} 个原子已设为天然{}"
+
+#: app.rs
+msgid "{} atoms, {} bonds, {} arrows, {} captions, {} shapes"
+msgstr "{} 个原子，{} 条键，{} 个箭头，{} 个文本，{} 个形状"
+
+#: app.rs
+msgid "{} closed unexpectedly"
+msgstr "{} 意外关闭"
+
+#: recover.rs
+msgid "{} day ago"
+msgid_plural "{} days ago"
+msgstr[0] "{} 天前"
+
+#: app.rs
+msgid "{} drawing of this size fits on a page."
+msgid_plural "{} drawings of this size fit on a page."
+msgstr[0] "一页可容纳 {} 个此尺寸的绘图。"
+
+#: recover.rs
+msgid "{} hour ago"
+msgid_plural "{} hours ago"
+msgstr[0] "{} 小时前"
+
+#: app.rs
+msgid "{} item from the opened file is kept unchanged for saving (e.g. tables, spectra or plates this app doesn't show)."
+msgid_plural "{} items from the opened file are kept unchanged for saving (e.g. tables, spectra or plates this app doesn't show)."
+msgstr[0] "所打开文件中的 {} 个项目会原样保留以供保存（例如本程序不显示的表格、谱图或薄层板）。"
+
+#: recover.rs
+msgid "{} minute ago"
+msgid_plural "{} minutes ago"
+msgstr[0] "{} 分钟前"
+
+#: app/seq.rs
+msgid "{} nucleotide"
+msgid_plural "{} nucleotides"
+msgstr[0] "{} 个核苷酸"
+
+#: app/menus.rs
+msgid "{} pt"
+msgstr "{} pt"
+
+#: app/seq.rs
+msgid "{} residue"
+msgid_plural "{} residues"
+msgstr[0] "{} 个残基"
+
+#: app/seq.rs
+msgid "{} sequence found; the first is in the editor. Use Open FASTA to add them all."
+msgid_plural "{} sequences found; the first is in the editor. Use Open FASTA to add them all."
+msgstr[0] "找到 {} 条序列；第一条已在编辑器中。使用“打开 FASTA”可全部添加。"
+
+#: app.rs
+msgid ""
+"{} version {}\n"
+"{}\n"
+"{}"
+msgstr ""
+"{} 版本 {}\n"
+"{}\n"
+"{}"
+
+#: app/isotope.rs
+msgid "{} {} atom"
+msgid_plural "{} {} atoms"
+msgstr[0] "{} 个 {} 原子"
+
+#: app.rs
+msgid "{}: (no name found)"
+msgstr "{}：（未找到名称）"
+
+#: app/tpl.rs
+msgid "{}: click in the drawing to place it"
+msgstr "{}：在文档中点击以放置"
+
+#: sugars.rs
+msgid "{}furanose"
+msgstr "呋喃{}糖"
+
+#: sugars.rs
+msgid "{}pyranose"
+msgstr "吡喃{}糖"
+
+#: app/isotope.rs
+msgid "²H (D, deuterium)"
+msgstr "²H（D，氘）"
+
+#: app/isotope.rs
+msgid "³H (T, tritium)"
+msgstr "³H（T，氚）"
+
+#: app/nmrui.rs
+msgid "¹⁵N spectrum of the ¹⁵N-labelled nitrogens"
+msgstr "¹⁵N 标记氮的 ¹⁵N 谱"
+
+#: props.rs
+msgid "Å²"
+msgstr "Å²"
+
+#: app/nmrui.rs spectrum.rs
+msgid "δ (ppm)"
+msgstr "δ (ppm)"
+
+#: app/nmrui.rs
+msgid "δ from 85% H₃PO₄; proton-decoupled (³¹P{¹H}), couplings to F and P shown."
+msgstr "δ 以 85% H₃PO₄ 为参比；质子去耦 (³¹P{¹H})，显示与 F 和 P 的耦合。"
+
+#: app/nmrui.rs
+msgid "δ from CFCl₃; couplings to H and P shown, F–F couplings not modelled."
+msgstr "δ 以 CFCl₃ 为参比；显示与 H 和 P 的耦合，未模拟 F–F 耦合。"
+
+#: app/nmrui.rs
+msgid "δ from liquid NH₃ (subtract 380.5 for the CH₃NO₂ scale); proton-decoupled (¹⁵N{¹H}); only ¹⁵N-labelled nitrogens are shown."
+msgstr "δ 以液氨 NH₃ 为参比（换算为 CH₃NO₂ 标度请减去 380.5）；质子去耦 (¹⁵N{¹H})；仅显示 ¹⁵N 标记的氮。"
+
+#: app/nmrui.rs
+msgid "δ {:.2} ppm  ·  {}{}  ·  {}  ·  {}"
+msgstr "δ {:.2} ppm  ·  {}{}  ·  {}  ·  {}"
+
+#: app.rs
+msgid ""
+"• Bond tools: click empty space for a bond, click an atom to grow from it, drag to aim. Click a bond to raise its order (single → double → triple) or flip a wedge.\n"
+"• Rings: click empty space, an atom (spiro) or a bond (fused).\n"
+"• Chain: drag to draw a zig-zag chain; the count shows while dragging.\n"
+"• Text tool: click an atom and type a label (N, OH, NH2, CO2Me, OMe, Ph, NH4+). Click empty space for a caption.\n"
+"• Arrows and shapes: drag; pick the type in the toolbar.\n"
+"• Rotate: select, then drag the round handle at the top-right of the selection (Shift = 15° steps), or Object ▸ Rotate… (⌘R). A selected branch turns around the atom it hangs from. ⇧⌘H / ⇧⌘V turn the selection over by 180° and keep its stereochemistry.\n"
+"• Arrange: Object ▸ Align lines up edges or centers; Object ▸ Distribute spreads objects evenly or with a gap in millimeters.\n"
+"• View ▸ Show Rulers / Show Grid: centimeter rulers and a 1 cm grid."
+msgstr ""
+"• 化学键：点击空白处可添加键，点击原子可从该处继续；拖动可确定方向。点击化学键可提高键级（单键 → 双键 → 三键）或翻转楔形键。\n"
+"• 环：点击空白处、原子（螺环）或化学键（稠环）。\n"
+"• 链：拖动可绘制锯齿形链；拖动时显示原子数。\n"
+"• 文本：点击原子并输入标签（N、OH、NH2、CO2Me、OMe、Ph、NH4+）。点击空白处可添加文本。\n"
+"• 箭头和形状：拖动绘制；在工具栏中选择类型。\n"
+"• 旋转：选中后拖动选区右上角的圆形手柄（Shift = 以 15° 为步长），或使用 对象 ▸ 旋转… (⌘R)。选中的支链绕其所连接的原子旋转。⇧⌘H / ⇧⌘V 将选中内容翻转 180° 并保持其立体化学。\n"
+"• 排列：对象 ▸ 对齐 可对齐边缘或中心；对象 ▸ 分布 可均匀或按毫米间距排布对象。\n"
+"• 显示 ▸ 显示标尺 / 显示网格：厘米标尺和 1 cm 网格。"
+
+#: app.rs
+msgid "↶ Undo"
+msgstr "↶ 撤销"
+
+#: app.rs
+msgid "↷ Redo"
+msgstr "↷ 重做"
+
+#: app.rs
+msgid "⌘Enter or click outside to finish"
+msgstr "按 ⌘Enter 或点击外部以完成"
+
+#: app.rs
+msgid ""
+"⌘N new · ⌘O open · ⌘S save · ⇧⌘S save as\n"
+"⌘Z undo · ⇧⌘Z redo · ⌘X ⌘C ⌘V · ⌘A select all\n"
+"⇧⌘K clean up structure · ⌘+ ⌘− zoom · ⌘0 fit\n"
+"Scroll to move around, pinch or ⌘-scroll to zoom, right-drag to pan."
+msgstr ""
+"⌘N 新建 · ⌘O 打开 · ⌘S 保存 · ⇧⌘S 另存为\n"
+"⌘Z 撤销 · ⇧⌘Z 重做 · ⌘X ⌘C ⌘V · ⌘A 全选\n"
+"⇧⌘K 整理结构 · ⌘+ ⌘− 缩放 · ⌘0 适合窗口\n"
+"滚动可移动，双指捏合或 ⌘-滚动可缩放，按住右键拖动可平移。"
+
+#: app/panels.rs
+msgid "⚠ {} atom has more bonds than allowed"
+msgid_plural "⚠ {} atoms have more bonds than allowed"
+msgstr[0] "⚠ {} 个原子的键数超出允许范围"
+
+msgid "“{}” could not be opened."
+msgstr "无法打开“{}”。"
+
+msgid "“{}” could not be saved."
+msgstr "无法保存“{}”。"
+
+msgid "Do you want to save the changes made to “{}”?"
+msgstr "要保存对“{}”所做的更改吗？"
+
+msgid "Save…"
+msgstr "保存…"
+
+msgid "Settings…"
+msgstr "设置…"
+
+msgid "Settings"
+msgstr "设置"
+
+msgid "Appearance:"
+msgstr "外观："
+
+msgid "Same as the Mac"
+msgstr "与 Mac 相同"
+
+msgid "Light"
+msgstr "浅色"
+
+msgid "Dark"
+msgstr "深色"
+
+msgid "Language:"
+msgstr "语言："
+
+msgid "The page itself keeps the colors of the document."
+msgstr "页面本身保留文档的颜色。"
+
+msgid "Enter Full Screen"
+msgstr "进入全屏幕"
+
+msgid "Exit Full Screen"
+msgstr "退出全屏幕"
+
+msgid "Sent to the printer"
+msgstr "已发送到打印机"
+
+msgid "The drawing could not be printed."
+msgstr "无法打印绘图。"
+
+msgid "macOS could not read the page"
+msgstr "macOS 无法读取该页面"
+
+msgid "Drawing: empty"
+msgstr "绘图：空"
+
+msgid "Drawing: {}"
+msgstr "绘图：{}"

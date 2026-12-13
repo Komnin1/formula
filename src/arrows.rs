@@ -2,6 +2,7 @@
 //! pictures drawn for them.
 
 use crate::doc::{Arrow, ArrowKind, ArrowStyle, BOND_LEN, Half, HeadSize};
+use crate::lang::tr;
 use egui::{Color32, Painter, Pos2, Rect, pos2, vec2};
 
 #[derive(Clone, Copy, Debug)]
@@ -64,26 +65,26 @@ pub fn presets() -> Vec<Preset> {
 
 fn size_name(s: HeadSize) -> &'static str {
     match s {
-        HeadSize::Large => "large head",
-        HeadSize::Medium => "medium head",
-        HeadSize::Small => "small head",
+        HeadSize::Large => tr("large head"),
+        HeadSize::Medium => tr("medium head"),
+        HeadSize::Small => tr("small head"),
     }
 }
 
 pub fn kind_name(k: ArrowKind) -> &'static str {
     match k {
-        ArrowKind::Reaction => "Reaction arrow",
-        ArrowKind::Line => "Plain line",
-        ArrowKind::Equilibrium => "Equilibrium arrow",
-        ArrowKind::Retro => "Retrosynthetic arrow",
-        ArrowKind::Resonance => "Resonance arrow",
-        ArrowKind::Curved => "Curved arrow",
-        ArrowKind::Dashed => "Dashed arrow",
-        ArrowKind::NoGo => "No-go arrow (crossed)",
-        ArrowKind::Hollow => "Block arrow",
-        ArrowKind::Unbalanced => "Unbalanced equilibrium",
-        ArrowKind::NoGoHash => "No-go arrow (slashed)",
-        ArrowKind::Rotation => "Rotation arrow",
+        ArrowKind::Reaction => tr("Reaction arrow"),
+        ArrowKind::Line => tr("Plain line"),
+        ArrowKind::Equilibrium => tr("Equilibrium arrow"),
+        ArrowKind::Retro => tr("Retrosynthetic arrow"),
+        ArrowKind::Resonance => tr("Resonance arrow"),
+        ArrowKind::Curved => tr("Curved arrow"),
+        ArrowKind::Dashed => tr("Dashed arrow"),
+        ArrowKind::NoGo => tr("No-go arrow (crossed)"),
+        ArrowKind::Hollow => tr("Block arrow"),
+        ArrowKind::Unbalanced => tr("Unbalanced equilibrium"),
+        ArrowKind::NoGoHash => tr("No-go arrow (slashed)"),
+        ArrowKind::Rotation => tr("Rotation arrow"),
     }
 }
 
@@ -94,27 +95,27 @@ pub fn describe(kind: ArrowKind, s: &ArrowStyle) -> String {
         ArrowKind::Curved => {
             if s.arc.abs() > 1.0 {
                 parts.push(format!("{:.0}°", s.arc.abs()));
-                parts.push(if s.arc > 0.0 { "bulging up".into() } else { "bulging down".into() });
+                parts.push(if s.arc > 0.0 { tr("bulging up").into() } else { tr("bulging down").into() });
             }
-            if s.half != Half::Full {
-                parts.push("half head (one electron)".into());
-            } else {
-                parts.push("full head (electron pair)".into());
-            }
+            parts.push(match s.half {
+                Half::Left => tr("upper half head").into(),
+                Half::Right => tr("lower half head").into(),
+                Half::Full => tr("full head (electron pair)").into(),
+            });
             if s.both {
-                parts.push("heads at both ends".into());
+                parts.push(tr("heads at both ends").into());
             }
         }
-        ArrowKind::Rotation => parts.push(if s.arc < 0.0 { "anticlockwise".into() } else { "clockwise".into() }),
+        ArrowKind::Rotation => parts.push(if s.arc < 0.0 { tr("anticlockwise").into() } else { tr("clockwise").into() }),
         ArrowKind::Line => {}
         _ => {
             parts.push(size_name(s.size).into());
             if s.wide {
-                parts.push("wide".into());
+                parts.push(tr("wide").into());
             }
             match s.half {
-                Half::Left => parts.push("upper half head".into()),
-                Half::Right => parts.push("lower half head".into()),
+                Half::Left => parts.push(tr("upper half head").into()),
+                Half::Right => parts.push(tr("lower half head").into()),
                 Half::Full => {}
             }
         }

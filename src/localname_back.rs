@@ -1,0 +1,159 @@
+//! Names in other languages turned back into English ones, for Formula to read: what is read must
+//! be the structure that was named. This finds parts that were translated wrongly, lost, or
+//! can't be told apart.
+
+/// The parts of a language with the English ones they can stand for.
+pub type Parts = Vec<(String, String)>;
+
+/// Every way to cut `w` into parts, those with the fewest first.
+fn cuts<'a>(w: &str, parts: &'a Parts) -> Vec<Vec<&'a str>> {
+    fn go<'a>(w: &str, parts: &'a Parts, done: &mut Vec<&'a str>, out: &mut Vec<Vec<&'a str>>) {
+        if w.is_empty() {
+            out.push(done.clone());
+            return;
+        }
+        if done.len() > 9 || out.len() > 400 {
+            return;
+        }
+        for (local, en) in parts {
+            let Some(rest) = w.strip_prefix(local.as_str()) else { continue };
+            if en.ends_with('$') && !rest.is_empty() {
+                continue;
+            }
+            done.push(en);
+            go(rest, parts, done, out);
+            done.pop();
+        }
+    }
+    let mut out = Vec::new();
+    go(w, parts, &mut Vec::new(), &mut out);
+    out.sort_by_key(|c| c.len());
+    out.truncate(16);
+    out
+}
+
+/// English readings of one word of a name.
+pub fn pieces(s: &str, parts: &Parts) -> Vec<String> {
+    let mut out = vec![String::new()];
+    let ch: Vec<char> = s.chars().collect();
+    let small = |c: char| c.is_lowercase() && !"κημ".contains(c);
+    let mut i = 0;
+    while i < ch.len() {
+        let from = i;
+        while i < ch.len() && small(ch[i]) {
+            i += 1;
+        }
+        // A letter on its own is a locant ("4a", "[2,3-b]").
+        if i - from < 2 {
+            i = i.max(from + 1);
+            out.iter_mut().for_each(|o| o.extend(&ch[from..i]));
+            continue;
+        }
+        let w: String = ch[from..i].iter().collect();
+        let mut next = Vec::new();
+        for c in cuts(&w, parts) {
+            for o in &out {
+                let mut t = o.clone();
+                for p in &c {
+                    t.push_str(p.trim_end_matches('$'));
+                }
+                next.push(t);
+            }
+        }
+        next.truncate(300);
+        out = next;
+    }
+    // "indol(e)": the "e" stays at the end and before a consonant.
+    out.iter_mut().for_each(|o| {
+        while let Some(k) = o.find("(e)") {
+            let next = o[k + 3..].replace("H)", "").chars().find(|c| c.is_ascii_lowercase() || ")]} ".contains(*c));
+            let drop = next.is_some_and(|c| "aeiouy".contains(c));
+            o.replace_range(k..k + 3, if drop { "" } else { "e" });
+        }
+    });
+    out
+}
+
+/// Readings of an ester written as one word, the group first. It ends in `yl` or a bracket,
+/// outside all brackets.
+pub fn glued_ester(name: &str, yl: &str, parts: &Parts) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut level = 0;
+    for (k, c) in name.char_indices() {
+        match c {
+            '(' | '[' | '{' => level += 1,
+            ')' | ']' | '}' => level -= 1,
+            _ => {}
+        }
+        let (head, tail) = name.split_at(k + c.len_utf8());
+        if level != 0 || tail.is_empty() || !(head.ends_with(yl) || head.ends_with([')', ']', '}'])) {
+            continue;
+        }
+        let tail = tail.strip_prefix('-').unwrap_or(tail);
+        for a in pieces(head, parts).iter().take(12) {
+            for b in pieces(tail, parts).iter().take(40) {
+                out.push(format!("{a} {b}"));
+            }
+        }
+    }
+    out
+}
+
+/// Structures of common kinds: every group on every parent.
+pub fn structures() -> Vec<String> {
+    const GROUPS: &[&str] = &[
+        "C", "CC", "C(C)C", "C(C)(C)C", "CC(C)C", "CCCCC", "F", "Cl", "Br", "I", "O", "OC", "OCC", "OC(C)C", "Oc9ccccc9", "N", "NC", "N(C)CC", "NC(C)=O", "[N+](=O)[O-]", "C#N", "C(=O)O",
+        "C(=O)OC", "C(=O)OCC", "C(N)=O", "C(=O)N(C)C", "C=O", "C(C)=O", "c9ccccc9", "Cc9ccccc9", "C=C", "CC=C", "C#C", "S", "SC", "S(C)(=O)=O", "C(F)(F)F", "CO", "CCO", "CN", "OC(C)=O", "c9ccc(Cl)cc9",
+        "C9CCCCC9", "c9ccncc9", "c9ccco9", "N9CCOCC9", "N9CCCCC9", "C(=O)c9ccccc9", "CC(=O)O",
+    ];
+    const PARENTS: &[&str] = &[
+        "c1ccc({})cc1{}", "C1CCC({})CC1{}", "C1CCCC1({}){}", "CC({})CC({})CC", "CCC({})C({})CCC", "CC({})C(=O)O{}", "CC({})C=CC{}", "CC({})C#CC{}", "OCC({})CC{}", "O=C(C{})C{}", "c1cc({})nc({})c1",
+        "c1cc({})oc1{}", "c1c({})[nH]cc1{}", "c1nc({})sc1{}", "c1ccc2c(c1)c({})cn2{}", "c1ccc2nc({})cc({})c2c1", "c1ccc2c({})c({})ccc2c1", "C1CN({})CCC1{}", "C1CC2CCC1C({})C2{}", "C1=CC({})CCC1{}",
+        "OC(=O)CC({})CC{}", "COC(=O)c1ccc({})cc1{}", "NC(=O)c1cc({})ccc1{}", "O=C1CCC({})C({})O1", "C[C@H]({})C{}", "Oc1cc({})cc({})c1", "N#CCC({})C{}",
+    ];
+    let mut out: Vec<String> = crate::names::all_names().map(|x| x.1.to_string()).collect();
+    for (p, parent) in PARENTS.iter().enumerate() {
+        for (g, group) in GROUPS.iter().enumerate() {
+            let other = GROUPS[(g * 7 + p * 5 + 3) % GROUPS.len()];
+            out.push(parent.replacen("{}", &group.replace('9', "8"), 1).replacen("{}", other, 1));
+        }
+    }
+    out
+}
+
+
+/// Write the names of many structures in a language and read them back through `english`.
+/// FORMULA_SMILES_IN names a file with other structures. `skip` says which English names aren't
+/// put together from parts.
+pub fn check(code: &str, english: &dyn Fn(&str) -> Vec<String>, skip: &dyn Fn(&str) -> bool) {
+    let smiles: Vec<String> = match std::env::var_os("FORMULA_SMILES_IN") {
+        Some(f) => std::fs::read_to_string(f).unwrap().lines().map(str::to_string).collect(),
+        None => structures(),
+    };
+    let g = super::grammar(code);
+    let (mut read, mut unread, mut wrong) = (0, Vec::new(), Vec::new());
+    let same = |d: &crate::doc::Doc, name: &str| {
+        let r = crate::names::name_to_structure(name)?;
+        let n = |d: &crate::doc::Doc| crate::chem::atoms_formula(d, &(0..d.atoms.len()).collect::<Vec<_>>());
+        Some(r.atoms.len() == d.atoms.len() && n(&r) == n(d) && crate::names::same_structure(d, &r))
+    };
+    for s in smiles {
+        let Ok(d) = crate::formats::parse_smiles(&s) else { continue };
+        let d = crate::formats::expand_labels(&d);
+        let Some(en) = crate::names::structure_names(&d).0 else { continue };
+        // Only names that Formula reads in English.
+        if same(&d, &en) != Some(true) || skip(&en) {
+            continue;
+        }
+        let Some(local) = super::names(g, || crate::names::structure_names(&d)).0 else { continue };
+        let tries = english(&local);
+        match tries.iter().find_map(|t| same(&d, t)) {
+            _ if tries.iter().any(|t| same(&d, t) == Some(true)) => read += 1,
+            Some(_) => wrong.push(format!("{s}: {en} = {local}; read {:?}", tries.first())),
+            None => unread.push(format!("{s}: {en} = {local}; tried {:?}", tries.first())),
+        }
+    }
+    println!("{code}: {read} names read back, {} read as another structure, {} not read", wrong.len(), unread.len());
+    let some = |v: &[String]| v.iter().take(25).cloned().collect::<Vec<_>>().join("\n");
+    assert!(wrong.is_empty() && unread.is_empty() && read > 1000, "{}\n{}", some(&wrong), some(&unread));
+}

@@ -2,6 +2,7 @@
 //! distribute them evenly or with a fixed gap, and the rulers and grid on the sheet.
 
 use crate::doc::*;
+use crate::lang::tr;
 use crate::render::{self, Canvas, EguiCanvas};
 use egui::{Color32, Pos2, Rect, Stroke, Vec2, pos2, vec2};
 use std::collections::BTreeSet;
@@ -65,7 +66,7 @@ pub fn draw_pages(painter: &egui::Painter, area: Rect, doc: &Doc, origin: Pos2, 
     let (c0, r0, nx, ny) = pages_used(doc);
     let min = origin + vec2(c0 as f32 * s.x, r0 as f32 * s.y);
     let sheet = Rect::from_min_size(min, vec2(nx as f32 * s.x, ny as f32 * s.y));
-    let outside = if doc.style.dark { Color32::from_gray(52) } else { Color32::from_gray(214) };
+    let outside = if doc.style.dark || painter.ctx().global_style().visuals.dark_mode { Color32::from_gray(52) } else { Color32::from_gray(214) };
     painter.rect_filled(area, 0.0, outside);
     // A soft shadow, then the sheet.
     painter.rect_filled(sheet.translate(vec2(3.0, 3.0)), 0.0, Color32::from_black_alpha(40));
@@ -164,12 +165,12 @@ pub enum Edge {
 impl Edge {
     pub fn label(self) -> &'static str {
         match self {
-            Edge::Left => "Left Edges",
-            Edge::Right => "Right Edges",
-            Edge::Top => "Top Edges",
-            Edge::Bottom => "Bottom Edges",
-            Edge::CentreX => "L/R Centers",
-            Edge::CentreY => "T/B Centers",
+            Edge::Left => tr("Left Edges"),
+            Edge::Right => tr("Right Edges"),
+            Edge::Top => tr("Top Edges"),
+            Edge::Bottom => tr("Bottom Edges"),
+            Edge::CentreX => tr("L/R Centers"),
+            Edge::CentreY => tr("T/B Centers"),
         }
     }
 }
@@ -351,14 +352,15 @@ pub fn draw_crosshair(painter: &egui::Painter, area: Rect, origin: Pos2) {
 /// Rulers along the top and left of the sheet, in centimetres with millimetre ticks.
 /// `pointer` marks where the mouse is.
 pub fn draw_rulers(painter: &egui::Painter, top: Rect, left: Rect, origin: Pos2, px_per_unit: f32, upm: f32, pointer: Option<Pos2>) {
-    let bg = Color32::from_gray(246);
-    let ink = Color32::from_gray(90);
+    let dark = painter.ctx().global_style().visuals.dark_mode;
+    let bg = Color32::from_gray(if dark { 44 } else { 246 });
+    let ink = Color32::from_gray(if dark { 185 } else { 90 });
     let tick = Stroke::new(1.0, Color32::from_gray(130));
     painter.rect_filled(top, 0.0, bg);
     painter.rect_filled(left, 0.0, bg);
     painter.rect_filled(Rect::from_min_max(pos2(left.min.x, top.min.y), pos2(left.max.x, top.max.y)), 0.0, bg);
-    painter.line_segment([pos2(top.min.x, top.max.y - 0.5), pos2(top.max.x, top.max.y - 0.5)], Stroke::new(1.0, Color32::from_gray(200)));
-    painter.line_segment([pos2(left.max.x - 0.5, left.min.y), pos2(left.max.x - 0.5, left.max.y)], Stroke::new(1.0, Color32::from_gray(200)));
+    painter.line_segment([pos2(top.min.x, top.max.y - 0.5), pos2(top.max.x, top.max.y - 0.5)], Stroke::new(1.0, Color32::from_gray(if dark { 80 } else { 200 })));
+    painter.line_segment([pos2(left.max.x - 0.5, left.min.y), pos2(left.max.x - 0.5, left.max.y)], Stroke::new(1.0, Color32::from_gray(if dark { 80 } else { 200 })));
     let px_per_mm = px_per_unit * upm;
     if px_per_mm <= 0.0 {
         return;

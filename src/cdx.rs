@@ -4,6 +4,7 @@
 use crate::chem;
 use crate::doc::*;
 use crate::elements;
+use crate::lang::tr;
 use crate::xml::{self, Child, Node};
 use egui::{Pos2, pos2, vec2};
 use std::collections::{HashMap, HashSet};
@@ -51,6 +52,8 @@ const P_BEGIN: u16 = 0x0604;
 const P_END: u16 = 0x0605;
 const P_TEXT: u16 = 0x0700;
 const P_JUSTIFICATION: u16 = 0x0701;
+/// The same text as UTF-8, for characters the font's own character set doesn't have.
+const P_UTF8TEXT: u16 = 0x0709;
 const P_GRAPHICTYPE: u16 = 0x0A00;
 /// A graphic's symbol kind (8 = plus, 9 = minus) and the atom property it stands for.
 const P_SYMBOLTYPE: u16 = 0x0A07;
@@ -151,10 +154,10 @@ fn rd_i32(d: &[u8], k: usize) -> f32 {
 
 fn parse_obj(buf: &[u8], pos: &mut usize, tag: u16, start: usize, depth: usize) -> Result<CObj, String> {
     if depth > 200 {
-        return Err("file nests objects too deeply".into());
+        return Err(tr("file nests objects too deeply").into());
     }
     if *pos + 4 > buf.len() {
-        return Err("file ends early".into());
+        return Err(tr("file ends early").into());
     }
     let id = u32::from_le_bytes([buf[*pos], buf[*pos + 1], buf[*pos + 2], buf[*pos + 3]]);
     *pos += 4;
@@ -174,19 +177,19 @@ fn parse_obj(buf: &[u8], pos: &mut usize, tag: u16, start: usize, depth: usize) 
             o.children.push(c);
         } else {
             if *pos + 2 > buf.len() {
-                return Err("file ends early".into());
+                return Err(tr("file ends early").into());
             }
             let mut len = u16::from_le_bytes([buf[*pos], buf[*pos + 1]]) as usize;
             *pos += 2;
             if len == 0xFFFF {
                 if *pos + 4 > buf.len() {
-                    return Err("file ends early".into());
+                    return Err(tr("file ends early").into());
                 }
                 len = u32::from_le_bytes([buf[*pos], buf[*pos + 1], buf[*pos + 2], buf[*pos + 3]]) as usize;
                 *pos += 4;
             }
             if *pos + len > buf.len() {
-                return Err("a property runs past the end of the file".into());
+                return Err(tr("a property runs past the end of the file").into());
             }
             o.props.push((t, buf[*pos..*pos + len].to_vec()));
             *pos += len;
@@ -213,6 +216,44 @@ fn cdx_string(d: &[u8]) -> (String, Option<(u16, u16, f32, u16)>) {
     }
     let text: String = d.get(start..).unwrap_or(&[]).iter().map(|&b| b as char).collect();
     (text.replace('\r', "\n"), style)
+}
+
+/// A UTF-8 string property as `cdx_string` and `cdx_runs` give them; its style runs count bytes.
+fn cdx_utf8_string(d: &[u8]) -> Option<(String, Option<(u16, u16, f32, u16)>, Vec<(usize, u16)>)> {
+    let style = cdx_string(d).1;
+    let n = u16::from_le_bytes([*d.first()?, *d.get(1)?]) as usize;
+    let text = std::str::from_utf8(d.get(2 + n * 10..)?).ok()?;
+    let runs = cdx_runs(d).into_iter().map(|(at, face)| (text.char_indices().take_while(|c| c.0 < at).count(), face)).collect();
+    Some((text.replace('\r', "\n"), style, runs))
+}
+
+/// The text of a text object: the UTF-8 copy if it has one.
+fn cdx_text(t: &CObj) -> Option<String> {
+    t.prop(P_UTF8TEXT).and_then(cdx_utf8_string).map(|x| x.0).or_else(|| t.prop(P_TEXT).map(|d| cdx_string(d).0))
+}
+
+/// Write a text property, and its UTF-8 copy when the first can't hold every character.
+fn put_text(body: &mut W, text: &str, runs: &[(usize, u16)], font: u16, size: f32, color: u16) {
+    let text = text.replace('\n', "\r");
+    let string = |utf8: bool| {
+        let mut v = (runs.len() as u16).to_le_bytes().to_vec();
+        for &(start, face) in runs {
+            let start = if utf8 { text.char_indices().nth(start).map_or(text.len(), |c| c.0) } else { start };
+            for x in [start as u16, font, face, (size * 20.0).round() as u16, color] {
+                v.extend_from_slice(&x.to_le_bytes());
+            }
+        }
+        if utf8 {
+            v.extend_from_slice(text.as_bytes());
+        } else {
+            v.extend(text.chars().map(|c| if (c as u32) < 256 { c as u8 } else if c == '−' { b'-' } else { b'?' }));
+        }
+        v
+    };
+    body.prop(P_TEXT, &string(false));
+    if text.chars().any(|c| c as u32 > 255 && c != '−') {
+        body.prop(P_UTF8TEXT, &string(true));
+    }
 }
 
 /// Style runs of a CDX string: (first character, face).
@@ -282,41 +323,6 @@ fn align_name(a: crate::doc::TextAlign) -> &'static str {
         crate::doc::TextAlign::Right => "Right",
         crate::doc::TextAlign::Justify => "Full",
     }
-}
-
-/// A CDX string with one style run for each change of face.
-fn make_cdx_string_runs(c: &Caption, font: u16, size: f32, color: u16) -> Vec<u8> {
-    let runs = caption_runs_out(c);
-    let mut v = Vec::new();
-    v.extend_from_slice(&(runs.len() as u16).to_le_bytes());
-    for (start, _, face) in &runs {
-        v.extend_from_slice(&(*start as u16).to_le_bytes());
-        v.extend_from_slice(&font.to_le_bytes());
-        v.extend_from_slice(&face.to_le_bytes());
-        v.extend_from_slice(&((size * 20.0).round() as u16).to_le_bytes());
-        v.extend_from_slice(&color.to_le_bytes());
-    }
-    for ch in c.text.replace('\n', "\r").chars() {
-        let x = ch as u32;
-        v.push(if x < 256 { x as u8 } else if ch == '−' { b'-' } else { b'?' });
-    }
-    v
-}
-
-#[allow(dead_code)]
-fn make_cdx_string(text: &str, font: u16, face: u16, size: f32, color: u16) -> Vec<u8> {
-    let mut v = Vec::new();
-    v.extend_from_slice(&1u16.to_le_bytes());
-    v.extend_from_slice(&0u16.to_le_bytes());
-    v.extend_from_slice(&font.to_le_bytes());
-    v.extend_from_slice(&face.to_le_bytes());
-    v.extend_from_slice(&((size * 20.0).round() as u16).to_le_bytes());
-    v.extend_from_slice(&color.to_le_bytes());
-    for ch in text.replace('\n', "\r").chars() {
-        let c = ch as u32;
-        v.push(if c < 256 { c as u8 } else if ch == '−' { b'-' } else { b'?' });
-    }
-    v
 }
 
 fn parse_colors(d: &[u8]) -> Vec<Rgb> {
@@ -471,7 +477,7 @@ group_reading!(Reader);
 
 pub fn read_cdx(buf: &[u8]) -> Result<Doc, String> {
     if buf.len() < 24 || &buf[0..8] != HEADER {
-        return Err("This is not a CDX file (its header is missing).".into());
+        return Err(tr("This is not a CDX file (its header is missing).").into());
     }
     // Header: 8-byte signature, 4-byte byte-order mark, then 16 bytes that normally hold
     // the document object's tag and id; its properties start at byte 28. If the bytes
@@ -482,7 +488,7 @@ pub fn read_cdx(buf: &[u8]) -> Result<Doc, String> {
     let start = if legacy { 28 } else { 22 };
     let mut pos = start + 2;
     if buf.len() < pos + 4 {
-        return Err("The CDX document object was not found.".into());
+        return Err(tr("The CDX document object was not found.").into());
     }
     let mut root = parse_obj(buf, &mut pos, T_DOCUMENT, start, 0)?;
     if legacy {
@@ -577,7 +583,7 @@ impl Reader {
             _ => 0,
         };
         a.color = n.int(P_FGCOLOR).and_then(|i| color_from_index(&self.fx.colors, i));
-        let label_text = n.children.iter().find(|c| c.tag == T_TEXT).and_then(|t| t.prop(P_TEXT)).map(|d| cdx_string(d).0);
+        let label_text = n.children.iter().find(|c| c.tag == T_TEXT).and_then(cdx_text);
         if let Some(pt) = n.children.iter().find(|c| c.tag == T_TEXT).and_then(|t| t.prop(P_TEXT)).and_then(|d| cdx_string(d).1).map(|s| s.2).filter(|v| *v > 0.5) {
             self.label_pt.push((self.doc.atoms.len(), pt));
         }
@@ -654,15 +660,16 @@ impl Reader {
     }
 
     fn caption(&mut self, t: &CObj) {
-        let Some(d) = t.prop(P_TEXT) else {
+        let utf8 = t.prop(P_UTF8TEXT).and_then(cdx_utf8_string);
+        let legacy = || t.prop(P_TEXT).map(|d| (cdx_string(d).0, cdx_string(d).1, cdx_runs(d)));
+        let Some((text, style, runs)) = utf8.or_else(legacy) else {
             self.fx.cdx_page_children.push(t.raw.clone());
             return;
         };
-        let (text, style) = cdx_string(d);
         let (font, face, size, color) = style.unwrap_or((0, 0, 10.0, 0));
         let base = t.prop(P_POS2D).map(|d| pos2(rd_i32(d, 1), rd_i32(d, 0))).unwrap_or(Pos2::ZERO);
         let size = if size > 0.5 { size } else { 10.0 };
-        let marks = marks_from_runs(&cdx_runs(d), text.chars().count());
+        let marks = marks_from_runs(&runs, text.chars().count());
         let align = align_from_cdx(t.prop(P_JUSTIFICATION).and_then(|v| v.first()).map(|&b| b as i8).unwrap_or(0));
         self.doc.captions.push(Caption {
             align,
@@ -925,7 +932,7 @@ impl Reader {
         let coord = |t: u16| bp(t).filter(|d| d.len() >= 4).map(|d| rd_i32(d, 0));
         let get = |k: &str, t: u16| xa(k).or_else(|| coord(t));
         let st = &mut self.doc.style;
-        st.name = "From the file".into();
+        st.name = txt!("From the file").into();
         st.bond_length = med;
         let ok = |v: &f32, lo: f32, hi: f32| (lo..=hi).contains(v);
         if let Some(v) = get("LineWidth", P_LINEWIDTH).filter(|v| ok(v, 0.05, 10.0)) {
@@ -2095,7 +2102,7 @@ pub fn write_cdx(doc: &Doc) -> Vec<u8> {
                 let tid = cx.id(a.extra.as_ref().map(|e| e.text_id).filter(|i| *i != 0));
                 body.obj(T_TEXT, tid);
                 body.prop(P_POS2D, &point2d(pos2(p.x - size * 0.35, p.y + size * 0.36)));
-                body.prop(P_TEXT, &make_cdx_string(&text, font_id, 0x60, size, 0));
+                put_text(&mut body, &text, &[(0, 0x60)], font_id, size, 0);
                 body.end();
             }
             let reuse_nested = a.extra.as_ref().map(|e| e.source_label == a.label).unwrap_or(false);
@@ -2206,7 +2213,7 @@ pub fn write_cdx(doc: &Doc) -> Vec<u8> {
         let unchanged = c.extra.as_ref().map(|e| e.source_label.as_deref() == Some(c.look().as_str())).unwrap_or(false);
         if let Some(e) = &c.extra {
             for (t, d) in &e.cdx_props {
-                if (*t == P_TEXT || *t == P_JUSTIFICATION) && !unchanged {
+                if matches!(*t, P_TEXT | P_UTF8TEXT | P_JUSTIFICATION) && !unchanged {
                     continue;
                 }
                 body.prop(*t, d);
@@ -2214,7 +2221,8 @@ pub fn write_cdx(doc: &Doc) -> Vec<u8> {
         }
         if !unchanged {
             let ci = cx.color_index(c.color).unwrap_or(0);
-            body.prop(P_TEXT, &make_cdx_string_runs(c, if c.serif { serif_id } else { sans_id }, size, ci));
+            let runs: Vec<(usize, u16)> = caption_runs_out(c).into_iter().map(|(at, _, face)| (at, face)).collect();
+            put_text(&mut body, &c.text, &runs, if c.serif { serif_id } else { sans_id }, size, ci);
             if !c.align.is_left() {
                 let v: i8 = match c.align {
                     crate::doc::TextAlign::Right => -1,
@@ -2478,7 +2486,7 @@ fn keep_attrs(n: &Node, handled: &[&str]) -> Vec<(String, String)> {
 pub fn read_cdxml(text: &str) -> Result<Doc, String> {
     let root = xml::parse(text)?;
     if root.name != "CDXML" {
-        return Err("This is not a CDXML file.".into());
+        return Err(tr("This is not a CDXML file.").into());
     }
     let mut r = XReader { colors: xml_colors(&root), serif_fonts: serif_ids(&xml_fonts(&root)), ..Default::default() };
     r.fx.colors = r.colors.clone();
@@ -3388,8 +3396,8 @@ fn cdx_bracket_label(g: &CObj) -> Option<String> {
         if name != BRACKET_TAG {
             continue;
         }
-        if let Some(t) = c.children.iter().find(|t| t.tag == T_TEXT).and_then(|t| t.prop(P_TEXT)) {
-            return clean_label(&cdx_string(t).0);
+        if let Some(t) = c.children.iter().find(|t| t.tag == T_TEXT).and_then(cdx_text) {
+            return clean_label(&t);
         }
         return c.prop(P_TAGVALUE).and_then(|v| clean_label(&if v.len() >= 2 && v[0] == 0 && v[1] == 0 { cdx_string(v).0 } else { String::from_utf8_lossy(v).to_string() }));
     }
@@ -3655,7 +3663,7 @@ fn write_bracket_cdx(body: &mut W, cx: &mut Ctx, doc: &Doc, s: &Shape, atom_ids:
         let text_id = cx.id(None);
         body.obj(T_TEXT, text_id);
         body.prop(P_POS2D, &point2d(index_spot(r, l, sz, at)));
-        body.prop(P_TEXT, &make_cdx_string(l, font_id, 0, sz, 0));
+        put_text(body, l, &[(0, 0)], font_id, sz, 0);
         body.end();
         body.end();
     }

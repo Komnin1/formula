@@ -7,9 +7,9 @@ use crate::props;
 pub(super) const PROP_ROWS: usize = 13;
 
 /// Rows that need a licensed calculator this app doesn't include.
-const NOT_INCLUDED: &[(&str, &str)] = &[("Henry's Law", ""), ("CLogP", ""), ("CMR", "cm³/mol")];
+const NOT_INCLUDED: &[(&str, &str)] = &[(txt!("Henry's Law"), ""), (txt!("CLogP"), ""), (txt!("CMR"), txt!("cm³/mol"))];
 
-const AN_LABELS: [&str; 5] = ["Formula:", "Exact Mass:", "Mol. Wt.:", "m/z:", "Elem. Anal.:"];
+const AN_LABELS: [&str; 5] = [txt!("Formula:"), txt!("Exact Mass:"), txt!("Mol. Wt.:"), "m/z:", txt!("Elem. Anal.:")];
 const AN_PASTE: [&str; 5] = ["Chemical Formula: ", "Exact Mass: ", "Molecular Weight: ", "m/z: ", "Elemental Analysis: "];
 
 /// Name, value (None = not available) and unit of every property row, in display order.
@@ -30,16 +30,16 @@ impl App {
     pub(super) fn side_panel(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         ui.horizontal_wrapped(|ui| {
             for (t, name) in [
-                (Tab::Analysis, "Analysis"),
-                (Tab::Properties, "Properties"),
-                (Tab::Info, "Info"),
-                (Tab::Elements, "Periodic Table"),
-                (Tab::Names, "Name ↔ Structure"),
-                (Tab::Sequence, "Sequence"),
-                (Tab::Nmr, "NMR"),
-                (Tab::Style, "Document"),
-                (Tab::Shape, "Shape"),
-                (Tab::Help, "Help"),
+                (Tab::Analysis, tr("Analysis")),
+                (Tab::Properties, tr("Properties")),
+                (Tab::Info, tr("Info")),
+                (Tab::Elements, tr("Periodic Table")),
+                (Tab::Names, tr("Name ↔ Structure")),
+                (Tab::Sequence, tr("Biopolymer")),
+                (Tab::Nmr, tr("NMR")),
+                (Tab::Style, tr("Document")),
+                (Tab::Shape, tr("Shape")),
+                (Tab::Help, tr("Help")),
             ] {
                 if ui.selectable_label(self.tab == t, name).clicked() {
                     self.tab = t;
@@ -77,20 +77,20 @@ impl App {
 
     fn analysis_ui(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         let a = self.analysis.clone();
-        ui.label(egui::RichText::new(if self.sel.atoms.is_empty() { "Whole drawing" } else { "Selection" }).color(Color32::GRAY));
+        ui.label(egui::RichText::new(if self.sel.atoms.is_empty() { tr("Whole drawing") } else { tr("Selection") }).color(look::muted(ui)));
         let has = !a.lines.is_empty();
         let vals = self.analysis_values();
-        egui::Frame::group(ui.style()).fill(Color32::WHITE).show(ui, |ui| {
+        egui::Frame::group(ui.style()).fill(look::card(ui)).show(ui, |ui| {
             ui.set_width(ui.available_width());
             egui::Grid::new("an-main").num_columns(2).spacing(vec2(8.0, 5.0)).show(ui, |ui| {
                 for k in 0..5 {
-                    let r = ui.checkbox(&mut self.an_show[k], AN_LABELS[k]);
+                    let r = ui.checkbox(&mut self.an_show[k], tr(AN_LABELS[k]));
                     match k {
                         1 => {
-                            r.on_hover_text("Monoisotopic mass: the most abundant isotope of every element (an ion's charge is included)");
+                            r.on_hover_text(tr("Monoisotopic mass: the most abundant isotope of every element (an ion's charge is included)"));
                         }
                         3 => {
-                            r.on_hover_text("Isotope peaks of the ion a mass spectrometer sees: [M+H]⁺ for a neutral molecule, the molecule itself if it is a cation or an anion");
+                            r.on_hover_text(tr("Isotope peaks of the ion a mass spectrometer sees: [M+H]⁺ for a neutral molecule, the molecule itself if it is a cation or an anion"));
                         }
                         _ => {}
                     }
@@ -107,20 +107,20 @@ impl App {
             ui.add_space(4.0);
             ui.horizontal(|ui| {
                 let any = has && self.an_show.iter().any(|&b| b);
-                if ui.add_enabled(any, egui::Button::new("Paste")).on_hover_text("Add the ticked lines as text under the structure").clicked() {
+                if ui.add_enabled(any, egui::Button::new(tr("Paste"))).on_hover_text(tr("Add the ticked lines as text under the structure")).clicked() {
                     let text = (0..5).filter(|&k| self.an_show[k]).map(|k| format!("{}{}", AN_PASTE[k], vals[k])).collect::<Vec<_>>().join("\n");
                     self.caption_below(text, true, ctx);
-                    self.status("Pasted the analysis under the structure");
+                    self.status(tr("Pasted the analysis under the structure"));
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.add(egui::DragValue::new(&mut self.an_decimals).range(0..=8));
-                    ui.label("Decimals:");
+                    ui.label(tr("Decimals:"));
                 });
             });
         });
         if !has {
             ui.add_space(8.0);
-            ui.label("Draw a structure to see its formula, masses and properties here.");
+            ui.label(tr("Draw a structure to see its formula, masses and properties here."));
             return;
         }
         ui.add_space(8.0);
@@ -128,28 +128,28 @@ impl App {
         ui.add_space(8.0);
         if let Some(salt) = &a.salt {
             ui.horizontal_wrapped(|ui| {
-                ui.label(egui::RichText::new("Salt:").strong());
-                ui.label(salt.as_str()).on_hover_text("The ions drawn, named together as one salt.");
+                ui.label(egui::RichText::new(tr("Salt:")).strong());
+                ui.label(salt.as_str()).on_hover_text(tr("The ions drawn, named together as one salt."));
             });
             ui.add_space(4.0);
         }
         for (k, f) in a.lines.iter().enumerate() {
-            ui.label(egui::RichText::new(if a.lines.len() > 1 { format!("Structure {}", k + 1) } else { "Details".into() }).strong());
+            ui.label(egui::RichText::new(if a.lines.len() > 1 { trf!("Structure {}", k + 1) } else { tr("Details").into() }).strong());
             egui::Grid::new(format!("an{}", k)).num_columns(2).spacing(vec2(10.0, 4.0)).striped(true).show(ui, |ui| {
-                ui.label("IUPAC name:");
-                ui.add(egui::Label::new(f.iupac.clone().unwrap_or_else(|| "—".into())).wrap()).on_hover_text("Systematic name worked out from the structure by the IUPAC rules; no online service is used.");
+                ui.label(tr("IUPAC name:"));
+                ui.add(egui::Label::new(f.iupac.clone().unwrap_or_else(|| "—".into())).wrap()).on_hover_text(tr("Systematic name worked out from the structure by the IUPAC rules; no online service is used."));
                 ui.end_row();
                 if let Some(t) = &f.trivial {
-                    ui.label("Trivial name:");
-                    ui.add(egui::Label::new(t.clone()).wrap()).on_hover_text("Usual name of a well-known compound, from the built-in list.");
+                    ui.label(tr("Trivial name:"));
+                    ui.add(egui::Label::new(t.clone()).wrap()).on_hover_text(tr("Usual name of a well-known compound, from the built-in list."));
                     ui.end_row();
                 }
                 for (n, v) in [
-                    ("Heavy atoms:", f.props.heavy_atoms.to_string()),
-                    ("Rings:", f.props.rings.to_string()),
-                    ("H-bond donors:", f.props.donors.to_string()),
-                    ("H-bond acceptors:", f.props.acceptors.to_string()),
-                    ("Rotatable bonds:", f.props.rotatable.to_string()),
+                    (tr("Heavy atoms:"), f.props.heavy_atoms.to_string()),
+                    (tr("Rings:"), f.props.rings.to_string()),
+                    (tr("H-bond donors:"), f.props.donors.to_string()),
+                    (tr("H-bond acceptors:"), f.props.acceptors.to_string()),
+                    (tr("Rotatable bonds:"), f.props.rotatable.to_string()),
                 ] {
                     ui.label(n);
                     ui.label(v);
@@ -159,20 +159,20 @@ impl App {
             ui.add_space(4.0);
         }
         if a.warnings > 0 {
-            ui.colored_label(Color32::from_rgb(200, 0, 0), format!("⚠ {} atom(s) have more bonds than allowed", a.warnings));
+            ui.colored_label(look::bad(ui), trn!(a.warnings, "⚠ {} atom has more bonds than allowed", "⚠ {} atoms have more bonds than allowed", a.warnings));
         }
         ui.add_space(6.0);
         ui.label(egui::RichText::new("SMILES").strong());
         let mut s = a.smiles.clone();
         ui.add(egui::TextEdit::multiline(&mut s).desired_rows(2).desired_width(f32::INFINITY));
         ui.horizontal(|ui| {
-            if ui.button("Copy SMILES").clicked() {
+            if ui.button(tr("Copy SMILES")).clicked() {
                 ctx.copy_text(a.smiles.clone());
-                self.status("Copied SMILES");
+                self.status(tr("Copied SMILES"));
             }
-            if ui.button("Copy formula").clicked() {
+            if ui.button(tr("Copy formula")).clicked() {
                 ctx.copy_text(a.total_formula.clone());
-                self.status("Copied formula");
+                self.status(tr("Copied formula"));
             }
         });
     }
@@ -181,30 +181,30 @@ impl App {
     /// isotope peaks drawn as a stick spectrum.
     fn spectrum_ui(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, a: &Analysis) {
         let d = self.an_decimals;
-        ui.label(egui::RichText::new("Mass Spectrum (predicted)").strong());
+        ui.label(egui::RichText::new(tr("Mass Spectrum (predicted)")).strong());
         for (k, f) in a.lines.iter().enumerate().take(4) {
             if f.spectrum.is_empty() {
                 continue;
             }
-            egui::Frame::group(ui.style()).fill(Color32::WHITE).show(ui, |ui| {
+            egui::Frame::group(ui.style()).fill(look::card(ui)).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 if a.lines.len() > 1 {
-                    ui.label(egui::RichText::new(format!("Structure {}", k + 1)).color(Color32::GRAY));
+                    ui.label(egui::RichText::new(trf!("Structure {}", k + 1)).color(look::muted(ui)));
                 }
                 let top = f.spectrum.iter().cloned().fold((0.0, -1.0), |b, p| if p.1 > b.1 { p } else { b });
                 egui::Grid::new(format!("ms{}", k)).num_columns(2).spacing(vec2(8.0, 3.0)).show(ui, |ui| {
-                    ui.label("Ion:");
+                    ui.label(tr("Ion:"));
                     ui.horizontal(|ui| {
                         ui.label(&f.ion);
                         let ion = chem::ms_ion(&f.formula, f.charge);
                         ui.label(formula_job(&ion.formula, ion.charge));
                     });
                     ui.end_row();
-                    ui.label("Monoisotopic m/z:");
+                    ui.label(tr("Monoisotopic m/z:"));
                     ui.label(format!("{:.*}", d, f.ion_mz));
                     ui.end_row();
                     if (top.0 - f.ion_mz).abs() > 0.3 / (f.charge.abs().max(1) as f64) {
-                        ui.label("Most abundant m/z:");
+                        ui.label(tr("Most abundant m/z:"));
                         ui.label(format!("{:.*}", d, top.0));
                         ui.end_row();
                     }
@@ -212,10 +212,10 @@ impl App {
                 ui.add_space(4.0);
                 spectrum_plot(ui, &f.spectrum);
                 ui.add_space(2.0);
-                egui::CollapsingHeader::new(format!("Peaks ({})", f.spectrum.len())).id_salt(("peaks", k)).show(ui, |ui| {
+                egui::CollapsingHeader::new(trf!("Peaks ({})", f.spectrum.len())).id_salt(("peaks", k)).show(ui, |ui| {
                     egui::Grid::new(format!("pk{}", k)).num_columns(2).striped(true).spacing(vec2(16.0, 2.0)).show(ui, |ui| {
                         ui.label(egui::RichText::new("m/z").strong());
-                        ui.label(egui::RichText::new("Intensity").strong());
+                        ui.label(egui::RichText::new(tr("Intensity")).strong());
                         ui.end_row();
                         for (m, i) in &f.spectrum {
                             ui.label(format!("{:.*}", d, m));
@@ -225,13 +225,13 @@ impl App {
                     });
                 });
                 ui.horizontal(|ui| {
-                    if ui.button("Copy peaks").on_hover_text("Copy the peak list as text (m/z and intensity, tab separated)").clicked() {
+                    if ui.button(tr("Copy peaks")).on_hover_text(tr("Copy the peak list as text (m/z and intensity, tab separated)")).clicked() {
                         let mut t = format!("{} {}\nm/z\tIntensity (%)\n", f.ion, f.ion_formula);
                         for (m, i) in &f.spectrum {
                             t += &format!("{:.*}\t{:.1}\n", d, m, i);
                         }
                         ctx.copy_text(t);
-                        self.status("Copied the predicted peaks");
+                        self.status(tr("Copied the predicted peaks"));
                     }
                 });
             });
@@ -240,13 +240,14 @@ impl App {
     }
 
     /// The Chemical Properties report as plain text.
+    /// The report to copy; in English whatever the language, like everything that leaves Formula.
     pub(super) fn properties_report(&self) -> String {
         let Some(p) = self.analysis.chem.as_ref() else {
-            return "Select a single structure to see its properties.".into();
+            return tr("Select a single structure to see its properties.").into();
         };
         let mut out = String::new();
         if let Some(f) = self.analysis.lines.first() {
-            if let Some(n) = &f.name {
+            if let Some(n) = &f.english {
                 out += &format!("Name: {}\n", n);
             }
             out += &format!("Formula: {}\n\n", chem::formula_string(&f.formula, f.charge));
@@ -270,37 +271,37 @@ impl App {
         if self.prop_show.len() != rows.len() {
             self.prop_show = vec![true; rows.len()];
         }
-        ui.label(egui::RichText::new("Chemical Properties").strong());
+        ui.label(egui::RichText::new(tr("Chemical Properties")).strong());
         if p.is_none() {
-            ui.label(egui::RichText::new(if self.analysis.lines.is_empty() { "Draw a structure to estimate its properties." } else { "Select a single structure." }).color(Color32::GRAY));
+            ui.label(egui::RichText::new(if self.analysis.lines.is_empty() { tr("Draw a structure to estimate its properties.") } else { tr("Select a single structure.") }).color(look::muted(ui)));
         }
-        egui::Frame::group(ui.style()).fill(Color32::WHITE).show(ui, |ui| {
+        egui::Frame::group(ui.style()).fill(look::card(ui)).show(ui, |ui| {
             ui.set_width(ui.available_width());
             egui::Grid::new("props").num_columns(3).striped(true).spacing(vec2(8.0, 4.0)).show(ui, |ui| {
-                ui.label(egui::RichText::new("Property").strong());
-                ui.label(egui::RichText::new("Value").strong());
-                ui.label(egui::RichText::new("Unit").strong());
+                ui.label(egui::RichText::new(tr("Property")).strong());
+                ui.label(egui::RichText::new(tr("Value")).strong());
+                ui.label(egui::RichText::new(tr("Unit")).strong());
                 ui.end_row();
                 for (k, (n, v, u)) in rows.iter().enumerate() {
                     let na = NOT_INCLUDED.iter().any(|x| x.0 == *n);
                     if na {
-                        ui.add_enabled(false, egui::Checkbox::new(&mut false, *n));
+                        ui.add_enabled(false, egui::Checkbox::new(&mut false, tr(n)));
                     } else {
-                        ui.checkbox(&mut self.prop_show[k], *n);
+                        ui.checkbox(&mut self.prop_show[k], tr(n));
                     }
                     let txt = match (v, p.is_some()) {
                         (Some(v), _) => egui::RichText::new(v.clone()),
-                        (None, true) if na => egui::RichText::new("—").color(Color32::GRAY),
-                        (None, true) => egui::RichText::new("n/a").color(Color32::GRAY),
+                        (None, true) if na => egui::RichText::new("—").color(look::muted(ui)),
+                        (None, true) => egui::RichText::new(tr("n/a")).color(look::muted(ui)),
                         (None, false) => egui::RichText::new(""),
                     };
                     let r = ui.label(txt);
                     if na {
-                        r.on_hover_text("Needs a licensed calculator that is not included");
+                        r.on_hover_text(tr("Needs a licensed calculator that is not included"));
                     } else if v.is_none() && p.is_some() {
-                        r.on_hover_text("This structure has a group the estimation method has no value for");
+                        r.on_hover_text(tr("This structure has a group the estimation method has no value for"));
                     }
-                    ui.label(*u);
+                    ui.label(if u.is_empty() { "" } else { tr(u) });
                     ui.end_row();
                 }
             });
@@ -308,7 +309,7 @@ impl App {
         ui.add_space(4.0);
         ui.horizontal(|ui| {
             let ok = p.is_some();
-            if ui.add_enabled(ok, egui::Button::new("Paste")).on_hover_text("Add the ticked properties as text under the structure").clicked() {
+            if ui.add_enabled(ok, egui::Button::new(tr("Paste"))).on_hover_text(tr("Add the ticked properties as text under the structure")).clicked() {
                 let text = rows
                     .iter()
                     .enumerate()
@@ -318,26 +319,26 @@ impl App {
                     .join("\n");
                 if !text.is_empty() {
                     self.caption_below(text, false, ctx);
-                    self.status("Pasted the properties under the structure");
+                    self.status(tr("Pasted the properties under the structure"));
                 }
             }
-            if ui.add_enabled(ok, egui::Button::new("Report…")).clicked() {
+            if ui.add_enabled(ok, egui::Button::new(tr("Report…"))).clicked() {
                 self.show_report = true;
             }
         });
         ui.add_space(6.0);
         ui.label(
-            egui::RichText::new("Estimates calculated on this computer: Joback group contributions (temperatures, critical values, energies), Moriguchi Log P, atom-refractivity MR and Ertl tPSA.")
+            egui::RichText::new(tr("Estimates calculated on this computer: Joback group contributions (temperatures, critical values, energies), Moriguchi Log P, atom-refractivity MR and Ertl tPSA."))
                 .size(11.0)
-                .color(Color32::GRAY),
+                .color(look::muted(ui)),
         );
     }
 
     fn info_ui(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         let upm = arrange::units_per_mm(&self.doc);
-        let cm = |u: f32| format!("{:.2} cm", u / (upm * 10.0));
-        ui.label(egui::RichText::new("Info").strong());
-        egui::Frame::group(ui.style()).fill(Color32::WHITE).show(ui, |ui| {
+        let cm = |u: f32| trf!("{:.2} cm", u / (upm * 10.0));
+        ui.label(egui::RichText::new(tr("Info")).strong());
+        egui::Frame::group(ui.style()).fill(look::card(ui)).show(ui, |ui| {
             ui.set_width(ui.available_width());
             egui::Grid::new("info").num_columns(4).spacing(vec2(8.0, 5.0)).show(ui, |ui| {
                 let (x, y) = self.hover_pos.map(|p| (cm(p.x), cm(p.y))).unwrap_or_default();
@@ -357,20 +358,20 @@ impl App {
                 ui.end_row();
                 let b = if self.sel.is_empty() { None } else { arrange::visual_bounds(&self.doc, &self.sel, ctx).or_else(|| self.doc.bounds_of(Some(&self.sel))) };
                 let [sx, sy, sw, sh] = b.map(|b| [cm(b.min.x), cm(b.min.y), cm(b.width()), cm(b.height())]).unwrap_or_default();
-                ui.label("Sel X:");
+                ui.label(tr("Sel X:"));
                 ui.label(sx);
-                ui.label("Sel Y:");
+                ui.label(tr("Sel Y:"));
                 ui.label(sy);
                 ui.end_row();
-                ui.label("Width:");
+                ui.label(tr("Width:"));
                 ui.label(sw);
-                ui.label("Height:");
+                ui.label(tr("Height:"));
                 ui.label(sh);
                 ui.end_row();
             });
         });
         ui.add_space(6.0);
-        ui.label(egui::RichText::new("Tracking").strong());
+        ui.label(egui::RichText::new(tr("Tracking")).strong());
         let track = match &self.drag {
             Some(Drag::Bond { start, cur, .. } | Drag::Chain { start, cur, .. } | Drag::Arrow { start, cur }) => {
                 let d = *cur - *start;
@@ -384,15 +385,15 @@ impl App {
             _ => None,
         };
         egui::Grid::new("track").num_columns(2).spacing(vec2(8.0, 4.0)).show(ui, |ui| {
-            ui.label("Angle:");
+            ui.label(tr("Angle:"));
             ui.label(track.map(|t| format!("{:.1}°", t.0)).unwrap_or_default());
             ui.end_row();
-            ui.label("Distance:");
+            ui.label(tr("Distance:"));
             ui.label(track.filter(|t| t.1 > 0.0).map(|t| cm(t.1)).unwrap_or_default());
             ui.end_row();
         });
         ui.add_space(6.0);
-        ui.label(egui::RichText::new("Positions are measured from the ruler origin; Y grows downwards. Angles are counter-clockwise from the right.").size(11.0).color(Color32::GRAY));
+        ui.label(egui::RichText::new(tr("Positions are measured from the ruler origin; Y grows downwards. Angles are counter-clockwise from the right.")).size(11.0).color(look::muted(ui)));
     }
 }
 
@@ -401,8 +402,9 @@ impl App {
 fn spectrum_plot(ui: &mut egui::Ui, peaks: &[(f64, f64)]) {
     let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 150.0), egui::Sense::hover());
     let p = ui.painter_at(rect);
-    let grey = Color32::from_gray(150);
-    let font = egui::FontId::proportional(9.5);
+    let grey = look::muted(ui);
+    let ink = look::ink(ui);
+    let font = egui::FontId::proportional(10.0);
     let plot = Rect::from_min_max(rect.min + vec2(30.0, 16.0), rect.max - vec2(10.0, 18.0));
     let lo_m = peaks.iter().map(|x| x.0).fold(f64::MAX, f64::min);
     let hi_m = peaks.iter().map(|x| x.0).fold(f64::MIN, f64::max);
@@ -430,19 +432,19 @@ fn spectrum_plot(ui: &mut egui::Ui, peaks: &[(f64, f64)]) {
     p.text(pos2(plot.right(), rect.bottom() - 1.0), egui::Align2::RIGHT_BOTTOM, "m/z", font.clone(), grey);
     // Sticks, then labels for the stronger peaks (strongest first, without overlaps).
     for (m, i) in peaks {
-        p.line_segment([pos2(x(*m), plot.bottom()), pos2(x(*m), y(*i))], egui::Stroke::new(2.0, ACCENT));
+        p.line_segment([pos2(x(*m), plot.bottom()), pos2(x(*m), y(*i))], egui::Stroke::new(2.0, look::accent()));
     }
     let mut order: Vec<&(f64, f64)> = peaks.iter().filter(|pk| pk.1 >= 2.0).collect();
     order.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
     let mut used: Vec<Rect> = Vec::new();
     for (m, i) in order {
         let text = format!("{:.4}", m);
-        let g = ui.painter().layout_no_wrap(text, font.clone(), Color32::from_gray(60));
+        let g = ui.painter().layout_no_wrap(text, font.clone(), ink);
         let r = Rect::from_center_size(pos2(x(*m), y(*i) - 2.0 - g.size().y / 2.0), g.size() + vec2(4.0, 0.0));
         if used.iter().any(|u| u.intersects(r)) || r.left() < rect.left() || r.right() > rect.right() {
             continue;
         }
-        p.galley(r.min + vec2(2.0, 0.0), g, Color32::from_gray(60));
+        p.galley(r.min + vec2(2.0, 0.0), g, ink);
         used.push(r);
     }
     // Hover: the nearest peak.

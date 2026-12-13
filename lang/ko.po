@@ -1,0 +1,4962 @@
+# The Korean translation of Formula's user interface (see README.md in this folder).
+msgid ""
+msgstr ""
+"Project-Id-Version: Formula\n"
+"Language: ko\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: app.rs
+msgid " % of length"
+msgstr " % (길이)"
+
+#: app.rs
+msgid " cm"
+msgstr " cm"
+
+#: app.rs
+msgid " mm"
+msgstr " mm"
+
+#: app.rs app/menus.rs app/shapeui.rs
+msgid " pt"
+msgstr " pt"
+
+#: app.rs
+msgid "(no name found)"
+msgstr "(이름을 찾을 수 없음)"
+
+#: app/menus.rs
+msgid "15° Clockwise"
+msgstr "시계 방향으로 15°"
+
+#: app/menus.rs
+msgid "15° Counter-clockwise"
+msgstr "시계 반대 방향으로 15°"
+
+#: sugars.rs
+msgid "2-Deoxy-{}-ribofuranose"
+msgstr "2-디옥시-{}-리보푸라노스"
+
+#: sugars.rs
+msgid "2-Deoxy-{}-ribopyranose"
+msgstr "2-디옥시-{}-리보피라노스"
+
+#: sugars.rs
+msgid "2-Deoxy-{}-ribose"
+msgstr "2-디옥시-{}-리보스"
+
+#: sugars.rs
+msgid "2-Deoxyribose"
+msgstr "2-디옥시리보스"
+
+#: templates.rs
+msgid "2′-Deoxyadenosine 5′-monophosphate (A)"
+msgstr "2′-디옥시아데노신 5′-일인산 (A)"
+
+#: templates.rs
+msgid "2′-Deoxycytidine 5′-monophosphate (C)"
+msgstr "2′-디옥시사이티딘 5′-일인산 (C)"
+
+#: templates.rs
+msgid "2′-Deoxyguanosine 5′-monophosphate (G)"
+msgstr "2′-디옥시구아노신 5′-일인산 (G)"
+
+#: app/menus.rs
+msgid "90° Clockwise"
+msgstr "시계 방향으로 90°"
+
+#: app/menus.rs
+msgid "90° Counter-clockwise"
+msgstr "시계 반대 방향으로 90°"
+
+#: app.rs
+msgid "A crash log with the details was saved."
+msgstr "자세한 내용이 담긴 충돌 로그를 저장했습니다."
+
+#: app.rs
+msgid "A desktop editor for chemical structures and reactions."
+msgstr "화학 구조와 반응을 그리는 데스크톱 편집기입니다."
+
+#: app/menus.rs
+msgid "A fixed distance in millimeters between objects"
+msgstr "개체 사이의 고정 간격(밀리미터)"
+
+#: app.rs
+msgid "A name that Formula can't write in this language is shown in English."
+msgstr "Formula가 한국어로 쓸 수 없는 이름은 영어로 표시됩니다."
+
+#: app.rs
+msgid "A selected branch turns around the atom it is attached to."
+msgstr "선택한 가지는 붙어 있는 원자를 중심으로 회전합니다."
+
+#: templates.rs
+msgid "AMP"
+msgstr "AMP"
+
+#: app.rs
+msgid "About"
+msgstr "정보"
+
+#: macapp.rs
+msgid "About Formula"
+msgstr "Formula에 관하여"
+
+#: app/menus.rs
+msgid "About {}"
+msgstr "{}에 관하여"
+
+#: elements.rs
+msgid "Actinium"
+msgstr "악티늄"
+
+#: app/menus.rs
+msgid "Actual Size"
+msgstr "실제 크기"
+
+#: icons.rs
+msgid "Acyclic Chain"
+msgstr "비고리 사슬"
+
+#: templates.rs
+msgid "Adamantane"
+msgstr "아다만탄"
+
+#: app/menus.rs
+msgid "Add Frame"
+msgstr "테두리 추가"
+
+#: app/menus.rs
+msgid "Add the drawing from another file to this one (ChemDraw, MOL, SDF, RXN, CML or SMILES)"
+msgstr "다른 파일의 그림을 이 그림에 추가(ChemDraw, MOL, SDF, RXN, CML 또는 SMILES)"
+
+#: app.rs
+msgid "Add the name as text under the structure (⌥⌘N)"
+msgstr "이름을 구조 아래에 텍스트로 추가(⌥⌘N)"
+
+#: app/nmrui.rs
+msgid "Add the peak list as text under the structure"
+msgstr "피크 목록을 구조 아래에 텍스트로 추가"
+
+#: app/panels.rs
+msgid "Add the ticked lines as text under the structure"
+msgstr "선택 표시한 줄을 구조 아래에 텍스트로 추가"
+
+#: app/panels.rs
+msgid "Add the ticked properties as text under the structure"
+msgstr "선택 표시한 물성을 구조 아래에 텍스트로 추가"
+
+#: app/seq.rs
+msgid "Add to Drawing"
+msgstr "문서에 추가"
+
+#: hotkeys.rs
+msgid "Added C=C"
+msgstr "C=C를 추가했습니다"
+
+#: hotkeys.rs
+msgid "Added C=O"
+msgstr "C=O를 추가했습니다"
+
+#: hotkeys.rs
+msgid "Added C≡C"
+msgstr "C≡C를 추가했습니다"
+
+#: hotkeys.rs
+msgid "Added SO2"
+msgstr "SO2를 추가했습니다"
+
+#: hotkeys.rs
+msgid "Added a benzene ring"
+msgstr "벤젠 고리를 추가했습니다"
+
+#: hotkeys.rs
+msgid "Added a bond"
+msgstr "결합을 추가했습니다"
+
+#: hotkeys.rs
+msgid "Added a cyclohexane chair"
+msgstr "의자형 사이클로헥세인을 추가했습니다"
+
+#: app/menus.rs
+msgid "Added a frame"
+msgstr "테두리를 추가했습니다"
+
+#: hotkeys.rs
+msgid "Added a tert-butyl group"
+msgstr "tert-뷰틸기를 추가했습니다"
+
+#: hotkeys.rs
+msgid "Added a wedged and a hashed bond"
+msgstr "쐐기 결합과 빗금 쐐기 결합을 추가했습니다"
+
+#: hotkeys.rs
+msgid "Added a {}-membered ring"
+msgstr "{}원자 고리를 추가했습니다"
+
+#: app/menus.rs
+msgid "Added the name under the structure"
+msgstr "구조 아래에 이름을 추가했습니다"
+
+#: app/seq.rs
+msgid "Added the sequence to the drawing"
+msgstr "문서에 서열을 추가했습니다"
+
+#: hotkeys.rs
+msgid "Added two bonds"
+msgstr "결합 두 개를 추가했습니다"
+
+#: app/seq.rs
+msgid "Added {} sequence from {}"
+msgid_plural "Added {} sequences from {}"
+msgstr[0] "서열 {}개를 추가했습니다 ({})"
+
+#: templates.rs
+msgid "Adenine"
+msgstr "아데닌"
+
+#: templates.rs
+msgid "Adenine (A), a purine base of DNA and RNA"
+msgstr "아데닌 (A), DNA와 RNA의 퓨린 염기"
+
+#: templates.rs
+msgid "Adenosine 5′-monophosphate (A)"
+msgstr "아데노신 5′-일인산 (A)"
+
+#: app.rs templates.rs
+msgid "Alanine"
+msgstr "알라닌"
+
+#: app/menus.rs
+msgid "Align"
+msgstr "맞춤"
+
+#: app/menus.rs
+msgid "Align Left / L-R Centers / Right"
+msgstr "왼쪽 / 좌우 가운데 / 오른쪽 맞춤"
+
+#: app/menus.rs
+msgid "Align Top / T-B Centers / Bottom"
+msgstr "위쪽 / 상하 가운데 / 아래쪽 맞춤"
+
+#: app/menus.rs
+msgid "Align left"
+msgstr "왼쪽 맞춤"
+
+#: app/menus.rs
+msgid "Align right"
+msgstr "오른쪽 맞춤"
+
+#: app.rs
+msgid "Aligned {} object: {}"
+msgid_plural "Aligned {} objects: {}"
+msgstr[0] "개체 {}개를 맞추었습니다: {}"
+
+#: app/menus.rs
+msgid "Alignment"
+msgstr "맞춤"
+
+#: app/menus.rs
+msgid "All Arrow Styles…"
+msgstr "모든 화살표 스타일…"
+
+#: app.rs
+msgid "All chemistry documents"
+msgstr "모든 화학 문서"
+
+#: sugars.rs
+msgid "Allo"
+msgstr "알로"
+
+#: sugars.rs
+msgid "Allose"
+msgstr "알로스"
+
+#: sugars.rs
+msgid "Altro"
+msgstr "알트로"
+
+#: sugars.rs
+msgid "Altrose"
+msgstr "알트로스"
+
+#: elements.rs
+msgid "Aluminium"
+msgstr "알루미늄"
+
+#: elements.rs
+msgid "Americium"
+msgstr "아메리슘"
+
+#: templates.rs
+msgid "Amino Acids"
+msgstr "아미노산"
+
+#: app/menus.rs app/panels.rs
+msgid "Analysis"
+msgstr "분석"
+
+#: app.rs app/panels.rs
+msgid "Angle:"
+msgstr "각도:"
+
+#: app.rs templates.rs
+msgid "Anthracene"
+msgstr "안트라센"
+
+#: elements.rs
+msgid "Antimony"
+msgstr "안티모니"
+
+#: app/shapeui.rs
+msgid "Any other color: color wheel and numbers"
+msgstr "다른 모든 색: 색상환과 숫자"
+
+#: app.rs
+msgid "Applied the “{}” drawing settings"
+msgstr "“{}” 그리기 설정을 적용했습니다"
+
+#: app.rs
+msgid "Applied to the selected objects."
+msgstr "선택한 개체에 적용했습니다."
+
+#: app/menus.rs
+msgid "Applies to the labels of the selected atoms."
+msgstr "선택한 원자의 라벨에 적용됩니다."
+
+#: app/menus.rs
+msgid "Applies to the selected captions and to new ones; underline and sub- and superscript also to the characters selected in text being edited."
+msgstr "선택한 텍스트와 새 텍스트에 적용됩니다. 밑줄, 아래 첨자, 위 첨자는 편집 중인 텍스트에서 선택한 문자에도 적용됩니다."
+
+#: app/menus.rs
+msgid "Apply Document Settings from"
+msgstr "다음 문서의 설정 적용"
+
+#: sugars.rs
+msgid "Arabino"
+msgstr "아라비노"
+
+#: sugars.rs
+msgid "Arabinose"
+msgstr "아라비노스"
+
+#: templates.rs
+msgid "Arginine"
+msgstr "아르지닌"
+
+#: elements.rs
+msgid "Argon"
+msgstr "아르곤"
+
+#: templates.rs
+msgid "Aromatics"
+msgstr "방향족 화합물"
+
+#: app/arrowpick.rs
+msgid "Arrow styles"
+msgstr "화살표 스타일"
+
+#: icons.rs
+msgid "Arrows"
+msgstr "화살표"
+
+#: elements.rs
+msgid "Arsenic"
+msgstr "비소"
+
+#: app/menus.rs
+msgid "As in the Document Style"
+msgstr "문서 스타일과 같게"
+
+#: templates.rs
+msgid "Asparagine"
+msgstr "아스파라진"
+
+#: templates.rs
+msgid "Aspartic acid"
+msgstr "아스파트산"
+
+#: app.rs
+msgid "Aspirin"
+msgstr "아스피린"
+
+#: elements.rs
+msgid "Astatine"
+msgstr "아스타틴"
+
+#: icons.rs
+msgid "Atom Label"
+msgstr "원자 라벨"
+
+#: app/menus.rs
+msgid "Atom Label Size"
+msgstr "원자 라벨 크기"
+
+#: app.rs
+msgid "Atom label size"
+msgstr "원자 라벨 크기"
+
+#: app/menus.rs
+msgid "Atom labels:"
+msgstr "원자 라벨:"
+
+#: app/isotope.rs
+msgid "Atom: {}"
+msgstr "원자: {}"
+
+#: app.rs
+msgid ""
+"Atomic number: {}\n"
+"Atomic weight: {:.4}\n"
+"Most abundant isotope: {:.6}"
+msgstr ""
+"원자 번호: {}\n"
+"원자량: {:.4}\n"
+"가장 풍부한 동위원소: {:.6}"
+
+#: app/seq.rs
+msgid "Back-transcribe to DNA"
+msgstr "DNA로 역전사"
+
+#: props.rs
+msgid "Bar"
+msgstr "bar"
+
+#: elements.rs
+msgid "Barium"
+msgstr "바륨"
+
+#: app/shapeui.rs
+msgid "Behind the other shapes, arrows and text (⌘])"
+msgstr "다른 도형, 화살표, 텍스트 뒤로 (⌘])"
+
+#: app.rs icons.rs templates.rs
+msgid "Benzene"
+msgstr "벤젠"
+
+#: elements.rs
+msgid "Berkelium"
+msgstr "버클륨"
+
+#: elements.rs
+msgid "Beryllium"
+msgstr "베릴륨"
+
+#: templates.rs
+msgid "Bicyclo[2.2.1]hept-2-ene"
+msgstr "바이사이클로[2.2.1]헵트-2-엔"
+
+#: templates.rs
+msgid "Bicyclo[2.2.1]heptane"
+msgstr "바이사이클로[2.2.1]헵테인"
+
+#: app/panels.rs
+msgid "Biopolymer"
+msgstr "생체 고분자"
+
+#: app/seq.rs
+msgid "Biopolymer (FASTA)"
+msgstr "생체 고분자 (FASTA)"
+
+#: elements.rs
+msgid "Bismuth"
+msgstr "비스무트"
+
+#: app/colorpick.rs app/shapeui.rs
+msgid "Black"
+msgstr "검은색"
+
+#: arrows.rs
+msgid "Block arrow"
+msgstr "블록 화살표"
+
+#: app/colorpick.rs app/menus.rs
+msgid "Blue"
+msgstr "파란색"
+
+#: sugars.rs
+msgid "Boat"
+msgstr "보트형"
+
+#: elements.rs
+msgid "Bohrium"
+msgstr "보륨"
+
+#: props.rs
+msgid "Boiling Point"
+msgstr "끓는점"
+
+#: app/menus.rs
+msgid "Bold"
+msgstr "굵게"
+
+#: app/menus.rs
+msgid "Bold (⌘B)"
+msgstr "굵게 (⌘B)"
+
+#: icons.rs
+msgid "Bold Bond"
+msgstr "굵은 결합"
+
+#: app.rs
+msgid "Bold atom labels"
+msgstr "원자 라벨 굵게"
+
+#: app.rs
+msgid "Bold width"
+msgstr "굵은 결합 너비"
+
+#: icons.rs
+msgid "Bond"
+msgstr "결합"
+
+#: hotkeys.rs
+msgid "Bond changed"
+msgstr "결합을 변경했습니다"
+
+#: app.rs
+msgid "Bond length"
+msgstr "결합 길이"
+
+#: elements.rs
+msgid "Boron"
+msgstr "붕소"
+
+#: arrange.rs
+msgid "Bottom Edges"
+msgstr "아래쪽 가장자리"
+
+#: app.rs
+msgid "Brackets"
+msgstr "대괄호"
+
+#: app/colorpick.rs
+msgid "Brightness"
+msgstr "밝기"
+
+#: macapp.rs
+msgid "Bring All to Front"
+msgstr "모두 앞으로 가져오기"
+
+#: app/menus.rs app/shapeui.rs
+msgid "Bring to Front"
+msgstr "맨 앞으로 가져오기"
+
+#: app/menus.rs
+msgid "Bring to Front / Send to Back"
+msgstr "맨 앞으로 가져오기 / 맨 뒤로 보내기"
+
+#: elements.rs
+msgid "Bromine"
+msgstr "브로민"
+
+#: app/menus.rs
+msgid "Brought to front"
+msgstr "맨 앞으로 가져왔습니다"
+
+#: app/menus.rs
+msgid "By Element"
+msgstr "원소별"
+
+#: hotkeys.rs
+msgid "C=O; at a chain end the chain goes on from the carbonyl"
+msgstr "C=O. 사슬 끝에서는 카보닐에서 사슬이 이어집니다"
+
+#: app.rs
+msgid "CDX and CDXML documents and stationery"
+msgstr "CDX 및 CDXML 문서와 서식"
+
+#: app.rs
+msgid "CDX document (*.cdx)"
+msgstr "CDX 문서 (*.cdx)"
+
+#: app.rs app/menus.rs
+msgid "CDX stationery (*.ctp)"
+msgstr "CDX 문서 서식 (*.ctp)"
+
+#: app/menus.rs
+msgid "CDXML Text"
+msgstr "CDXML 텍스트"
+
+#: app.rs app/menus.rs
+msgid "CDXML document (*.cdxml)"
+msgstr "CDXML 문서 (*.cdxml)"
+
+#: app/panels.rs
+msgid "CLogP"
+msgstr "CLogP"
+
+#: templates.rs
+msgid "CMP"
+msgstr "CMP"
+
+#: app/panels.rs
+msgid "CMR"
+msgstr "CMR"
+
+#: elements.rs
+msgid "Cadmium"
+msgstr "카드뮴"
+
+#: elements.rs
+msgid "Caesium"
+msgstr "세슘"
+
+#: app.rs
+msgid "Caffeine"
+msgstr "카페인"
+
+#: elements.rs
+msgid "Calcium"
+msgstr "칼슘"
+
+#: elements.rs
+msgid "Californium"
+msgstr "캘리포늄"
+
+#: app.rs
+msgid "Cancel"
+msgstr "취소"
+
+#: app.rs
+msgid "Caption font"
+msgstr "텍스트 글꼴"
+
+#: app.rs
+msgid "Caption size"
+msgstr "텍스트 크기"
+
+#: elements.rs
+msgid "Carbon"
+msgstr "탄소"
+
+#: app/menus.rs
+msgid "Center on Page"
+msgstr "페이지 가운데에 놓기"
+
+#: app/menus.rs
+msgid "Center"
+msgstr "가운데"
+
+#: elements.rs
+msgid "Cerium"
+msgstr "세륨"
+
+#: sugars.rs
+msgid "Chair"
+msgstr "의자형"
+
+#: app.rs
+msgid "Change the Language"
+msgstr "언어 변경"
+
+#: app/shapeui.rs
+msgid "Changes apply to the selected shape and to new ones."
+msgstr "변경 내용은 선택한 도형과 새 도형에 적용됩니다."
+
+#: app/shapeui.rs
+msgid "Changes apply to the {} selected shape and to new ones."
+msgid_plural "Changes apply to the {} selected shapes and to new ones."
+msgstr[0] "변경 내용은 선택한 도형 {}개와 새 도형에 적용됩니다."
+
+#: app/menus.rs
+msgid "Changes the selected arrows, or picks the arrow drawn next."
+msgstr "선택한 화살표를 변경하거나 다음에 그릴 화살표를 고릅니다."
+
+#: app/isotope.rs
+msgid "Charge +1"
+msgstr "전하 +1"
+
+#: hotkeys.rs
+msgid "Charge lowered"
+msgstr "전하를 낮추었습니다"
+
+#: hotkeys.rs
+msgid "Charge raised"
+msgstr "전하를 높였습니다"
+
+#: app/isotope.rs
+msgid "Charge −1"
+msgstr "전하 −1"
+
+#: app/menus.rs
+msgid "Check Structure"
+msgstr "구조 검사"
+
+#: app.rs app/menus.rs
+msgid "Chemical Markup Language (*.cml)"
+msgstr "Chemical Markup Language (*.cml)"
+
+#: app/menus.rs app/panels.rs
+msgid "Chemical Properties"
+msgstr "화학적 성질"
+
+#: app/menus.rs
+msgid "Chemical Properties Report"
+msgstr "화학적 성질 보고서"
+
+#: app/menus.rs
+msgid "Chemical structures"
+msgstr "화학 구조"
+
+#: elements.rs
+msgid "Chlorine"
+msgstr "염소"
+
+#: app.rs
+msgid "Cholesterol"
+msgstr "콜레스테롤"
+
+#: app.rs
+msgid "Choose…"
+msgstr "선택…"
+
+#: elements.rs
+msgid "Chromium"
+msgstr "크로뮴"
+
+#: templates.rs
+msgid "Citrulline"
+msgstr "시트룰린"
+
+#: app.rs
+msgid "Clean Up"
+msgstr "정리"
+
+#: app/menus.rs
+msgid "Clean Up Structure"
+msgstr "구조 정리"
+
+#: app.rs
+msgid "Cleaned up structure"
+msgstr "구조를 정리했습니다"
+
+#: app/menus.rs
+msgid "Clear"
+msgstr "지우기"
+
+#: app/menus.rs
+msgid "Clear Menu"
+msgstr "메뉴 지우기"
+
+#: icons.rs
+msgid "Click an atom to add or remove a radical dot."
+msgstr "원자를 클릭하면 라디칼 점을 추가하거나 제거합니다."
+
+#: icons.rs
+msgid "Click an atom to change its charge."
+msgstr "원자를 클릭하면 전하를 변경합니다."
+
+#: icons.rs
+msgid "Click an atom to change its element, or empty space to add an atom."
+msgstr "원자를 클릭하면 원소를 변경하고, 빈 곳을 클릭하면 원자를 추가합니다."
+
+#: icons.rs
+msgid "Click an atom to type its label (e.g. N, OH, CO2Me). Click empty space to add a caption."
+msgstr "원자를 클릭하여 라벨을 입력합니다(예: N, OH, CO2Me). 빈 곳을 클릭하면 텍스트를 추가합니다."
+
+#: app/menus.rs
+msgid "Click an atom with the Text tool and type a nickname. Some also have a hot key: press it over an atom. Click a nickname below to add it to the drawing."
+msgstr "“텍스트” 도구로 원자를 클릭하고 약어를 입력하십시오. 단축키가 있는 약어도 있습니다. 원자 위에서 누르십시오. 아래의 약어를 클릭하면 문서에 추가됩니다."
+
+#: app.rs
+msgid "Click an element to use it with the Atom Label tool. If atoms are selected, they change to it."
+msgstr "원소를 클릭하면 “원자 라벨” 도구로 사용할 수 있습니다. 선택한 원자는 그 원소로 바뀝니다."
+
+#: icons.rs
+msgid "Click empty space for a new ring, an atom for a spiro ring, or a bond to fuse a ring. Hold the button and move to place it; pull far from an atom to attach it by a bond."
+msgstr "빈 곳을 클릭하면 새 고리, 원자를 클릭하면 스파이로 고리, 결합을 클릭하면 접합 고리를 그립니다. 단추를 누른 채 움직여 위치를 정합니다. 원자에서 멀리 끌면 결합으로 연결됩니다."
+
+#: icons.rs
+msgid "Click or drag over atoms, bonds and objects to delete them."
+msgstr "원자, 결합, 개체를 클릭하거나 그 위로 드래그하여 삭제합니다."
+
+#: icons.rs
+msgid "Click to add a bond, drag to draw one in any direction. Click a bond to change it."
+msgstr "클릭하면 결합을 추가하고, 드래그하면 원하는 방향으로 그립니다. 결합을 클릭하면 변경합니다."
+
+#: app.rs
+msgid "Clipboard text isn't a structure this app understands"
+msgstr "클립보드의 텍스트는 이 앱이 이해하는 구조가 아닙니다"
+
+#: app.rs
+msgid "Clockwise"
+msgstr "시계 방향"
+
+#: app/menus.rs
+msgid "Close"
+msgstr "닫기"
+
+#: elements.rs
+msgid "Cobalt"
+msgstr "코발트"
+
+#: app/menus.rs
+msgid "Colors"
+msgstr "색상"
+
+#: app/shapeui.rs
+msgid "Color"
+msgstr "색상"
+
+#: app/menus.rs
+msgid "Color Atoms by Element"
+msgstr "원소별로 원자에 색상 적용"
+
+#: app/seq.rs
+msgid "Complement"
+msgstr "상보 가닥"
+
+#: app/seq.rs
+msgid "Composition:"
+msgstr "조성:"
+
+#: app.rs
+msgid "Compound Names"
+msgstr "화합물 이름"
+
+#: app/menus.rs
+msgid "Compound Names in This Language"
+msgstr "한국어 화합물 이름"
+
+#: app.rs
+msgid "Compound names in this language"
+msgstr "한국어 화합물 이름"
+
+#: templates.rs
+msgid "Conformers"
+msgstr "형태 이성질체"
+
+#: app/menus.rs
+msgid "Convert Name to Structure"
+msgstr "이름을 구조로 변환"
+
+#: app/menus.rs
+msgid "Convert Structure to Name"
+msgstr "구조를 이름으로 변환"
+
+#: elements.rs
+msgid "Copernicium"
+msgstr "코페르니슘"
+
+#: app.rs
+msgid "Copied (as a drawing, and as SMILES text for other apps)"
+msgstr "복사했습니다(그림으로, 다른 앱을 위해 SMILES 텍스트로도)"
+
+#: app/menus.rs
+msgid "Copied CDXML text"
+msgstr "CDXML 텍스트를 복사했습니다"
+
+#: app/menus.rs app/panels.rs
+msgid "Copied SMILES"
+msgstr "SMILES를 복사했습니다"
+
+#: app.rs
+msgid "Copied as a picture with the structure inside: paste it into Word or PowerPoint, or copy it back from there to edit it here"
+msgstr "구조가 들어 있는 그림으로 복사했습니다. Word나 PowerPoint에 붙여넣거나, 그곳에서 다시 복사해 여기서 편집할 수 있습니다"
+
+#: app.rs
+msgid "Copied for LibreOffice: paste it there, then double-click it to edit it here (for Word, use the other copy)"
+msgstr "LibreOffice용으로 복사했습니다. LibreOffice에 붙여넣은 뒤 더블 클릭하면 여기서 편집할 수 있습니다(Word에는 다른 복사 방식을 사용하십시오)"
+
+#: app/panels.rs
+msgid "Copied formula"
+msgstr "분자식을 복사했습니다"
+
+#: app/menus.rs
+msgid "Copied molfile text"
+msgstr "molfile 텍스트를 복사했습니다"
+
+#: app/menus.rs
+msgid "Copied the name"
+msgstr "이름을 복사했습니다"
+
+#: app/nmrui.rs
+msgid "Copied the predicted NMR peaks"
+msgstr "예측한 NMR 피크를 복사했습니다"
+
+#: app/panels.rs
+msgid "Copied the predicted peaks"
+msgstr "예측한 피크를 복사했습니다"
+
+#: app/menus.rs
+msgid "Copied the report"
+msgstr "보고서를 복사했습니다"
+
+#: app/seq.rs
+msgid "Copied the sequence as FASTA"
+msgstr "서열을 FASTA로 복사했습니다"
+
+#: elements.rs
+msgid "Copper"
+msgstr "구리"
+
+#: app/menus.rs
+msgid "Copy"
+msgstr "복사"
+
+#: app.rs
+msgid "Copy (⌘C) puts the drawing on the clipboard as a picture with the structure stored inside it. Paste it into Word, PowerPoint or Excel: it shows as a picture. Later, copy that picture there and paste it here (⌘V) to get the editable structure back."
+msgstr "“복사”(⌘C)는 구조가 저장된 그림으로 클립보드에 넣습니다. Word, PowerPoint, Excel에 붙여넣으면 그림으로 표시됩니다. 나중에 그 그림을 복사해 여기에 붙여넣으면(⌘V) 편집할 수 있는 구조로 돌아옵니다."
+
+#: app/menus.rs
+msgid "Copy As"
+msgstr "다른 형식으로 복사"
+
+#: app/seq.rs
+msgid "Copy FASTA"
+msgstr "FASTA 복사"
+
+#: app/panels.rs
+msgid "Copy SMILES"
+msgstr "SMILES 복사"
+
+#: app/menus.rs
+msgid "Copy for LibreOffice"
+msgstr "LibreOffice용으로 복사"
+
+#: app/menus.rs
+msgid "Copy for LibreOffice / for Word (the other one from ⌘C, Windows)"
+msgstr "LibreOffice용 / Word용으로 복사(⌘C와 반대 방식, Windows)"
+
+#: app/menus.rs
+msgid "Copy for LibreOffice by Default"
+msgstr "기본으로 LibreOffice용 복사"
+
+#: app/menus.rs
+msgid "Copy for Word and Other Programs"
+msgstr "Word 및 다른 프로그램용으로 복사"
+
+#: app/panels.rs
+msgid "Copy formula"
+msgstr "분자식 복사"
+
+#: app/menus.rs
+msgid "Copy now makes the copy for LibreOffice (Ctrl+Shift+C makes the one for Word and other programs)"
+msgstr "이제 “복사”는 LibreOffice용입니다(Word 및 다른 프로그램용은 Ctrl+Shift+C)"
+
+#: app/menus.rs
+msgid "Copy now makes the copy for Word and other programs (Ctrl+Shift+C makes the one for LibreOffice)"
+msgstr "이제 “복사”는 Word 및 다른 프로그램용입니다(LibreOffice용은 Ctrl+Shift+C)"
+
+#: app/nmrui.rs
+msgid "Copy peak list"
+msgstr "피크 목록 복사"
+
+#: app/panels.rs
+msgid "Copy peaks"
+msgstr "피크 복사"
+
+#: app/panels.rs
+msgid "Copy the peak list as text (m/z and intensity, tab separated)"
+msgstr "피크 목록을 텍스트로 복사(m/z와 세기, 탭으로 구분)"
+
+#: app/nmrui.rs
+msgid "Copy the peaks as written in an experimental section"
+msgstr "실험 부분의 표기 방식으로 피크 복사"
+
+#: app/nmrui.rs
+msgid "Corrected with measured spectra: {} published compound with the same surroundings"
+msgid_plural "Corrected with measured spectra: {} published compounds with the same surroundings"
+msgstr[0] "측정 스펙트럼으로 보정: 같은 환경을 가진 발표된 화합물 {}개"
+
+#: app/menus.rs
+msgid "Could not open the viewer: {}"
+msgstr "뷰어를 열 수 없습니다: {}"
+
+#: app.rs
+msgid "Could not open {}: {}"
+msgstr "{} 파일을 열 수 없습니다: {}"
+
+#: app/menus.rs
+msgid "Could not prepare printing: {}"
+msgstr "인쇄를 준비할 수 없습니다: {}"
+
+#: app.rs app/menus.rs app/seq.rs
+msgid "Could not read {}: {}"
+msgstr "{} 파일을 읽을 수 없습니다: {}"
+
+#: app.rs
+msgid "Could not restore the drawing: {}"
+msgstr "그림을 복원할 수 없습니다: {}"
+
+#: app.rs
+msgid "Could not save picture: {}"
+msgstr "그림을 저장할 수 없습니다: {}"
+
+#: app/nmrui.rs
+msgid "Could not save the spectrum: {}"
+msgstr "스펙트럼을 저장할 수 없습니다: {}"
+
+#: app.rs app/seq.rs
+msgid "Could not save {}: {}"
+msgstr "{} 파일을 저장할 수 없습니다: {}"
+
+#: app.rs
+msgid "Could not save: {}"
+msgstr "저장할 수 없습니다: {}"
+
+#: app.rs
+msgid "Couldn't put a picture on the clipboard ({}); copied SMILES text instead"
+msgstr "그림을 클립보드에 넣을 수 없어({}) SMILES 텍스트를 대신 복사했습니다"
+
+#: app.rs
+msgid "Couldn't read that SMILES: {}"
+msgstr "이 SMILES를 읽을 수 없습니다: {}"
+
+#: app.rs
+msgid "Couldn't read that name: it isn't in the built-in list of known compounds and isn't a systematic name Formula can read (chains, single rings, benzene and common groups). Try the systematic name or SMILES."
+msgstr "이 이름을 읽을 수 없습니다. 내장된 화합물 목록에 없고, Formula가 읽을 수 있는 체계명(사슬, 단일 고리, 벤젠, 흔한 작용기)도 아닙니다. 체계명이나 SMILES를 사용해 보십시오."
+
+#: app.rs
+msgid "Counter-clockwise"
+msgstr "시계 반대 방향"
+
+#: props.rs
+msgid "Critical Pres"
+msgstr "임계 압력"
+
+#: props.rs
+msgid "Critical Temp"
+msgstr "임계 온도"
+
+#: props.rs
+msgid "Critical Vol"
+msgstr "임계 부피"
+
+#: elements.rs
+msgid "Curium"
+msgstr "퀴륨"
+
+#: app/menus.rs
+msgid "Curved Arrow"
+msgstr "굽은 화살표"
+
+#: arrows.rs
+msgid "Curved arrow"
+msgstr "굽은 화살표"
+
+#: app/menus.rs
+msgid "Curves"
+msgstr "화살표"
+
+#: app.rs doc.rs
+msgid "Custom"
+msgstr "사용자 설정"
+
+#: app.rs
+msgid "Custom (type the size)"
+msgstr "사용자 설정(크기 입력)"
+
+#: app/menus.rs
+msgid "Cut"
+msgstr "오려두기"
+
+#: app.rs
+msgid "Cut (as a drawing, and as SMILES text for other apps)"
+msgstr "오려두었습니다(그림으로, 다른 앱을 위해 SMILES 텍스트로도)"
+
+#: app/menus.rs
+msgid "Cut / Copy / Paste"
+msgstr "오려두기 / 복사 / 붙여넣기"
+
+#: app.rs
+msgid "Cut as a picture with the structure inside: paste it into Word or PowerPoint, or copy it back from there to edit it here"
+msgstr "구조가 들어 있는 그림으로 오려두었습니다. Word나 PowerPoint에 붙여넣거나, 그곳에서 다시 복사해 여기서 편집할 수 있습니다"
+
+#: app.rs
+msgid "Cut for LibreOffice: paste it there, then double-click it to edit it here (for Word, use the other copy)"
+msgstr "LibreOffice용으로 오려두었습니다. LibreOffice에 붙여넣은 뒤 더블 클릭하면 여기서 편집할 수 있습니다(Word에는 다른 복사 방식을 사용하십시오)"
+
+#: app/menus.rs
+msgid "Cyan"
+msgstr "청록색"
+
+#: app/seq.rs
+msgid "Cyclic (head to tail)"
+msgstr "고리형(머리-꼬리)"
+
+#: templates.rs
+msgid "Cycloalkanes"
+msgstr "사이클로알케인"
+
+#: icons.rs templates.rs
+msgid "Cyclobutane"
+msgstr "사이클로뷰테인"
+
+#: icons.rs templates.rs
+msgid "Cycloheptane"
+msgstr "사이클로헵테인"
+
+#: icons.rs templates.rs
+msgid "Cyclohexane"
+msgstr "사이클로헥세인"
+
+#: app.rs
+msgid "Cyclohexanone"
+msgstr "사이클로헥산온"
+
+#: icons.rs templates.rs
+msgid "Cyclooctane"
+msgstr "사이클로옥테인"
+
+#: icons.rs
+msgid "Cyclopentadiene"
+msgstr "사이클로펜타다이엔"
+
+#: icons.rs templates.rs
+msgid "Cyclopentane"
+msgstr "사이클로펜테인"
+
+#: icons.rs templates.rs
+msgid "Cyclopropane"
+msgstr "사이클로프로페인"
+
+#: templates.rs
+msgid "Cysteine"
+msgstr "시스테인"
+
+#: templates.rs
+msgid "Cytidine 5′-monophosphate (C)"
+msgstr "사이티딘 5′-일인산 (C)"
+
+#: templates.rs
+msgid "Cytosine"
+msgstr "사이토신"
+
+#: templates.rs
+msgid "Cytosine (C), a pyrimidine base of DNA and RNA"
+msgstr "사이토신 (C), DNA와 RNA의 피리미딘 염기"
+
+#: templates.rs
+msgid "D-Amino Acids"
+msgstr "D-아미노산"
+
+#: sequence.rs
+msgid "DNA"
+msgstr "DNA"
+
+#: templates.rs
+msgid "DNA Templates"
+msgstr "DNA 템플릿"
+
+#: app.rs
+msgid "Dark background"
+msgstr "어두운 배경"
+
+#: elements.rs
+msgid "Darmstadtium"
+msgstr "다름슈타튬"
+
+#: app/menus.rs
+msgid "Dashed Arrow"
+msgstr "파선 화살표"
+
+#: icons.rs
+msgid "Dashed Bond"
+msgstr "파선 결합"
+
+#: arrows.rs
+msgid "Dashed arrow"
+msgstr "파선 화살표"
+
+#: templates.rs
+msgid "Decahydronaphthalene"
+msgstr "데카하이드로나프탈렌"
+
+#: templates.rs
+msgid "Decalin"
+msgstr "데칼린"
+
+#: app/panels.rs
+msgid "Decimals:"
+msgstr "소수점 자릿수:"
+
+#: app/panels.rs
+msgid "Details"
+msgstr "세부사항"
+
+#: app.rs
+msgid "Developed by Arkadiy Bazhin with the help of CraftAnything and Claude Code."
+msgstr "개발: Arkadiy Bazhin, CraftAnything과 Claude Code의 도움을 받아 만들었습니다."
+
+#: app.rs
+msgid "Discard"
+msgstr "버리기"
+
+#: app/panels.rs
+msgid "Distance:"
+msgstr "거리:"
+
+#: app/menus.rs
+msgid "Distribute"
+msgstr "분배"
+
+#: app/menus.rs
+msgid "Distribute Horizontally / Vertically"
+msgstr "가로 / 세로로 분배"
+
+#: app.rs
+msgid "Distribute Horizontally with Gap"
+msgstr "간격을 지정하여 가로로 분배"
+
+#: app.rs
+msgid "Distribute Vertically with Gap"
+msgstr "간격을 지정하여 세로로 분배"
+
+#: app.rs
+msgid "Distributed {} object evenly horizontally"
+msgid_plural "Distributed {} objects evenly horizontally"
+msgstr[0] "개체 {}개를 가로로 고르게 분배했습니다"
+
+#: app.rs
+msgid "Distributed {} object evenly vertically"
+msgid_plural "Distributed {} objects evenly vertically"
+msgstr[0] "개체 {}개를 세로로 고르게 분배했습니다"
+
+#: app.rs
+msgid "Distributed {} object horizontally with a {} mm gap"
+msgid_plural "Distributed {} objects horizontally with a {} mm gap"
+msgstr[0] "개체 {}개를 가로로 {} mm 간격으로 분배했습니다"
+
+#: app.rs
+msgid "Distributed {} object vertically with a {} mm gap"
+msgid_plural "Distributed {} objects vertically with a {} mm gap"
+msgstr[0] "개체 {}개를 세로로 {} mm 간격으로 분배했습니다"
+
+#: app/panels.rs
+msgid "Document"
+msgstr "문서"
+
+#: app/menus.rs
+msgid "Document Settings"
+msgstr "문서 설정"
+
+#: app/shapeui.rs
+msgid "Document width"
+msgstr "문서와 같게"
+
+#: app.rs
+msgid "Don't Save"
+msgstr "저장 안 함"
+
+#: app/seq.rs
+msgid "Done"
+msgstr "완료"
+
+#: doc.rs
+msgid "Dotted"
+msgstr "점선"
+
+#: icons.rs
+msgid "Double Bond"
+msgstr "이중 결합"
+
+#: app.rs
+msgid "Double bond spacing"
+msgstr "이중 결합 간격"
+
+#: app/seq.rs
+msgid "Double-click a sequence in the drawing to edit it here."
+msgstr "문서의 서열을 더블 클릭하면 여기서 편집할 수 있습니다."
+
+#: icons.rs
+msgid "Drag a box to select. Drag a selection to move it. Double-click selects a whole structure."
+msgstr "상자를 드래그하여 선택합니다. 선택 항목을 드래그하면 이동합니다. 더블 클릭하면 구조 전체를 선택합니다."
+
+#: icons.rs
+msgid "Drag around objects to select them. Drag a selection to move it. Double-click selects a whole structure."
+msgstr "개체를 둘러싸듯 드래그하여 선택합니다. 선택 항목을 드래그하면 이동합니다. 더블 클릭하면 구조 전체를 선택합니다."
+
+#: icons.rs
+msgid "Drag to draw a shape or brackets. Pick the kind in the side panel."
+msgstr "드래그하여 도형이나 괄호를 그립니다. 종류는 사이드 패널에서 고릅니다."
+
+#: icons.rs
+msgid "Drag to draw a zig-zag carbon chain."
+msgstr "드래그하여 지그재그 탄소 사슬을 그립니다."
+
+#: icons.rs
+msgid "Drag to draw an arrow. Pick the style in the toolbar above or from the list under this button."
+msgstr "드래그하여 화살표를 그립니다. 스타일은 위쪽 도구 막대나 이 단추 아래의 목록에서 고릅니다."
+
+#: app/seq.rs
+msgid "Draw Structure"
+msgstr "구조 그리기"
+
+#: app/panels.rs
+msgid "Draw a structure to estimate its properties."
+msgstr "구조를 그리면 물성을 추정합니다."
+
+#: app/panels.rs
+msgid "Draw a structure to see its formula, masses and properties here."
+msgstr "구조를 그리면 여기에 분자식, 질량, 물성이 표시됩니다."
+
+#: app/nmrui.rs
+msgid "Draw a structure to see its predicted ¹H and ¹³C NMR spectra here."
+msgstr "구조를 그리면 여기에 예측한 ¹H 및 ¹³C NMR 스펙트럼이 표시됩니다."
+
+#: app/seq.rs
+msgid "Draw as Monomers (HELM)"
+msgstr "단량체로 그리기 (HELM)"
+
+#: app.rs
+msgid "Draw or select a structure, or a formula written as text."
+msgstr "구조나 텍스트로 쓴 화학식을 그리거나 선택하십시오."
+
+#: app/menus.rs
+msgid "Draw or select something to frame"
+msgstr "테두리를 두를 대상을 그리거나 선택하십시오"
+
+#: app/seq.rs
+msgid "Draw the peptide as a chain of amino-acid circles, as the HELM editor does (dA, dF… for D-amino acids)"
+msgstr "HELM 편집기처럼 펩타이드를 아미노산 원의 사슬로 그립니다(D-아미노산은 dA, dF…)"
+
+#: app/seq.rs
+msgid "Draw the peptide atom by atom (up to 40 residues). Lower-case letters are D-amino acids."
+msgstr "펩타이드를 원자별로 그립니다(최대 40개 잔기). 소문자는 D-아미노산입니다."
+
+#: app/seq.rs
+msgid "Draw the strand as HELM monomers: sugars (R or dR) joined by phosphates (P), each carrying its base"
+msgstr "가닥을 HELM 단량체로 그립니다. 당(R 또는 dR)이 인산(P)으로 연결되고 각각 염기를 가집니다"
+
+#: app.rs
+msgid "Drawing"
+msgstr "그리기"
+
+#: app.rs
+msgid "Drawing area: {:.2} × {:.2} cm per page, about {:.0} × {:.0} bond lengths ({:.2} cm each)."
+msgstr "그리기 영역: 페이지당 {:.2} × {:.2} cm, 결합 길이로 약 {:.0} × {:.0} (각 {:.2} cm)."
+
+#: app.rs
+msgid "Drawing settings"
+msgstr "그리기 설정"
+
+#: app/tpl.rs
+msgid "Drawing:"
+msgstr "표시법:"
+
+#: app/seq.rs
+msgid "Drew the DNA as monomers"
+msgstr "DNA를 단량체로 그렸습니다"
+
+#: app/seq.rs
+msgid "Drew the RNA as monomers"
+msgstr "RNA를 단량체로 그렸습니다"
+
+#: app/seq.rs
+msgid "Drew the cyclic peptide"
+msgstr "고리형 펩타이드를 그렸습니다"
+
+#: app/seq.rs
+msgid "Drew the peptide as monomers"
+msgstr "펩타이드를 단량체로 그렸습니다"
+
+#: app/seq.rs
+msgid "Drew the peptide structure"
+msgstr "펩타이드 구조를 그렸습니다"
+
+#: elements.rs
+msgid "Dubnium"
+msgstr "더브늄"
+
+#: elements.rs
+msgid "Dysprosium"
+msgstr "디스프로슘"
+
+#: app/menus.rs
+msgid "Edit"
+msgstr "편집"
+
+#: app/isotope.rs
+msgid "Edit Label…"
+msgstr "라벨 편집…"
+
+#: app/seq.rs
+msgid "Edit the selected sequence"
+msgstr "선택한 서열 편집"
+
+#: app/seq.rs
+msgid "Editing the sequence in the drawing"
+msgstr "문서의 서열을 편집하는 중"
+
+#: app.rs
+msgid "Editing the structure from the document ({} atom): close this window (or use Save) to put your changes into it"
+msgid_plural "Editing the structure from the document ({} atoms): close this window (or use Save) to put your changes into it"
+msgstr[0] "문서의 구조를 편집하는 중(원자 {}개). 이 창을 닫거나 “저장”을 사용하면 변경 내용이 문서에 반영됩니다"
+
+#: elements.rs
+msgid "Einsteinium"
+msgstr "아인슈타이늄"
+
+#: app/panels.rs
+msgid "Elem. Anal.:"
+msgstr "원소 분석:"
+
+#: app.rs app/menus.rs app/nmrui.rs
+msgid "Encapsulated PostScript (*.eps)"
+msgstr "Encapsulated PostScript (*.eps)"
+
+#: hotkeys.rs
+msgid "Enter"
+msgstr "Enter"
+
+#: app.rs
+msgid "Enter to apply"
+msgstr "Enter를 눌러 적용"
+
+#: sugars.rs
+msgid "Envelope"
+msgstr "봉투형"
+
+#: app/menus.rs
+msgid "Equilibrium Arrow"
+msgstr "평형 화살표"
+
+#: arrows.rs
+msgid "Equilibrium arrow"
+msgstr "평형 화살표"
+
+#: icons.rs
+msgid "Eraser"
+msgstr "지우개"
+
+#: elements.rs
+msgid "Erbium"
+msgstr "어븀"
+
+#: app/nmrui.rs
+msgid "Estimated offline from additive increment rules, corrected (✓) with measured shifts from about 3,500 published compounds with the same surroundings (typical error ±0.2 ppm for ¹H, ±2–5 ppm for ¹³C). Equivalent atoms share a peak; diastereotopic protons, long-range couplings and second-order effects are not modelled. OH and NH shifts depend on concentration and solvent."
+msgstr "가산 증분 규칙으로 오프라인에서 추정하고, 같은 환경을 가진 발표된 화합물 약 3,500개의 측정값으로 보정했습니다(✓)(일반적인 오차: ¹H ±0.2 ppm, ¹³C ±2–5 ppm). 동등한 원자는 하나의 피크로 나타납니다. 부분입체이성질성 양성자, 원거리 짝지음, 이차 효과는 고려하지 않습니다. OH와 NH의 화학적 이동은 농도와 용매에 따라 달라집니다."
+
+#: app/panels.rs
+msgid "Estimates calculated on this computer: Joback group contributions (temperatures, critical values, energies), Moriguchi Log P, atom-refractivity MR and Ertl tPSA."
+msgstr "이 컴퓨터에서 계산한 추정값: Joback 작용기 기여법(온도, 임계값, 에너지), Moriguchi Log P, 원자 굴절도 MR, Ertl tPSA."
+
+#: elements.rs
+msgid "Europium"
+msgstr "유로퓸"
+
+#: app/menus.rs
+msgid "Evenly"
+msgstr "고르게"
+
+#: app/arrowpick.rs
+msgid "Every arrow style: head sizes, half heads, curved, block, no-go, equilibrium and rotation arrows"
+msgstr "모든 화살표 스타일: 촉 크기, 반쪽 촉, 굽은 화살표, 블록 화살표, 금지 화살표, 평형 화살표, 회전 화살표"
+
+#: app/panels.rs app/seq.rs
+msgid "Exact Mass:"
+msgstr "정확한 질량:"
+
+#: app/menus.rs
+msgid "Expand Label"
+msgstr "라벨 펼치기"
+
+#: app.rs
+msgid "Expanded {} label"
+msgid_plural "Expanded {} labels"
+msgstr[0] "라벨 {}개를 펼쳤습니다"
+
+#: app/menus.rs
+msgid "Export"
+msgstr "내보내기"
+
+#: app.rs app/menus.rs
+msgid "FASTA sequences (*.fasta)"
+msgstr "FASTA 서열 (*.fasta)"
+
+#: elements.rs
+msgid "Fermium"
+msgstr "페르뮴"
+
+#: app/menus.rs
+msgid "File"
+msgstr "파일"
+
+#: app.rs
+msgid "Files"
+msgstr "파일"
+
+#: sugars.rs
+msgid "Fischer projection"
+msgstr "피셔 투영식"
+
+#: app.rs
+msgid "Fit"
+msgstr "맞추기"
+
+#: app.rs
+msgid "Fit drawing to window (⌘0)"
+msgstr "그림을 창에 맞추기 (⌘0)"
+
+#: app/menus.rs
+msgid "Fit to Window"
+msgstr "창에 맞추기"
+
+#: app/menus.rs
+msgid "Fixed Angles"
+msgstr "각도 고정"
+
+#: app/menus.rs
+msgid "Fixed Lengths"
+msgstr "길이 고정"
+
+#: app.rs
+msgid "Fixed angles off"
+msgstr "각도 고정 끔"
+
+#: app.rs
+msgid "Fixed angles on"
+msgstr "각도 고정 켬"
+
+#: app.rs
+msgid "Fixed lengths off"
+msgstr "길이 고정 끔"
+
+#: app.rs
+msgid "Fixed lengths on"
+msgstr "길이 고정 켬"
+
+#: elements.rs
+msgid "Flerovium"
+msgstr "플레로븀"
+
+#: app/menus.rs
+msgid "Flip Horizontal"
+msgstr "좌우로 뒤집기"
+
+#: app/menus.rs
+msgid "Flip Vertical"
+msgstr "상하로 뒤집기"
+
+#: app.rs
+msgid "Flipped horizontally"
+msgstr "좌우로 뒤집었습니다"
+
+#: app.rs
+msgid "Flipped vertically"
+msgstr "상하로 뒤집었습니다"
+
+#: elements.rs
+msgid "Fluorine"
+msgstr "플루오린"
+
+#: app/menus.rs
+msgid "Font size of the labels of the selected atoms"
+msgstr "선택한 원자의 라벨 글꼴 크기"
+
+#: app/menus.rs
+msgid "Font size of the selected text and of new text"
+msgstr "선택한 텍스트와 새 텍스트의 글꼴 크기"
+
+#: app.rs
+msgid "For new lines and shapes."
+msgstr "새 선과 도형에 적용됩니다."
+
+#: app.rs
+msgid "For the selected shapes and new ones."
+msgstr "선택한 도형과 새 도형에 적용됩니다."
+
+#: app/menus.rs
+msgid "Foreground (Black)"
+msgstr "전경(검은색)"
+
+#: app/tpl.rs
+msgid "Form:"
+msgstr "형태:"
+
+#: app/menus.rs
+msgid "Formula"
+msgstr "화학식"
+
+#: app/menus.rs
+msgctxt "text style"
+msgid "Formula"
+msgstr "화학식"
+
+#: app/panels.rs app/seq.rs
+msgid "Formula:"
+msgstr "분자식:"
+
+#: elements.rs
+msgid "Francium"
+msgstr "프랑슘"
+
+#: app.rs
+msgid "Free software under the MIT License."
+msgstr "MIT 라이선스의 자유 소프트웨어입니다."
+
+#: cdx.rs
+msgid "From the file"
+msgstr "파일 설정"
+
+#: sugars.rs
+msgid "Fructo"
+msgstr "프럭토"
+
+#: sugars.rs
+msgid "Fructose"
+msgstr "프럭토스"
+
+#: sugars.rs
+msgid "Fuco"
+msgstr "푸코"
+
+#: sugars.rs
+msgid "Fucose (6-deoxygalactose)"
+msgstr "푸코스 (6-디옥시갈락토스)"
+
+#: templates.rs
+msgid "Furan"
+msgstr "퓨란"
+
+#: app/tpl.rs
+msgid "Furanose"
+msgstr "푸라노스"
+
+#: app/seq.rs
+msgid "GC content:"
+msgstr "GC 함량:"
+
+#: templates.rs
+msgid "GMP"
+msgstr "GMP"
+
+#: elements.rs
+msgid "Gadolinium"
+msgstr "가돌리늄"
+
+#: sugars.rs
+msgid "Galacto"
+msgstr "갈락토"
+
+#: sugars.rs
+msgid "Galactose"
+msgstr "갈락토스"
+
+#: elements.rs
+msgid "Gallium"
+msgstr "갈륨"
+
+#: app.rs
+msgid "Gap between objects:"
+msgstr "개체 사이 간격:"
+
+#: app/menus.rs
+msgid "Gap…"
+msgstr "간격…"
+
+#: elements.rs
+msgid "Germanium"
+msgstr "저마늄"
+
+#: props.rs
+msgid "Gibbs Energy"
+msgstr "깁스 에너지"
+
+#: sugars.rs
+msgid "Gluco"
+msgstr "글루코"
+
+#: app.rs sugars.rs
+msgid "Glucose"
+msgstr "글루코스"
+
+#: templates.rs
+msgid "Glutamic acid"
+msgstr "글루탐산"
+
+#: templates.rs
+msgid "Glutamine"
+msgstr "글루타민"
+
+#: templates.rs
+msgid "Glycine"
+msgstr "글라이신"
+
+#: elements.rs
+msgid "Gold"
+msgstr "금"
+
+#: app/colorpick.rs app/menus.rs
+msgid "Green"
+msgstr "초록색"
+
+#: app/menus.rs
+msgid "Gray"
+msgstr "회색"
+
+#: app/nmrui.rs
+msgid "Group"
+msgstr "작용기"
+
+#: app/menus.rs
+msgctxt "verb"
+msgid "Group"
+msgstr "그룹화"
+
+#: app/menus.rs
+msgid "Group / Ungroup"
+msgstr "그룹화 / 그룹 해제"
+
+#: app/menus.rs
+msgid "Grouped: the objects are now selected and moved together"
+msgstr "그룹화했습니다. 이제 개체가 함께 선택되고 이동합니다"
+
+#: templates.rs
+msgid "Guanine"
+msgstr "구아닌"
+
+#: templates.rs
+msgid "Guanine (G), a purine base of DNA and RNA"
+msgstr "구아닌 (G), DNA와 RNA의 퓨린 염기"
+
+#: templates.rs
+msgid "Guanosine 5′-monophosphate (G)"
+msgstr "구아노신 5′-일인산 (G)"
+
+#: sugars.rs
+msgid "Gulo"
+msgstr "굴로"
+
+#: sugars.rs
+msgid "Gulose"
+msgstr "굴로스"
+
+#: app/panels.rs
+msgid "H-bond acceptors:"
+msgstr "수소 결합 받개:"
+
+#: app/panels.rs
+msgid "H-bond donors:"
+msgstr "수소 결합 주개:"
+
+#: elements.rs
+msgid "Hafnium"
+msgstr "하프늄"
+
+#: sugars.rs
+msgid "Half-chair"
+msgstr "반의자형"
+
+#: app.rs
+msgid "Hash spacing"
+msgstr "빗금 간격"
+
+#: icons.rs
+msgid "Hashed Wedged Bond"
+msgstr "빗금 쐐기 결합"
+
+#: elements.rs
+msgid "Hassium"
+msgstr "하슘"
+
+#: sugars.rs
+msgid "Haworth projection"
+msgstr "하워스 투영식"
+
+#: props.rs
+msgid "Heat of Form"
+msgstr "생성 엔탈피"
+
+#: app/panels.rs
+msgid "Heavy atoms:"
+msgstr "무거운 원자:"
+
+#: app/panels.rs
+msgid "Height:"
+msgstr "높이:"
+
+#: elements.rs
+msgid "Helium"
+msgstr "헬륨"
+
+#: app/menus.rs app/panels.rs macapp.rs
+msgid "Help"
+msgstr "도움말"
+
+#: app/panels.rs
+msgid "Henry's Law"
+msgstr "헨리 상수"
+
+#: app/colorpick.rs
+msgid "Hex code of the color, as on web pages"
+msgstr "웹 페이지에서 쓰는 색의 16진수 코드"
+
+#: templates.rs
+msgid "Hexoses"
+msgstr "육탄당"
+
+#: macapp.rs
+msgid "Hide Formula"
+msgstr "Formula 가리기"
+
+#: macapp.rs
+msgid "Hide Others"
+msgstr "기타 가리기"
+
+#: app.rs
+msgid "Hide implicit hydrogens"
+msgstr "암시적 수소 가리기"
+
+#: templates.rs
+msgid "Histidine"
+msgstr "히스티딘"
+
+#: elements.rs
+msgid "Holmium"
+msgstr "홀뮴"
+
+#: app/menus.rs
+msgid "Horizontally"
+msgstr "가로"
+
+#: app/menus.rs
+msgid "Hot Keys Cheat Sheet"
+msgstr "단축키 일람표"
+
+#: app.rs
+msgid "Hot key {}: {}"
+msgstr "단축키 {}: {}"
+
+#: app.rs
+msgid "Hot keys"
+msgstr "단축키"
+
+#: app/colorpick.rs
+msgid "Hue"
+msgstr "색조"
+
+#: elements.rs
+msgid "Hydrogen"
+msgstr "수소"
+
+#: app.rs
+msgid "ISIS/Sketch files use a closed, undocumented format, so this app can't read them. Save them as .mol or .cdxml from the program that made them."
+msgstr "ISIS/Sketch 파일은 공개되지 않은 폐쇄형 형식을 사용하므로 이 앱에서 읽을 수 없습니다. 파일을 만든 프로그램에서 .mol 또는 .cdxml로 저장하십시오."
+
+#: app/panels.rs
+msgid "IUPAC name:"
+msgstr "IUPAC 이름:"
+
+#: sugars.rs
+msgid "Ido"
+msgstr "이도"
+
+#: sugars.rs
+msgid "Idose"
+msgstr "이도스"
+
+#: templates.rs
+msgid "Imidazole"
+msgstr "이미다졸"
+
+#: app/shapeui.rs
+msgid "In front of the other shapes, arrows and text (⌘[)"
+msgstr "다른 도형, 화살표, 텍스트 앞으로 (⌘[)"
+
+#: app.rs
+msgid "Independent project, not affiliated with or endorsed by any chemistry software company or publisher. File-format and journal names are used only to describe compatibility."
+msgstr "독립 프로젝트이며, 어떤 화학 소프트웨어 회사나 출판사와도 제휴하지 않았고 승인을 받지도 않았습니다. 파일 형식과 학술지 이름은 호환성을 설명하기 위해서만 사용합니다."
+
+#: app.rs
+msgid "Index:"
+msgstr "첨자:"
+
+#: elements.rs
+msgid "Indium"
+msgstr "인듐"
+
+#: app.rs templates.rs
+msgid "Indole"
+msgstr "인돌"
+
+#: app/panels.rs
+msgid "Info"
+msgstr "정보"
+
+#: app/menus.rs
+msgid "Insert File…"
+msgstr "파일 삽입…"
+
+#: app.rs
+msgid "Insert Name"
+msgstr "이름 삽입"
+
+#: app.rs
+msgid "Insert SMILES"
+msgstr "SMILES 삽입"
+
+#: app/menus.rs
+msgid "Insert SMILES…"
+msgstr "SMILES 삽입…"
+
+#: app.rs
+msgid "Insert Structure"
+msgstr "구조 삽입"
+
+#: app.rs
+msgid "Inserted structure from SMILES"
+msgstr "SMILES에서 구조를 삽입했습니다"
+
+#: app.rs app/menus.rs
+msgid "Inserted {}"
+msgstr "{} 삽입됨"
+
+#: app/panels.rs
+msgid "Intensity"
+msgstr "세기"
+
+#: app/menus.rs
+msgid "Invert Selection"
+msgstr "선택 반전"
+
+#: elements.rs
+msgid "Iodine"
+msgstr "아이오딘"
+
+#: app/panels.rs
+msgid "Ion:"
+msgstr "이온:"
+
+#: elements.rs
+msgid "Iridium"
+msgstr "이리듐"
+
+#: elements.rs
+msgid "Iron"
+msgstr "철"
+
+#: templates.rs
+msgid "Isoleucine"
+msgstr "아이소류신"
+
+#: app/isotope.rs app/menus.rs
+msgid "Isotope"
+msgstr "동위원소"
+
+#: app/nmrui.rs
+msgid "Isotope enrichment:"
+msgstr "동위원소 농축도:"
+
+#: app/panels.rs
+msgid "Isotope peaks of the ion a mass spectrometer sees: [M+H]⁺ for a neutral molecule, the molecule itself if it is a cation or an anion"
+msgstr "질량 분석기가 검출하는 이온의 동위원소 피크: 중성 분자는 [M+H]⁺, 양이온이나 음이온은 그 화학종 자체"
+
+#: app.rs
+msgid "It is larger than one page."
+msgstr "한 페이지보다 큽니다."
+
+#: app.rs
+msgid "It spreads over {} page ({} across, {} down)."
+msgid_plural "It spreads over {} pages ({} across, {} down)."
+msgstr[0] "{}페이지에 걸쳐 있습니다(가로 {}, 세로 {})."
+
+#: app/menus.rs
+msgid "Italic"
+msgstr "기울임꼴"
+
+#: app/menus.rs
+msgid "Italic (⌘I)"
+msgstr "기울임꼴 (⌘I)"
+
+#: app/menus.rs
+msgid "Its tables, also sorted by shift (free PDF at the Caltech library)"
+msgstr "논문의 표, 화학적 이동 순으로 정렬한 표 포함(Caltech 도서관의 무료 PDF)"
+
+#: app/nmrui.rs
+msgid "J (Hz)"
+msgstr "J (Hz)"
+
+#: app.rs
+msgid "Joined atoms"
+msgstr "원자를 결합했습니다"
+
+#: app/menus.rs
+msgid "Justified"
+msgstr "양쪽 맞춤"
+
+#: app/menus.rs
+msgid "Justify"
+msgstr "양쪽 맞춤"
+
+#: props.rs
+msgid "K"
+msgstr "K"
+
+#: app.rs
+msgid "Keys"
+msgstr "키"
+
+#: elements.rs
+msgid "Krypton"
+msgstr "크립톤"
+
+#: arrange.rs
+msgid "L/R Centers"
+msgstr "좌우 가운데"
+
+#: app.rs
+msgid "Label font"
+msgstr "라벨 글꼴"
+
+#: hotkeys.rs
+msgid "Label {}"
+msgstr "라벨 {}"
+
+#: app.rs
+msgid "Labels: {}"
+msgstr "라벨: {}"
+
+#: app.rs
+msgid "Landscape"
+msgstr "가로"
+
+#: app/menus.rs
+msgid "Language"
+msgstr "언어"
+
+#: elements.rs
+msgid "Lanthanum"
+msgstr "란타넘"
+
+#: icons.rs
+msgid "Lasso"
+msgstr "올가미"
+
+#: elements.rs
+msgid "Lawrencium"
+msgstr "로렌슘"
+
+#: elements.rs
+msgid "Lead"
+msgstr "납"
+
+#: app/menus.rs
+msgid "Left"
+msgstr "왼쪽"
+
+#: arrange.rs
+msgid "Left Edges"
+msgstr "왼쪽 가장자리"
+
+#: app/menus.rs
+msgid "Leftover solvents, water, grease and other common impurities give known peaks in ¹H and ¹³C spectra. This paper lists them in 12 deuterated solvents, CDCl₃, DMSO-d₆ and CD₂Cl₂ among them:"
+msgstr "잔류 용매, 물, 그리스 등 흔한 불순물은 ¹H 및 ¹³C 스펙트럼에서 알려진 피크를 나타냅니다. 이 논문은 CDCl₃, DMSO-d₆, CD₂Cl₂를 포함한 12가지 중수소화 용매에서의 값을 정리했습니다:"
+
+#: app/seq.rs
+msgid "Length:"
+msgstr "길이:"
+
+#: doc.rs
+msgid "Letter"
+msgstr "Letter"
+
+#: templates.rs
+msgid "Leucine"
+msgstr "류신"
+
+#: app.rs
+msgid "LibreOffice (Writer, Calc, Impress, Draw) pastes a picture whenever the copy includes one, while Word needs the picture to paste an object. So for LibreOffice use Edit ▸ Copy for LibreOffice (Ctrl+Shift+C), or turn on Edit ▸ Copy for LibreOffice by Default; the normal Copy is for Word and other programs. In LibreOffice, Paste Special ▸ Formula Structure also works after a normal Copy."
+msgstr "LibreOffice(Writer, Calc, Impress, Draw)는 복사본에 그림이 들어 있으면 항상 그림을 붙여넣지만, Word는 개체를 붙여넣을 때 그림이 필요합니다. 따라서 LibreOffice에는 편집 ▸ LibreOffice용으로 복사(Ctrl+Shift+C)를 사용하거나 편집 ▸ 기본으로 LibreOffice용 복사를 켜십시오. 일반 “복사”는 Word 및 다른 프로그램용입니다. LibreOffice에서는 일반 복사 후에도 선택하여 붙여넣기 ▸ Formula Structure를 사용할 수 있습니다."
+
+#: app.rs
+msgid "Line"
+msgstr "선"
+
+#: app/shapeui.rs
+msgid "Line ends"
+msgstr "선 끝 모양"
+
+#: app/shapeui.rs
+msgid "Line type"
+msgstr "선 종류"
+
+#: app.rs
+msgid "Line width"
+msgstr "선 두께"
+
+#: app/shapeui.rs
+msgid "Lines and shapes"
+msgstr "선과 도형"
+
+#: app/menus.rs
+msgid "List Nicknames"
+msgstr "약어 목록"
+
+#: elements.rs
+msgid "Lithium"
+msgstr "리튬"
+
+#: elements.rs
+msgid "Livermorium"
+msgstr "리버모륨"
+
+#: props.rs
+msgid "Log P"
+msgstr "Log P"
+
+#: doc.rs
+msgid "Long and short dashes"
+msgstr "일점쇄선"
+
+#: doc.rs
+msgid "Long dashes"
+msgstr "긴 파선"
+
+#: elements.rs
+msgid "Lutetium"
+msgstr "루테튬"
+
+#: templates.rs
+msgid "Lysine"
+msgstr "라이신"
+
+#: sugars.rs
+msgid "Lyxo"
+msgstr "릭소"
+
+#: sugars.rs
+msgid "Lyxose"
+msgstr "릭소스"
+
+#: app.rs
+msgid "MDL Molfile (*.mol)"
+msgstr "MDL Molfile (*.mol)"
+
+#: app.rs app/menus.rs
+msgid "MDL Molfile V2000 (*.mol)"
+msgstr "MDL Molfile V2000 (*.mol)"
+
+#: app/menus.rs
+msgid "MDL Molfile V3000 (*.mol)"
+msgstr "MDL Molfile V3000 (*.mol)"
+
+#: props.rs
+msgid "MR"
+msgstr "MR"
+
+#: app/menus.rs
+msgid "Magenta"
+msgstr "자홍색"
+
+#: elements.rs
+msgid "Magnesium"
+msgstr "마그네슘"
+
+#: app/menus.rs
+msgid "Magnify"
+msgstr "크게"
+
+#: app/menus.rs
+msgid "Magnify / Reduce"
+msgstr "크게 / 작게"
+
+#: elements.rs
+msgid "Manganese"
+msgstr "망가니즈"
+
+#: sugars.rs
+msgid "Manno"
+msgstr "만노"
+
+#: sugars.rs
+msgid "Mannose"
+msgstr "만노스"
+
+#: app.rs
+msgid "Margin width"
+msgstr "여백 너비"
+
+#: app.rs
+msgid "Margins"
+msgstr "여백"
+
+#: app/menus.rs
+msgid "Mark a nitrogen as ¹⁵N first (right-click ▸ Isotope, or type 15N)"
+msgstr "먼저 질소를 ¹⁵N으로 표시하십시오(오른쪽 클릭 ▸ 동위원소, 또는 15N 입력)"
+
+#: icons.rs
+msgid "Marquee"
+msgstr "사각형 선택"
+
+#: app.rs
+msgid "Marquee or Lasso: drag around things; Shift adds. Double-click selects a whole structure. Drag a selection to move it; dropping an atom onto another joins them."
+msgstr "사각형 선택 또는 올가미: 개체를 둘러쌉니다. Shift는 선택에 추가합니다. 더블 클릭하면 구조 전체를 선택합니다. 선택 항목을 드래그하면 이동하며, 원자를 다른 원자 위에 놓으면 서로 결합합니다."
+
+#: app/panels.rs
+msgid "Mass Spectrum (predicted)"
+msgstr "질량 스펙트럼(예측)"
+
+#: app/isotope.rs
+msgid "Mass number:"
+msgstr "질량수:"
+
+#: app.rs
+msgid "Measured from the edge of one object to the edge of the next; the first object stays in place."
+msgstr "한 개체의 가장자리에서 다음 개체의 가장자리까지 잽니다. 첫 번째 개체는 움직이지 않습니다."
+
+#: elements.rs
+msgid "Meitnerium"
+msgstr "마이트너륨"
+
+#: props.rs
+msgid "Melting Point"
+msgstr "녹는점"
+
+#: elements.rs
+msgid "Mendelevium"
+msgstr "멘델레븀"
+
+#: elements.rs
+msgid "Mercury"
+msgstr "수은"
+
+#: templates.rs
+msgid "Methionine"
+msgstr "메싸이오닌"
+
+#: macapp.rs
+msgid "Minimize"
+msgstr "최소화"
+
+#: app/panels.rs app/seq.rs
+msgid "Mol. Wt.:"
+msgstr "분자량:"
+
+#: app/menus.rs
+msgid "Molfile"
+msgstr "Molfile"
+
+#: elements.rs
+msgid "Molybdenum"
+msgstr "몰리브데넘"
+
+#: app/panels.rs
+msgid "Monoisotopic m/z:"
+msgstr "단일동위원소 m/z:"
+
+#: app/panels.rs
+msgid "Monoisotopic mass: the most abundant isotope of every element (an ion's charge is included)"
+msgstr "단일동위원소 질량: 각 원소의 가장 풍부한 동위원소 기준(이온의 전하 포함)"
+
+#: app/arrowpick.rs
+msgid "More Styles ▾"
+msgstr "더 많은 스타일 ▾"
+
+#: elements.rs
+msgid "Moscovium"
+msgstr "모스코븀"
+
+#: app/panels.rs
+msgid "Most abundant m/z:"
+msgstr "가장 풍부한 m/z:"
+
+#: app/menus.rs
+msgid "Move selection by 1 pt / 10 pt"
+msgstr "선택 항목을 1 pt / 10 pt 이동"
+
+#: app.rs
+msgid "Move the mouse to place the ring; release to add it (pull far from an atom to hang it by a bond)"
+msgstr "마우스를 움직여 고리의 위치를 정하고 놓으면 추가됩니다(원자에서 멀리 끌면 결합으로 연결됩니다)"
+
+#: app.rs
+msgid "Moved the charge sign (double-click it to put it back)"
+msgstr "전하 기호를 옮겼습니다(더블 클릭하면 제자리로 돌아갑니다)"
+
+#: app.rs
+msgid "Moved the isotope number (double-click it to put it back)"
+msgstr "동위원소 숫자를 옮겼습니다(더블 클릭하면 제자리로 돌아갑니다)"
+
+#: app.rs
+msgid "Moved the line's end"
+msgstr "선의 끝을 옮겼습니다"
+
+#: app/nmrui.rs
+msgid "Mult."
+msgstr "다중도"
+
+#: nmr.rs
+msgid "N on phosphorane"
+msgstr "포스포레인의 N"
+
+#: nmr.rs
+msgid "NH (amide)"
+msgstr "NH (아마이드)"
+
+#: nmr.rs
+msgid "NH⁺ (amidinium)"
+msgstr "NH⁺ (아미디늄)"
+
+#: nmr.rs
+msgid "NH⁺ (ammonium)"
+msgstr "NH⁺ (암모늄)"
+
+#: nmr.rs
+msgid "NH⁺ (aromatic)"
+msgstr "NH⁺ (방향족)"
+
+#: nmr.rs
+msgid "NH⁺ (iminium)"
+msgstr "NH⁺ (이미늄)"
+
+#: nmr.rs
+msgid "NH₂⁺ (ammonium)"
+msgstr "NH₂⁺ (암모늄)"
+
+#: nmr.rs
+msgid "NH₃⁺ (ammonium)"
+msgstr "NH₃⁺ (암모늄)"
+
+#: app/panels.rs
+msgid "NMR"
+msgstr "NMR"
+
+#: app/menus.rs
+msgid "NMR Shifts of Impurities"
+msgstr "불순물의 NMR 화학적 이동"
+
+#: app/nmrui.rs
+msgid "NMR Spectrum (predicted)"
+msgstr "NMR 스펙트럼(예측)"
+
+#: app/menus.rs
+msgid "Name"
+msgstr "이름"
+
+#: app.rs
+msgid "Name to Structure"
+msgstr "이름에서 구조로"
+
+#: app/panels.rs
+msgid "Name ↔ Structure"
+msgstr "이름 ↔ 구조"
+
+#: app/seq.rs
+msgid "Name:"
+msgstr "이름:"
+
+#: app.rs templates.rs
+msgid "Naphthalene"
+msgstr "나프탈렌"
+
+#: app/isotope.rs
+msgid "Natural {}"
+msgstr "천연 {}"
+
+#: app/panels.rs
+msgid "Needs a licensed calculator that is not included"
+msgstr "포함되지 않은 유료 계산 프로그램이 필요합니다"
+
+#: icons.rs
+msgid "Negative Charge"
+msgstr "음전하"
+
+#: elements.rs
+msgid "Neodymium"
+msgstr "네오디뮴"
+
+#: elements.rs
+msgid "Neon"
+msgstr "네온"
+
+#: elements.rs
+msgid "Neptunium"
+msgstr "넵투늄"
+
+#: app.rs
+msgid "New"
+msgstr "새로 만들기"
+
+#: app/seq.rs
+msgctxt "sequence"
+msgid "New"
+msgstr "새 서열"
+
+#: app/menus.rs
+msgid "New Document"
+msgstr "새 문서"
+
+#: app.rs
+msgid "New document"
+msgstr "새 문서"
+
+#: app.rs
+msgid "New document in a new window (⌘N)"
+msgstr "새 창에서 새 문서 만들기 (⌘N)"
+
+#: app.rs
+msgid "New document with the “{}” settings"
+msgstr "“{}” 설정으로 새 문서를 만들었습니다"
+
+#: app/menus.rs
+msgid "New from Stationery"
+msgstr "서식으로 새로 만들기"
+
+#: elements.rs
+msgid "Nickel"
+msgstr "니켈"
+
+#: app/menus.rs
+msgid "Nickname"
+msgstr "약어"
+
+#: app/menus.rs
+msgid "Nicknames"
+msgstr "약어"
+
+#: elements.rs
+msgid "Nihonium"
+msgstr "니호늄"
+
+#: elements.rs
+msgid "Niobium"
+msgstr "나이오븀"
+
+#: elements.rs
+msgid "Nitrogen"
+msgstr "질소"
+
+#: app/nmrui.rs
+msgid "No fluorine in this structure."
+msgstr "이 구조에는 플루오린이 없습니다."
+
+#: app/seq.rs
+msgid "No formula: the sequence has letters without a fixed composition (X, N, B, Z, gaps or stops)."
+msgstr "화학식 없음: 서열에 조성이 정해지지 않은 문자가 있습니다(X, N, B, Z, 간격 또는 종결)."
+
+#: app.rs
+msgid "No group labels to expand (known: Me, Et, Ph, OMe, CO2H, NO2, Boc, …)"
+msgstr "펼칠 작용기 라벨이 없습니다(지원: Me, Et, Ph, OMe, CO2H, NO2, Boc, …)"
+
+#: app/menus.rs
+msgid "No name found for this structure"
+msgstr "이 구조의 이름을 찾을 수 없습니다"
+
+#: app/menus.rs
+msgid "No name found for this structure (names come from a built-in list and rules for simple compounds)"
+msgstr "이 구조의 이름을 찾을 수 없습니다(이름은 내장 목록과 간단한 화합물 규칙에서 얻습니다)"
+
+#: app/nmrui.rs
+msgid "No phosphorus in this structure."
+msgstr "이 구조에는 인이 없습니다."
+
+#: app/menus.rs
+msgid "No problems found"
+msgstr "문제가 없습니다"
+
+#: app/menus.rs
+msgid "No recent documents"
+msgstr "최근 문서 없음"
+
+#: app/seq.rs
+msgid "No sequence found in that text"
+msgstr "이 텍스트에서 서열을 찾을 수 없습니다"
+
+#: app/seq.rs
+msgid "No sequences in {}"
+msgstr "{}에 서열이 없습니다"
+
+#: app/menus.rs
+msgid "No-Go Arrow"
+msgstr "금지 화살표"
+
+#: arrows.rs
+msgid "No-go arrow (crossed)"
+msgstr "금지 화살표(X 표시)"
+
+#: arrows.rs
+msgid "No-go arrow (slashed)"
+msgstr "금지 화살표(빗금)"
+
+#: elements.rs
+msgid "Nobelium"
+msgstr "노벨륨"
+
+#: templates.rs
+msgid "Norbornane"
+msgstr "노보네인"
+
+#: templates.rs
+msgid "Norbornene"
+msgstr "노보넨"
+
+#: app/isotope.rs
+msgid "Not in the isotope table: shown, but masses use the natural element."
+msgstr "동위원소 표에 없습니다. 표시되지만 질량에는 천연 원소를 사용합니다."
+
+#: app.rs
+msgid "Not included"
+msgstr "포함되지 않음"
+
+#: app/nmrui.rs
+msgid "Not included (label not understood): {}"
+msgstr "포함되지 않음(인식할 수 없는 라벨): {}"
+
+#: app/seq.rs
+msgid "Not {} letters: {}{}"
+msgstr "잘못된 문자({}): {}{}"
+
+#: app/menus.rs
+msgid "Nothing to print"
+msgstr "인쇄할 내용이 없습니다"
+
+#: templates.rs
+msgid "Nucleic Bases"
+msgstr "핵산 염기"
+
+#: app.rs
+msgid "Number of repeats (e.g. 3) or a label such as n, shown at the lower right of the brackets. Leave empty for none."
+msgstr "반복 횟수(예: 3) 또는 n과 같은 표시로, 괄호 오른쪽 아래에 나타납니다. 필요 없으면 비워 두십시오."
+
+#: app/menus.rs
+msgid "Numbers after letters become subscripts (⌘F)"
+msgstr "문자 뒤의 숫자를 아래 첨자로 바꿉니다 (⌘F)"
+
+#: nmr.rs
+msgid "OH (H-bonded)"
+msgstr "OH (수소 결합)"
+
+#: app.rs
+msgid "OK"
+msgstr "확인"
+
+#: app/menus.rs
+msgid "Object"
+msgstr "개체"
+
+#: elements.rs
+msgid "Oganesson"
+msgstr "오가네손"
+
+#: app.rs
+msgid "On Windows, Word, PowerPoint and Excel paste it as a Formula Structure object. Double-click the object to edit it here; closing this window (or Save) puts the changes back into the document or slide. Their Insert ▸ Object also lists Formula Structure."
+msgstr "Windows에서는 Word, PowerPoint, Excel에 “Formula Structure” 개체로 붙습니다. 개체를 더블 클릭하면 여기서 편집할 수 있고, 이 창을 닫거나 “저장”을 사용하면 변경 내용이 문서나 슬라이드에 반영됩니다. 이 프로그램들의 삽입 ▸ 개체에도 “Formula Structure”가 있습니다."
+
+#: app.rs
+msgid "On a bond"
+msgstr "결합 위"
+
+#: app.rs
+msgid "On an atom"
+msgstr "원자 위"
+
+#: app/menus.rs
+msgid "On: Copy (Ctrl+C) makes the copy for LibreOffice (an object you can double-click to edit here), and Ctrl+Shift+C the copy for Word and other programs. Off: the other way round. Word can't paste the LibreOffice copy. Remembered."
+msgstr "켬: “복사”(Ctrl+C)는 LibreOffice용(더블 클릭하여 여기서 편집할 수 있는 개체), Ctrl+Shift+C는 Word 및 다른 프로그램용입니다. 끔: 그 반대입니다. Word에는 LibreOffice용 복사본을 붙여넣을 수 없습니다. 이 설정은 저장됩니다."
+
+#: app.rs
+msgid "Online features run by the original vendor (cloud storage and sharing, account sign-in, online name and property services) are left out. Everything here works offline."
+msgstr "원래 공급업체가 운영하는 온라인 기능(클라우드 저장 및 공유, 계정 로그인, 온라인 이름 및 물성 서비스)은 포함되지 않습니다. 여기의 모든 기능은 오프라인으로 작동합니다."
+
+#: app/seq.rs
+msgid "Only the 20 standard amino acids (and U) can be drawn as a structure"
+msgstr "표준 아미노산 20개(와 U)만 구조로 그릴 수 있습니다"
+
+#: app/menus.rs
+msgid "Only the object, no pictures: LibreOffice (Writer, Calc, Impress, Draw) pastes an object you can double-click to edit here. Word can't paste this copy; use the normal Copy for Word."
+msgstr "그림 없이 개체만: LibreOffice(Writer, Calc, Impress, Draw)에 더블 클릭하여 여기서 편집할 수 있는 개체를 붙여넣습니다. Word에는 붙여넣을 수 없으므로 일반 “복사”를 사용하십시오."
+
+#: app.rs
+msgid "Open"
+msgstr "열기"
+
+#: app/seq.rs
+msgid "Open FASTA…"
+msgstr "FASTA 열기…"
+
+#: app/menus.rs
+msgid "Open Recent"
+msgstr "최근 사용 열기"
+
+#: app/menus.rs
+msgid "Open Templates"
+msgstr "템플릿 열기"
+
+#: app.rs
+msgid "Open a file (⌘O)"
+msgstr "파일 열기 (⌘O)"
+
+#: app/tpl.rs
+msgid "Open chain"
+msgstr "열린 사슬"
+
+#: app.rs
+msgid "Open the embedded objects log"
+msgstr "포함된 개체 로그 열기"
+
+#: app.rs
+msgid "Opened a new document in a new window; this drawing stays here"
+msgstr "새 창에서 새 문서를 열었습니다. 이 문서는 여기에 그대로 있습니다"
+
+#: app/menus.rs
+msgid "Opened the drawing in the system viewer; print from there"
+msgstr "시스템 뷰어에서 그림을 열었습니다. 그곳에서 인쇄하십시오"
+
+#: app.rs
+msgid "Opened {}"
+msgstr "{} 열림"
+
+#: app.rs
+msgid "Opened {} — {} item this app can't show is kept and will be saved back unchanged"
+msgid_plural "Opened {} — {} items this app can't show are kept and will be saved back unchanged"
+msgstr[0] "{} 열림 — 이 앱에서 표시할 수 없는 항목 {}개는 보존되며 저장할 때 그대로 다시 기록됩니다"
+
+#: app.rs
+msgid "Opening {} in a new window"
+msgstr "{} 파일을 새 창에서 여는 중"
+
+#: app.rs
+msgid "Opens and saves CDX and CDXML documents (.cdx, .cdxml, .ctp), molfiles V2000/V3000, SD files, reaction files V2000/V3000, CML and SMILES. Exports PDF, EPS, SVG, PNG, JPEG, GIF, BMP and TIFF. Parts of a CDX or CDXML document this app can't show are kept and written back when you save in the same format."
+msgstr "CDX 및 CDXML 문서(.cdx, .cdxml, .ctp), molfile V2000/V3000, SD 파일, 반응 파일 V2000/V3000, CML, SMILES를 열고 저장합니다. PDF, EPS, SVG, PNG, JPEG, GIF, BMP, TIFF로 내보냅니다. CDX 또는 CDXML 문서에서 이 앱이 표시할 수 없는 부분은 보존되며 같은 형식으로 저장할 때 다시 기록됩니다."
+
+#: app/menus.rs
+msgid "Open…"
+msgstr "열기…"
+
+#: app/menus.rs
+msgid "Orange"
+msgstr "주황색"
+
+#: app/shapeui.rs
+msgctxt "stacking"
+msgid "Order"
+msgstr "순서"
+
+#: elements.rs
+msgid "Osmium"
+msgstr "오스뮴"
+
+#: app.rs
+msgid "Other Color"
+msgstr "기타 색상"
+
+#: app/isotope.rs
+msgid "Other mass numbers: right-click an atom ▸ Isotope."
+msgstr "다른 질량수: 원자를 오른쪽 클릭 ▸ 동위원소."
+
+#: app.rs app/menus.rs
+msgid "Other…"
+msgstr "기타…"
+
+#: app.rs
+msgid "Oval"
+msgstr "타원"
+
+#: app/shapeui.rs
+msgid "Own color"
+msgstr "사용자 색"
+
+#: elements.rs
+msgid "Oxygen"
+msgstr "산소"
+
+#: app.rs
+msgid "Page"
+msgstr "페이지"
+
+#: elements.rs
+msgid "Palladium"
+msgstr "팔라듐"
+
+#: app.rs
+msgid "Paper"
+msgstr "용지"
+
+#: app.rs
+msgid "Paper size"
+msgstr "용지 크기"
+
+#: app.rs
+msgid "Parentheses"
+msgstr "소괄호"
+
+#: app/menus.rs app/nmrui.rs app/panels.rs
+msgid "Paste"
+msgstr "붙여넣기"
+
+#: app/seq.rs
+msgid "Paste FASTA"
+msgstr "FASTA 붙여넣기"
+
+#: app/menus.rs
+msgid "Paste Special"
+msgstr "선택하여 붙여넣기"
+
+#: app.rs
+msgid "Pasted"
+msgstr "붙여넣었습니다"
+
+#: app/panels.rs
+msgid "Pasted the analysis under the structure"
+msgstr "분석 결과를 구조 아래에 붙여넣었습니다"
+
+#: app/nmrui.rs
+msgid "Pasted the predicted NMR peaks under the structure"
+msgstr "예측한 NMR 피크를 구조 아래에 붙여넣었습니다"
+
+#: app/panels.rs
+msgid "Pasted the properties under the structure"
+msgstr "물성을 구조 아래에 붙여넣었습니다"
+
+#: app.rs
+msgid "Pasted the structure from the clipboard; edit it, then Copy and paste it back"
+msgstr "클립보드의 구조를 붙여넣었습니다. 편집한 뒤 복사하여 원래 위치에 다시 붙여넣으십시오"
+
+#: app/panels.rs
+msgid "Peaks ({})"
+msgstr "피크 ({})"
+
+#: templates.rs
+msgid "Pentoses"
+msgstr "오탄당"
+
+#: app/panels.rs
+msgid "Periodic Table"
+msgstr "주기율표"
+
+#: templates.rs
+msgid "Phenanthrene"
+msgstr "페난트렌"
+
+#: templates.rs
+msgid "Phenylalanine"
+msgstr "페닐알라닌"
+
+#: elements.rs
+msgid "Phosphorus"
+msgstr "인"
+
+#: app/shapeui.rs
+msgid "Pick a shape above and drag in the drawing. Select one shape and drag the squares on its sides and corners to resize it; Shift at a corner keeps the proportions. A selected line has a square at each end."
+msgstr "위에서 도형을 고르고 그림에서 드래그합니다. 도형 하나를 선택하고 변과 모서리의 사각형을 드래그하면 크기를 조절할 수 있습니다. 모서리에서 Shift를 누르면 비율이 유지됩니다. 선택한 선은 양쪽 끝에 사각형이 있습니다."
+
+#: app/tpl.rs
+msgid "Pick a template first"
+msgstr "먼저 템플릿을 고르십시오"
+
+#: icons.rs
+msgid "Pick a template from the list, then click in the drawing to place it."
+msgstr "목록에서 템플릿을 고른 다음 문서를 클릭하여 배치합니다."
+
+#: app.rs
+msgid "Pick a tool on the left and click or drag here to draw."
+msgstr "왼쪽에서 도구를 고르고 여기를 클릭하거나 드래그하여 그립니다."
+
+#: app/tpl.rs
+msgid "Placed {}"
+msgstr "{} 배치됨"
+
+#: app/menus.rs
+msgid "Plain"
+msgstr "일반"
+
+#: app/menus.rs
+msgid "Plain / Bold / Italic / Formula text"
+msgstr "일반 / 굵게 / 기울임꼴 / 화학식 텍스트"
+
+#: app/menus.rs
+msgid "Plain Line"
+msgstr "단순 선"
+
+#: arrows.rs
+msgid "Plain line"
+msgstr "단순 선"
+
+#: app/arrowpick.rs
+msgid "Plain line. Picking a style also changes the selected arrows."
+msgstr "단순 선. 스타일을 고르면 선택한 화살표도 바뀝니다."
+
+#: elements.rs
+msgid "Platinum"
+msgstr "백금"
+
+#: elements.rs
+msgid "Plutonium"
+msgstr "플루토늄"
+
+#: app.rs
+msgid "Point at an atom or a bond and type a key. When the pointer is away from the structure, keys act on the hotspot (green dot): the atom you last changed. Arrow keys move the hotspot along bonds; Esc clears it; Delete removes what you point at."
+msgstr "원자나 결합을 가리키고 키를 누르십시오. 포인터가 구조에서 멀리 있으면 활성 원자(초록색 점), 즉 마지막으로 변경한 원자에 작용합니다. 화살표 키는 활성 원자를 결합을 따라 옮기고, Esc는 해제하며, Delete는 가리키는 것을 삭제합니다."
+
+#: elements.rs
+msgid "Polonium"
+msgstr "폴로늄"
+
+#: app.rs
+msgid "Portrait"
+msgstr "세로"
+
+#: app/panels.rs
+msgid "Positions are measured from the ruler origin; Y grows downwards. Angles are counter-clockwise from the right."
+msgstr "위치는 눈금자 원점에서 재며 Y는 아래로 갈수록 커집니다. 각도는 오른쪽에서 시계 반대 방향으로 잽니다."
+
+#: icons.rs
+msgid "Positive Charge"
+msgstr "양전하"
+
+#: elements.rs
+msgid "Potassium"
+msgstr "포타슘"
+
+#: elements.rs
+msgid "Praseodymium"
+msgstr "프라세오디뮴"
+
+#: app/menus.rs
+msgid "Predict ³¹P-NMR Shifts"
+msgstr "³¹P NMR 화학적 이동 예측"
+
+#: app/menus.rs
+msgid "Predict ¹H-NMR Shifts"
+msgstr "¹H NMR 화학적 이동 예측"
+
+#: app/menus.rs
+msgid "Predict ¹³C-NMR Shifts"
+msgstr "¹³C NMR 화학적 이동 예측"
+
+#: app/menus.rs
+msgid "Predict ¹⁵N-NMR Shifts"
+msgstr "¹⁵N NMR 화학적 이동 예측"
+
+#: app/menus.rs
+msgid "Predict ¹⁹F-NMR Shifts"
+msgstr "¹⁹F NMR 화학적 이동 예측"
+
+#: app/menus.rs
+msgid "Print…"
+msgstr "인쇄…"
+
+#: app.rs
+msgid "Programs that can't hold embedded objects at all (WordCraft, DeckCraft, image editors) always paste a sharp picture with a see-through background. The structure is stored inside that picture, so if the program keeps the picture as it is, copying it back and pasting here gives the editable structure."
+msgstr "포함된 개체를 전혀 지원하지 않는 프로그램(WordCraft, DeckCraft, 이미지 편집기)에는 항상 배경이 투명한 선명한 그림이 붙습니다. 구조는 그 그림 안에 저장되어 있으므로, 프로그램이 그림을 그대로 유지한다면 다시 복사해 여기에 붙여넣어 편집할 수 있는 구조를 얻습니다."
+
+#: templates.rs
+msgid "Proline"
+msgstr "프롤린"
+
+#: elements.rs
+msgid "Promethium"
+msgstr "프로메튬"
+
+#: app/panels.rs
+msgid "Properties"
+msgstr "물성"
+
+#: app/panels.rs
+msgid "Property"
+msgstr "물성"
+
+#: elements.rs
+msgid "Protactinium"
+msgstr "프로트악티늄"
+
+#: sequence.rs
+msgid "Protein"
+msgstr "단백질"
+
+#: sugars.rs
+msgid "Psico"
+msgstr "사이코"
+
+#: sugars.rs
+msgid "Psicose"
+msgstr "사이코스"
+
+#: app.rs templates.rs
+msgid "Purine"
+msgstr "퓨린"
+
+#: app/menus.rs
+msgid "Purple"
+msgstr "보라색"
+
+#: app.rs
+msgid "Put back in its usual place"
+msgstr "원래 위치로 되돌렸습니다"
+
+#: app.rs
+msgid "Putting the changes into {}…"
+msgstr "변경 내용을 {}에 반영하는 중…"
+
+#: app/tpl.rs
+msgid "Pyranose"
+msgstr "피라노스"
+
+#: app.rs templates.rs
+msgid "Pyridine"
+msgstr "피리딘"
+
+#: templates.rs
+msgid "Pyrimidine"
+msgstr "피리미딘"
+
+#: templates.rs
+msgid "Pyrrole"
+msgstr "피롤"
+
+#: templates.rs
+msgid "Quinoline"
+msgstr "퀴놀린"
+
+#: app/menus.rs
+msgid "Quit"
+msgstr "종료"
+
+#: macapp.rs
+msgid "Quit Formula"
+msgstr "Formula 종료"
+
+#: sequence.rs
+msgid "RNA"
+msgstr "RNA"
+
+#: templates.rs
+msgid "RNA Templates"
+msgstr "RNA 템플릿"
+
+#: icons.rs
+msgid "Radical"
+msgstr "라디칼"
+
+#: elements.rs
+msgid "Radium"
+msgstr "라듐"
+
+#: elements.rs
+msgid "Radon"
+msgstr "라돈"
+
+#: app/menus.rs
+msgid "Reaction Arrow"
+msgstr "반응 화살표"
+
+#: app.rs
+msgid "Reaction Molfile (*.rxn)"
+msgstr "반응 Molfile (*.rxn)"
+
+#: app.rs app/menus.rs
+msgid "Reaction Molfile V2000 (*.rxn)"
+msgstr "반응 Molfile V2000 (*.rxn)"
+
+#: app/menus.rs
+msgid "Reaction Molfile V3000 (*.rxn)"
+msgstr "반응 Molfile V3000 (*.rxn)"
+
+#: arrows.rs
+msgid "Reaction arrow"
+msgstr "반응 화살표"
+
+#: app.rs app/menus.rs
+msgid "Ready"
+msgstr "준비됨"
+
+#: app.rs
+msgid "Rectangle"
+msgstr "직사각형"
+
+#: app/colorpick.rs app/menus.rs
+msgid "Red"
+msgstr "빨간색"
+
+#: app/menus.rs
+msgid "Redo"
+msgstr "실행 복귀"
+
+#: app/menus.rs
+msgid "Reduce"
+msgstr "작게"
+
+#: app.rs
+msgid "Removed the charge (erase again to remove the atom)"
+msgstr "전하를 제거했습니다(다시 지우면 원자가 삭제됩니다)"
+
+#: app.rs
+msgid "Removed the radical (erase again to remove the atom)"
+msgstr "라디칼을 제거했습니다(다시 지우면 원자가 삭제됩니다)"
+
+#: app/panels.rs
+msgid "Report…"
+msgstr "보고서…"
+
+#: app.rs
+msgid "Resized"
+msgstr "크기를 변경했습니다"
+
+#: app.rs
+msgid "Resizing to {}%"
+msgstr "크기를 {}%로 변경하는 중"
+
+#: app.rs
+msgid "Resizing to {}% × {}%  (Shift at a corner keeps the proportions)"
+msgstr "크기를 {}% × {}%로 변경하는 중  (모서리에서 Shift를 누르면 비율이 유지됩니다)"
+
+#: app/menus.rs
+msgid "Resonance Arrow"
+msgstr "공명 화살표"
+
+#: arrows.rs
+msgid "Resonance arrow"
+msgstr "공명 화살표"
+
+#: app.rs
+msgid "Restore"
+msgstr "복원"
+
+#: app.rs
+msgid "Restored the drawing. Save it to keep it."
+msgstr "그림을 복원했습니다. 보관하려면 저장하십시오."
+
+#: app/menus.rs
+msgid "Retrosynthetic Arrow"
+msgstr "역합성 화살표"
+
+#: arrows.rs
+msgid "Retrosynthetic arrow"
+msgstr "역합성 화살표"
+
+#: app/seq.rs
+msgid "Reverse Complement"
+msgstr "역상보 가닥"
+
+#: sugars.rs
+msgid "Rhamno"
+msgstr "람노"
+
+#: sugars.rs
+msgid "Rhamnose (6-deoxymannose)"
+msgstr "람노스 (6-디옥시만노스)"
+
+#: elements.rs
+msgid "Rhenium"
+msgstr "레늄"
+
+#: elements.rs
+msgid "Rhodium"
+msgstr "로듐"
+
+#: sugars.rs
+msgid "Ribo"
+msgstr "리보"
+
+#: sugars.rs
+msgid "Ribose"
+msgstr "리보스"
+
+#: sugars.rs
+msgid "Ribulo"
+msgstr "리불로"
+
+#: sugars.rs
+msgid "Ribulose"
+msgstr "리불로스"
+
+#: app/menus.rs
+msgid "Right"
+msgstr "오른쪽"
+
+#: arrange.rs
+msgid "Right Edges"
+msgstr "오른쪽 가장자리"
+
+#: app.rs
+msgid "Ring added"
+msgstr "고리를 추가했습니다"
+
+#: app/panels.rs
+msgid "Rings:"
+msgstr "고리:"
+
+#: elements.rs
+msgid "Roentgenium"
+msgstr "뢴트게늄"
+
+#: app/panels.rs
+msgid "Rotatable bonds:"
+msgstr "회전 가능한 결합:"
+
+#: app.rs
+msgid "Rotate"
+msgstr "회전"
+
+#: app/menus.rs
+msgid "Rotate 180° Horizontal"
+msgstr "좌우로 180° 회전"
+
+#: app/menus.rs
+msgid "Rotate 180° Horizontal / Vertical"
+msgstr "좌우 / 상하로 180° 회전"
+
+#: app/menus.rs
+msgid "Rotate 180° Vertical"
+msgstr "상하로 180° 회전"
+
+#: app/menus.rs
+msgid "Rotate by"
+msgstr "회전 각도"
+
+#: app.rs
+msgid "Rotated 180° about the horizontal axis"
+msgstr "가로축을 중심으로 180° 회전했습니다"
+
+#: app.rs
+msgid "Rotated 180° about the vertical axis"
+msgstr "세로축을 중심으로 180° 회전했습니다"
+
+#: app.rs
+msgid "Rotated the selected part 180° about the bond joining it to the rest"
+msgstr "선택한 부분을 나머지와 연결된 결합을 축으로 180° 회전했습니다"
+
+#: app.rs
+msgid "Rotated {}° clockwise"
+msgstr "시계 방향으로 {}° 회전했습니다"
+
+#: app.rs
+msgid "Rotated {}° counter-clockwise"
+msgstr "시계 반대 방향으로 {}° 회전했습니다"
+
+#: app/menus.rs
+msgid "Rotate…"
+msgstr "회전…"
+
+#: app.rs
+msgid "Rotating {}°  (hold Shift for 15° steps)"
+msgstr "{}° 회전 중  (Shift를 누르면 15° 단위)"
+
+#: arrows.rs
+msgid "Rotation arrow"
+msgstr "회전 화살표"
+
+#: app/shapeui.rs
+msgid "Rounded"
+msgstr "둥글게"
+
+#: app.rs
+msgid "Rounded Rectangle"
+msgstr "둥근 직사각형"
+
+#: elements.rs
+msgid "Rubidium"
+msgstr "루비듐"
+
+#: elements.rs
+msgid "Ruthenium"
+msgstr "루테늄"
+
+#: elements.rs
+msgid "Rutherfordium"
+msgstr "러더포듐"
+
+#: app.rs app/menus.rs
+msgid "SDfile (*.sdf)"
+msgstr "SD 파일 (*.sdf)"
+
+#: app.rs app/nmrui.rs
+msgid "SVG picture (*.svg)"
+msgstr "SVG 그림 (*.svg)"
+
+#: app/panels.rs
+msgid "Salt:"
+msgstr "염:"
+
+#: elements.rs
+msgid "Samarium"
+msgstr "사마륨"
+
+#: app.rs
+msgid "Sans-serif"
+msgstr "산세리프"
+
+#: app/colorpick.rs
+msgid "Saturation"
+msgstr "채도"
+
+#: app.rs app/menus.rs
+msgid "Save"
+msgstr "저장"
+
+#: app.rs
+msgid "Save (⌘S)"
+msgstr "저장 (⌘S)"
+
+#: app/menus.rs
+msgid "Save As…"
+msgstr "별도 저장…"
+
+#: app/seq.rs
+msgid "Save FASTA…"
+msgstr "FASTA 저장…"
+
+#: app/nmrui.rs
+msgid "Save Spectrum as Picture"
+msgstr "스펙트럼을 그림으로 저장"
+
+#: app.rs
+msgid "Save changes before closing?"
+msgstr "닫기 전에 변경 내용을 저장하시겠습니까?"
+
+#: app/nmrui.rs
+msgid "Save picture…"
+msgstr "그림 저장…"
+
+#: app/nmrui.rs
+msgid "Save this spectrum as a picture (PNG, JPEG, TIFF, SVG, PDF or EPS)"
+msgstr "이 스펙트럼을 그림으로 저장(PNG, JPEG, TIFF, SVG, PDF 또는 EPS)"
+
+#: app.rs
+msgid "Saved picture {}"
+msgstr "그림 {} 저장됨"
+
+#: app/nmrui.rs
+msgid "Saved the spectrum as {}"
+msgstr "스펙트럼을 {}(으)로 저장했습니다"
+
+#: app.rs app/seq.rs
+msgid "Saved {}"
+msgstr "{} 저장됨"
+
+#: app.rs
+msgid "Saving picture {}…"
+msgstr "그림 {} 저장 중…"
+
+#: app.rs
+msgid "Scale"
+msgstr "크기 조절"
+
+#: app.rs
+msgid "Scale to:"
+msgstr "배율:"
+
+#: app.rs
+msgid "Scaled to {}% (bonds, line widths and labels together)"
+msgstr "{}%로 크기를 조절했습니다(결합, 선 두께, 라벨 함께)"
+
+#: app/menus.rs
+msgid "Scale…"
+msgstr "크기 조절…"
+
+#: app.rs
+msgid "Scaling to {}%"
+msgstr "{}%로 크기 조절 중"
+
+#: elements.rs
+msgid "Scandium"
+msgstr "스칸듐"
+
+#: elements.rs
+msgid "Seaborgium"
+msgstr "시보귬"
+
+#: app/panels.rs
+msgid "Sel X:"
+msgstr "선택 X:"
+
+#: app/panels.rs
+msgid "Sel Y:"
+msgstr "선택 Y:"
+
+#: app/menus.rs
+msgid "Select All"
+msgstr "모두 선택"
+
+#: app/panels.rs
+msgid "Select a single structure to see its properties."
+msgstr "구조 하나를 선택하면 물성이 표시됩니다."
+
+#: app/panels.rs
+msgid "Select a single structure."
+msgstr "구조 하나를 선택하십시오."
+
+#: app/menus.rs
+msgid "Select atoms or a structure to change its label size"
+msgstr "라벨 크기를 바꾸려면 원자나 구조를 선택하십시오"
+
+#: app/isotope.rs
+msgid "Select atoms, or right-click one."
+msgstr "원자를 선택하거나 원자를 오른쪽 클릭하십시오."
+
+#: app/menus.rs
+msgid "Select shapes, arrows or text to change their stacking order"
+msgstr "쌓인 순서를 바꾸려면 도형, 화살표, 텍스트를 선택하십시오"
+
+#: app.rs
+msgid "Select something first, then pick a color"
+msgstr "먼저 대상을 선택한 다음 색상을 고르십시오"
+
+#: app/menus.rs
+msgid "Select text, or characters in the text being edited"
+msgstr "텍스트 또는 편집 중인 텍스트의 문자를 선택하십시오"
+
+#: app/menus.rs
+msgid "Select the objects to group or ungroup"
+msgstr "그룹화하거나 그룹 해제할 개체를 선택하십시오"
+
+#: app.rs
+msgid "Select three or more objects to distribute"
+msgstr "분배하려면 개체를 세 개 이상 선택하십시오"
+
+#: app.rs
+msgid "Select two or more objects to align"
+msgstr "맞추려면 개체를 두 개 이상 선택하십시오"
+
+#: app.rs
+msgid "Select two or more objects to distribute"
+msgstr "분배하려면 개체를 두 개 이상 선택하십시오"
+
+#: app/menus.rs
+msgid "Select two or more objects to group"
+msgstr "그룹화하려면 개체를 두 개 이상 선택하십시오"
+
+#: app.rs
+msgid "Selecting"
+msgstr "선택 방법"
+
+#: app/panels.rs
+msgid "Selection"
+msgstr "선택 항목"
+
+#: elements.rs
+msgid "Selenium"
+msgstr "셀레늄"
+
+#: app/menus.rs app/shapeui.rs
+msgid "Send to Back"
+msgstr "맨 뒤로 보내기"
+
+#: app/menus.rs
+msgid "Sent to back"
+msgstr "맨 뒤로 보냈습니다"
+
+#: app.rs
+msgid "Serif"
+msgstr "세리프"
+
+#: templates.rs
+msgid "Serine"
+msgstr "세린"
+
+#: macapp.rs
+msgid "Services"
+msgstr "서비스"
+
+#: app/isotope.rs
+msgid "Set"
+msgstr "설정"
+
+#: app/shapeui.rs
+msgid "Settings for new lines and shapes. Select shapes to change them."
+msgstr "새 선과 도형의 설정입니다. 변경하려면 도형을 선택하십시오."
+
+#: app/panels.rs
+msgid "Shape"
+msgstr "도형"
+
+#: app/shapeui.rs icons.rs
+msgid "Shapes and Brackets"
+msgstr "도형과 괄호"
+
+#: app/nmrui.rs
+msgid "Share of molecules carrying the label. Below 100 %, a ¹⁵N–H shows as a doublet (labelled) over a singlet (unlabelled)."
+msgstr "표지를 가진 분자의 비율. 100 % 미만이면 ¹⁵N–H가 단일선(비표지) 위에 이중선(표지)이 겹친 모양으로 나타납니다."
+
+#: doc.rs
+msgid "Short dashes"
+msgstr "짧은 파선"
+
+#: app/menus.rs
+msgid "Shortcuts Cheat Sheet"
+msgstr "키보드 단축키 일람표"
+
+#: macapp.rs
+msgid "Show All"
+msgstr "모두 보기"
+
+#: app/menus.rs
+msgid "Show Analysis Window"
+msgstr "분석 창 보기"
+
+#: app/menus.rs
+msgid "Show Biopolymer Window"
+msgstr "생체 고분자 창 보기"
+
+#: app/menus.rs
+msgid "Show Carbon Labels"
+msgstr "탄소 라벨 보기"
+
+#: app/menus.rs
+msgid "Show Chemical Properties Window"
+msgstr "화학적 성질 창 보기"
+
+#: app/menus.rs
+msgid "Show Chemical Warnings"
+msgstr "화학 경고 보기"
+
+#: app.rs
+msgid "Show Crash Log"
+msgstr "충돌 로그 보기"
+
+#: app/menus.rs
+msgid "Show Crosshair"
+msgstr "십자선 보기"
+
+#: app/menus.rs
+msgid "Show Document"
+msgstr "문서 보기"
+
+#: app/menus.rs
+msgid "Show Document Settings"
+msgstr "문서 설정 보기"
+
+#: app/menus.rs
+msgid "Show Grid"
+msgstr "격자 보기"
+
+#: app/menus.rs
+msgid "Show Info Window"
+msgstr "정보 창 보기"
+
+#: app/menus.rs
+msgid "Show NMR Window"
+msgstr "NMR 창 보기"
+
+#: app/menus.rs
+msgid "Show Name ↔ Structure Window"
+msgstr "이름 ↔ 구조 창 보기"
+
+#: app/menus.rs
+msgid "Show Page"
+msgstr "페이지 보기"
+
+#: app/menus.rs
+msgid "Show Periodic Table Window"
+msgstr "주기율표 창 보기"
+
+#: app/menus.rs
+msgid "Show Rulers"
+msgstr "눈금자 보기"
+
+#: app.rs
+msgid "Show Whole Page"
+msgstr "페이지 전체 보기"
+
+#: app.rs
+msgid "Show carbon labels"
+msgstr "탄소 라벨 보기"
+
+#: app.rs
+msgid "Show chemical warnings"
+msgstr "화학 경고 보기"
+
+#: app/nmrui.rs
+msgid "Show shifts on the structure"
+msgstr "구조에 화학적 이동 표시"
+
+#: app.rs
+msgid "Show terminal carbon labels"
+msgstr "말단 탄소 라벨 보기"
+
+#: app.rs
+msgid "Show the page"
+msgstr "페이지 보기"
+
+#: app.rs
+msgid "Side Panel"
+msgstr "사이드 패널"
+
+#: elements.rs
+msgid "Silicon"
+msgstr "규소"
+
+#: elements.rs
+msgid "Silver"
+msgstr "은"
+
+#: app/seq.rs
+msgid "Single strand with 5′-OH and 3′-OH ends."
+msgstr "5′-OH와 3′-OH 말단을 가진 단일 가닥."
+
+#: app/menus.rs
+msgid "Size"
+msgstr "크기"
+
+#: sugars.rs
+msgid "Skew-boat"
+msgstr "꼬인 보트형"
+
+#: elements.rs
+msgid "Sodium"
+msgstr "소듐"
+
+#: doc.rs
+msgid "Solid"
+msgstr "실선"
+
+#: icons.rs
+msgid "Solid Bond"
+msgstr "단일 결합"
+
+#: sugars.rs
+msgid "Sorbo"
+msgstr "소르보"
+
+#: sugars.rs
+msgid "Sorbose"
+msgstr "소르보스"
+
+#: app/seq.rs
+msgid "Standard genetic code, first reading frame; * marks a stop"
+msgstr "표준 유전 암호, 첫 번째 해독 틀. *는 종결 코돈입니다"
+
+#: app.rs
+msgid "Started by a document, but could not connect to it; details are in {}"
+msgstr "문서에서 시작되었지만 문서에 연결할 수 없습니다. 자세한 내용은 {}에 있습니다"
+
+#: app/shapeui.rs
+msgid "Straight"
+msgstr "각지게"
+
+#: elements.rs
+msgid "Strontium"
+msgstr "스트론튬"
+
+#: app/menus.rs
+msgid "Structure"
+msgstr "구조"
+
+#: app/menus.rs
+msgid "Structure from Text (SMILES, Molfile, CDXML or Name)"
+msgstr "텍스트에서 구조 만들기(SMILES, Molfile, CDXML 또는 이름)"
+
+#: app.rs
+msgid "Structure in {}"
+msgstr "{}의 구조"
+
+#: app.rs
+msgid "Structure to Name"
+msgstr "구조에서 이름으로"
+
+#: app/nmrui.rs app/panels.rs
+msgid "Structure {}"
+msgstr "구조 {}"
+
+#: app/menus.rs
+msgid "Style"
+msgstr "스타일"
+
+#: app.rs
+msgid "Style:"
+msgstr "스타일:"
+
+#: app/menus.rs
+msgid "Subscript"
+msgstr "아래 첨자"
+
+#: app/menus.rs
+msgid "Subscript; in text being edited, the selected characters"
+msgstr "아래 첨자. 편집 중인 텍스트에서는 선택한 문자에 적용"
+
+#: app/tpl.rs
+msgid "Sugar Builder: any sugar, any projection or conformer"
+msgstr "당 만들기: 모든 당, 투영식, 형태"
+
+#: app/tpl.rs
+msgid "Sugar:"
+msgstr "당:"
+
+#: elements.rs
+msgid "Sulfur"
+msgstr "황"
+
+#: app/menus.rs
+msgid "Superscript"
+msgstr "위 첨자"
+
+#: app/menus.rs
+msgid "Superscript; in text being edited, the selected characters"
+msgstr "위 첨자. 편집 중인 텍스트에서는 선택한 문자에 적용"
+
+#: app/panels.rs
+msgid "Systematic name worked out from the structure by the IUPAC rules; no online service is used."
+msgstr "IUPAC 규칙에 따라 구조에서 얻은 체계명입니다. 온라인 서비스는 사용하지 않습니다."
+
+#: arrange.rs
+msgid "T/B Centers"
+msgstr "상하 가운데"
+
+#: app.rs
+msgid "Table…"
+msgstr "주기율표…"
+
+#: sugars.rs
+msgid "Tagato"
+msgstr "타가토"
+
+#: sugars.rs
+msgid "Tagatose"
+msgstr "타가토스"
+
+#: sugars.rs
+msgid "Talo"
+msgstr "탈로"
+
+#: sugars.rs
+msgid "Talose"
+msgstr "탈로스"
+
+#: elements.rs
+msgid "Tantalum"
+msgstr "탄탈럼"
+
+#: elements.rs
+msgid "Technetium"
+msgstr "테크네튬"
+
+#: elements.rs
+msgid "Tellurium"
+msgstr "텔루륨"
+
+#: app.rs
+msgid "Template:"
+msgstr "템플릿:"
+
+#: app.rs icons.rs
+msgid "Templates"
+msgstr "템플릿"
+
+#: elements.rs
+msgid "Tennessine"
+msgstr "테네신"
+
+#: elements.rs
+msgid "Terbium"
+msgstr "터븀"
+
+#: app/menus.rs icons.rs
+msgid "Text"
+msgstr "텍스트"
+
+#: app/menus.rs
+msgid "Text as Caption"
+msgstr "일반 텍스트로"
+
+#: app/menus.rs
+msgid "Text:"
+msgstr "텍스트:"
+
+#: elements.rs
+msgid "Thallium"
+msgstr "탈륨"
+
+#: cdx.rs
+msgid "The CDX document object was not found."
+msgstr "CDX 문서 개체를 찾을 수 없습니다."
+
+#: app.rs
+msgid "The clipboard has no structure or text this app understands"
+msgstr "클립보드에 이 앱이 이해하는 구조나 텍스트가 없습니다"
+
+#: app/colorpick.rs
+msgid "The color before: click to go back to it"
+msgstr "이전 색: 클릭하면 되돌아갑니다"
+
+#: app.rs
+msgid "The document holding this structure isn't connected any more; use Save As to keep a copy"
+msgstr "이 구조가 있는 문서와 연결이 끊어졌습니다. “별도 저장”으로 복사본을 보관하십시오"
+
+#: app.rs
+msgid "The document sent no structure: draw one here, then close this window to put it into the document"
+msgstr "문서에서 구조를 보내지 않았습니다. 여기에 그린 다음 이 창을 닫으면 문서에 들어갑니다"
+
+#: app/panels.rs
+msgid "The ions drawn, named together as one salt."
+msgstr "그려진 이온을 하나의 염으로 묶어 명명합니다."
+
+#: app/menus.rs
+msgid "The links open in your web browser. The tables belong to the publisher, so they are not copied into Formula."
+msgstr "링크는 웹 브라우저에서 열립니다. 표는 출판사의 소유이므로 Formula에 복사하지 않았습니다."
+
+#: app.rs
+msgid "The names of compounds in this language have not been checked by a native speaker, and some may be wrong."
+msgstr "한국어 화합물 이름은 원어민의 검토를 받지 않았으며 일부는 틀릴 수 있습니다."
+
+#: app/colorpick.rs
+msgid "The new color"
+msgstr "새 색"
+
+#: app/menus.rs
+msgid "The object with its pictures: Word, PowerPoint and Excel paste an object you can double-click to edit here; programs that can't hold objects (WordCraft, DeckCraft, image editors) paste the picture. LibreOffice pastes a picture."
+msgstr "그림이 있는 개체: Word, PowerPoint, Excel에는 더블 클릭하여 여기서 편집할 수 있는 개체가 붙습니다. 개체를 지원하지 않는 프로그램(WordCraft, DeckCraft, 이미지 편집기)에는 그림이 붙습니다. LibreOffice에는 그림이 붙습니다."
+
+#: app/menus.rs
+msgid "The paper at the publisher (ACS)"
+msgstr "출판사(ACS)의 논문"
+
+#: app.rs
+msgid "The selection (or the whole drawing) grows or shrinks around its center."
+msgstr "선택 항목(또는 그림 전체)이 중심을 기준으로 커지거나 작아집니다."
+
+#: app.rs
+msgid "The structure from the document could not be read ({})"
+msgstr "문서의 구조를 읽을 수 없습니다 ({})"
+
+#: app.rs
+msgid "The translation into {} has not been checked by a native speaker. Its quality is not guaranteed."
+msgstr "{} 번역은 원어민의 검토를 받지 않았습니다. 번역의 품질은 보장되지 않습니다."
+
+#: app/nmrui.rs
+msgid "There is no fluorine in the drawing (or the selection)."
+msgstr "문서(또는 선택 항목)에 플루오린이 없습니다."
+
+#: app/nmrui.rs
+msgid "There is no phosphorus in the drawing (or the selection)."
+msgstr "문서(또는 선택 항목)에 인이 없습니다."
+
+#: app/menus.rs app/seq.rs
+msgid "There is no text on the clipboard"
+msgstr "클립보드에 텍스트가 없습니다"
+
+#: templates.rs
+msgid "Thiophene"
+msgstr "싸이오펜"
+
+#: app.rs
+msgid "This document"
+msgstr "이 문서"
+
+#: app.rs
+msgid "This drawing: {:.2} × {:.2} cm, {:.0} % of the page width and {:.0} % of its height."
+msgstr "이 그림: {:.2} × {:.2} cm, 페이지 너비의 {:.0} %, 높이의 {:.0} %."
+
+#: cdx.rs
+msgid "This is not a CDX file (its header is missing)."
+msgstr "CDX 파일이 아닙니다(헤더가 없음)."
+
+#: cdx.rs
+msgid "This is not a CDXML file."
+msgstr "CDXML 파일이 아닙니다."
+
+#: app/panels.rs
+msgid "This structure has a group the estimation method has no value for"
+msgstr "이 구조에는 추정 방법에 값이 없는 작용기가 있습니다"
+
+#: elements.rs
+msgid "Thorium"
+msgstr "토륨"
+
+#: templates.rs
+msgid "Threonine"
+msgstr "트레오닌"
+
+#: elements.rs
+msgid "Thulium"
+msgstr "툴륨"
+
+#: templates.rs
+msgid "Thymidine 5′-monophosphate (T)"
+msgstr "티미딘 5′-일인산 (T)"
+
+#: templates.rs
+msgid "Thymine"
+msgstr "티민"
+
+#: templates.rs
+msgid "Thymine (T), a pyrimidine base of DNA"
+msgstr "티민 (T), DNA의 피리미딘 염기"
+
+#: app.rs
+msgid "Tidy bond lengths and angles (⇧⌘K)"
+msgstr "결합 길이와 각도 정돈 (⇧⌘K)"
+
+#: elements.rs
+msgid "Tin"
+msgstr "주석"
+
+#: elements.rs
+msgid "Titanium"
+msgstr "타이타늄"
+
+#: app.rs
+msgid "To go back, choose “{}” in the same menu."
+msgstr "영어로 돌아가려면 같은 메뉴에서 “{}”을(를) 선택하십시오."
+
+#: app/seq.rs
+msgid "Tools"
+msgstr "도구"
+
+#: arrange.rs
+msgid "Top Edges"
+msgstr "위쪽 가장자리"
+
+#: app/panels.rs
+msgid "Tracking"
+msgstr "포인터 위치"
+
+#: app/seq.rs
+msgid "Transcribe to RNA"
+msgstr "RNA로 전사"
+
+#: app/seq.rs
+msgid "Translate to Protein"
+msgstr "단백질로 번역"
+
+#: app.rs
+msgid "Transportable Graphics files use a closed, undocumented format, so this app can't read them."
+msgstr "Transportable Graphics 파일은 공개되지 않은 폐쇄형 형식을 사용하므로 이 앱에서 읽을 수 없습니다."
+
+#: templates.rs
+msgid "Tricyclo[3.3.1.1³,⁷]decane"
+msgstr "트라이사이클로[3.3.1.1³,⁷]데케인"
+
+#: icons.rs
+msgid "Triple Bond"
+msgstr "삼중 결합"
+
+#: app/panels.rs
+msgid "Trivial name:"
+msgstr "관용명:"
+
+#: templates.rs
+msgid "Tryptophan"
+msgstr "트립토판"
+
+#: elements.rs
+msgid "Tungsten"
+msgstr "텅스텐"
+
+#: app/menus.rs
+msgid "Turn over left-to-right, keeping the stereochemistry. A selected part joined by one bond turns about that bond."
+msgstr "입체화학을 유지하면서 좌우로 돌려 뒤집습니다. 결합 하나로 연결된 선택 부분은 그 결합을 축으로 회전합니다."
+
+#: app/menus.rs
+msgid "Turn over top-to-bottom, keeping the stereochemistry. A selected part joined by one bond turns about that bond."
+msgstr "입체화학을 유지하면서 상하로 돌려 뒤집습니다. 결합 하나로 연결된 선택 부분은 그 결합을 축으로 회전합니다."
+
+#: sugars.rs
+msgid "Twist"
+msgstr "비틀린 형"
+
+#: app.rs
+msgid "Type a name (e.g. caffeine, 2-methylbutane, cyclohexane) or SMILES."
+msgstr "영어 이름(예: caffeine, 2-methylbutane, cyclohexane)이나 SMILES를 입력하십시오."
+
+#: app/seq.rs
+msgid "Type or paste letters (MKTAYIAKQR…, ATGGCC…) or a whole FASTA record"
+msgstr "문자(MKTAYIAKQR…, ATGGCC…)나 FASTA 레코드 전체를 입력하거나 붙여넣으십시오"
+
+#: app/seq.rs
+msgid "Type:"
+msgstr "종류:"
+
+#: templates.rs
+msgid "Tyrosine"
+msgstr "타이로신"
+
+#: templates.rs
+msgid "UMP"
+msgstr "UMP"
+
+#: arrows.rs
+msgid "Unbalanced equilibrium"
+msgstr "치우친 평형"
+
+#: app/menus.rs
+msgid "Underline"
+msgstr "밑줄"
+
+#: app/menus.rs
+msgid "Underline (⌘U); in text being edited, the selected characters"
+msgstr "밑줄 (⌘U). 편집 중인 텍스트에서는 선택한 문자에 적용"
+
+#: app/menus.rs
+msgid "Underline text"
+msgstr "텍스트에 밑줄 긋기"
+
+#: app/menus.rs
+msgid "Underline, Sub- and Superscript"
+msgstr "밑줄, 아래 첨자, 위 첨자"
+
+#: app/menus.rs
+msgid "Undo"
+msgstr "실행 취소"
+
+#: app/menus.rs
+msgid "Ungroup"
+msgstr "그룹 해제"
+
+#: app/menus.rs
+msgid "Ungrouped"
+msgstr "그룹을 해제했습니다"
+
+#: app/panels.rs
+msgid "Unit"
+msgstr "단위"
+
+#: app.rs
+msgid "Untitled_{}"
+msgstr "무제_{}"
+
+#: app.rs
+msgid "Updated the structure in {}"
+msgstr "{}의 구조를 업데이트했습니다"
+
+#: templates.rs
+msgid "Uracil"
+msgstr "유라실"
+
+#: templates.rs
+msgid "Uracil (U), a pyrimidine base of RNA"
+msgstr "유라실 (U), RNA의 피리미딘 염기"
+
+#: elements.rs
+msgid "Uranium"
+msgstr "우라늄"
+
+#: templates.rs
+msgid "Uridine 5′-monophosphate (U)"
+msgstr "유리딘 5′-일인산 (U)"
+
+#: app/tpl.rs
+msgid "Use This Drawing"
+msgstr "이 그림 사용"
+
+#: app/shapeui.rs
+msgid "Use the document's line width (Document tab)"
+msgstr "문서의 선 두께 사용(“문서” 탭)"
+
+#: app.rs
+msgid "Use the drawing settings of another document or stationery file"
+msgstr "다른 문서나 서식 파일의 그리기 설정 사용"
+
+#: app/panels.rs
+msgid "Usual name of a well-known compound, from the built-in list."
+msgstr "잘 알려진 화합물의 통용 이름(내장 목록에서 가져옴)."
+
+#: templates.rs
+msgid "Valine"
+msgstr "발린"
+
+#: app/panels.rs
+msgid "Value"
+msgstr "값"
+
+#: elements.rs
+msgid "Vanadium"
+msgstr "바나듐"
+
+#: app.rs
+msgid "Version 3.x .chm files use an old undocumented format, so this app can't read them."
+msgstr "버전 3.x의 .chm 파일은 공개되지 않은 옛 형식을 사용하므로 이 앱에서 읽을 수 없습니다."
+
+#: app.rs
+msgid "Version {}"
+msgstr "버전 {}"
+
+#: app/menus.rs
+msgid "Vertically"
+msgstr "세로"
+
+#: app/menus.rs
+msgid "View"
+msgstr "보기"
+
+#: app.rs
+msgid "Waiting for the document to send the structure…"
+msgstr "문서에서 구조를 보내기를 기다리는 중…"
+
+#: icons.rs
+msgid "Wavy Bond"
+msgstr "물결 결합"
+
+#: icons.rs
+msgid "Wedged Bond"
+msgstr "쐐기 결합"
+
+#: app.rs
+msgid "What Word or PowerPoint asked Formula to do, step by step (useful when something goes wrong)"
+msgstr "Word나 PowerPoint가 Formula에 요청한 작업을 단계별로 보여 줍니다(문제가 생겼을 때 유용합니다)"
+
+#: app/panels.rs
+msgid "Whole drawing"
+msgstr "그림 전체"
+
+#: app/shapeui.rs
+msgid "Width"
+msgstr "두께"
+
+#: app/panels.rs
+msgid "Width:"
+msgstr "너비:"
+
+#: macapp.rs
+msgid "Window"
+msgstr "창"
+
+#: app.rs
+msgid "Word, PowerPoint and other documents"
+msgstr "Word, PowerPoint 및 기타 문서"
+
+#: elements.rs
+msgid "Xenon"
+msgstr "제논"
+
+#: sugars.rs
+msgid "Xylo"
+msgstr "자일로"
+
+#: sugars.rs
+msgid "Xylose"
+msgstr "자일로스"
+
+#: sugars.rs
+msgid "Xylulo"
+msgstr "자일룰로"
+
+#: sugars.rs
+msgid "Xylulose"
+msgstr "자일룰로스"
+
+#: app/menus.rs
+msgid "Yellow"
+msgstr "노란색"
+
+#: app.rs
+msgid "Your changes will be lost if you don't save them."
+msgstr "저장하지 않으면 변경 내용이 사라집니다."
+
+#: app.rs
+msgid "Your unsaved drawing was kept ({}). Restore it?"
+msgstr "저장하지 않은 그림이 보관되어 있습니다({}). 복원하시겠습니까?"
+
+#: elements.rs
+msgid "Ytterbium"
+msgstr "이터븀"
+
+#: elements.rs
+msgid "Yttrium"
+msgstr "이트륨"
+
+#: elements.rs
+msgid "Zinc"
+msgstr "아연"
+
+#: elements.rs
+msgid "Zirconium"
+msgstr "지르코늄"
+
+#: macapp.rs
+msgid "Zoom"
+msgstr "확대/축소"
+
+#: app/menus.rs
+msgid "Zoom In"
+msgstr "확대"
+
+#: app/menus.rs
+msgid "Zoom In / Out"
+msgstr "보기 확대 / 축소"
+
+#: app/menus.rs
+msgid "Zoom Out"
+msgstr "축소"
+
+#: app.rs
+msgid "Zoom in"
+msgstr "확대"
+
+#: app.rs
+msgid "Zoom out"
+msgstr "축소"
+
+#: app.rs
+msgid "a document"
+msgstr "문서"
+
+#: recover.rs
+msgid "a minute ago"
+msgstr "1분 전"
+
+#: cdx.rs
+msgid "a property runs past the end of the file"
+msgstr "속성이 파일 끝을 넘어갑니다"
+
+#: hotkeys.rs
+msgid "alkyne (C≡C)"
+msgstr "알카인 (C≡C)"
+
+#: nmr.rs
+msgid "amidine N="
+msgstr "아미딘 N="
+
+#: nmr.rs
+msgid "amine N"
+msgstr "아민 N"
+
+#: nmr.rs
+msgid "aminophosphine"
+msgstr "아미노포스핀"
+
+#: nmr.rs
+msgid "ammonium N"
+msgstr "암모늄 N"
+
+#: recover.rs
+msgid "an hour ago"
+msgstr "1시간 전"
+
+#: arrows.rs
+msgid "anticlockwise"
+msgstr "시계 반대 방향"
+
+#: app/menus.rs
+msgid "arrow keys / ⇧ arrow keys"
+msgstr "화살표 키 / ⇧ 화살표 키"
+
+#: nmr.rs
+msgid "arylamine N"
+msgstr "아릴아민 N"
+
+#: nmr.rs
+msgid "aza-ylide P=N"
+msgstr "아자일라이드 P=N"
+
+#: nmr.rs
+msgid "azide Nα"
+msgstr "아자이드 Nα"
+
+#: nmr.rs
+msgid "azide Nβ"
+msgstr "아자이드 Nβ"
+
+#: nmr.rs
+msgid "azide Nγ"
+msgstr "아자이드 Nγ"
+
+#: nmr.rs
+msgid "azo N"
+msgstr "아조 N"
+
+#: nmr.rs
+msgid "azole N"
+msgstr "아졸 N"
+
+#: formats.rs
+msgid "bad aromatic atom"
+msgstr "잘못된 방향족 원자"
+
+#: formats.rs
+msgid "bad bond"
+msgstr "잘못된 결합"
+
+#: xml.rs
+msgid "bad close tag"
+msgstr "잘못된 닫는 태그"
+
+#: formats.rs
+msgid "bad counts line"
+msgstr "잘못된 개수 줄"
+
+#: formats.rs
+msgid "bad ring number"
+msgstr "잘못된 고리 번호"
+
+#: hotkeys.rs
+msgid "bold"
+msgstr "굵게"
+
+#: hotkeys.rs
+msgid "bold double"
+msgstr "한쪽이 굵은 이중 결합"
+
+#: app.rs
+msgid "bottom"
+msgstr "아래쪽"
+
+#: formats.rs
+msgid "branch before atom"
+msgstr "원자 앞에 가지가 있음"
+
+#: arrows.rs
+msgid "bulging down"
+msgstr "아래로 볼록"
+
+#: arrows.rs
+msgid "bulging up"
+msgstr "위로 볼록"
+
+#: app.rs
+msgid "can't write .{} files from the command line"
+msgstr "명령줄에서 .{} 파일을 쓸 수 없습니다"
+
+#: app.rs
+msgid "caption text"
+msgstr "텍스트 입력"
+
+#: nmr.rs
+msgid "carbamate N"
+msgstr "카바메이트 N"
+
+#: clip.rs
+msgid "clipboard busy"
+msgstr "클립보드 사용 중"
+
+#: arrows.rs
+msgid "clockwise"
+msgstr "시계 방향"
+
+#: app/panels.rs props.rs
+msgid "cm³/mol"
+msgstr "cm³/mol"
+
+#: formats.rs
+msgid "could not assign aromatic double bonds"
+msgstr "방향족 이중 결합을 배정할 수 없습니다"
+
+#: hotkeys.rs
+msgid "cyclohexane chair, two orientations"
+msgstr "의자형 사이클로헥세인, 두 방향"
+
+#: templates.rs
+msgid "dAMP"
+msgstr "dAMP"
+
+#: templates.rs
+msgid "dCMP"
+msgstr "dCMP"
+
+#: templates.rs
+msgid "dGMP"
+msgstr "dGMP"
+
+#: templates.rs
+msgid "dTMP"
+msgstr "dTMP"
+
+#: hotkeys.rs
+msgid "dashed"
+msgstr "파선"
+
+#: nmr.rs
+msgid "diarylamine N"
+msgstr "다이아릴아민 N"
+
+#: hotkeys.rs
+msgid "double with one dashed line"
+msgstr "한쪽이 파선인 이중 결합"
+
+#: app.rs
+msgid "drag to move this end (Shift: 15° steps)"
+msgstr "드래그하여 이 끝을 이동(Shift: 15° 단위)"
+
+#: app.rs
+msgid "drag to resize"
+msgstr "드래그하여 크기 변경"
+
+#: app.rs
+msgid "drag to resize (Shift keeps proportions)"
+msgstr "드래그하여 크기 변경(Shift는 비율 유지)"
+
+#: app.rs
+msgid "drag to rotate"
+msgstr "드래그하여 회전"
+
+#: app.rs
+msgid "drag to scale"
+msgstr "드래그하여 확대·축소"
+
+#: app.rs
+msgid "e.g. CC(=O)Oc1ccccc1C(O)=O"
+msgstr "예: CC(=O)Oc1ccccc1C(O)=O"
+
+#: app.rs
+msgid "e.g. OH"
+msgstr "예: OH"
+
+#: app/seq.rs
+msgid "e.g. sp|P69905|HBA_HUMAN"
+msgstr "예: sp|P69905|HBA_HUMAN"
+
+#: hotkeys.rs
+msgid "edit the label"
+msgstr "라벨 편집"
+
+#: formats.rs
+msgid "empty SMILES"
+msgstr "빈 SMILES"
+
+#: formats.rs
+msgid "empty bracket atom"
+msgstr "대괄호 안에 원자가 없음"
+
+#: nmr.rs
+msgid "enamine N"
+msgstr "엔아민 N"
+
+#: nmr.rs
+msgid "enol OH (H-bonded)"
+msgstr "엔올 OH (수소 결합)"
+
+#: cdx.rs
+msgid "file ends early"
+msgstr "파일이 너무 일찍 끝남"
+
+#: cdx.rs
+msgid "file nests objects too deeply"
+msgstr "파일의 개체 중첩이 너무 깊음"
+
+#: arrows.rs
+msgid "full head (electron pair)"
+msgstr "온전한 촉 (전자쌍)"
+
+#: hotkeys.rs
+msgid "fuse a benzene ring"
+msgstr "벤젠 고리 접합"
+
+#: hotkeys.rs
+msgid "fuse a cyclohexane chair, two orientations"
+msgstr "의자형 사이클로헥세인 접합, 두 방향"
+
+#: hotkeys.rs
+msgid "fuse a five-membered ring with two double bonds"
+msgstr "이중 결합이 두 개인 오원자 고리 접합"
+
+#: hotkeys.rs
+msgid "fuse a ring of 3 / 4 / 5 / 6 / 7 / 8 atoms"
+msgstr "3 / 4 / 5 / 6 / 7 / 8원자 고리 접합"
+
+#: hotkeys.rs
+msgid "hashed (even width)"
+msgstr "빗금(일정한 너비)"
+
+#: hotkeys.rs
+msgid "hashed wedge"
+msgstr "빗금 쐐기"
+
+#: arrows.rs
+msgid "heads at both ends"
+msgstr "양쪽 끝에 촉"
+
+#: app/tpl.rs
+msgid "hexose"
+msgstr "육탄당"
+
+#: nmr.rs
+msgid "hydrazine N"
+msgstr "하이드라진 N"
+
+#: nmr.rs
+msgid "hydrazone N="
+msgstr "하이드라존 N="
+
+#: nmr.rs
+msgid "imide N"
+msgstr "이미드 N"
+
+#: nmr.rs
+msgid "imine N"
+msgstr "이민 N"
+
+#: app/seq.rs
+msgid "is this a protein?"
+msgstr "단백질이 아닙니까?"
+
+#: props.rs
+msgid "kJ/mol"
+msgstr "kJ/mol"
+
+#: arrows.rs
+msgid "large head"
+msgstr "큰 촉"
+
+#: app.rs
+msgid "left"
+msgstr "왼쪽"
+
+#: recover.rs
+msgid "less than a minute ago"
+msgstr "1분 이내"
+
+#: app/seq.rs
+msgid "lower case = D-amino acid"
+msgstr "소문자 = D-아미노산"
+
+#: arrows.rs
+msgid "lower half head"
+msgstr "아래쪽 반쪽 촉"
+
+#: arrows.rs
+msgid "medium head"
+msgstr "중간 촉"
+
+#: formats.rs
+msgid "missing atom line"
+msgstr "원자 줄 없음"
+
+#: formats.rs
+msgid "missing bond line"
+msgstr "결합 줄 없음"
+
+#: formats.rs
+msgid "missing counts"
+msgstr "개수 없음"
+
+#: formats.rs
+msgid "molfile too short"
+msgstr "molfile이 너무 짧음"
+
+#: app/panels.rs
+msgid "n/a"
+msgstr "해당 없음"
+
+#: app.rs
+msgid "name"
+msgstr "영어 이름"
+
+#: xml.rs
+msgid "no XML element found"
+msgstr "XML 요소를 찾을 수 없음"
+
+#: formats.rs
+msgid "no atoms in CML"
+msgstr "CML에 원자가 없음"
+
+#: clip.rs
+msgid "no clipboard (is a desktop session running?)"
+msgstr "클립보드 없음(데스크톱 세션이 실행 중입니까?)"
+
+#: recover.rs
+msgid "no folder for the recovery copy"
+msgstr "복구용 사본을 둘 폴더 없음"
+
+#: sequence.rs
+msgid "no sequences found in the file"
+msgstr "파일에서 서열을 찾을 수 없음"
+
+#: formats.rs
+msgid "no structures found"
+msgstr "구조를 찾을 수 없음"
+
+#: app.rs
+msgid "none chosen"
+msgstr "선택 안 함"
+
+#: formats.rs
+msgid "not a reaction file"
+msgstr "반응 파일이 아님"
+
+#: export.rs
+msgid "nothing to save"
+msgstr "저장할 내용이 없음"
+
+#: nmr.rs
+msgid "oxime N"
+msgstr "옥심 N"
+
+#: app/tpl.rs
+msgid "pentose"
+msgstr "오탄당"
+
+#: nmr.rs
+msgid "phosphate"
+msgstr "인산 에스터"
+
+#: nmr.rs
+msgid "phosphinate"
+msgstr "포스핀산 에스터"
+
+#: nmr.rs
+msgid "phosphine"
+msgstr "포스핀"
+
+#: nmr.rs
+msgid "phosphine oxide"
+msgstr "포스핀 옥사이드"
+
+#: nmr.rs
+msgid "phosphite"
+msgstr "아인산 에스터"
+
+#: nmr.rs
+msgid "phosphonate"
+msgstr "포스폰산 에스터"
+
+#: nmr.rs
+msgid "phosphonium"
+msgstr "포스포늄"
+
+#: nmr.rs
+msgid "phosphorane"
+msgstr "포스포레인"
+
+#: clip.rs
+msgid "pictures on the clipboard aren't supported on this system"
+msgstr "이 시스템에서는 클립보드의 그림을 지원하지 않습니다"
+
+#: nmr.rs
+msgid "primary amide"
+msgstr "일차 아마이드"
+
+#: nmr.rs
+msgid "pyridine-type N"
+msgstr "피리딘형 N"
+
+#: nmr.rs
+msgid "pyridinium N"
+msgstr "피리디늄 N"
+
+#: nmr.rs
+msgid "pyrrole-type N"
+msgstr "피롤형 N"
+
+#: hotkeys.rs
+msgid "raise / lower the charge"
+msgstr "전하 높이기 / 낮추기"
+
+#: app.rs
+msgid "right"
+msgstr "오른쪽"
+
+#: formats.rs
+msgid "ring bond before atom"
+msgstr "원자 앞에 고리 결합이 있음"
+
+#: hotkeys.rs
+msgid "ring: benzene"
+msgstr "고리: 벤젠"
+
+#: hotkeys.rs
+msgid "ring: six / five / four / three (spiro on a chain atom); hotspot to the far ring atom"
+msgstr "고리: 육 / 오 / 사 / 삼원자(사슬 원자에서는 스파이로). 활성 원자는 고리의 반대쪽 원자로 이동"
+
+#: nmr.rs
+msgid "secondary amide"
+msgstr "이차 아마이드"
+
+#: hotkeys.rs
+msgid "single / double / triple"
+msgstr "단일 / 이중 / 삼중"
+
+#: hotkeys.rs
+msgid "single bond (hotspot moves to the new atom)"
+msgstr "단일 결합(새 원자가 활성 원자가 됨)"
+
+#: hotkeys.rs
+msgid "single bond, other zig-zag direction; straight out from a chain atom"
+msgstr "단일 결합, 지그재그의 다른 방향. 사슬 원자에서는 바깥쪽으로 곧게"
+
+#: arrows.rs
+msgid "small head"
+msgstr "작은 촉"
+
+#: nmr.rs
+msgid "sulfonamide"
+msgstr "설폰아마이드"
+
+#: hotkeys.rs
+msgid "sulfonyl (SO2); at a chain end the chain goes on from the S"
+msgstr "설포닐 (SO2). 사슬 끝에서는 S에서 사슬이 이어집니다"
+
+#: props.rs
+msgid "tPSA"
+msgstr "tPSA"
+
+#: nmr.rs
+msgid "tertiary amide"
+msgstr "삼차 아마이드"
+
+#: clip.rs
+msgid "the clipboard is busy"
+msgstr "클립보드를 사용 중입니다"
+
+#: clip.rs
+msgid "the clipboard refused the picture"
+msgstr "클립보드가 그림을 받지 않았습니다"
+
+#: app.rs
+msgid "the document"
+msgstr "문서"
+
+#: sequence.rs
+msgid "the drawing has no sequences (add one in the Biopolymer panel)"
+msgstr "문서에 서열이 없습니다(“생체 고분자” 패널에서 추가하십시오)"
+
+#: app.rs
+msgid "the drawing is empty"
+msgstr "문서가 비어 있습니다"
+
+#: clip.rs spectrum.rs
+msgid "the picture could not be drawn"
+msgstr "그림을 그릴 수 없습니다"
+
+#: app.rs
+msgid "this format is closed and undocumented, so it can't be written here; use .cdx or .cdxml instead"
+msgstr "이 형식은 공개되지 않은 폐쇄형 형식이므로 여기서 쓸 수 없습니다. 대신 .cdx나 .cdxml을 사용하십시오"
+
+#: hotkeys.rs
+msgid "three bonds (tert-butyl); on a chain atom: two bonds, wedge and hash"
+msgstr "결합 세 개(tert-뷰틸). 사슬 원자에서는 쐐기와 빗금 쐐기 두 개"
+
+#: app.rs
+msgid "top"
+msgstr "위쪽"
+
+#: nmr.rs
+msgid "triazene N1"
+msgstr "트라이아젠 N1"
+
+#: nmr.rs
+msgid "triazene N2"
+msgstr "트라이아젠 N2"
+
+#: nmr.rs
+msgid "triazene N3"
+msgstr "트라이아젠 N3"
+
+#: hotkeys.rs
+msgid "two bonds (branch or gem-dimethyl)"
+msgstr "결합 두 개(가지 또는 gem-다이메틸)"
+
+#: hotkeys.rs
+msgid "two bonds, one wedged / hashed; the chain goes on along the plain one"
+msgstr "결합 두 개, 하나는 쐐기 / 빗금 쐐기. 사슬은 일반 결합을 따라 이어집니다"
+
+#: formats.rs
+msgid "unbalanced )"
+msgstr "짝이 맞지 않는 )"
+
+#: xml.rs
+msgid "unclosed CDATA"
+msgstr "닫히지 않은 CDATA"
+
+#: formats.rs
+msgid "unclosed ["
+msgstr "닫히지 않은 ["
+
+#: xml.rs
+msgid "unclosed attribute"
+msgstr "닫히지 않은 속성"
+
+#: xml.rs
+msgid "unclosed comment"
+msgstr "닫히지 않은 주석"
+
+#: formats.rs
+msgid "unclosed ring"
+msgstr "닫히지 않은 고리"
+
+#: formats.rs
+msgid "unexpected '{}'"
+msgstr "예상치 못한 “{}”"
+
+#: xml.rs
+msgid "unexpected end"
+msgstr "예상치 못한 끝"
+
+#: formats.rs
+msgid "unknown element"
+msgstr "알 수 없는 원소"
+
+#: formats.rs
+msgid "unknown element {}"
+msgstr "알 수 없는 원소 {}"
+
+#: app.rs
+msgid "unknown file type .{}"
+msgstr "알 수 없는 파일 형식 .{}"
+
+#: spectrum.rs
+msgid "unknown picture type .{}"
+msgstr "알 수 없는 그림 형식 .{}"
+
+#: arrows.rs
+msgid "upper half head"
+msgstr "위쪽 반쪽 촉"
+
+#: nmr.rs
+msgid "urea N"
+msgstr "요소 N"
+
+#: hotkeys.rs
+msgid "vinyl (C=C)"
+msgstr "바이닐 (C=C)"
+
+#: hotkeys.rs
+msgid "wavy"
+msgstr "물결"
+
+#: hotkeys.rs
+msgid "wedge"
+msgstr "쐐기"
+
+#: arrows.rs
+msgid "wide"
+msgstr "넓게"
+
+#: nmr.rs
+msgid "ylide P=C"
+msgstr "일라이드 P=C"
+
+#: app/panels.rs
+msgid "{:.2} cm"
+msgstr "{:.2} cm"
+
+#: app.rs
+msgid ""
+"{} ({})\n"
+"Atomic number {}\n"
+"Atomic weight {:.3}"
+msgstr ""
+"{} ({})\n"
+"원자 번호 {}\n"
+"원자량 {:.3}"
+
+#: app/seq.rs
+msgid "{} D-amino acid"
+msgid_plural "{} D-amino acids"
+msgstr[0] "D-아미노산 {}개"
+
+#: app/nmrui.rs
+msgid "{} MHz"
+msgstr "{} MHz"
+
+#: app/menus.rs
+msgid "{} atom has too many bonds (marked with a red box)"
+msgid_plural "{} atoms have too many bonds (marked with red boxes)"
+msgstr[0] "원자 {}개의 결합이 너무 많습니다(빨간 상자로 표시)"
+
+#: app/isotope.rs
+msgid "{} atom labelled as {}{}"
+msgid_plural "{} atoms labelled as {}{}"
+msgstr[0] "원자 {}개를 {}{}(으)로 표지했습니다"
+
+#: app/isotope.rs
+msgid "{} atom set to natural {}"
+msgid_plural "{} atoms set to natural {}"
+msgstr[0] "원자 {}개를 천연 {}(으)로 되돌렸습니다"
+
+#: app.rs
+msgid "{} atoms, {} bonds, {} arrows, {} captions, {} shapes"
+msgstr "원자 {}개, 결합 {}개, 화살표 {}개, 텍스트 {}개, 도형 {}개"
+
+#: app.rs
+msgid "{} closed unexpectedly"
+msgstr "{}이(가) 예기치 않게 종료되었습니다"
+
+#: recover.rs
+msgid "{} day ago"
+msgid_plural "{} days ago"
+msgstr[0] "{}일 전"
+
+#: app.rs
+msgid "{} drawing of this size fits on a page."
+msgid_plural "{} drawings of this size fit on a page."
+msgstr[0] "이 크기의 그림은 한 페이지에 {}개 들어갑니다."
+
+#: recover.rs
+msgid "{} hour ago"
+msgid_plural "{} hours ago"
+msgstr[0] "{}시간 전"
+
+#: app.rs
+msgid "{} item from the opened file is kept unchanged for saving (e.g. tables, spectra or plates this app doesn't show)."
+msgid_plural "{} items from the opened file are kept unchanged for saving (e.g. tables, spectra or plates this app doesn't show)."
+msgstr[0] "연 파일의 항목 {}개는 저장할 때 쓰도록 그대로 보존됩니다(예: 이 앱이 표시하지 않는 표, 스펙트럼, TLC 판)."
+
+#: recover.rs
+msgid "{} minute ago"
+msgid_plural "{} minutes ago"
+msgstr[0] "{}분 전"
+
+#: app/seq.rs
+msgid "{} nucleotide"
+msgid_plural "{} nucleotides"
+msgstr[0] "뉴클레오타이드 {}개"
+
+#: app/menus.rs
+msgid "{} pt"
+msgstr "{} pt"
+
+#: app/seq.rs
+msgid "{} residue"
+msgid_plural "{} residues"
+msgstr[0] "잔기 {}개"
+
+#: app/seq.rs
+msgid "{} sequence found; the first is in the editor. Use Open FASTA to add them all."
+msgid_plural "{} sequences found; the first is in the editor. Use Open FASTA to add them all."
+msgstr[0] "서열 {}개를 찾았습니다. 첫 번째 서열이 편집기에 있습니다. 모두 추가하려면 “FASTA 열기”를 사용하십시오."
+
+#: app.rs
+msgid ""
+"{} version {}\n"
+"{}\n"
+"{}"
+msgstr ""
+"{} 버전 {}\n"
+"{}\n"
+"{}"
+
+#: app/isotope.rs
+msgid "{} {} atom"
+msgid_plural "{} {} atoms"
+msgstr[0] "{}개의 {} 원자"
+
+#: app.rs
+msgid "{}: (no name found)"
+msgstr "{}: (이름을 찾을 수 없음)"
+
+#: app/tpl.rs
+msgid "{}: click in the drawing to place it"
+msgstr "{}: 문서를 클릭하여 배치하십시오"
+
+#: sugars.rs
+msgid "{}furanose"
+msgstr "{}푸라노스"
+
+#: sugars.rs
+msgid "{}pyranose"
+msgstr "{}피라노스"
+
+#: app/isotope.rs
+msgid "²H (D, deuterium)"
+msgstr "²H (D, 중수소)"
+
+#: app/isotope.rs
+msgid "³H (T, tritium)"
+msgstr "³H (T, 삼중수소)"
+
+#: app/nmrui.rs
+msgid "¹⁵N spectrum of the ¹⁵N-labelled nitrogens"
+msgstr "¹⁵N 표지 질소의 ¹⁵N 스펙트럼"
+
+#: props.rs
+msgid "Å²"
+msgstr "Å²"
+
+#: app/nmrui.rs spectrum.rs
+msgid "δ (ppm)"
+msgstr "δ (ppm)"
+
+#: app/nmrui.rs
+msgid "δ from 85% H₃PO₄; proton-decoupled (³¹P{¹H}), couplings to F and P shown."
+msgstr "δ는 85% H₃PO₄ 기준. 양성자 짝풀림(³¹P{¹H}), F 및 P와의 짝지음 표시."
+
+#: app/nmrui.rs
+msgid "δ from CFCl₃; couplings to H and P shown, F–F couplings not modelled."
+msgstr "δ는 CFCl₃ 기준. H 및 P와의 짝지음 표시, F–F 짝지음은 고려하지 않음."
+
+#: app/nmrui.rs
+msgid "δ from liquid NH₃ (subtract 380.5 for the CH₃NO₂ scale); proton-decoupled (¹⁵N{¹H}); only ¹⁵N-labelled nitrogens are shown."
+msgstr "δ는 액체 NH₃ 기준(CH₃NO₂ 척도로는 380.5를 뺌). 양성자 짝풀림(¹⁵N{¹H}). ¹⁵N 표지 질소만 표시."
+
+#: app/nmrui.rs
+msgid "δ {:.2} ppm  ·  {}{}  ·  {}  ·  {}"
+msgstr "δ {:.2} ppm  ·  {}{}  ·  {}  ·  {}"
+
+#: app.rs
+msgid ""
+"• Bond tools: click empty space for a bond, click an atom to grow from it, drag to aim. Click a bond to raise its order (single → double → triple) or flip a wedge.\n"
+"• Rings: click empty space, an atom (spiro) or a bond (fused).\n"
+"• Chain: drag to draw a zig-zag chain; the count shows while dragging.\n"
+"• Text tool: click an atom and type a label (N, OH, NH2, CO2Me, OMe, Ph, NH4+). Click empty space for a caption.\n"
+"• Arrows and shapes: drag; pick the type in the toolbar.\n"
+"• Rotate: select, then drag the round handle at the top-right of the selection (Shift = 15° steps), or Object ▸ Rotate… (⌘R). A selected branch turns around the atom it hangs from. ⇧⌘H / ⇧⌘V turn the selection over by 180° and keep its stereochemistry.\n"
+"• Arrange: Object ▸ Align lines up edges or centers; Object ▸ Distribute spreads objects evenly or with a gap in millimeters.\n"
+"• View ▸ Show Rulers / Show Grid: centimeter rulers and a 1 cm grid."
+msgstr ""
+"• 결합: 빈 곳을 클릭하면 결합을 추가하고, 원자를 클릭하면 거기서 이어 그립니다. 드래그하여 방향을 정합니다. 결합을 클릭하면 차수가 올라가거나(단일 → 이중 → 삼중) 쐐기가 뒤집힙니다.\n"
+"• 고리: 빈 곳, 원자(스파이로), 결합(접합)을 클릭합니다.\n"
+"• 사슬: 드래그하여 지그재그 사슬을 그립니다. 드래그하는 동안 원자 수가 표시됩니다.\n"
+"• 텍스트: 원자를 클릭하고 라벨을 입력합니다(N, OH, NH2, CO2Me, OMe, Ph, NH4+). 빈 곳을 클릭하면 텍스트를 추가합니다.\n"
+"• 화살표와 도형: 드래그합니다. 종류는 도구 막대에서 고릅니다.\n"
+"• 회전: 선택한 다음 선택 항목 오른쪽 위의 둥근 손잡이를 드래그하거나(Shift = 15° 단위) 개체 ▸ 회전…(⌘R)을 사용합니다. 선택한 가지는 붙어 있는 원자를 중심으로 회전합니다. ⇧⌘H / ⇧⌘V는 입체화학을 유지하면서 선택 항목을 180° 뒤집습니다.\n"
+"• 정렬: 개체 ▸ 맞춤은 가장자리나 가운데를 맞춥니다. 개체 ▸ 분배는 개체를 고르게 또는 밀리미터 간격으로 벌려 놓습니다.\n"
+"• 보기 ▸ 눈금자 보기 / 격자 보기: 센티미터 눈금자와 1 cm 격자."
+
+#: app.rs
+msgid "↶ Undo"
+msgstr "↶ 실행 취소"
+
+#: app.rs
+msgid "↷ Redo"
+msgstr "↷ 실행 복귀"
+
+#: app.rs
+msgid "⌘Enter or click outside to finish"
+msgstr "⌘Enter 또는 바깥쪽 클릭으로 완료"
+
+#: app.rs
+msgid ""
+"⌘N new · ⌘O open · ⌘S save · ⇧⌘S save as\n"
+"⌘Z undo · ⇧⌘Z redo · ⌘X ⌘C ⌘V · ⌘A select all\n"
+"⇧⌘K clean up structure · ⌘+ ⌘− zoom · ⌘0 fit\n"
+"Scroll to move around, pinch or ⌘-scroll to zoom, right-drag to pan."
+msgstr ""
+"⌘N 새로 만들기 · ⌘O 열기 · ⌘S 저장 · ⇧⌘S 별도 저장\n"
+"⌘Z 실행 취소 · ⇧⌘Z 실행 복귀 · ⌘X ⌘C ⌘V · ⌘A 모두 선택\n"
+"⇧⌘K 구조 정리 · ⌘+ ⌘− 확대/축소 · ⌘0 맞추기\n"
+"스크롤하여 이동, 손가락을 모으거나 ⌘-스크롤하여 확대/축소, 오른쪽 단추로 드래그하여 화면 이동."
+
+#: app/panels.rs
+msgid "⚠ {} atom has more bonds than allowed"
+msgid_plural "⚠ {} atoms have more bonds than allowed"
+msgstr[0] "⚠ 원자 {}개의 결합이 허용된 수보다 많습니다"
+
+msgid "“{}” could not be opened."
+msgstr "“{}”을(를) 열 수 없습니다."
+
+msgid "“{}” could not be saved."
+msgstr "“{}”을(를) 저장할 수 없습니다."
+
+msgid "Do you want to save the changes made to “{}”?"
+msgstr "“{}”의 변경 사항을 저장하시겠습니까?"
+
+msgid "Save…"
+msgstr "저장…"
+
+msgid "Settings…"
+msgstr "설정…"
+
+msgid "Settings"
+msgstr "설정"
+
+msgid "Appearance:"
+msgstr "화면 모드:"
+
+msgid "Same as the Mac"
+msgstr "Mac과 동일"
+
+msgid "Light"
+msgstr "라이트"
+
+msgid "Dark"
+msgstr "다크"
+
+msgid "Language:"
+msgstr "언어:"
+
+msgid "The page itself keeps the colors of the document."
+msgstr "페이지 자체는 문서의 색상을 유지합니다."
+
+msgid "Enter Full Screen"
+msgstr "전체 화면 시작"
+
+msgid "Exit Full Screen"
+msgstr "전체 화면 종료"
+
+msgid "Sent to the printer"
+msgstr "프린터로 보냄"
+
+msgid "The drawing could not be printed."
+msgstr "그림을 프린트할 수 없습니다."
+
+msgid "macOS could not read the page"
+msgstr "macOS가 페이지를 읽을 수 없습니다"
+
+msgid "Drawing: empty"
+msgstr "그림: 비어 있음"
+
+msgid "Drawing: {}"
+msgstr "그림: {}"

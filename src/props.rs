@@ -514,15 +514,15 @@ pub fn compute(doc: &Doc, atoms: &[usize]) -> ChemProps {
 pub fn rows(p: &ChemProps) -> Vec<(&'static str, Option<String>, &'static str)> {
     let f2 = |v: Option<f64>| v.map(|v| format!("{:.2}", v));
     vec![
-        ("Boiling Point", f2(p.boiling_k), "K"),
-        ("Melting Point", f2(p.melting_k), "K"),
-        ("Critical Temp", f2(p.crit_temp_k), "K"),
-        ("Critical Pres", f2(p.crit_pres_bar), "Bar"),
-        ("Critical Vol", f2(p.crit_vol), "cm³/mol"),
-        ("Gibbs Energy", f2(p.gibbs_kj), "kJ/mol"),
-        ("Log P", f2(p.log_p), ""),
-        ("MR", f2(p.mr), "cm³/mol"),
-        ("Heat of Form", f2(p.heat_form_kj), "kJ/mol"),
-        ("tPSA", f2(p.tpsa), "Å²"),
+        (txt!("Boiling Point"), f2(p.boiling_k), txt!("K")),
+        (txt!("Melting Point"), f2(p.melting_k), txt!("K")),
+        (txt!("Critical Temp"), f2(p.crit_temp_k), txt!("K")),
+        (txt!("Critical Pres"), f2(p.crit_pres_bar), txt!("Bar")),
+        (txt!("Critical Vol"), f2(p.crit_vol), txt!("cm³/mol")),
+        (txt!("Gibbs Energy"), f2(p.gibbs_kj), txt!("kJ/mol")),
+        (txt!("Log P"), f2(p.log_p), ""),
+        (txt!("MR"), f2(p.mr), txt!("cm³/mol")),
+        (txt!("Heat of Form"), f2(p.heat_form_kj), txt!("kJ/mol")),
+        (txt!("tPSA"), f2(p.tpsa), txt!("Å²")),
     ]
 }

@@ -601,7 +601,7 @@ impl Mol {
         let aroyl = self.nbrs(c).any(|y| self.arom[y]);
         let hb = self.ortho_acceptor(c);
         let salt = if self.has_cation() { 2.3 } else { 0.0 };
-        let site = |shift: f64, nh: usize, jn: f64| HSite { atom: n, n: nh, shift, what: "NH (amide)", exch: false, hpos: None, jn: if labelled { jn } else { 0.0 } };
+        let site = |shift: f64, nh: usize, jn: f64| HSite { atom: n, n: nh, shift, what: txt!("NH (amide)"), exch: false, hpos: None, jn: if labelled { jn } else { 0.0 } };
         if self.h[n] >= 2 {
             // ¹J(¹⁵N,H): 90.0 Hz for the H-bonded proton, 86.8 Hz for the free one.
             let free = 5.7 + if aroyl { 0.0 } else { -0.2 } + salt * 0.5;
@@ -674,14 +674,14 @@ impl Mol {
                         // Oximes C=N–OH.
                         Some(&y) if self.el[y] == 7 && self.charge[y] == 0 && self.adj[y].iter().any(|(_, o)| *o == 2) => (9.5, "=N–OH"),
                         Some(&y) if self.arom[y] => match self.ortho_hbond(y) {
-                            Some(v) => (v, "OH (H-bonded)"),
+                            Some(v) => (v, txt!("OH (H-bonded)")),
                             None => (5.5, "OH"),
                         },
                         Some(&y) if self.adj[y].iter().any(|(_, o)| *o == 2) => {
                             // Enols of 1,3-dicarbonyls, H-bonded in a six-membered ring
                             // (acetylacetone enol 15.5).
                             let enol = self.adj[y].iter().any(|(z, o)| *o == 2 && self.el[*z] == 6 && self.nbrs(*z).any(|w| w != y && self.carbonyl(w)));
-                            if enol { (15.5, "enol OH (H-bonded)") } else { (5.5, "OH") }
+                            if enol { (15.5, txt!("enol OH (H-bonded)")) } else { (5.5, "OH") }
                         }
                         Some(_) => (2.0, "OH"),
                         None => (1.56, "OH"),
@@ -695,15 +695,15 @@ impl Mol {
                     let aryl = nb.iter().any(|y| self.arom[*y]);
                     let (s, what) = if self.arom[a] {
                         let more_n = self.aring_of(a).is_some_and(|r| r.iter().filter(|x| self.el[**x] == 7).count() > 1);
-                        (if more_n { 13.5 } else { 14.5 }, "NH⁺ (aromatic)")
+                        (if more_n { 13.5 } else { 14.5 }, txt!("NH⁺ (aromatic)"))
                     } else if let Some(&(c, _)) = self.adj[a].iter().find(|(y, o)| *o == 2 && self.el[*y] == 6) {
                         // Amidinium and guanidinium N–H share the charge and are less shifted.
-                        if self.nbrs(c).any(|y| y != a && self.el[y] == 7) { (8.5, "NH⁺ (amidinium)") } else { (13.0, "NH⁺ (iminium)") }
+                        if self.nbrs(c).any(|y| y != a && self.el[y] == 7) { (8.5, txt!("NH⁺ (amidinium)")) } else { (13.0, txt!("NH⁺ (iminium)")) }
                     } else {
                         match self.h[a] {
-                            1 => (if aryl { 10.5 } else { 11.5 }, "NH⁺ (ammonium)"),
-                            2 => (if aryl { 10.0 } else { 9.5 }, "NH₂⁺ (ammonium)"),
-                            _ => (if aryl { 10.0 } else { 8.2 }, "NH₃⁺ (ammonium)"),
+                            1 => (if aryl { 10.5 } else { 11.5 }, txt!("NH⁺ (ammonium)")),
+                            2 => (if aryl { 10.0 } else { 9.5 }, txt!("NH₂⁺ (ammonium)")),
+                            _ => (if aryl { 10.0 } else { 8.2 }, txt!("NH₃⁺ (ammonium)")),
                         }
                     };
                     out.push(site(s, what, true));
@@ -916,6 +916,16 @@ impl Mol {
             })
             .collect()
     }
+}
+
+/// The atom's surroundings in the language of the interface ("imine N", "CH3 (¹³C)").
+pub fn surroundings(what: &str) -> String {
+    for label in [" (¹³C)", " (¹⁵N)"] {
+        if let Some(w) = what.strip_suffix(label) {
+            return format!("{}{}", crate::lang::tr(w), label);
+        }
+    }
+    crate::lang::tr(what).to_string()
 }
 
 /// Multiplet name from the couplings (partners, J), largest J first: "d", "dt", "q", "m".
@@ -1738,10 +1748,10 @@ impl Mol {
     fn p_shift(&self, p: usize) -> (f64, &'static str) {
         // Aza-ylides (iminophosphoranes, P=N, about +9.5 ppm) and P=C ylides.
         if self.adj[p].iter().any(|(y, o)| *o >= 2 && self.el[*y] == 7) {
-            return (9.5, "aza-ylide P=N");
+            return (9.5, txt!("aza-ylide P=N"));
         }
         if self.adj[p].iter().any(|(y, o)| *o >= 2 && self.el[*y] == 6) {
-            return (20.0, "ylide P=C");
+            return (20.0, txt!("ylide P=C"));
         }
         let single: Vec<usize> = self.adj[p].iter().filter(|x| x.1 == 1).map(|x| x.0).collect();
         let n_el = |z: u8| single.iter().filter(|y| self.el[**y] == z).count();
@@ -1764,7 +1774,7 @@ impl Mol {
                 (_, f, _) if f > 0 => -30.0 - 10.0 * f as f64,
                 _ => -50.0,
             };
-            return (s, if sigma >= 6 { "PX6⁻" } else { "phosphorane" });
+            return (s, if sigma >= 6 { "PX6⁻" } else { txt!("phosphorane") });
         }
         // Carbon groups: (Grim σ for P(III), oxide increment, phosphonium increment).
         let cgroup = |y: usize| -> (f64, f64, f64) {
@@ -1803,7 +1813,7 @@ impl Mol {
                         (0, 1) => 62.0,
                         _ => 130.0,
                     } + 26.0 * n_hal as f64;
-                    return (s, if n_o > 0 { "phosphite" } else { "aminophosphine" });
+                    return (s, if n_o > 0 { txt!("phosphite") } else { txt!("aminophosphine") });
                 }
                 let mut s = -62.0 + carbons.iter().map(|y| cgroup(*y).0).sum::<f64>() - 59.3 * nh as f64;
                 s += single.iter().map(|y| match self.el[*y] {
@@ -1812,9 +1822,9 @@ impl Mol {
                     9 => 53.0,
                     _ => 0.0,
                 }).sum::<f64>();
-                (s, "phosphine")
+                (s, txt!("phosphine"))
             }
-            PKind::Plus => (25.0 + carbons.iter().map(|y| cgroup(*y).2).sum::<f64>() - 8.0 * nh as f64, "phosphonium"),
+            PKind::Plus => (25.0 + carbons.iter().map(|y| cgroup(*y).2).sum::<f64>() - 8.0 * nh as f64, txt!("phosphonium")),
             PKind::Ester => {
                 let s = if n_o >= 3 {
                     -6.0 * o_aryl as f64 - 11.0 * o_p as f64
@@ -1833,7 +1843,7 @@ impl Mol {
                     };
                     base - 4.0 * o_aryl as f64
                 };
-                (s, if n_o >= 3 { "phosphate" } else { "phosphonate" })
+                (s, if n_o >= 3 { txt!("phosphate") } else { txt!("phosphonate") })
             }
             PKind::Oxide => {
                 let s = if n_hal > 0 {
@@ -1849,7 +1859,7 @@ impl Mol {
                 } else {
                     36.0 + carbons.iter().map(|y| cgroup(*y).1).sum::<f64>()
                 };
-                (s, if n_o == 1 { "phosphinate" } else { "phosphine oxide" })
+                (s, if n_o == 1 { txt!("phosphinate") } else { txt!("phosphine oxide") })
             }
             PKind::Sulfide => {
                 let s = match n_o {
@@ -1914,14 +1924,14 @@ impl Mol {
         let is_middle = |m: usize| self.el[m] == 7 && self.nbrs(m).filter(|z| self.el[*z] == 7).count() == 2 && self.nbrs(m).count() == 2 && self.nbrs(m).any(|z| self.el[z] == 7 && self.nbrs(z).count() == 1);
         if nb.len() == 1 && n_n.len() == 1 && is_middle(n_n[0]) {
             let alpha = self.nbrs(n_n[0]).find(|z| *z != a).unwrap_or(a);
-            return (if aryl_on(alpha) { 238.0 } else { 211.8 }, "azide Nγ");
+            return (if aryl_on(alpha) { 238.0 } else { 211.8 }, txt!("azide Nγ"));
         }
         if is_middle(a) {
             let alpha = nb.iter().copied().find(|z| self.nbrs(*z).count() > 1).unwrap_or(a);
-            return (if aryl_on(alpha) { 239.0 } else { 248.0 }, "azide Nβ");
+            return (if aryl_on(alpha) { 239.0 } else { 248.0 }, txt!("azide Nβ"));
         }
         if n_n.len() == 1 && is_middle(n_n[0]) {
-            return (if nb.iter().any(|y| self.arom[*y]) { 92.0 } else { 70.6 }, "azide Nα");
+            return (if nb.iter().any(|y| self.arom[*y]) { 92.0 } else { 70.6 }, txt!("azide Nα"));
         }
         // Nitro, nitrile, isonitrile.
         if nb.iter().filter(|y| self.el[**y] == 8).count() >= 2 {
@@ -1934,16 +1944,16 @@ impl Mol {
         if let Some(&m) = n_n.iter().find(|y| dbl(**y)) {
             let other_n = self.nbrs(m).any(|z| z != a && self.el[z] == 7) || nb.iter().any(|y| *y != m && self.el[*y] == 7);
             return if other_n && self.nbrs(m).any(|z| z != a && self.el[z] == 7) {
-                (380.0, "triazene N1")
+                (380.0, txt!("triazene N1"))
             } else if other_n {
-                (464.5, "triazene N2")
+                (464.5, txt!("triazene N2"))
             } else {
-                (510.0, "azo N")
+                (510.0, txt!("azo N"))
             };
         }
         // N single-bonded to an N=N (triazene N3: acyl/aryl 220.5).
         if n_n.iter().any(|y| self.adj[*y].iter().any(|(z, o)| *o >= 2 && self.el[*z] == 7)) {
-            return (220.5, "triazene N3");
+            return (220.5, txt!("triazene N3"));
         }
         // Aromatic nitrogen.
         if self.arom[a] {
@@ -1954,9 +1964,9 @@ impl Mol {
             let s_or_o = r.iter().any(|x| matches!(self.el[*x], 8 | 16));
             return if r.len() >= 6 {
                 if self.charge[a] > 0 || nb.len() >= 3 {
-                    (210.0, "pyridinium N")
+                    (210.0, txt!("pyridinium N"))
                 } else {
-                    (317.0 - 17.0 * fused as i32 as f64 - 25.0 * other_n.min(1) as f64, "pyridine-type N")
+                    (317.0 - 17.0 * fused as i32 as f64 - 25.0 * other_n.min(1) as f64, txt!("pyridine-type N"))
                 }
             } else if pyrrole_type {
                 let s = match (other_n, fused) {
@@ -1965,7 +1975,7 @@ impl Mol {
                     (1, _) => 170.0,
                     _ => 200.0,
                 };
-                (s, "pyrrole-type N")
+                (s, txt!("pyrrole-type N"))
             } else {
                 let adj_n = nb.iter().any(|y| self.el[*y] == 7);
                 let s = if adj_n {
@@ -1977,7 +1987,7 @@ impl Mol {
                 } else {
                     250.0
                 };
-                (s, "azole N")
+                (s, txt!("azole N"))
             };
         }
         // P=N (aza-ylide) and N on phosphorus.
@@ -1988,7 +1998,7 @@ impl Mol {
             let sigma = self.adj[p].iter().filter(|x| x.1 == 1).count() + self.h[p];
             let p5 = self.adj[p].iter().any(|x| x.1 >= 2);
             return if !p5 && sigma >= 5 {
-                (170.0, "N on phosphorane")
+                (170.0, txt!("N on phosphorane"))
             } else if p5 {
                 (60.0, "P(V)–N")
             } else {
@@ -1998,15 +2008,15 @@ impl Mol {
         // C=N double bonds.
         if let Some(&c) = nb.iter().find(|y| self.el[**y] == 6 && dbl(**y)) {
             return if nb.iter().any(|y| self.el[*y] == 8) {
-                (365.0, "oxime N")
+                (365.0, txt!("oxime N"))
             } else if nb.iter().any(|y| self.el[*y] == 7) {
-                (310.0, "hydrazone N=")
+                (310.0, txt!("hydrazone N="))
             } else if self.nbrs(c).any(|z| z != a && self.el[z] == 7) {
-                (230.0, "amidine N=")
+                (230.0, txt!("amidine N="))
             } else if nb.iter().any(|y| *y != c && self.arom[*y]) {
-                (330.0, "imine N")
+                (330.0, txt!("imine N"))
             } else {
-                (320.0, "imine N")
+                (320.0, txt!("imine N"))
             };
         }
         // Amides, carbamates, ureas, imides, sulfonamides.
@@ -2015,16 +2025,16 @@ impl Mol {
         let n_aryl = nb.iter().any(|y| self.arom[*y]);
         let carbons = nb.iter().filter(|y| self.el[**y] == 6).count();
         if acyls.len() >= 2 {
-            return (170.0, "imide N");
+            return (170.0, txt!("imide N"));
         }
         if let Some(&c) = acyls.first() {
             let o_on_c = self.nbrs(c).any(|z| z != a && self.el[z] == 8 && self.order(c, z) == 1);
             let n_on_c = self.nbrs(c).any(|z| z != a && self.el[z] == 7);
             if o_on_c {
-                return (if n_aryl { 105.0 } else { 83.0 }, "carbamate N");
+                return (if n_aryl { 105.0 } else { 83.0 }, txt!("carbamate N"));
             }
             if n_on_c {
-                return (if n_aryl { 105.0 } else { 85.0 }, "urea N");
+                return (if n_aryl { 105.0 } else { 85.0 }, txt!("urea N"));
             }
             let aroyl = self.nbrs(c).any(|z| self.arom[z]);
             let s = match self.h[a] {
@@ -2035,29 +2045,29 @@ impl Mol {
             };
             let in_ring = self.ring_of(a).is_some();
             return (if in_ring && self.h[a] == 1 { 120.0 } else { s }, match self.h[a] {
-                2.. => "primary amide",
-                1 => "secondary amide",
-                _ => "tertiary amide",
+                2.. => txt!("primary amide"),
+                1 => txt!("secondary amide"),
+                _ => txt!("tertiary amide"),
             });
         }
         if sulfonyl {
-            return (if n_aryl { 110.0 } else { 95.0 }, "sulfonamide");
+            return (if n_aryl { 110.0 } else { 95.0 }, txt!("sulfonamide"));
         }
         // Hydrazine, hydroxylamine.
         if !n_n.is_empty() {
-            return (55.0, "hydrazine N");
+            return (55.0, txt!("hydrazine N"));
         }
         if nb.iter().any(|y| self.el[*y] == 8) {
             return (100.0, "N–O");
         }
         // Ammonium.
         if self.charge[a] > 0 {
-            return (if n_aryl { 50.0 } else if self.h[a] == 0 { 45.0 } else { 35.0 }, "ammonium N");
+            return (if n_aryl { 50.0 } else if self.h[a] == 0 { 45.0 } else { 35.0 }, txt!("ammonium N"));
         }
         // Amines: aryl (anilines), N-vinyl, alkyl by substitution and N-methyl groups.
         let aryls = nb.iter().filter(|y| self.arom[**y]).count();
         if aryls >= 2 {
-            return (85.0, "diarylamine N");
+            return (85.0, txt!("diarylamine N"));
         }
         if aryls == 1 {
             let s = match self.h[a] {
@@ -2065,10 +2075,10 @@ impl Mol {
                 1 => 65.0,
                 _ => 50.0,
             };
-            return (s, "arylamine N");
+            return (s, txt!("arylamine N"));
         }
         if nb.iter().any(|y| self.adj[*y].iter().any(|(_, o)| *o >= 2)) {
-            return (75.0, "enamine N");
+            return (75.0, txt!("enamine N"));
         }
         let methyls = nb.iter().filter(|y| self.el[**y] == 6 && self.h[**y] == 3).count() as f64;
         let s = match carbons {
@@ -2077,7 +2087,7 @@ impl Mol {
             2 => 40.0 - 16.0 * methyls,
             _ => 45.0 - 11.0 * methyls,
         };
-        (s, if carbons == 0 { "NH₃" } else { "amine N" })
+        (s, if carbons == 0 { "NH₃" } else { txt!("amine N") })
     }
 
     /// ¹⁵N{¹H} peaks of the ¹⁵N-labelled nitrogens, split by ³¹P, ¹³C and ¹⁵N neighbours.

@@ -1,0 +1,5055 @@
+# The Russian translation of Formula's user interface (see README.md in this folder).
+msgid ""
+msgstr ""
+"Project-Id-Version: Formula\n"
+"POT-Creation-Date: \n"
+"PO-Revision-Date: \n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
+"X-Generator: Poedit 3.10\n"
+
+#: app.rs
+msgid " % of length"
+msgstr " % длины"
+
+#: app.rs
+msgid " cm"
+msgstr " см"
+
+#: app.rs
+msgid " mm"
+msgstr " мм"
+
+#: app.rs app/menus.rs app/shapeui.rs
+msgid " pt"
+msgstr " пт"
+
+#: app.rs
+msgid "(no name found)"
+msgstr "(название не найдено)"
+
+#: app/menus.rs
+msgid "15° Clockwise"
+msgstr "15° по часовой стрелке"
+
+#: app/menus.rs
+msgid "15° Counter-clockwise"
+msgstr "15° против часовой стрелки"
+
+#: sugars.rs
+msgid "2-Deoxy-{}-ribofuranose"
+msgstr "2-Дезокси-{}-рибофураноза"
+
+#: sugars.rs
+msgid "2-Deoxy-{}-ribopyranose"
+msgstr "2-Дезокси-{}-рибопираноза"
+
+#: sugars.rs
+msgid "2-Deoxy-{}-ribose"
+msgstr "2-Дезокси-{}-рибоза"
+
+#: sugars.rs
+msgid "2-Deoxyribose"
+msgstr "2-Дезоксирибоза"
+
+#: templates.rs
+msgid "2′-Deoxyadenosine 5′-monophosphate (A)"
+msgstr "2′-Дезоксиаденозин-5′-монофосфат (A)"
+
+#: templates.rs
+msgid "2′-Deoxycytidine 5′-monophosphate (C)"
+msgstr "2′-Дезоксицитидин-5′-монофосфат (C)"
+
+#: templates.rs
+msgid "2′-Deoxyguanosine 5′-monophosphate (G)"
+msgstr "2′-Дезоксигуанозин-5′-монофосфат (G)"
+
+#: app/menus.rs
+msgid "90° Clockwise"
+msgstr "90° по часовой стрелке"
+
+#: app/menus.rs
+msgid "90° Counter-clockwise"
+msgstr "90° против часовой стрелки"
+
+#: app.rs
+msgid "A crash log with the details was saved."
+msgstr "Отчёт о сбое с подробностями сохранён."
+
+#: app.rs
+msgid "A desktop editor for chemical structures and reactions."
+msgstr "Настольный редактор химических структур и реакций."
+
+#: app/menus.rs
+msgid "A fixed distance in millimeters between objects"
+msgstr "Заданное расстояние между объектами в миллиметрах"
+
+#: app.rs
+msgid "A name that Formula can't write in this language is shown in English."
+msgstr "Если Formula не может записать название по-русски, оно показывается на английском."
+
+#: app.rs
+msgid "A selected branch turns around the atom it is attached to."
+msgstr "Выделенная ветвь поворачивается вокруг атома, к которому она присоединена."
+
+#: templates.rs
+msgid "AMP"
+msgstr "АМФ"
+
+#: app.rs
+msgid "About"
+msgstr "О программе"
+
+#: macapp.rs
+msgid "About Formula"
+msgstr "О программе Formula"
+
+#: app/menus.rs
+msgid "About {}"
+msgstr "О программе {}"
+
+#: elements.rs
+msgid "Actinium"
+msgstr "Актиний"
+
+#: app/menus.rs
+msgid "Actual Size"
+msgstr "Реальный размер"
+
+#: icons.rs
+msgid "Acyclic Chain"
+msgstr "Ациклическая цепь"
+
+#: templates.rs
+msgid "Adamantane"
+msgstr "Адамантан"
+
+#: app/menus.rs
+msgid "Add Frame"
+msgstr "Добавить рамку"
+
+#: app/menus.rs
+msgid "Add the drawing from another file to this one (ChemDraw, MOL, SDF, RXN, CML or SMILES)"
+msgstr "Добавить рисунок из другого файла в этот документ (ChemDraw, MOL, SDF, RXN, CML или SMILES)"
+
+#: app.rs
+msgid "Add the name as text under the structure (⌥⌘N)"
+msgstr "Добавить название текстом под структурой (⌥⌘N)"
+
+#: app/nmrui.rs
+msgid "Add the peak list as text under the structure"
+msgstr "Добавить список сигналов текстом под структурой"
+
+#: app/panels.rs
+msgid "Add the ticked lines as text under the structure"
+msgstr "Добавить отмеченные строки текстом под структурой"
+
+#: app/panels.rs
+msgid "Add the ticked properties as text under the structure"
+msgstr "Добавить отмеченные свойства текстом под структурой"
+
+#: app/seq.rs
+msgid "Add to Drawing"
+msgstr "Добавить в документ"
+
+#: hotkeys.rs
+msgid "Added C=C"
+msgstr "Добавлена связь C=C"
+
+#: hotkeys.rs
+msgid "Added C=O"
+msgstr "Добавлена связь C=O"
+
+#: hotkeys.rs
+msgid "Added C≡C"
+msgstr "Добавлена связь C≡C"
+
+#: hotkeys.rs
+msgid "Added SO2"
+msgstr "Добавлена группа SO2"
+
+#: hotkeys.rs
+msgid "Added a benzene ring"
+msgstr "Добавлено бензольное кольцо"
+
+#: hotkeys.rs
+msgid "Added a bond"
+msgstr "Добавлена связь"
+
+#: hotkeys.rs
+msgid "Added a cyclohexane chair"
+msgstr "Добавлен циклогексан в конформации кресла"
+
+#: app/menus.rs
+msgid "Added a frame"
+msgstr "Добавлена рамка"
+
+#: hotkeys.rs
+msgid "Added a tert-butyl group"
+msgstr "Добавлена трет-бутильная группа"
+
+#: hotkeys.rs
+msgid "Added a wedged and a hashed bond"
+msgstr "Добавлены клиновидная связь и штриховой клин"
+
+#: hotkeys.rs
+msgid "Added a {}-membered ring"
+msgstr "Добавлено {}-членное кольцо"
+
+#: app/menus.rs
+msgid "Added the name under the structure"
+msgstr "Название добавлено под структурой"
+
+#: app/seq.rs
+msgid "Added the sequence to the drawing"
+msgstr "Последовательность добавлена в документ"
+
+#: hotkeys.rs
+msgid "Added two bonds"
+msgstr "Добавлены две связи"
+
+#: app/seq.rs
+msgid "Added {} sequence from {}"
+msgid_plural "Added {} sequences from {}"
+msgstr[0] "Добавлена {} последовательность из файла {}"
+msgstr[1] "Добавлены {} последовательности из файла {}"
+msgstr[2] "Добавлено {} последовательностей из файла {}"
+
+#: templates.rs
+msgid "Adenine"
+msgstr "Аденин"
+
+#: templates.rs
+msgid "Adenine (A), a purine base of DNA and RNA"
+msgstr "Аденин (A), пуриновое основание ДНК и РНК"
+
+#: templates.rs
+msgid "Adenosine 5′-monophosphate (A)"
+msgstr "Аденозин-5′-монофосфат (A)"
+
+#: app.rs templates.rs
+msgid "Alanine"
+msgstr "Аланин"
+
+#: app/menus.rs
+msgid "Align"
+msgstr "Выровнять"
+
+#: app/menus.rs
+msgid "Align Left / L-R Centers / Right"
+msgstr "Выровнять по левому краю / по центру / по правому краю"
+
+#: app/menus.rs
+msgid "Align Top / T-B Centers / Bottom"
+msgstr "Выровнять по верхнему краю / по середине / по нижнему краю"
+
+#: app/menus.rs
+msgid "Align left"
+msgstr "По левому краю"
+
+#: app/menus.rs
+msgid "Align right"
+msgstr "По правому краю"
+
+#: app.rs
+msgid "Aligned {} object: {}"
+msgid_plural "Aligned {} objects: {}"
+msgstr[0] "Выровнен {} объект: {}"
+msgstr[1] "Выровнены {} объекта: {}"
+msgstr[2] "Выровнено {} объектов: {}"
+
+#: app/menus.rs
+msgid "Alignment"
+msgstr "Выравнивание"
+
+#: app/menus.rs
+msgid "All Arrow Styles…"
+msgstr "Все виды стрелок…"
+
+#: app.rs
+msgid "All chemistry documents"
+msgstr "Все химические документы"
+
+#: sugars.rs
+msgid "Allo"
+msgstr "Алло"
+
+#: sugars.rs
+msgid "Allose"
+msgstr "Аллоза"
+
+#: sugars.rs
+msgid "Altro"
+msgstr "Альтро"
+
+#: sugars.rs
+msgid "Altrose"
+msgstr "Альтроза"
+
+#: elements.rs
+msgid "Aluminium"
+msgstr "Алюминий"
+
+#: elements.rs
+msgid "Americium"
+msgstr "Америций"
+
+#: templates.rs
+msgid "Amino Acids"
+msgstr "Аминокислоты"
+
+#: app/menus.rs app/panels.rs
+msgid "Analysis"
+msgstr "Анализ"
+
+#: app.rs app/panels.rs
+msgid "Angle:"
+msgstr "Угол:"
+
+#: app.rs templates.rs
+msgid "Anthracene"
+msgstr "Антрацен"
+
+#: elements.rs
+msgid "Antimony"
+msgstr "Сурьма"
+
+#: app/shapeui.rs
+msgid "Any other color: color wheel and numbers"
+msgstr "Любой другой цвет: цветовой круг и числа"
+
+#: app.rs
+msgid "Applied the “{}” drawing settings"
+msgstr "Применены настройки рисунка «{}»"
+
+#: app.rs
+msgid "Applied to the selected objects."
+msgstr "Применяется к выделенным объектам."
+
+#: app/menus.rs
+msgid "Applies to the labels of the selected atoms."
+msgstr "Применяется к подписям выделенных атомов."
+
+#: app/menus.rs
+msgid "Applies to the selected captions and to new ones; underline and sub- and superscript also to the characters selected in text being edited."
+msgstr "Применяется к выделенным и новым надписям; подчёркивание, нижний и верхний индекс — также к символам, выделенным в редактируемом тексте."
+
+#: app/menus.rs
+msgid "Apply Document Settings from"
+msgstr "Применить настройки документа"
+
+#: sugars.rs
+msgid "Arabino"
+msgstr "Арабино"
+
+#: sugars.rs
+msgid "Arabinose"
+msgstr "Арабиноза"
+
+#: templates.rs
+msgid "Arginine"
+msgstr "Аргинин"
+
+#: elements.rs
+msgid "Argon"
+msgstr "Аргон"
+
+#: templates.rs
+msgid "Aromatics"
+msgstr "Ароматические соединения"
+
+#: app/arrowpick.rs
+msgid "Arrow styles"
+msgstr "Виды стрелок"
+
+#: icons.rs
+msgid "Arrows"
+msgstr "Стрелки"
+
+#: elements.rs
+msgid "Arsenic"
+msgstr "Мышьяк"
+
+#: app/menus.rs
+msgid "As in the Document Style"
+msgstr "Как в стиле документа"
+
+#: templates.rs
+msgid "Asparagine"
+msgstr "Аспарагин"
+
+#: templates.rs
+msgid "Aspartic acid"
+msgstr "Аспарагиновая кислота"
+
+#: app.rs
+msgid "Aspirin"
+msgstr "Аспирин"
+
+#: elements.rs
+msgid "Astatine"
+msgstr "Астат"
+
+#: icons.rs
+msgid "Atom Label"
+msgstr "Подпись атома"
+
+#: app/menus.rs
+msgid "Atom Label Size"
+msgstr "Размер подписей атомов"
+
+#: app.rs
+msgid "Atom label size"
+msgstr "Размер подписей атомов"
+
+#: app/menus.rs
+msgid "Atom labels:"
+msgstr "Подписи атомов:"
+
+#: app/isotope.rs
+msgid "Atom: {}"
+msgstr "Атом: {}"
+
+#: app.rs
+msgid ""
+"Atomic number: {}\n"
+"Atomic weight: {:.4}\n"
+"Most abundant isotope: {:.6}"
+msgstr ""
+"Атомный номер: {}\n"
+"Атомная масса: {:.4}\n"
+"Самый распространённый изотоп: {:.6}"
+
+#: app/seq.rs
+msgid "Back-transcribe to DNA"
+msgstr "Обратная транскрипция в ДНК"
+
+#: props.rs
+msgid "Bar"
+msgstr "бар"
+
+#: elements.rs
+msgid "Barium"
+msgstr "Барий"
+
+#: app/shapeui.rs
+msgid "Behind the other shapes, arrows and text (⌘])"
+msgstr "Позади остальных фигур, стрелок и текста (⌘])"
+
+#: app.rs templates.rs
+msgid "Benzene"
+msgstr "Бензол"
+
+#: elements.rs
+msgid "Berkelium"
+msgstr "Берклий"
+
+#: elements.rs
+msgid "Beryllium"
+msgstr "Бериллий"
+
+#: templates.rs
+msgid "Bicyclo[2.2.1]hept-2-ene"
+msgstr "Бицикло[2.2.1]гепт-2-ен"
+
+#: templates.rs
+msgid "Bicyclo[2.2.1]heptane"
+msgstr "Бицикло[2.2.1]гептан"
+
+#: app/panels.rs
+msgid "Biopolymer"
+msgstr "Биополимер"
+
+#: app/seq.rs
+msgid "Biopolymer (FASTA)"
+msgstr "Биополимер (FASTA)"
+
+#: elements.rs
+msgid "Bismuth"
+msgstr "Висмут"
+
+#: app/shapeui.rs
+msgid "Black"
+msgstr "Чёрный"
+
+#: arrows.rs
+msgid "Block arrow"
+msgstr "Объёмная стрелка"
+
+#: app/menus.rs
+msgid "Blue"
+msgstr "Синий"
+
+#: sugars.rs
+msgid "Boat"
+msgstr "Ванна"
+
+#: elements.rs
+msgid "Bohrium"
+msgstr "Борий"
+
+#: props.rs
+msgid "Boiling Point"
+msgstr "Температура кипения"
+
+#: app/menus.rs
+msgid "Bold"
+msgstr "Полужирный"
+
+#: app/menus.rs
+msgid "Bold (⌘B)"
+msgstr "Полужирный (⌘B)"
+
+#: icons.rs
+msgid "Bold Bond"
+msgstr "Жирная связь"
+
+#: app.rs
+msgid "Bold atom labels"
+msgstr "Полужирные подписи атомов"
+
+#: app.rs
+msgid "Bold width"
+msgstr "Толщина жирной связи"
+
+#: icons.rs
+msgid "Bond"
+msgstr "Связь"
+
+#: hotkeys.rs
+msgid "Bond changed"
+msgstr "Связь изменена"
+
+#: app.rs
+msgid "Bond length"
+msgstr "Длина связи"
+
+#: elements.rs
+msgid "Boron"
+msgstr "Бор"
+
+#: arrange.rs
+msgid "Bottom Edges"
+msgstr "По нижнему краю"
+
+#: app.rs
+msgid "Brackets"
+msgstr "Скобки квадратные"
+
+#: app/colorpick.rs
+msgid "Brightness"
+msgstr "Яркость"
+
+#: macapp.rs
+msgid "Bring All to Front"
+msgstr "Все окна — на передний план"
+
+#: app/menus.rs app/shapeui.rs
+msgid "Bring to Front"
+msgstr "На передний план"
+
+#: app/menus.rs
+msgid "Bring to Front / Send to Back"
+msgstr "На передний план / На задний план"
+
+#: elements.rs
+msgid "Bromine"
+msgstr "Бром"
+
+#: app/menus.rs
+msgid "Brought to front"
+msgstr "Перемещено на передний план"
+
+#: app/menus.rs
+msgid "By Element"
+msgstr "По элементам"
+
+#: hotkeys.rs
+msgid "C=O; at a chain end the chain goes on from the carbonyl"
+msgstr "C=O; на конце цепи она продолжается от карбонильной группы"
+
+#: app.rs
+msgid "CDX and CDXML documents and stationery"
+msgstr "Документы и образцы CDX и CDXML"
+
+#: app.rs
+msgid "CDX document (*.cdx)"
+msgstr "Документ CDX (*.cdx)"
+
+#: app.rs app/menus.rs
+msgid "CDX stationery (*.ctp)"
+msgstr "Образец документа CDX (*.ctp)"
+
+#: app/menus.rs
+msgid "CDXML Text"
+msgstr "Текст CDXML"
+
+#: app.rs app/menus.rs
+msgid "CDXML document (*.cdxml)"
+msgstr "Документ CDXML (*.cdxml)"
+
+#: app/panels.rs
+msgid "CLogP"
+msgstr "CLogP"
+
+#: templates.rs
+msgid "CMP"
+msgstr "ЦМФ"
+
+#: app/panels.rs
+msgid "CMR"
+msgstr "CMR"
+
+#: elements.rs
+msgid "Cadmium"
+msgstr "Кадмий"
+
+#: elements.rs
+msgid "Caesium"
+msgstr "Цезий"
+
+#: app.rs
+msgid "Caffeine"
+msgstr "Кофеин"
+
+#: elements.rs
+msgid "Calcium"
+msgstr "Кальций"
+
+#: elements.rs
+msgid "Californium"
+msgstr "Калифорний"
+
+#: app.rs
+msgid "Cancel"
+msgstr "Отмена"
+
+#: app.rs
+msgid "Caption font"
+msgstr "Шрифт надписей"
+
+#: app.rs
+msgid "Caption size"
+msgstr "Размер надписей"
+
+#: elements.rs
+msgid "Carbon"
+msgstr "Углерод"
+
+#: app/menus.rs
+msgid "Center on Page"
+msgstr "В центр страницы"
+
+#: app/menus.rs
+msgid "Center"
+msgstr "По центру"
+
+#: elements.rs
+msgid "Cerium"
+msgstr "Церий"
+
+#: sugars.rs
+msgid "Chair"
+msgstr "Кресло"
+
+#: app.rs
+msgid "Change the Language"
+msgstr "Смена языка"
+
+#: app/shapeui.rs
+msgid "Changes apply to the selected shape and to new ones."
+msgstr "Изменения применяются к выделенной фигуре и к новым."
+
+#: app/shapeui.rs
+msgid "Changes apply to the {} selected shape and to new ones."
+msgid_plural "Changes apply to the {} selected shapes and to new ones."
+msgstr[0] "Изменения применяются к {} выделенной фигуре и к новым."
+msgstr[1] "Изменения применяются к {} выделенным фигурам и к новым."
+msgstr[2] "Изменения применяются к {} выделенным фигурам и к новым."
+
+#: app/menus.rs
+msgid "Changes the selected arrows, or picks the arrow drawn next."
+msgstr "Меняет выделенные стрелки или задаёт вид следующей стрелки."
+
+#: app/isotope.rs
+msgid "Charge +1"
+msgstr "Заряд +1"
+
+#: hotkeys.rs
+msgid "Charge lowered"
+msgstr "Заряд уменьшен"
+
+#: hotkeys.rs
+msgid "Charge raised"
+msgstr "Заряд увеличен"
+
+#: app/isotope.rs
+msgid "Charge −1"
+msgstr "Заряд −1"
+
+#: app/menus.rs
+msgid "Check Structure"
+msgstr "Проверить структуру"
+
+#: app.rs app/menus.rs
+msgid "Chemical Markup Language (*.cml)"
+msgstr "Chemical Markup Language (*.cml)"
+
+#: app/menus.rs app/panels.rs
+msgid "Chemical Properties"
+msgstr "Химические свойства"
+
+#: app/menus.rs
+msgid "Chemical Properties Report"
+msgstr "Отчёт о химических свойствах"
+
+#: app/menus.rs
+msgid "Chemical structures"
+msgstr "Химические структуры"
+
+#: elements.rs
+msgid "Chlorine"
+msgstr "Хлор"
+
+#: app.rs
+msgid "Cholesterol"
+msgstr "Холестерин"
+
+#: app.rs
+msgid "Choose…"
+msgstr "Выбрать…"
+
+#: elements.rs
+msgid "Chromium"
+msgstr "Хром"
+
+#: templates.rs
+msgid "Citrulline"
+msgstr "Цитруллин"
+
+#: app.rs
+msgid "Clean Up"
+msgstr "Выправить"
+
+#: app/menus.rs
+msgid "Clean Up Structure"
+msgstr "Выправить структуру"
+
+#: app.rs
+msgid "Cleaned up structure"
+msgstr "Структура выправлена"
+
+#: app/menus.rs
+msgid "Clear"
+msgstr "Удалить"
+
+#: app/menus.rs
+msgid "Clear Menu"
+msgstr "Очистить меню"
+
+#: icons.rs
+msgid "Click an atom to add or remove a radical dot."
+msgstr "Кликните по атому, чтобы добавить или убрать точку радикала."
+
+#: icons.rs
+msgid "Click an atom to change its charge."
+msgstr "Кликните по атому, чтобы изменить его заряд."
+
+#: icons.rs
+msgid "Click an atom to change its element, or empty space to add an atom."
+msgstr "Кликните по атому, чтобы изменить элемент, или по пустому месту, чтобы добавить атом."
+
+#: icons.rs
+msgid "Click an atom to type its label (e.g. N, OH, CO2Me). Click empty space to add a caption."
+msgstr "Кликните по атому, чтобы ввести его подпись (например, N, OH, CO2Me). Кликните по пустому месту, чтобы добавить надпись."
+
+#: app.rs
+msgid "Click an element to use it with the Atom Label tool. If atoms are selected, they change to it."
+msgstr "Кликните по элементу, чтобы использовать его с инструментом «Подпись атома». Выделенные атомы заменятся на него."
+
+#: icons.rs
+msgid "Click empty space for a new ring, an atom for a spiro ring, or a bond to fuse a ring. Hold the button and move to place it; pull far from an atom to attach it by a bond."
+msgstr "Кликните по пустому месту для нового кольца, атому — для спирокольца, связи — для конденсированного кольца. Удерживайте кнопку и двигайте мышь, чтобы выбрать положение; отведите подальше от атома, чтобы присоединить кольцо связью."
+
+#: icons.rs
+msgid "Click or drag over atoms, bonds and objects to delete them."
+msgstr "Кликните или проведите по атомам, связям и объектам, чтобы удалить их."
+
+#: icons.rs
+msgid "Click to add a bond, drag to draw one in any direction. Click a bond to change it."
+msgstr "Кликните, чтобы добавить связь; потяните, чтобы указать нужное направление. Кликните по связи, чтобы изменить её."
+
+#: app.rs
+msgid "Clipboard text isn't a structure this app understands"
+msgstr "Текст в буфере обмена не похож на структуру, понятную программе"
+
+#: app.rs
+msgid "Clockwise"
+msgstr "По часовой стрелке"
+
+#: app/menus.rs
+msgid "Close"
+msgstr "Закрыть"
+
+#: elements.rs
+msgid "Cobalt"
+msgstr "Кобальт"
+
+#: app/menus.rs
+msgid "Colors"
+msgstr "Цвета"
+
+#: app/shapeui.rs
+msgid "Color"
+msgstr "Цвет"
+
+#: app/menus.rs
+msgid "Color Atoms by Element"
+msgstr "Раскрасить атомы по элементам"
+
+#: app.rs
+msgid "Colour, width, dashes and line ends of the selected shapes"
+msgstr "Цвет, толщина, штрихи и концы линий выделенных фигур"
+
+#: app.rs
+msgid "Colour, width, dashes and line ends: in the side panel"
+msgstr "Цвет, толщина, штрихи и концы линий: на боковой панели"
+
+#: app.rs
+msgid "Colour:"
+msgstr "Цвет:"
+
+#: app/seq.rs
+msgid "Complement"
+msgstr "Комплементарная цепь"
+
+#: app/seq.rs
+msgid "Composition:"
+msgstr "Состав:"
+
+#: app.rs
+msgid "Compound Names"
+msgstr "Названия соединений"
+
+#: app/menus.rs
+msgid "Compound Names in This Language"
+msgstr "Названия соединений на русском языке"
+
+#: app.rs
+msgid "Compound names in this language"
+msgstr "Названия соединений на русском языке"
+
+#: templates.rs
+msgid "Conformers"
+msgstr "Конформеры"
+
+#: app/menus.rs
+msgid "Convert Name to Structure"
+msgstr "Название → структура"
+
+#: app/menus.rs
+msgid "Convert Structure to Name"
+msgstr "Структура → название"
+
+#: elements.rs
+msgid "Copernicium"
+msgstr "Коперниций"
+
+#: app.rs
+msgid "Copied (as a drawing, and as SMILES text for other apps)"
+msgstr "Скопировано (как рисунок и как текст SMILES для других программ)"
+
+#: app/menus.rs
+msgid "Copied CDXML text"
+msgstr "Скопирован текст CDXML"
+
+#: app/menus.rs app/panels.rs
+msgid "Copied SMILES"
+msgstr "Скопирована строка SMILES"
+
+#: app.rs
+msgid "Copied as a picture with the structure inside: paste it into Word or PowerPoint, or copy it back from there to edit it here"
+msgstr "Скопировано как картинка со структурой внутри: вставьте её в Word или PowerPoint либо скопируйте оттуда обратно, чтобы изменить здесь"
+
+#: app.rs
+msgid "Copied for LibreOffice: paste it there, then double-click it to edit it here (for Word, use the other copy)"
+msgstr "Скопировано для LibreOffice: вставьте в LibreOffice и дважды кликните, чтобы редактировать (для Word копируйте иначе)"
+
+#: app/panels.rs
+msgid "Copied formula"
+msgstr "Формула скопирована"
+
+#: app/menus.rs
+msgid "Copied molfile text"
+msgstr "Скопирован текст Molfile"
+
+#: app/menus.rs
+msgid "Copied the name"
+msgstr "Название скопировано"
+
+#: app/nmrui.rs
+msgid "Copied the predicted NMR peaks"
+msgstr "Сигналы симулированного спектра ЯМР скопированы"
+
+#: app/panels.rs
+msgid "Copied the predicted peaks"
+msgstr "Пики симулированного спектра скопированы"
+
+#: app/menus.rs
+msgid "Copied the report"
+msgstr "Отчёт скопирован"
+
+#: app/seq.rs
+msgid "Copied the sequence as FASTA"
+msgstr "Последовательность скопирована в формате FASTA"
+
+#: elements.rs
+msgid "Copper"
+msgstr "Медь"
+
+#: app/menus.rs
+msgid "Copy"
+msgstr "Копировать"
+
+#: app.rs
+msgid "Copy (⌘C) puts the drawing on the clipboard as a picture with the structure stored inside it. Paste it into Word, PowerPoint or Excel: it shows as a picture. Later, copy that picture there and paste it here (⌘V) to get the editable structure back."
+msgstr "«Копировать» (⌘C) помещает рисунок в буфер обмена как картинку, внутри которой хранится структура. Вставьте её в Word, PowerPoint или Excel: она появится там как картинка. Позже скопируйте эту картинку и вставьте сюда (⌘V), чтобы снова получить редактируемую структуру."
+
+#: app/menus.rs
+msgid "Copy As"
+msgstr "Копировать как"
+
+#: app/seq.rs
+msgid "Copy FASTA"
+msgstr "Копировать FASTA"
+
+#: app/panels.rs
+msgid "Copy SMILES"
+msgstr "Копировать SMILES"
+
+#: app/menus.rs
+msgid "Copy for LibreOffice"
+msgstr "Копировать для LibreOffice"
+
+#: app/menus.rs
+msgid "Copy for LibreOffice / for Word (the other one from ⌘C, Windows)"
+msgstr "Копировать для LibreOffice / для Word (вариант, противоположный ⌘C, Windows)"
+
+#: app/menus.rs
+msgid "Copy for LibreOffice by Default"
+msgstr "Всегда копировать для LibreOffice"
+
+#: app/menus.rs
+msgid "Copy for Word and Other Programs"
+msgstr "Копировать для Word и других программ"
+
+#: app/panels.rs
+msgid "Copy formula"
+msgstr "Копировать формулу"
+
+#: app/menus.rs
+msgid "Copy now makes the copy for LibreOffice (Ctrl+Shift+C makes the one for Word and other programs)"
+msgstr "Теперь «Копировать» копирует для LibreOffice (Ctrl+Shift+C — для Word и других программ)"
+
+#: app/menus.rs
+msgid "Copy now makes the copy for Word and other programs (Ctrl+Shift+C makes the one for LibreOffice)"
+msgstr "Теперь «Копировать» копирует для Word и других программ (Ctrl+Shift+C — для LibreOffice)"
+
+#: app/nmrui.rs
+msgid "Copy peak list"
+msgstr "Копировать сигналы"
+
+#: app/panels.rs
+msgid "Copy peaks"
+msgstr "Копировать пики"
+
+#: app/panels.rs
+msgid "Copy the peak list as text (m/z and intensity, tab separated)"
+msgstr "Скопировать список пиков текстом (m/z и интенсивность через табуляцию)"
+
+#: app/nmrui.rs
+msgid "Copy the peaks as written in an experimental section"
+msgstr "Скопировать сигналы в том виде, в каком их пишут в экспериментальной части"
+
+#: app/nmrui.rs
+msgid "Corrected with measured spectra: {} published compound with the same surroundings"
+msgid_plural "Corrected with measured spectra: {} published compounds with the same surroundings"
+msgstr[0] "Уточнено по измеренным спектрам: {} опубликованное соединение с таким же окружением"
+msgstr[1] "Уточнено по измеренным спектрам: {} опубликованных соединения с таким же окружением"
+msgstr[2] "Уточнено по измеренным спектрам: {} опубликованных соединений с таким же окружением"
+
+#: app/menus.rs
+msgid "Could not open the viewer: {}"
+msgstr "Не удалось открыть программу просмотра: {}"
+
+#: app.rs
+msgid "Could not open {}: {}"
+msgstr "Не удалось открыть {}: {}"
+
+#: app/menus.rs
+msgid "Could not prepare printing: {}"
+msgstr "Не удалось подготовить печать: {}"
+
+#: app.rs app/menus.rs app/seq.rs
+msgid "Could not read {}: {}"
+msgstr "Не удалось прочитать {}: {}"
+
+#: app.rs
+msgid "Could not restore the drawing: {}"
+msgstr "Не удалось восстановить рисунок: {}"
+
+#: app.rs
+msgid "Could not save picture: {}"
+msgstr "Не удалось сохранить картинку: {}"
+
+#: app/nmrui.rs
+msgid "Could not save the spectrum: {}"
+msgstr "Не удалось сохранить спектр: {}"
+
+#: app.rs app/seq.rs
+msgid "Could not save {}: {}"
+msgstr "Не удалось сохранить {}: {}"
+
+#: app.rs
+msgid "Could not save: {}"
+msgstr "Не удалось сохранить: {}"
+
+#: app.rs
+msgid "Couldn't put a picture on the clipboard ({}); copied SMILES text instead"
+msgstr "Не удалось поместить картинку в буфер обмена ({}); вместо неё скопирован текст SMILES"
+
+#: app.rs
+msgid "Couldn't read that SMILES: {}"
+msgstr "Не удалось прочитать SMILES: {}"
+
+#: app.rs
+msgid "Couldn't read that name: it isn't in the built-in list of known compounds and isn't a systematic name Formula can read (chains, single rings, benzene and common groups). Try the systematic name or SMILES."
+msgstr "Не удалось прочитать название: его нет во встроенном списке известных соединений, и это не систематическое название, понятное Formula (цепи, отдельные кольца, бензол и распространённые группы). Названия вводятся на английском языке. Попробуйте систематическое название или SMILES."
+
+#: app.rs
+msgid "Counter-clockwise"
+msgstr "Против часовой стрелки"
+
+#: props.rs
+msgid "Critical Pres"
+msgstr "Критическое давление"
+
+#: props.rs
+msgid "Critical Temp"
+msgstr "Критическая температура"
+
+#: props.rs
+msgid "Critical Vol"
+msgstr "Критический объём"
+
+#: elements.rs
+msgid "Curium"
+msgstr "Кюрий"
+
+#: app/menus.rs
+msgid "Curved Arrow"
+msgstr "Изогнутая стрелка"
+
+#: arrows.rs
+msgid "Curved arrow"
+msgstr "Изогнутая стрелка"
+
+#: app/menus.rs
+msgid "Curves"
+msgstr "Стрелки"
+
+#: app.rs doc.rs
+msgid "Custom"
+msgstr "Другой"
+
+#: app.rs
+msgid "Custom (type the size)"
+msgstr "Другой (введите размер)"
+
+#: app/menus.rs
+msgid "Cut"
+msgstr "Вырезать"
+
+#: app.rs
+msgid "Cut (as a drawing, and as SMILES text for other apps)"
+msgstr "Вырезано (как рисунок и как текст SMILES для других программ)"
+
+#: app/menus.rs
+msgid "Cut / Copy / Paste"
+msgstr "Вырезать / Копировать / Вставить"
+
+#: app.rs
+msgid "Cut as a picture with the structure inside: paste it into Word or PowerPoint, or copy it back from there to edit it here"
+msgstr "Вырезано как картинка со структурой внутри: вставьте её в Word или PowerPoint либо скопируйте оттуда обратно, чтобы изменить здесь"
+
+#: app.rs
+msgid "Cut for LibreOffice: paste it there, then double-click it to edit it here (for Word, use the other copy)"
+msgstr "Вырезано для LibreOffice: вставьте в LibreOffice и дважды кликните, чтобы редактировать (для Word вырезайте иначе)"
+
+#: app/menus.rs
+msgid "Cyan"
+msgstr "Голубой"
+
+#: app/seq.rs
+msgid "Cyclic (head to tail)"
+msgstr "Циклический («голова к хвосту»)"
+
+#: templates.rs
+msgid "Cycloalkanes"
+msgstr "Циклоалканы"
+
+#: templates.rs
+msgid "Cyclobutane"
+msgstr "Циклобутан"
+
+#: templates.rs
+msgid "Cycloheptane"
+msgstr "Циклогептан"
+
+#: templates.rs
+msgid "Cyclohexane"
+msgstr "Циклогексан"
+
+#: app.rs
+msgid "Cyclohexanone"
+msgstr "Циклогексанон"
+
+#: templates.rs
+msgid "Cyclooctane"
+msgstr "Циклооктан"
+
+#: icons.rs
+msgid "Cyclopentadiene"
+msgstr "Циклопентадиен"
+
+#: templates.rs
+msgid "Cyclopentane"
+msgstr "Циклопентан"
+
+#: templates.rs
+msgid "Cyclopropane"
+msgstr "Циклопропан"
+
+#: templates.rs
+msgid "Cysteine"
+msgstr "Цистеин"
+
+#: templates.rs
+msgid "Cytidine 5′-monophosphate (C)"
+msgstr "Цитидин-5′-монофосфат (C)"
+
+#: templates.rs
+msgid "Cytosine"
+msgstr "Цитозин"
+
+#: templates.rs
+msgid "Cytosine (C), a pyrimidine base of DNA and RNA"
+msgstr "Цитозин (C), пиримидиновое основание ДНК и РНК"
+
+#: templates.rs
+msgid "D-Amino Acids"
+msgstr "D-Аминокислоты"
+
+#: sequence.rs
+msgid "DNA"
+msgstr "ДНК"
+
+#: templates.rs
+msgid "DNA Templates"
+msgstr "Шаблоны ДНК"
+
+#: app.rs
+msgid "Dark background"
+msgstr "Тёмный фон"
+
+#: elements.rs
+msgid "Darmstadtium"
+msgstr "Дармштадтий"
+
+#: app/menus.rs
+msgid "Dashed Arrow"
+msgstr "Пунктирная стрелка"
+
+#: icons.rs
+msgid "Dashed Bond"
+msgstr "Пунктирная связь"
+
+#: arrows.rs
+msgid "Dashed arrow"
+msgstr "Пунктирная стрелка"
+
+#: templates.rs
+msgid "Decahydronaphthalene"
+msgstr "Декагидронафталин"
+
+#: templates.rs
+msgid "Decalin"
+msgstr "Декалин"
+
+#: app/panels.rs
+msgid "Decimals:"
+msgstr "Знаков после запятой:"
+
+#: app/panels.rs
+msgid "Details"
+msgstr "Подробности"
+
+#: app.rs
+msgid "Developed by Arkadiy Bazhin with the help of CraftAnything and Claude Code."
+msgstr "Автор — Аркадий А. Бажин, в сотрудничестве с CraftAnything и Claude Code."
+
+#: app.rs
+msgid "Discard"
+msgstr "Отбросить"
+
+#: app/panels.rs
+msgid "Distance:"
+msgstr "Расстояние:"
+
+#: app/menus.rs
+msgid "Distribute"
+msgstr "Распределить"
+
+#: app/menus.rs
+msgid "Distribute Horizontally / Vertically"
+msgstr "Распределить по горизонтали / по вертикали"
+
+#: app.rs
+msgid "Distribute Horizontally with Gap"
+msgstr "Распределить по горизонтали с промежутком"
+
+#: app.rs
+msgid "Distribute Vertically with Gap"
+msgstr "Распределить по вертикали с промежутком"
+
+#: app.rs
+msgid "Distributed {} object evenly horizontally"
+msgid_plural "Distributed {} objects evenly horizontally"
+msgstr[0] "{} объект равномерно распределён по горизонтали"
+msgstr[1] "{} объекта равномерно распределены по горизонтали"
+msgstr[2] "{} объектов равномерно распределены по горизонтали"
+
+#: app.rs
+msgid "Distributed {} object evenly vertically"
+msgid_plural "Distributed {} objects evenly vertically"
+msgstr[0] "{} объект равномерно распределён по вертикали"
+msgstr[1] "{} объекта равномерно распределены по вертикали"
+msgstr[2] "{} объектов равномерно распределены по вертикали"
+
+#: app.rs
+msgid "Distributed {} object horizontally with a {} mm gap"
+msgid_plural "Distributed {} objects horizontally with a {} mm gap"
+msgstr[0] "{} объект распределён по горизонтали с промежутком {} мм"
+msgstr[1] "{} объекта распределены по горизонтали с промежутком {} мм"
+msgstr[2] "{} объектов распределены по горизонтали с промежутком {} мм"
+
+#: app.rs
+msgid "Distributed {} object vertically with a {} mm gap"
+msgid_plural "Distributed {} objects vertically with a {} mm gap"
+msgstr[0] "{} объект распределён по вертикали с промежутком {} мм"
+msgstr[1] "{} объекта распределены по вертикали с промежутком {} мм"
+msgstr[2] "{} объектов распределены по вертикали с промежутком {} мм"
+
+#: app/panels.rs
+msgid "Document"
+msgstr "Документ"
+
+#: app/menus.rs
+msgid "Document Settings"
+msgstr "Настройки документа"
+
+#: app/shapeui.rs
+msgid "Document width"
+msgstr "Как в документе"
+
+#: app.rs
+msgid "Don't Save"
+msgstr "Не сохранять"
+
+#: app/seq.rs
+msgid "Done"
+msgstr "Готово"
+
+#: doc.rs
+msgid "Dotted"
+msgstr "Пунктирный"
+
+#: icons.rs
+msgid "Double Bond"
+msgstr "Двойная связь"
+
+#: app.rs
+msgid "Double bond spacing"
+msgstr "Просвет двойной связи"
+
+#: app/seq.rs
+msgid "Double-click a sequence in the drawing to edit it here."
+msgstr "Дважды кликните по последовательности в документе, чтобы изменить её здесь."
+
+#: icons.rs
+msgid "Drag a box to select. Drag a selection to move it. Double-click selects a whole structure."
+msgstr "Обведите рамкой, чтобы выделить. Перетащите выделенное, чтобы переместить. Двойной клик выделяет всю структуру."
+
+#: icons.rs
+msgid "Drag around objects to select them. Drag a selection to move it. Double-click selects a whole structure."
+msgstr "Обведите объекты, чтобы выделить их. Перетащите выделенное, чтобы переместить. Двойной клик выделяет всю структуру."
+
+#: icons.rs
+msgid "Drag to draw a shape or brackets. Pick the kind in the side panel."
+msgstr "Потяните, чтобы нарисовать фигуру или скобки. Вид выбирается на боковой панели."
+
+#: icons.rs
+msgid "Drag to draw a shape or brackets. Pick the type in the toolbar above."
+msgstr "Потяните, чтобы нарисовать фигуру или скобки. Вид выбирается на панели инструментов вверху."
+
+#: icons.rs
+msgid "Drag to draw a zig-zag carbon chain."
+msgstr "Потяните, чтобы нарисовать зигзагообразную углеродную цепь."
+
+#: icons.rs
+msgid "Drag to draw an arrow. Pick the style in the toolbar above or from the list under this button."
+msgstr "Потяните, чтобы нарисовать стрелку. Вид выбирается на панели инструментов вверху или в списке под этой кнопкой."
+
+#: app/seq.rs
+msgid "Draw Structure"
+msgstr "Нарисовать структуру"
+
+#: app/shapeui.rs
+msgid "Draw a line with the Shape tool (first button). Select one shape and drag the squares on its sides and corners to resize it; Shift at a corner keeps the proportions. A selected line has a square at each end."
+msgstr "Линия рисуется инструментом «Фигуры и скобки» (первая кнопка). Выделите одну фигуру и тяните квадраты на её сторонах и углах, чтобы изменить размер; Shift на углу сохраняет пропорции. У выделенной линии квадраты на обоих концах."
+
+#: app/panels.rs
+msgid "Draw a structure to estimate its properties."
+msgstr "Нарисуйте структуру, чтобы оценить её свойства."
+
+#: app/panels.rs
+msgid "Draw a structure to see its formula, masses and properties here."
+msgstr "Нарисуйте структуру, чтобы увидеть здесь её формулу, массы и свойства."
+
+#: app/nmrui.rs
+msgid "Draw a structure to see its predicted ¹H and ¹³C NMR spectra here."
+msgstr "Нарисуйте структуру, чтобы увидеть здесь её симулированные спектры ЯМР ¹H и ¹³C."
+
+#: app/seq.rs
+msgid "Draw as Monomers (HELM)"
+msgstr "Нарисовать мономерами (HELM)"
+
+#: app.rs
+msgid "Draw or select a structure, or a formula written as text."
+msgstr "Нарисуйте или выделите структуру либо формулу, записанную текстом."
+
+#: app/menus.rs
+msgid "Draw or select something to frame"
+msgstr "Нарисуйте или выделите то, что нужно заключить в рамку"
+
+#: app/seq.rs
+msgid "Draw the peptide as a chain of amino-acid circles, as the HELM editor does (dA, dF… for D-amino acids)"
+msgstr "Нарисовать пептид цепочкой кружков-аминокислот, как в редакторе HELM (dA, dF… для D-аминокислот)"
+
+#: app/seq.rs
+msgid "Draw the peptide atom by atom (up to 40 residues). Lower-case letters are D-amino acids."
+msgstr "Нарисовать пептид атом за атомом (до 40 остатков). Строчные буквы — D-аминокислоты."
+
+#: app/seq.rs
+msgid "Draw the strand as HELM monomers: sugars (R or dR) joined by phosphates (P), each carrying its base"
+msgstr "Нарисовать цепь мономерами HELM: сахара (R или dR), соединённые фосфатами (P), каждый со своим основанием"
+
+#: app.rs
+msgid "Drawing"
+msgstr "Рисование"
+
+#: app.rs
+msgid "Drawing area: {:.2} × {:.2} cm per page, about {:.0} × {:.0} bond lengths ({:.2} cm each)."
+msgstr "Область рисунка: {:.2} × {:.2} см на страницу, примерно {:.0} × {:.0} длин связи (по {:.2} см)."
+
+#: app.rs
+msgid "Drawing settings"
+msgstr "Настройки рисунка"
+
+#: app/tpl.rs
+msgid "Drawing:"
+msgstr "Изображение:"
+
+#: app/seq.rs
+msgid "Drew the DNA as monomers"
+msgstr "ДНК нарисована мономерами"
+
+#: app/seq.rs
+msgid "Drew the RNA as monomers"
+msgstr "РНК нарисована мономерами"
+
+#: app/seq.rs
+msgid "Drew the cyclic peptide"
+msgstr "Циклический пептид нарисован"
+
+#: app/seq.rs
+msgid "Drew the peptide as monomers"
+msgstr "Пептид нарисован мономерами"
+
+#: app/seq.rs
+msgid "Drew the peptide structure"
+msgstr "Структура пептида нарисована"
+
+#: elements.rs
+msgid "Dubnium"
+msgstr "Дубний"
+
+#: elements.rs
+msgid "Dysprosium"
+msgstr "Диспрозий"
+
+#: app/menus.rs
+msgid "Edit"
+msgstr "Правка"
+
+#: app/isotope.rs
+msgid "Edit Label…"
+msgstr "Изменить подпись…"
+
+#: app/seq.rs
+msgid "Edit the selected sequence"
+msgstr "Изменить выделенную последовательность"
+
+#: app/seq.rs
+msgid "Editing the sequence in the drawing"
+msgstr "Изменение последовательности из документа"
+
+#: app.rs
+msgid "Editing the structure from the document ({} atom): close this window (or use Save) to put your changes into it"
+msgid_plural "Editing the structure from the document ({} atoms): close this window (or use Save) to put your changes into it"
+msgstr[0] "Изменение структуры из документа ({} атом): закройте это окно (или нажмите «Сохранить»), чтобы перенести изменения в документ"
+msgstr[1] "Изменение структуры из документа ({} атома): закройте это окно (или нажмите «Сохранить»), чтобы перенести изменения в документ"
+msgstr[2] "Изменение структуры из документа ({} атомов): закройте это окно (или нажмите «Сохранить»), чтобы перенести изменения в документ"
+
+#: elements.rs
+msgid "Einsteinium"
+msgstr "Эйнштейний"
+
+#: app/panels.rs
+msgid "Elem. Anal.:"
+msgstr "Элем. анализ:"
+
+#: app.rs app/menus.rs app/nmrui.rs
+msgid "Encapsulated PostScript (*.eps)"
+msgstr "Encapsulated PostScript (*.eps)"
+
+#: hotkeys.rs
+msgid "Enter"
+msgstr "Enter"
+
+#: app.rs
+msgid "Enter to apply"
+msgstr "Enter — применить"
+
+#: sugars.rs
+msgid "Envelope"
+msgstr "Конверт"
+
+#: app/menus.rs
+msgid "Equilibrium Arrow"
+msgstr "Стрелка равновесия"
+
+#: arrows.rs
+msgid "Equilibrium arrow"
+msgstr "Стрелка равновесия"
+
+#: icons.rs
+msgid "Eraser"
+msgstr "Ластик"
+
+#: elements.rs
+msgid "Erbium"
+msgstr "Эрбий"
+
+#: app/nmrui.rs
+msgid "Estimated offline from additive increment rules, corrected (✓) with measured shifts from about 3,500 published compounds with the same surroundings (typical error ±0.2 ppm for ¹H, ±2–5 ppm for ¹³C). Equivalent atoms share a peak; diastereotopic protons, long-range couplings and second-order effects are not modelled. OH and NH shifts depend on concentration and solvent."
+msgstr "Рассчитано на этом компьютере по аддитивным инкрементам и уточнено (✓) по измеренным сдвигам примерно 3500 опубликованных соединений с таким же окружением (типичная ошибка ±0,2 м.д. для ¹H, ±2–5 м.д. для ¹³C). Эквивалентные атомы дают общий сигнал; диастереотопные протоны, дальние константы и эффекты второго порядка не учитываются. Сдвиги OH и NH зависят от концентрации и растворителя."
+
+#: app/panels.rs
+msgid "Estimates calculated on this computer: Joback group contributions (temperatures, critical values, energies), Moriguchi Log P, atom-refractivity MR and Ertl tPSA."
+msgstr "Оценки рассчитаны на этом компьютере: групповые вклады Джобака (температуры, критические параметры, энергии), log P по Моригути, MR по атомным рефракциям, tPSA по Эртлю."
+
+#: elements.rs
+msgid "Europium"
+msgstr "Европий"
+
+#: app/menus.rs
+msgid "Evenly"
+msgstr "Равномерно"
+
+#: app/arrowpick.rs
+msgid "Every arrow style: head sizes, half heads, curved, block, no-go, equilibrium and rotation arrows"
+msgstr "Все виды стрелок: размеры наконечников, половинные наконечники, изогнутые, объёмные, перечёркнутые, равновесные и стрелки вращения"
+
+#: app/panels.rs app/seq.rs
+msgid "Exact Mass:"
+msgstr "Моноизотопная масса:"
+
+#: app/menus.rs
+msgid "Expand Label"
+msgstr "Развернуть сокращение"
+
+#: app.rs
+msgid "Expanded {} label"
+msgid_plural "Expanded {} labels"
+msgstr[0] "Развёрнута {} подпись"
+msgstr[1] "Развёрнуты {} подписи"
+msgstr[2] "Развёрнуто {} подписей"
+
+#: app/menus.rs
+msgid "Export"
+msgstr "Экспорт"
+
+#: app.rs app/menus.rs
+msgid "FASTA sequences (*.fasta)"
+msgstr "Последовательности FASTA (*.fasta)"
+
+#: elements.rs
+msgid "Fermium"
+msgstr "Фермий"
+
+#: app/menus.rs
+msgid "File"
+msgstr "Файл"
+
+#: app.rs
+msgid "Files"
+msgstr "Файлы"
+
+#: sugars.rs
+msgid "Fischer projection"
+msgstr "Проекция Фишера"
+
+#: app.rs
+msgid "Fit"
+msgstr "Вписать"
+
+#: app.rs
+msgid "Fit drawing to window (⌘0)"
+msgstr "Вписать рисунок в окно (⌘0)"
+
+#: app/menus.rs
+msgid "Fit to Window"
+msgstr "Вписать в окно"
+
+#: app/menus.rs
+msgid "Fixed Angles"
+msgstr "Фиксированные углы"
+
+#: app/menus.rs
+msgid "Fixed Lengths"
+msgstr "Фиксированные длины"
+
+#: app.rs
+msgid "Fixed angles off"
+msgstr "Фиксированные углы выключены"
+
+#: app.rs
+msgid "Fixed angles on"
+msgstr "Фиксированные углы включены"
+
+#: app.rs
+msgid "Fixed lengths off"
+msgstr "Фиксированные длины выключены"
+
+#: app.rs
+msgid "Fixed lengths on"
+msgstr "Фиксированные длины включены"
+
+#: elements.rs
+msgid "Flerovium"
+msgstr "Флеровий"
+
+#: app/menus.rs
+msgid "Flip Horizontal"
+msgstr "Отразить слева направо"
+
+#: app/menus.rs
+msgid "Flip Vertical"
+msgstr "Отразить сверху вниз"
+
+#: app.rs
+msgid "Flipped horizontally"
+msgstr "Отражено слева направо"
+
+#: app.rs
+msgid "Flipped vertically"
+msgstr "Отражено сверху вниз"
+
+#: elements.rs
+msgid "Fluorine"
+msgstr "Фтор"
+
+#: app/menus.rs
+msgid "Font size of the labels of the selected atoms"
+msgstr "Размер шрифта подписей выделенных атомов"
+
+#: app/menus.rs
+msgid "Font size of the selected text and of new text"
+msgstr "Размер шрифта выделенного и нового текста"
+
+#: app.rs
+msgid "For new lines and shapes."
+msgstr "Для новых линий и фигур."
+
+#: app.rs
+msgid "For the selected shapes and new ones."
+msgstr "Для выделенных и новых фигур."
+
+#: app/menus.rs
+msgid "Foreground (Black)"
+msgstr "Основной (чёрный)"
+
+#: app/tpl.rs
+msgid "Form:"
+msgstr "Форма:"
+
+#: app/menus.rs
+msgid "Formula"
+msgstr "Формула"
+
+#: app/menus.rs
+msgctxt "text style"
+msgid "Formula"
+msgstr "Формула"
+
+#: app/panels.rs app/seq.rs
+msgid "Formula:"
+msgstr "Формула:"
+
+#: elements.rs
+msgid "Francium"
+msgstr "Франций"
+
+#: app.rs
+msgid "Free software under the MIT License."
+msgstr "Свободная программа по лицензии MIT."
+
+#: cdx.rs
+msgid "From the file"
+msgstr "Из файла"
+
+#: sugars.rs
+msgid "Fructo"
+msgstr "Фрукто"
+
+#: sugars.rs
+msgid "Fructose"
+msgstr "Фруктоза"
+
+#: sugars.rs
+msgid "Fuco"
+msgstr "Фуко"
+
+#: sugars.rs
+msgid "Fucose (6-deoxygalactose)"
+msgstr "Фукоза (6-дезоксигалактоза)"
+
+#: templates.rs
+msgid "Furan"
+msgstr "Фуран"
+
+#: app/tpl.rs
+msgid "Furanose"
+msgstr "Фураноза"
+
+#: app/seq.rs
+msgid "GC content:"
+msgstr "Содержание GC:"
+
+#: templates.rs
+msgid "GMP"
+msgstr "ГМФ"
+
+#: elements.rs
+msgid "Gadolinium"
+msgstr "Гадолиний"
+
+#: sugars.rs
+msgid "Galacto"
+msgstr "Галакто"
+
+#: sugars.rs
+msgid "Galactose"
+msgstr "Галактоза"
+
+#: elements.rs
+msgid "Gallium"
+msgstr "Галлий"
+
+#: app.rs
+msgid "Gap between objects:"
+msgstr "Промежуток между объектами:"
+
+#: app/menus.rs
+msgid "Gap…"
+msgstr "С промежутком…"
+
+#: elements.rs
+msgid "Germanium"
+msgstr "Германий"
+
+#: props.rs
+msgid "Gibbs Energy"
+msgstr "Энергия Гиббса"
+
+#: sugars.rs
+msgid "Gluco"
+msgstr "Глюко"
+
+#: app.rs sugars.rs
+msgid "Glucose"
+msgstr "Глюкоза"
+
+#: templates.rs
+msgid "Glutamic acid"
+msgstr "Глутаминовая кислота"
+
+#: templates.rs
+msgid "Glutamine"
+msgstr "Глутамин"
+
+#: templates.rs
+msgid "Glycine"
+msgstr "Глицин"
+
+#: elements.rs
+msgid "Gold"
+msgstr "Золото"
+
+#: app/menus.rs
+msgid "Green"
+msgstr "Зелёный"
+
+#: app/menus.rs
+msgid "Gray"
+msgstr "Серый"
+
+#: app/nmrui.rs
+msgid "Group"
+msgstr "Группа"
+
+#: app/menus.rs
+msgctxt "verb"
+msgid "Group"
+msgstr "Сгруппировать"
+
+#: app/menus.rs
+msgid "Group / Ungroup"
+msgstr "Сгруппировать / Разгруппировать"
+
+#: app/menus.rs
+msgid "Grouped: the objects are now selected and moved together"
+msgstr "Сгруппировано: теперь объекты выделяются и перемещаются вместе"
+
+#: templates.rs
+msgid "Guanine"
+msgstr "Гуанин"
+
+#: templates.rs
+msgid "Guanine (G), a purine base of DNA and RNA"
+msgstr "Гуанин (G), пуриновое основание ДНК и РНК"
+
+#: templates.rs
+msgid "Guanosine 5′-monophosphate (G)"
+msgstr "Гуанозин-5′-монофосфат (G)"
+
+#: sugars.rs
+msgid "Gulo"
+msgstr "Гуло"
+
+#: sugars.rs
+msgid "Gulose"
+msgstr "Гулоза"
+
+#: app/panels.rs
+msgid "H-bond acceptors:"
+msgstr "Акцепторы водородной связи:"
+
+#: app/panels.rs
+msgid "H-bond donors:"
+msgstr "Доноры водородной связи:"
+
+#: elements.rs
+msgid "Hafnium"
+msgstr "Гафний"
+
+#: sugars.rs
+msgid "Half-chair"
+msgstr "Полукресло"
+
+#: app.rs
+msgid "Hash spacing"
+msgstr "Шаг штриховки"
+
+#: icons.rs
+msgid "Hashed Wedged Bond"
+msgstr "Штриховой клин"
+
+#: elements.rs
+msgid "Hassium"
+msgstr "Хассий"
+
+#: sugars.rs
+msgid "Haworth projection"
+msgstr "Проекция Хеуорса"
+
+#: props.rs
+msgid "Heat of Form"
+msgstr "Теплота образования"
+
+#: app/panels.rs
+msgid "Heavy atoms:"
+msgstr "Тяжёлые атомы:"
+
+#: app/panels.rs
+msgid "Height:"
+msgstr "Высота:"
+
+#: elements.rs
+msgid "Helium"
+msgstr "Гелий"
+
+#: app/menus.rs app/panels.rs macapp.rs
+msgid "Help"
+msgstr "Справка"
+
+#: app/panels.rs
+msgid "Henry's Law"
+msgstr "Константа Генри"
+
+#: app/colorpick.rs
+msgid "Hex code of the color, as on web pages"
+msgstr "Шестнадцатеричный код цвета, как на веб-страницах"
+
+#: templates.rs
+msgid "Hexoses"
+msgstr "Гексозы"
+
+#: macapp.rs
+msgid "Hide Formula"
+msgstr "Скрыть Formula"
+
+#: macapp.rs
+msgid "Hide Others"
+msgstr "Скрыть остальные"
+
+#: app.rs
+msgid "Hide implicit hydrogens"
+msgstr "Скрыть неявные атомы водорода"
+
+#: templates.rs
+msgid "Histidine"
+msgstr "Гистидин"
+
+#: elements.rs
+msgid "Holmium"
+msgstr "Гольмий"
+
+#: app/menus.rs
+msgid "Horizontally"
+msgstr "По горизонтали"
+
+#: app.rs
+msgid "Hot key {}: {}"
+msgstr "Горячая клавиша {}: {}"
+
+#: app.rs
+msgid "Hot keys"
+msgstr "Горячие клавиши"
+
+#: app/colorpick.rs
+msgid "Hue"
+msgstr "Оттенок"
+
+#: app/menus.rs
+msgid "Hot Keys Cheat Sheet"
+msgstr "Памятка по горячим клавишам"
+
+#: elements.rs
+msgid "Hydrogen"
+msgstr "Водород"
+
+#: app.rs
+msgid "ISIS/Sketch files use a closed, undocumented format, so this app can't read them. Save them as .mol or .cdxml from the program that made them."
+msgstr "Файлы ISIS/Sketch имеют закрытый, недокументированный формат, поэтому программа не может их прочитать. Сохраните их как .mol или .cdxml в той программе, где они созданы."
+
+#: app/panels.rs
+msgid "IUPAC name:"
+msgstr "Название IUPAC:"
+
+#: sugars.rs
+msgid "Ido"
+msgstr "Идо"
+
+#: sugars.rs
+msgid "Idose"
+msgstr "Идоза"
+
+#: templates.rs
+msgid "Imidazole"
+msgstr "Имидазол"
+
+#: app/shapeui.rs
+msgid "In front of the other shapes, arrows and text (⌘[)"
+msgstr "Перед остальными фигурами, стрелками и текстом (⌘[)"
+
+#: app.rs
+msgid "Independent project, not affiliated with or endorsed by any chemistry software company or publisher. File-format and journal names are used only to describe compatibility."
+msgstr "Независимый проект, не связанный ни с одним разработчиком химических программ или издательством и не одобренный ими. Названия форматов файлов и журналов указаны только для обозначения совместимости."
+
+#: app.rs
+msgid "Index:"
+msgstr "Индекс:"
+
+#: elements.rs
+msgid "Indium"
+msgstr "Индий"
+
+#: app.rs templates.rs
+msgid "Indole"
+msgstr "Индол"
+
+#: app/panels.rs
+msgid "Info"
+msgstr "Сведения"
+
+#: app/menus.rs
+msgid "Insert File…"
+msgstr "Вставить файл…"
+
+#: app.rs
+msgid "Insert Name"
+msgstr "Вставить название"
+
+#: app.rs
+msgid "Insert SMILES"
+msgstr "Вставить SMILES"
+
+#: app/menus.rs
+msgid "Insert SMILES…"
+msgstr "Вставить SMILES…"
+
+#: app.rs
+msgid "Insert Structure"
+msgstr "Вставить структуру"
+
+#: app.rs
+msgid "Inserted structure from SMILES"
+msgstr "Вставлена структура из SMILES"
+
+#: app.rs app/menus.rs
+msgid "Inserted {}"
+msgstr "Вставлено: {}"
+
+#: app/panels.rs
+msgid "Intensity"
+msgstr "Интенсивность"
+
+#: app/menus.rs
+msgid "Invert Selection"
+msgstr "Обратить выделение"
+
+#: elements.rs
+msgid "Iodine"
+msgstr "Иод"
+
+#: app/panels.rs
+msgid "Ion:"
+msgstr "Ион:"
+
+#: elements.rs
+msgid "Iridium"
+msgstr "Иридий"
+
+#: elements.rs
+msgid "Iron"
+msgstr "Железо"
+
+#: templates.rs
+msgid "Isoleucine"
+msgstr "Изолейцин"
+
+#: app/isotope.rs app/menus.rs
+msgid "Isotope"
+msgstr "Изотоп"
+
+#: app/nmrui.rs
+msgid "Isotope enrichment:"
+msgstr "Изотопное обогащение:"
+
+#: app/panels.rs
+msgid "Isotope peaks of the ion a mass spectrometer sees: [M+H]⁺ for a neutral molecule, the molecule itself if it is a cation or an anion"
+msgstr "Изотопные пики иона, который видит масс-спектрометр: [M+H]⁺ для нейтральной молекулы, сама частица, если это катион или анион"
+
+#: app.rs
+msgid "It is larger than one page."
+msgstr "Он больше одной страницы."
+
+#: app.rs
+msgid "It spreads over {} page ({} across, {} down)."
+msgid_plural "It spreads over {} pages ({} across, {} down)."
+msgstr[0] "Он занимает {} страницу ({} по ширине, {} по высоте)."
+msgstr[1] "Он занимает {} страницы ({} по ширине, {} по высоте)."
+msgstr[2] "Он занимает {} страниц ({} по ширине, {} по высоте)."
+
+#: app/menus.rs
+msgid "Italic"
+msgstr "Курсив"
+
+#: app/menus.rs
+msgid "Italic (⌘I)"
+msgstr "Курсив (⌘I)"
+
+#: app/menus.rs
+msgid "Its tables, also sorted by shift (free PDF at the Caltech library)"
+msgstr "Таблицы к статье, в том числе по возрастанию сдвига (бесплатный PDF в библиотеке Калтеха)"
+
+#: app/nmrui.rs
+msgid "J (Hz)"
+msgstr "J (Гц)"
+
+#: app.rs
+msgid "Joined atoms"
+msgstr "Атомы соединены"
+
+#: app/menus.rs
+msgid "Justified"
+msgstr "По ширине"
+
+#: app/menus.rs
+msgid "Justify"
+msgstr "По ширине"
+
+#: props.rs
+msgid "K"
+msgstr "К"
+
+#: app.rs
+msgid "Keys"
+msgstr "Клавиши"
+
+#: elements.rs
+msgid "Krypton"
+msgstr "Криптон"
+
+#: arrange.rs
+msgid "L/R Centers"
+msgstr "По центру (по горизонтали)"
+
+#: app.rs
+msgid "Label font"
+msgstr "Шрифт подписей атомов"
+
+#: hotkeys.rs
+msgid "Label {}"
+msgstr "Подпись {}"
+
+#: app.rs
+msgid "Labels: {}"
+msgstr "Подписи: {}"
+
+#: app.rs
+msgid "Landscape"
+msgstr "Альбомная"
+
+#: app/menus.rs
+msgid "Language"
+msgstr "Язык"
+
+#: elements.rs
+msgid "Lanthanum"
+msgstr "Лантан"
+
+#: icons.rs
+msgid "Lasso"
+msgstr "Лассо"
+
+#: elements.rs
+msgid "Lawrencium"
+msgstr "Лоуренсий"
+
+#: elements.rs
+msgid "Lead"
+msgstr "Свинец"
+
+#: app/menus.rs
+msgid "Left"
+msgstr "По левому краю"
+
+#: arrange.rs
+msgid "Left Edges"
+msgstr "По левому краю"
+
+#: app/menus.rs
+msgid "Leftover solvents, water, grease and other common impurities give known peaks in ¹H and ¹³C spectra. This paper lists them in 12 deuterated solvents, CDCl₃, DMSO-d₆ and CD₂Cl₂ among them:"
+msgstr "Остатки растворителей, вода, смазка и другие распространённые примеси дают известные сигналы в спектрах ¹H и ¹³C. В этой статье они приведены для 12 дейтерированных растворителей, в том числе CDCl₃, DMSO-d₆ и CD₂Cl₂:"
+
+#: app/seq.rs
+msgid "Length:"
+msgstr "Длина:"
+
+#: doc.rs
+msgid "Letter"
+msgstr "Letter"
+
+#: templates.rs
+msgid "Leucine"
+msgstr "Лейцин"
+
+#: app.rs
+msgid "LibreOffice (Writer, Calc, Impress, Draw) pastes a picture whenever the copy includes one, while Word needs the picture to paste an object. So for LibreOffice use Edit ▸ Copy for LibreOffice (Ctrl+Shift+C), or turn on Edit ▸ Copy for LibreOffice by Default; the normal Copy is for Word and other programs. In LibreOffice, Paste Special ▸ Formula Structure also works after a normal Copy."
+msgstr "LibreOffice (Writer, Calc, Impress, Draw) вставляет картинку всегда, когда она есть в буфере, а Word без картинки не вставляет объект. Поэтому для LibreOffice используйте «Правка ▸ Копировать для LibreOffice» (Ctrl+Shift+C) или включите «Правка ▸ Всегда копировать для LibreOffice»; обычное копирование — для Word и других программ. После обычного копирования в LibreOffice также работает «Вставить как ▸ Formula Structure»."
+
+#: app.rs
+msgid "Line"
+msgstr "Линия"
+
+#: app.rs
+msgid "Line Style…"
+msgstr "Вид линии…"
+
+#: app/shapeui.rs
+msgid "Line ends"
+msgstr "Концы линии"
+
+#: app/shapeui.rs
+msgid "Line type"
+msgstr "Тип линии"
+
+#: app.rs
+msgid "Line width"
+msgstr "Толщина линии"
+
+#: app/shapeui.rs
+msgid "Lines and shapes"
+msgstr "Линии и фигуры"
+
+#: app/menus.rs
+msgid "List Nicknames"
+msgstr "Список сокращений"
+
+#: elements.rs
+msgid "Lithium"
+msgstr "Литий"
+
+#: elements.rs
+msgid "Livermorium"
+msgstr "Ливерморий"
+
+#: props.rs
+msgid "Log P"
+msgstr "log P"
+
+#: doc.rs
+msgid "Long and short dashes"
+msgstr "Штрихпунктир"
+
+#: doc.rs
+msgid "Long dashes"
+msgstr "Длинные штрихи"
+
+#: elements.rs
+msgid "Lutetium"
+msgstr "Лютеций"
+
+#: templates.rs
+msgid "Lysine"
+msgstr "Лизин"
+
+#: sugars.rs
+msgid "Lyxo"
+msgstr "Ликсо"
+
+#: sugars.rs
+msgid "Lyxose"
+msgstr "Ликсоза"
+
+#: app.rs
+msgid "MDL Molfile (*.mol)"
+msgstr "MDL Molfile (*.mol)"
+
+#: app.rs app/menus.rs
+msgid "MDL Molfile V2000 (*.mol)"
+msgstr "MDL Molfile V2000 (*.mol)"
+
+#: app/menus.rs
+msgid "MDL Molfile V3000 (*.mol)"
+msgstr "MDL Molfile V3000 (*.mol)"
+
+#: props.rs
+msgid "MR"
+msgstr "MR"
+
+#: app/menus.rs
+msgid "Magenta"
+msgstr "Пурпурный"
+
+#: elements.rs
+msgid "Magnesium"
+msgstr "Магний"
+
+#: app/menus.rs
+msgid "Magnify"
+msgstr "Крупнее"
+
+#: app/menus.rs
+msgid "Magnify / Reduce"
+msgstr "Крупнее / Мельче"
+
+#: elements.rs
+msgid "Manganese"
+msgstr "Марганец"
+
+#: sugars.rs
+msgid "Manno"
+msgstr "Манно"
+
+#: sugars.rs
+msgid "Mannose"
+msgstr "Манноза"
+
+#: app.rs
+msgid "Margin width"
+msgstr "Ширина просвета"
+
+#: app.rs
+msgid "Margins"
+msgstr "Поля"
+
+#: app/menus.rs
+msgid "Mark a nitrogen as ¹⁵N first (right-click ▸ Isotope, or type 15N)"
+msgstr "Сначала пометьте азот как ¹⁵N (правый клик ▸ Изотоп или введите 15N)"
+
+#: icons.rs
+msgid "Marquee"
+msgstr "Прямоугольное выделение"
+
+#: app.rs
+msgid "Marquee or Lasso: drag around things; Shift adds. Double-click selects a whole structure. Drag a selection to move it; dropping an atom onto another joins them."
+msgstr "Прямоугольное выделение или лассо: обведите объекты; Shift добавляет к выделению. Двойной клик выделяет всю структуру. Перетащите выделенное, чтобы переместить; если опустить атом на другой атом, они соединятся."
+
+#: app/panels.rs
+msgid "Mass Spectrum (predicted)"
+msgstr "Масс-спектр (симулированный)"
+
+#: app/isotope.rs
+msgid "Mass number:"
+msgstr "Массовое число:"
+
+#: app.rs
+msgid "Measured from the edge of one object to the edge of the next; the first object stays in place."
+msgstr "Измеряется от края одного объекта до края следующего; первый объект остаётся на месте."
+
+#: elements.rs
+msgid "Meitnerium"
+msgstr "Мейтнерий"
+
+#: props.rs
+msgid "Melting Point"
+msgstr "Температура плавления"
+
+#: elements.rs
+msgid "Mendelevium"
+msgstr "Менделевий"
+
+#: elements.rs
+msgid "Mercury"
+msgstr "Ртуть"
+
+#: templates.rs
+msgid "Methionine"
+msgstr "Метионин"
+
+#: macapp.rs
+msgid "Minimize"
+msgstr "Свернуть"
+
+#: app/panels.rs app/seq.rs
+msgid "Mol. Wt.:"
+msgstr "Мол. масса:"
+
+#: app/menus.rs
+msgid "Molfile"
+msgstr "Molfile"
+
+#: elements.rs
+msgid "Molybdenum"
+msgstr "Молибден"
+
+#: app/panels.rs
+msgid "Monoisotopic m/z:"
+msgstr "Моноизотопное m/z:"
+
+#: app/panels.rs
+msgid "Monoisotopic mass: the most abundant isotope of every element (an ion's charge is included)"
+msgstr "Моноизотопная масса: самый распространённый изотоп каждого элемента (заряд иона учтён)"
+
+#: app/arrowpick.rs
+msgid "More Styles ▾"
+msgstr "Другие стрелки ▾"
+
+#: elements.rs
+msgid "Moscovium"
+msgstr "Московий"
+
+#: app/panels.rs
+msgid "Most abundant m/z:"
+msgstr "Самое интенсивное m/z:"
+
+#: app/menus.rs
+msgid "Move selection by 1 pt / 10 pt"
+msgstr "Сдвинуть выделенное на 1 пт / 10 пт"
+
+#: app.rs
+msgid "Move the mouse to place the ring; release to add it (pull far from an atom to hang it by a bond)"
+msgstr "Двигайте мышь, чтобы выбрать положение кольца; отпустите, чтобы добавить его (отведите подальше от атома, чтобы присоединить связью)"
+
+#: app.rs
+msgid "Moved the charge sign (double-click it to put it back)"
+msgstr "Знак заряда перемещён (двойной клик вернёт его на место)"
+
+#: app.rs
+msgid "Moved the isotope number (double-click it to put it back)"
+msgstr "Номер изотопа перемещён (двойной клик вернёт его на место)"
+
+#: app.rs
+msgid "Moved the line's end"
+msgstr "Конец линии перемещён"
+
+#: app/nmrui.rs
+msgid "Mult."
+msgstr "Мульт."
+
+#: nmr.rs
+msgid "N on phosphorane"
+msgstr "N при фосфоране"
+
+#: nmr.rs
+msgid "NH (amide)"
+msgstr "NH (амид)"
+
+#: nmr.rs
+msgid "NH⁺ (amidinium)"
+msgstr "NH⁺ (амидиний)"
+
+#: nmr.rs
+msgid "NH⁺ (ammonium)"
+msgstr "NH⁺ (аммоний)"
+
+#: nmr.rs
+msgid "NH⁺ (aromatic)"
+msgstr "NH⁺ (ароматический)"
+
+#: nmr.rs
+msgid "NH⁺ (iminium)"
+msgstr "NH⁺ (иминий)"
+
+#: nmr.rs
+msgid "NH₂⁺ (ammonium)"
+msgstr "NH₂⁺ (аммоний)"
+
+#: nmr.rs
+msgid "NH₃⁺ (ammonium)"
+msgstr "NH₃⁺ (аммоний)"
+
+#: app/panels.rs
+msgid "NMR"
+msgstr "ЯМР"
+
+#: app/menus.rs
+msgid "NMR Shifts of Impurities"
+msgstr "Сдвиги ЯМР примесей"
+
+#: app/nmrui.rs
+msgid "NMR Spectrum (predicted)"
+msgstr "Спектр ЯМР (симулированный)"
+
+#: app/menus.rs
+msgid "Name"
+msgstr "Название"
+
+#: app.rs
+msgid "Name to Structure"
+msgstr "Название → структура"
+
+#: app/panels.rs
+msgid "Name ↔ Structure"
+msgstr "Название ↔ структура"
+
+#: app/seq.rs
+msgid "Name:"
+msgstr "Название:"
+
+#: app.rs templates.rs
+msgid "Naphthalene"
+msgstr "Нафталин"
+
+#: app/isotope.rs
+msgid "Natural {}"
+msgstr "Природный {}"
+
+#: app/panels.rs
+msgid "Needs a licensed calculator that is not included"
+msgstr "Нужна лицензионная программа расчёта, которая сюда не входит"
+
+#: icons.rs
+msgid "Negative Charge"
+msgstr "Отрицательный заряд"
+
+#: elements.rs
+msgid "Neodymium"
+msgstr "Неодим"
+
+#: elements.rs
+msgid "Neon"
+msgstr "Неон"
+
+#: elements.rs
+msgid "Neptunium"
+msgstr "Нептуний"
+
+#: app.rs
+msgid "New"
+msgstr "Создать"
+
+#: app/seq.rs
+msgctxt "sequence"
+msgid "New"
+msgstr "Новая"
+
+#: app/menus.rs
+msgid "New Document"
+msgstr "Новый документ"
+
+#: app.rs
+msgid "New document"
+msgstr "Новый документ"
+
+#: app.rs
+msgid "New document in a new window (⌘N)"
+msgstr "Новый документ в новом окне (⌘N)"
+
+#: app.rs
+msgid "New document with the “{}” settings"
+msgstr "Новый документ с настройками «{}»"
+
+#: app/menus.rs
+msgid "New from Stationery"
+msgstr "Создать по образцу"
+
+#: elements.rs
+msgid "Nickel"
+msgstr "Никель"
+
+#: app/menus.rs
+msgid "Nickname"
+msgstr "Сокращение"
+
+#: app/menus.rs
+msgid "Nicknames"
+msgstr "Сокращения"
+
+#: elements.rs
+msgid "Nihonium"
+msgstr "Нихоний"
+
+#: elements.rs
+msgid "Niobium"
+msgstr "Ниобий"
+
+#: elements.rs
+msgid "Nitrogen"
+msgstr "Азот"
+
+#: app/nmrui.rs
+msgid "No fluorine in this structure."
+msgstr "В этой структуре нет фтора."
+
+#: app/seq.rs
+msgid "No formula: the sequence has letters without a fixed composition (X, N, B, Z, gaps or stops)."
+msgstr "Формулы нет: в последовательности есть буквы без определённого состава (X, N, B, Z, пропуски или стоп-сигналы)."
+
+#: app.rs
+msgid "No group labels to expand (known: Me, Et, Ph, OMe, CO2H, NO2, Boc, …)"
+msgstr "Нет подписей, которые можно развернуть (известны: Me, Et, Ph, OMe, CO2H, NO2, Boc, …)"
+
+#: app/menus.rs
+msgid "No name found for this structure"
+msgstr "Название для этой структуры не найдено"
+
+#: app/menus.rs
+msgid "No name found for this structure (names come from a built-in list and rules for simple compounds)"
+msgstr "Название для этой структуры не найдено (названия берутся из встроенного списка и правил для простых соединений)"
+
+#: app/nmrui.rs
+msgid "No phosphorus in this structure."
+msgstr "В этой структуре нет фосфора."
+
+#: app/menus.rs
+msgid "No problems found"
+msgstr "Ошибок не найдено"
+
+#: app/menus.rs
+msgid "No recent documents"
+msgstr "Недавних документов нет"
+
+#: app/seq.rs
+msgid "No sequence found in that text"
+msgstr "В этом тексте последовательность не найдена"
+
+#: app/seq.rs
+msgid "No sequences in {}"
+msgstr "Нет последовательностей в {}"
+
+#: app/menus.rs
+msgid "No-Go Arrow"
+msgstr "Перечёркнутая стрелка"
+
+#: arrows.rs
+msgid "No-go arrow (crossed)"
+msgstr "Перечёркнутая стрелка (крестом)"
+
+#: arrows.rs
+msgid "No-go arrow (slashed)"
+msgstr "Перечёркнутая стрелка (косыми чертами)"
+
+#: elements.rs
+msgid "Nobelium"
+msgstr "Нобелий"
+
+#: templates.rs
+msgid "Norbornane"
+msgstr "Норборнан"
+
+#: templates.rs
+msgid "Norbornene"
+msgstr "Норборнен"
+
+#: app/isotope.rs
+msgid "Not in the isotope table: shown, but masses use the natural element."
+msgstr "Нет в таблице изотопов: показывается, но массы считаются для природного элемента."
+
+#: app.rs
+msgid "Not included"
+msgstr "Не входит"
+
+#: app/nmrui.rs
+msgid "Not included (label not understood): {}"
+msgstr "Не учтено (непонятная подпись): {}"
+
+#: app/seq.rs
+msgid "Not {} letters: {}{}"
+msgstr "Недопустимые буквы ({}): {}{}"
+
+#: app/menus.rs
+msgid "Nothing to print"
+msgstr "Нечего печатать"
+
+#: templates.rs
+msgid "Nucleic Bases"
+msgstr "Азотистые основания"
+
+#: app.rs
+msgid "Number of repeats (e.g. 3) or a label such as n, shown at the lower right of the brackets. Leave empty for none."
+msgstr "Число повторов (например, 3) или обозначение вроде n у правого нижнего угла скобок. Оставьте пустым, если не нужно."
+
+#: app/menus.rs
+msgid "Numbers after letters become subscripts (⌘F)"
+msgstr "Цифры после букв становятся нижними индексами (⌘F)"
+
+#: nmr.rs
+msgid "OH (H-bonded)"
+msgstr "OH (водородная связь)"
+
+#: app.rs
+msgid "OK"
+msgstr "ОК"
+
+#: app/menus.rs
+msgid "Object"
+msgstr "Объект"
+
+#: elements.rs
+msgid "Oganesson"
+msgstr "Оганесон"
+
+#: app.rs
+msgid "On Windows, Word, PowerPoint and Excel paste it as a Formula Structure object. Double-click the object to edit it here; closing this window (or Save) puts the changes back into the document or slide. Their Insert ▸ Object also lists Formula Structure."
+msgstr "В Windows программы Word, PowerPoint и Excel вставляют его как объект «Formula Structure». Дважды кликните по объекту, чтобы редактировать его здесь; если закрыть это окно (или нажать «Сохранить»), изменения появятся в документе или на слайде. В этих программах «Formula Structure» есть и в меню «Вставка ▸ Объект»."
+
+#: app.rs
+msgid "On a bond"
+msgstr "На связи"
+
+#: app.rs
+msgid "On an atom"
+msgstr "На атоме"
+
+#: app/menus.rs
+msgid "On: Copy (Ctrl+C) makes the copy for LibreOffice (an object you can double-click to edit here), and Ctrl+Shift+C the copy for Word and other programs. Off: the other way round. Word can't paste the LibreOffice copy. Remembered."
+msgstr "Включено: «Копировать» (Ctrl+C) копирует для LibreOffice (объект, который можно изменить здесь двойным кликом), а Ctrl+Shift+C — для Word и других программ. Выключено: наоборот. Word не может вставить копию для LibreOffice. Выбор запоминается."
+
+#: app.rs
+msgid "Online features run by the original vendor (cloud storage and sharing, account sign-in, online name and property services) are left out. Everything here works offline."
+msgstr "Сетевые функции исходного разработчика (облачное хранение и обмен, вход в учётную запись, названия и свойства через интернет) не включены. Всё здесь работает без интернета."
+
+#: app/seq.rs
+msgid "Only the 20 standard amino acids (and U) can be drawn as a structure"
+msgstr "Структурой можно нарисовать только 20 стандартных аминокислот (и U)"
+
+#: app/menus.rs
+msgid "Only the object, no pictures: LibreOffice (Writer, Calc, Impress, Draw) pastes an object you can double-click to edit here. Word can't paste this copy; use the normal Copy for Word."
+msgstr "Только объект, без картинок: LibreOffice (Writer, Calc, Impress, Draw) вставляет объект, который можно изменить здесь двойным кликом. Word не может вставить такую копию; для Word используйте обычное копирование."
+
+#: app.rs
+msgid "Open"
+msgstr "Открыть"
+
+#: app/seq.rs
+msgid "Open FASTA…"
+msgstr "Открыть FASTA…"
+
+#: app/menus.rs
+msgid "Open Recent"
+msgstr "Открыть недавние"
+
+#: app/menus.rs
+msgid "Open Templates"
+msgstr "Открыть шаблоны"
+
+#: app.rs
+msgid "Open a file (⌘O)"
+msgstr "Открыть файл (⌘O)"
+
+#: app/tpl.rs
+msgid "Open chain"
+msgstr "Открытая цепь"
+
+#: app.rs
+msgid "Open the embedded objects log"
+msgstr "Открыть журнал встроенных объектов"
+
+#: app.rs
+msgid "Opened a new document in a new window; this drawing stays here"
+msgstr "Новый документ открыт в новом окне; этот документ остаётся здесь"
+
+#: app/menus.rs
+msgid "Opened the drawing in the system viewer; print from there"
+msgstr "Рисунок открыт в системной программе просмотра; печатайте оттуда"
+
+#: app.rs
+msgid "Opened {}"
+msgstr "Открыт {}"
+
+#: app.rs
+msgid "Opened {} — {} item this app can't show is kept and will be saved back unchanged"
+msgid_plural "Opened {} — {} items this app can't show are kept and will be saved back unchanged"
+msgstr[0] "Открыт {} — {} элемент, который программа не может показать, будет сохранён без изменений"
+msgstr[1] "Открыт {} — {} элемента, которые программа не может показать, будут сохранены без изменений"
+msgstr[2] "Открыт {} — {} элементов, которые программа не может показать, будут сохранены без изменений"
+
+#: app.rs
+msgid "Opening {} in a new window"
+msgstr "{} открывается в новом окне"
+
+#: app.rs
+msgid "Opens and saves CDX and CDXML documents (.cdx, .cdxml, .ctp), molfiles V2000/V3000, SD files, reaction files V2000/V3000, CML and SMILES. Exports PDF, EPS, SVG, PNG, JPEG, GIF, BMP and TIFF. Parts of a CDX or CDXML document this app can't show are kept and written back when you save in the same format."
+msgstr "Открывает и сохраняет документы CDX и CDXML (.cdx, .cdxml, .ctp), молфайлы V2000/V3000, файлы SD, файлы реакций V2000/V3000, CML и SMILES. Экспортирует PDF, EPS, SVG, PNG, JPEG, GIF, BMP и TIFF. Части документа CDX или CDXML, которые программа не может показать, хранятся и записываются обратно при сохранении в том же формате."
+
+#: app/menus.rs
+msgid "Open…"
+msgstr "Открыть…"
+
+#: app/menus.rs
+msgid "Orange"
+msgstr "Оранжевый"
+
+#: app/shapeui.rs
+msgctxt "stacking"
+msgid "Order"
+msgstr "Порядок"
+
+#: elements.rs
+msgid "Osmium"
+msgstr "Осмий"
+
+#: app/menus.rs
+msgid "Other #{} — {}"
+msgstr "Другой № {} — {}"
+
+#: app.rs
+msgid "Other Color"
+msgstr "Другой цвет"
+
+#: app/isotope.rs
+msgid "Other mass numbers: right-click an atom ▸ Isotope."
+msgstr "Другие массовые числа: правый клик по атому ▸ Изотоп."
+
+#: app.rs app/menus.rs
+msgid "Other…"
+msgstr "Другой…"
+
+#: app.rs
+msgid "Oval"
+msgstr "Овал"
+
+#: app/shapeui.rs
+msgid "Own color"
+msgstr "Свой цвет"
+
+#: elements.rs
+msgid "Oxygen"
+msgstr "Кислород"
+
+#: app.rs
+msgid "Page"
+msgstr "Страница"
+
+#: elements.rs
+msgid "Palladium"
+msgstr "Палладий"
+
+#: app.rs
+msgid "Paper"
+msgstr "Бумага"
+
+#: app.rs
+msgid "Paper size"
+msgstr "Размер бумаги"
+
+#: app.rs
+msgid "Parentheses"
+msgstr "Скобки круглые"
+
+#: app/menus.rs app/nmrui.rs app/panels.rs
+msgid "Paste"
+msgstr "Вставить"
+
+#: app/seq.rs
+msgid "Paste FASTA"
+msgstr "Вставить FASTA"
+
+#: app/menus.rs
+msgid "Paste Special"
+msgstr "Вставить как"
+
+#: app.rs
+msgid "Pasted"
+msgstr "Вставлено"
+
+#: app/panels.rs
+msgid "Pasted the analysis under the structure"
+msgstr "Анализ вставлен под структурой"
+
+#: app/nmrui.rs
+msgid "Pasted the predicted NMR peaks under the structure"
+msgstr "Сигналы симулированного спектра ЯМР вставлены под структурой"
+
+#: app/panels.rs
+msgid "Pasted the properties under the structure"
+msgstr "Свойства вставлены под структурой"
+
+#: app.rs
+msgid "Pasted the structure from the clipboard; edit it, then Copy and paste it back"
+msgstr "Структура вставлена из буфера обмена; измените её, затем скопируйте и вставьте обратно"
+
+#: app/panels.rs
+msgid "Peaks ({})"
+msgstr "Пики ({})"
+
+#: templates.rs
+msgid "Pentoses"
+msgstr "Пентозы"
+
+#: app/panels.rs
+msgid "Periodic Table"
+msgstr "Таблица Менделеева"
+
+#: templates.rs
+msgid "Phenanthrene"
+msgstr "Фенантрен"
+
+#: templates.rs
+msgid "Phenylalanine"
+msgstr "Фенилаланин"
+
+#: elements.rs
+msgid "Phosphorus"
+msgstr "Фосфор"
+
+#: app/shapeui.rs
+msgid "Pick a shape above and drag in the drawing. Select one shape and drag the squares on its sides and corners to resize it; Shift at a corner keeps the proportions. A selected line has a square at each end."
+msgstr "Выберите фигуру выше и потяните на рисунке. Выделите одну фигуру и тяните квадраты на её сторонах и углах, чтобы изменить размер; Shift на углу сохраняет пропорции. У выделенной линии квадраты на обоих концах."
+
+#: app/tpl.rs
+msgid "Pick a template first"
+msgstr "Сначала выберите шаблон"
+
+#: icons.rs
+msgid "Pick a template from the list, then click in the drawing to place it."
+msgstr "Выберите шаблон из списка и кликните в документе, чтобы поместить его."
+
+#: app.rs
+msgid "Pick a tool on the left and click or drag here to draw."
+msgstr "Выберите инструмент слева и кликните или потяните здесь, чтобы рисовать."
+
+#: app/tpl.rs
+msgid "Placed {}"
+msgstr "Помещено: {}"
+
+#: app/menus.rs
+msgid "Plain"
+msgstr "Обычный"
+
+#: app/menus.rs
+msgid "Plain / Bold / Italic / Formula text"
+msgstr "Текст обычный / полужирный / курсив / формула"
+
+#: app/menus.rs
+msgid "Plain Line"
+msgstr "Простая линия"
+
+#: arrows.rs
+msgid "Plain line"
+msgstr "Простая линия"
+
+#: app/arrowpick.rs
+msgid "Plain line. Picking a style also changes the selected arrows."
+msgstr "Простая линия. Выбранный вид применяется и к выделенным стрелкам."
+
+#: elements.rs
+msgid "Platinum"
+msgstr "Платина"
+
+#: elements.rs
+msgid "Plutonium"
+msgstr "Плутоний"
+
+#: app.rs
+msgid "Point at an atom or a bond and type a key. When the pointer is away from the structure, keys act on the hotspot (green dot): the atom you last changed. Arrow keys move the hotspot along bonds; Esc clears it; Delete removes what you point at."
+msgstr "Наведите указатель на атом или связь и нажмите клавишу. Если указатель далеко от структуры, клавиши действуют на активный атом (зелёная точка), то есть на последний изменённый. Клавиши со стрелками перемещают активный атом по связям; Esc снимает отметку; Delete удаляет то, на что вы указываете."
+
+#: elements.rs
+msgid "Polonium"
+msgstr "Полоний"
+
+#: app.rs
+msgid "Portrait"
+msgstr "Книжная"
+
+#: app/panels.rs
+msgid "Positions are measured from the ruler origin; Y grows downwards. Angles are counter-clockwise from the right."
+msgstr "Положение отсчитывается от начала линейки; Y растёт вниз. Углы — против часовой стрелки от направления вправо."
+
+#: icons.rs
+msgid "Positive Charge"
+msgstr "Положительный заряд"
+
+#: elements.rs
+msgid "Potassium"
+msgstr "Калий"
+
+#: elements.rs
+msgid "Praseodymium"
+msgstr "Празеодим"
+
+#: app/menus.rs
+msgid "Predict ³¹P-NMR Shifts"
+msgstr "Симулировать сдвиги ЯМР ³¹P"
+
+#: app/menus.rs
+msgid "Predict ¹H-NMR Shifts"
+msgstr "Симулировать сдвиги ЯМР ¹H"
+
+#: app/menus.rs
+msgid "Predict ¹³C-NMR Shifts"
+msgstr "Симулировать сдвиги ЯМР ¹³C"
+
+#: app/menus.rs
+msgid "Predict ¹⁵N-NMR Shifts"
+msgstr "Симулировать сдвиги ЯМР ¹⁵N"
+
+#: app/menus.rs
+msgid "Predict ¹⁹F-NMR Shifts"
+msgstr "Симулировать сдвиги ЯМР ¹⁹F"
+
+#: app/menus.rs
+msgid "Print…"
+msgstr "Печать…"
+
+#: app.rs
+msgid "Programs that can't hold embedded objects at all (WordCraft, DeckCraft, image editors) always paste a sharp picture with a see-through background. The structure is stored inside that picture, so if the program keeps the picture as it is, copying it back and pasting here gives the editable structure."
+msgstr "Программы, которые вообще не поддерживают встроенные объекты (WordCraft, DeckCraft, графические редакторы), всегда вставляют чёткую картинку с прозрачным фоном. Структура хранится внутри этой картинки, поэтому, если программа не меняет картинку, её можно скопировать обратно и вставить сюда как редактируемую структуру."
+
+#: templates.rs
+msgid "Proline"
+msgstr "Пролин"
+
+#: elements.rs
+msgid "Promethium"
+msgstr "Прометий"
+
+#: app/panels.rs
+msgid "Properties"
+msgstr "Свойства"
+
+#: app/panels.rs
+msgid "Property"
+msgstr "Свойство"
+
+#: elements.rs
+msgid "Protactinium"
+msgstr "Протактиний"
+
+#: sequence.rs
+msgid "Protein"
+msgstr "Белок"
+
+#: sugars.rs
+msgid "Psico"
+msgstr "Псико"
+
+#: sugars.rs
+msgid "Psicose"
+msgstr "Псикоза"
+
+#: app.rs templates.rs
+msgid "Purine"
+msgstr "Пурин"
+
+#: app/menus.rs
+msgid "Purple"
+msgstr "Фиолетовый"
+
+#: app.rs
+msgid "Put back in its usual place"
+msgstr "Возвращено на обычное место"
+
+#: app.rs
+msgid "Putting the changes into {}…"
+msgstr "Перенос изменений: {}…"
+
+#: app/tpl.rs
+msgid "Pyranose"
+msgstr "Пираноза"
+
+#: app.rs templates.rs
+msgid "Pyridine"
+msgstr "Пиридин"
+
+#: templates.rs
+msgid "Pyrimidine"
+msgstr "Пиримидин"
+
+#: templates.rs
+msgid "Pyrrole"
+msgstr "Пиррол"
+
+#: templates.rs
+msgid "Quinoline"
+msgstr "Хинолин"
+
+#: app/menus.rs
+msgid "Quit"
+msgstr "Завершить"
+
+#: macapp.rs
+msgid "Quit Formula"
+msgstr "Завершить Formula"
+
+#: sequence.rs
+msgid "RNA"
+msgstr "РНК"
+
+#: templates.rs
+msgid "RNA Templates"
+msgstr "Шаблоны РНК"
+
+#: icons.rs
+msgid "Radical"
+msgstr "Радикал"
+
+#: elements.rs
+msgid "Radium"
+msgstr "Радий"
+
+#: elements.rs
+msgid "Radon"
+msgstr "Радон"
+
+#: app/menus.rs
+msgid "Reaction Arrow"
+msgstr "Стрелка реакции"
+
+#: app.rs
+msgid "Reaction Molfile (*.rxn)"
+msgstr "Файл реакции Molfile (*.rxn)"
+
+#: app.rs app/menus.rs
+msgid "Reaction Molfile V2000 (*.rxn)"
+msgstr "Файл реакции Molfile V2000 (*.rxn)"
+
+#: app/menus.rs
+msgid "Reaction Molfile V3000 (*.rxn)"
+msgstr "Файл реакции Molfile V3000 (*.rxn)"
+
+#: arrows.rs
+msgid "Reaction arrow"
+msgstr "Стрелка реакции"
+
+#: app.rs
+msgid "Ready"
+msgstr "Готово к работе"
+
+#: app.rs
+msgid "Rectangle"
+msgstr "Прямоугольник"
+
+#: app/menus.rs
+msgid "Red"
+msgstr "Красный"
+
+#: app/menus.rs
+msgid "Redo"
+msgstr "Повторить"
+
+#: app/menus.rs
+msgid "Reduce"
+msgstr "Мельче"
+
+#: app.rs
+msgid "Removed the charge (erase again to remove the atom)"
+msgstr "Заряд убран (сотрите ещё раз, чтобы удалить атом)"
+
+#: app.rs
+msgid "Removed the radical (erase again to remove the atom)"
+msgstr "Радикал убран (сотрите ещё раз, чтобы удалить атом)"
+
+#: app/panels.rs
+msgid "Report…"
+msgstr "Отчёт…"
+
+#: app.rs
+msgid "Resized"
+msgstr "Размер изменён"
+
+#: app.rs
+msgid "Resizing to {}%"
+msgstr "Изменение размера до {}%"
+
+#: app.rs
+msgid "Resizing to {}% × {}%  (Shift at a corner keeps the proportions)"
+msgstr "Изменение размера до {}% × {}%  (Shift на углу сохраняет пропорции)"
+
+#: app/menus.rs
+msgid "Resonance Arrow"
+msgstr "Стрелка резонанса"
+
+#: arrows.rs
+msgid "Resonance arrow"
+msgstr "Стрелка резонанса"
+
+#: app.rs
+msgid "Restore"
+msgstr "Восстановить"
+
+#: app.rs
+msgid "Restored the drawing. Save it to keep it."
+msgstr "Рисунок восстановлен. Сохраните его, чтобы не потерять."
+
+#: app/menus.rs
+msgid "Retrosynthetic Arrow"
+msgstr "Ретросинтетическая стрелка"
+
+#: arrows.rs
+msgid "Retrosynthetic arrow"
+msgstr "Ретросинтетическая стрелка"
+
+#: app/seq.rs
+msgid "Reverse Complement"
+msgstr "Обратная комплементарная цепь"
+
+#: sugars.rs
+msgid "Rhamno"
+msgstr "Рамно"
+
+#: sugars.rs
+msgid "Rhamnose (6-deoxymannose)"
+msgstr "Рамноза (6-дезоксиманноза)"
+
+#: elements.rs
+msgid "Rhenium"
+msgstr "Рений"
+
+#: elements.rs
+msgid "Rhodium"
+msgstr "Родий"
+
+#: sugars.rs
+msgid "Ribo"
+msgstr "Рибо"
+
+#: sugars.rs
+msgid "Ribose"
+msgstr "Рибоза"
+
+#: sugars.rs
+msgid "Ribulo"
+msgstr "Рибуло"
+
+#: sugars.rs
+msgid "Ribulose"
+msgstr "Рибулоза"
+
+#: app/menus.rs
+msgid "Right"
+msgstr "По правому краю"
+
+#: arrange.rs
+msgid "Right Edges"
+msgstr "По правому краю"
+
+#: app.rs
+msgid "Ring added"
+msgstr "Кольцо добавлено"
+
+#: app/panels.rs
+msgid "Rings:"
+msgstr "Циклы:"
+
+#: elements.rs
+msgid "Roentgenium"
+msgstr "Рентгений"
+
+#: app/panels.rs
+msgid "Rotatable bonds:"
+msgstr "Вращающиеся связи:"
+
+#: app.rs
+msgid "Rotate"
+msgstr "Поворот"
+
+#: app/menus.rs
+msgid "Rotate 180° Horizontal"
+msgstr "Перевернуть на 180° слева направо"
+
+#: app/menus.rs
+msgid "Rotate 180° Horizontal / Vertical"
+msgstr "Перевернуть на 180° слева направо / сверху вниз"
+
+#: app/menus.rs
+msgid "Rotate 180° Vertical"
+msgstr "Перевернуть на 180° сверху вниз"
+
+#: app/menus.rs
+msgid "Rotate by"
+msgstr "Повернуть на"
+
+#: app.rs
+msgid "Rotated 180° about the horizontal axis"
+msgstr "Повёрнуто на 180° вокруг горизонтальной оси"
+
+#: app.rs
+msgid "Rotated 180° about the vertical axis"
+msgstr "Повёрнуто на 180° вокруг вертикальной оси"
+
+#: app.rs
+msgid "Rotated the selected part 180° about the bond joining it to the rest"
+msgstr "Выделенная часть повёрнута на 180° вокруг связи, соединяющей её с остальной структурой"
+
+#: app.rs
+msgid "Rotated {}° clockwise"
+msgstr "Повёрнуто на {}° по часовой стрелке"
+
+#: app.rs
+msgid "Rotated {}° counter-clockwise"
+msgstr "Повёрнуто на {}° против часовой стрелки"
+
+#: app/menus.rs
+msgid "Rotate…"
+msgstr "Повернуть…"
+
+#: app.rs
+msgid "Rotating {}°  (hold Shift for 15° steps)"
+msgstr "Поворот на {}°  (удерживайте Shift для шага 15°)"
+
+#: arrows.rs
+msgid "Rotation arrow"
+msgstr "Стрелка вращения"
+
+#: app/shapeui.rs
+msgid "Rounded"
+msgstr "Скруглённые"
+
+#: app.rs
+msgid "Rounded Rectangle"
+msgstr "Скруглённый прямоугольник"
+
+#: elements.rs
+msgid "Rubidium"
+msgstr "Рубидий"
+
+#: elements.rs
+msgid "Ruthenium"
+msgstr "Рутений"
+
+#: elements.rs
+msgid "Rutherfordium"
+msgstr "Резерфордий"
+
+#: app.rs app/menus.rs
+msgid "SDfile (*.sdf)"
+msgstr "SDfile (*.sdf)"
+
+#: app.rs app/nmrui.rs
+msgid "SVG picture (*.svg)"
+msgstr "Рисунок SVG (*.svg)"
+
+#: app/panels.rs
+msgid "Salt:"
+msgstr "Соль:"
+
+#: elements.rs
+msgid "Samarium"
+msgstr "Самарий"
+
+#: app/menus.rs
+msgid "Same as the Computer"
+msgstr "Как на компьютере"
+
+#: app.rs
+msgid "Sans-serif"
+msgstr "Без засечек"
+
+#: app/colorpick.rs
+msgid "Saturation"
+msgstr "Насыщенность"
+
+#: app.rs app/menus.rs
+msgid "Save"
+msgstr "Сохранить"
+
+#: app.rs
+msgid "Save (⌘S)"
+msgstr "Сохранить (⌘S)"
+
+#: app/menus.rs
+msgid "Save As…"
+msgstr "Сохранить как…"
+
+#: app/seq.rs
+msgid "Save FASTA…"
+msgstr "Сохранить FASTA…"
+
+#: app/nmrui.rs
+msgid "Save Spectrum as Picture"
+msgstr "Сохранение спектра как картинки"
+
+#: app.rs
+msgid "Save changes before closing?"
+msgstr "Сохранить изменения перед закрытием?"
+
+#: app/nmrui.rs
+msgid "Save picture…"
+msgstr "Сохранить картинку…"
+
+#: app/nmrui.rs
+msgid "Save this spectrum as a picture (PNG, JPEG, TIFF, SVG, PDF or EPS)"
+msgstr "Сохранить этот спектр как картинку (PNG, JPEG, TIFF, SVG, PDF или EPS)"
+
+#: app.rs
+msgid "Saved picture {}"
+msgstr "Картинка сохранена: {}"
+
+#: app/nmrui.rs
+msgid "Saved the spectrum as {}"
+msgstr "Спектр сохранён: {}"
+
+#: app.rs app/seq.rs
+msgid "Saved {}"
+msgstr "Сохранено: {}"
+
+#: app.rs
+msgid "Saving picture {}…"
+msgstr "Сохранение картинки {}…"
+
+#: app.rs
+msgid "Scale"
+msgstr "Масштаб"
+
+#: app.rs
+msgid "Scale to:"
+msgstr "Изменить до:"
+
+#: app.rs
+msgid "Scaled to {}% (bonds, line widths and labels together)"
+msgstr "Масштаб изменён до {}% (связи, толщина линий и подписи вместе)"
+
+#: app/menus.rs
+msgid "Scale…"
+msgstr "Масштаб…"
+
+#: app.rs
+msgid "Scaling to {}%"
+msgstr "Изменение масштаба до {}%"
+
+#: elements.rs
+msgid "Scandium"
+msgstr "Скандий"
+
+#: elements.rs
+msgid "Seaborgium"
+msgstr "Сиборгий"
+
+#: app/panels.rs
+msgid "Sel X:"
+msgstr "X выдел.:"
+
+#: app/panels.rs
+msgid "Sel Y:"
+msgstr "Y выдел.:"
+
+#: app/menus.rs
+msgid "Select All"
+msgstr "Выделить всё"
+
+#: app/panels.rs
+msgid "Select a single structure to see its properties."
+msgstr "Выделите одну структуру, чтобы увидеть её свойства."
+
+#: app/panels.rs
+msgid "Select a single structure."
+msgstr "Выделите одну структуру."
+
+#: app/menus.rs
+msgid "Select atoms or a structure to change its label size"
+msgstr "Выделите атомы или структуру, чтобы изменить размер подписей"
+
+#: app/isotope.rs
+msgid "Select atoms, or right-click one."
+msgstr "Выделите атомы или кликните по атому правой кнопкой."
+
+#: app/menus.rs
+msgid "Select shapes, arrows or text to change their stacking order"
+msgstr "Выделите фигуры, стрелки или текст, чтобы изменить порядок наложения"
+
+#: app.rs
+msgid "Select something first, then pick a color"
+msgstr "Сначала выделите что-нибудь, затем выберите цвет"
+
+#: app/menus.rs
+msgid "Select text, or characters in the text being edited"
+msgstr "Выделите текст или символы в редактируемом тексте"
+
+#: app/menus.rs
+msgid "Select the objects to group or ungroup"
+msgstr "Выделите объекты, которые нужно сгруппировать или разгруппировать"
+
+#: app.rs
+msgid "Select three or more objects to distribute"
+msgstr "Выделите три объекта или больше, чтобы распределить их"
+
+#: app.rs
+msgid "Select two or more objects to align"
+msgstr "Выделите два объекта или больше, чтобы выровнять их"
+
+#: app.rs
+msgid "Select two or more objects to distribute"
+msgstr "Выделите два объекта или больше, чтобы распределить их"
+
+#: app/menus.rs
+msgid "Select two or more objects to group"
+msgstr "Выделите два объекта или больше, чтобы сгруппировать их"
+
+#: app.rs
+msgid "Selecting"
+msgstr "Выделение"
+
+#: app/panels.rs
+msgid "Selection"
+msgstr "Выделенное"
+
+#: elements.rs
+msgid "Selenium"
+msgstr "Селен"
+
+#: app/menus.rs app/shapeui.rs
+msgid "Send to Back"
+msgstr "На задний план"
+
+#: app/menus.rs
+msgid "Sent to back"
+msgstr "Перемещено на задний план"
+
+#: app.rs
+msgid "Serif"
+msgstr "С засечками"
+
+#: templates.rs
+msgid "Serine"
+msgstr "Серин"
+
+#: macapp.rs
+msgid "Services"
+msgstr "Службы"
+
+#: app/isotope.rs
+msgid "Set"
+msgstr "Задать"
+
+#: app/shapeui.rs
+msgid "Settings for new lines and shapes. Select shapes to change them."
+msgstr "Настройки новых линий и фигур. Выделите фигуры, чтобы изменить их."
+
+#: app/panels.rs
+msgid "Shape"
+msgstr "Фигуры"
+
+#: icons.rs
+msgid "Shapes and Brackets"
+msgstr "Фигуры и скобки"
+
+#: app/nmrui.rs
+msgid "Share of molecules carrying the label. Below 100 %, a ¹⁵N–H shows as a doublet (labelled) over a singlet (unlabelled)."
+msgstr "Доля молекул с меткой. Ниже 100 % группа ¹⁵N–H даёт дублет (с меткой) на фоне синглета (без метки)."
+
+#: doc.rs
+msgid "Short dashes"
+msgstr "Короткие штрихи"
+
+#: app/menus.rs
+msgid "Shortcuts Cheat Sheet"
+msgstr "Памятка по сочетаниям клавиш"
+
+#: macapp.rs
+msgid "Show All"
+msgstr "Показать все"
+
+#: app/menus.rs
+msgid "Show Analysis Window"
+msgstr "Показать окно анализа"
+
+#: app/menus.rs
+msgid "Show Biopolymer Window"
+msgstr "Показать окно биополимеров"
+
+#: app/menus.rs
+msgid "Show Carbon Labels"
+msgstr "Показывать подписи углерода"
+
+#: app/menus.rs
+msgid "Show Chemical Properties Window"
+msgstr "Показать окно химических свойств"
+
+#: app/menus.rs
+msgid "Show Chemical Warnings"
+msgstr "Показывать химические предупреждения"
+
+#: app.rs
+msgid "Show Crash Log"
+msgstr "Показать отчёт о сбое"
+
+#: app/menus.rs
+msgid "Show Crosshair"
+msgstr "Показать перекрестие"
+
+#: app/menus.rs
+msgid "Show Document"
+msgstr "Показать документ"
+
+#: app/menus.rs
+msgid "Show Document Settings"
+msgstr "Показать настройки документа"
+
+#: app/menus.rs
+msgid "Show Grid"
+msgstr "Показать сетку"
+
+#: app/menus.rs
+msgid "Show Info Window"
+msgstr "Показать окно сведений"
+
+#: app/menus.rs
+msgid "Show NMR Window"
+msgstr "Показать окно ЯМР"
+
+#: app/menus.rs
+msgid "Show Name ↔ Structure Window"
+msgstr "Показать окно «Название ↔ структура»"
+
+#: app/menus.rs
+msgid "Show Page"
+msgstr "Показать страницу"
+
+#: app/menus.rs
+msgid "Show Periodic Table Window"
+msgstr "Показать таблицу Менделеева"
+
+#: app/menus.rs
+msgid "Show Rulers"
+msgstr "Показать линейки"
+
+#: app.rs
+msgid "Show Whole Page"
+msgstr "Показать всю страницу"
+
+#: app.rs
+msgid "Show carbon labels"
+msgstr "Показывать подписи углерода"
+
+#: app.rs
+msgid "Show chemical warnings"
+msgstr "Показывать химические предупреждения"
+
+#: app/nmrui.rs
+msgid "Show shifts on the structure"
+msgstr "Показывать сдвиги на структуре"
+
+#: app.rs
+msgid "Show terminal carbon labels"
+msgstr "Показывать подписи концевых атомов углерода"
+
+#: app.rs
+msgid "Show the page"
+msgstr "Показывать страницу"
+
+#: app.rs
+msgid "Side Panel"
+msgstr "Боковая панель"
+
+#: elements.rs
+msgid "Silicon"
+msgstr "Кремний"
+
+#: elements.rs
+msgid "Silver"
+msgstr "Серебро"
+
+#: app/seq.rs
+msgid "Single strand with 5′-OH and 3′-OH ends."
+msgstr "Одна цепь с концевыми группами 5′-OH и 3′-OH."
+
+#: app/menus.rs
+msgid "Size"
+msgstr "Размер"
+
+#: sugars.rs
+msgid "Skew-boat"
+msgstr "Скошенная ванна"
+
+#: elements.rs
+msgid "Sodium"
+msgstr "Натрий"
+
+#: doc.rs
+msgid "Solid"
+msgstr "Сплошная"
+
+#: icons.rs
+msgid "Solid Bond"
+msgstr "Одинарная связь"
+
+#: sugars.rs
+msgid "Sorbo"
+msgstr "Сорбо"
+
+#: sugars.rs
+msgid "Sorbose"
+msgstr "Сорбоза"
+
+#: app/seq.rs
+msgid "Standard genetic code, first reading frame; * marks a stop"
+msgstr "Стандартный генетический код, первая рамка считывания; * обозначает стоп-сигнал"
+
+#: app.rs
+msgid "Started by a document, but could not connect to it; details are in {}"
+msgstr "Программа запущена документом, но не смогла с ним связаться; подробности в файле {}"
+
+#: app/shapeui.rs
+msgid "Straight"
+msgstr "Прямые"
+
+#: elements.rs
+msgid "Strontium"
+msgstr "Стронций"
+
+#: app/menus.rs
+msgid "Structure"
+msgstr "Структура"
+
+#: app/menus.rs
+msgid "Structure from Text (SMILES, Molfile, CDXML or Name)"
+msgstr "Структура из текста (SMILES, Molfile, CDXML или название)"
+
+#: app.rs
+msgid "Structure in {}"
+msgstr "Структура из: {}"
+
+#: app.rs
+msgid "Structure to Name"
+msgstr "Структура → название"
+
+#: app/nmrui.rs app/panels.rs
+msgid "Structure {}"
+msgstr "Структура {}"
+
+#: app/menus.rs
+msgid "Style"
+msgstr "Стиль"
+
+#: app.rs
+msgid "Style:"
+msgstr "Стиль:"
+
+#: app/menus.rs
+msgid "Subscript"
+msgstr "Нижний индекс"
+
+#: app/menus.rs
+msgid "Subscript; in text being edited, the selected characters"
+msgstr "Нижний индекс; в редактируемом тексте — для выделенных символов"
+
+#: app/tpl.rs
+msgid "Sugar Builder: any sugar, any projection or conformer"
+msgstr "Построитель сахаров: любой сахар, любая проекция или конформация"
+
+#: app/tpl.rs
+msgid "Sugar:"
+msgstr "Сахар:"
+
+#: elements.rs
+msgid "Sulfur"
+msgstr "Сера"
+
+#: app/menus.rs
+msgid "Superscript"
+msgstr "Верхний индекс"
+
+#: app/menus.rs
+msgid "Superscript; in text being edited, the selected characters"
+msgstr "Верхний индекс; в редактируемом тексте — для выделенных символов"
+
+#: app/panels.rs
+msgid "Systematic name worked out from the structure by the IUPAC rules; no online service is used."
+msgstr "Систематическое название, выведенное из структуры по правилам IUPAC (на английском языке); интернет не используется."
+
+#: arrange.rs
+msgid "T/B Centers"
+msgstr "По середине (по вертикали)"
+
+#: app.rs
+msgid "Table…"
+msgstr "Таблица…"
+
+#: sugars.rs
+msgid "Tagato"
+msgstr "Тагато"
+
+#: sugars.rs
+msgid "Tagatose"
+msgstr "Тагатоза"
+
+#: sugars.rs
+msgid "Talo"
+msgstr "Тало"
+
+#: sugars.rs
+msgid "Talose"
+msgstr "Талоза"
+
+#: elements.rs
+msgid "Tantalum"
+msgstr "Тантал"
+
+#: elements.rs
+msgid "Technetium"
+msgstr "Технеций"
+
+#: elements.rs
+msgid "Tellurium"
+msgstr "Теллур"
+
+#: app.rs
+msgid "Template:"
+msgstr "Шаблон:"
+
+#: app.rs icons.rs
+msgid "Templates"
+msgstr "Шаблоны"
+
+#: elements.rs
+msgid "Tennessine"
+msgstr "Теннессин"
+
+#: elements.rs
+msgid "Terbium"
+msgstr "Тербий"
+
+#: app/menus.rs icons.rs
+msgid "Text"
+msgstr "Текст"
+
+#: app/menus.rs
+msgid "Text as Caption"
+msgstr "Текст как надпись"
+
+#: app/menus.rs
+msgid "Text:"
+msgstr "Текст:"
+
+#: elements.rs
+msgid "Thallium"
+msgstr "Таллий"
+
+#: cdx.rs
+msgid "The CDX document object was not found."
+msgstr "Объект документа CDX не найден."
+
+#: app.rs
+msgid "The clipboard has no structure or text this app understands"
+msgstr "В буфере обмена нет структуры или текста, понятных программе"
+
+#: app/colorpick.rs
+msgid "The color before: click to go back to it"
+msgstr "Прежний цвет: кликните, чтобы вернуться к нему"
+
+#: app.rs
+msgid "The document holding this structure isn't connected any more; use Save As to keep a copy"
+msgstr "Документ с этой структурой больше не подключён; используйте «Сохранить как», чтобы сохранить копию"
+
+#: app.rs
+msgid "The document sent no structure: draw one here, then close this window to put it into the document"
+msgstr "Документ не передал структуру: нарисуйте её здесь и закройте это окно, чтобы поместить её в документ"
+
+#: app/panels.rs
+msgid "The ions drawn, named together as one salt."
+msgstr "Нарисованные ионы, названные вместе как одна соль."
+
+#: app/menus.rs
+msgid "The links open in your web browser. The tables belong to the publisher, so they are not copied into Formula."
+msgstr "Ссылки открываются в браузере. Таблицы принадлежат издательству, поэтому в Formula они не скопированы."
+
+#: app.rs
+msgid "The names of compounds in this language have not been checked by a native speaker, and some may be wrong."
+msgstr "Названия соединений на русском языке не проверены носителем языка, в некоторых могут быть ошибки."
+
+#: app/colorpick.rs
+msgid "The new color"
+msgstr "Новый цвет"
+
+#: app/menus.rs
+msgid "The object with its pictures: Word, PowerPoint and Excel paste an object you can double-click to edit here; programs that can't hold objects (WordCraft, DeckCraft, image editors) paste the picture. LibreOffice pastes a picture."
+msgstr "Объект вместе с картинками: Word, PowerPoint и Excel вставляют объект, который можно изменить здесь двойным кликом; программы, не поддерживающие объекты (WordCraft, DeckCraft, графические редакторы), вставляют картинку. LibreOffice вставляет картинку."
+
+#: app/menus.rs
+msgid "The paper at the publisher (ACS)"
+msgstr "Статья на сайте издательства (ACS)"
+
+#: app.rs
+msgid "The selection (or the whole drawing) grows or shrinks around its center."
+msgstr "Выделенное (или весь рисунок) увеличивается или уменьшается относительно своего центра."
+
+#: app.rs
+msgid "The structure from the document could not be read ({})"
+msgstr "Не удалось прочитать структуру из документа ({})"
+
+#: app.rs
+msgid "The translation into {} has not been checked by a native speaker. Its quality is not guaranteed."
+msgstr "Перевод на язык «{}» не проверен носителем языка. Его качество не гарантируется."
+
+#: app/nmrui.rs
+msgid "There is no fluorine in the drawing (or the selection)."
+msgstr "В документе (или в выделенном) нет фтора."
+
+#: app/nmrui.rs
+msgid "There is no phosphorus in the drawing (or the selection)."
+msgstr "В документе (или в выделенном) нет фосфора."
+
+#: app/menus.rs app/seq.rs
+msgid "There is no text on the clipboard"
+msgstr "В буфере обмена нет текста"
+
+#: templates.rs
+msgid "Thiophene"
+msgstr "Тиофен"
+
+#: app.rs
+msgid "This document"
+msgstr "Этот документ"
+
+#: app.rs
+msgid "This drawing: {:.2} × {:.2} cm, {:.0} % of the page width and {:.0} % of its height."
+msgstr "Этот рисунок: {:.2} × {:.2} см, {:.0} % ширины страницы и {:.0} % её высоты."
+
+#: cdx.rs
+msgid "This is not a CDX file (its header is missing)."
+msgstr "Это не файл CDX (нет заголовка)."
+
+#: cdx.rs
+msgid "This is not a CDXML file."
+msgstr "Это не файл CDXML."
+
+#: app/panels.rs
+msgid "This structure has a group the estimation method has no value for"
+msgstr "В этой структуре есть группа, для которой у метода нет значения"
+
+#: elements.rs
+msgid "Thorium"
+msgstr "Торий"
+
+#: templates.rs
+msgid "Threonine"
+msgstr "Треонин"
+
+#: elements.rs
+msgid "Thulium"
+msgstr "Тулий"
+
+#: templates.rs
+msgid "Thymidine 5′-monophosphate (T)"
+msgstr "Тимидин-5′-монофосфат (T)"
+
+#: templates.rs
+msgid "Thymine"
+msgstr "Тимин"
+
+#: templates.rs
+msgid "Thymine (T), a pyrimidine base of DNA"
+msgstr "Тимин (T), пиримидиновое основание ДНК"
+
+#: app.rs
+msgid "Tidy bond lengths and angles (⇧⌘K)"
+msgstr "Выправить длины связей и углы (⇧⌘K)"
+
+#: elements.rs
+msgid "Tin"
+msgstr "Олово"
+
+#: elements.rs
+msgid "Titanium"
+msgstr "Титан"
+
+#: app.rs
+msgid "To go back, choose “{}” in the same menu."
+msgstr "Чтобы вернуться, выберите «{}» в том же меню."
+
+#: app/seq.rs
+msgid "Tools"
+msgstr "Действия"
+
+#: arrange.rs
+msgid "Top Edges"
+msgstr "По верхнему краю"
+
+#: app/panels.rs
+msgid "Tracking"
+msgstr "Отслеживание"
+
+#: app/seq.rs
+msgid "Transcribe to RNA"
+msgstr "Транскрипция в РНК"
+
+#: app/seq.rs
+msgid "Translate to Protein"
+msgstr "Трансляция в белок"
+
+#: app.rs
+msgid "Transportable Graphics files use a closed, undocumented format, so this app can't read them."
+msgstr "Файлы Transportable Graphics имеют закрытый, недокументированный формат, поэтому программа не может их прочитать."
+
+#: templates.rs
+msgid "Tricyclo[3.3.1.1³,⁷]decane"
+msgstr "Трицикло[3.3.1.1³,⁷]декан"
+
+#: icons.rs
+msgid "Triple Bond"
+msgstr "Тройная связь"
+
+#: app/panels.rs
+msgid "Trivial name:"
+msgstr "Тривиальное название:"
+
+#: templates.rs
+msgid "Tryptophan"
+msgstr "Триптофан"
+
+#: elements.rs
+msgid "Tungsten"
+msgstr "Вольфрам"
+
+#: app/menus.rs
+msgid "Turn over left-to-right, keeping the stereochemistry. A selected part joined by one bond turns about that bond."
+msgstr "Перевернуть слева направо, сохранив стереохимию. Выделенная часть, присоединённая одной связью, поворачивается вокруг этой связи."
+
+#: app/menus.rs
+msgid "Turn over top-to-bottom, keeping the stereochemistry. A selected part joined by one bond turns about that bond."
+msgstr "Перевернуть сверху вниз, сохранив стереохимию. Выделенная часть, присоединённая одной связью, поворачивается вокруг этой связи."
+
+#: sugars.rs
+msgid "Twist"
+msgstr "Твист"
+
+#: app.rs
+msgid "Type a name (e.g. caffeine, 2-methylbutane, cyclohexane) or SMILES."
+msgstr "Введите название на английском языке (например, caffeine, 2-methylbutane, cyclohexane) или SMILES."
+
+#: app/menus.rs
+msgid "Click an atom with the Text tool and type a nickname. Some also have a hot key: press it over an atom. Click a nickname below to add it to the drawing."
+msgstr "Кликните по атому инструментом «Текст» и введите сокращение. У некоторых есть и горячая клавиша: нажмите её над атомом. Кликните по сокращению в списке, чтобы добавить его в документ."
+
+#: app/seq.rs
+msgid "Type or paste letters (MKTAYIAKQR…, ATGGCC…) or a whole FASTA record"
+msgstr "Введите или вставьте буквы (MKTAYIAKQR…, ATGGCC…) или целую запись FASTA"
+
+#: app/seq.rs
+msgid "Type:"
+msgstr "Тип:"
+
+#: templates.rs
+msgid "Tyrosine"
+msgstr "Тирозин"
+
+#: templates.rs
+msgid "UMP"
+msgstr "УМФ"
+
+#: arrows.rs
+msgid "Unbalanced equilibrium"
+msgstr "Смещённое равновесие"
+
+#: app/menus.rs
+msgid "Underline"
+msgstr "Подчёркивание"
+
+#: app/menus.rs
+msgid "Underline (⌘U); in text being edited, the selected characters"
+msgstr "Подчёркивание (⌘U); в редактируемом тексте — для выделенных символов"
+
+#: app/menus.rs
+msgid "Underline text"
+msgstr "Подчеркнуть текст"
+
+#: app/menus.rs
+msgid "Underline, Sub- and Superscript"
+msgstr "Подчёркивание, нижний и верхний индекс"
+
+#: app/menus.rs
+msgid "Undo"
+msgstr "Отменить"
+
+#: app/menus.rs
+msgid "Ungroup"
+msgstr "Разгруппировать"
+
+#: app/menus.rs
+msgid "Ungrouped"
+msgstr "Разгруппировано"
+
+#: app/panels.rs
+msgid "Unit"
+msgstr "Единица"
+
+#: app.rs
+msgid "Untitled_{}"
+msgstr "Без_имени_{}"
+
+#: app.rs
+msgid "Updated the structure in {}"
+msgstr "Структура обновлена: {}"
+
+#: templates.rs
+msgid "Uracil"
+msgstr "Урацил"
+
+#: templates.rs
+msgid "Uracil (U), a pyrimidine base of RNA"
+msgstr "Урацил (U), пиримидиновое основание РНК"
+
+#: elements.rs
+msgid "Uranium"
+msgstr "Уран"
+
+#: templates.rs
+msgid "Uridine 5′-monophosphate (U)"
+msgstr "Уридин-5′-монофосфат (U)"
+
+#: app/tpl.rs
+msgid "Use This Drawing"
+msgstr "Использовать это изображение"
+
+#: app/shapeui.rs
+msgid "Use the document's line width (Document tab)"
+msgstr "Использовать толщину линии документа (вкладка «Документ»)"
+
+#: app.rs
+msgid "Use the drawing settings of another document or stationery file"
+msgstr "Использовать настройки рисунка из другого документа или образца"
+
+#: app/panels.rs
+msgid "Usual name of a well-known compound, from the built-in list."
+msgstr "Общепринятое название известного соединения из встроенного списка."
+
+#: templates.rs
+msgid "Valine"
+msgstr "Валин"
+
+#: app/panels.rs
+msgid "Value"
+msgstr "Значение"
+
+#: elements.rs
+msgid "Vanadium"
+msgstr "Ванадий"
+
+#: app.rs
+msgid "Version 3.x .chm files use an old undocumented format, so this app can't read them."
+msgstr "Файлы .chm версии 3.x имеют старый недокументированный формат, поэтому программа не может их прочитать."
+
+#: app.rs
+msgid "Version {}"
+msgstr "Версия {}"
+
+#: app/menus.rs
+msgid "Vertically"
+msgstr "По вертикали"
+
+#: app/menus.rs
+msgid "View"
+msgstr "Вид"
+
+#: app.rs
+msgid "Waiting for the document to send the structure…"
+msgstr "Ожидание структуры из документа…"
+
+#: icons.rs
+msgid "Wavy Bond"
+msgstr "Волнистая связь"
+
+#: icons.rs
+msgid "Wedged Bond"
+msgstr "Клиновидная связь"
+
+#: app.rs
+msgid "What Word or PowerPoint asked Formula to do, step by step (useful when something goes wrong)"
+msgstr "Что Word или PowerPoint запрашивали у Formula, шаг за шагом (полезно, если что-то пошло не так)"
+
+#: app/panels.rs
+msgid "Whole drawing"
+msgstr "Весь рисунок"
+
+#: app/shapeui.rs
+msgid "Width"
+msgstr "Толщина"
+
+#: app/panels.rs
+msgid "Width:"
+msgstr "Ширина:"
+
+#: macapp.rs
+msgid "Window"
+msgstr "Окно"
+
+#: app.rs
+msgid "Word, PowerPoint and other documents"
+msgstr "Word, PowerPoint и другие документы"
+
+#: elements.rs
+msgid "Xenon"
+msgstr "Ксенон"
+
+#: sugars.rs
+msgid "Xylo"
+msgstr "Ксило"
+
+#: sugars.rs
+msgid "Xylose"
+msgstr "Ксилоза"
+
+#: sugars.rs
+msgid "Xylulo"
+msgstr "Ксилуло"
+
+#: sugars.rs
+msgid "Xylulose"
+msgstr "Ксилулоза"
+
+#: app/menus.rs
+msgid "Yellow"
+msgstr "Жёлтый"
+
+#: app.rs
+msgid "Your changes will be lost if you don't save them."
+msgstr "Если не сохранить изменения, они будут потеряны."
+
+#: app.rs
+msgid "Your unsaved drawing was kept ({}). Restore it?"
+msgstr "Несохранённый рисунок уцелел ({}). Восстановить его?"
+
+#: elements.rs
+msgid "Ytterbium"
+msgstr "Иттербий"
+
+#: elements.rs
+msgid "Yttrium"
+msgstr "Иттрий"
+
+#: elements.rs
+msgid "Zinc"
+msgstr "Цинк"
+
+#: elements.rs
+msgid "Zirconium"
+msgstr "Цирконий"
+
+#: macapp.rs
+msgid "Zoom"
+msgstr "Изменить масштаб"
+
+#: app/menus.rs
+msgid "Zoom In"
+msgstr "Увеличить"
+
+#: app/menus.rs
+msgid "Zoom In / Out"
+msgstr "Увеличить / Уменьшить"
+
+#: app/menus.rs
+msgid "Zoom Out"
+msgstr "Уменьшить"
+
+#: app.rs
+msgid "Zoom in"
+msgstr "Увеличить"
+
+#: app.rs
+msgid "Zoom out"
+msgstr "Уменьшить"
+
+#: app.rs
+msgid "a document"
+msgstr "документ"
+
+#: recover.rs
+msgid "a minute ago"
+msgstr "минуту назад"
+
+#: cdx.rs
+msgid "a property runs past the end of the file"
+msgstr "свойство выходит за конец файла"
+
+#: hotkeys.rs
+msgid "alkyne (C≡C)"
+msgstr "алкин (C≡C)"
+
+#: nmr.rs
+msgid "amidine N="
+msgstr "амидиновый N="
+
+#: nmr.rs
+msgid "amine N"
+msgstr "аминный N"
+
+#: nmr.rs
+msgid "aminophosphine"
+msgstr "аминофосфин"
+
+#: nmr.rs
+msgid "ammonium N"
+msgstr "аммонийный N"
+
+#: recover.rs
+msgid "an hour ago"
+msgstr "час назад"
+
+#: arrows.rs
+msgid "anticlockwise"
+msgstr "против часовой стрелки"
+
+#: app/menus.rs
+msgid "arrow keys / ⇧ arrow keys"
+msgstr "клавиши со стрелками / ⇧ клавиши со стрелками"
+
+#: nmr.rs
+msgid "arylamine N"
+msgstr "N ариламина"
+
+#: nmr.rs
+msgid "aza-ylide P=N"
+msgstr "азаилид P=N"
+
+#: nmr.rs
+msgid "azide Nα"
+msgstr "Nα азида"
+
+#: nmr.rs
+msgid "azide Nβ"
+msgstr "Nβ азида"
+
+#: nmr.rs
+msgid "azide Nγ"
+msgstr "Nγ азида"
+
+#: nmr.rs
+msgid "azo N"
+msgstr "азо-N"
+
+#: nmr.rs
+msgid "azole N"
+msgstr "N азола"
+
+#: formats.rs
+msgid "bad aromatic atom"
+msgstr "неверный ароматический атом"
+
+#: formats.rs
+msgid "bad bond"
+msgstr "неверная связь"
+
+#: xml.rs
+msgid "bad close tag"
+msgstr "неверный закрывающий тег"
+
+#: formats.rs
+msgid "bad counts line"
+msgstr "неверная строка счётчиков"
+
+#: formats.rs
+msgid "bad ring number"
+msgstr "неверный номер цикла"
+
+#: hotkeys.rs
+msgid "bold"
+msgstr "жирная"
+
+#: hotkeys.rs
+msgid "bold double"
+msgstr "двойная с жирной линией"
+
+#: app.rs
+msgid "bottom"
+msgstr "снизу"
+
+#: formats.rs
+msgid "branch before atom"
+msgstr "ветвление перед атомом"
+
+#: arrows.rs
+msgid "bulging down"
+msgstr "изгиб вниз"
+
+#: arrows.rs
+msgid "bulging up"
+msgstr "изгиб вверх"
+
+#: app.rs
+msgid "can't write .{} files from the command line"
+msgstr "не удаётся записать файлы .{} из командной строки"
+
+#: app.rs
+msgid "caption text"
+msgstr "текст надписи"
+
+#: nmr.rs
+msgid "carbamate N"
+msgstr "N карбамата"
+
+#: clip.rs
+msgid "clipboard busy"
+msgstr "буфер обмена занят"
+
+#: arrows.rs
+msgid "clockwise"
+msgstr "по часовой стрелке"
+
+#: app/panels.rs props.rs
+msgid "cm³/mol"
+msgstr "см³/моль"
+
+#: formats.rs
+msgid "could not assign aromatic double bonds"
+msgstr "не удалось расставить ароматические двойные связи"
+
+#: hotkeys.rs
+msgid "cyclohexane chair, two orientations"
+msgstr "циклогексан-кресло, две ориентации"
+
+#: templates.rs
+msgid "dAMP"
+msgstr "дАМФ"
+
+#: templates.rs
+msgid "dCMP"
+msgstr "дЦМФ"
+
+#: templates.rs
+msgid "dGMP"
+msgstr "дГМФ"
+
+#: templates.rs
+msgid "dTMP"
+msgstr "дТМФ"
+
+#: hotkeys.rs
+msgid "dashed"
+msgstr "пунктирная"
+
+#: nmr.rs
+msgid "diarylamine N"
+msgstr "N диариламина"
+
+#: hotkeys.rs
+msgid "double with one dashed line"
+msgstr "двойная с одной пунктирной линией"
+
+#: app.rs
+msgid "drag to move this end (Shift: 15° steps)"
+msgstr "тяните, чтобы переместить этот конец (Shift: шаг 15°)"
+
+#: app.rs
+msgid "drag to resize"
+msgstr "тяните, чтобы изменить размер"
+
+#: app.rs
+msgid "drag to resize (Shift keeps proportions)"
+msgstr "тяните, чтобы изменить размер (Shift сохраняет пропорции)"
+
+#: app.rs
+msgid "drag to rotate"
+msgstr "тяните, чтобы повернуть"
+
+#: app.rs
+msgid "drag to scale"
+msgstr "тяните, чтобы изменить масштаб"
+
+#: app.rs
+msgid "e.g. CC(=O)Oc1ccccc1C(O)=O"
+msgstr "например, CC(=O)Oc1ccccc1C(O)=O"
+
+#: app.rs
+msgid "e.g. OH"
+msgstr "например, OH"
+
+#: app/seq.rs
+msgid "e.g. sp|P69905|HBA_HUMAN"
+msgstr "например, sp|P69905|HBA_HUMAN"
+
+#: hotkeys.rs
+msgid "edit the label"
+msgstr "изменить подпись"
+
+#: formats.rs
+msgid "empty SMILES"
+msgstr "пустая строка SMILES"
+
+#: formats.rs
+msgid "empty bracket atom"
+msgstr "пустой атом в скобках"
+
+#: nmr.rs
+msgid "enamine N"
+msgstr "енаминный N"
+
+#: nmr.rs
+msgid "enol OH (H-bonded)"
+msgstr "енольный OH (водородная связь)"
+
+#: cdx.rs
+msgid "file ends early"
+msgstr "файл обрывается раньше времени"
+
+#: cdx.rs
+msgid "file nests objects too deeply"
+msgstr "слишком глубокая вложенность объектов в файле"
+
+#: arrows.rs
+msgid "full head (electron pair)"
+msgstr "полный наконечник (электронная пара)"
+
+#: hotkeys.rs
+msgid "fuse a benzene ring"
+msgstr "аннелировать бензольное кольцо"
+
+#: hotkeys.rs
+msgid "fuse a cyclohexane chair, two orientations"
+msgstr "аннелировать циклогексан-кресло, две ориентации"
+
+#: hotkeys.rs
+msgid "fuse a five-membered ring with two double bonds"
+msgstr "аннелировать пятичленное кольцо с двумя двойными связями"
+
+#: hotkeys.rs
+msgid "fuse a ring of 3 / 4 / 5 / 6 / 7 / 8 atoms"
+msgstr "аннелировать кольцо из 3 / 4 / 5 / 6 / 7 / 8 атомов"
+
+#: arrows.rs
+msgid "half head (one electron)"
+msgstr "половинный наконечник (один электрон)"
+
+#: hotkeys.rs
+msgid "hashed (even width)"
+msgstr "штриховая (постоянной ширины)"
+
+#: hotkeys.rs
+msgid "hashed wedge"
+msgstr "штриховой клин"
+
+#: arrows.rs
+msgid "heads at both ends"
+msgstr "наконечники на обоих концах"
+
+#: app/tpl.rs
+msgid "hexose"
+msgstr "гексоза"
+
+#: nmr.rs
+msgid "hydrazine N"
+msgstr "N гидразина"
+
+#: nmr.rs
+msgid "hydrazone N="
+msgstr "N= гидразона"
+
+#: nmr.rs
+msgid "imide N"
+msgstr "имидный N"
+
+#: nmr.rs
+msgid "imine N"
+msgstr "иминный N"
+
+#: app/seq.rs
+msgid "is this a protein?"
+msgstr "может быть, это белок?"
+
+#: props.rs
+msgid "kJ/mol"
+msgstr "кДж/моль"
+
+#: arrows.rs
+msgid "large head"
+msgstr "крупный наконечник"
+
+#: app.rs
+msgid "left"
+msgstr "слева"
+
+#: recover.rs
+msgid "less than a minute ago"
+msgstr "меньше минуты назад"
+
+#: app/seq.rs
+msgid "lower case = D-amino acid"
+msgstr "строчная буква = D-аминокислота"
+
+#: arrows.rs
+msgid "lower half head"
+msgstr "нижний крючок"
+
+#: arrows.rs
+msgid "medium head"
+msgstr "средний наконечник"
+
+#: formats.rs
+msgid "missing atom line"
+msgstr "нет строки атома"
+
+#: formats.rs
+msgid "missing bond line"
+msgstr "нет строки связи"
+
+#: formats.rs
+msgid "missing counts"
+msgstr "нет счётчиков"
+
+#: formats.rs
+msgid "molfile too short"
+msgstr "слишком короткий molfile"
+
+#: app/panels.rs
+msgid "n/a"
+msgstr "нет данных"
+
+#: app.rs
+msgid "name"
+msgstr "название на английском"
+
+#: xml.rs
+msgid "no XML element found"
+msgstr "элемент XML не найден"
+
+#: formats.rs
+msgid "no atoms in CML"
+msgstr "в CML нет атомов"
+
+#: clip.rs
+msgid "no clipboard (is a desktop session running?)"
+msgstr "нет буфера обмена (запущен ли рабочий стол?)"
+
+#: recover.rs
+msgid "no folder for the recovery copy"
+msgstr "нет папки для копии восстановления"
+
+#: sequence.rs
+msgid "no sequences found in the file"
+msgstr "в файле нет последовательностей"
+
+#: formats.rs
+msgid "no structures found"
+msgstr "структуры не найдены"
+
+#: app.rs
+msgid "none chosen"
+msgstr "не выбран"
+
+#: formats.rs
+msgid "not a reaction file"
+msgstr "не файл реакции"
+
+#: export.rs
+msgid "nothing to save"
+msgstr "нечего сохранять"
+
+#: nmr.rs
+msgid "oxime N"
+msgstr "N оксима"
+
+#: app/tpl.rs
+msgid "pentose"
+msgstr "пентоза"
+
+#: nmr.rs
+msgid "phosphate"
+msgstr "фосфат"
+
+#: nmr.rs
+msgid "phosphinate"
+msgstr "фосфинат"
+
+#: nmr.rs
+msgid "phosphine"
+msgstr "фосфин"
+
+#: nmr.rs
+msgid "phosphine oxide"
+msgstr "фосфиноксид"
+
+#: nmr.rs
+msgid "phosphite"
+msgstr "фосфит"
+
+#: nmr.rs
+msgid "phosphonate"
+msgstr "фосфонат"
+
+#: nmr.rs
+msgid "phosphonium"
+msgstr "фосфоний"
+
+#: nmr.rs
+msgid "phosphorane"
+msgstr "фосфоран"
+
+#: clip.rs
+msgid "pictures on the clipboard aren't supported on this system"
+msgstr "картинки в буфере обмена не поддерживаются в этой системе"
+
+#: nmr.rs
+msgid "primary amide"
+msgstr "первичный амид"
+
+#: nmr.rs
+msgid "pyridine-type N"
+msgstr "N пиридинового типа"
+
+#: nmr.rs
+msgid "pyridinium N"
+msgstr "N пиридиния"
+
+#: nmr.rs
+msgid "pyrrole-type N"
+msgstr "N пиррольного типа"
+
+#: hotkeys.rs
+msgid "raise / lower the charge"
+msgstr "увеличить / уменьшить заряд"
+
+#: app.rs
+msgid "right"
+msgstr "справа"
+
+#: formats.rs
+msgid "ring bond before atom"
+msgstr "замыкание цикла перед атомом"
+
+#: hotkeys.rs
+msgid "ring: benzene"
+msgstr "кольцо: бензол"
+
+#: hotkeys.rs
+msgid "ring: six / five / four / three (spiro on a chain atom); hotspot to the far ring atom"
+msgstr "кольцо: шесть / пять / четыре / три атома (спиро на атоме цепи); активным становится дальний атом кольца"
+
+#: nmr.rs
+msgid "secondary amide"
+msgstr "вторичный амид"
+
+#: hotkeys.rs
+msgid "single / double / triple"
+msgstr "одинарная / двойная / тройная"
+
+#: hotkeys.rs
+msgid "single bond (hotspot moves to the new atom)"
+msgstr "одинарная связь (активным становится новый атом)"
+
+#: hotkeys.rs
+msgid "single bond, other zig-zag direction; straight out from a chain atom"
+msgstr "одинарная связь в другом направлении зигзага; от атома цепи — прямо наружу"
+
+#: arrows.rs
+msgid "small head"
+msgstr "маленький наконечник"
+
+#: nmr.rs
+msgid "sulfonamide"
+msgstr "сульфонамид"
+
+#: hotkeys.rs
+msgid "sulfonyl (SO2); at a chain end the chain goes on from the S"
+msgstr "сульфонил (SO2); на конце цепи она продолжается от S"
+
+#: props.rs
+msgid "tPSA"
+msgstr "tPSA"
+
+#: nmr.rs
+msgid "tertiary amide"
+msgstr "третичный амид"
+
+#: clip.rs
+msgid "the clipboard is busy"
+msgstr "буфер обмена занят"
+
+#: clip.rs
+msgid "the clipboard refused the picture"
+msgstr "буфер обмена не принял картинку"
+
+#: app.rs
+msgid "the document"
+msgstr "документ"
+
+#: sequence.rs
+msgid "the drawing has no sequences (add one in the Biopolymer panel)"
+msgstr "в документе нет последовательностей (добавьте их на вкладке «Биополимер»)"
+
+#: app.rs
+msgid "the drawing is empty"
+msgstr "документ пуст"
+
+#: clip.rs spectrum.rs
+msgid "the picture could not be drawn"
+msgstr "не удалось нарисовать картинку"
+
+#: app.rs
+msgid "this format is closed and undocumented, so it can't be written here; use .cdx or .cdxml instead"
+msgstr "это закрытый и недокументированный формат, поэтому записать его нельзя; используйте .cdx или .cdxml"
+
+#: hotkeys.rs
+msgid "three bonds (tert-butyl); on a chain atom: two bonds, wedge and hash"
+msgstr "три связи (трет-бутил); на атоме цепи — две связи: клин и штриховой клин"
+
+#: app.rs
+msgid "top"
+msgstr "сверху"
+
+#: nmr.rs
+msgid "triazene N1"
+msgstr "N1 триазена"
+
+#: nmr.rs
+msgid "triazene N2"
+msgstr "N2 триазена"
+
+#: nmr.rs
+msgid "triazene N3"
+msgstr "N3 триазена"
+
+#: hotkeys.rs
+msgid "two bonds (branch or gem-dimethyl)"
+msgstr "две связи (разветвление или гем-диметил)"
+
+#: hotkeys.rs
+msgid "two bonds, one wedged / hashed; the chain goes on along the plain one"
+msgstr "две связи, одна из них — клин / штриховой клин; цепь продолжается по простой"
+
+#: formats.rs
+msgid "unbalanced )"
+msgstr "лишняя )"
+
+#: xml.rs
+msgid "unclosed CDATA"
+msgstr "незакрытый CDATA"
+
+#: formats.rs
+msgid "unclosed ["
+msgstr "незакрытая ["
+
+#: xml.rs
+msgid "unclosed attribute"
+msgstr "незакрытый атрибут"
+
+#: xml.rs
+msgid "unclosed comment"
+msgstr "незакрытый комментарий"
+
+#: formats.rs
+msgid "unclosed ring"
+msgstr "незамкнутый цикл"
+
+#: formats.rs
+msgid "unexpected '{}'"
+msgstr "неожиданный символ '{}'"
+
+#: xml.rs
+msgid "unexpected end"
+msgstr "неожиданный конец"
+
+#: formats.rs
+msgid "unknown element"
+msgstr "неизвестный элемент"
+
+#: formats.rs
+msgid "unknown element {}"
+msgstr "неизвестный элемент {}"
+
+#: app.rs
+msgid "unknown file type .{}"
+msgstr "неизвестный тип файла .{}"
+
+#: spectrum.rs
+msgid "unknown picture type .{}"
+msgstr "неизвестный тип картинки .{}"
+
+#: arrows.rs
+msgid "upper half head"
+msgstr "верхний крючок"
+
+#: nmr.rs
+msgid "urea N"
+msgstr "N мочевины"
+
+#: hotkeys.rs
+msgid "vinyl (C=C)"
+msgstr "винил (C=C)"
+
+#: hotkeys.rs
+msgid "wavy"
+msgstr "волнистая"
+
+#: hotkeys.rs
+msgid "wedge"
+msgstr "клиновидная"
+
+#: arrows.rs
+msgid "wide"
+msgstr "широкий"
+
+#: nmr.rs
+msgid "ylide P=C"
+msgstr "илид P=C"
+
+#: app/panels.rs
+msgid "{:.2} cm"
+msgstr "{:.2} см"
+
+#: app.rs
+msgid ""
+"{} ({})\n"
+"Atomic number {}\n"
+"Atomic weight {:.3}"
+msgstr ""
+"{} ({})\n"
+"Атомный номер {}\n"
+"Атомная масса {:.3}"
+
+#: app/seq.rs
+msgid "{} D-amino acid"
+msgid_plural "{} D-amino acids"
+msgstr[0] "{} D-аминокислота"
+msgstr[1] "{} D-аминокислоты"
+msgstr[2] "{} D-аминокислот"
+
+#: app/nmrui.rs
+msgid "{} MHz"
+msgstr "{} МГц"
+
+#: app/menus.rs
+msgid "{} atom has too many bonds (marked with a red box)"
+msgid_plural "{} atoms have too many bonds (marked with red boxes)"
+msgstr[0] "У {} атома слишком много связей (отмечен красной рамкой)"
+msgstr[1] "У {} атомов слишком много связей (отмечены красными рамками)"
+msgstr[2] "У {} атомов слишком много связей (отмечены красными рамками)"
+
+#: app/isotope.rs
+msgid "{} atom labelled as {}{}"
+msgid_plural "{} atoms labelled as {}{}"
+msgstr[0] "{} атом помечен как {}{}"
+msgstr[1] "{} атома помечены как {}{}"
+msgstr[2] "{} атомов помечены как {}{}"
+
+#: app/isotope.rs
+msgid "{} atom set to natural {}"
+msgid_plural "{} atoms set to natural {}"
+msgstr[0] "{} атом заменён на природный {}"
+msgstr[1] "{} атома заменены на природный {}"
+msgstr[2] "{} атомов заменены на природный {}"
+
+#: app.rs
+msgid "{} atoms, {} bonds, {} arrows, {} captions, {} shapes"
+msgstr "Атомов: {}, связей: {}, стрелок: {}, надписей: {}, фигур: {}"
+
+#: app.rs
+msgid "{} closed unexpectedly"
+msgstr "Программа {} неожиданно закрылась"
+
+#: recover.rs
+msgid "{} day ago"
+msgid_plural "{} days ago"
+msgstr[0] "{} день назад"
+msgstr[1] "{} дня назад"
+msgstr[2] "{} дней назад"
+
+#: app.rs
+msgid "{} drawing of this size fits on a page."
+msgid_plural "{} drawings of this size fit on a page."
+msgstr[0] "На странице помещается {} рисунок такого размера."
+msgstr[1] "На странице помещается {} рисунка такого размера."
+msgstr[2] "На странице помещается {} рисунков такого размера."
+
+#: recover.rs
+msgid "{} hour ago"
+msgid_plural "{} hours ago"
+msgstr[0] "{} час назад"
+msgstr[1] "{} часа назад"
+msgstr[2] "{} часов назад"
+
+#: app.rs
+msgid "{} item from the opened file is kept unchanged for saving (e.g. tables, spectra or plates this app doesn't show)."
+msgid_plural "{} items from the opened file are kept unchanged for saving (e.g. tables, spectra or plates this app doesn't show)."
+msgstr[0] "{} элемент открытого файла будет сохранён без изменений (например, таблицы, спектры или пластинки, которые программа не показывает)."
+msgstr[1] "{} элемента открытого файла будут сохранены без изменений (например, таблицы, спектры или пластинки, которые программа не показывает)."
+msgstr[2] "{} элементов открытого файла будут сохранены без изменений (например, таблицы, спектры или пластинки, которые программа не показывает)."
+
+#: recover.rs
+msgid "{} minute ago"
+msgid_plural "{} minutes ago"
+msgstr[0] "{} минуту назад"
+msgstr[1] "{} минуты назад"
+msgstr[2] "{} минут назад"
+
+#: app/seq.rs
+msgid "{} nucleotide"
+msgid_plural "{} nucleotides"
+msgstr[0] "{} нуклеотид"
+msgstr[1] "{} нуклеотида"
+msgstr[2] "{} нуклеотидов"
+
+#: app/menus.rs
+msgid "{} pt"
+msgstr "{} пт"
+
+#: app/seq.rs
+msgid "{} residue"
+msgid_plural "{} residues"
+msgstr[0] "{} остаток"
+msgstr[1] "{} остатка"
+msgstr[2] "{} остатков"
+
+#: app/seq.rs
+msgid "{} sequence found; the first is in the editor. Use Open FASTA to add them all."
+msgid_plural "{} sequences found; the first is in the editor. Use Open FASTA to add them all."
+msgstr[0] "Найдена {} последовательность; первая — в редакторе. Чтобы добавить все, используйте «Открыть FASTA»."
+msgstr[1] "Найдено {} последовательности; первая — в редакторе. Чтобы добавить все, используйте «Открыть FASTA»."
+msgstr[2] "Найдено {} последовательностей; первая — в редакторе. Чтобы добавить все, используйте «Открыть FASTA»."
+
+#: app.rs
+msgid ""
+"{} version {}\n"
+"{}\n"
+"{}"
+msgstr ""
+"{}, версия {}\n"
+"{}\n"
+"{}"
+
+#: app/isotope.rs
+msgid "{} {} atom"
+msgid_plural "{} {} atoms"
+msgstr[0] "{} атом {}"
+msgstr[1] "{} атома {}"
+msgstr[2] "{} атомов {}"
+
+#: app.rs
+msgid "{}: (no name found)"
+msgstr "{}: (название не найдено)"
+
+#: app/tpl.rs
+msgid "{}: click in the drawing to place it"
+msgstr "{}: кликните в документе, чтобы вставить"
+
+#: sugars.rs
+msgid "{}furanose"
+msgstr "{}фураноза"
+
+#: sugars.rs
+msgid "{}pyranose"
+msgstr "{}пираноза"
+
+#: app/isotope.rs
+msgid "²H (D, deuterium)"
+msgstr "²H (D, дейтерий)"
+
+#: app/isotope.rs
+msgid "³H (T, tritium)"
+msgstr "³H (T, тритий)"
+
+#: app/nmrui.rs
+msgid "¹⁵N spectrum of the ¹⁵N-labelled nitrogens"
+msgstr "Спектр ¹⁵N для атомов азота с меткой ¹⁵N"
+
+#: props.rs
+msgid "Å²"
+msgstr "Å²"
+
+#: app/nmrui.rs spectrum.rs
+msgid "δ (ppm)"
+msgstr "δ (м.д.)"
+
+#: app/nmrui.rs
+msgid "δ from 85% H₃PO₄; proton-decoupled (³¹P{¹H}), couplings to F and P shown."
+msgstr "δ относительно 85% H₃PO₄; с развязкой от протонов (³¹P{¹H}), показаны константы с F и P."
+
+#: app/nmrui.rs
+msgid "δ from CFCl₃; couplings to H and P shown, F–F couplings not modelled."
+msgstr "δ относительно CFCl₃; показаны константы с H и P, константы F–F не учитываются."
+
+#: app/nmrui.rs
+msgid "δ from liquid NH₃ (subtract 380.5 for the CH₃NO₂ scale); proton-decoupled (¹⁵N{¹H}); only ¹⁵N-labelled nitrogens are shown."
+msgstr "δ относительно жидкого NH₃ (вычтите 380,5 для шкалы CH₃NO₂); с развязкой от протонов (¹⁵N{¹H}); показаны только атомы азота с меткой ¹⁵N."
+
+#: app/nmrui.rs
+msgid "δ {:.2} ppm  ·  {}{}  ·  {}  ·  {}"
+msgstr "δ {:.2} м.д.  ·  {}{}  ·  {}  ·  {}"
+
+#: app.rs
+msgid ""
+"• Bond tools: click empty space for a bond, click an atom to grow from it, drag to aim. Click a bond to raise its order (single → double → triple) or flip a wedge.\n"
+"• Rings: click empty space, an atom (spiro) or a bond (fused).\n"
+"• Chain: drag to draw a zig-zag chain; the count shows while dragging.\n"
+"• Text tool: click an atom and type a label (N, OH, NH2, CO2Me, OMe, Ph, NH4+). Click empty space for a caption.\n"
+"• Arrows and shapes: drag; pick the type in the toolbar.\n"
+"• Rotate: select, then drag the round handle at the top-right of the selection (Shift = 15° steps), or Object ▸ Rotate… (⌘R). A selected branch turns around the atom it hangs from. ⇧⌘H / ⇧⌘V turn the selection over by 180° and keep its stereochemistry.\n"
+"• Arrange: Object ▸ Align lines up edges or centers; Object ▸ Distribute spreads objects evenly or with a gap in millimeters.\n"
+"• View ▸ Show Rulers / Show Grid: centimeter rulers and a 1 cm grid."
+msgstr ""
+"• Связи: кликните по пустому месту, чтобы добавить связь, или по атому, чтобы продолжить от него; потяните, чтобы задать направление. Кликните по связи, чтобы повысить её кратность (одинарная → двойная → тройная) или перевернуть клин.\n"
+"• Кольца: кликните по пустому месту, атому (спиро) или связи (конденсированное кольцо).\n"
+"• Цепь: потяните, чтобы нарисовать зигзагообразную цепь; число атомов видно при перетаскивании.\n"
+"• Текст: кликните по атому и введите подпись (N, OH, NH2, CO2Me, OMe, Ph, NH4+). Кликните по пустому месту, чтобы добавить надпись.\n"
+"• Стрелки и фигуры: потяните; вид выбирается на панели инструментов.\n"
+"• Поворот: выделите и тяните круглый маркер справа вверху (Shift — шаг 15°) или выберите «Объект ▸ Повернуть…» (⌘R). Выделенная ветвь поворачивается вокруг атома, к которому присоединена. ⇧⌘H / ⇧⌘V переворачивают выделенное на 180° с сохранением стереохимии.\n"
+"• Расположение: «Объект ▸ Выровнять» выравнивает по краю или по середине; «Объект ▸ Распределить» размещает объекты равномерно или с промежутком в миллиметрах.\n"
+"• «Вид ▸ Показать линейки» / «Показать сетку»: сантиметровые линейки и сетка с шагом 1 см."
+
+#: app.rs
+msgid "↶ Undo"
+msgstr "↶ Отменить"
+
+#: app.rs
+msgid "↷ Redo"
+msgstr "↷ Повторить"
+
+#: app.rs
+msgid "⌘Enter or click outside to finish"
+msgstr "⌘Enter или клик вне области — закончить"
+
+#: app.rs
+msgid ""
+"⌘N new · ⌘O open · ⌘S save · ⇧⌘S save as\n"
+"⌘Z undo · ⇧⌘Z redo · ⌘X ⌘C ⌘V · ⌘A select all\n"
+"⇧⌘K clean up structure · ⌘+ ⌘− zoom · ⌘0 fit\n"
+"Scroll to move around, pinch or ⌘-scroll to zoom, right-drag to pan."
+msgstr ""
+"⌘N создать · ⌘O открыть · ⌘S сохранить · ⇧⌘S сохранить как\n"
+"⌘Z отменить · ⇧⌘Z повторить · ⌘X ⌘C ⌘V · ⌘A выделить всё\n"
+"⇧⌘K выправить структуру · ⌘+ ⌘− масштаб · ⌘0 вписать\n"
+"Прокручивайте, чтобы перемещаться; щипок или ⌘-прокрутка меняют масштаб; тяните правой кнопкой, чтобы сдвигать рисунок."
+
+#: app/panels.rs
+msgid "⚠ {} atom has more bonds than allowed"
+msgid_plural "⚠ {} atoms have more bonds than allowed"
+msgstr[0] "⚠ У {} атома больше связей, чем допустимо"
+msgstr[1] "⚠ У {} атомов больше связей, чем допустимо"
+msgstr[2] "⚠ У {} атомов больше связей, чем допустимо"
+
+msgid "“{}” could not be opened."
+msgstr "Не удалось открыть «{}»."
+
+msgid "“{}” could not be saved."
+msgstr "Не удалось сохранить «{}»."
+
+msgid "Do you want to save the changes made to “{}”?"
+msgstr "Сохранить изменения в «{}»?"
+
+msgid "Save…"
+msgstr "Сохранить…"
+
+msgid "Settings…"
+msgstr "Настройки…"
+
+msgid "Settings"
+msgstr "Настройки"
+
+msgid "Appearance:"
+msgstr "Оформление:"
+
+msgid "Same as the Mac"
+msgstr "Как в системе"
+
+msgid "Light"
+msgstr "Светлое"
+
+msgid "Dark"
+msgstr "Тёмное"
+
+msgid "Language:"
+msgstr "Язык:"
+
+msgid "The page itself keeps the colors of the document."
+msgstr "Сама страница сохраняет цвета документа."
+
+msgid "Enter Full Screen"
+msgstr "Перейти в полноэкранный режим"
+
+msgid "Exit Full Screen"
+msgstr "Выйти из полноэкранного режима"
+
+msgid "Sent to the printer"
+msgstr "Отправлено на печать"
+
+msgid "The drawing could not be printed."
+msgstr "Не удалось напечатать рисунок."
+
+msgid "macOS could not read the page"
+msgstr "macOS не удалось прочитать страницу"
+
+msgid "Drawing: empty"
+msgstr "Рисунок: пусто"
+
+msgid "Drawing: {}"
+msgstr "Рисунок: {}"

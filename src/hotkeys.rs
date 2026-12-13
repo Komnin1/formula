@@ -4,6 +4,7 @@
 
 use crate::cdx;
 use crate::doc::*;
+use crate::lang::tr;
 use egui::{Pos2, Vec2, pos2, vec2};
 
 /// What a hot key did.
@@ -17,6 +18,24 @@ fn done(hotspot: Option<usize>, status: &str) -> Option<Done> {
     Some(Done { hotspot, status: status.to_string() })
 }
 
+/// A letter typed with the Russian keyboard on, as the Latin letter of the same key ("щ" is
+/// "o"), so that the hot keys work without switching keyboards. Anything else stays as it is.
+pub fn latin_key(typed: &str) -> String {
+    const RUSSIAN: &str = "йцукенгшщзфывапролдячсмить";
+    const LATIN: &str = "qwertyuiopasdfghjklzxcvbnm";
+    typed
+        .chars()
+        .map(|c| {
+            let low = c.to_lowercase().next().unwrap_or(c);
+            match RUSSIAN.chars().position(|r| r == low).and_then(|k| LATIN.chars().nth(k)) {
+                Some(l) if c != low => l.to_ascii_uppercase(),
+                Some(l) => l,
+                None => c,
+            }
+        })
+        .collect()
+}
+
 /// Label hot keys for atoms.
 pub const ATOM_LABELS: &[(&str, &str)] = &[
     ("o", "OH"), ("q", "OH"), ("O", "OMe"), ("n", "NH2"), ("w", "NH2"), ("N", "NO2"),
@@ -28,36 +47,36 @@ pub const ATOM_LABELS: &[(&str, &str)] = &[
 
 /// Every hot key with a short description, for the help panel.
 pub const HELP_ATOM: &[(&str, &str)] = &[
-    ("1", "single bond (hotspot moves to the new atom)"),
-    ("0", "single bond, other zig-zag direction; straight out from a chain atom"),
-    ("2", "C=O; at a chain end the chain goes on from the carbonyl"),
-    ("3 / a", "ring: benzene"),
-    ("4 / 5", "two bonds, one wedged / hashed; the chain goes on along the plain one"),
-    ("6 / 7 / u / v", "ring: six / five / four / three (spiro on a chain atom); hotspot to the far ring atom"),
-    ("8", "vinyl (C=C)"),
-    ("9", "two bonds (branch or gem-dimethyl)"),
-    ("K", "three bonds (tert-butyl); on a chain atom: two bonds, wedge and hash"),
-    ("z", "alkyne (C≡C)"),
-    ("k", "sulfonyl (SO2); at a chain end the chain goes on from the S"),
-    ("j / J", "cyclohexane chair, two orientations"),
-    ("+ / −", "raise / lower the charge"),
-    ("Enter", "edit the label"),
+    ("1", txt!("single bond (hotspot moves to the new atom)")),
+    ("0", txt!("single bond, other zig-zag direction; straight out from a chain atom")),
+    ("2", txt!("C=O; at a chain end the chain goes on from the carbonyl")),
+    ("3 / a", txt!("ring: benzene")),
+    ("4 / 5", txt!("two bonds, one wedged / hashed; the chain goes on along the plain one")),
+    ("6 / 7 / u / v", txt!("ring: six / five / four / three (spiro on a chain atom); hotspot to the far ring atom")),
+    ("8", txt!("vinyl (C=C)")),
+    ("9", txt!("two bonds (branch or gem-dimethyl)")),
+    ("K", txt!("three bonds (tert-butyl); on a chain atom: two bonds, wedge and hash")),
+    ("z", txt!("alkyne (C≡C)")),
+    ("k", txt!("sulfonyl (SO2); at a chain end the chain goes on from the S")),
+    ("j / J", txt!("cyclohexane chair, two orientations")),
+    ("+ / −", txt!("raise / lower the charge")),
+    (txt!("Enter"), txt!("edit the label")),
 ];
 
 pub const HELP_BOND: &[(&str, &str)] = &[
-    ("1 / 2 / 3", "single / double / triple"),
-    ("w", "wedge"),
-    ("h / W", "hashed wedge"),
-    ("H", "hashed (even width)"),
-    ("b", "bold"),
-    ("B", "bold double"),
-    ("d", "dashed"),
-    ("D", "double with one dashed line"),
-    ("y", "wavy"),
-    ("a", "fuse a benzene ring"),
-    ("z", "fuse a five-membered ring with two double bonds"),
-    ("v / 4 / 5 / 6 / 7 / 8", "fuse a ring of 3 / 4 / 5 / 6 / 7 / 8 atoms"),
-    ("9 / 0", "fuse a cyclohexane chair, two orientations"),
+    ("1 / 2 / 3", txt!("single / double / triple")),
+    ("w", txt!("wedge")),
+    ("h / W", txt!("hashed wedge")),
+    ("H", txt!("hashed (even width)")),
+    ("b", txt!("bold")),
+    ("B", txt!("bold double")),
+    ("d", txt!("dashed")),
+    ("D", txt!("double with one dashed line")),
+    ("y", txt!("wavy")),
+    ("a", txt!("fuse a benzene ring")),
+    ("z", txt!("fuse a five-membered ring with two double bonds")),
+    ("v / 4 / 5 / 6 / 7 / 8", txt!("fuse a ring of 3 / 4 / 5 / 6 / 7 / 8 atoms")),
+    ("9 / 0", txt!("fuse a cyclohexane chair, two orientations")),
 ];
 
 /// Set a label on an atom the way typing it would.
@@ -208,18 +227,18 @@ fn chair_on_bond(doc: &mut Doc, bi: usize, other_edge: bool) {
 pub fn atom_key(doc: &mut Doc, i: usize, key: &str) -> Option<Done> {
     if let Some((_, l)) = ATOM_LABELS.iter().find(|(k, _)| *k == key) {
         set_label(doc, i, l);
-        return done(None, &format!("Label {}", l));
+        return done(None, &trf!("Label {}", l));
     }
     let chain = doc.degree(i) >= 2;
     match key {
         "1" => {
             let j = grow(doc, i, doc.free_direction(i), 1, Stereo::None, crate::elements::C);
-            done(Some(j), "Added a bond")
+            done(Some(j), tr("Added a bond"))
         }
         // On a chain atom: one bond straight out.
         "0" if chain => {
             let j = grow(doc, i, doc.free_direction(i), 1, Stereo::None, crate::elements::C);
-            done(Some(j), "Added a bond")
+            done(Some(j), tr("Added a bond"))
         }
         "0" => {
             let d = match into_dir(doc, i) {
@@ -233,23 +252,23 @@ pub fn atom_key(doc: &mut Doc, i: usize, key: &str) -> Option<Done> {
                 None => rot(doc.free_direction(i), 60f32.to_radians()),
             };
             let j = grow(doc, i, d, 1, Stereo::None, crate::elements::C);
-            done(Some(j), "Added a bond")
+            done(Some(j), tr("Added a bond"))
         }
         // On a chain atom: only the =O.
         "2" if chain => {
             grow(doc, i, doc.free_direction(i), 2, Stereo::None, crate::elements::O);
-            done(None, "Added C=O")
+            done(None, tr("Added C=O"))
         }
         // At a chain end the atom becomes a carbonyl and the chain goes on from it.
         "2" => {
             let (side, on) = branch_and_chain(doc, i);
             grow(doc, i, side, 2, Stereo::None, crate::elements::O);
             let j = grow(doc, i, on, 1, Stereo::None, crate::elements::C);
-            done(Some(j), "Added C=O")
+            done(Some(j), tr("Added C=O"))
         }
         "3" | "a" => {
             let ring = doc.add_ring(6, true, RingAnchor::Atom(i));
-            done(ring.get(3).copied(), "Added a benzene ring")
+            done(ring.get(3).copied(), tr("Added a benzene ring"))
         }
         // The hotspot goes to the ring atom farthest from the attachment.
         "6" | "7" | "u" | "v" => {
@@ -260,13 +279,13 @@ pub fn atom_key(doc: &mut Doc, i: usize, key: &str) -> Option<Done> {
                 _ => 3,
             };
             let ring = doc.add_ring(n, false, RingAnchor::Atom(i));
-            done(ring.get(n / 2).copied(), &format!("Added a {}-membered ring", n))
+            done(ring.get(n / 2).copied(), &trf!("Added a {}-membered ring", n))
         }
         "j" | "J" => {
             let d = doc.free_direction(i);
             let q = grow(doc, i, d, 1, Stereo::None, crate::elements::C);
             chair_on_atom(doc, q, d, key == "J");
-            done(None, "Added a cyclohexane chair")
+            done(None, tr("Added a cyclohexane chair"))
         }
         // At a chain end: the wedge, hash or branch goes to the side, the chain goes on.
         "4" | "5" | "9" if !chain => {
@@ -278,7 +297,7 @@ pub fn atom_key(doc: &mut Doc, i: usize, key: &str) -> Option<Done> {
             let (side, on) = branch_and_chain(doc, i);
             grow(doc, i, side, 1, st, crate::elements::C);
             let j = grow(doc, i, on, 1, Stereo::None, crate::elements::C);
-            done(Some(j), "Added two bonds")
+            done(Some(j), tr("Added two bonds"))
         }
         "4" | "5" | "9" => {
             let (d1, d2) = two_dirs(doc, i);
@@ -289,31 +308,31 @@ pub fn atom_key(doc: &mut Doc, i: usize, key: &str) -> Option<Done> {
             };
             grow(doc, i, d1, 1, Stereo::None, crate::elements::C);
             let j = grow(doc, i, d2, 1, st, crate::elements::C);
-            done(Some(j), "Added two bonds")
+            done(Some(j), tr("Added two bonds"))
         }
         "K" => {
             if chain {
                 let (d1, d2) = two_dirs(doc, i);
                 grow(doc, i, d1, 1, Stereo::Wedge, crate::elements::C);
                 grow(doc, i, d2, 1, Stereo::Hash, crate::elements::C);
-                done(None, "Added a wedged and a hashed bond")
+                done(None, tr("Added a wedged and a hashed bond"))
             } else {
                 let d = into_dir(doc, i).unwrap_or(vec2(-1.0, 0.0));
                 let mut last = i;
                 for a in [90f32, 180.0, 270.0] {
                     last = grow(doc, i, rot(d, a.to_radians()), 1, Stereo::None, crate::elements::C);
                 }
-                done(Some(last), "Added a tert-butyl group")
+                done(Some(last), tr("Added a tert-butyl group"))
             }
         }
         "8" => {
             let j = grow(doc, i, doc.free_direction(i), 2, Stereo::None, crate::elements::C);
-            done(Some(j), "Added C=C")
+            done(Some(j), tr("Added C=C"))
         }
         "z" => {
             let d = into_dir(doc, i).map(|d| -d).unwrap_or(doc.free_direction(i));
             let j = grow(doc, i, d, 3, Stereo::None, crate::elements::C);
-            done(Some(j), "Added C≡C")
+            done(Some(j), tr("Added C≡C"))
         }
         // The atom becomes a sulfonyl S; at a chain end the chain goes on from it.
         "k" => {
@@ -322,15 +341,15 @@ pub fn atom_key(doc: &mut Doc, i: usize, key: &str) -> Option<Done> {
             let (d1, d2) = two_dirs(doc, i);
             grow(doc, i, d1, 2, Stereo::None, crate::elements::O);
             grow(doc, i, d2, 2, Stereo::None, crate::elements::O);
-            done(next, "Added SO2")
+            done(next, tr("Added SO2"))
         }
         "+" | "=" => {
             doc.atoms[i].charge = (doc.atoms[i].charge + 1).min(9);
-            done(None, "Charge raised")
+            done(None, tr("Charge raised"))
         }
         "-" | "−" => {
             doc.atoms[i].charge = (doc.atoms[i].charge - 1).max(-9);
-            done(None, "Charge lowered")
+            done(None, tr("Charge lowered"))
         }
         _ => None,
     }
@@ -372,7 +391,7 @@ pub fn bond_key(doc: &mut Doc, bi: usize, key: &str) -> Option<Done> {
         "8" => ring(doc, 8, false),
         _ => return None,
     }
-    done(None, "Bond changed")
+    done(None, tr("Bond changed"))
 }
 
 /// The neighbour of `i` lying most in direction `dir` (for moving the hotspot with arrow keys).

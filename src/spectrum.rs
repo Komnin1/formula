@@ -4,6 +4,7 @@
 //! is their sum. The area under a peak follows the number of nuclei, so a broad O–H is low.
 
 use crate::nmr::{self, Peak};
+use crate::lang::tr;
 use crate::render::{Canvas, Face, SvgCanvas};
 use egui::{Color32, Pos2, Rect, Vec2, pos2, vec2};
 
@@ -31,6 +32,9 @@ pub struct Look {
     pub stroke: f32,
     pub min_width: f32,
     pub axis: Color32,
+    /// The shifts over the peaks, and the solvent's name over its peak.
+    pub label: Color32,
+    pub solvent: Color32,
     pub axis_title: &'static str,
     /// A heading such as "¹H NMR (predicted, 400 MHz, CDCl₃)".
     pub title: bool,
@@ -41,12 +45,14 @@ pub struct Look {
 pub const PANEL: Look = Look {
     left_top: vec2(10.0, 18.0),
     right_bottom: vec2(10.0, 30.0),
-    font: 9.5,
+    font: 10.0,
     label_rows: 1,
     stroke: 1.2,
     min_width: 2.0,
     axis: Color32::from_gray(150),
-    axis_title: "δ (ppm)",
+    label: Color32::from_gray(60),
+    solvent: Color32::from_gray(150),
+    axis_title: txt!("δ (ppm)"),
     title: false,
     helvetica: false,
 };
@@ -59,6 +65,8 @@ const PICTURE: Look = Look {
     stroke: 0.9,
     min_width: 0.8,
     axis: Color32::from_gray(70),
+    label: Color32::from_gray(60),
+    solvent: Color32::from_gray(150),
     axis_title: "ppm",
     title: true,
     helvetica: true,
@@ -247,7 +255,7 @@ pub fn draw(cv: &mut dyn Canvas, rect: Rect, s: &Spectrum, look: &Look, pointer:
         centred(cv, pos2(px, plot.bottom() + 4.0), &format!("{}", t as i32).replace('-', "−"), look.font, look.axis);
         t += step;
     }
-    centred(cv, pos2(plot.center().x, rect.bottom() - 1.0 - line_h), look.axis_title, look.font, look.axis);
+    centred(cv, pos2(plot.center().x, rect.bottom() - 1.0 - line_h), if look.title { look.axis_title } else { tr(look.axis_title) }, look.font, look.axis);
     if look.title {
         let text = format!("{} NMR (predicted, {} MHz, {})", s.name(), s.freq().round() as u32, s.solvent);
         rich(cv, Some(rect.min + vec2(look.left_top.x, 12.0)), &text, look.font * 1.2, Color32::from_gray(40), look);
@@ -277,7 +285,7 @@ pub fn draw(cv: &mut dyn Canvas, rect: Rect, s: &Spectrum, look: &Look, pointer:
         let g = half(1.0);
         let pts = curve(&[Line { x: px, g, h }], (px - 12.0 * g).max(plot.left()), (px + 12.0 * g).min(plot.right()));
         trace(cv, &pts, 1.0, look.stroke, Color32::from_gray(185));
-        centred(cv, pos2(px, base - h - 2.0 - line_h), s.solvent, look.font * 0.9, Color32::from_gray(150));
+        centred(cv, pos2(px, base - h - 2.0 - line_h), s.solvent, look.font * 0.9, look.solvent);
     }
     if s.peaks.is_empty() {
         return None;
@@ -310,7 +318,7 @@ pub fn draw(cv: &mut dyn Canvas, rect: Rect, s: &Spectrum, look: &Look, pointer:
     let mut order: Vec<usize> = (0..s.peaks.len()).collect();
     order.sort_by(|a, b| s.peaks[*b].count.cmp(&s.peaks[*a].count));
     let mut used: Vec<Rect> = Vec::new();
-    let label = Color32::from_gray(60);
+    let label = look.label;
     for k in order {
         let pk = s.peaks[k];
         let text = if s.nucleus == 1 { format!("{:.2}", pk.shift) } else { format!("{:.1}", pk.shift) }.replace('-', "−");
@@ -356,11 +364,11 @@ pub fn save(s: &Spectrum, ctx: &egui::Context, path: &std::path::Path) -> Result
         "eps" | "ps" => page(true),
         "png" | "jpg" | "jpeg" | "gif" | "bmp" | "tif" | "tiff" => {
             // About 300 dpi.
-            let (w, h, px) = crate::clip::rasterize_svg(&svg(s, ctx), 4000.0).ok_or("the picture could not be drawn")?;
+            let (w, h, px) = crate::clip::rasterize_svg(&svg(s, ctx), 4000.0).ok_or(tr("the picture could not be drawn"))?;
             let img = egui::ColorImage::from_rgba_premultiplied([w as usize, h as usize], &px);
             return crate::export::save_image(&img, None, path);
         }
-        other => return Err(format!("unknown picture type .{}", other)),
+        other => return Err(trf!("unknown picture type .{}", other)),
     };
     std::fs::write(path, data).map_err(|e| e.to_string())
 }

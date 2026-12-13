@@ -26,9 +26,9 @@ impl App {
         self.dirty = true;
         let sym = elements::symbol(el);
         self.status(if mass == 0 {
-            format!("{} atom(s) set to natural {}", atoms.len(), sym)
+            trn!(atoms.len(), "{} atom set to natural {}", "{} atoms set to natural {}", atoms.len(), sym)
         } else {
-            format!("{} atom(s) labelled as {}{}", atoms.len(), elements::superscript_number(mass), sym)
+            trn!(atoms.len(), "{} atom labelled as {}{}", "{} atoms labelled as {}{}", atoms.len(), elements::superscript_number(mass), sym)
         });
     }
 
@@ -36,7 +36,7 @@ impl App {
     pub(super) fn isotope_menu(&mut self, ui: &mut egui::Ui, atom: Option<usize>) {
         let targets = self.isotope_targets(atom);
         let Some(&first) = targets.first() else {
-            ui.label(egui::RichText::new("Select atoms, or right-click one.").color(Color32::GRAY));
+            ui.label(egui::RichText::new(tr("Select atoms, or right-click one.")).color(look::muted(ui)));
             return;
         };
         // The element of the clicked atom, or the most common one in the selection.
@@ -55,16 +55,16 @@ impl App {
         let current = self.doc.atoms[first].isotope;
         let n = targets.iter().filter(|&&i| self.doc.atoms[i].el == el).count();
         if targets.len() > 1 {
-            ui.label(egui::RichText::new(format!("{} {} atom(s)", n, sym)).color(Color32::GRAY));
+            ui.label(egui::RichText::new(trn!(n, "{} {} atom", "{} {} atoms", n, sym)).color(look::muted(ui)));
         }
-        if ui.radio(current == 0, format!("Natural {}", sym)).clicked() {
+        if ui.radio(current == 0, trf!("Natural {}", sym)).clicked() {
             self.set_isotope(&targets, el, 0);
             ui.close();
         }
         for a in elements::known_isotopes(el) {
             let name = match (el, a) {
-                (1, 2) => "²H (D, deuterium)".to_string(),
-                (1, 3) => "³H (T, tritium)".to_string(),
+                (1, 2) => tr("²H (D, deuterium)").to_string(),
+                (1, 3) => tr("³H (T, tritium)").to_string(),
                 _ => format!("{}{}", elements::superscript_number(a), sym),
             };
             let mass = elements::isotope_mass(el, a).map(|m| format!("  {:.4}", m)).unwrap_or_default();
@@ -75,16 +75,16 @@ impl App {
         }
         ui.separator();
         ui.horizontal(|ui| {
-            ui.label("Mass number:");
+            ui.label(tr("Mass number:"));
             ui.add(egui::DragValue::new(&mut self.iso_other).range(1..=300));
-            if ui.button("Set").clicked() {
+            if ui.button(tr("Set")).clicked() {
                 let m = self.iso_other;
                 self.set_isotope(&targets, el, m);
                 ui.close();
             }
         });
         if elements::isotope_mass(el, self.iso_other).is_none() {
-            ui.label(egui::RichText::new("Not in the isotope table: shown, but masses use the natural element.").small().color(Color32::GRAY));
+            ui.label(egui::RichText::new(tr("Not in the isotope table: shown, but masses use the natural element.")).small().color(look::muted(ui)));
         }
     }
 
@@ -93,7 +93,7 @@ impl App {
     pub(super) fn isotope_items(&mut self, m: &mut dyn super::Menu) {
         let targets = self.isotope_targets(None);
         let Some(&first) = targets.first() else {
-            m.note("Select atoms, or right-click one.");
+            m.note(tr("Select atoms, or right-click one."));
             return;
         };
         let mut count: Vec<(u8, usize)> = Vec::new();
@@ -107,13 +107,13 @@ impl App {
         let el = count.iter().max_by_key(|c| c.1).map(|c| c.0).unwrap_or(self.doc.atoms[first].el);
         let sym = elements::symbol(el);
         let current = self.doc.atoms[first].isotope;
-        if m.check(current == 0, &format!("Natural {}", sym), "") {
+        if m.check(current == 0, &trf!("Natural {}", sym), "") {
             self.set_isotope(&targets, el, 0);
         }
         for a in elements::known_isotopes(el) {
             let name = match (el, a) {
-                (1, 2) => "²H (D, deuterium)".to_string(),
-                (1, 3) => "³H (T, tritium)".to_string(),
+                (1, 2) => tr("²H (D, deuterium)").to_string(),
+                (1, 3) => tr("³H (T, tritium)").to_string(),
                 _ => format!("{}{}", elements::superscript_number(a), sym),
             };
             let mass = elements::isotope_mass(el, a).map(|m| format!("  {:.4}", m)).unwrap_or_default();
@@ -122,7 +122,7 @@ impl App {
             }
         }
         m.separator();
-        m.note("Other mass numbers: right-click an atom ▸ Isotope.");
+        m.note(tr("Other mass numbers: right-click an atom ▸ Isotope."));
     }
 
     /// Right-click menu on an atom.
@@ -137,24 +137,24 @@ impl App {
             None if atom.isotope != 0 => format!("{}{}", elements::superscript_number(atom.isotope), elements::symbol(atom.el)),
             None => elements::symbol(atom.el).to_string(),
         };
-        ui.label(egui::RichText::new(format!("Atom: {}", title)).strong());
-        ui.menu_button("Isotope", |ui| self.isotope_menu(ui, Some(a)));
+        ui.label(egui::RichText::new(trf!("Atom: {}", title)).strong());
+        ui.menu_button(tr("Isotope"), |ui| self.isotope_menu(ui, Some(a)));
         ui.separator();
-        if ui.button("Charge +1").clicked() {
+        if ui.button(tr("Charge +1")).clicked() {
             self.checkpoint();
             let c = &mut self.doc.atoms[a].charge;
             *c = (*c + 1).min(9);
             self.dirty = true;
             ui.close();
         }
-        if ui.button("Charge −1").clicked() {
+        if ui.button(tr("Charge −1")).clicked() {
             self.checkpoint();
             let c = &mut self.doc.atoms[a].charge;
             *c = (*c - 1).max(-9);
             self.dirty = true;
             ui.close();
         }
-        if ui.button("Edit Label…").clicked() {
+        if ui.button(tr("Edit Label…")).clicked() {
             let text = current_label(&self.doc, a);
             self.editing = Some(Editing::Label { atom: a, text, fresh: false });
             self.edit_focus = true;

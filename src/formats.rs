@@ -4,6 +4,7 @@
 use crate::chem;
 use crate::doc::*;
 use crate::elements;
+use crate::lang::tr;
 use crate::xml;
 use egui::{Vec2, pos2, vec2};
 use std::collections::HashMap;
@@ -29,7 +30,7 @@ pub fn parse_smiles_oriented(s: &str, orient: &dyn Fn(&mut Doc)) -> Result<Doc, 
     let s = s.trim();
     let s = s.split_whitespace().next().unwrap_or("");
     if s.is_empty() {
-        return Err("empty SMILES".into());
+        return Err(tr("empty SMILES").into());
     }
     let mut d = Doc::default();
     let mut arom: Vec<bool> = Vec::new();
@@ -53,11 +54,11 @@ pub fn parse_smiles_oriented(s: &str, orient: &dyn Fn(&mut Doc)) -> Result<Doc, 
         let c = ch[i];
         match c {
             '(' => {
-                stack.push(prev.ok_or("branch before atom")?);
+                stack.push(prev.ok_or(tr("branch before atom"))?);
                 i += 1;
             }
             ')' => {
-                prev = Some(stack.pop().ok_or("unbalanced )")?);
+                prev = Some(stack.pop().ok_or(tr("unbalanced )"))?);
                 i += 1;
             }
             '-' => { pending = Some((1, Stereo::None)); i += 1; }
@@ -71,12 +72,12 @@ pub fn parse_smiles_oriented(s: &str, orient: &dyn Fn(&mut Doc)) -> Result<Doc, 
                 let num: u32 = if c == '%' {
                     let n: String = ch[i + 1..(i + 3).min(ch.len())].iter().collect();
                     i += 3;
-                    n.parse().map_err(|_| "bad ring number")?
+                    n.parse().map_err(|_| tr("bad ring number"))?
                 } else {
                     i += 1;
                     c.to_digit(10).unwrap()
                 };
-                let cur = prev.ok_or("ring bond before atom")?;
+                let cur = prev.ok_or(tr("ring bond before atom"))?;
                 let ord = pending.take().map(|p| p.0);
                 if let Some((other, o2)) = rings.remove(&num) {
                     connect(&mut d, &mut bond_arom, &arom, other, cur, ord.or(o2));
@@ -90,7 +91,7 @@ pub fn parse_smiles_oriented(s: &str, orient: &dyn Fn(&mut Doc)) -> Result<Doc, 
                 }
             }
             '[' => {
-                let j = ch[i..].iter().position(|&x| x == ']').ok_or("unclosed [")? + i;
+                let j = ch[i..].iter().position(|&x| x == ']').ok_or(tr("unclosed ["))? + i;
                 let inner: String = ch[i + 1..j].iter().collect();
                 i = j + 1;
                 let (z, is_arom, hcount, charge, iso, chirality) = parse_bracket(&inner)?;
@@ -137,9 +138,9 @@ pub fn parse_smiles_oriented(s: &str, orient: &dyn Fn(&mut Doc)) -> Result<Doc, 
                 } else if "bcnops".contains(c) {
                     (c.to_ascii_uppercase().to_string(), 1, true)
                 } else {
-                    return Err(format!("unexpected '{}'", c));
+                    return Err(trf!("unexpected '{}'", c));
                 };
-                let z = elements::by_symbol(&sym).ok_or("unknown element")?;
+                let z = elements::by_symbol(&sym).ok_or(tr("unknown element"))?;
                 let idx = d.add_atom(pos2(0.0, 0.0), z);
                 arom.push(is_arom);
                 explicit_h.push(None);
@@ -154,11 +155,11 @@ pub fn parse_smiles_oriented(s: &str, orient: &dyn Fn(&mut Doc)) -> Result<Doc, 
                 prev = Some(idx);
                 i += len;
             }
-            _ => return Err(format!("unexpected '{}'", c)),
+            _ => return Err(trf!("unexpected '{}'", c)),
         }
     }
     if !rings.is_empty() {
-        return Err("unclosed ring".into());
+        return Err(tr("unclosed ring").into());
     }
     kekulize(&mut d, &arom, &bond_arom, &explicit_h)?;
     // Bracket atoms with unusual hydrogen counts: show as radicals so the count matches.
@@ -254,7 +255,7 @@ fn parse_bracket(s: &str) -> Result<(u8, bool, i32, i32, u16, u8), String> {
         i += 1;
     }
     if i >= ch.len() {
-        return Err("empty bracket atom".into());
+        return Err(tr("empty bracket atom").into());
     }
     let (z, arom) = if ch[i].is_ascii_lowercase() {
         let two: String = ch[i..(i + 2).min(ch.len())].iter().collect();
@@ -262,7 +263,7 @@ fn parse_bracket(s: &str) -> Result<(u8, bool, i32, i32, u16, u8), String> {
             i += 2;
             (elements::by_symbol_loose(&two).unwrap(), true)
         } else {
-            let z = elements::by_symbol(&ch[i].to_ascii_uppercase().to_string()).ok_or("bad aromatic atom")?;
+            let z = elements::by_symbol(&ch[i].to_ascii_uppercase().to_string()).ok_or(tr("bad aromatic atom"))?;
             i += 1;
             (z, true)
         }
@@ -277,7 +278,7 @@ fn parse_bracket(s: &str) -> Result<(u8, bool, i32, i32, u16, u8), String> {
         } else {
             i += 1;
         }
-        (elements::by_symbol(&sym).ok_or_else(|| format!("unknown element {}", sym))?, false)
+        (elements::by_symbol(&sym).ok_or_else(|| trf!("unknown element {}", sym))?, false)
     };
     let mut chirality = 0u8;
     while i < ch.len() && ch[i] == '@' {
@@ -394,7 +395,7 @@ fn kekulize(d: &mut Doc, arom: &[bool], bond_arom: &[bool], explicit_h: &[Option
         chosen.clear();
         steps = 0;
         if !solve(d, &need, &mut matched, &cand, &mut chosen, &mut steps) {
-            return Err("could not assign aromatic double bonds".into());
+            return Err(tr("could not assign aromatic double bonds").into());
         }
     }
     for k in chosen {
@@ -706,7 +707,7 @@ fn atom_from_symbol(sym: &str, pos: egui::Pos2) -> Atom {
 pub fn read_molfile(text: &str) -> Result<Doc, String> {
     let lines: Vec<&str> = text.lines().collect();
     if lines.len() < 4 {
-        return Err("molfile too short".into());
+        return Err(tr("molfile too short").into());
     }
     let counts = lines[3];
     let mut d = Doc::default();
@@ -746,8 +747,8 @@ pub fn read_molfile(text: &str) -> Result<Doc, String> {
                 d.atoms.push(a);
             } else if in_bonds && f.len() >= 4 {
                 let order: u8 = f[1].parse().unwrap_or(1);
-                let a: usize = f[2].parse::<usize>().map_err(|_| "bad bond")? - 1;
-                let b: usize = f[3].parse::<usize>().map_err(|_| "bad bond")? - 1;
+                let a: usize = f[2].parse::<usize>().map_err(|_| tr("bad bond"))? - 1;
+                let b: usize = f[3].parse::<usize>().map_err(|_| tr("bad bond"))? - 1;
                 let mut st = Stereo::None;
                 for kv in &f[4..] {
                     if let Some(v) = kv.strip_prefix("CFG=") {
@@ -760,10 +761,10 @@ pub fn read_molfile(text: &str) -> Result<Doc, String> {
             }
         }
     } else {
-        let na: usize = counts.get(0..3).unwrap_or("0").trim().parse().map_err(|_| "bad counts line")?;
-        let nb: usize = counts.get(3..6).unwrap_or("0").trim().parse().map_err(|_| "bad counts line")?;
+        let na: usize = counts.get(0..3).unwrap_or("0").trim().parse().map_err(|_| tr("bad counts line"))?;
+        let nb: usize = counts.get(3..6).unwrap_or("0").trim().parse().map_err(|_| tr("bad counts line"))?;
         for k in 0..na {
-            let l = lines.get(4 + k).ok_or("missing atom line")?;
+            let l = lines.get(4 + k).ok_or(tr("missing atom line"))?;
             let x: f32 = l.get(0..10).unwrap_or("0").trim().parse().unwrap_or(0.0);
             let y: f32 = l.get(10..20).unwrap_or("0").trim().parse().unwrap_or(0.0);
             let sym = l.get(31..34).unwrap_or("C").trim();
@@ -776,9 +777,9 @@ pub fn read_molfile(text: &str) -> Result<Doc, String> {
             d.atoms.push(a);
         }
         for k in 0..nb {
-            let l = lines.get(4 + na + k).ok_or("missing bond line")?;
-            let a: usize = l.get(0..3).unwrap_or("0").trim().parse::<usize>().map_err(|_| "bad bond")?;
-            let b: usize = l.get(3..6).unwrap_or("0").trim().parse::<usize>().map_err(|_| "bad bond")?;
+            let l = lines.get(4 + na + k).ok_or(tr("missing bond line"))?;
+            let a: usize = l.get(0..3).unwrap_or("0").trim().parse::<usize>().map_err(|_| tr("bad bond"))?;
+            let b: usize = l.get(3..6).unwrap_or("0").trim().parse::<usize>().map_err(|_| tr("bad bond"))?;
             let order: u8 = l.get(6..9).unwrap_or("1").trim().parse().unwrap_or(1);
             let st: u8 = l.get(9..12).unwrap_or("0").trim().parse().unwrap_or(0);
             if a == 0 || b == 0 || a > na || b > na {
@@ -861,7 +862,7 @@ pub fn read_sdf(text: &str) -> Result<Doc, String> {
         x += b.width() + BOND_LEN * 2.0;
     }
     if out.atoms.is_empty() {
-        return Err("no structures found".into());
+        return Err(tr("no structures found").into());
     }
     Ok(out)
 }
@@ -957,7 +958,7 @@ fn lay_out_reaction(re: Vec<Doc>, pr: Vec<Doc>) -> Doc {
 pub fn read_rxn(text: &str) -> Result<Doc, String> {
     let lines: Vec<&str> = text.lines().collect();
     if lines.is_empty() || !lines[0].starts_with("$RXN") {
-        return Err("not a reaction file".into());
+        return Err(tr("not a reaction file").into());
     }
     if lines[0].contains("V3000") {
         // Split into CTAB blocks.
@@ -981,7 +982,7 @@ pub fn read_rxn(text: &str) -> Result<Doc, String> {
         }
         return Ok(lay_out_reaction(re, pr));
     }
-    let counts = lines.get(4).ok_or("missing counts")?;
+    let counts = lines.get(4).ok_or(tr("missing counts"))?;
     let nr: usize = counts.get(0..3).unwrap_or("0").trim().parse().unwrap_or(0);
     let np: usize = counts.get(3..6).unwrap_or("0").trim().parse().unwrap_or(0);
     let mols: Vec<&str> = text.split("$MOL").skip(1).collect();
@@ -1083,7 +1084,7 @@ pub fn read_cml(text: &str) -> Result<Doc, String> {
         d.bonds.push(Bond { a: x, b: y, order, stereo, dbl: DblPos::Auto, color: None, extra: None });
     }
     if d.atoms.is_empty() {
-        return Err("no atoms in CML".into());
+        return Err(tr("no atoms in CML").into());
     }
     place_raw(&mut d, &raw);
     Ok(d)

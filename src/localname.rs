@@ -1,0 +1,309 @@
+//! Compound names in other languages than English.
+//!
+//! Formula works a name out in English. Two things differ in another language:
+//!
+//! - The order of the prefixes is alphabetical in that language (Japanese, Korean and
+//!   Chinese keep the English order), and where two numberings are
+//!   equally good the prefix cited first gets the lower locant. So the namer asks here how a
+//!   prefix is spelled (`spelling`) whenever it compares two of them.
+//! - The words. The finished English name is cut into its parts ("but", "an", "ol"), each part
+//!   is looked up, and the language's grammar puts acids, esters and salts together.
+//!
+//! A name with any part that isn't known stays English as a whole, in the English order; a name
+//! is never written half in one language and half in another.
+
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::sync::RwLock;
+
+#[path = "localname_ru.rs"]
+pub mod ru;
+#[path = "localname_ru_common.rs"]
+mod ru_common;
+#[path = "localname_latin.rs"]
+pub mod latin;
+#[path = "localname_asia.rs"]
+pub mod asia;
+#[path = "localname_zh.rs"]
+pub mod zh;
+#[cfg(test)]
+#[path = "localname_back.rs"]
+mod back;
+
+/// How one language writes names.
+pub struct Grammar {
+    /// The code of the interface language it goes with.
+    pub code: &'static str,
+    /// A prefix or another piece of a name ("2-chloroethyl", "(propan-2-yl)").
+    pub piece: fn(&str) -> Option<String>,
+    /// A whole name, with its words in the language's order ("butanoic acid", "ethyl acetate").
+    pub whole: fn(&str) -> Option<String>,
+    /// Prefixes stay in the English order: names that write the sounds of the English ones, and
+    /// Chinese.
+    pub english_order: bool,
+}
+
+/// The languages names can be written in.
+pub static GRAMMARS: &[Grammar] = &[
+    Grammar { code: "ru", piece: ru::piece, whole: ru::whole, english_order: false },
+    Grammar { code: "de", piece: latin::piece::<{ latin::DE }>, whole: latin::whole::<{ latin::DE }>, english_order: false },
+    Grammar { code: "fr", piece: latin::piece::<{ latin::FR }>, whole: latin::whole::<{ latin::FR }>, english_order: false },
+    Grammar { code: "es", piece: latin::piece::<{ latin::ES }>, whole: latin::whole::<{ latin::ES }>, english_order: false },
+    Grammar { code: "pt-BR", piece: latin::piece::<{ latin::PT }>, whole: latin::whole::<{ latin::PT }>, english_order: false },
+    Grammar { code: "ja", piece: asia::piece::<{ asia::JA }>, whole: asia::whole::<{ asia::JA }>, english_order: true },
+    Grammar { code: "ko", piece: asia::piece::<{ asia::KO }>, whole: asia::whole::<{ asia::KO }>, english_order: true },
+    Grammar { code: "zh-CN", piece: zh::piece, whole: zh::whole, english_order: true },
+];
+
+/// The languages whose names a native speaker has checked. Formula warns before it switches to
+/// names in any other.
+pub const CHECKED: &[&str] = &["ru"];
+
+/// The language chosen for names. They are in it while the interface is, and in English otherwise.
+static CHOSEN: RwLock<Option<String>> = RwLock::new(None);
+
+pub fn choose(code: Option<&str>) {
+    *CHOSEN.write().unwrap() = code.map(str::to_string);
+}
+
+/// Names can be written in the language of the interface.
+pub fn available() -> Option<&'static Grammar> {
+    grammar(&crate::lang::code())
+}
+
+/// The language names are written in now; None is English.
+pub fn current() -> Option<&'static Grammar> {
+    available().filter(|g| CHOSEN.read().unwrap().as_deref() == Some(g.code))
+}
+
+pub fn grammar(code: &str) -> Option<&'static Grammar> {
+    GRAMMARS.iter().find(|g| g.code == code)
+}
+
+thread_local! {
+    /// The language whose alphabet orders the prefixes of the name being worked out.
+    static ORDER: Cell<Option<&'static Grammar>> = const { Cell::new(None) };
+    /// Prefixes already spelled in that language: the namer compares the same few many times.
+    static SPELLED: RefCell<HashMap<String, String>> = RefCell::new(HashMap::new());
+}
+
+/// Work out names in the prefix order of `g`.
+fn in_order_of<T>(g: &'static Grammar, f: impl FnOnce() -> T) -> T {
+    /// Puts English back even if the namer panics.
+    struct Back;
+    impl Drop for Back {
+        fn drop(&mut self) {
+            ORDER.set(None);
+            SPELLED.with_borrow_mut(|s| s.clear());
+        }
+    }
+    ORDER.set(Some(g));
+    let _back = Back;
+    f()
+}
+
+/// A prefix as it is sorted: accents don't count ("éthyl" is under "e"), and neither do the
+/// hyphens inside Portuguese words ("di-hidro").
+fn sorted_as(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let ch: Vec<char> = s.chars().collect();
+    for (i, &c) in ch.iter().enumerate() {
+        let inside = c == '-' && i > 0 && "aeioulnr".contains(ch[i - 1]) && ch.get(i + 1).is_some_and(|c| "hio".contains(*c));
+        if !inside {
+            out.push(match c {
+                'á' | 'à' | 'â' | 'ã' | 'ä' => 'a',
+                'é' | 'è' | 'ê' | 'ë' => 'e',
+                'í' | 'ï' | 'î' => 'i',
+                'ó' | 'ô' | 'õ' | 'ö' => 'o',
+                'ú' | 'ü' | 'û' => 'u',
+                c => c,
+            });
+        }
+    }
+    out
+}
+
+/// A prefix as it is spelled, for sorting, in the language whose order is in use (English
+/// otherwise).
+pub fn spelling(prefix: &str) -> String {
+    let Some(g) = ORDER.get() else { return prefix.to_string() };
+    if let Some(s) = SPELLED.with_borrow(|m| m.get(prefix).cloned()) {
+        return s;
+    }
+    // A prefix that can't be written leaves the whole name in English anyway.
+    let s = sorted_as(&(g.piece)(prefix).unwrap_or_else(|| prefix.to_string()));
+    SPELLED.with_borrow_mut(|m| m.insert(prefix.to_string(), s.clone()));
+    s
+}
+
+/// The systematic and the usual name of a structure in the language `g`: both in English when
+/// the systematic one can't be written in `g`. `name` works the two names out.
+pub fn names(g: Option<&'static Grammar>, name: impl Fn() -> (Option<String>, Option<String>)) -> (Option<String>, Option<String>) {
+    let Some(g) = g else { return name() };
+    let (iupac, usual) = if g.english_order { name() } else { in_order_of(g, &name) };
+    let local_usual = usual.as_deref().and_then(g.whole);
+    match iupac.as_deref() {
+        Some(i) => match (g.whole)(i) {
+            // The same word for both ("бензол") is given once.
+            Some(i) => {
+                let usual = local_usual.filter(|u| *u != i);
+                (Some(i), usual)
+            }
+            None => name(),
+        },
+        None => match local_usual {
+            Some(u) => (None, Some(u)),
+            None => (None, usual),
+        },
+    }
+}
+
+/// One name (of a salt, or of a formula written as text) in the language `g`, or in English.
+pub fn one(g: Option<&'static Grammar>, name: impl Fn() -> Option<String>) -> Option<String> {
+    names(g, || (name(), None)).0
+}
+
+// ---------------------------------------------------------------------------
+// Cutting names into parts
+
+/// The parts of names, English to another language. "indol(e)" stands for the part with and
+/// without its final "e"; "al$" for one that only ends a word.
+pub struct Lexicon {
+    parts: HashMap<String, (String, bool)>,
+    longest: usize,
+    /// Puts the next part of a word after those before it.
+    join: fn(&mut String, &str),
+    /// Finishes a word after its last part.
+    ending: fn(String) -> String,
+}
+
+impl Lexicon {
+    /// `short` gives the form a part takes where English drops the "e" ("benceno", "bencen").
+    pub fn new(table: impl Iterator<Item = (&'static str, &'static str)>, short: fn(&str) -> String, join: fn(&mut String, &str)) -> Self {
+        let mut parts = HashMap::new();
+        for (en, local) in table {
+            let (en, end) = en.strip_suffix('$').map_or((en, false), |e| (e, true));
+            match en.strip_suffix("(e)") {
+                Some(stem) => {
+                    parts.insert(stem.to_string(), (short(local), end));
+                    parts.insert(format!("{stem}e"), (local.to_string(), end));
+                }
+                None => {
+                    parts.insert(en.to_string(), (local.to_string(), end));
+                }
+            }
+        }
+        let longest = parts.keys().map(|k| k.len()).max().unwrap_or(0);
+        Lexicon { parts, longest, join, ending: |w| w }
+    }
+
+    pub fn ending(self, ending: fn(String) -> String) -> Self {
+        Lexicon { ending, ..self }
+    }
+
+    /// A run of letters cut into the fewest parts, the first as long as possible.
+    pub fn word(&self, w: &str) -> Option<String> {
+        if !w.is_ascii() {
+            return None;
+        }
+        let n = w.len();
+        // For each position: how many parts the rest takes, and the length of the first.
+        let mut best: Vec<Option<(usize, usize)>> = vec![None; n + 1];
+        best[n] = Some((0, 0));
+        for i in (0..n).rev() {
+            for len in (1..=self.longest.min(n - i)).rev() {
+                let Some(&(_, end)) = self.parts.get(&w[i..i + len]) else { continue };
+                if end && i + len < n {
+                    continue;
+                }
+                if let Some((k, _)) = best[i + len] {
+                    if best[i].is_none_or(|b| k + 1 < b.0) {
+                        best[i] = Some((k + 1, len));
+                    }
+                }
+            }
+        }
+        let mut out = String::new();
+        let mut i = 0;
+        while i < n {
+            let (_, len) = best[i]?;
+            (self.join)(&mut out, &self.parts[&w[i..i + len]].0);
+            i += len;
+        }
+        Some((self.ending)(out))
+    }
+
+    /// A piece of a name: its runs of small letters are looked up, everything else (locants,
+    /// brackets, stereodescriptors, element symbols) stays.
+    pub fn piece(&self, s: &str) -> Option<String> {
+        let ch: Vec<char> = s.chars().collect();
+        let mut out = String::new();
+        let mut i = 0;
+        while i < ch.len() {
+            if !ch[i].is_ascii_lowercase() {
+                // Anything else that is a letter must be one of those that stay.
+                out.push(ch[i]);
+                i += 1;
+                continue;
+            }
+            let from = i;
+            while i < ch.len() && ch[i].is_ascii_lowercase() {
+                i += 1;
+            }
+            let w: String = ch[from..i].iter().collect();
+            let before = from.checked_sub(1).map(|k| ch[k]);
+            let after = ch.get(i).copied();
+            // Letters of fusion descriptors ("[2,3-b]") and locants ("4a", "8aH").
+            let locant = w.len() == 1
+                && (before.is_some_and(|c| c.is_ascii_digit() || c == '′')
+                    || (before.is_none_or(|c| "-,[:′".contains(c)) && after.is_none_or(|c| "],-:′′″".contains(c)) && s.contains('[')));
+            if locant {
+                out.push_str(&w);
+            } else {
+                out.push_str(&self.word(&w)?);
+            }
+        }
+        Some(out)
+    }
+}
+
+/// Put a piece of a name in brackets, of the kind that follows those inside it: ( ), [ ], { }.
+pub fn enclose(s: &str) -> String {
+    // "[2.2.1]" and "[2,3-b]" are descriptors, not brackets around a part of the name.
+    let square = s.match_indices('[').any(|(i, _)| {
+        let inner = &s[i + 1..s[i..].find(']').map_or(s.len(), |k| i + k)];
+        inner.split(|c: char| !c.is_alphabetic()).any(|w| w.chars().count() > 1)
+    });
+    if s.contains('{') {
+        format!("({s})")
+    } else if square {
+        format!("{{{s}}}")
+    } else if s.contains('(') {
+        format!("[{s}]")
+    } else {
+        format!("({s})")
+    }
+}
+
+#[cfg(test)]
+mod name_tests {
+    use super::*;
+
+    /// Every usual name in the built-in lists can be written in every language: without it, a
+    /// structure would show its systematic name only.
+    #[test]
+    fn usual_names_are_translated() {
+        for g in GRAMMARS {
+            let mut missing: Vec<&str> = crate::names::all_names().map(|x| x.0).chain(crate::inorganic::WRITTEN.iter().map(|x| x.1)).filter(|n| (g.whole)(n).is_none()).collect();
+            missing.sort_unstable();
+            missing.dedup();
+            if std::env::var_os("FORMULA_PRINT_NAMES").is_some() {
+                let mut all: Vec<String> = crate::names::all_names().map(|x| x.0).chain(crate::inorganic::WRITTEN.iter().map(|x| x.1)).filter_map(|n| Some(format!("{n} = {}", (g.whole)(n)?))).collect();
+                all.sort();
+                all.dedup();
+                println!("{}", all.join("; "));
+            }
+            assert!(missing.is_empty(), "{}: {} usual names without a translation: {}", g.code, missing.len(), missing.join("; "));
+        }
+    }
+}

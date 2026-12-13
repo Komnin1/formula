@@ -52,6 +52,15 @@ else
 fi
 cp "$HERE/icon-compiled/Assets.car" "$HERE/icon-compiled/Formula.icns" "$BUNDLE/Contents/Resources/"
 
+# The interface languages (lang/*.po), so that the system's own windows follow them too.
+LANGUAGES="<string>en</string>"
+for po in "$APP_DIR"/lang/*.po; do
+    if [ -f "$po" ]; then
+        # macOS calls Simplified Chinese zh-Hans.
+        LANGUAGES="$LANGUAGES<string>$(basename "$po" .po | sed 's/^zh-CN$/zh-Hans/')</string>"
+    fi
+done
+
 cat > "$BUNDLE/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -67,6 +76,8 @@ cat > "$BUNDLE/Contents/Info.plist" <<PLIST
     <key>CFBundleShortVersionString</key><string>$VERSION</string>
     <key>CFBundleVersion</key><string>$VERSION</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>CFBundleLocalizations</key><array>$LANGUAGES</array>
     <key>LSMinimumSystemVersion</key><string>11.0</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.education</string>
     <key>NSHighResolutionCapable</key><true/>
@@ -166,6 +177,12 @@ PLIST
 plutil -lint "$BUNDLE/Contents/Info.plist" >/dev/null
 cp "$APP_DIR/LICENSE" "$BUNDLE/Contents/Resources/LICENSE.txt"
 cp "$APP_DIR/THIRD-PARTY.md" "$BUNDLE/Contents/Resources/THIRD-PARTY.txt"
+
+# build-app-store.sh takes the app from here and signs it itself.
+if [ -n "${APP_ONLY:-}" ]; then
+    ditto "$BUNDLE" "$APP_ONLY"
+    exit 0
+fi
 
 # Ad-hoc signature: required to run on Apple silicon. It is not a paid Developer ID, so the
 # first start needs right-click ▸ Open (see README.md).

@@ -9,6 +9,7 @@
 
 use crate::cdx;
 use crate::doc::Doc;
+use crate::lang::tr;
 
 /// Private clipboard type with the CDXML text.
 #[allow(dead_code)]
@@ -279,7 +280,7 @@ pub(crate) mod sys {
         pb.clearContents();
         let ok = pb.setData_forType(Some(&NSData::with_bytes(&r.pdf)), &NSString::from_str("com.adobe.pdf"));
         pb.setData_forType(Some(&NSData::with_bytes(r.cdxml.as_bytes())), &NSString::from_str(CDXML_TYPE));
-        if ok { Ok(()) } else { Err("the clipboard refused the picture".into()) }
+        if ok { Ok(()) } else { Err(tr("the clipboard refused the picture").into()) }
     }
 
     pub fn read_structure() -> Option<Found> {
@@ -461,7 +462,7 @@ mod sys {
             Err(e) if r.object_only => return Err(e),
             Err(_) => {}
         }
-        let _open = Open::new().ok_or("the clipboard is busy")?;
+        let _open = Open::new().ok_or(tr("the clipboard is busy"))?;
         unsafe {
             EmptyClipboard();
             let emf = SetEnhMetaFileBits(r.emf.len() as u32, r.emf.as_ptr());
@@ -471,7 +472,7 @@ mod sys {
                 set_global(CF_DIB, &dib);
             }
             set_global(format(CDXML_TYPE), r.cdxml.as_bytes());
-            if ok { Ok(()) } else { Err("the clipboard refused the picture".into()) }
+            if ok { Ok(()) } else { Err(tr("the clipboard refused the picture").into()) }
         }
     }
 
@@ -544,12 +545,12 @@ mod sys {
     /// Only a metafile on the clipboard (for the Windows checks).
     #[cfg(test)]
     pub fn put_emf_only(emf: &[u8]) -> Result<(), String> {
-        let _open = Open::new().ok_or("the clipboard is busy")?;
+        let _open = Open::new().ok_or(tr("the clipboard is busy"))?;
         unsafe {
             EmptyClipboard();
             let h = SetEnhMetaFileBits(emf.len() as u32, emf.as_ptr());
             if h.is_null() || SetClipboardData(CF_ENHMETAFILE, h as _).is_null() {
-                return Err("the clipboard refused the picture".into());
+                return Err(tr("the clipboard refused the picture").into());
             }
         }
         Ok(())
@@ -605,9 +606,9 @@ mod sys {
     }
 
     pub fn write(r: &Rich) -> Result<(), String> {
-        let (w, h, px) = rasterize_svg(&r.svg, 2400.0).ok_or("the picture could not be drawn")?;
-        let b = board().ok_or("no clipboard (is a desktop session running?)")?;
-        let mut b = b.lock().map_err(|_| "clipboard busy")?;
+        let (w, h, px) = rasterize_svg(&r.svg, 2400.0).ok_or(tr("the picture could not be drawn"))?;
+        let b = board().ok_or(tr("no clipboard (is a desktop session running?)"))?;
+        let mut b = b.lock().map_err(|_| tr("clipboard busy"))?;
         let fp = fingerprint(&px);
         b.set_image(arboard::ImageData { width: w as usize, height: h as usize, bytes: std::borrow::Cow::Owned(px) }).map_err(|e| e.to_string())?;
         *LAST.lock().unwrap() = Some((w as usize, h as usize, fp, r.cdxml.clone()));
@@ -634,7 +635,7 @@ mod sys {
 mod sys {
     use super::*;
     pub fn write(_r: &Rich) -> Result<(), String> {
-        Err("pictures on the clipboard aren't supported on this system".into())
+        Err(tr("pictures on the clipboard aren't supported on this system").into())
     }
     pub fn read_structure() -> Option<Found> {
         None

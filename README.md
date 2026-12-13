@@ -39,10 +39,13 @@ yourself, see [BUILD.md](BUILD.md).
 - 56 arrow styles: reaction, equilibrium (balanced and unbalanced), retrosynthetic, hollow,
   half-headed, curved (electron-pushing) and rotation arrows, plus "no-go" crosses.
 - Shapes, brackets, text and captions with sub- and superscripts, underlining and left,
-  centred, right or justified lines; colours; frames.
+  centred, right or justified lines; frames; any colour, from a colour wheel or by its numbers.
 - Group objects (Object ▸ Group) so they are selected and moved together (groups are kept
   in CDX and CDXML files); move the selection with the arrow keys (Shift for bigger steps).
 - On a Mac the menus are in the menu bar at the top of the screen.
+- In English, German, Spanish, French, Brazilian Portuguese, Russian, Simplified Chinese,
+  Japanese and Korean (View ▸ Language). English is the default. The Russian
+  translation has been checked by a native speaker, the others have not. Translations are in [`lang`](lang/README.md).
 - Label size of selected atoms (Structure ▸ Atom Label Size).
 - Templates: L- and D-amino acids, aromatics, cycloalkanes and conformers, hexoses and
   pentoses (Fischer, Haworth, chair), nucleic bases, DNA and RNA nucleotides; norbornane,
@@ -50,7 +53,7 @@ yourself, see [BUILD.md](BUILD.md).
 - Hot keys for fast structure editing: point at an atom or bond and press a key to change it
   or grow the structure from it. For example, "2" adds a carbonyl, "o" an OH group, "n" an
   NH₂ group, "6" a six-membered ring and "j" a cyclohexane chair. The full list is in
-  Help ▸ Hotkeys Cheat Sheet.
+  Help ▸ Hot Keys Cheat Sheet.
 - Structure clean-up (Structure ▸ Clean Up Structure): evens out the bond lengths and angles
   of the selected structures, or of the whole drawing.
 - Aligning and distributing objects: line up structures, arrows, captions and shapes by
@@ -109,6 +112,7 @@ the analysis, NMR and naming tools.
 - Copy the peak list as text in the common experimental-section style (close to ACS), e.g.
   "¹H NMR (predicted, 400 MHz, CDCl₃) δ 4.10 (q, J = 7.0 Hz, 2H), …".
 - Isotope labels (¹³C, ¹⁵N, ²H) are taken into account, including partial enrichment.
+- A link to the published table of shifts of common impurities (Help ▸ NMR Shifts of Impurities).
 
 <p>
   <img src="shots/nmr-1h.png" alt="Predicted ¹H NMR spectrum with shifts shown on the structure" width="49%">
@@ -117,6 +121,13 @@ the analysis, NMR and naming tools.
 
 ### Names and structures
 
+- **Names in eight more languages.** With the interface in German, French, Spanish, Brazilian
+  Portuguese, Russian, Chinese, Japanese or Korean, View ▸ Compound Names in This Language gives
+  systematic and usual names in that language, with the prefixes in the order of its alphabet:
+  "3-метил-4-этилгексан" for 3-ethyl-4-methylhexane, "1-metil-4-yodobenceno" for
+  1-iodo-4-methylbenzene. Chinese, Japanese and Korean names ("3-乙基-4-甲基己烷",
+  "3-エチル-4-メチルヘキサン", "3-에틸-4-메틸헥세인") keep the English order. The Russian
+  names have been checked by a native speaker, the others have not. Names are typed in English.
 - **Name-to-structure conversion (and vice versa).** Systematic IUPAC names are generated
   for most drawn structures, including bridged, caged and spiro ring systems
   (bicyclo[2.2.1]heptane, tricyclo[3.3.1.1³,⁷]decane, spiro[4.5]decane). *R*/*S* and *E*/*Z*

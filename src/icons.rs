@@ -1,6 +1,7 @@
 //! Tool palette icons, drawn with simple shapes.
 
 use crate::doc::{ShapeKind, Stereo};
+use crate::lang::tr;
 use egui::{Color32, Painter, Pos2, Rect, Shape, Stroke, pos2, vec2};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -23,48 +24,53 @@ pub enum Tool {
 impl Tool {
     pub fn name(&self) -> String {
         match self {
-            Tool::Lasso => "Lasso".into(),
-            Tool::Marquee => "Marquee".into(),
-            Tool::Eraser => "Eraser".into(),
-            Tool::Text => "Text".into(),
-            Tool::Bond(1, Stereo::None) => "Solid Bond".into(),
-            Tool::Bond(2, _) => "Double Bond".into(),
-            Tool::Bond(3, _) => "Triple Bond".into(),
-            Tool::Bond(_, Stereo::Dashed) => "Dashed Bond".into(),
-            Tool::Bond(_, Stereo::Wedge) => "Wedged Bond".into(),
-            Tool::Bond(_, Stereo::Hash) => "Hashed Wedged Bond".into(),
-            Tool::Bond(_, Stereo::Bold) => "Bold Bond".into(),
-            Tool::Bond(_, Stereo::Wavy) => "Wavy Bond".into(),
-            Tool::Bond(..) => "Bond".into(),
-            Tool::Chain => "Acyclic Chain".into(),
-            Tool::Ring(6, true) => "Benzene".into(),
-            Tool::Ring(5, true) => "Cyclopentadiene".into(),
-            Tool::Ring(n, _) => format!("Cyclo{}ane", ["", "", "", "prop", "but", "pent", "hex", "hept", "oct"].get(*n).unwrap_or(&"")),
-            Tool::Arrow => "Arrows".into(),
-            Tool::Shape => "Shapes and Brackets".into(),
-            Tool::Charge(1) => "Positive Charge".into(),
-            Tool::Charge(_) => "Negative Charge".into(),
-            Tool::Radical => "Radical".into(),
-            Tool::Element => "Atom Label".into(),
-            Tool::Template => "Templates".into(),
+            Tool::Lasso => tr("Lasso").into(),
+            Tool::Marquee => tr("Marquee").into(),
+            Tool::Eraser => tr("Eraser").into(),
+            Tool::Text => tr("Text").into(),
+            Tool::Bond(1, Stereo::None) => tr("Solid Bond").into(),
+            Tool::Bond(2, _) => tr("Double Bond").into(),
+            Tool::Bond(3, _) => tr("Triple Bond").into(),
+            Tool::Bond(_, Stereo::Dashed) => tr("Dashed Bond").into(),
+            Tool::Bond(_, Stereo::Wedge) => tr("Wedged Bond").into(),
+            Tool::Bond(_, Stereo::Hash) => tr("Hashed Wedged Bond").into(),
+            Tool::Bond(_, Stereo::Bold) => tr("Bold Bond").into(),
+            Tool::Bond(_, Stereo::Wavy) => tr("Wavy Bond").into(),
+            Tool::Bond(..) => tr("Bond").into(),
+            Tool::Chain => tr("Acyclic Chain").into(),
+            Tool::Ring(6, true) => tr("Benzene").into(),
+            Tool::Ring(5, true) => tr("Cyclopentadiene").into(),
+            Tool::Ring(3, _) => tr("Cyclopropane").into(),
+            Tool::Ring(4, _) => tr("Cyclobutane").into(),
+            Tool::Ring(5, _) => tr("Cyclopentane").into(),
+            Tool::Ring(6, _) => tr("Cyclohexane").into(),
+            Tool::Ring(7, _) => tr("Cycloheptane").into(),
+            Tool::Ring(..) => tr("Cyclooctane").into(),
+            Tool::Arrow => tr("Arrows").into(),
+            Tool::Shape => tr("Shapes and Brackets").into(),
+            Tool::Charge(1) => tr("Positive Charge").into(),
+            Tool::Charge(_) => tr("Negative Charge").into(),
+            Tool::Radical => tr("Radical").into(),
+            Tool::Element => tr("Atom Label").into(),
+            Tool::Template => tr("Templates").into(),
         }
     }
 
     pub fn hint(&self) -> &'static str {
         match self {
-            Tool::Lasso => "Drag around objects to select them. Drag a selection to move it. Double-click selects a whole structure.",
-            Tool::Marquee => "Drag a box to select. Drag a selection to move it. Double-click selects a whole structure.",
-            Tool::Eraser => "Click or drag over atoms, bonds and objects to delete them.",
-            Tool::Text => "Click an atom to type its label (e.g. N, OH, CO2Me). Click empty space to add a caption.",
-            Tool::Bond(..) => "Click to add a bond, drag to draw one in any direction. Click a bond to change it.",
-            Tool::Chain => "Drag to draw a zig-zag carbon chain.",
-            Tool::Ring(..) => "Click empty space for a new ring, an atom for a spiro ring, or a bond to fuse a ring. Hold the button and move to place it; pull far from an atom to attach it by a bond.",
-            Tool::Arrow => "Drag to draw an arrow. Pick the style in the toolbar above or from the list under this button.",
-            Tool::Shape => "Drag to draw a shape or brackets. Pick the type in the toolbar above.",
-            Tool::Charge(_) => "Click an atom to change its charge.",
-            Tool::Radical => "Click an atom to add or remove a radical dot.",
-            Tool::Element => "Click an atom to change its element, or empty space to add an atom.",
-            Tool::Template => "Pick a template from the list, then click in the drawing to place it.",
+            Tool::Lasso => tr("Drag around objects to select them. Drag a selection to move it. Double-click selects a whole structure."),
+            Tool::Marquee => tr("Drag a box to select. Drag a selection to move it. Double-click selects a whole structure."),
+            Tool::Eraser => tr("Click or drag over atoms, bonds and objects to delete them."),
+            Tool::Text => tr("Click an atom to type its label (e.g. N, OH, CO2Me). Click empty space to add a caption."),
+            Tool::Bond(..) => tr("Click to add a bond, drag to draw one in any direction. Click a bond to change it."),
+            Tool::Chain => tr("Drag to draw a zig-zag carbon chain."),
+            Tool::Ring(..) => tr("Click empty space for a new ring, an atom for a spiro ring, or a bond to fuse a ring. Hold the button and move to place it; pull far from an atom to attach it by a bond."),
+            Tool::Arrow => tr("Drag to draw an arrow. Pick the style in the toolbar above or from the list under this button."),
+            Tool::Shape => tr("Drag to draw a shape or brackets. Pick the kind in the side panel."),
+            Tool::Charge(_) => tr("Click an atom to change its charge."),
+            Tool::Radical => tr("Click an atom to add or remove a radical dot."),
+            Tool::Element => tr("Click an atom to change its element, or empty space to add an atom."),
+            Tool::Template => tr("Pick a template from the list, then click in the drawing to place it."),
         }
     }
 }
@@ -254,9 +260,9 @@ pub fn draw(p: &Painter, rect: Rect, tool: Tool, element: &str, col: Color32) {
 }
 
 
-pub fn shape_icon(p: &Painter, rect: Rect, kind: ShapeKind) {
+pub fn shape_icon(p: &Painter, rect: Rect, kind: ShapeKind, ink: Color32) {
     let r = rect.shrink2(vec2(6.0, 5.0));
     let mut cv = crate::render::EguiCanvas { painter: p, origin: Pos2::ZERO, zoom: 1.0 };
     let s = if kind == ShapeKind::Line { crate::doc::Shape::new(r.left_bottom(), r.right_top(), kind) } else { crate::doc::Shape::new(r.min, r.max, kind) };
-    crate::render::draw_shape(&s, &mut cv, 1.2, Color32::BLACK, 10.0);
+    crate::render::draw_shape(&s, &mut cv, 1.2, ink, 10.0);
 }

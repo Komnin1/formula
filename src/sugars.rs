@@ -15,6 +15,8 @@ use egui::{Pos2, pos2};
 #[derive(Clone, Copy)]
 pub struct Sugar {
     pub name: &'static str,
+    /// The start of its ring names: "Gluco" of glucopyranose and glucofuranose.
+    pub stem: &'static str,
     /// A ketose (C=O at C2) rather than an aldose (CHO at C1).
     pub keto: bool,
     /// The D form's stereocentres, top to bottom.
@@ -25,35 +27,35 @@ pub struct Sugar {
     pub natural_l: bool,
 }
 
-const fn s(name: &'static str, keto: bool, config: &'static str) -> Sugar {
-    Sugar { name, keto, config, bottom: "CH2OH", natural_l: false }
+const fn s(name: &'static str, stem: &'static str, keto: bool, config: &'static str) -> Sugar {
+    Sugar { name, stem, keto, config, bottom: "CH2OH", natural_l: false }
 }
 
 pub const HEXOSES: &[Sugar] = &[
-    s("Glucose", false, "RLRR"),
-    s("Galactose", false, "RLLR"),
-    s("Mannose", false, "LLRR"),
-    s("Allose", false, "RRRR"),
-    s("Altrose", false, "LRRR"),
-    s("Gulose", false, "RRLR"),
-    s("Idose", false, "LRLR"),
-    s("Talose", false, "LLLR"),
-    s("Fructose", true, "LRR"),
-    s("Psicose", true, "RRR"),
-    s("Sorbose", true, "RLR"),
-    s("Tagatose", true, "LLR"),
-    Sugar { name: "Fucose (6-deoxygalactose)", keto: false, config: "RLLR", bottom: "CH3", natural_l: true },
-    Sugar { name: "Rhamnose (6-deoxymannose)", keto: false, config: "LLRR", bottom: "CH3", natural_l: true },
+    s(txt!("Glucose"), txt!("Gluco"), false, "RLRR"),
+    s(txt!("Galactose"), txt!("Galacto"), false, "RLLR"),
+    s(txt!("Mannose"), txt!("Manno"), false, "LLRR"),
+    s(txt!("Allose"), txt!("Allo"), false, "RRRR"),
+    s(txt!("Altrose"), txt!("Altro"), false, "LRRR"),
+    s(txt!("Gulose"), txt!("Gulo"), false, "RRLR"),
+    s(txt!("Idose"), txt!("Ido"), false, "LRLR"),
+    s(txt!("Talose"), txt!("Talo"), false, "LLLR"),
+    s(txt!("Fructose"), txt!("Fructo"), true, "LRR"),
+    s(txt!("Psicose"), txt!("Psico"), true, "RRR"),
+    s(txt!("Sorbose"), txt!("Sorbo"), true, "RLR"),
+    s(txt!("Tagatose"), txt!("Tagato"), true, "LLR"),
+    Sugar { name: txt!("Fucose (6-deoxygalactose)"), stem: txt!("Fuco"), keto: false, config: "RLLR", bottom: "CH3", natural_l: true },
+    Sugar { name: txt!("Rhamnose (6-deoxymannose)"), stem: txt!("Rhamno"), keto: false, config: "LLRR", bottom: "CH3", natural_l: true },
 ];
 
 pub const PENTOSES: &[Sugar] = &[
-    s("Ribose", false, "RRR"),
-    s("2-Deoxyribose", false, "DRR"),
-    s("Arabinose", false, "LRR"),
-    s("Xylose", false, "RLR"),
-    s("Lyxose", false, "LLR"),
-    s("Ribulose", true, "RR"),
-    s("Xylulose", true, "LR"),
+    s(txt!("Ribose"), txt!("Ribo"), false, "RRR"),
+    s(txt!("2-Deoxyribose"), txt!("Ribo"), false, "DRR"),
+    s(txt!("Arabinose"), txt!("Arabino"), false, "LRR"),
+    s(txt!("Xylose"), txt!("Xylo"), false, "RLR"),
+    s(txt!("Lyxose"), txt!("Lyxo"), false, "LLR"),
+    s(txt!("Ribulose"), txt!("Ribulo"), true, "RR"),
+    s(txt!("Xylulose"), txt!("Xylulo"), true, "LR"),
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -77,14 +79,14 @@ pub enum Drawing {
 impl Drawing {
     pub fn name(self) -> &'static str {
         match self {
-            Drawing::Fischer => "Fischer projection",
-            Drawing::Haworth => "Haworth projection",
-            Drawing::Chair => "Chair",
-            Drawing::Boat => "Boat",
-            Drawing::SkewBoat => "Skew-boat",
-            Drawing::HalfChair => "Half-chair",
-            Drawing::Envelope => "Envelope",
-            Drawing::Twist => "Twist",
+            Drawing::Fischer => crate::lang::tr("Fischer projection"),
+            Drawing::Haworth => crate::lang::tr("Haworth projection"),
+            Drawing::Chair => crate::lang::tr("Chair"),
+            Drawing::Boat => crate::lang::tr("Boat"),
+            Drawing::SkewBoat => crate::lang::tr("Skew-boat"),
+            Drawing::HalfChair => crate::lang::tr("Half-chair"),
+            Drawing::Envelope => crate::lang::tr("Envelope"),
+            Drawing::Twist => crate::lang::tr("Twist"),
         }
     }
     /// The drawings that make sense for a ring size (None = open chain).
@@ -108,30 +110,23 @@ pub struct Choice {
 }
 
 impl Choice {
+    /// "β-D-Glucopyranose", "D-Glucose", "2-Deoxy-β-D-ribofuranose".
     pub fn title(&self) -> String {
+        use crate::lang::tr;
         let dl = if self.l_form { "L" } else { "D" };
-        let base = self.sugar.name.split(' ').next().unwrap_or(self.sugar.name);
-        // "2-Deoxyribose" is named 2-deoxy-D-ribose, 2-deoxy-β-D-ribofuranose.
-        let (pre, core) = match base.strip_prefix("2-Deoxy") {
-            Some(rest) => ("2-Deoxy-", rest.to_lowercase()),
-            None => ("", base.to_string()),
-        };
+        let form = format!("{}-{}", if self.beta { "β" } else { "α" }, dl);
+        if self.sugar.config.starts_with('D') {
+            return match self.ring {
+                None => trf!("2-Deoxy-{}-ribose", dl),
+                Some(Ring::Pyranose) => trf!("2-Deoxy-{}-ribopyranose", form),
+                Some(Ring::Furanose) => trf!("2-Deoxy-{}-ribofuranose", form),
+            };
+        }
         match self.ring {
-            None => format!("{}{}-{}", pre, dl, core),
-            Some(r) => {
-                let stem = core.trim_end_matches("ose").to_lowercase();
-                let ring = if r == Ring::Pyranose { "pyranose" } else { "furanose" };
-                let anomer = if self.beta { "β" } else { "α" };
-                if pre.is_empty() {
-                    let mut cap = stem.clone();
-                    if let Some(f) = cap.get_mut(0..1) {
-                        f.make_ascii_uppercase();
-                    }
-                    format!("{}-{}-{}o{}", anomer, dl, cap, ring)
-                } else {
-                    format!("{}{}-{}-{}o{}", pre, anomer, dl, stem, ring)
-                }
-            }
+            // Without the explanation in brackets of "Fucose (6-deoxygalactose)".
+            None => format!("{}-{}", dl, tr(self.sugar.name).split(" (").next().unwrap_or_default()),
+            Some(Ring::Pyranose) => format!("{}-{}", form, trf!("{}pyranose", tr(self.sugar.stem))),
+            Some(Ring::Furanose) => format!("{}-{}", form, trf!("{}furanose", tr(self.sugar.stem))),
         }
     }
 }

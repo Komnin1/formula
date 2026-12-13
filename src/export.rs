@@ -1,6 +1,7 @@
 //! Vector exports (PDF, Encapsulated PostScript) and raster pictures (PNG, JPEG, GIF, BMP, TIFF).
 
 use crate::doc::*;
+use crate::lang::tr;
 use crate::render::{self, Canvas, Face};
 use egui::{Color32, Pos2, Rect, Vec2, pos2, vec2};
 
@@ -56,6 +57,101 @@ impl PageCanvas<'_> {
     fn fill(&mut self) {
         self.ops.push_str(if self.ps { "fill\n" } else { "f\n" });
     }
+}
+
+/// Letters as outlines, in font units, for text beyond the Latin letters that the standard fonts
+/// of PDF and PostScript have.
+struct Outline<'a> {
+    ops: &'a mut String,
+    ps: bool,
+    at: (f32, f32),
+    scale: f32,
+    /// The last point, to turn a quadratic curve into a cubic one.
+    last: (f32, f32),
+}
+
+impl Outline<'_> {
+    fn put(&mut self, pts: &[(f32, f32)], ps: &str, pdf: &str) {
+        for &(x, y) in pts {
+            self.ops.push_str(&format!("{:.3} {:.3} ", self.at.0 + x * self.scale, self.at.1 + y * self.scale));
+        }
+        self.ops.push_str(if self.ps { ps } else { pdf });
+        self.ops.push('\n');
+        if let Some(p) = pts.last() {
+            self.last = *p;
+        }
+    }
+}
+
+impl ttf_parser::OutlineBuilder for Outline<'_> {
+    fn move_to(&mut self, x: f32, y: f32) {
+        self.put(&[(x, y)], "moveto", "m");
+    }
+    fn line_to(&mut self, x: f32, y: f32) {
+        self.put(&[(x, y)], "lineto", "l");
+    }
+    fn quad_to(&mut self, x1: f32, y1: f32, x: f32, y: f32) {
+        let (a, b) = self.last;
+        let toward = |p: f32, c: f32| p + (c - p) * 2.0 / 3.0;
+        self.put(&[(toward(a, x1), toward(b, y1)), (toward(x, x1), toward(y, y1)), (x, y)], "curveto", "c");
+    }
+    fn curve_to(&mut self, x1: f32, y1: f32, x2: f32, y2: f32, x: f32, y: f32) {
+        self.put(&[(x1, y1), (x2, y2), (x, y)], "curveto", "c");
+    }
+    fn close(&mut self) {
+        self.put(&[], "closepath", "h");
+    }
+}
+
+impl PageCanvas<'_> {
+    /// Draw `s` as outlines from the fonts the drawing is shown with, its baseline starting at
+    /// (x, y) on the page. False, with nothing drawn, if a character is in none of them.
+    fn outlines(&mut self, s: &str, x: f32, y: f32, size: f32, face: Face) -> bool {
+        let fonts: Vec<_> = self.ctx.fonts(|f| {
+            let d = f.definitions();
+            d.families.get(&render::font_family(face)).into_iter().flatten().filter_map(|n| d.font_data.get(n).cloned()).collect()
+        });
+        let mut faces: Vec<ttf_parser::Face> = fonts.iter().filter_map(|f| ttf_parser::Face::parse((*f.font).as_ref(), f.index).ok()).collect();
+        // Fonts for Chinese, Japanese and Korean are only loaded for an interface in one of them.
+        let missing = |faces: &[ttf_parser::Face]| s.chars().any(|c| faces.iter().all(|f| f.glyph_index(c).is_none()));
+        let east_asian: Vec<_> = if missing(&faces) { east_asian_fonts(s) } else { Vec::new() };
+        for (bytes, index) in &east_asian {
+            if missing(&faces) {
+                faces.extend(ttf_parser::Face::parse(bytes, *index).ok());
+            }
+        }
+        let Some(glyphs) = s.chars().map(|c| faces.iter().find_map(|f| Some((f, f.glyph_index(c)?)))).collect::<Option<Vec<_>>>() else { return false };
+        let mut x = x;
+        for (f, g) in glyphs {
+            let scale = size / f.units_per_em() as f32;
+            let before = self.ops.len();
+            f.outline_glyph(g, &mut Outline { ops: &mut self.ops, ps: self.ps, at: (x, y), scale, last: (0.0, 0.0) });
+            if self.ops.len() > before {
+                self.fill();
+            }
+            x += f.glyph_hor_advance(g).unwrap_or(0) as f32 * scale;
+        }
+        true
+    }
+}
+
+/// The computer's fonts for Chinese, Japanese and Korean, the one for the language of `s` first:
+/// the three draw the same Chinese characters differently.
+fn east_asian_fonts(s: &str) -> Vec<(Vec<u8>, u32)> {
+    let has = |from: char, to: char| s.chars().any(|c| (from..=to).contains(&c));
+    let codes = if has('가', '힣') {
+        ["ko", "ja", "zh"]
+    } else if has('ぁ', 'ヿ') {
+        ["ja", "zh", "ko"]
+    } else {
+        ["zh", "ja", "ko"]
+    };
+    codes.iter().filter_map(|c| crate::lang::font_file(c)).filter_map(|(file, index)| Some((std::fs::read(file).ok()?, index))).collect()
+}
+
+/// The text is only characters of the standard fonts, as `ps_escape` writes them.
+fn is_latin(s: &str) -> bool {
+    s.chars().all(|c| (c as u32) < 256 || matches!(c, '−' | '•'))
 }
 
 fn ps_escape(s: &str) -> String {
@@ -135,6 +231,9 @@ impl Canvas for PageCanvas<'_> {
         };
         let size = size * self.k;
         self.color(c, false);
+        if !is_latin(s) && self.outlines(s, x, y, size, face) {
+            return;
+        }
         if self.ps {
             let ps_font = match face {
                 Face::Regular => "/Helvetica",
@@ -257,7 +356,7 @@ pub fn save_image(img: &egui::ColorImage, crop: Option<Rect>, path: &std::path::
         None => (0, 0, w, h),
     };
     if x1 <= x0 || y1 <= y0 {
-        return Err("nothing to save".into());
+        return Err(tr("nothing to save").into());
     }
     let mut buf = image::RgbaImage::new((x1 - x0) as u32, (y1 - y0) as u32);
     for y in y0..y1 {

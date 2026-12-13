@@ -17,6 +17,7 @@ pub struct NmrResult {
 /// Solvent name, residual ¹H and ¹³C peaks, and whether OH/NH protons exchange away.
 const SOLVENTS: &[(&str, Option<f64>, Option<f64>, bool)] = &[
     ("CDCl₃", Some(7.26), Some(77.16), false),
+    ("CD₂Cl₂", Some(5.32), Some(53.84), false),
     ("DMSO-d₆", Some(2.50), Some(39.52), false),
     ("CD₃OD", Some(3.31), Some(49.00), true),
     ("D₂O", Some(4.79), None, true),
@@ -103,22 +104,22 @@ impl App {
         };
         let n = n.map(|n| format!(" structure {}", n)).unwrap_or_default();
         let f = rfd::FileDialog::new()
-            .set_title("Save Spectrum as Picture")
+            .set_title(tr("Save Spectrum as Picture"))
             .set_file_name(format!("{}{} {} NMR.png", name, n, nucleus))
             .add_filter("PNG (*.png)", &["png"])
             .add_filter("JPEG (*.jpg)", &["jpg", "jpeg"])
             .add_filter("TIFF (*.tif)", &["tif", "tiff"])
-            .add_filter("SVG picture (*.svg)", &["svg"])
+            .add_filter(tr("SVG picture (*.svg)"), &["svg"])
             .add_filter("PDF (*.pdf)", &["pdf"])
-            .add_filter("Encapsulated PostScript (*.eps)", &["eps"])
+            .add_filter(tr("Encapsulated PostScript (*.eps)"), &["eps"])
             .save_file();
         let Some(mut p) = f else { return };
         if p.extension().is_none() {
             p.set_extension("png");
         }
         match spectrum::save(&self.nmr_spectrum(r), ctx, &p) {
-            Ok(()) => self.status(format!("Saved the spectrum as {}", file_name(&p))),
-            Err(e) => self.status(format!("Could not save the spectrum: {}", e)),
+            Ok(()) => self.status(trf!("Saved the spectrum as {}", file_name(&p))),
+            Err(e) => self.status(trf!("Could not save the spectrum: {}", e)),
         }
     }
 
@@ -133,7 +134,7 @@ impl App {
     }
 
     pub(super) fn nmr_ui(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        ui.label(egui::RichText::new("NMR Spectrum (predicted)").strong());
+        ui.label(egui::RichText::new(tr("NMR Spectrum (predicted)")).strong());
         // ¹⁵N is offered only when a nitrogen is marked as ¹⁵N (Isotope menu or "15N" label).
         let has_15n = self.doc.atoms.iter().any(|a| a.isotope == 15 && (a.el == 7 || a.label.as_deref().is_some_and(|l| chem::label_main_element(l) == 7)));
         if self.nmr_nucleus == 15 && !has_15n {
@@ -146,12 +147,12 @@ impl App {
             ui.selectable_value(&mut self.nmr_nucleus, 31, "³¹P");
             // ¹⁵N only for structures with a nitrogen marked as ¹⁵N.
             if has_15n {
-                ui.selectable_value(&mut self.nmr_nucleus, 15, "¹⁵N").on_hover_text("¹⁵N spectrum of the ¹⁵N-labelled nitrogens");
+                ui.selectable_value(&mut self.nmr_nucleus, 15, "¹⁵N").on_hover_text(tr("¹⁵N spectrum of the ¹⁵N-labelled nitrogens"));
             }
             ui.separator();
-            egui::ComboBox::from_id_salt("nmr-mhz").selected_text(format!("{} MHz", self.nmr_mhz)).width(80.0).show_ui(ui, |ui| {
+            egui::ComboBox::from_id_salt("nmr-mhz").selected_text(trf!("{} MHz", self.nmr_mhz)).width(80.0).show_ui(ui, |ui| {
                 for f in [300, 400, 500, 600, 800] {
-                    ui.selectable_value(&mut self.nmr_mhz, f, format!("{} MHz", f));
+                    ui.selectable_value(&mut self.nmr_mhz, f, trf!("{} MHz", f));
                 }
             });
             egui::ComboBox::from_id_salt("nmr-solvent").selected_text(SOLVENTS[self.nmr_solvent].0).width(90.0).show_ui(ui, |ui| {
@@ -160,26 +161,26 @@ impl App {
                 }
             });
         });
-        ui.checkbox(&mut self.nmr_on_structure, "Show shifts on the structure");
+        ui.checkbox(&mut self.nmr_on_structure, tr("Show shifts on the structure"));
         // Partly labelled compounds: the labelled and unlabelled molecules give separate peaks.
         if self.doc.atoms.iter().any(|a| a.isotope != 0) {
             ui.horizontal(|ui| {
-                ui.label("Isotope enrichment:");
+                ui.label(tr("Isotope enrichment:"));
                 ui.add(egui::DragValue::new(&mut self.nmr_enrich).range(1.0..=100.0).speed(0.5).max_decimals(1).suffix(" %"))
-                    .on_hover_text("Share of molecules carrying the label. Below 100 %, a ¹⁵N–H shows as a doublet (labelled) over a singlet (unlabelled).");
+                    .on_hover_text(tr("Share of molecules carrying the label. Below 100 %, a ¹⁵N–H shows as a doublet (labelled) over a singlet (unlabelled)."));
             });
         }
         let res = self.nmr_results();
         if res.is_empty() {
             ui.add_space(8.0);
-            ui.label("Draw a structure to see its predicted ¹H and ¹³C NMR spectra here.");
+            ui.label(tr("Draw a structure to see its predicted ¹H and ¹³C NMR spectra here."));
             return;
         }
         let mut hover: Vec<usize> = Vec::new();
         let hetero = matches!(self.nmr_nucleus, 15 | 19 | 31);
         if hetero && res.iter().all(|r| self.nmr_peaks(r).is_empty()) {
             ui.add_space(8.0);
-            ui.label(if self.nmr_nucleus == 19 { "There is no fluorine in the drawing (or the selection)." } else { "There is no phosphorus in the drawing (or the selection)." });
+            ui.label(if self.nmr_nucleus == 19 { tr("There is no fluorine in the drawing (or the selection).") } else { tr("There is no phosphorus in the drawing (or the selection).") });
             return;
         }
         for (k, r) in res.iter().enumerate() {
@@ -188,13 +189,13 @@ impl App {
             if hetero && peaks.is_empty() {
                 continue;
             }
-            egui::Frame::group(ui.style()).fill(Color32::WHITE).show(ui, |ui| {
+            egui::Frame::group(ui.style()).fill(look::card(ui)).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 if res.len() > 1 {
-                    ui.label(egui::RichText::new(format!("Structure {}", k + 1)).color(Color32::GRAY));
+                    ui.label(egui::RichText::new(trf!("Structure {}", k + 1)).color(look::muted(ui)));
                 }
                 if peaks.is_empty() && matches!(self.nmr_nucleus, 15 | 19 | 31) {
-                    ui.label(egui::RichText::new(if self.nmr_nucleus == 19 { "No fluorine in this structure." } else { "No phosphorus in this structure." }).color(Color32::GRAY));
+                    ui.label(egui::RichText::new(if self.nmr_nucleus == 19 { tr("No fluorine in this structure.") } else { tr("No phosphorus in this structure.") }).color(look::muted(ui)));
                     return;
                 }
                 if let Some(a) = nmr_plot(ui, &self.nmr_spectrum(r)) {
@@ -202,13 +203,13 @@ impl App {
                 }
                 match self.nmr_nucleus {
                     19 => {
-                        ui.label(egui::RichText::new("δ from CFCl₃; couplings to H and P shown, F–F couplings not modelled.").small().color(Color32::GRAY));
+                        ui.label(egui::RichText::new(tr("δ from CFCl₃; couplings to H and P shown, F–F couplings not modelled.")).small().color(look::muted(ui)));
                     }
                     15 => {
-                        ui.label(egui::RichText::new("δ from liquid NH₃ (subtract 380.5 for the CH₃NO₂ scale); proton-decoupled (¹⁵N{¹H}); only ¹⁵N-labelled nitrogens are shown.").small().color(Color32::GRAY));
+                        ui.label(egui::RichText::new(tr("δ from liquid NH₃ (subtract 380.5 for the CH₃NO₂ scale); proton-decoupled (¹⁵N{¹H}); only ¹⁵N-labelled nitrogens are shown.")).small().color(look::muted(ui)));
                     }
                     31 => {
-                        ui.label(egui::RichText::new("δ from 85% H₃PO₄; proton-decoupled (³¹P{¹H}), couplings to F and P shown.").small().color(Color32::GRAY));
+                        ui.label(egui::RichText::new(tr("δ from 85% H₃PO₄; proton-decoupled (³¹P{¹H}), couplings to F and P shown.")).small().color(look::muted(ui)));
                     }
                     _ => {}
                 }
@@ -222,7 +223,7 @@ impl App {
                     _ => "H",
                 };
                 egui::Grid::new(("nmr-peaks", k)).num_columns(5).striped(true).spacing(vec2(12.0, 2.0)).show(ui, |ui| {
-                    for h in ["δ (ppm)", "Mult.", "J (Hz)", nucleus_sym, "Group"] {
+                    for h in [tr("δ (ppm)"), tr("Mult."), tr("J (Hz)"), nucleus_sym, tr("Group")] {
                         ui.label(egui::RichText::new(h).strong());
                     }
                     ui.end_row();
@@ -232,9 +233,9 @@ impl App {
                         let r3 = ui.label(if p.j.is_empty() || p.mult == "m" { "—".to_string() } else { p.j.iter().map(|j| format!("{:.1}", j)).collect::<Vec<_>>().join(", ") });
                         let r4 = ui.label(nmr::count_text(p));
                         let r5 = if p.learned > 0 {
-                            ui.label(format!("{} ✓", p.what)).on_hover_text(format!("Corrected with measured spectra: {} published compounds with the same surroundings", p.learned))
+                            ui.label(format!("{} ✓", crate::nmr::surroundings(&p.what))).on_hover_text(trn!(p.learned, "Corrected with measured spectra: {} published compound with the same surroundings", "Corrected with measured spectra: {} published compounds with the same surroundings", p.learned))
                         } else {
-                            ui.label(&p.what)
+                            ui.label(crate::nmr::surroundings(&p.what))
                         };
                         if [r1, r2, r3, r4, r5].iter().any(|r| r.hovered()) {
                             hover = p.atoms.clone();
@@ -244,24 +245,24 @@ impl App {
                 });
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
-                    if ui.button("Copy peak list").on_hover_text("Copy the peaks as written in an experimental section").clicked() {
+                    if ui.button(tr("Copy peak list")).on_hover_text(tr("Copy the peaks as written in an experimental section")).clicked() {
                         ctx.copy_text(self.nmr_text(r));
-                        self.status("Copied the predicted NMR peaks");
+                        self.status(tr("Copied the predicted NMR peaks"));
                     }
-                    if ui.button("Paste").on_hover_text("Add the peak list as text under the structure").clicked() {
+                    if ui.button(tr("Paste")).on_hover_text(tr("Add the peak list as text under the structure")).clicked() {
                         let text = self.nmr_text(r);
                         let sel = Selection { atoms: r.atoms.iter().copied().collect(), ..Default::default() };
                         let old = std::mem::replace(&mut self.sel, sel);
                         self.caption_below(text, false, ctx);
                         self.sel = old;
-                        self.status("Pasted the predicted NMR peaks under the structure");
+                        self.status(tr("Pasted the predicted NMR peaks under the structure"));
                     }
-                    if ui.button("Save picture…").on_hover_text("Save this spectrum as a picture (PNG, JPEG, TIFF, SVG, PDF or EPS)").clicked() {
+                    if ui.button(tr("Save picture…")).on_hover_text(tr("Save this spectrum as a picture (PNG, JPEG, TIFF, SVG, PDF or EPS)")).clicked() {
                         self.nmr_save_picture(r, (res.len() > 1).then_some(k + 1), ctx);
                     }
                 });
                 if !r.p.skipped.is_empty() {
-                    ui.colored_label(Color32::from_rgb(170, 90, 0), format!("Not included (label not understood): {}", r.p.skipped.join(", ")));
+                    ui.colored_label(look::warn(ui), trf!("Not included (label not understood): {}", r.p.skipped.join(", ")));
                 }
             });
             ui.add_space(4.0);
@@ -270,12 +271,12 @@ impl App {
         ui.add_space(4.0);
         ui.label(
             egui::RichText::new(
-                "Estimated offline from additive increment rules, corrected (✓) with measured shifts from about 3,500 published compounds with the same surroundings (typical error ±0.2 ppm for ¹H, ±2–5 ppm for ¹³C). \
+                tr("Estimated offline from additive increment rules, corrected (✓) with measured shifts from about 3,500 published compounds with the same surroundings (typical error ±0.2 ppm for ¹H, ±2–5 ppm for ¹³C). \
                  Equivalent atoms share a peak; diastereotopic protons, long-range couplings and second-order effects are not modelled. \
-                 OH and NH shifts depend on concentration and solvent.",
+                 OH and NH shifts depend on concentration and solvent."),
             )
             .small()
-            .color(Color32::GRAY),
+            .color(look::muted(ui)),
         );
     }
 
@@ -321,7 +322,9 @@ fn nmr_plot(ui: &mut egui::Ui, s: &Spectrum) -> Option<Vec<usize>> {
     let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 182.0), egui::Sense::hover());
     let painter = ui.painter_at(rect);
     let mut cv = render::EguiCanvas { painter: &painter, origin: Pos2::ZERO, zoom: 1.0 };
-    let k = spectrum::draw(&mut cv, rect, s, &spectrum::PANEL, resp.hover_pos().map(|h| h.x))?;
+    // On the panel's background, light or dark.
+    let colors = spectrum::Look { axis: look::muted(ui), label: look::ink(ui), solvent: look::muted(ui), ..spectrum::PANEL };
+    let k = spectrum::draw(&mut cv, rect, s, &colors, resp.hover_pos().map(|h| h.x))?;
     let pk = s.peaks[k];
     let j = if pk.j.is_empty() || pk.mult == "m" { String::new() } else { format!(", J = {} Hz", pk.j.iter().map(|j| format!("{:.1}", j)).collect::<Vec<_>>().join(", ")) };
     let n = format!("{} {}", pk.count, match s.nucleus {
@@ -331,6 +334,6 @@ fn nmr_plot(ui: &mut egui::Ui, s: &Spectrum) -> Option<Vec<usize>> {
         15 => "N",
         _ => "H",
     });
-    resp.on_hover_text(format!("δ {:.2} ppm  ·  {}{}  ·  {}  ·  {}", pk.shift, pk.mult, j, n, pk.what));
+    resp.on_hover_text(trf!("δ {:.2} ppm  ·  {}{}  ·  {}  ·  {}", pk.shift, pk.mult, j, n, crate::nmr::surroundings(&pk.what)));
     Some(pk.atoms.clone())
 }

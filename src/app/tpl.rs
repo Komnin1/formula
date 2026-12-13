@@ -56,11 +56,11 @@ impl App {
         let p = &mut self.sugar;
         p.idx = p.idx.min(list.len() - 1);
         ui.horizontal(|ui| {
-            ui.label("Sugar:");
-            egui::ComboBox::from_id_salt("sugar-pick").selected_text(list[p.idx].name).width(190.0).show_ui(ui, |ui| {
+            ui.label(tr("Sugar:"));
+            egui::ComboBox::from_id_salt("sugar-pick").selected_text(tr(list[p.idx].name)).width(190.0).show_ui(ui, |ui| {
                 for (k, sg) in list.iter().enumerate() {
-                    let kind = if k < sugars::HEXOSES.len() { "hexose" } else { "pentose" };
-                    ui.selectable_value(&mut p.idx, k, format!("{}  ({})", sg.name, kind));
+                    let kind = if k < sugars::HEXOSES.len() { tr("hexose") } else { tr("pentose") };
+                    ui.selectable_value(&mut p.idx, k, format!("{}  ({})", tr(sg.name), kind));
                 }
             });
             ui.radio_value(&mut p.l_form, false, "D");
@@ -68,9 +68,9 @@ impl App {
         });
         let sg = list[p.idx];
         ui.horizontal(|ui| {
-            ui.label("Form:");
-            ui.radio_value(&mut p.ring, None, "Open chain");
-            for (r, name) in [(Ring::Pyranose, "Pyranose"), (Ring::Furanose, "Furanose")] {
+            ui.label(tr("Form:"));
+            ui.radio_value(&mut p.ring, None, tr("Open chain"));
+            for (r, name) in [(Ring::Pyranose, tr("Pyranose")), (Ring::Furanose, tr("Furanose"))] {
                 let ok = sugars::ring_possible(&sg, r);
                 if ui.add_enabled(ok, egui::RadioButton::new(p.ring == Some(r), name)).clicked() {
                     p.ring = Some(r);
@@ -90,7 +90,7 @@ impl App {
             p.drawing = choices[0];
         }
         ui.horizontal_wrapped(|ui| {
-            ui.label("Drawing:");
+            ui.label(tr("Drawing:"));
             for &dr in choices {
                 ui.radio_value(&mut p.drawing, dr, dr.name());
             }
@@ -107,13 +107,13 @@ impl App {
             }
             ui.vertical(|ui| {
                 ui.label(egui::RichText::new(&title).strong());
-                ui.label(egui::RichText::new(c.drawing.name()).color(Color32::GRAY));
-                if ui.add_enabled(doc.is_some(), egui::Button::new("Use This Drawing")).clicked() {
-                    let about = format!("{}, {}", title, c.drawing.name().to_lowercase());
+                ui.label(egui::RichText::new(c.drawing.name()).color(look::muted(ui)));
+                if ui.add_enabled(doc.is_some(), egui::Button::new(tr("Use This Drawing"))).clicked() {
+                    let about = format!("{} ({})", title, c.drawing.name());
                     self.sugar.made = Some(templates::Template { name: title.clone(), about, doc: doc.clone().unwrap() });
                     self.template = Some((BUILT, 0));
                     self.tool = Tool::Template;
-                    self.status(format!("{}: click in the drawing to place it", title));
+                    self.status(trf!("{}: click in the drawing to place it", title));
                 }
             });
         });
@@ -137,7 +137,7 @@ impl App {
     pub(super) fn place_template(&mut self, p: Pos2) {
         let Some((mut d, name)) = self.current_template().map(|t| (t.doc.clone(), t.name.clone())) else {
             self.open_template_window();
-            self.status("Pick a template first");
+            self.status(tr("Pick a template first"));
             return;
         };
         d.file = None;
@@ -145,7 +145,7 @@ impl App {
         self.checkpoint();
         self.sel = self.doc.merge(&d, p - c);
         self.dirty = true;
-        self.status(format!("Placed {}", name));
+        self.status(trf!("Placed {}", name));
     }
 
     /// The outline of the template that a click would place, following the pointer.
@@ -171,7 +171,7 @@ impl App {
                 ui.set_min_width(200.0);
                 for (k, c) in templates::all().iter().enumerate() {
                     let on = self.template_window == Some(k);
-                    if ui.add(egui::Button::selectable(on, c.name).right_text("›")).clicked() {
+                    if ui.add(egui::Button::selectable(on, tr(c.name)).right_text("›")).clicked() {
                         self.template_window = Some(k);
                         self.template_menu = false;
                         self.tool = Tool::Template;
@@ -192,7 +192,7 @@ impl App {
             return;
         };
         let mut open = true;
-        egui::Window::new(cat.name)
+        egui::Window::new(tr(cat.name))
             .id(egui::Id::new("template-window"))
             .open(&mut open)
             .default_pos(self.canvas.min + vec2(24.0, 24.0))
@@ -202,14 +202,14 @@ impl App {
             .show(ctx, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     for (j, c) in templates::all().iter().enumerate() {
-                        if ui.selectable_label(j == k, c.name).clicked() {
+                        if ui.selectable_label(j == k, tr(c.name)).clicked() {
                             self.template_window = Some(j);
                         }
                     }
                 });
                 ui.separator();
                 if matches!(cat.name, "Hexoses" | "Pentoses" | "Conformers") {
-                    egui::CollapsingHeader::new("Sugar Builder: any sugar, any projection or conformer").default_open(true).show(ui, |ui| {
+                    egui::CollapsingHeader::new(tr("Sugar Builder: any sugar, any projection or conformer")).default_open(true).show(ui, |ui| {
                         self.sugar_builder_ui(ui);
                     });
                     ui.separator();
@@ -226,23 +226,31 @@ impl App {
                             painter.rect_stroke(rect, 4.0, Stroke::new(1.0, if on { ACCENT } else { Color32::from_gray(215) }), egui::StrokeKind::Inside);
                             let pic = Rect::from_min_max(rect.min, pos2(rect.max.x, rect.max.y - 30.0));
                             thumbnail(&painter, pic, &t.doc);
-                            // Long names go on two lines: the name, then the form in brackets.
+                            // Long names go on two lines: the name, then the form in brackets, or
+                            // a name of its own cut after a hyphen or at a space.
                             let short = |s: &str| if s.chars().count() > 22 { s.chars().take(21).collect::<String>() + "…" } else { s.to_string() };
                             let (l1, l2) = match t.name.split_once(" (") {
                                 Some((a, b)) => (short(a), short(&format!("({}", b))),
-                                None => (short(&t.name), String::new()),
+                                None => {
+                                    let cut = t.name.char_indices().take(20).filter(|c| matches!(c.1, '-' | ' ')).last();
+                                    match cut.filter(|_| t.name.chars().count() > 22) {
+                                        Some((at, _)) => (t.name[..=at].trim_end().to_string(), short(&t.name[at + 1..])),
+                                        None => (short(&t.name), String::new()),
+                                    }
+                                }
                             };
                             let font = egui::FontId::proportional(11.0);
                             let y1 = if l2.is_empty() { rect.max.y - 9.0 } else { rect.max.y - 22.0 };
                             painter.text(pos2(rect.center().x, y1), egui::Align2::CENTER_CENTER, l1, font.clone(), Color32::from_gray(40));
                             if !l2.is_empty() {
-                                painter.text(pos2(rect.center().x, rect.max.y - 9.0), egui::Align2::CENTER_CENTER, l2, font, Color32::from_gray(100));
+                                painter.text(pos2(rect.center().x, rect.max.y - 9.0), egui::Align2::CENTER_CENTER, l2, font, Color32::from_gray(if t.name.contains(" (") { 100 } else { 40 }));
                             }
+                            look::describe(ui, &resp, Role::RadioButton, on, &t.name);
                             if resp.on_hover_text(&t.about).clicked() {
                                 self.template = Some((k, i));
                                 self.tool = Tool::Template;
                                 self.sel.clear();
-                                self.status(format!("{}: click in the drawing to place it", t.name));
+                                self.status(trf!("{}: click in the drawing to place it", t.name));
                             }
                             if (i + 1) % cols == 0 {
                                 ui.end_row();

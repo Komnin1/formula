@@ -3,6 +3,7 @@
 use crate::chem;
 use crate::doc::*;
 use crate::elements;
+use crate::lang::{self, tr, trc};
 use crate::icons::{self, Tool};
 use crate::render::{self, Canvas, EguiCanvas, RenderOpts};
 use crate::arrange::{self, Edge};
@@ -16,7 +17,9 @@ use menubar::{Entry, Menu};
 pub(crate) use menubar::{Kind as MenuKind, Spec as MenuSpec};
 
 mod arrowpick;
+pub(crate) mod colorpick;
 mod isotope;
+mod look;
 mod menubar;
 mod menus;
 mod nmrui;
@@ -24,6 +27,9 @@ mod panels;
 mod seq;
 mod shapeui;
 mod tpl;
+
+use look::ACCENT;
+use egui::accesskit::Role;
 
 pub const APP_NAME: &str = "Formula";
 
@@ -33,9 +39,9 @@ pub fn app_id() -> String {
     std::env::var("FLATPAK_ID").unwrap_or_else(|_| "formula".to_string())
 }
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
-pub const APP_CREDIT: &str = "Developed by Arkadiy Bazhin with the help of CraftAnything and Claude Code.";
-pub const APP_LICENSE: &str = "Free software under the MIT License.";
-pub const APP_DISCLAIMER: &str = "Independent project, not affiliated with or endorsed by any chemistry software company or publisher. File-format and journal names are used only to describe compatibility.";
+pub const APP_CREDIT: &str = txt!("Developed by Arkadiy Bazhin with the help of CraftAnything and Claude Code.");
+pub const APP_LICENSE: &str = txt!("Free software under the MIT License.");
+pub const APP_DISCLAIMER: &str = txt!("Independent project, not affiliated with or endorsed by any chemistry software company or publisher. File-format and journal names are used only to describe compatibility.");
 
 #[derive(Clone, Copy, PartialEq)]
 enum Tab {
@@ -110,7 +116,12 @@ enum Dialog {
     Rotate,
     Gap { horizontal: bool },
     Scale,
-    Color,
+    /// Any colour, for the selected objects or (from the Shape tab) for shapes.
+    Color { shapes: bool },
+    /// Switch to a translation that no native speaker has checked: its code and own name.
+    Language { code: &'static str, name: &'static str },
+    /// Compound names in the language of the interface, which no native speaker has checked.
+    NameLanguage,
 }
 
 enum Editing {
@@ -147,6 +158,8 @@ struct Analysis {
 struct FragmentInfo {
     /// IUPAC name with the trivial name in brackets ("2-acetoxybenzoic acid (aspirin)").
     name: Option<String>,
+    /// The same in English, when `name` is in another language.
+    english: Option<String>,
     iupac: Option<String>,
     trivial: Option<String>,
     formula: chem::Formula,
@@ -205,6 +218,18 @@ pub struct App {
     export_pending: Option<Pending>,
     close_ask: CloseAsk,
     show_about: bool,
+    show_settings: bool,
+    /// Something went wrong that the user has to know: what, and why. Shown as an alert.
+    alert: Option<(String, String)>,
+    /// Cancel was chosen when closing: File ▸ Quit stops there.
+    close_cancelled: bool,
+    /// Mac: this document's window (its address), and what its title bar shows.
+    mac_window: usize,
+    /// Mac: this closed window was told to leave full screen.
+    told_to_leave: bool,
+    /// Mac: this window was opened for a menu command chosen with every window closed.
+    for_menu_command: bool,
+    mac_shown: Option<(Option<PathBuf>, bool, String)>,
     allow_close: bool,
     title: String,
     caption_size: f32,
@@ -248,7 +273,7 @@ pub struct App {
     nmr_hover: Vec<usize>,
     /// Atom the right-click menu was opened on, and the mass number typed in it.
     ctx_atom: Option<usize>,
-    /// Sequence panel: draw peptides head-to-tail cyclic.
+    /// Biopolymer panel: draw peptides head-to-tail cyclic.
     seq_cyclic: bool,
     iso_other: u16,
     nmr_cache: Option<(u64, std::rc::Rc<Vec<nmrui::NmrResult>>)>,
@@ -259,13 +284,15 @@ pub struct App {
     fixed_lengths: bool,
     fixed_angles: bool,
     scale_pct: f32,
-    custom_color: [u8; 3],
+    color_pick: colorpick::ColorPick,
     recent: Vec<PathBuf>,
     /// Windows: Copy (⌘C) puts only the editable object on the clipboard, so LibreOffice
     /// pastes an object rather than a picture. ⇧⌘C then copies the other way. Remembered.
     copy_object: bool,
     show_nicknames: bool,
     show_shortcuts: bool,
+    /// Help ▸ NMR Shifts of Impurities.
+    show_impurities: bool,
     /// Where the current drag began (drawing units), for the Info panel.
     drag_origin: Option<Pos2>,
     /// Counts edits, so the recovery copy is only rewritten after a change.
@@ -323,12 +350,10 @@ static NEXT_UNTITLED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU3
 
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, shot_path: Option<PathBuf>, open: Option<PathBuf>) -> Self {
-        setup_fonts(&cc.egui_ctx);
-        cc.egui_ctx.set_visuals(egui::Visuals::light());
-        let mut style = (*cc.egui_ctx.global_style()).clone();
-        style.spacing.item_spacing = vec2(6.0, 4.0);
-        style.spacing.button_padding = vec2(6.0, 2.0);
-        cc.egui_ctx.set_global_style(style);
+        setup_fonts(&cc.egui_ctx, None);
+        look::apply(&cc.egui_ctx);
+        // `--appearance light` (or dark) instead of the saved choice, for checks.
+        look::set_appearance(&cc.egui_ctx, std::env::args().skip_while(|a| a != "--appearance").nth(1).or(menus::load_settings().appearance).as_deref());
         let mut app = App::base(shot_path);
         app.start(cc, open);
         app
@@ -339,10 +364,10 @@ impl App {
         let mut app = App::base(None);
         app.win = win;
         app.embedded = false;
-        app.status = "New document".into();
+        app.status = tr("New document").into();
         if let Some(p) = stationery.and_then(styles::find) {
             styles::apply(&mut app.doc, styles::to_style(p, true));
-            app.status = format!("New document with the “{}” settings", p.name);
+            app.status = trf!("New document with the “{}” settings", p.name);
         }
         app
     }
@@ -371,7 +396,7 @@ impl App {
             edit_focus: false,
             path: None,
             dirty: false,
-            status: "Ready".into(),
+            status: tr("Ready").into(),
             tab: Tab::Analysis,
             show_panel: true,
             name_input: String::new(),
@@ -387,6 +412,13 @@ impl App {
             export_pending: None,
             close_ask: CloseAsk::None,
             show_about: false,
+            show_settings: false,
+            alert: None,
+            close_cancelled: false,
+            mac_window: 0,
+            told_to_leave: false,
+            for_menu_command: false,
+            mac_shown: None,
             allow_close: false,
             title: String::new(),
             caption_size: 12.0,
@@ -426,11 +458,12 @@ impl App {
             fixed_lengths: true,
             fixed_angles: true,
             scale_pct: 100.0,
-            custom_color: [0, 128, 128],
+            color_pick: Default::default(),
             recent: menus::load_recent(),
             copy_object: cfg!(windows) && menus::load_settings().copy_object,
             show_nicknames: false,
             show_shortcuts: false,
+            show_impurities: false,
             drag_origin: None,
             edit_gen: 0,
             saved_gen: 0,
@@ -467,7 +500,7 @@ impl App {
         if self.untitled_no == 0 {
             self.untitled_no = NEXT_UNTITLED.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         }
-        format!("Untitled_{}", self.untitled_no)
+        trf!("Untitled_{}", self.untitled_no)
     }
 
     /// The window holds nothing yet: an untouched, unnamed, empty drawing.
@@ -481,7 +514,7 @@ impl App {
         if self.is_blank() || self.embedded {
             self.open_path(p, ctx);
         } else {
-            self.status(format!("Opening {} in a new window", file_name(&p)));
+            self.status(trf!("Opening {} in a new window", file_name(&p)));
             self.open_request = Some(p);
         }
     }
@@ -491,10 +524,10 @@ impl App {
         let app = self;
         crate::ole::set_context(&cc.egui_ctx);
         if app.embedded {
-            app.status("Waiting for the document to send the structure…");
+            app.status(tr("Waiting for the document to send the structure…"));
         } else if std::env::args().skip(1).any(|a| crate::ole::is_embedding_arg(&a)) {
             let log = crate::ole::log_path().map(|p| p.display().to_string()).unwrap_or_default();
-            app.status(format!("Started by a document, but could not connect to it; details are in {}", log));
+            app.status(trf!("Started by a document, but could not connect to it; details are in {}", log));
         }
         // `--templates "Amino Acids"` starts with that template group open.
         if let Some(g) = std::env::args().skip_while(|a| a != "--templates").nth(1) {
@@ -549,6 +582,7 @@ impl App {
                     Tab::Nmr
                 }
                 "document" | "style" => Tab::Style,
+                "shape" => Tab::Shape,
                 "help" => Tab::Help,
                 _ => Tab::Analysis,
             };
@@ -585,13 +619,13 @@ impl App {
             self.new_doc();
             if let Some(p) = stationery.and_then(styles::find) {
                 styles::apply(&mut self.doc, styles::to_style(p, w));
-                self.status(format!("New document with the “{}” settings", p.name));
+                self.status(trf!("New document with the “{}” settings", p.name));
             }
             return;
         }
         // The program opens the window itself (one program, one Dock icon on the Mac).
         self.new_window_request = Some(stationery.map(str::to_string));
-        self.status("Opened a new document in a new window; this drawing stays here");
+        self.status(tr("Opened a new document in a new window; this drawing stays here"));
     }
 
     /// Close this window as its close button would (asking to save first).
@@ -658,26 +692,26 @@ impl App {
     /// Document settings ▸ Page: paper, orientation, margins, and what fits in the drawing area.
     fn page_settings_ui(&mut self, ui: &mut egui::Ui) {
         ui.add_space(10.0);
-        ui.label(egui::RichText::new("Page").strong());
+        ui.label(egui::RichText::new(tr("Page")).strong());
         let mut changed = false;
         let pg = &mut self.doc.style.page;
         egui::Grid::new("page").num_columns(2).show(ui, |ui| {
-            ui.label("Paper");
+            ui.label(tr("Paper"));
             let name = pg.paper_name();
             ui.horizontal(|ui| {
-                egui::ComboBox::from_id_salt("paper").selected_text(name).width(90.0).show_ui(ui, |ui| {
+                egui::ComboBox::from_id_salt("paper").selected_text(tr(name)).width(90.0).show_ui(ui, |ui| {
                     for (n, size) in [("Letter", LETTER), ("A4", A4)] {
-                        if ui.selectable_label(name == n, n).clicked() {
+                        if ui.selectable_label(name == n, tr(n)).clicked() {
                             let (w, h) = if pg.landscape() { (size.1, size.0) } else { size };
                             pg.paper_w = w;
                             pg.paper_h = h;
                             changed = true;
                         }
                     }
-                    let _ = ui.selectable_label(name == "Custom", "Custom (type the size)");
+                    let _ = ui.selectable_label(name == "Custom", tr("Custom (type the size)"));
                 });
                 let mut land = pg.landscape();
-                if ui.radio_value(&mut land, false, "Portrait").clicked() | ui.radio_value(&mut land, true, "Landscape").clicked() && land != pg.landscape() {
+                if ui.radio_value(&mut land, false, tr("Portrait")).clicked() | ui.radio_value(&mut land, true, tr("Landscape")).clicked() && land != pg.landscape() {
                     std::mem::swap(&mut pg.paper_w, &mut pg.paper_h);
                     std::mem::swap(&mut pg.left, &mut pg.top);
                     std::mem::swap(&mut pg.right, &mut pg.bottom);
@@ -685,27 +719,27 @@ impl App {
                 }
             });
             ui.end_row();
-            let cm = |ui: &mut egui::Ui, v: &mut f32, lo: f32, hi: f32| ui.add(egui::DragValue::new(v).range(lo..=hi).speed(0.01).max_decimals(3).suffix(" cm")).changed();
-            ui.label("Paper size");
+            let cm = |ui: &mut egui::Ui, v: &mut f32, lo: f32, hi: f32| ui.add(egui::DragValue::new(v).range(lo..=hi).speed(0.01).max_decimals(3).suffix(tr(" cm"))).changed();
+            ui.label(tr("Paper size"));
             ui.horizontal(|ui| {
                 changed |= cm(ui, &mut pg.paper_w, 3.0, 200.0);
                 ui.label("×");
                 changed |= cm(ui, &mut pg.paper_h, 3.0, 200.0);
             });
             ui.end_row();
-            ui.label("Margins");
+            ui.label(tr("Margins"));
             ui.horizontal(|ui| {
-                ui.label("left");
+                ui.label(tr("left"));
                 changed |= cm(ui, &mut pg.left, 0.0, 20.0);
-                ui.label("right");
+                ui.label(tr("right"));
                 changed |= cm(ui, &mut pg.right, 0.0, 20.0);
             });
             ui.end_row();
             ui.label("");
             ui.horizontal(|ui| {
-                ui.label("top");
+                ui.label(tr("top"));
                 changed |= cm(ui, &mut pg.top, 0.0, 20.0);
-                ui.label("bottom");
+                ui.label(tr("bottom"));
                 changed |= cm(ui, &mut pg.bottom, 0.0, 20.0);
             });
             ui.end_row();
@@ -716,7 +750,7 @@ impl App {
         let pg = self.doc.style.page;
         let (aw, ah) = pg.area_cm();
         let bond_cm = self.doc.style.bond_length * 2.54 / 72.0;
-        ui.label(format!(
+        ui.label(trf!(
             "Drawing area: {:.2} × {:.2} cm per page, about {:.0} × {:.0} bond lengths ({:.2} cm each).",
             aw,
             ah,
@@ -731,17 +765,19 @@ impl App {
             let fit = |area: f32, size: f32| (((area + bond_cm) / (size + bond_cm)).floor() as i32).max(0);
             let n = fit(aw, dw) * fit(ah, dh);
             let (_, _, nx, ny) = arrange::pages_used(&self.doc);
-            let pages = if nx * ny > 1 { format!(" It spreads over {} pages ({} across, {} down).", nx * ny, nx, ny) } else { String::new() };
-            let fits = match n {
-                0 => "it is larger than one page".to_string(),
-                1 => "one of this size fits on a page".to_string(),
-                n => format!("{} of this size fit on one page", n),
-            };
-            ui.label(format!("This drawing: {:.2} × {:.2} cm, {:.0} % of the page width and {:.0} % of its height; {}.{}", dw, dh, dw / aw * 100.0, dh / ah * 100.0, fits, pages));
+            let mut text = vec![trf!("This drawing: {:.2} × {:.2} cm, {:.0} % of the page width and {:.0} % of its height.", dw, dh, dw / aw * 100.0, dh / ah * 100.0)];
+            text.push(match n {
+                0 => tr("It is larger than one page.").to_string(),
+                n => trn!(n, "{} drawing of this size fits on a page.", "{} drawings of this size fit on a page.", n),
+            });
+            if nx * ny > 1 {
+                text.push(trn!(nx * ny, "It spreads over {} page ({} across, {} down).", "It spreads over {} pages ({} across, {} down).", nx * ny, nx, ny));
+            }
+            ui.label(text.join(" "));
         }
         ui.horizontal(|ui| {
-            ui.checkbox(&mut self.show_page, "Show the page");
-            if ui.button("Show Whole Page").clicked() {
+            ui.checkbox(&mut self.show_page, tr("Show the page"));
+            if ui.button(tr("Show Whole Page")).clicked() {
                 self.show_page = true;
                 self.fit_pages();
             }
@@ -798,6 +834,36 @@ impl App {
     // -----------------------------------------------------------------------
     // Files
 
+    /// Tell the user about a failure in an alert (the status bar is easily missed).
+    fn problem(&mut self, what: String, why: &str) {
+        // Without the system's error number.
+        let why = why.split(" (os error").next().unwrap_or(why);
+        let mut c = why.chars();
+        let why: String = c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default();
+        self.alert = Some((what, why));
+    }
+
+    fn show_alert(&mut self, ctx: &egui::Context) {
+        if self.shot_path.is_some() {
+            return;
+        }
+        let Some((what, why)) = self.alert.clone() else { return };
+        if crate::macapp::alert(&what, &why, true, &[(tr("OK"), crate::macapp::AlertButton::Default)]).is_some() || cfg!(target_os = "macos") {
+            self.alert = None;
+            return;
+        }
+        let r = egui::Modal::new(egui::Id::new("alert")).show(ctx, |ui| {
+            ui.set_width(340.0);
+            ui.heading(&what);
+            ui.label(&why);
+            ui.add_space(8.0);
+            ui.button(tr("OK")).clicked() || ui.input(|i| i.key_pressed(Key::Enter))
+        });
+        if r.inner || r.should_close() {
+            self.alert = None;
+        }
+    }
+
     fn new_doc(&mut self) {
         self.doc = new_drawing();
         self.hotspot = None;
@@ -809,21 +875,21 @@ impl App {
         self.editing = None;
         self.view_initialized = false;
         self.init_frames = 0;
-        self.status("New document");
+        self.status(tr("New document"));
     }
 
     fn open_dialog(&mut self, ctx: &egui::Context) {
         let f = rfd::FileDialog::new()
-            .add_filter("All chemistry documents", &["cdx", "cdxml", "ctp", "mol", "mdl", "sdf", "sd", "rxn", "cml", "smi", "smiles", "skc", "tgf", "chm", "fasta", "fa", "fas", "faa", "fna", "ffn"])
-            .add_filter("CDX document (*.cdx)", &["cdx"])
-            .add_filter("CDXML document (*.cdxml)", &["cdxml"])
-            .add_filter("CDX stationery (*.ctp)", &["ctp"])
-            .add_filter("MDL Molfile (*.mol)", &["mol", "mdl"])
-            .add_filter("SDfile (*.sdf)", &["sdf", "sd"])
-            .add_filter("Reaction Molfile (*.rxn)", &["rxn"])
-            .add_filter("Chemical Markup Language (*.cml)", &["cml"])
+            .add_filter(tr("All chemistry documents"), &["cdx", "cdxml", "ctp", "mol", "mdl", "sdf", "sd", "rxn", "cml", "smi", "smiles", "skc", "tgf", "chm", "fasta", "fa", "fas", "faa", "fna", "ffn"])
+            .add_filter(tr("CDX document (*.cdx)"), &["cdx"])
+            .add_filter(tr("CDXML document (*.cdxml)"), &["cdxml"])
+            .add_filter(tr("CDX stationery (*.ctp)"), &["ctp"])
+            .add_filter(tr("MDL Molfile (*.mol)"), &["mol", "mdl"])
+            .add_filter(tr("SDfile (*.sdf)"), &["sdf", "sd"])
+            .add_filter(tr("Reaction Molfile (*.rxn)"), &["rxn"])
+            .add_filter(tr("Chemical Markup Language (*.cml)"), &["cml"])
             .add_filter("SMILES (*.smi)", &["smi", "smiles", "txt"])
-            .add_filter("FASTA sequences (*.fasta)", &["fasta", "fa", "fas", "faa", "fna", "ffn"])
+            .add_filter(tr("FASTA sequences (*.fasta)"), &["fasta", "fa", "fas", "faa", "fna", "ffn"])
             .pick_file();
         if let Some(p) = f {
             self.open_file(p, ctx);
@@ -853,9 +919,9 @@ impl App {
                 self.dirty = false;
                 let kept = self.doc.file.as_ref().map(|f| f.cdx_page_children.len() + f.xml_page_children.len()).unwrap_or(0);
                 self.status(if kept > 0 {
-                    format!("Opened {} — {} item(s) this app can't show are kept and will be saved back unchanged", file_name(&p), kept)
+                    trn!(kept, "Opened {} — {} item this app can't show is kept and will be saved back unchanged", "Opened {} — {} items this app can't show are kept and will be saved back unchanged", file_name(&p), kept)
                 } else {
-                    format!("Opened {}", file_name(&p))
+                    trf!("Opened {}", file_name(&p))
                 });
                 if self.shot_path.is_none() {
                     self.remember_recent(&p);
@@ -864,7 +930,10 @@ impl App {
                 self.view_initialized = false;
         self.init_frames = 0;
             }
-            Err(e) => self.status(format!("Could not open {}: {}", file_name(&p), e)),
+            Err(e) => {
+                self.problem(trf!("“{}” could not be opened.", file_name(&p)), &e);
+                self.status(trf!("Could not open {}: {}", file_name(&p), e));
+            }
         }
     }
 
@@ -873,10 +942,10 @@ impl App {
             self.ole_publish(ctx, self.edit_gen != self.ole_gen);
             if crate::ole::update_container() {
                 self.dirty = false;
-                let host = self.host.clone().unwrap_or("the document".into());
-                self.status(format!("Updated the structure in {}", host));
+                let host = self.host.clone().unwrap_or(tr("the document").into());
+                self.status(trf!("Updated the structure in {}", host));
             } else {
-                self.status("The document holding this structure isn't connected any more; use Save As to keep a copy");
+                self.status(tr("The document holding this structure isn't connected any more; use Save As to keep a copy"));
             }
             return;
         }
@@ -893,18 +962,18 @@ impl App {
         };
         let f = rfd::FileDialog::new()
             .set_file_name(format!("{}.cdx", name))
-            .add_filter("CDX document (*.cdx)", &["cdx"])
-            .add_filter("CDXML document (*.cdxml)", &["cdxml"])
-            .add_filter("CDX stationery (*.ctp)", &["ctp"])
-            .add_filter("MDL Molfile V2000 (*.mol)", &["mol"])
-            .add_filter("SDfile (*.sdf)", &["sdf"])
-            .add_filter("Reaction Molfile V2000 (*.rxn)", &["rxn"])
-            .add_filter("Chemical Markup Language (*.cml)", &["cml"])
+            .add_filter(tr("CDX document (*.cdx)"), &["cdx"])
+            .add_filter(tr("CDXML document (*.cdxml)"), &["cdxml"])
+            .add_filter(tr("CDX stationery (*.ctp)"), &["ctp"])
+            .add_filter(tr("MDL Molfile V2000 (*.mol)"), &["mol"])
+            .add_filter(tr("SDfile (*.sdf)"), &["sdf"])
+            .add_filter(tr("Reaction Molfile V2000 (*.rxn)"), &["rxn"])
+            .add_filter(tr("Chemical Markup Language (*.cml)"), &["cml"])
             .add_filter("SMILES (*.smi)", &["smi"])
-            .add_filter("FASTA sequences (*.fasta)", &["fasta", "fa"])
+            .add_filter(tr("FASTA sequences (*.fasta)"), &["fasta", "fa"])
             .add_filter("PDF (*.pdf)", &["pdf"])
-            .add_filter("Encapsulated PostScript (*.eps)", &["eps"])
-            .add_filter("SVG picture (*.svg)", &["svg"])
+            .add_filter(tr("Encapsulated PostScript (*.eps)"), &["eps"])
+            .add_filter(tr("SVG picture (*.svg)"), &["svg"])
             .add_filter("PNG (*.png)", &["png"])
             .add_filter("JPEG (*.jpg)", &["jpg", "jpeg"])
             .add_filter("GIF (*.gif)", &["gif"])
@@ -926,8 +995,11 @@ impl App {
         if v3000 {
             let text = if ext == "rxn" { formats::write_rxn_v3000(&self.doc) } else { formats::write_molfile_v3000(&self.doc, &name) };
             match std::fs::write(&p, text) {
-                Ok(_) => self.status(format!("Saved {}", file_name(&p))),
-                Err(e) => self.status(format!("Could not save: {}", e)),
+                Ok(_) => self.status(trf!("Saved {}", file_name(&p))),
+                Err(e) => {
+                    self.problem(trf!("“{}” could not be saved.", file_name(&p)), &e.to_string());
+                    self.status(trf!("Could not save: {}", e));
+                }
             }
         } else {
             self.save_to(p, ctx);
@@ -943,15 +1015,15 @@ impl App {
             "svg" => std::fs::write(&p, render::to_svg(&self.doc, ctx, self.color_atoms)).map_err(|e| e.to_string()),
             "png" | "jpg" | "jpeg" | "gif" | "bmp" | "tif" | "tiff" => {
                 if self.doc.is_empty() {
-                    Err("the drawing is empty".into())
+                    Err(tr("the drawing is empty").into())
                 } else {
                     self.export_pending = Some(Pending { path: p.clone(), saved_view: (self.zoom, self.pan), stage: 0 });
-                    self.status(format!("Saving picture {}…", file_name(&p)));
+                    self.status(trf!("Saving picture {}…", file_name(&p)));
                     return;
                 }
             }
-            "skc" | "tgf" | "chm" => Err("this format is closed and undocumented, so it can't be written here; use .cdx or .cdxml instead".into()),
-            other => Err(format!("unknown file type .{}", other)),
+            "skc" | "tgf" | "chm" => Err(tr("this format is closed and undocumented, so it can't be written here; use .cdx or .cdxml instead").into()),
+            other => Err(trf!("unknown file type .{}", other)),
         };
         match result {
             Ok(_) => {
@@ -960,9 +1032,12 @@ impl App {
                     self.path = Some(p.clone());
                     self.dirty = false;
                 }
-                self.status(format!("Saved {}", file_name(&p)));
+                self.status(trf!("Saved {}", file_name(&p)));
             }
-            Err(e) => self.status(format!("Could not save {}: {}", file_name(&p), e)),
+            Err(e) => {
+                self.problem(trf!("“{}” could not be saved.", file_name(&p)), &e);
+                self.status(trf!("Could not save {}: {}", file_name(&p), e));
+            }
         }
     }
 
@@ -981,7 +1056,7 @@ impl App {
             return;
         }
         let part = self.doc.extract(&self.sel);
-        let mut msg = if cut { "Cut" } else { "Copied" }.to_string();
+        let msg;
         if clip::NATIVE {
             // A picture of the structure with the structure itself stored inside it.
             let mut p = part.clone();
@@ -995,11 +1070,13 @@ impl App {
                 object_only: object_only && cfg!(windows),
             };
             match clip::write(&rich) {
-                Ok(()) if rich.object_only => msg.push_str(" for LibreOffice: paste it there, then double-click it to edit it here (for Word, use the other copy)"),
-                Ok(()) => msg.push_str(" as a picture with the structure inside: paste it into Word or PowerPoint, or copy it back from there to edit it here"),
+                Ok(()) if rich.object_only && cut => msg = tr("Cut for LibreOffice: paste it there, then double-click it to edit it here (for Word, use the other copy)").to_string(),
+                Ok(()) if rich.object_only => msg = tr("Copied for LibreOffice: paste it there, then double-click it to edit it here (for Word, use the other copy)").to_string(),
+                Ok(()) if cut => msg = tr("Cut as a picture with the structure inside: paste it into Word or PowerPoint, or copy it back from there to edit it here").to_string(),
+                Ok(()) => msg = tr("Copied as a picture with the structure inside: paste it into Word or PowerPoint, or copy it back from there to edit it here").to_string(),
                 Err(e) => {
                     ctx.copy_text(formats::write_smiles(&part));
-                    msg = format!("Couldn't put a picture on the clipboard ({}); copied SMILES text instead", e);
+                    msg = trf!("Couldn't put a picture on the clipboard ({}); copied SMILES text instead", e);
                 }
             }
             self.clipboard = Some((part, cdxml));
@@ -1007,7 +1084,7 @@ impl App {
             let smi = formats::write_smiles(&part);
             ctx.copy_text(smi.clone());
             self.clipboard = Some((part, smi));
-            msg.push_str(" (as a drawing, and as SMILES text for other apps)");
+            msg = if cut { tr("Cut (as a drawing, and as SMILES text for other apps)") } else { tr("Copied (as a drawing, and as SMILES text for other apps)") }.to_string();
         }
         if cut {
             self.checkpoint();
@@ -1040,7 +1117,7 @@ impl App {
         }
         match clip::read_text() {
             Some(t) if !t.trim().is_empty() => self.paste_text(&t),
-            _ => self.status("The clipboard has no structure or text this app understands"),
+            _ => self.status(tr("The clipboard has no structure or text this app understands")),
         }
     }
 
@@ -1051,7 +1128,7 @@ impl App {
         let offset = if own && self.doc.bounds_of(None).is_some() { vec2(BOND_LEN * 0.6, BOND_LEN * 0.6) } else { at - b };
         self.checkpoint();
         self.sel = self.doc.merge(&d, offset);
-        self.status(if own { "Pasted" } else { "Pasted the structure from the clipboard; edit it, then Copy and paste it back" });
+        self.status(if own { tr("Pasted") } else { tr("Pasted the structure from the clipboard; edit it, then Copy and paste it back") });
     }
 
     fn paste_text(&mut self, text: &str) {
@@ -1081,9 +1158,9 @@ impl App {
                 };
                 self.checkpoint();
                 self.sel = self.doc.merge(&d, offset);
-                self.status("Pasted");
+                self.status(tr("Pasted"));
             }
-            None => self.status("Clipboard text isn't a structure this app understands"),
+            None => self.status(tr("Clipboard text isn't a structure this app understands")),
         }
     }
 
@@ -1280,10 +1357,10 @@ impl App {
                 // A charge or radical goes first; erasing again removes the atom.
                 let a = &mut self.doc.atoms[i];
                 if a.charge != 0 || a.radical != 0 {
-                    let what = if a.charge != 0 { "charge" } else { "radical" };
+                    let done = if a.charge != 0 { tr("Removed the charge (erase again to remove the atom)") } else { tr("Removed the radical (erase again to remove the atom)") };
                     a.charge = 0;
                     a.radical = 0;
-                    self.status(format!("Removed the {} (erase again to remove the atom)", what));
+                    self.status(done);
                     return;
                 }
                 let a = &self.doc.atoms[i];
@@ -1396,7 +1473,7 @@ impl App {
     }
 
     fn flip(&mut self, horizontal: bool) {
-        self.transform_selection(|v| if horizontal { vec2(-v.x, v.y) } else { vec2(v.x, -v.y) }, if horizontal { "Flipped horizontally" } else { "Flipped vertically" });
+        self.transform_selection(|v| if horizontal { vec2(-v.x, v.y) } else { vec2(v.x, -v.y) }, if horizontal { tr("Flipped horizontally") } else { tr("Flipped vertically") });
         let sel = self.selection_or_all();
         for b in &mut self.doc.bonds {
             if sel.atoms.contains(&b.a) && sel.atoms.contains(&b.b) {
@@ -1416,7 +1493,7 @@ impl App {
         let Some(pivot) = arrange::rotation_pivot(&self.doc, &sel) else { return };
         self.checkpoint();
         arrange::rotate(&mut self.doc, &sel, pivot, deg);
-        self.status(format!("Rotated {}° {}", fmt_deg(deg.abs()), if deg >= 0.0 { "clockwise" } else { "counter-clockwise" }));
+        self.status(rotated_text(deg));
     }
 
     /// Turn the selection over (180° about a vertical or horizontal axis in space). Unlike a
@@ -1430,7 +1507,7 @@ impl App {
         if let Some(bi) = arrange::single_link(&self.doc, &sel) {
             self.checkpoint();
             arrange::turn_about_bond(&mut self.doc, &sel, bi);
-            self.status("Rotated the selected part 180° about the bond joining it to the rest");
+            self.status(tr("Rotated the selected part 180° about the bond joining it to the rest"));
             return;
         }
         self.flip(horizontal);
@@ -1443,35 +1520,36 @@ impl App {
                 };
             }
         }
-        self.status(if horizontal { "Rotated 180° about the vertical axis" } else { "Rotated 180° about the horizontal axis" });
+        self.status(if horizontal { tr("Rotated 180° about the vertical axis") } else { tr("Rotated 180° about the horizontal axis") });
     }
 
     fn align(&mut self, edge: Edge, ctx: &egui::Context) {
         let sel = self.sel.clone();
         if arrange::objects(&self.doc, &sel).len() < 2 {
-            self.status("Select two or more objects to align");
+            self.status(tr("Select two or more objects to align"));
             return;
         }
         self.checkpoint();
         let n = arrange::align(&mut self.doc, &sel, edge, ctx);
-        self.status(format!("Aligned {} objects by {}", n, edge.label().to_lowercase()));
+        self.status(trn!(n, "Aligned {} object: {}", "Aligned {} objects: {}", n, edge.label()));
     }
 
-    /// Spread the selected objects evenly (`gap_mm` None) or with a fixed gap in millimetres.
+    /// Spread the selected objects evenly (`gap_mm` None) or with a fixed gap in millimeters.
     fn distribute(&mut self, horizontal: bool, gap_mm: Option<f32>, ctx: &egui::Context) {
         let sel = self.sel.clone();
         let need = if gap_mm.is_some() { 2 } else { 3 };
         if arrange::objects(&self.doc, &sel).len() < need {
-            self.status(format!("Select {} or more objects to distribute", if need == 2 { "two" } else { "three" }));
+            self.status(if need == 2 { tr("Select two or more objects to distribute") } else { tr("Select three or more objects to distribute") });
             return;
         }
         self.checkpoint();
         let gap = gap_mm.map(|mm| mm * arrange::units_per_mm(&self.doc));
         let n = arrange::distribute(&mut self.doc, &sel, horizontal, gap, ctx);
-        let axis = if horizontal { "horizontally" } else { "vertically" };
         self.status(match gap_mm {
-            Some(mm) => format!("Distributed {} objects {} with a {} mm gap", n, axis, fmt_deg(mm)),
-            None => format!("Distributed {} objects evenly {}", n, axis),
+            Some(mm) if horizontal => trn!(n, "Distributed {} object horizontally with a {} mm gap", "Distributed {} objects horizontally with a {} mm gap", n, fmt_deg(mm)),
+            Some(mm) => trn!(n, "Distributed {} object vertically with a {} mm gap", "Distributed {} objects vertically with a {} mm gap", n, fmt_deg(mm)),
+            None if horizontal => trn!(n, "Distributed {} object evenly horizontally", "Distributed {} objects evenly horizontally", n),
+            None => trn!(n, "Distributed {} object evenly vertically", "Distributed {} objects evenly vertically", n),
         });
     }
 
@@ -1570,11 +1648,13 @@ impl App {
     fn dialog_ui(&mut self, ctx: &egui::Context) {
         let Some(d) = self.dialog else { return };
         let title = match d {
-            Dialog::Rotate => "Rotate",
-            Dialog::Gap { horizontal: true } => "Distribute Horizontally with Gap",
-            Dialog::Gap { horizontal: false } => "Distribute Vertically with Gap",
-            Dialog::Scale => "Scale",
-            Dialog::Color => "Other Color",
+            Dialog::Rotate => tr("Rotate"),
+            Dialog::Gap { horizontal: true } => tr("Distribute Horizontally with Gap"),
+            Dialog::Gap { horizontal: false } => tr("Distribute Vertically with Gap"),
+            Dialog::Scale => tr("Scale"),
+            Dialog::Color { .. } => tr("Other Color"),
+            Dialog::Language { .. } => tr("Change the Language"),
+            Dialog::NameLanguage => tr("Compound Names"),
         };
         let mut open = true;
         let mut apply = false;
@@ -1588,52 +1668,72 @@ impl App {
                 match d {
                     Dialog::Rotate => {
                         ui.horizontal(|ui| {
-                            ui.label("Angle:");
+                            ui.label(tr("Angle:"));
                             let r = ui.add(egui::DragValue::new(&mut self.rotate_deg).range(0.0..=360.0).speed(1.0).max_decimals(2).suffix("°"));
                             if self.frame_requested_focus(&r) {
                                 r.request_focus();
                             }
                         });
                         ui.horizontal(|ui| {
-                            ui.radio_value(&mut self.rotate_ccw, false, "Clockwise");
-                            ui.radio_value(&mut self.rotate_ccw, true, "Counter-clockwise");
+                            ui.radio_value(&mut self.rotate_ccw, false, tr("Clockwise"));
+                            ui.radio_value(&mut self.rotate_ccw, true, tr("Counter-clockwise"));
                         });
-                        ui.label(egui::RichText::new("A selected branch turns around the atom it is attached to.").size(11.0).color(Color32::GRAY));
+                        ui.label(egui::RichText::new(tr("A selected branch turns around the atom it is attached to.")).size(11.0).color(look::muted(ui)));
                     }
                     Dialog::Gap { .. } => {
                         ui.horizontal(|ui| {
-                            ui.label("Gap between objects:");
-                            let r = ui.add(egui::DragValue::new(&mut self.gap_mm).range(-500.0..=500.0).speed(0.1).max_decimals(2).suffix(" mm"));
+                            ui.label(tr("Gap between objects:"));
+                            let r = ui.add(egui::DragValue::new(&mut self.gap_mm).range(-500.0..=500.0).speed(0.1).max_decimals(2).suffix(tr(" mm")));
                             if self.frame_requested_focus(&r) {
                                 r.request_focus();
                             }
                         });
-                        ui.label(egui::RichText::new("Measured from the edge of one object to the edge of the next; the first object stays in place.").size(11.0).color(Color32::GRAY));
+                        ui.label(egui::RichText::new(tr("Measured from the edge of one object to the edge of the next; the first object stays in place.")).size(11.0).color(look::muted(ui)));
                     }
                     Dialog::Scale => {
                         ui.horizontal(|ui| {
-                            ui.label("Scale to:");
+                            ui.label(tr("Scale to:"));
                             let r = ui.add(egui::DragValue::new(&mut self.scale_pct).range(1.0..=1000.0).speed(1.0).max_decimals(1).suffix(" %"));
                             if self.frame_requested_focus(&r) {
                                 r.request_focus();
                             }
                         });
-                        ui.label(egui::RichText::new("The selection (or the whole drawing) grows or shrinks around its centre.").size(11.0).color(Color32::GRAY));
+                        ui.label(egui::RichText::new(tr("The selection (or the whole drawing) grows or shrinks around its center.")).size(11.0).color(look::muted(ui)));
                     }
-                    Dialog::Color => {
-                        ui.horizontal(|ui| {
-                            ui.label("Colour:");
-                            ui.color_edit_button_srgb(&mut self.custom_color);
-                        });
-                        ui.label(egui::RichText::new("Applied to the selected objects.").size(11.0).color(Color32::GRAY));
+                    Dialog::Language { name, .. } => {
+                        ui.set_max_width(340.0);
+                        ui.label(trf!("The translation into {} has not been checked by a native speaker. Its quality is not guaranteed.", name));
+                        ui.add_space(4.0);
+                        // The name of the command is English in every language.
+                        ui.label(trf!("To go back, choose “{}” in the same menu.", menus::BACK_TO_ENGLISH));
+                        ui.add_space(4.0);
+                    }
+                    Dialog::NameLanguage => {
+                        ui.set_max_width(340.0);
+                        ui.label(tr("The names of compounds in this language have not been checked by a native speaker, and some may be wrong."));
+                        ui.add_space(4.0);
+                        ui.label(tr("A name that Formula can't write in this language is shown in English."));
+                        ui.add_space(4.0);
+                    }
+                    Dialog::Color { shapes } => {
+                        let ink = self.doc.style.ink();
+                        colorpick::ui(ui, &mut self.color_pick, [ink.r(), ink.g(), ink.b()]);
+                        let what = if !shapes {
+                            tr("Applied to the selected objects.")
+                        } else if self.sel.shapes.is_empty() {
+                            tr("For new lines and shapes.")
+                        } else {
+                            tr("For the selected shapes and new ones.")
+                        };
+                        ui.label(egui::RichText::new(what).size(11.0).color(look::muted(ui)));
                     }
                 }
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.button(tr("OK")).clicked() {
                         apply = true;
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.button(tr("Cancel")).clicked() {
                         cancel = true;
                     }
                 });
@@ -1663,13 +1763,19 @@ impl App {
                             self.checkpoint();
                             arrange::scale(&mut self.doc, &sel, b.center(), k);
                             self.dirty = true;
-                            self.status(format!("Scaled to {}% (bonds, line widths and labels together)", fmt_deg(self.scale_pct)));
+                            self.status(trf!("Scaled to {}% (bonds, line widths and labels together)", fmt_deg(self.scale_pct)));
                         }
                     }
                 }
-                Dialog::Color => {
-                    let c = self.custom_color;
-                    self.apply_color(Some(c));
+                Dialog::Language { code, .. } => self.set_language(Some(code), ctx),
+                Dialog::NameLanguage => self.set_name_language(true),
+                Dialog::Color { shapes } => {
+                    let c = Some(self.color_pick.rgb());
+                    if shapes {
+                        self.set_shape_color(c);
+                    } else {
+                        self.apply_color(c);
+                    }
                 }
             }
         } else if cancel || !open {
@@ -1689,7 +1795,7 @@ impl App {
         }
         self.checkpoint();
         chem::clean(&mut self.doc, &atoms);
-        self.status("Cleaned up structure");
+        self.status(tr("Cleaned up structure"));
     }
 
     fn expand_labels(&mut self) {
@@ -1699,7 +1805,7 @@ impl App {
             .filter(|&i| self.doc.atoms[i].label.as_ref().map(|l| chem::expansion_smiles(l).is_some()).unwrap_or(false))
             .collect();
         if targets.is_empty() {
-            self.status("No group labels to expand (known: Me, Et, Ph, OMe, CO2H, NO2, Boc, …)");
+            self.status(tr("No group labels to expand (known: Me, Et, Ph, OMe, CO2H, NO2, Boc, …)"));
             return;
         }
         self.checkpoint();
@@ -1707,12 +1813,32 @@ impl App {
             formats::expand_atom(&mut self.doc, i);
         }
         self.sel.clear();
-        self.status(format!("Expanded {} label(s)", targets.len()));
+        self.status(trn!(targets.len(), "Expanded {} label", "Expanded {} labels", targets.len()));
+    }
+
+    /// Colors ▸ Other…: the colour window, starting from the colour of the selection.
+    fn open_color_window(&mut self) {
+        if self.sel.is_empty() {
+            self.status(tr("Select something first, then pick a color"));
+            return;
+        }
+        let (d, s) = (&self.doc, &self.sel);
+        let c = (s.atoms.iter().filter_map(|&i| d.atoms.get(i)?.color))
+            .chain(s.captions.iter().filter_map(|&i| d.captions.get(i)?.color))
+            .chain(s.arrows.iter().filter_map(|&i| d.arrows.get(i)?.color))
+            .chain(s.shapes.iter().filter_map(|&i| d.shapes.get(i)?.color))
+            .next();
+        // Objects in the normal colour: start from the colour picked last.
+        let ink = d.style.ink();
+        let last = self.color_pick.rgb();
+        self.color_pick = colorpick::ColorPick::new(c.unwrap_or(last));
+        self.color_pick.old = c.unwrap_or([ink.r(), ink.g(), ink.b()]);
+        self.open_dialog_box(Dialog::Color { shapes: false });
     }
 
     fn apply_color(&mut self, c: Option<Rgb>) {
         if self.sel.is_empty() {
-            self.status("Select something first, then pick a colour");
+            self.status(tr("Select something first, then pick a color"));
             return;
         }
         self.checkpoint();
@@ -1741,6 +1867,7 @@ impl App {
 
     fn topology_key(&self) -> u64 {
         let mut h = DefaultHasher::new();
+        crate::localname::current().map(|g| g.code).hash(&mut h);
         for a in &self.doc.atoms {
             (a.el, a.charge, a.isotope, a.radical, &a.label).hash(&mut h);
         }
@@ -1770,7 +1897,12 @@ impl App {
             let sub = self.doc.extract(&Selection { atoms: f.iter().copied().collect(), ..Default::default() });
             parts.push(chem::formula_string(&formula, charge));
             let ion = chem::ms_ion(&formula, charge);
-            let names_of = if f.len() <= 60 { names::structure_names(&sub) } else { (None, None) };
+            let english = if f.len() <= 60 { names::structure_names(&sub) } else { (None, None) };
+            // The report has the English name, the panels the one in the language chosen.
+            let names_of = match crate::localname::current() {
+                Some(g) if f.len() <= 60 => crate::localname::names(Some(g), || names::structure_names(&sub)),
+                _ => english.clone(),
+            };
             lines.push(FragmentInfo {
                 mz: chem::isotope_pattern(&ion.formula, ion.charge),
                 ion_formula: chem::formula_string(&ion.formula, ion.charge),
@@ -1780,6 +1912,7 @@ impl App {
                 iupac: names_of.0.clone(),
                 trivial: names_of.1.clone(),
                 name: names::both_names(names_of.0.as_deref(), names_of.1.as_deref()),
+                english: names::both_names(english.0.as_deref(), english.1.as_deref()),
                 exact: chem::exact_mass(&formula, charge),
                 mw: chem::mol_weight(&formula),
                 ea: chem::elemental_analysis(&formula),
@@ -1792,7 +1925,7 @@ impl App {
         let frags: Vec<Vec<usize>> = self.doc.fragments().into_iter().map(|f| f.into_iter().filter(|i| atoms.contains(i)).collect::<Vec<_>>()).filter(|f| !f.is_empty()).collect();
         let chem = if frags.len() == 1 { Some(crate::props::compute(&self.doc, &frags[0])) } else { None };
         let sub = self.doc.extract(&Selection { atoms: atoms.iter().copied().collect(), ..Default::default() });
-        let salt = if frags.len() > 1 && sub.atoms.len() <= 200 { crate::salts::structure_name(&sub) } else { None };
+        let salt = if frags.len() > 1 && sub.atoms.len() <= 200 { crate::localname::one(crate::localname::current(), || crate::salts::structure_name(&sub)) } else { None };
         self.analysis = Analysis { key, lines, total_formula: parts.join(" · "), warnings, smiles: if sub.atoms.is_empty() { String::new() } else { formats::write_smiles(&sub) }, chem, salt };
     }
 }
@@ -1824,7 +1957,7 @@ pub fn write_doc_file(doc: &Doc, p: &std::path::Path) -> Result<(), String> {
         "cml" => formats::write_cml(doc).into_bytes(),
         "smi" | "smiles" => format!("{}\n", formats::write_smiles(doc)).into_bytes(),
         "fasta" | "fa" | "fas" | "faa" | "fna" | "ffn" => crate::sequence::doc_to_fasta(doc)?.into_bytes(),
-        other => return Err(format!("can't write .{} files from the command line", other)),
+        other => return Err(trf!("can't write .{} files from the command line", other)),
     };
     std::fs::write(p, data).map_err(|e| e.to_string())
 }
@@ -1852,9 +1985,9 @@ pub fn read_any(p: &std::path::Path) -> Result<Doc, String> {
         "cml" => styled(formats::read_cml(&text)),
         "smi" | "smiles" => styled(formats::parse_smiles(text.lines().next().unwrap_or(""))),
         "fasta" | "fa" | "fas" | "faa" | "fna" | "ffn" | "seq" => styled(crate::sequence::doc_from_fasta(&text)),
-        "skc" => Err("ISIS/Sketch files use a closed, undocumented format, so this app can't read them. Save them as .mol or .cdxml from the program that made them.".into()),
-        "tgf" => Err("Transportable Graphics files use a closed, undocumented format, so this app can't read them.".into()),
-        "chm" => Err("Version 3.x .chm files use an old undocumented format, so this app can't read them.".into()),
+        "skc" => Err(tr("ISIS/Sketch files use a closed, undocumented format, so this app can't read them. Save them as .mol or .cdxml from the program that made them.").into()),
+        "tgf" => Err(tr("Transportable Graphics files use a closed, undocumented format, so this app can't read them.").into()),
+        "chm" => Err(tr("Version 3.x .chm files use an old undocumented format, so this app can't read them.").into()),
         _ => {
             if text.contains("<CDXML") {
                 cdx::read_cdxml(&text)
@@ -1875,8 +2008,53 @@ pub fn read_any(p: &std::path::Path) -> Result<Doc, String> {
     }
 }
 
-fn setup_fonts(ctx: &egui::Context) {
+/// The computer's own font for the interface in Chinese, Japanese or Korean, whose characters
+/// the built-in fonts don't have.
+fn east_asian_font(code: &str) -> Option<egui::FontData> {
+    let (file, index) = lang::font_file(code)?;
+    let mut font = egui::FontData::from_owned(std::fs::read(file).ok()?);
+    font.index = index;
+    // Lines of different fonts are centred on each other; put them on one baseline instead.
+    const BUILT_IN: f32 = 0.3575;
+    font.tweak.y_offset_factor = BUILT_IN - baseline_below_centre((*font.font).as_ref(), index)?;
+    Some(font)
+}
+
+/// How far a font's baseline lies below the middle of its line, as a share of the font size.
+fn baseline_below_centre(font: &[u8], face: u32) -> Option<f32> {
+    let u16_at = |at: usize| Some(u16::from_be_bytes(font.get(at..at + 2)?.try_into().ok()?));
+    let i16_at = |at: usize| Some(u16_at(at)? as i16 as f32);
+    let u32_at = |at: usize| Some(u32::from_be_bytes(font.get(at..at + 4)?.try_into().ok()?) as usize);
+    // A collection starts with the places of its faces.
+    let start = if font.starts_with(b"ttcf") { u32_at(12 + 4 * face as usize)? } else { 0 };
+    let table = |tag: &[u8]| {
+        let mut entries = (0..u16_at(start + 4)? as usize).map(|i| start + 12 + 16 * i);
+        u32_at(entries.find(|&e| font.get(e..e + 4) == Some(tag))? + 8)
+    };
+    // OS/2 has the line's measures if it says so (bit 7 of fsSelection), else hhea.
+    let first = match table(b"OS/2") {
+        Some(os2) if u16_at(os2 + 62)? & (1 << 7) != 0 => os2 + 68,
+        _ => table(b"hhea")? + 4,
+    };
+    let (ascent, descent, gap) = (i16_at(first)?, i16_at(first + 2)?, i16_at(first + 4)?);
+    Some((ascent - (ascent - descent + gap) / 2.0) / u16_at(table(b"head")? + 18)? as f32)
+}
+
+/// The fonts for the language of the interface and for `also`, a language about to be named.
+/// Called again when the language changes. (eframe finds a font for other missing characters by
+/// itself, but not always the right one for the language, nor on the same baseline.)
+pub fn setup_fonts(ctx: &egui::Context, also: Option<&str>) {
     let mut fonts = egui::FontDefinitions::default();
+    let current = lang::code();
+    for code in std::iter::once(current.as_str()).chain(also.filter(|a| *a != current)) {
+        if let Some(font) = east_asian_font(code) {
+            fonts.font_data.insert(code.into(), Arc::new(font));
+            // After the others, for the characters they don't have.
+            for family in fonts.families.values_mut() {
+                family.push(code.into());
+            }
+        }
+    }
     let base: Vec<String> = fonts.families.get(&egui::FontFamily::Proportional).cloned().unwrap_or_default();
     // The same fonts as installed with macOS and with Windows (file names differ).
     let candidates = [
@@ -1898,14 +2076,13 @@ fn setup_fonts(ctx: &egui::Context) {
         fam.extend(base.iter().cloned());
         fonts.families.insert(egui::FontFamily::Name(name.into()), fam);
     }
+    look::add_system_font(&mut fonts);
     ctx.set_fonts(fonts);
 }
 
 // ---------------------------------------------------------------------------
 // UI
 
-const PANEL_BG: Color32 = Color32::from_rgb(236, 236, 238);
-const ACCENT: Color32 = Color32::from_rgb(40, 110, 220);
 const SEL_FILL: Color32 = Color32::from_rgba_premultiplied(60, 130, 240, 70);
 
 /// Every document window of the program. They all run in this one program, so the Mac Dock
@@ -1928,6 +2105,32 @@ impl Windows {
     }
 }
 
+impl Windows {
+    /// Hide the first window, whose document was closed.
+    fn hide_main(&mut self, ctx: &egui::Context) {
+        if self.main_hidden || self.main.leaving_full_screen(egui::ViewportId::ROOT, ctx) {
+            return;
+        }
+        self.main_hidden = true;
+        ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Visible(false));
+    }
+}
+
+impl App {
+    /// A closed window in full screen on a Mac leaves it first; true until it has. Hidden or
+    /// destroyed there, it would leave a black or frozen screen behind.
+    fn leaving_full_screen(&mut self, id: egui::ViewportId, ctx: &egui::Context) -> bool {
+        if !crate::macapp::in_full_screen(self.mac_window) {
+            return false;
+        }
+        if !std::mem::replace(&mut self.told_to_leave, true) {
+            ctx.send_viewport_cmd_to(id, egui::ViewportCommand::Fullscreen(false));
+        }
+        ctx.request_repaint_after(std::time::Duration::from_millis(100));
+        true
+    }
+}
+
 impl eframe::App for Windows {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
@@ -1940,6 +2143,7 @@ impl eframe::App for Windows {
         }
         // The size a new window starts with (the same as the first window's).
         let wide = vec2(1280.0, 800.0);
+        let mut cancelled_before = self.main.close_cancelled;
         for app in &mut self.others {
             let id = egui::ViewportId::from_hash_of(("formula-window", app.win));
             let title = if app.title.is_empty() { APP_NAME.to_string() } else { app.title.clone() };
@@ -1951,7 +2155,27 @@ impl eframe::App for Windows {
                 .with_inner_size(wide)
                 .with_min_inner_size([760.0, 480.0])
                 .with_position(pos2(60.0 + 30.0 * k, 60.0 + 30.0 * k));
-            ctx.show_viewport_immediate(id, builder, |ui, _| app.window_ui(ui));
+            if self.quitting && cancelled_before {
+                app.close_pending = false;
+            }
+            ctx.show_viewport_immediate(id, builder, |ui, _| {
+                if app.gone {
+                    // Closed, on its way out of full screen.
+                    egui::CentralPanel::default().show(ui, |_| {});
+                } else {
+                    app.window_ui(ui);
+                }
+            });
+            cancelled_before |= app.close_cancelled;
+        }
+        // Cancel in one window's question: the others are not asked any more.
+        let cancelled = std::iter::once(&mut self.main).chain(self.others.iter_mut()).fold(false, |c, a| std::mem::take(&mut a.close_cancelled) || c);
+        if cancelled && self.quitting {
+            self.quitting = false;
+            for a in std::iter::once(&mut self.main).chain(self.others.iter_mut()) {
+                a.close_pending = false;
+                a.close_ask = CloseAsk::None;
+            }
         }
         // File ▸ Quit in any window closes them all, each asking to save first.
         let quit = self.main.quit_request || self.others.iter().any(|a| a.quit_request);
@@ -2009,7 +2233,10 @@ impl eframe::App for Windows {
         }
         // Mac: the open windows are listed in the Window menu and the Dock icon's menu.
         crate::macapp::tidy_window_list();
-        self.others.retain(|a| !a.gone);
+        self.others.retain_mut(|a| {
+            let id = egui::ViewportId::from_hash_of(("formula-window", a.win));
+            !a.gone || a.leaving_full_screen(id, &ctx)
+        });
         // Quit was cancelled in a window (Cancel in "Save changes?"): the program goes on.
         if self.quitting && std::iter::once(&self.main).chain(self.others.iter()).any(|a| !a.gone && a.close_ask == CloseAsk::None && !a.close_pending) {
             self.quitting = false;
@@ -2028,16 +2255,16 @@ impl eframe::App for Windows {
                     ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::CancelClose);
                 }
                 if crate::macapp::take_reopen() {
-                    let fresh = App::another(self.next, None);
+                    let mut fresh = App::another(self.next, None);
+                    fresh.for_menu_command = true;
                     self.next += 1;
                     self.main = fresh;
                     self.main_hidden = false;
                     ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Visible(true));
                     ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Focus);
                     ctx.request_repaint();
-                } else if !self.main_hidden {
-                    self.main_hidden = true;
-                    ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Visible(false));
+                } else {
+                    self.hide_main(&ctx);
                 }
             } else if self.others.is_empty() {
                 crate::recover::goodbye();
@@ -2046,10 +2273,7 @@ impl eframe::App for Windows {
                 if ctx.input_for(egui::ViewportId::ROOT, |i| i.viewport().close_requested()) {
                     ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::CancelClose);
                 }
-                if !self.main_hidden {
-                    self.main_hidden = true;
-                    ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Visible(false));
-                }
+                self.hide_main(&ctx);
             }
         }
     }
@@ -2073,27 +2297,31 @@ impl App {
         self.shortcuts(&ctx);
         self.update_analysis();
 
+        let dark = ui.visuals().dark_mode;
+        if self.frame % 60 == 1 {
+            look::follow_accent(&ctx);
+        }
         if self.mac_menu_bar() {
             // The menus are in the Mac menu bar, showing the front window's state.
             if ctx.input(|i| i.viewport().focused) == Some(true) {
                 self.native_menus(&ctx);
             }
         } else {
-            egui::Panel::top("menu").frame(egui::Frame::default().fill(PANEL_BG).inner_margin(egui::Margin::symmetric(6, 2))).show(ui, |ui| {
+            egui::Panel::top("menu").frame(egui::Frame::default().fill(look::bar(dark)).inner_margin(egui::Margin::symmetric(6, 2))).show(ui, |ui| {
                 egui::MenuBar::new().ui(ui, |ui| self.menus(&mut menubar::EguiMenu { ui }, &ctx));
             });
         }
-        egui::Panel::top("toolbar").frame(egui::Frame::default().fill(PANEL_BG).inner_margin(egui::Margin::symmetric(8, 4))).show(ui, |ui| {
+        egui::Panel::top("toolbar").frame(egui::Frame::default().fill(look::bar(dark)).inner_margin(egui::Margin::symmetric(8, 4))).show(ui, |ui| {
             self.toolbar(ui, &ctx);
         });
-        egui::Panel::bottom("status").frame(egui::Frame::default().fill(PANEL_BG).inner_margin(egui::Margin::symmetric(8, 3))).show(ui, |ui| {
+        egui::Panel::bottom("status").frame(egui::Frame::default().fill(look::bar(dark)).inner_margin(egui::Margin::symmetric(8, 3))).show(ui, |ui| {
             self.status_bar(ui);
         });
-        egui::Panel::left("tools").exact_size(82.0).frame(egui::Frame::default().fill(PANEL_BG).inner_margin(egui::Margin::same(4))).show(ui, |ui| {
+        egui::Panel::left("tools").exact_size(82.0).frame(egui::Frame::default().fill(look::bar(dark)).inner_margin(egui::Margin::same(4))).show(ui, |ui| {
             self.palette(ui);
         });
         if self.show_panel {
-            egui::Panel::right("side").default_size(300.0).size_range(240.0..=480.0).frame(egui::Frame::default().fill(Color32::from_rgb(246, 246, 247)).inner_margin(egui::Margin::same(8))).show(ui, |ui| {
+            egui::Panel::right("side").default_size(300.0).size_range(240.0..=480.0).frame(egui::Frame::default().fill(look::side(dark)).inner_margin(egui::Margin::same(8))).show(ui, |ui| {
                 self.side_panel(ui, &ctx);
             });
         }
@@ -2106,7 +2334,9 @@ impl App {
         if self.show_about {
             self.about_box(&ctx);
         }
+        self.show_alert(&ctx);
         self.dialog_ui(&ctx);
+        self.settings_window(&ctx);
         self.extra_windows(&ctx);
         self.template_window_ui(&ctx);
         self.template_menu_ui(&ctx);
@@ -2137,12 +2367,12 @@ impl App {
                 crate::ole::Event::Load(text) => {
                     let read = if text.trim().is_empty() { None } else { Some(cdx::read_cdxml(&text)) };
                     let (doc, note) = match read {
-                        None => (new_drawing(), "The document sent no structure: draw one here, then close this window to put it into the document".to_string()),
+                        None => (new_drawing(), tr("The document sent no structure: draw one here, then close this window to put it into the document").to_string()),
                         Some(Ok(d)) => {
                             let n = d.atoms.len();
-                            (d, format!("Editing the structure from the document ({} atoms): close this window (or use Save) to put your changes into it", n))
+                            (d, trn!(n, "Editing the structure from the document ({} atom): close this window (or use Save) to put your changes into it", "Editing the structure from the document ({} atoms): close this window (or use Save) to put your changes into it", n))
                         }
-                        Some(Err(e)) => (new_drawing(), format!("The structure from the document could not be read ({})", e)),
+                        Some(Err(e)) => (new_drawing(), trf!("The structure from the document could not be read ({})", e)),
                     };
                     crate::ole::log(format!("Window: {}", note));
                     self.status(note);
@@ -2202,17 +2432,30 @@ impl App {
 
     fn update_title(&mut self, ctx: &egui::Context) {
         let name = if self.embedded {
-            format!("Structure in {}", self.host.as_deref().unwrap_or("a document"))
+            trf!("Structure in {}", self.host.as_deref().unwrap_or(tr("a document")))
         } else {
             match &self.path {
                 Some(p) => file_name(p),
                 None => self.untitled_name(),
             }
         };
-        let t = format!("{}{} — {}", if self.dirty { "• " } else { "" }, name, APP_NAME);
+        // A Mac title bar holds the name alone: the close button shows unsaved changes.
+        let t = if cfg!(target_os = "macos") { name } else { format!("{}{} — {}", if self.dirty { "• " } else { "" }, name, APP_NAME) };
         if t != self.title {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(t.clone()));
             self.title = t;
+        }
+        if cfg!(target_os = "macos") {
+            let now = (self.path.clone(), self.dirty, self.title.clone());
+            if self.mac_shown.as_ref() != Some(&now) {
+                let at = ctx.input(|i| i.viewport().outer_rect);
+                if crate::macapp::show_document(&mut self.mac_window, &self.title, at, self.path.as_deref(), self.dirty) {
+                    self.mac_shown = Some(now);
+                } else {
+                    // The title reaches the window after this frame.
+                    ctx.request_repaint_after(std::time::Duration::from_millis(50));
+                }
+            }
         }
     }
 
@@ -2228,8 +2471,8 @@ impl App {
                 if crate::ole::changes_to_store() && crate::ole::update_container() {
                     ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
                     self.close_store = Some((before, now, None));
-                    let host = self.host.clone().unwrap_or("the document".into());
-                    self.status(format!("Putting the changes into {}…", host));
+                    let host = self.host.clone().unwrap_or(tr("the document").into());
+                    self.status(trf!("Putting the changes into {}…", host));
                 } else {
                     crate::ole::closing();
                     self.ole_quit = true;
@@ -2316,14 +2559,14 @@ impl App {
         let Some((file, time, log)) = self.recovery_offer.clone() else { return };
         egui::Modal::new(egui::Id::new("recover")).show(ctx, |ui| {
             ui.set_width(380.0);
-            ui.heading(format!("{} closed unexpectedly", APP_NAME));
-            ui.label(format!("Your unsaved drawing was kept ({}). Restore it?", crate::recover::ago(time)));
+            ui.heading(trf!("{} closed unexpectedly", APP_NAME));
+            ui.label(trf!("Your unsaved drawing was kept ({}). Restore it?", crate::recover::ago(time)));
             if log.is_some() {
-                ui.label(egui::RichText::new("A crash log with the details was saved.").size(11.0).color(Color32::GRAY));
+                ui.label(egui::RichText::new(tr("A crash log with the details was saved.")).size(11.0).color(look::muted(ui)));
             }
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                if ui.button("Restore").clicked() {
+                if ui.button(tr("Restore")).clicked() {
                     match read_any(&file) {
                         Ok(d) => {
                             self.doc = d;
@@ -2338,18 +2581,18 @@ impl App {
                             self.edit_gen += 1;
                             // This window keeps its own copy from now on.
                             crate::recover::remove(&file);
-                            self.status("Restored the drawing. Save it to keep it.");
+                            self.status(tr("Restored the drawing. Save it to keep it."));
                         }
-                        Err(e) => self.status(format!("Could not restore the drawing: {}", e)),
+                        Err(e) => self.status(trf!("Could not restore the drawing: {}", e)),
                     }
                     self.recovery_offer = None;
                 }
-                if ui.button("Discard").clicked() {
+                if ui.button(tr("Discard")).clicked() {
                     crate::recover::remove(&file);
                     self.recovery_offer = None;
                 }
                 if let Some(l) = &log {
-                    if ui.button("Show Crash Log").clicked() {
+                    if ui.button(tr("Show Crash Log")).clicked() {
                         open_in_system(l);
                     }
                 }
@@ -2394,16 +2637,16 @@ impl App {
             ui.set_width(340.0);
             ui.vertical_centered(|ui| {
                 ui.heading(APP_NAME);
-                ui.label(format!("Version {}", APP_VERSION));
+                ui.label(trf!("Version {}", APP_VERSION));
                 ui.add_space(6.0);
-                ui.label("A desktop editor for chemical structures and reactions.");
+                ui.label(tr("A desktop editor for chemical structures and reactions."));
                 ui.add_space(6.0);
-                ui.label(APP_CREDIT);
+                ui.label(tr(APP_CREDIT));
                 ui.add_space(6.0);
-                ui.label(APP_LICENSE);
-                ui.label(egui::RichText::new(APP_DISCLAIMER).small().weak());
+                ui.label(tr(APP_LICENSE));
+                ui.label(egui::RichText::new(tr(APP_DISCLAIMER)).small().weak());
                 ui.add_space(10.0);
-                if ui.button("OK").clicked() {
+                if ui.button(tr("OK")).clicked() {
                     self.show_about = false;
                 }
             });
@@ -2413,31 +2656,66 @@ impl App {
         }
     }
 
+    /// "Do you want to save the changes?", before a window with changes closes.
     fn close_bar(&mut self, ctx: &egui::Context) {
-        egui::Modal::new(egui::Id::new("close-ask")).show(ctx, |ui| {
-            ui.set_width(320.0);
-            ui.heading("Save changes before closing?");
-            ui.label("Your changes will be lost if you don't save them.");
-            ui.add_space(8.0);
-            ui.horizontal(|ui| {
-                if ui.button("Save").clicked() {
-                    self.save(ctx);
-                    if !self.dirty {
-                        self.allow_close = true;
-                        self.request_close(ctx);
+        use crate::macapp::AlertButton;
+        let name = match &self.path {
+            Some(p) => file_name(p),
+            None => self.untitled_name(),
+        };
+        let title = trf!("Do you want to save the changes made to “{}”?", name);
+        let text = tr("Your changes will be lost if you don't save them.");
+        let answer = if cfg!(target_os = "macos") {
+            let save = if self.path.as_deref().is_some_and(is_document_ext) { tr("Save") } else { tr("Save…") };
+            // No answer (the alert could not be shown) keeps the drawing.
+            crate::macapp::alert(&title, text, true, &[(save, AlertButton::Default), (tr("Cancel"), AlertButton::Cancel), (tr("Don't Save"), AlertButton::Destroy)]).or(Some(1))
+        } else {
+            let r = egui::Modal::new(egui::Id::new("close-ask")).show(ctx, |ui| {
+                ui.set_width(340.0);
+                ui.heading(&title);
+                ui.label(text);
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    let mut answer = None;
+                    if ui.button(tr("Save")).clicked() || ui.input(|i| i.key_pressed(Key::Enter)) {
+                        answer = Some(0);
                     }
-                    self.close_ask = CloseAsk::None;
-                }
-                if ui.button("Don't Save").clicked() {
+                    if ui.button(tr("Don't Save")).clicked() {
+                        answer = Some(2);
+                    }
+                    if ui.button(tr("Cancel")).clicked() {
+                        answer = Some(1);
+                    }
+                    answer
+                })
+                .inner
+            });
+            r.inner.or(r.should_close().then_some(1))
+        };
+        match answer {
+            Some(0) => {
+                self.close_ask = CloseAsk::None;
+                self.save(ctx);
+                if self.dirty {
+                    // Not saved after all (cancelled, failed, or only exported).
+                    self.close_cancelled = true;
+                } else {
                     self.allow_close = true;
-                    self.close_ask = CloseAsk::None;
                     self.request_close(ctx);
                 }
-                if ui.button("Cancel").clicked() {
-                    self.close_ask = CloseAsk::None;
-                }
-            });
-        });
+            }
+            Some(2) => {
+                self.allow_close = true;
+                self.close_ask = CloseAsk::None;
+                self.request_close(ctx);
+            }
+            Some(_) => {
+                self.close_ask = CloseAsk::None;
+                self.close_cancelled = true;
+            }
+            None => {}
+        }
+        ctx.request_repaint();
     }
 
     /// The index new brackets get (None for boxes and ellipses, or an empty field).
@@ -2453,8 +2731,7 @@ impl App {
         if !matches!(self.shape_kind, ShapeKind::Brackets | ShapeKind::Parens) && selected.is_empty() {
             return;
         }
-        ui.separator();
-        ui.label("Index:");
+        ui.label(tr("Index:"));
         if let Some(&first) = selected.first() {
             if !ui.memory(|m| m.has_focus(egui::Id::new("bracket_index"))) {
                 self.bracket_label = self.doc.shapes[first].label.clone().unwrap_or_default();
@@ -2462,7 +2739,7 @@ impl App {
         }
         let r = ui
             .add(egui::TextEdit::singleline(&mut self.bracket_label).id(egui::Id::new("bracket_index")).desired_width(40.0))
-            .on_hover_text("Number of repeats (e.g. 3) or a label such as n, shown at the lower right of the brackets. Leave empty for none.");
+            .on_hover_text(tr("Number of repeats (e.g. 3) or a label such as n, shown at the lower right of the brackets. Leave empty for none."));
         if r.changed() && !selected.is_empty() {
             self.checkpoint();
             let l = self.bracket_label.trim().to_string();
@@ -2500,6 +2777,13 @@ impl App {
         let cmd_shift = |k: Key| key(false, true, k);
         let cmd_alt = |k: Key| key(true, false, k);
         let cmd_alt_shift = |k: Key| key(true, true, k);
+        // ⌃⌘F, before ⌘F.
+        if cfg!(target_os = "macos") && ctx.input(|i| i.modifiers.mac_cmd && i.modifiers.ctrl) {
+            if ctx.input(|i| i.key_pressed(Key::F)) {
+                self.toggle_full_screen(ctx);
+            }
+            return;
+        }
         if cmd(Key::N) {
             self.new_window(None);
         }
@@ -2565,11 +2849,11 @@ impl App {
         }
         if cmd(Key::L) {
             self.fixed_lengths = !self.fixed_lengths;
-            self.status(if self.fixed_lengths { "Fixed lengths on" } else { "Fixed lengths off" });
+            self.status(if self.fixed_lengths { tr("Fixed lengths on") } else { tr("Fixed lengths off") });
         }
         if cmd(Key::E) {
             self.fixed_angles = !self.fixed_angles;
-            self.status(if self.fixed_angles { "Fixed angles on" } else { "Fixed angles off" });
+            self.status(if self.fixed_angles { tr("Fixed angles on") } else { tr("Fixed angles off") });
         }
         if cmd(Key::OpenBracket) {
             self.restack(true);
@@ -2673,7 +2957,7 @@ impl App {
             // An earlier key in this frame may have removed what the pointer was over.
             self.tidy_selection();
             match e {
-                egui::Event::Text(t) => self.hover_key(t),
+                egui::Event::Text(t) => self.hover_key(&crate::hotkeys::latin_key(t)),
                 egui::Event::Key { key, pressed: true, modifiers, .. } => match key {
                     Key::Delete | Key::Backspace => {
                         if !self.sel.is_empty() {
@@ -2766,7 +3050,7 @@ impl App {
             self.checkpoint();
             self.doc = trial;
             self.hotspot = d.hotspot.or(atom).or(self.hotspot);
-            self.status = format!("Hot key {}: {}", t, d.status);
+            self.status = trf!("Hot key {}: {}", t, d.status);
             self.dirty = true;
         }
     }
@@ -2776,37 +3060,37 @@ impl App {
 
     fn toolbar(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         let room = ui.horizontal(|ui| {
-            if ui.button("New").on_hover_text(keys("New document in a new window (⌘N)")).clicked() {
+            if ui.button(tr("New")).on_hover_text(keys(tr("New document in a new window (⌘N)"))).clicked() {
                 self.new_window(None);
             }
-            if ui.button("Open").on_hover_text(keys("Open a file (⌘O)")).clicked() {
+            if ui.button(tr("Open")).on_hover_text(keys(tr("Open a file (⌘O)"))).clicked() {
                 self.open_dialog(ctx);
             }
-            if ui.button("Save").on_hover_text(keys("Save (⌘S)")).clicked() {
+            if ui.button(tr("Save")).on_hover_text(keys(tr("Save (⌘S)"))).clicked() {
                 self.save(ctx);
             }
             ui.separator();
-            if ui.add_enabled(!self.undo.is_empty(), egui::Button::new("↶ Undo")).clicked() {
+            if look::named(ui.add_enabled(!self.undo.is_empty(), egui::Button::new(tr("↶ Undo"))), tr("Undo")).clicked() {
                 self.do_undo();
             }
-            if ui.add_enabled(!self.redo.is_empty(), egui::Button::new("↷ Redo")).clicked() {
+            if look::named(ui.add_enabled(!self.redo.is_empty(), egui::Button::new(tr("↷ Redo"))), tr("Redo")).clicked() {
                 self.do_redo();
             }
             ui.separator();
-            if ui.button("−").on_hover_text("Zoom out").clicked() {
+            if look::named(ui.button("−"), tr("Zoom out")).on_hover_text(tr("Zoom out")).clicked() {
                 let c = self.canvas.center();
                 self.set_zoom(self.zoom / 1.25, c);
             }
             ui.label(format!("{:.0}%", self.zoom * 100.0 / 1.5 * 100.0 / 100.0));
-            if ui.button("+").on_hover_text("Zoom in").clicked() {
+            if look::named(ui.button("+"), tr("Zoom in")).on_hover_text(tr("Zoom in")).clicked() {
                 let c = self.canvas.center();
                 self.set_zoom(self.zoom * 1.25, c);
             }
-            if ui.button("Fit").on_hover_text(keys("Fit drawing to window (⌘0)")).clicked() {
+            if ui.button(tr("Fit")).on_hover_text(keys(tr("Fit drawing to window (⌘0)"))).clicked() {
                 self.fit_view();
             }
             ui.separator();
-            if ui.button("Clean Up").on_hover_text(keys("Tidy bond lengths and angles (⇧⌘K)")).clicked() {
+            if ui.button(tr("Clean Up")).on_hover_text(keys(tr("Tidy bond lengths and angles (⇧⌘K)"))).clicked() {
                 self.clean_up();
             }
             ui.separator();
@@ -2817,7 +3101,7 @@ impl App {
                 self.options_width = ui.horizontal(|ui| self.tool_options(ui, ctx)).response.rect.width();
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.selectable_label(self.show_panel, "Side Panel").clicked() {
+                if ui.selectable_label(self.show_panel, tr("Side Panel")).clicked() {
                     self.show_panel = !self.show_panel;
                 }
             });
@@ -2833,39 +3117,22 @@ impl App {
     fn tool_options(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         match self.tool {
                 Tool::Arrow => self.arrow_toolbar_ui(ui),
-                Tool::Shape => {
-                    for k in [ShapeKind::Line, ShapeKind::Rect, ShapeKind::RoundRect, ShapeKind::Ellipse, ShapeKind::Brackets, ShapeKind::Parens] {
-                        let (resp, painter) = ui.allocate_painter(vec2(34.0, 22.0), Sense::click());
-                        let on = self.shape_kind == k;
-                        painter.rect_filled(resp.rect, 4.0, if on { Color32::from_rgb(200, 220, 250) } else if resp.hovered() { Color32::from_rgb(225, 225, 228) } else { Color32::TRANSPARENT });
-                        icons::shape_icon(&painter, resp.rect, k);
-                        if resp.on_hover_text(format!("{:?}", k)).clicked() {
-                            self.shape_kind = k;
-                        }
-                    }
-                    self.bracket_index_ui(ui);
-                    ui.separator();
-                    if ui.button("Line Style…").on_hover_text("Colour, width, dashes and line ends: in the side panel").clicked() {
-                        self.tab = Tab::Shape;
-                        self.show_panel = true;
-                    }
-                }
                 Tool::Element => {
                     for z in [6u8, 7, 8, 16, 15, 9, 17, 35, 53, 1, 14, 5] {
                         if ui.selectable_label(self.element == z, elements::symbol(z)).clicked() {
                             self.element = z;
                         }
                     }
-                    if ui.button("Table…").clicked() {
+                    if ui.button(tr("Table…")).clicked() {
                         self.tab = Tab::Elements;
                         self.show_panel = true;
                     }
                 }
                 Tool::Template => {
-                    ui.label("Template:");
-                    let name = self.current_template().map(|t| t.name.clone()).unwrap_or_else(|| "none chosen".into());
+                    ui.label(tr("Template:"));
+                    let name = self.current_template().map(|t| t.name.clone()).unwrap_or_else(|| tr("none chosen").into());
                     ui.label(egui::RichText::new(name).strong());
-                    if ui.button("Choose…").clicked() {
+                    if ui.button(tr("Choose…")).clicked() {
                         self.template_window = Some(self.template.map(|t| t.0).unwrap_or(0));
                     }
                 }
@@ -2878,14 +3145,7 @@ impl App {
                 }
                 Tool::Lasso | Tool::Marquee if !self.sel.atoms.is_empty() => self.label_ribbon(ui),
                 _ => {
-                    ui.label(egui::RichText::new(self.tool.name()).color(Color32::DARK_GRAY));
-                    if self.sel.shapes.iter().any(|&i| self.doc.shapes.get(i).is_some_and(|s| s.is_bracket())) {
-                        self.bracket_index_ui(ui);
-                    }
-                    if !self.sel.shapes.is_empty() && ui.button("Line Style…").on_hover_text("Colour, width, dashes and line ends of the selected shapes").clicked() {
-                        self.tab = Tab::Shape;
-                        self.show_panel = true;
-                    }
+                    ui.label(egui::RichText::new(self.tool.name()).color(look::muted(ui)));
                 }
         }
     }
@@ -2895,9 +3155,9 @@ impl App {
             ui.label(egui::RichText::new(&self.status).size(12.0));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if let Some(p) = self.hover_pos {
-                    ui.label(egui::RichText::new(format!("{:.0}, {:.0}", p.x, p.y)).size(11.0).color(Color32::GRAY));
+                    ui.label(egui::RichText::new(format!("{:.0}, {:.0}", p.x, p.y)).size(11.0).color(look::muted(ui)));
                 }
-                ui.label(egui::RichText::new(self.tool.hint()).size(11.0).color(Color32::DARK_GRAY));
+                ui.label(egui::RichText::new(self.tool.hint()).size(11.0).color(look::muted(ui)));
             });
         });
     }
@@ -2909,22 +3169,17 @@ impl App {
             for (k, t) in icons::PALETTE.iter().enumerate() {
                 let (resp, painter) = ui.allocate_painter(size, Sense::click());
                 let on = self.tool == *t;
-                let bg = if on {
-                    Color32::from_rgb(200, 220, 250)
-                } else if resp.hovered() {
-                    Color32::from_rgb(222, 222, 226)
-                } else {
-                    Color32::from_rgb(248, 248, 249)
-                };
-                painter.rect_filled(resp.rect, 4.0, bg);
+                let ink = look::ink(ui);
+                painter.rect_filled(resp.rect, 4.0, look::cell(ui, on, &resp, look::button(ui)));
                 if on {
-                    painter.rect_stroke(resp.rect, 4.0, Stroke::new(1.0, ACCENT), egui::StrokeKind::Inside);
+                    painter.rect_stroke(resp.rect, 4.0, Stroke::new(1.0, look::accent()), egui::StrokeKind::Inside);
                 }
-                icons::draw(&painter, resp.rect, *t, &sym, Color32::from_rgb(30, 30, 30));
+                icons::draw(&painter, resp.rect, *t, &sym, ink);
+                look::describe(ui, &resp, Role::RadioButton, on, &t.name());
                 if matches!(*t, Tool::Template | Tool::Arrow) {
                     // A small corner mark: this button opens a list.
                     let c = resp.rect.right_bottom() - vec2(3.0, 3.0);
-                    painter.add(egui::Shape::convex_polygon(vec![c, c - vec2(5.0, 0.0), c - vec2(0.0, 5.0)], Color32::from_gray(60), Stroke::NONE));
+                    painter.add(egui::Shape::convex_polygon(vec![c, c - vec2(5.0, 0.0), c - vec2(0.0, 5.0)], ink, Stroke::NONE));
                 }
                 // The Templates button always opens the template window (on the last group used).
                 if *t == Tool::Template && resp.clicked() {
@@ -2940,6 +3195,11 @@ impl App {
                     self.commit_edit();
                     self.tool = *t;
                     self.hotspot = None;
+                    // The kinds of shapes and their settings are in the side panel.
+                    if *t == Tool::Shape {
+                        self.tab = Tab::Shape;
+                        self.show_panel = true;
+                    }
                     if !matches!(t, Tool::Lasso | Tool::Marquee) {
                         self.sel.clear();
                     }
@@ -2952,7 +3212,7 @@ impl App {
     }
 
     fn elements_ui(&mut self, ui: &mut egui::Ui) {
-        ui.label("Click an element to use it with the Atom Label tool. If atoms are selected, they change to it.");
+        ui.label(tr("Click an element to use it with the Atom Label tool. If atoms are selected, they change to it."));
         ui.add_space(6.0);
         let cell = ((ui.available_width() - 4.0) / 18.0).clamp(12.0, 26.0);
         let (rect, _) = ui.allocate_exact_size(vec2(cell * 18.0, cell * 9.6), Sense::hover());
@@ -2979,7 +3239,8 @@ impl App {
             painter.rect_filled(cr, 2.0, fill);
             painter.text(cr.center(), egui::Align2::CENTER_CENTER, elements::symbol(z), egui::FontId::proportional(cell * 0.45), Color32::BLACK);
             let e = &elements::ELEMENTS[z as usize];
-            if resp.on_hover_text(format!("{} ({})\nAtomic number {}\nAtomic weight {:.3}", e.name, e.sym, z, e.mass)).clicked() {
+            look::describe(ui, &resp, Role::RadioButton, self.element == z, tr(e.name));
+            if resp.on_hover_text(trf!("{} ({})\nAtomic number {}\nAtomic weight {:.3}", tr(e.name), e.sym, z, e.mass)).clicked() {
                 clicked = Some(z);
             }
         }
@@ -2996,35 +3257,35 @@ impl App {
         }
         ui.add_space(6.0);
         let e = &elements::ELEMENTS[self.element as usize];
-        ui.label(egui::RichText::new(format!("{} — {}", e.sym, e.name)).strong());
-        ui.label(format!("Atomic number: {}\nAtomic weight: {:.4}\nMost abundant isotope: {:.6}", self.element, e.mass, e.mono));
+        ui.label(egui::RichText::new(format!("{} — {}", e.sym, tr(e.name))).strong());
+        ui.label(trf!("Atomic number: {}\nAtomic weight: {:.4}\nMost abundant isotope: {:.6}", self.element, e.mass, e.mono));
     }
 
-    fn names_ui(&mut self, ui: &mut egui::Ui, _ctx: &egui::Context) {
-        ui.label(egui::RichText::new("Name to Structure").strong());
-        ui.label("Type a name (e.g. caffeine, 2-methylbutane, cyclohexane) or SMILES.");
-        let r = ui.add(egui::TextEdit::singleline(&mut self.name_input).hint_text("name").desired_width(f32::INFINITY));
-        let go = ui.button("Insert Structure").clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)));
+    fn names_ui(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        ui.label(egui::RichText::new(tr("Name to Structure")).strong());
+        ui.label(tr("Type a name (e.g. caffeine, 2-methylbutane, cyclohexane) or SMILES."));
+        let r = ui.add(egui::TextEdit::singleline(&mut self.name_input).hint_text(tr("name")).desired_width(f32::INFINITY));
+        let go = ui.button(tr("Insert Structure")).clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)));
         if go && !self.name_input.trim().is_empty() {
             match names::name_to_structure(&self.name_input).or_else(|| parse_alkane_name(&self.name_input)) {
                 Some(d) => {
                     let n = self.name_input.clone();
-                    self.insert_doc(d, &format!("Inserted {}", n));
+                    self.insert_doc(d, &trf!("Inserted {}", n));
                 }
-                None => self.status("Couldn't read that name: it isn't in the built-in list of known compounds and isn't a systematic name Formula can read (chains, single rings, benzene and common groups). Try the systematic name or SMILES."),
+                None => self.status(tr("Couldn't read that name: it isn't in the built-in list of known compounds and isn't a systematic name Formula can read (chains, single rings, benzene and common groups). Try the systematic name or SMILES.")),
             }
         }
         ui.add_space(12.0);
         ui.label(egui::RichText::new("SMILES").strong());
-        ui.add(egui::TextEdit::multiline(&mut self.smiles_input).hint_text("e.g. CC(=O)Oc1ccccc1C(O)=O").desired_rows(2).desired_width(f32::INFINITY));
-        if ui.button("Insert SMILES").clicked() && !self.smiles_input.trim().is_empty() {
+        ui.add(egui::TextEdit::multiline(&mut self.smiles_input).hint_text(tr("e.g. CC(=O)Oc1ccccc1C(O)=O")).desired_rows(2).desired_width(f32::INFINITY));
+        if ui.button(tr("Insert SMILES")).clicked() && !self.smiles_input.trim().is_empty() {
             match formats::parse_smiles(&self.smiles_input) {
-                Ok(d) => self.insert_doc(d, "Inserted structure from SMILES"),
-                Err(e) => self.status(format!("Couldn't read that SMILES: {}", e)),
+                Ok(d) => self.insert_doc(d, tr("Inserted structure from SMILES")),
+                Err(e) => self.status(trf!("Couldn't read that SMILES: {}", e)),
             }
         }
         ui.add_space(12.0);
-        ui.label(egui::RichText::new("Structure to Name").strong());
+        ui.label(egui::RichText::new(tr("Structure to Name")).strong());
         // Structures, then formulae written as text ("H2SO4"): the selected ones, or all of
         // them when nothing is selected.
         let only_text = self.sel.atoms.is_empty() && !self.sel.captions.is_empty();
@@ -3034,29 +3295,52 @@ impl App {
             // Ions drawn apart are one salt.
             vec![s.clone()]
         } else {
-            self.analysis.lines.iter().map(|f| f.name.clone().unwrap_or("(no name found)".into())).collect()
+            self.analysis.lines.iter().map(|f| f.name.clone().unwrap_or(tr("(no name found)").into())).collect()
         };
         let mut caps: Vec<usize> = if self.sel.is_empty() { (0..self.doc.captions.len()).collect() } else { self.sel.captions.iter().copied().collect() };
         caps.sort_unstable();
         for i in caps {
             let t = self.doc.captions[i].text.trim();
-            if let Some(n) = crate::inorganic::formula_name(t) {
+            if let Some(n) = crate::localname::one(crate::localname::current(), || crate::inorganic::formula_name(t)) {
                 names.push(format!("{}: {}", t, n));
-            } else if only_text {
-                names.push(format!("{}: (no name found)", t));
+            } else if only_text && !is_prose(t) {
+                names.push(trf!("{}: (no name found)", t));
             }
         }
         let name = names.join("\n");
-        ui.label(if name.is_empty() { "Draw or select a structure, or a formula written as text.".to_string() } else { name });
+        let found = self.analysis.salt.is_some() || self.analysis.lines.iter().any(|f| f.name.is_some());
+        ui.label(if name.is_empty() { tr("Draw or select a structure, or a formula written as text.").to_string() } else { name });
+        if crate::localname::available().is_some() {
+            let mut on = crate::localname::current().is_some();
+            if ui.checkbox(&mut on, tr("Compound names in this language")).changed() {
+                self.ask_name_language(on);
+            }
+        }
+        if ui.add_enabled(found && !only_text, egui::Button::new(tr("Insert Name"))).on_hover_text(keys(tr("Add the name as text under the structure (⌥⌘N)"))).clicked() {
+            self.structure_to_name(ctx);
+        }
         ui.add_space(12.0);
-        ui.label(egui::RichText::new("Templates").strong());
+        ui.label(egui::RichText::new(tr("Templates")).strong());
         ui.horizontal_wrapped(|ui| {
-            for (n, _) in names::COMMON.iter().filter(|(n, _)| {
-                ["benzene", "naphthalene", "indole", "pyridine", "cyclohexanone", "glucose", "alanine", "caffeine", "aspirin", "cholesterol", "anthracene", "purine"].contains(n)
-            }) {
-                if ui.small_button(*n).clicked() {
-                    if let Some(d) = names::name_to_structure(n) {
-                        self.insert_doc(d, &format!("Inserted {}", n));
+            for name in [
+                txt!("Benzene"),
+                txt!("Naphthalene"),
+                txt!("Anthracene"),
+                txt!("Pyridine"),
+                txt!("Indole"),
+                txt!("Purine"),
+                txt!("Cyclohexanone"),
+                txt!("Alanine"),
+                txt!("Glucose"),
+                txt!("Aspirin"),
+                txt!("Caffeine"),
+                txt!("Cholesterol"),
+            ] {
+                // German nouns keep their capital.
+                let n = if crate::lang::code() == "de" { tr(name).to_string() } else { tr(name).to_lowercase() };
+                if ui.small_button(&n).clicked() {
+                    if let Some(d) = names::name_to_structure(&name.to_lowercase()) {
+                        self.insert_doc(d, &trf!("Inserted {}", n));
                     }
                 }
             }
@@ -3065,6 +3349,11 @@ impl App {
 
     /// The list of ready-made drawing settings, plus "Other…" to copy them from a file.
     /// On a Mac the menus go in the menu bar at the top of the screen.
+    fn toggle_full_screen(&mut self, ctx: &egui::Context) {
+        let on = ctx.input(|i| i.viewport().fullscreen).unwrap_or(false);
+        ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(!on));
+    }
+
     fn mac_menu_bar(&self) -> bool {
         cfg!(target_os = "macos") && !self.embedded
     }
@@ -3082,17 +3371,30 @@ impl App {
                 self.show_about = true;
                 None
             }
+            Some(crate::macapp::Fired::Settings) => {
+                self.show_settings = true;
+                None
+            }
             None => None,
         };
         let mut r = menubar::Recorder { out: Vec::new(), fire };
         self.menus(&mut r, ctx);
         crate::macapp::set_menus(&r.out);
+        // File ▸ New with every window closed: this window is the new one.
+        if fire.is_some() && std::mem::take(&mut self.for_menu_command) {
+            if let Some(preset) = self.new_window_request.take() {
+                if let Some(p) = preset.as_deref().and_then(styles::find) {
+                    styles::apply(&mut self.doc, styles::to_style(p, true));
+                }
+                self.status(tr("New document"));
+            }
+        }
     }
 
     fn style_menu(&mut self, m: &mut dyn Menu) {
-        if m.item_tip(true, "Other…", "", "Use the drawing settings of another document or stationery file") {
+        if m.item_tip(true, tr("Other…"), "", tr("Use the drawing settings of another document or stationery file")) {
             let f = rfd::FileDialog::new()
-                .add_filter("CDX and CDXML documents and stationery", &["cdx", "cdxml", "ctp"])
+                .add_filter(tr("CDX and CDXML documents and stationery"), &["cdx", "cdxml", "ctp"])
                 .pick_file();
             if let Some(p) = f {
                 match read_any(&p) {
@@ -3101,7 +3403,7 @@ impl App {
                         st.name = file_name(&p);
                         self.apply_style(st);
                     }
-                    Err(e) => self.status(format!("Could not read {}: {}", file_name(&p), e)),
+                    Err(e) => self.status(trf!("Could not read {}: {}", file_name(&p), e)),
                 }
             }
         }
@@ -3118,15 +3420,15 @@ impl App {
         self.checkpoint();
         let name = st.name.clone();
         styles::apply(&mut self.doc, st);
-        self.status(format!("Applied the “{}” drawing settings", name));
+        self.status(trf!("Applied the “{}” drawing settings", name));
     }
 
     fn style_ui(&mut self, ui: &mut egui::Ui) {
-        ui.label(egui::RichText::new("Drawing settings").strong());
+        ui.label(egui::RichText::new(tr("Drawing settings")).strong());
         ui.horizontal(|ui| {
-            ui.label("Style:");
+            ui.label(tr("Style:"));
             let current = self.doc.style.name.clone();
-            egui::ComboBox::from_id_salt("style-preset").selected_text(current).width(200.0).show_ui(ui, |ui| {
+            egui::ComboBox::from_id_salt("style-preset").selected_text(tr(&current)).width(200.0).show_ui(ui, |ui| {
                 for p in styles::PRESETS {
                     if ui.selectable_label(self.doc.style.name == p.name, p.name).clicked() {
                         self.apply_style(styles::to_style(p, self.doc.style.show_warnings));
@@ -3142,16 +3444,16 @@ impl App {
         let pt = |ui: &mut egui::Ui, label: &str, v: &mut f32, lo: f32, hi: f32, changed: &mut bool| {
             ui.label(label);
             let mut x = *v * k;
-            if ui.add(egui::DragValue::new(&mut x).range(lo..=hi).speed(0.05).max_decimals(2).suffix(" pt")).changed() {
+            if ui.add(egui::DragValue::new(&mut x).range(lo..=hi).speed(0.05).max_decimals(2).suffix(tr(" pt"))).changed() {
                 *v = x / k;
                 *changed = true;
             }
             ui.end_row();
         };
         egui::Grid::new("style").num_columns(2).show(ui, |ui| {
-            ui.label("Bond length");
+            ui.label(tr("Bond length"));
             let mut bl = st.bond_length;
-            if ui.add(egui::DragValue::new(&mut bl).range(5.0..=100.0).speed(0.1).max_decimals(2).suffix(" pt")).changed() {
+            if ui.add(egui::DragValue::new(&mut bl).range(5.0..=100.0).speed(0.1).max_decimals(2).suffix(tr(" pt"))).changed() {
                 // Keep printed widths and fonts the same size on paper.
                 let r = st.bond_length / bl;
                 for v in [&mut st.line_width, &mut st.bold_width, &mut st.hash_spacing, &mut st.margin, &mut st.wedge_width, &mut st.label_size, &mut st.caption_size] {
@@ -3161,57 +3463,75 @@ impl App {
                 changed = true;
             }
             ui.end_row();
-            pt(ui, "Line width", &mut st.line_width, 0.1, 6.0, &mut changed);
-            pt(ui, "Bold width", &mut st.bold_width, 0.2, 10.0, &mut changed);
-            pt(ui, "Hash spacing", &mut st.hash_spacing, 0.5, 10.0, &mut changed);
-            pt(ui, "Margin width", &mut st.margin, 0.0, 10.0, &mut changed);
-            ui.label("Double bond spacing");
+            pt(ui, tr("Line width"), &mut st.line_width, 0.1, 6.0, &mut changed);
+            pt(ui, tr("Bold width"), &mut st.bold_width, 0.2, 10.0, &mut changed);
+            pt(ui, tr("Hash spacing"), &mut st.hash_spacing, 0.5, 10.0, &mut changed);
+            pt(ui, tr("Margin width"), &mut st.margin, 0.0, 10.0, &mut changed);
+            ui.label(tr("Double bond spacing"));
             let mut pc = st.dbl_spacing * 100.0;
-            if ui.add(egui::DragValue::new(&mut pc).range(8.0..=40.0).speed(0.2).max_decimals(1).suffix(" % of length")).changed() {
+            if ui.add(egui::DragValue::new(&mut pc).range(8.0..=40.0).speed(0.2).max_decimals(1).suffix(tr(" % of length"))).changed() {
                 st.dbl_spacing = pc / 100.0;
                 changed = true;
             }
             ui.end_row();
-            pt(ui, "Atom label size", &mut st.label_size, 3.0, 40.0, &mut changed);
-            pt(ui, "Caption size", &mut st.caption_size, 3.0, 40.0, &mut changed);
-            ui.label("Label font");
+            pt(ui, tr("Atom label size"), &mut st.label_size, 3.0, 40.0, &mut changed);
+            pt(ui, tr("Caption size"), &mut st.caption_size, 3.0, 40.0, &mut changed);
+            ui.label(tr("Label font"));
             ui.horizontal(|ui| {
-                changed |= ui.radio_value(&mut st.label_font, LabelFont::Sans, "Sans-serif").changed();
-                changed |= ui.radio_value(&mut st.label_font, LabelFont::Serif, "Serif").changed();
+                changed |= ui.radio_value(&mut st.label_font, LabelFont::Sans, tr("Sans-serif")).changed();
+                changed |= ui.radio_value(&mut st.label_font, LabelFont::Serif, tr("Serif")).changed();
             });
             ui.end_row();
-            ui.label("Caption font");
+            ui.label(tr("Caption font"));
             ui.horizontal(|ui| {
-                changed |= ui.radio_value(&mut st.caption_font, LabelFont::Sans, "Sans-serif").changed();
-                changed |= ui.radio_value(&mut st.caption_font, LabelFont::Serif, "Serif").changed();
+                changed |= ui.radio_value(&mut st.caption_font, LabelFont::Sans, tr("Sans-serif")).changed();
+                changed |= ui.radio_value(&mut st.caption_font, LabelFont::Serif, tr("Serif")).changed();
             });
             ui.end_row();
         });
-        changed |= ui.checkbox(&mut st.label_bold, "Bold atom labels").changed();
-        changed |= ui.checkbox(&mut st.hide_implicit_h, "Hide implicit hydrogens").changed();
-        changed |= ui.checkbox(&mut st.show_carbons, "Show carbon labels").changed();
-        changed |= ui.checkbox(&mut st.show_terminal_carbons, "Show terminal carbon labels").changed();
-        changed |= ui.checkbox(&mut st.dark, "Dark background").changed();
-        changed |= ui.checkbox(&mut st.show_warnings, "Show chemical warnings").changed();
+        changed |= ui.checkbox(&mut st.label_bold, tr("Bold atom labels")).changed();
+        changed |= ui.checkbox(&mut st.hide_implicit_h, tr("Hide implicit hydrogens")).changed();
+        changed |= ui.checkbox(&mut st.show_carbons, tr("Show carbon labels")).changed();
+        changed |= ui.checkbox(&mut st.show_terminal_carbons, tr("Show terminal carbon labels")).changed();
+        changed |= ui.checkbox(&mut st.dark, tr("Dark background")).changed();
+        changed |= ui.checkbox(&mut st.show_warnings, tr("Show chemical warnings")).changed();
         if changed {
-            st.name = "Custom".into();
+            st.name = txt!("Custom").into();
             self.dirty = true;
         }
         self.page_settings_ui(ui);
         ui.add_space(10.0);
-        ui.label(egui::RichText::new("This document").strong());
-        ui.label(format!("{} atoms, {} bonds, {} arrows, {} captions, {} shapes", self.doc.atoms.len(), self.doc.bonds.len(), self.doc.arrows.len(), self.doc.captions.len(), self.doc.shapes.len()));
+        ui.label(egui::RichText::new(tr("This document")).strong());
+        ui.label(trf!("{} atoms, {} bonds, {} arrows, {} captions, {} shapes", self.doc.atoms.len(), self.doc.bonds.len(), self.doc.arrows.len(), self.doc.captions.len(), self.doc.shapes.len()));
         if let Some(f) = &self.doc.file {
             let kept = f.cdx_page_children.len() + f.xml_page_children.len() + f.cdx_doc_children.len() + f.xml_doc_children.len();
-            ui.label(format!("{} item(s) from the opened file are kept unchanged for saving (e.g. tables, spectra or plates this app doesn't show).", kept));
+            ui.label(trn!(kept, "{} item from the opened file is kept unchanged for saving (e.g. tables, spectra or plates this app doesn't show).", "{} items from the opened file are kept unchanged for saving (e.g. tables, spectra or plates this app doesn't show).", kept));
         }
         ui.add_space(10.0);
-        ui.label(egui::RichText::new("Not included").strong());
-        ui.label("Online features run by the original vendor (cloud storage and sharing, account sign-in, online name and property services) are left out. Everything here works offline.");
+        ui.label(egui::RichText::new(tr("Not included")).strong());
+        ui.label(tr("Online features run by the original vendor (cloud storage and sharing, account sign-in, online name and property services) are left out. Everything here works offline."));
     }
 
     // -------------------------------------------------------------------
     // Canvas
+
+    /// The drawing in words, for screen readers.
+    fn spoken_drawing(&self) -> String {
+        if self.doc.is_empty() {
+            return tr("Drawing: empty").to_string();
+        }
+        let mut parts: Vec<String> = self
+            .analysis
+            .lines
+            .iter()
+            .map(|l| match &l.name {
+                Some(n) => n.clone(),
+                None => formula_job(&l.formula, l.charge).text,
+            })
+            .collect();
+        parts.extend(self.doc.captions.iter().map(|c| c.text.clone()));
+        trf!("Drawing: {}", parts.join(", "))
+    }
 
     fn canvas_ui(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         let full = ui.available_rect_before_wrap();
@@ -3239,6 +3559,7 @@ impl App {
             }
         }
         let resp = ui.allocate_rect(rect, Sense::click_and_drag());
+        resp.widget_info(|| egui::WidgetInfo::labeled(Role::Image, true, self.spoken_drawing()));
         let painter = ui.painter_at(rect);
         painter.rect_filled(rect, 0.0, self.doc.style.paper());
         if self.show_page && !exporting {
@@ -3327,9 +3648,9 @@ impl App {
             painter.text(
                 rect.center() + vec2(0.0, -rect.height() * 0.3),
                 egui::Align2::CENTER_CENTER,
-                "Pick a tool on the left and click or drag here to draw.",
+                tr("Pick a tool on the left and click or drag here to draw."),
                 egui::FontId::proportional(14.0),
-                Color32::from_gray(170),
+                look::muted_in(self.doc.style.dark),
             );
         }
         self.edit_overlay(ui, ctx);
@@ -3403,7 +3724,7 @@ impl App {
                         Some(Hit::Bond(b)) => RingAnchor::Bond(b),
                         _ => RingAnchor::Point(start),
                     };
-                    self.status("Move the mouse to place the ring; release to add it (pull far from an atom to hang it by a bond)");
+                    self.status(tr("Move the mouse to place the ring; release to add it (pull far from an atom to hang it by a bond)"));
                     Some(Drag::Ring { n, aromatic, anchor, cur: start })
                 }
                 Tool::Eraser => {
@@ -3519,20 +3840,20 @@ impl App {
                 if let (Some((anchor, ang, kx, ky)), Some(Drag::Stretch { orig, .. })) = (stretch, &self.drag) {
                     let orig = (**orig).clone();
                     self.stretch_shapes(&orig, anchor, ang, kx, ky);
-                    self.status = if kx == ky { format!("Resizing to {}%", fmt_deg(kx * 100.0)) } else { format!("Resizing to {}% × {}%  (Shift at a corner keeps the proportions)", fmt_deg(kx.abs() * 100.0), fmt_deg(ky.abs() * 100.0)) };
+                    self.status = if kx == ky { trf!("Resizing to {}%", fmt_deg(kx * 100.0)) } else { trf!("Resizing to {}% × {}%  (Shift at a corner keeps the proportions)", fmt_deg(kx.abs() * 100.0), fmt_deg(ky.abs() * 100.0)) };
                 }
                 if let (Some(k), Some(Drag::Scale { anchor, orig, .. })) = (grow, &self.drag) {
                     let (anchor, mut d) = (*anchor, (**orig).clone());
                     arrange::scale(&mut d, &self.sel, anchor, k);
                     self.doc = d;
                     self.dirty = true;
-                    self.status = format!("Scaling to {}%", fmt_deg(k * 100.0));
+                    self.status = trf!("Scaling to {}%", fmt_deg(k * 100.0));
                 }
                 if let (Some(a), Some(Drag::Rotate { pivot, orig, .. })) = (turn, &self.drag) {
                     let (pivot, mut d) = (*pivot, (**orig).clone());
                     arrange::rotate(&mut d, &self.sel, pivot, a.to_degrees());
                     self.doc = d;
-                    self.status = format!("Rotating {}°  (hold Shift for 15° steps)", fmt_deg(a.to_degrees()));
+                    self.status = trf!("Rotating {}°  (hold Shift for 15° steps)", fmt_deg(a.to_degrees()));
                 }
             }
         }
@@ -3567,7 +3888,7 @@ impl App {
                         } else {
                             a.iso_off = [0.0; 2];
                         }
-                        self.status("Put back in its usual place");
+                        self.status(tr("Put back in its usual place"));
                         return;
                     }
                 }
@@ -3767,28 +4088,28 @@ impl App {
                     self.doc.shapes.push(look(Shape { label: self.new_bracket_label(), ..Shape::new(r.min, r.max, self.shape_kind) }));
                 }
             }
-            Drag::Stretch { .. } => self.status("Resized"),
-            Drag::LineEnd { .. } => self.status("Moved the line's end"),
+            Drag::Stretch { .. } => self.status(tr("Resized")),
+            Drag::LineEnd { .. } => self.status(tr("Moved the line's end")),
             Drag::Move { .. } => {
                 // Merge moved atoms that landed on others (e.g. joining two structures).
                 self.merge_overlaps();
             }
             Drag::Scale { k, .. } => {
-                self.status(format!("Scaled to {}% (bonds, line widths and labels together)", fmt_deg(k * 100.0)));
+                self.status(trf!("Scaled to {}% (bonds, line widths and labels together)", fmt_deg(k * 100.0)));
             }
             Drag::Rotate { angle, .. } => {
                 let deg = angle.to_degrees();
-                self.status(format!("Rotated {}° {}", fmt_deg(deg.abs()), if deg >= 0.0 { "clockwise" } else { "counter-clockwise" }));
+                self.status(rotated_text(deg));
             }
             Drag::Ring { n, aromatic, anchor, cur } => {
                 self.checkpoint();
                 self.doc.add_ring_toward(n, aromatic, anchor, Some(cur));
-                self.status("Ring added");
+                self.status(tr("Ring added"));
             }
             Drag::Mark { mark, .. } => {
                 self.status(match mark {
-                    AtomMark::Charge => "Moved the charge sign (double-click it to put it back)",
-                    AtomMark::Isotope => "Moved the isotope number (double-click it to put it back)",
+                    AtomMark::Charge => tr("Moved the charge sign (double-click it to put it back)"),
+                    AtomMark::Isotope => tr("Moved the isotope number (double-click it to put it back)"),
                 });
             }
             Drag::Erase | Drag::Pan => {}
@@ -3839,7 +4160,7 @@ impl App {
         let set: HashSet<usize> = pairs.iter().map(|p| p.0).collect();
         self.doc.remove_atoms(&set);
         self.sel.clear();
-        self.status("Joined atoms");
+        self.status(tr("Joined atoms"));
     }
 
     fn draw_selection(&self, cv: &mut EguiCanvas) {
@@ -3916,16 +4237,16 @@ impl App {
                             2 => egui::CursorIcon::ResizeVertical,
                             _ => egui::CursorIcon::ResizeNeSw,
                         };
-                        (icon, if x && y { "drag to resize (Shift keeps proportions)" } else { "drag to resize" })
+                        (icon, if x && y { tr("drag to resize (Shift keeps proportions)") } else { tr("drag to resize") })
                     }
-                    Grip::Scale => (if d.x * d.y >= 0.0 { egui::CursorIcon::ResizeNwSe } else { egui::CursorIcon::ResizeNeSw }, "drag to scale"),
-                    Grip::Stretch { x: true, y: false } => (egui::CursorIcon::ResizeHorizontal, "drag to resize"),
-                    Grip::Stretch { x: false, y: true } => (egui::CursorIcon::ResizeVertical, "drag to resize"),
-                    Grip::Stretch { .. } => (if d.x * d.y >= 0.0 { egui::CursorIcon::ResizeNwSe } else { egui::CursorIcon::ResizeNeSw }, "drag to resize (Shift keeps proportions)"),
-                    Grip::LineEnd { .. } => (egui::CursorIcon::Crosshair, "drag to move this end (Shift: 15° steps)"),
+                    Grip::Scale => (if d.x * d.y >= 0.0 { egui::CursorIcon::ResizeNwSe } else { egui::CursorIcon::ResizeNeSw }, tr("drag to scale")),
+                    Grip::Stretch { x: true, y: false } => (egui::CursorIcon::ResizeHorizontal, tr("drag to resize")),
+                    Grip::Stretch { x: false, y: true } => (egui::CursorIcon::ResizeVertical, tr("drag to resize")),
+                    Grip::Stretch { .. } => (if d.x * d.y >= 0.0 { egui::CursorIcon::ResizeNwSe } else { egui::CursorIcon::ResizeNeSw }, tr("drag to resize (Shift keeps proportions)")),
+                    Grip::LineEnd { .. } => (egui::CursorIcon::Crosshair, tr("drag to move this end (Shift: 15° steps)")),
                 };
                 painter.ctx().set_cursor_icon(icon);
-                painter.text(c + vec2(8.0, -6.0), egui::Align2::LEFT_BOTTOM, hint, egui::FontId::proportional(11.0), Color32::GRAY);
+                painter.text(c + vec2(8.0, -6.0), egui::Align2::LEFT_BOTTOM, hint, egui::FontId::proportional(11.0), look::muted_in(self.doc.style.dark));
             }
         }
         let Some(h) = self.rotate_handle() else { return };
@@ -3944,7 +4265,7 @@ impl App {
         painter.line_segment([tip, tip + vec2(-2.5, -0.5)], Stroke::new(1.2, ACCENT));
         painter.line_segment([tip, tip + vec2(0.5, -2.5)], Stroke::new(1.2, ACCENT));
         if hot && self.drag.is_none() {
-            painter.text(h + vec2(10.0, -4.0), egui::Align2::LEFT_BOTTOM, "drag to rotate", egui::FontId::proportional(11.0), Color32::GRAY);
+            painter.text(h + vec2(10.0, -4.0), egui::Align2::LEFT_BOTTOM, tr("drag to rotate"), egui::FontId::proportional(11.0), look::muted_in(self.doc.style.dark));
         }
     }
 
@@ -4089,7 +4410,10 @@ impl App {
             cap.set_text(buf.as_str().to_string());
             ui.fonts_mut(|f| f.layout_job(caption_job(&cap, zoom, &family, col)))
         };
+        let dark_page = self.doc.style.dark;
         let shown = egui::Area::new(egui::Id::new("caption-editor")).fixed_pos(pos).order(egui::Order::Foreground).show(ctx, |ui| {
+            // On the page: its colours, not the window's.
+            *ui.visuals_mut() = if dark_page { egui::Visuals::dark() } else { egui::Visuals::light() };
             let r = ui.add(
                 egui::TextEdit::multiline(text)
                     .id(egui::Id::new(menus::CAPTION_EDIT))
@@ -4146,9 +4470,9 @@ impl App {
         egui::Area::new(egui::Id::new("editor")).fixed_pos(pos).order(egui::Order::Foreground).show(ctx, |ui| {
             egui::Frame::popup(ui.style()).inner_margin(egui::Margin::same(3)).show(ui, |ui| {
                 let te = if is_label {
-                    egui::TextEdit::singleline(text).desired_width(90.0).hint_text("e.g. OH")
+                    egui::TextEdit::singleline(text).desired_width(90.0).hint_text(tr("e.g. OH"))
                 } else {
-                    egui::TextEdit::multiline(text).id(egui::Id::new(menus::CAPTION_EDIT)).desired_width(220.0).desired_rows(2).hint_text("caption text")
+                    egui::TextEdit::multiline(text).id(egui::Id::new(menus::CAPTION_EDIT)).desired_width(220.0).desired_rows(2).hint_text(tr("caption text"))
                 };
                 let r = ui.add(te);
                 if focus {
@@ -4164,9 +4488,9 @@ impl App {
                     commit = true;
                 }
                 if is_label {
-                    ui.label(egui::RichText::new("Enter to apply").size(10.0).color(Color32::GRAY));
+                    ui.label(egui::RichText::new(tr("Enter to apply")).size(11.0).color(look::muted(ui)));
                 } else {
-                    ui.label(egui::RichText::new(keys("⌘Enter or click outside to finish")).size(10.0).color(Color32::GRAY));
+                    ui.label(egui::RichText::new(keys(tr("⌘Enter or click outside to finish"))).size(11.0).color(look::muted(ui)));
                 }
             });
         });
@@ -4214,8 +4538,11 @@ impl App {
                     self.zoom = p.saved_view.0;
                     self.pan = p.saved_view.1;
                     match export::save_image(&img, Some(crop), &p.path) {
-                        Ok(_) => self.status(format!("Saved picture {}", file_name(&p.path))),
-                        Err(e) => self.status(format!("Could not save picture: {}", e)),
+                        Ok(_) => self.status(trf!("Saved picture {}", file_name(&p.path))),
+                        Err(e) => {
+                            self.problem(trf!("“{}” could not be saved.", file_name(&p.path)), &e.to_string());
+                            self.status(trf!("Could not save picture: {}", e));
+                        }
                     }
                 } else {
                     ctx.request_repaint();
@@ -4287,6 +4614,36 @@ pub(crate) fn keys(s: &str) -> String {
     out
 }
 
+/// The interface language at the start: the one chosen before in the menu, else English. The
+/// environment variable FORMULA_LANG comes first, for trying out a translation; FORMULA_NAMES does
+/// the same for the language of compound names.
+pub fn choose_language() {
+    let saved = menus::load_settings();
+    lang::choose(std::env::var("FORMULA_LANG").ok().or(saved.language).as_deref());
+    crate::localname::choose(std::env::var("FORMULA_NAMES").ok().or(saved.name_language).as_deref());
+}
+
+/// Words rather than a chemical formula: three small letters in a row.
+fn is_prose(t: &str) -> bool {
+    t.as_bytes().windows(3).any(|w| w.iter().all(u8::is_ascii_lowercase)) || !t.is_ascii() && t.chars().any(|c| c.is_alphabetic() && !c.is_ascii())
+}
+
+fn shape_name(k: ShapeKind) -> &'static str {
+    match k {
+        ShapeKind::Line => tr("Line"),
+        ShapeKind::Rect => tr("Rectangle"),
+        ShapeKind::RoundRect => tr("Rounded Rectangle"),
+        ShapeKind::Ellipse => tr("Oval"),
+        ShapeKind::Brackets => tr("Brackets"),
+        ShapeKind::Parens => tr("Parentheses"),
+    }
+}
+
+fn rotated_text(deg: f32) -> String {
+    let a = fmt_deg(deg.abs());
+    if deg >= 0.0 { trf!("Rotated {}° clockwise", a) } else { trf!("Rotated {}° counter-clockwise", a) }
+}
+
 fn current_label(doc: &Doc, i: usize) -> String {
     let a = &doc.atoms[i];
     // A labelled atom is edited with its mass number in front ("13C", "15NH2").
@@ -4327,9 +4684,9 @@ fn point_in_poly(p: Pos2, poly: &[Pos2]) -> bool {
 
 fn formula_job(f: &chem::Formula, charge: i32) -> egui::text::LayoutJob {
     let mut job = egui::text::LayoutJob::default();
-    let normal = egui::TextFormat { font_id: egui::FontId::proportional(14.0), color: Color32::BLACK, ..Default::default() };
-    let sub = egui::TextFormat { font_id: egui::FontId::proportional(10.0), color: Color32::BLACK, valign: egui::Align::BOTTOM, ..Default::default() };
-    let sup = egui::TextFormat { font_id: egui::FontId::proportional(10.0), color: Color32::BLACK, valign: egui::Align::TOP, ..Default::default() };
+    let normal = egui::TextFormat { font_id: egui::FontId::proportional(14.0), color: Color32::PLACEHOLDER, ..Default::default() };
+    let sub = egui::TextFormat { font_id: egui::FontId::proportional(10.0), color: Color32::PLACEHOLDER, valign: egui::Align::BOTTOM, ..Default::default() };
+    let sup = egui::TextFormat { font_id: egui::FontId::proportional(10.0), color: Color32::PLACEHOLDER, valign: egui::Align::TOP, ..Default::default() };
     for (z, n) in chem::hill_order(f) {
         // A labelled isotope: mass number raised before the symbol (¹³C).
         match elements::iso_of_key(z) {
@@ -4390,43 +4747,43 @@ fn parse_alkane_name(s: &str) -> Option<Doc> {
 }
 
 fn help_ui(ui: &mut egui::Ui) {
-    ui.label(egui::RichText::new("About").strong());
-    ui.label(format!("{} version {}\n{}\n{}", APP_NAME, APP_VERSION, APP_CREDIT, APP_LICENSE));
-    ui.label(egui::RichText::new(APP_DISCLAIMER).small().weak());
+    ui.label(egui::RichText::new(tr("About")).strong());
+    ui.label(trf!("{} version {}\n{}\n{}", APP_NAME, APP_VERSION, tr(APP_CREDIT), tr(APP_LICENSE)));
+    ui.label(egui::RichText::new(tr(APP_DISCLAIMER)).small().weak());
     ui.add_space(6.0);
-    ui.label(egui::RichText::new("Drawing").strong());
-    ui.label(keys("• Bond tools: click empty space for a bond, click an atom to grow from it, drag to aim. Click a bond to raise its order (single → double → triple) or flip a wedge.\n• Rings: click empty space, an atom (spiro) or a bond (fused).\n• Chain: drag to draw a zig-zag chain; the count shows while dragging.\n• Text tool: click an atom and type a label (N, OH, NH2, CO2Me, OMe, Ph, NH4+). Click empty space for a caption.\n• Arrows and shapes: drag; pick the type in the toolbar.\n• Rotate: select, then drag the round handle at the top-right of the selection (Shift = 15° steps), or Object ▸ Rotate… (⌘R). A selected branch turns around the atom it hangs from. ⇧⌘H / ⇧⌘V turn the selection over by 180° and keep its stereochemistry.\n• Arrange: Object ▸ Align lines up edges or centres; Object ▸ Distribute spreads objects evenly or with a gap in millimetres.\n• View ▸ Show Rulers / Show Grid: centimetre rulers and a 1 cm grid."));
+    ui.label(egui::RichText::new(tr("Drawing")).strong());
+    ui.label(keys(tr("• Bond tools: click empty space for a bond, click an atom to grow from it, drag to aim. Click a bond to raise its order (single → double → triple) or flip a wedge.\n• Rings: click empty space, an atom (spiro) or a bond (fused).\n• Chain: drag to draw a zig-zag chain; the count shows while dragging.\n• Text tool: click an atom and type a label (N, OH, NH2, CO2Me, OMe, Ph, NH4+). Click empty space for a caption.\n• Arrows and shapes: drag; pick the type in the toolbar.\n• Rotate: select, then drag the round handle at the top-right of the selection (Shift = 15° steps), or Object ▸ Rotate… (⌘R). A selected branch turns around the atom it hangs from. ⇧⌘H / ⇧⌘V turn the selection over by 180° and keep its stereochemistry.\n• Arrange: Object ▸ Align lines up edges or centers; Object ▸ Distribute spreads objects evenly or with a gap in millimeters.\n• View ▸ Show Rulers / Show Grid: centimeter rulers and a 1 cm grid.")));
     ui.add_space(6.0);
-    ui.label(egui::RichText::new("Hot keys").strong());
-    ui.label("Point at an atom or a bond and type a key. When the pointer is away from the structure, keys act on the hotspot (green dot): the atom you last changed. Arrow keys move the hotspot along bonds; Esc clears it; Delete removes what you point at.");
-    ui.label(egui::RichText::new("On an atom").italics());
+    ui.label(egui::RichText::new(tr("Hot keys")).strong());
+    ui.label(tr("Point at an atom or a bond and type a key. When the pointer is away from the structure, keys act on the hotspot (green dot): the atom you last changed. Arrow keys move the hotspot along bonds; Esc clears it; Delete removes what you point at."));
+    ui.label(egui::RichText::new(tr("On an atom")).italics());
     let labels: Vec<String> = crate::hotkeys::ATOM_LABELS.iter().map(|(k, l)| format!("{} {}", k, l)).collect();
-    ui.label(format!("Labels: {}", labels.join(" · ")));
+    ui.label(trf!("Labels: {}", labels.join(" · ")));
     for (k, d) in crate::hotkeys::HELP_ATOM {
-        ui.label(format!("{}  —  {}", k, d));
+        ui.label(format!("{}  —  {}", tr(k), tr(d)));
     }
-    ui.label(egui::RichText::new("On a bond").italics());
+    ui.label(egui::RichText::new(tr("On a bond")).italics());
     for (k, d) in crate::hotkeys::HELP_BOND {
-        ui.label(format!("{}  —  {}", k, d));
+        ui.label(format!("{}  —  {}", tr(k), tr(d)));
     }
     ui.add_space(6.0);
-    ui.label(egui::RichText::new("Selecting").strong());
-    ui.label("Marquee or Lasso: drag around things; Shift adds. Double-click selects a whole structure. Drag a selection to move it; dropping an atom onto another joins them.");
+    ui.label(egui::RichText::new(tr("Selecting")).strong());
+    ui.label(tr("Marquee or Lasso: drag around things; Shift adds. Double-click selects a whole structure. Drag a selection to move it; dropping an atom onto another joins them."));
     ui.add_space(6.0);
-    ui.label(egui::RichText::new("Keys").strong());
-    ui.label(keys("⌘N new · ⌘O open · ⌘S save · ⇧⌘S save as\n⌘Z undo · ⇧⌘Z redo · ⌘X ⌘C ⌘V · ⌘A select all\n⇧⌘K clean up structure · ⌘+ ⌘− zoom · ⌘0 fit\nScroll to move around, pinch or ⌘-scroll to zoom, right-drag to pan."));
+    ui.label(egui::RichText::new(tr("Keys")).strong());
+    ui.label(keys(tr("⌘N new · ⌘O open · ⌘S save · ⇧⌘S save as\n⌘Z undo · ⇧⌘Z redo · ⌘X ⌘C ⌘V · ⌘A select all\n⇧⌘K clean up structure · ⌘+ ⌘− zoom · ⌘0 fit\nScroll to move around, pinch or ⌘-scroll to zoom, right-drag to pan.")));
     ui.add_space(6.0);
-    ui.label(egui::RichText::new("Files").strong());
-    ui.label("Opens and saves CDX and CDXML documents (.cdx, .cdxml, .ctp), molfiles V2000/V3000, SD files, reaction files V2000/V3000, CML and SMILES. Exports PDF, EPS, SVG, PNG, JPEG, GIF, BMP and TIFF. Parts of a CDX or CDXML document this app can't show are kept and written back when you save in the same format.");
+    ui.label(egui::RichText::new(tr("Files")).strong());
+    ui.label(tr("Opens and saves CDX and CDXML documents (.cdx, .cdxml, .ctp), molfiles V2000/V3000, SD files, reaction files V2000/V3000, CML and SMILES. Exports PDF, EPS, SVG, PNG, JPEG, GIF, BMP and TIFF. Parts of a CDX or CDXML document this app can't show are kept and written back when you save in the same format."));
     ui.add_space(6.0);
-    ui.label(egui::RichText::new("Word, PowerPoint and other documents").strong());
-    ui.label(keys("Copy (⌘C) puts the drawing on the clipboard as a picture with the structure stored inside it. Paste it into Word, PowerPoint or Excel: it shows as a picture. Later, copy that picture there and paste it here (⌘V) to get the editable structure back."));
+    ui.label(egui::RichText::new(tr("Word, PowerPoint and other documents")).strong());
+    ui.label(keys(tr("Copy (⌘C) puts the drawing on the clipboard as a picture with the structure stored inside it. Paste it into Word, PowerPoint or Excel: it shows as a picture. Later, copy that picture there and paste it here (⌘V) to get the editable structure back.")));
     if cfg!(windows) {
-        ui.label("On Windows, Word, PowerPoint and Excel paste it as a Formula Structure object. Double-click the object to edit it here; closing this window (or Save) puts the changes back into the document or slide. Their Insert ▸ Object also lists Formula Structure.");
-        ui.label("LibreOffice (Writer, Calc, Impress, Draw) pastes a picture whenever the copy includes one, while Word needs the picture to paste an object. So for LibreOffice use Edit ▸ Copy for LibreOffice (Ctrl+Shift+C), or turn on Edit ▸ Copy for LibreOffice by Default; the normal Copy is for Word and other programs. In LibreOffice, Paste Special ▸ Formula Structure also works after a normal Copy.");
-        ui.label("Programs that can't hold embedded objects at all (WordCraft, DeckCraft, image editors) always paste a sharp picture with a see-through background. The structure is stored inside that picture, so if the program keeps the picture as it is, copying it back and pasting here gives the editable structure.");
+        ui.label(tr("On Windows, Word, PowerPoint and Excel paste it as a Formula Structure object. Double-click the object to edit it here; closing this window (or Save) puts the changes back into the document or slide. Their Insert ▸ Object also lists Formula Structure."));
+        ui.label(tr("LibreOffice (Writer, Calc, Impress, Draw) pastes a picture whenever the copy includes one, while Word needs the picture to paste an object. So for LibreOffice use Edit ▸ Copy for LibreOffice (Ctrl+Shift+C), or turn on Edit ▸ Copy for LibreOffice by Default; the normal Copy is for Word and other programs. In LibreOffice, Paste Special ▸ Formula Structure also works after a normal Copy."));
+        ui.label(tr("Programs that can't hold embedded objects at all (WordCraft, DeckCraft, image editors) always paste a sharp picture with a see-through background. The structure is stored inside that picture, so if the program keeps the picture as it is, copying it back and pasting here gives the editable structure."));
         if let Some(p) = crate::ole::log_path().filter(|p| p.exists()) {
-            if ui.button("Open the embedded objects log").on_hover_text("What Word or PowerPoint asked Formula to do, step by step (useful when something goes wrong)").clicked() {
+            if ui.button(tr("Open the embedded objects log")).on_hover_text(tr("What Word or PowerPoint asked Formula to do, step by step (useful when something goes wrong)")).clicked() {
                 open_in_system(&p);
             }
         }

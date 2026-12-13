@@ -13,6 +13,53 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.15 — 2026-12-13
+
+- Compound names in German, French, Spanish and Brazilian Portuguese, as in Russian since 0.0.12: View ▸ Compound Names in This Language, or the same box in the Name ↔ Structure tab. "3-Methylbutansäure", "3-méthylbutanoate d’éthyle", "cloruro de hierro(III)", "ácido benzenossulfônico". Prefixes follow the alphabet of the language, which can change the numbering: 1-iodo-4-methylbenzene is "1-metil-4-yodobenceno" in Spanish. No native speaker has checked these names yet, and Formula says so when they are switched on.
+- Compound names in Japanese and Korean, switched on in the same way: "3-メチルブタン酸エチル", "3-메틸뷰탄산 에틸", "硫酸銅(II)五水和物", "황산 구리(II) 오수화물". They write the sounds of the English names, so the prefixes keep the English order. No native speaker has checked them yet, and Formula says so when they are switched on.
+- Compound names in Simplified Chinese: "3-甲基丁酸乙酯", "丁-2-醇", "五水合硫酸铜(II)", "四氨合铜(II)". The prefixes keep the English order here too. No native speaker has checked them yet, and Formula says so when they are switched on.
+- PDF and EPS pictures show Chinese, Japanese and Korean text whatever the language of the interface. With the interface in English it was saved as question marks.
+- The Russian names have been checked, so Formula no longer warns about them.
+- Anionic complexes of molybdenum and tungsten are named "molybdate" and "tungstate".
+
+## 0.0.14 — 2026-12-13
+
+- Mac: closing a window in full screen no longer leaves a black or frozen screen. The window leaves full screen before it goes.
+- Mac: File ▸ New with every window closed opens one window, not two.
+
+## 0.0.13 — 2026-12-13
+
+- Mac: the interface follows Apple's guidelines more closely.
+  - The window follows the Mac's light or dark appearance, accent colour and system font. Formula ▸ Settings… (⌘,) can keep it light or dark, and has the language too. The page keeps the colours of the document.
+  - "Do you want to save the changes?" is the Mac's own alert: it names the document, Return saves and Escape cancels. Cancel while quitting stops the questions for the other windows.
+  - File ▸ Print… opens the Mac's print window, with paper size, orientation and scaling, instead of a PDF in another program.
+  - The title bar shows the file's icon, and unsaved changes as a dot in the close button.
+  - View ▸ Enter Full Screen (⌃⌘F).
+- VoiceOver and other screen readers can read the tools, the pickers of shapes, arrows, colours, elements and templates, and what is in the drawing.
+- A file that can't be opened or saved is reported in an alert, not only in the status bar.
+- Explanations in grey are darker and no longer smaller than 11 pt.
+- The English interface uses American spelling throughout (Color, Center, Gray).
+
+## 0.0.12 — 2026-12-13
+
+- Mac: groundwork for an App Store version, which has to run in Apple's sandbox. File ▸ Open Recent works there after a restart, also for a file that was renamed or moved, and the private macOS functions that came with the window library are no longer in the program. `installer/macos/app-store.entitlements` lists the permissions that version needs. `installer/macos/build-app-store.sh` makes its package.
+- A file opened in one window no longer drops off Open Recent when another window opens or saves a file.
+- Formula speaks German, Spanish, French, Brazilian Portuguese, Russian, Simplified Chinese, Japanese and Korean. It starts in English; View ▸ Language switches to another language and says so if no native speaker has checked the translation (the Russian one has been checked). View ▸ Switch to English UI, in English in every language, brings English back. The names of elements, templates and sugars are translated too. The names that Formula reads are still in English, and so is everything that leaves the program: reports, text put into drawings and saved spectra.
+- Ready for more languages. Every text of the interface is in one list, `lang/formula.pot`, and a translation is one file beside it; `lang/README.md` explains how to make one.
+- Chinese, Japanese and Korean use the computer's own fonts. On Linux they are offered if a font for them is installed, such as Noto Sans CJK.
+- The single-letter hot keys also work with the Russian keyboard on.
+- The Sequence panel is now called Biopolymer.
+- Shapes are in one place, the Shape tab of the side panel: the kinds of shapes and the index of brackets have moved there from the toolbar. The Shapes and Brackets button opens the tab.
+- Any colour can be picked: Colors ▸ Other… and the small wheel in the Shape tab open a window with a colour wheel, the hue, saturation and brightness, the red, green and blue values and the hex code. The Colors menu calls its colours by name only.
+- The Name ↔ Structure tab has an Insert Name button, which adds the name as text under the structure. A salt is added under its own name instead of the names of its ions.
+- CD₂Cl₂ is in the list of NMR solvents.
+- Help ▸ NMR Shifts of Impurities links to the paper by Fulmer and others with the shifts of common impurities in deuterated solvents.
+- Arrows with half a head have the same names whether straight or curved: upper or lower half head.
+- Compound names in Russian. With the interface in Russian, View ▸ Compound Names in This Language, or the same box in the Name ↔ Structure tab, writes the names of drawn structures in Russian: "3-метилбутановая кислота", "этил-3-метилбутаноат", "хлорид железа(III)", and "кофеин" and other usual names. Prefixes follow the Russian alphabet, which can change the numbering: 3-ethyl-4-methylhexane is "3-метил-4-этилгексан". A name that can't be written in Russian stays English. Names are in English until this is switched on.
+- Text in Russian, Greek and other alphabets is kept in CDX files, where it was saved as question marks. PDF and EPS pictures, and pictures copied to other programs, show it too.
+- Benzene rings as groups are numbered by the alphabetical order of their prefixes when both directions are equally good: "3-hydroxy-5-phenylphenyl", not "5-hydroxy-3-phenylphenyl".
+- Messages say "1 atom" and "2 atoms" instead of "1 atom(s)".
+
 ## 0.0.11 — 2026-12-11
 
 - Salts and oxides by name, both ways. Typing "sodium nitrate", "vanadium (V) oxide", "vanadium pentoxide", "ferric chloride", "copper(II) sulfate pentahydrate" or "potassium dihydrogen phosphate" inserts the compound: a salt as its ions, an oxide or halide of a non-metal or of a metal in a high oxidation state as a molecule (O=V(=O)–O–V(=O)=O). This covers the oxides of every element that forms them, and the nitrates, nitrites, sulfates, sulfites, sulfides, halides, phosphates, borates, aluminates, carbonates and other salts of common acids with all metals and ammonium. A formula typed as text inserts the compound too. A drawing made of ions is named as one salt, and a drawn oxide or halide by its formula ("titanium(IV) oxide", "phosphorus pentachloride").

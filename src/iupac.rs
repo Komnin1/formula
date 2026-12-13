@@ -3752,7 +3752,7 @@ impl<'a> Namer<'a> {
         let mut bl = blocked.clone();
         bl.extend(ring.iter().copied());
         bl.insert(a);
-        let mut best: Option<(Vec<usize>, Vec<(String, String)>, Vec<usize>, Vec<usize>)> = None;
+        let mut best: Option<((Vec<usize>, Vec<usize>), Vec<(String, String)>, Vec<usize>, Vec<usize>)> = None;
         for dir in [1usize, n - 1] {
             let order: Vec<usize> = (0..n).map(|k| ring[(start + k * dir) % n]).collect();
             let mut subs = Vec::new();
@@ -3776,8 +3776,12 @@ impl<'a> Namer<'a> {
             let mut sl: Vec<usize> = subs.iter().filter_map(|s| s.0.parse().ok()).collect();
             sl.sort();
             locs.extend(sl);
-            if best.as_ref().is_none_or(|bst| locs < bst.0) {
-                best = Some((locs, subs, doubles, order));
+            // Then the prefix cited first gets the lower locant: "3-chloro-5-methylphenyl".
+            let mut cited: Vec<&(String, String)> = subs.iter().collect();
+            cited.sort_by(|a, b| alpha_cmp(&a.1, &b.1).then(locant_key(&a.0).cmp(&locant_key(&b.0))));
+            let key = (locs, cited.iter().filter_map(|s| s.0.parse().ok()).collect());
+            if best.as_ref().is_none_or(|bst| key < bst.0) {
+                best = Some((key, subs, doubles, order));
             }
         }
         let (_, subs, doubles, order) = best?;
@@ -4390,12 +4394,14 @@ fn paren_if_complex(name: &str) -> String {
 /// Sort key for alphabetical order: ignores parentheses, locants, stereodescriptors,
 /// "tert-"/"sec-" and hydro/indicated hydrogen.
 fn alpha_key(name: &str) -> String {
-    let mut s = name;
+    // In the language the name is for: "methyl" comes after "ethyl", "метил" before "этил".
+    let spelled = crate::localname::spelling(name);
+    let mut s = spelled.as_str();
     loop {
         let t = s.trim_start_matches(|c: char| c == '(' || c == ')' || c.is_ascii_digit() || c == ',' || c == '-');
         // Stereodescriptors such as "(S)-", "(2R,3E)-".
         let t = t.trim_start_matches(|c: char| matches!(c, 'R' | 'S' | 'E' | 'Z'));
-        let t = t.strip_prefix("tert-").or_else(|| t.strip_prefix("sec-")).unwrap_or(t);
+        let t = ["tert-", "sec-", "terc-", "трет-", "втор-"].iter().find_map(|p| t.strip_prefix(p)).unwrap_or(t);
         // Indicated hydrogen ("1H-indol-3-yl" sorts under "i").
         let t = t.strip_prefix("H-").unwrap_or(t);
         // A nuclide descriptor ("[¹⁸F]fluoro" sorts under "f").

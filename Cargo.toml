@@ -1,6 +1,6 @@
 [package]
 name = "formula"
-version = "0.0.11"
+version = "0.0.15"
 edition = "2024"
 description = "A desktop editor for chemical structures and reactions"
 authors = ["Arkadiy Bazhin"]
@@ -18,10 +18,12 @@ miniz_oxide = "0.8"
 # Draws an SVG into pixels without a GPU: pictures of predicted spectra, and (Linux) pictures on
 # the clipboard.
 resvg = "0.45"
+# Outlines of letters that the standard fonts of PDF and PostScript don't have (Russian, Greek).
+ttf-parser = "0.25"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
-objc2-foundation = { version = "0.3", features = ["NSData", "NSString", "NSArray", "NSEnumerator", "NSGeometry"] }
+objc2-foundation = { version = "0.3", features = ["NSData", "NSString", "NSArray", "NSEnumerator", "NSGeometry", "NSURL", "NSError"] }
 objc2-app-kit = { version = "0.3", features = ["NSPasteboard"] }
 
 # Linux (X11 and Wayland): pictures on the clipboard.

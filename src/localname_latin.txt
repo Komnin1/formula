@@ -1,0 +1,899 @@
+# Parts and words of compound names: English | German | French | Spanish | Portuguese (Brazil).
+#
+# "benzen(e)" is the part with and without its final "e", which English drops before a vowel.
+# The other languages drop theirs in the same places (benceno, bencen-; benzène, benzén-), so
+# only the full form is given here. "al$" is a part that only ends a word.
+# Everything is in small letters; German names get their capital later, except in [common],
+# which holds whole names written exactly as they appear.
+
+[parts]
+meth | meth | méth | met | met
+eth | eth | éth | et | et
+prop | prop | prop | prop | prop
+but | but | but | but | but
+pent | pent | pent | pent | pent
+hex | hex | hex | hex | hex
+hept | hept | hept | hept | hept
+oct | oct | oct | oct | oct
+non | non | non | non | non
+dec | dec | déc | dec | dec
+undec | undec | undéc | undec | undec
+dodec | dodec | dodéc | dodec | dodec
+tridec | tridec | tridéc | tridec | tridec
+tetradec | tetradec | tétradéc | tetradec | tetradec
+pentadec | pentadec | pentadéc | pentadec | pentadec
+hexadec | hexadec | hexadéc | hexadec | hexadec
+heptadec | heptadec | heptadéc | heptadec | heptadec
+octadec | octadec | octadéc | octadec | octadec
+nonadec | nonadec | nonadéc | nonadec | nonadec
+icos | icos | icos | icos | icos
+an(e) | an | ane | ano | ano
+en(e) | en | ène | eno | eno
+yn(e) | in | yne | ino | ino
+a$ | a | a | a | a
+cyclo | cyclo | cyclo | ciclo | ciclo
+bicyclo | bicyclo | bicyclo | biciclo | biciclo
+spiro | spiro | spiro | espiro | espiro
+bi | bi | bi | bi | bi
+ter | ter | ter | ter | ter
+di | di | di | di | di
+tri | tri | tri | tri | tri
+tetra | tetra | tétra | tetra | tetra
+penta | penta | penta | penta | penta
+hexa | hexa | hexa | hexa | hexa
+hepta | hepta | hepta | hepta | hepta
+octa | octa | octa | octa | octa
+nona | nona | nona | nona | nona
+deca | deca | déca | deca | deca
+undeca | undeca | undéca | undeca | undeca
+dodeca | dodeca | dodéca | dodeca | dodeca
+icosa | icosa | icosa | icosa | icosa
+tetr | tetr | tétr | tetr | tetr
+bis | bis | bis | bis | bis
+tris | tris | tris | tris | tris
+tetrakis | tetrakis | tétrakis | tetrakis | tetraquis
+pentakis | pentakis | pentakis | pentakis | pentaquis
+hexakis | hexakis | hexakis | hexakis | hexaquis
+heptakis | heptakis | heptakis | heptakis | heptaquis
+octakis | octakis | octakis | octakis | octaquis
+tert | tert | tert | terc | terc
+sec | sec | sec | sec | sec
+cis | cis | cis | cis | cis
+trans | trans | trans | trans | trans
+ol | ol | ol | ol | ol
+thiol | thiol | thiol | tiol | tiol
+selenol | selenol | sélénol | selenol | selenol
+tellurol | tellurol | tellurol | telurol | telurol
+one | on | one | ona | ona
+thione | thion | thione | tiona | tiona
+al$ | al | al | al | al
+amin(e) | amin | amine | amina | amina
+imin(e) | imin | imine | imina | imina
+amid(e) | amid | amide | amida | amida
+nitrile | nitril | nitrile | nitrilo | nitrila
+carbaldehyde | carbaldehyd | carbaldéhyde | carbaldehído | carbaldeído
+carbonitrile | carbonitril | carbonitrile | carbonitrilo | carbonitrila
+carboxamid(e) | carboxamid | carboxamide | carboxamida | carboxamida
+sulfonamid(e) | sulfonamid | sulfonamide | sulfonamida | sulfonamida
+hydrazid(e) | hydrazid | hydrazide | hidrazida | hidrazida
+oat(e) | oat | oate | oato | oato
+carboxylat(e) | carboxylat | carboxylate | carboxilato | carboxilato
+sulfonat(e) | sulfonat | sulfonate | sulfonato | sulfonato
+olat(e) | olat | olate | olato | olato
+thiolat(e) | thiolat | thiolate | tiolato | tiolato
+ium | ium | ium | io | io
+oic | säure | oïque | oico | oico
+carboxylic | carbonsäure | carboxylique | carboxílico | carboxílico
+sulfonic | sulfonsäure | sulfonique | sulfónico | sulfônico
+sulfinic | sulfinsäure | sulfinique | sulfínico | sulfínico
+phosphonic | phosphonsäure | phosphonique | fosfónico | fosfônico
+boronic | boronsäure | boronique | borónico | borônico
+acetic | essigsäure | acétique | acético | acético
+formic | ameisensäure | formique | fórmico | fórmico
+benzoic | benzoesäure | benzoïque | benzoico | benzoico
+acetat(e) | acetat | acétate | acetato | acetato
+format(e) | formiat | formiate | formiato | formiato
+benzoat(e) | benzoat | benzoate | benzoato | benzoato
+phenolat(e) | phenolat | phénolate | fenolato | fenolato
+acetamid(e) | acetamid | acétamide | acetamida | acetamida
+formamid(e) | formamid | formamide | formamida | formamida
+benzamid(e) | benzamid | benzamide | benzamida | benzamida
+acetonitrile | acetonitril | acétonitrile | acetonitrilo | acetonitrila
+benzonitrile | benzonitril | benzonitrile | benzonitrilo | benzonitrila
+acetaldehyde | acetaldehyd | acétaldéhyde | acetaldehído | acetaldeído
+formaldehyde | formaldehyd | formaldéhyde | formaldehído | formaldeído
+benzaldehyde | benzaldehyd | benzaldéhyde | benzaldehído | benzaldeído
+yl | yl | yl | il | il
+ylidene | yliden | ylidène | ilideno | ilideno
+ylidyne | ylidin | ylidyne | ilidino | ilidino
+oyl | oyl | oyl | oil | oil
+oxy | oxy | oxy | oxi | oxi
+fluoro | fluor | fluoro | fluoro | fluoro
+chloro | chlor | chloro | cloro | cloro
+bromo | brom | bromo | bromo | bromo
+iodo | iod | iodo | yodo | iodo
+hydroxy | hydroxy | hydroxy | hidroxi | hidroxi
+methoxy | methoxy | méthoxy | metoxi | metoxi
+ethoxy | ethoxy | éthoxy | etoxi | etoxi
+propoxy | propoxy | propoxy | propoxi | propoxi
+butoxy | butoxy | butoxy | butoxi | butoxi
+phenoxy | phenoxy | phénoxy | fenoxi | fenoxi
+oxo | oxo | oxo | oxo | oxo
+thioxo | thioxo | thioxo | tioxo | tioxo
+amino | amino | amino | amino | amino
+imino | imino | imino | imino | imino
+nitro | nitro | nitro | nitro | nitro
+nitroso | nitroso | nitroso | nitroso | nitroso
+cyano | cyan | cyano | ciano | ciano
+azido | azido | azido | azido | azido
+isocyano | isocyan | isocyano | isociano | isociano
+cyanato | cyanato | cyanato | cianato | cianato
+isocyanato | isocyanato | isocyanato | isocianato | isocianato
+thiocyanato | thiocyanato | thiocyanato | tiocianato | tiocianato
+isothiocyanato | isothiocyanato | isothiocyanato | isotiocianato | isotiocianato
+phenyl | phenyl | phényl | fenil | fenil
+benzyl | benzyl | benzyl | bencil | benzil
+benzoyl | benzoyl | benzoyl | benzoil | benzoil
+allyl | allyl | allyl | alil | alil
+anilino | anilino | anilino | anilino | anilino
+phen | phen | phén | fen | fen
+formyl | formyl | formyl | formil | formil
+acetyl | acetyl | acétyl | acetil | acetil
+acetamido | acetamido | acétamido | acetamido | acetamido
+formamido | formamido | formamido | formamido | formamido
+benzamido | benzamido | benzamido | benzamido | benzamido
+amido | amido | amido | amido | amido
+carboxy | carboxy | carboxy | carboxi | carboxi
+carbonyl | carbonyl | carbonyl | carbonil | carbonil
+carbamoyl | carbamoyl | carbamoyl | carbamoil | carbamoil
+sulfo | sulfo | sulfo | sulfo | sulfo
+sulfanyl | sulfanyl | sulfanyl | sulfanil | sulfanil
+selanyl | selanyl | sélanyl | selanil | selanil
+tellanyl | tellanyl | tellanyl | telanil | telanil
+sulfinyl | sulfinyl | sulfinyl | sulfinil | sulfinil
+sulfonyl | sulfonyl | sulfonyl | sulfonil | sulfonil
+sulfamoyl | sulfamoyl | sulfamoyl | sulfamoil | sulfamoil
+seleninyl | seleninyl | séléninyl | seleninil | seleninil
+selenonyl | selenonyl | sélénonyl | selenonil | selenonil
+tellurinyl | tellurinyl | tellurinyl | telurinil | telurinil
+telluronyl | telluronyl | telluronyl | teluronil | teluronil
+hydrazinyl | hydrazinyl | hydrazinyl | hidrazinil | hidrazinil
+diazenyl | diazenyl | diazényl | diazenil | diazenil
+azanyl | azanyl | azanyl | azanil | azanil
+hydro | hydro | hydro | hidro | hidro
+phosphoryl | phosphoryl | phosphoryl | fosforil | fosforil
+phosphanyl | phosphanyl | phosphanyl | fosfanil | fosfanil
+phosphono | phosphono | phosphono | fosfono | fosfono
+borono | borono | borono | borono | borono
+arsanyl | arsanyl | arsanyl | arsanil | arsanil
+stibanyl | stibanyl | stibanyl | estibanil | estibanil
+bismuthanyl | bismuthanyl | bismuthanyl | bismutanil | bismutanil
+benzen(e) | benzol | benzène | benceno | benzeno
+phenol | phenol | phénol | fenol | fenol
+anilin(e) | anilin | aniline | anilina | anilina
+toluen(e) | toluol | toluène | tolueno | tolueno
+naphthalen(e) | naphthalin | naphtalène | naftaleno | naftaleno
+anthracen(e) | anthracen | anthracène | antraceno | antraceno
+phenanthren(e) | phenanthren | phénanthrène | fenantreno | fenantreno
+azulen(e) | azulen | azulène | azuleno | azuleno
+pentalen(e) | pentalen | pentalène | pentaleno | pentaleno
+inden(e) | inden | indène | indeno | indeno
+fluoren(e) | fluoren | fluorène | fluoreno | fluoreno
+pyren(e) | pyren | pyrène | pireno | pireno
+chrysen(e) | chrysen | chrysène | criseno | criseno
+tetracen(e) | tetracen | tétracène | tetraceno | tetraceno
+annulen(e) | annulen | annulène | anuleno | anuleno
+acenaphthylen(e) | acenaphthylen | acénaphtylène | acenaftileno | acenaftileno
+furan(e) | furan | furane | furano | furano
+pyran(e) | pyran | pyrane | pirano | pirano
+thiophen(e) | thiophen | thiophène | tiofeno | tiofeno
+selenophen(e) | selenophen | sélénophène | selenofeno | selenofeno
+tellurophen(e) | tellurophen | tellurophène | telurofeno | telurofeno
+thiopyran(e) | thiopyran | thiopyrane | tiopirano | tiopirano
+selenopyran(e) | selenopyran | sélénopyrane | selenopirano | selenopirano
+telluropyran(e) | telluropyran | telluropyrane | teluropirano | teluropirano
+pyrrol(e) | pyrrol | pyrrole | pirrol | pirrol
+pyrrolidin(e) | pyrrolidin | pyrrolidine | pirrolidina | pirrolidina
+imidazol(e) | imidazol | imidazole | imidazol | imidazol
+imidazolidin(e) | imidazolidin | imidazolidine | imidazolidina | imidazolidina
+pyrazol(e) | pyrazol | pyrazole | pirazol | pirazol
+pyrazolidin(e) | pyrazolidin | pyrazolidine | pirazolidina | pirazolidina
+pyridin(e) | pyridin | pyridine | piridina | piridina
+pyridazin(e) | pyridazin | pyridazine | piridazina | piridazina
+pyrimidin(e) | pyrimidin | pyrimidine | pirimidina | pirimidina
+pyrazin(e) | pyrazin | pyrazine | pirazina | pirazina
+piperidin(e) | piperidin | pipéridine | piperidina | piperidina
+piperazin(e) | piperazin | pipérazine | piperazina | piperazina
+morpholin(e) | morpholin | morpholine | morfolina | morfolina
+thiomorpholin(e) | thiomorpholin | thiomorpholine | tiomorfolina | tiomorfolina
+indol(e) | indol | indole | indol | indol
+isoindol(e) | isoindol | isoindole | isoindol | isoindol
+indolizin(e) | indolizin | indolizine | indolizina | indolizina
+indazol(e) | indazol | indazole | indazol | indazol
+benzimidazol(e) | benzimidazol | benzimidazole | bencimidazol | benzimidazol
+purin(e) | purin | purine | purina | purina
+quinolin(e) | chinolin | quinoléine | quinolina | quinolina
+isoquinolin(e) | isochinolin | isoquinoléine | isoquinolina | isoquinolina
+quinazolin(e) | chinazolin | quinazoline | quinazolina | quinazolina
+quinoxalin(e) | chinoxalin | quinoxaline | quinoxalina | quinoxalina
+quinolizin(e) | chinolizin | quinolizine | quinolizina | quinolizina
+cinnolin(e) | cinnolin | cinnoline | cinolina | cinolina
+phthalazin(e) | phthalazin | phtalazine | ftalazina | ftalazina
+naphthyridin(e) | naphthyridin | naphtyridine | naftiridina | naftiridina
+pteridin(e) | pteridin | ptéridine | pteridina | pteridina
+pyrrolizin(e) | pyrrolizin | pyrrolizine | pirrolizina | pirrolizina
+acridin(e) | acridin | acridine | acridina | acridina
+carbazol(e) | carbazol | carbazole | carbazol | carbazol
+xanthen(e) | xanthen | xanthène | xanteno | xanteno
+thioxanthen(e) | thioxanthen | thioxanthène | tioxanteno | tioxanteno
+phenothiazin(e) | phenothiazin | phénothiazine | fenotiazina | fenotiazina
+phenoxazin(e) | phenoxazin | phénoxazine | fenoxazina | fenoxazina
+phenazin(e) | phenazin | phénazine | fenazina | fenazina
+oxanthren(e) | oxanthren | oxanthrène | oxantreno | oxantreno
+thianthren(e) | thianthren | thianthrène | tiantreno | tiantreno
+phenanthridin(e) | phenanthridin | phénanthridine | fenantridina | fenantridina
+phenanthrolin(e) | phenanthrolin | phénanthroline | fenantrolina | fenantrolina
+benzo | benzo | benzo | benzo | benzo
+benz | benz | benz | benz | benz
+furo | furo | furo | furo | furo
+thieno | thieno | thiéno | tieno | tieno
+pyrrolo | pyrrolo | pyrrolo | pirrolo | pirrolo
+imidazo | imidazo | imidazo | imidazo | imidazo
+pyrazolo | pyrazolo | pyrazolo | pirazolo | pirazolo
+pyrido | pyrido | pyrido | pirido | pirido
+pyrimido | pyrimido | pyrimido | pirimido | pirimido
+pyrazino | pyrazino | pyrazino | pirazino | pirazino
+pyridazino | pyridazino | pyridazino | piridazino | piridazino
+naphtho | naphtho | naphto | nafto | nafto
+indeno | indeno | indéno | indeno | indeno
+indolo | indolo | indolo | indolo | indolo
+quinolino | chinolino | quinolino | quinolino | quinolino
+thiazolo | thiazolo | thiazolo | tiazolo | tiazolo
+oxazolo | oxazolo | oxazolo | oxazolo | oxazolo
+triazolo | triazolo | triazolo | triazolo | triazolo
+oxa | oxa | oxa | oxa | oxa
+ox | ox | ox | ox | ox
+thia | thia | thia | tia | tia
+thi | thi | thi | ti | ti
+selena | selena | séléna | selena | selena
+selen | selen | sélén | selen | selen
+tellura | tellura | tellura | telura | telura
+tellur | tellur | tellur | telur | telur
+aza | aza | aza | aza | aza
+az | az | az | az | az
+phospha | phospha | phospha | fosfa | fosfa
+phosph | phosph | phosph | fosf | fosf
+arsa | arsa | arsa | arsa | arsa
+ars | ars | ars | ars | ars
+stiba | stiba | stiba | estiba | estiba
+stib | stib | stib | estib | estib
+bisma | bisma | bisma | bisma | bisma
+bism | bism | bism | bism | bism
+sila | sila | sila | sila | sila
+sil | sil | sil | sil | sil
+germa | germa | germa | germa | germa
+germ | germ | germ | germ | germ
+stanna | stanna | stanna | estanna | estana
+stann | stann | stann | estann | estan
+plumba | plumba | plumba | plumba | plumba
+plumb | plumb | plumb | plumb | plumb
+bora | bora | bora | bora | bora
+bor | bor | bor | bor | bor
+iridin(e) | iridin | iridine | iridina | iridina
+iran(e) | iran | irane | irano | irano
+etidin(e) | etidin | étidine | etidina | etidina
+etan(e) | etan | étane | etano | etano
+olidin(e) | olidin | olidine | olidina | olidina
+olan(e) | olan | olane | olano | olano
+inan(e) | inan | inane | inano | inano
+epan(e) | epan | épane | epano | epano
+ocan(e) | ocan | ocane | ocano | ocano
+onan(e) | onan | onane | onano | onano
+ecan(e) | ecan | écane | ecano | ecano
+irin(e) | irin | irine | irina | irina
+iren(e) | iren | irène | ireno | ireno
+ete | et | ète | eto | eto
+ol(e) | ol | ole | ol | ol
+in(e) | in | ine | ina | ina
+inin(e) | inin | inine | inina | inina
+epin(e) | epin | épine | epina | epina
+ocin(e) | ocin | ocine | ocina | ocina
+onin(e) | onin | onine | onina | onina
+ecin(e) | ecin | écine | ecina | ecina
+hydrazin(e) | hydrazin | hydrazine | hidrazina | hidrazina
+ammonia | ammoniak | ammoniac | amoniaco | amônia
+ammonium | ammonium | ammonium | amonio | amônio
+phosphin(e) | phosphin | phosphine | fosfina | fosfina
+phosphan(e) | phosphan | phosphane | fosfano | fosfano
+phosphonium | phosphonium | phosphonium | fosfonio | fosfônio
+arsin(e) | arsin | arsine | arsina | arsina
+stibin(e) | stibin | stibine | estibina | estibina
+bismin(e) | bismin | bismine | bismina | bismina
+bismuthan(e) | bismuthan | bismuthane | bismutano | bismutano
+boran(e) | boran | borane | borano | borano
+urea | harnstoff | urée | urea | ureia
+hydrido | hydrido | hydrido | hidrido | hidrido
+fluorido | fluorido | fluorido | fluorido | fluorido
+chlorido | chlorido | chlorido | clorido | clorido
+bromido | bromido | bromido | bromido | bromido
+iodido | iodido | iodido | yodido | iodido
+oxido | oxido | oxydo | oxido | oxido
+hydroxido | hydroxido | hydroxydo | hidroxido | hidroxido
+aqua | aqua | aqua | acua | aqua
+sulfido | sulfido | sulfido | sulfido | sulfido
+sulfanido | sulfanido | sulfanido | sulfanido | sulfanido
+ammine | ammin | ammine | ammina | amin
+azanido | azanido | azanido | azanido | azanido
+nitrosyl | nitrosyl | nitrosyl | nitrosil | nitrosil
+cyanido | cyanido | cyanido | cianido | cianido
+acetato | acetato | acétato | acetato | acetato
+formato | formiato | formiato | formiato | formiato
+benzoato | benzoato | benzoato | benzoato | benzoato
+oato | oato | oato | oato | oato
+carboxylato | carboxylato | carboxylato | carboxilato | carboxilato
+olato | olato | olato | olato | olato
+thiolato | thiolato | thiolato | tiolato | tiolato
+phenolato | phenolato | phénolato | fenolato | fenolato
+
+[elements]
+hydrogen | wasserstoff | hydrogène | hidrógeno | hidrogênio
+helium | helium | hélium | helio | hélio
+lithium | lithium | lithium | litio | lítio
+beryllium | beryllium | béryllium | berilio | berílio
+boron | bor | bore | boro | boro
+carbon | kohlenstoff | carbone | carbono | carbono
+nitrogen | stickstoff | azote | nitrógeno | nitrogênio
+oxygen | sauerstoff | oxygène | oxígeno | oxigênio
+fluorine | fluor | fluor | flúor | flúor
+neon | neon | néon | neón | neônio
+sodium | natrium | sodium | sodio | sódio
+magnesium | magnesium | magnésium | magnesio | magnésio
+aluminium | aluminium | aluminium | aluminio | alumínio
+silicon | silicium | silicium | silicio | silício
+phosphorus | phosphor | phosphore | fósforo | fósforo
+sulfur | schwefel | soufre | azufre | enxofre
+chlorine | chlor | chlore | cloro | cloro
+argon | argon | argon | argón | argônio
+potassium | kalium | potassium | potasio | potássio
+calcium | calcium | calcium | calcio | cálcio
+scandium | scandium | scandium | escandio | escândio
+titanium | titan | titane | titanio | titânio
+vanadium | vanadium | vanadium | vanadio | vanádio
+chromium | chrom | chrome | cromo | crômio
+manganese | mangan | manganèse | manganeso | manganês
+iron | eisen | fer | hierro | ferro
+cobalt | cobalt | cobalt | cobalto | cobalto
+nickel | nickel | nickel | níquel | níquel
+copper | kupfer | cuivre | cobre | cobre
+zinc | zink | zinc | cinc | zinco
+gallium | gallium | gallium | galio | gálio
+germanium | germanium | germanium | germanio | germânio
+arsenic | arsen | arsenic | arsénico | arsênio
+selenium | selen | sélénium | selenio | selênio
+bromine | brom | brome | bromo | bromo
+krypton | krypton | krypton | kriptón | criptônio
+rubidium | rubidium | rubidium | rubidio | rubídio
+strontium | strontium | strontium | estroncio | estrôncio
+yttrium | yttrium | yttrium | itrio | ítrio
+zirconium | zirconium | zirconium | circonio | zircônio
+niobium | niob | niobium | niobio | nióbio
+molybdenum | molybdän | molybdène | molibdeno | molibdênio
+technetium | technetium | technétium | tecnecio | tecnécio
+ruthenium | ruthenium | ruthénium | rutenio | rutênio
+rhodium | rhodium | rhodium | rodio | ródio
+palladium | palladium | palladium | paladio | paládio
+silver | silber | argent | plata | prata
+cadmium | cadmium | cadmium | cadmio | cádmio
+indium | indium | indium | indio | índio
+tin | zinn | étain | estaño | estanho
+antimony | antimon | antimoine | antimonio | antimônio
+tellurium | tellur | tellure | telurio | telúrio
+iodine | iod | iode | yodo | iodo
+xenon | xenon | xénon | xenón | xenônio
+caesium | caesium | césium | cesio | césio
+cesium | caesium | césium | cesio | césio
+barium | barium | baryum | bario | bário
+lanthanum | lanthan | lanthane | lantano | lantânio
+cerium | cer | cérium | cerio | cério
+praseodymium | praseodym | praséodyme | praseodimio | praseodímio
+neodymium | neodym | néodyme | neodimio | neodímio
+promethium | promethium | prométhium | prometio | promécio
+samarium | samarium | samarium | samario | samário
+europium | europium | europium | europio | európio
+gadolinium | gadolinium | gadolinium | gadolinio | gadolínio
+terbium | terbium | terbium | terbio | térbio
+dysprosium | dysprosium | dysprosium | disprosio | disprósio
+holmium | holmium | holmium | holmio | hólmio
+erbium | erbium | erbium | erbio | érbio
+thulium | thulium | thulium | tulio | túlio
+ytterbium | ytterbium | ytterbium | iterbio | itérbio
+lutetium | lutetium | lutécium | lutecio | lutécio
+hafnium | hafnium | hafnium | hafnio | háfnio
+tantalum | tantal | tantale | tántalo | tântalo
+tungsten | wolfram | tungstène | wolframio | tungstênio
+rhenium | rhenium | rhénium | renio | rênio
+osmium | osmium | osmium | osmio | ósmio
+iridium | iridium | iridium | iridio | irídio
+platinum | platin | platine | platino | platina
+gold | gold | or | oro | ouro
+mercury | quecksilber | mercure | mercurio | mercúrio
+thallium | thallium | thallium | talio | tálio
+lead | blei | plomb | plomo | chumbo
+bismuth | bismut | bismuth | bismuto | bismuto
+polonium | polonium | polonium | polonio | polônio
+astatine | astat | astate | astato | astato
+radon | radon | radon | radón | radônio
+francium | francium | francium | francio | frâncio
+radium | radium | radium | radio | rádio
+actinium | actinium | actinium | actinio | actínio
+thorium | thorium | thorium | torio | tório
+protactinium | protactinium | protactinium | protactinio | protactínio
+uranium | uran | uranium | uranio | urânio
+neptunium | neptunium | neptunium | neptunio | netúnio
+plutonium | plutonium | plutonium | plutonio | plutônio
+americium | americium | américium | americio | amerício
+ammonium | ammonium | ammonium | amonio | amônio
+
+[metalates]
+beryllate | beryllat | béryllate | berilato | berilato
+magnesate | magnesat | magnésate | magnesato | magnesato
+aluminate | aluminat | aluminate | aluminato | aluminato
+calciate | calciat | calciate | calciato | calciato
+scandate | scandat | scandate | escandato | escandato
+titanate | titanat | titanate | titanato | titanato
+vanadate | vanadat | vanadate | vanadato | vanadato
+chromate | chromat | chromate | cromato | cromato
+manganate | manganat | manganate | manganato | manganato
+ferrate | ferrat | ferrate | ferrato | ferrato
+cobaltate | cobaltat | cobaltate | cobaltato | cobaltato
+nickelate | nickelat | nickelate | niquelato | niquelato
+cuprate | cuprat | cuprate | cuprato | cuprato
+zincate | zinkat | zincate | cincato | zincato
+gallate | gallat | gallate | galato | galato
+yttrate | yttrat | yttrate | itrato | itrato
+zirconate | zirconat | zirconate | circonato | zirconato
+niobate | niobat | niobate | niobato | niobato
+molybdate | molybdat | molybdate | molibdato | molibdato
+technetate | technetat | technétate | tecnetato | tecnetato
+ruthenate | ruthenat | ruthénate | rutenato | rutenato
+rhodate | rhodat | rhodate | rodato | rodato
+palladate | palladat | palladate | paladato | paladato
+argentate | argentat | argentate | argentato | argentato
+cadmate | cadmat | cadmate | cadmato | cadmato
+indate | indat | indate | indato | indato
+stannate | stannat | stannate | estannato | estanato
+antimonate | antimonat | antimonate | antimonato | antimonato
+lanthanate | lanthanat | lanthanate | lantanato | lantanato
+cerate | cerat | cérate | cerato | cerato
+hafnate | hafnat | hafnate | hafnato | hafnato
+tantalate | tantalat | tantalate | tantalato | tantalato
+tungstate | wolframat | tungstate | wolframato | tungstato
+rhenate | rhenat | rhénate | renato | renato
+osmate | osmat | osmate | osmato | osmato
+iridate | iridat | iridate | iridato | iridato
+platinate | platinat | platinate | platinato | platinato
+aurate | aurat | aurate | aurato | aurato
+mercurate | mercurat | mercurate | mercurato | mercurato
+thallate | thallat | thallate | talato | talato
+plumbate | plumbat | plumbate | plumbato | plumbato
+bismuthate | bismutat | bismuthate | bismutato | bismutato
+thorate | thorat | thorate | torato | torato
+uranate | uranat | uranate | uranato | uranato
+
+[anions]
+oxide | oxid | oxyde | óxido | óxido
+peroxide | peroxid | peroxyde | peróxido | peróxido
+hydroxide | hydroxid | hydroxyde | hidróxido | hidróxido
+hydride | hydrid | hydrure | hidruro | hidreto
+fluoride | fluorid | fluorure | fluoruro | fluoreto
+chloride | chlorid | chlorure | cloruro | cloreto
+bromide | bromid | bromure | bromuro | brometo
+iodide | iodid | iodure | yoduro | iodeto
+sulfide | sulfid | sulfure | sulfuro | sulfeto
+selenide | selenid | séléniure | seleniuro | seleneto
+telluride | tellurid | tellurure | telururo | telureto
+nitride | nitrid | nitrure | nitruro | nitreto
+phosphide | phosphid | phosphure | fosfuro | fosfeto
+azide | azid | azoture | azida | azida
+cyanide | cyanid | cyanure | cianuro | cianeto
+cyanate | cyanat | cyanate | cianato | cianato
+thiocyanate | thiocyanat | thiocyanate | tiocianato | tiocianato
+nitrate | nitrat | nitrate | nitrato | nitrato
+nitrite | nitrit | nitrite | nitrito | nitrito
+sulfate | sulfat | sulfate | sulfato | sulfato
+sulfite | sulfit | sulfite | sulfito | sulfito
+thiosulfate | thiosulfat | thiosulfate | tiosulfato | tiossulfato
+disulfite | disulfit | disulfite | disulfito | dissulfito
+peroxydisulfate | peroxodisulfat | peroxodisulfate | peroxodisulfato | peroxodissulfato
+phosphate | phosphat | phosphate | fosfato | fosfato
+diphosphate | diphosphat | diphosphate | difosfato | difosfato
+phosphonate | phosphonat | phosphonate | fosfonato | fosfonato
+carbonate | carbonat | carbonate | carbonato | carbonato
+oxalate | oxalat | oxalate | oxalato | oxalato
+borate | borat | borate | borato | borato
+tetrafluoroborate | tetrafluoroborat | tétrafluoroborate | tetrafluoroborato | tetrafluoroborato
+aluminate | aluminat | aluminate | aluminato | aluminato
+silicate | silicat | silicate | silicato | silicato
+hexafluorosilicate | hexafluorosilicat | hexafluorosilicate | hexafluorosilicato | hexafluorossilicato
+hexafluorophosphate | hexafluorophosphat | hexafluorophosphate | hexafluorofosfato | hexafluorofosfato
+perchlorate | perchlorat | perchlorate | perclorato | perclorato
+chlorate | chlorat | chlorate | clorato | clorato
+chlorite | chlorit | chlorite | clorito | clorito
+hypochlorite | hypochlorit | hypochlorite | hipoclorito | hipoclorito
+perbromate | perbromat | perbromate | perbromato | perbromato
+bromate | bromat | bromate | bromato | bromato
+hypobromite | hypobromit | hypobromite | hipobromito | hipobromito
+periodate | periodat | periodate | peryodato | periodato
+iodate | iodat | iodate | yodato | iodato
+permanganate | permanganat | permanganate | permanganato | permanganato
+manganate | manganat | manganate | manganato | manganato
+chromate | chromat | chromate | cromato | cromato
+dichromate | dichromat | dichromate | dicromato | dicromato
+molybdate | molybdat | molybdate | molibdato | molibdato
+tungstate | wolframat | tungstate | wolframato | tungstato
+vanadate | vanadat | vanadate | vanadato | vanadato
+arsenate | arsenat | arséniate | arseniato | arsenato
+arsenite | arsenit | arsénite | arsenito | arsenito
+selenate | selenat | séléniate | seleniato | selenato
+selenite | selenit | sélénite | selenito | selenito
+carbide | carbid | carbure | carburo | carbeto
+boride | borid | borure | boruro | boreto
+silicide | silicid | siliciure | siliciuro | siliceto
+arsenide | arsenid | arséniure | arseniuro | arseneto
+xenide | xenid | xénure | xenuro | xeneto
+tartrate | tartrat | tartrate | tartrato | tartarato
+citrate | citrat | citrate | citrato | citrato
+lactate | lactat | lactate | lactato | lactato
+phthalate | phthalat | phtalate | ftalato | ftalato
+benzene-1,2-dicarboxylate | phthalat | phtalate | ftalato | ftalato
+stearate | stearat | stéarate | estearato | estearato
+palmitate | palmitat | palmitate | palmitato | palmitato
+oleate | oleat | oléate | oleato | oleato
+salicylate | salicylat | salicylate | salicilato | salicilato
+succinate | succinat | succinate | succinato | succinato
+malonate | malonat | malonate | malonato | malonato
+maleate | maleat | maléate | maleato | maleato
+fumarate | fumarat | fumarate | fumarato | fumarato
+ascorbate | ascorbat | ascorbate | ascorbato | ascorbato
+
+[common]
+water | Wasser | eau | agua | água
+ammonia | Ammoniak | ammoniac | amoniaco | amônia
+ozone | Ozon | ozone | ozono | ozônio
+hydrogen | Wasserstoff | dihydrogène | dihidrógeno | hidrogênio
+oxygen | Sauerstoff | dioxygène | dioxígeno | oxigênio
+nitrogen | Stickstoff | diazote | dinitrógeno | nitrogênio
+fluorine | Fluor | difluor | diflúor | flúor
+chlorine | Chlor | dichlore | dicloro | cloro
+bromine | Brom | dibrome | dibromo | bromo
+iodine | Iod | diiode | diyodo | iodo
+hydrogen chloride | Chlorwasserstoff | chlorure d’hydrogène | cloruro de hidrógeno | cloreto de hidrogênio
+hydrogen fluoride | Fluorwasserstoff | fluorure d’hydrogène | fluoruro de hidrógeno | fluoreto de hidrogênio
+hydrogen bromide | Bromwasserstoff | bromure d’hydrogène | bromuro de hidrógeno | brometo de hidrogênio
+hydrogen iodide | Iodwasserstoff | iodure d’hydrogène | yoduro de hidrógeno | iodeto de hidrogênio
+hydrogen sulfide | Schwefelwasserstoff | sulfure d’hydrogène | sulfuro de hidrógeno | sulfeto de hidrogênio
+hydrogen selenide | Selenwasserstoff | séléniure d’hydrogène | seleniuro de hidrógeno | seleneto de hidrogênio
+hydrogen cyanide | Cyanwasserstoff | cyanure d’hydrogène | cianuro de hidrógeno | cianeto de hidrogênio
+hydrogen peroxide | Wasserstoffperoxid | peroxyde d’hydrogène | peróxido de hidrógeno | peróxido de hidrogênio
+nitric oxide | Stickstoffmonoxid | monoxyde d’azote | monóxido de nitrógeno | monóxido de nitrogênio
+nitrogen monoxide | Stickstoffmonoxid | monoxyde d’azote | monóxido de nitrógeno | monóxido de nitrogênio
+nitrous oxide | Distickstoffmonoxid | protoxyde d’azote | óxido nitroso | óxido nitroso
+carbon monoxide | Kohlenstoffmonoxid | monoxyde de carbone | monóxido de carbono | monóxido de carbono
+hydrochloric acid | Salzsäure | acide chlorhydrique | ácido clorhídrico | ácido clorídrico
+sulfuric acid | Schwefelsäure | acide sulfurique | ácido sulfúrico | ácido sulfúrico
+sulfurous acid | Schweflige Säure | acide sulfureux | ácido sulfuroso | ácido sulfuroso
+thiosulfuric acid | Thioschwefelsäure | acide thiosulfurique | ácido tiosulfúrico | ácido tiossulfúrico
+disulfuric acid | Dischwefelsäure | acide disulfurique | ácido disulfúrico | ácido dissulfúrico
+peroxymonosulfuric acid | Peroxomonoschwefelsäure | acide peroxomonosulfurique | ácido peroxomonosulfúrico | ácido peroxomonossulfúrico
+peroxydisulfuric acid | Peroxodischwefelsäure | acide peroxodisulfurique | ácido peroxodisulfúrico | ácido peroxodissulfúrico
+dithionous acid | Dithionige Säure | acide dithioneux | ácido ditionoso | ácido ditionoso
+dithionic acid | Dithionsäure | acide dithionique | ácido ditiónico | ácido ditiônico
+trithionic acid | Trithionsäure | acide trithionique | ácido tritiónico | ácido tritiônico
+tetrathionic acid | Tetrathionsäure | acide tétrathionique | ácido tetratiónico | ácido tetratiônico
+pentathionic acid | Pentathionsäure | acide pentathionique | ácido pentatiónico | ácido pentatiônico
+disulfurous acid | Dischweflige Säure | acide disulfureux | ácido disulfuroso | ácido dissulfuroso
+nitric acid | Salpetersäure | acide nitrique | ácido nítrico | ácido nítrico
+nitrous acid | Salpetrige Säure | acide nitreux | ácido nitroso | ácido nitroso
+hydrazoic acid | Stickstoffwasserstoffsäure | acide azothydrique | ácido hidrazoico | ácido hidrazoico
+hydroxylamine | Hydroxylamin | hydroxylamine | hidroxilamina | hidroxilamina
+phosphoric acid | Phosphorsäure | acide phosphorique | ácido fosfórico | ácido fosfórico
+phosphonic acid | Phosphonsäure | acide phosphonique | ácido fosfónico | ácido fosfônico
+phosphorous acid | Phosphorige Säure | acide phosphoreux | ácido fosforoso | ácido fosforoso
+phosphinic acid | Phosphinsäure | acide phosphinique | ácido fosfínico | ácido fosfínico
+diphosphoric acid | Diphosphorsäure | acide diphosphorique | ácido difosfórico | ácido difosfórico
+arsenic acid | Arsensäure | acide arsénique | ácido arsénico | ácido arsênico
+arsenous acid | Arsenige Säure | acide arsénieux | ácido arsenioso | ácido arsenioso
+carbonic acid | Kohlensäure | acide carbonique | ácido carbónico | ácido carbônico
+cyanic acid | Cyansäure | acide cyanique | ácido ciánico | ácido ciânico
+isocyanic acid | Isocyansäure | acide isocyanique | ácido isociánico | ácido isociânico
+thiocyanic acid | Thiocyansäure | acide thiocyanique | ácido tiociánico | ácido tiociânico
+phosgene | Phosgen | phosgène | fosgeno | fosgênio
+hypochlorous acid | Hypochlorige Säure | acide hypochloreux | ácido hipocloroso | ácido hipocloroso
+chlorous acid | Chlorige Säure | acide chloreux | ácido cloroso | ácido cloroso
+chloric acid | Chlorsäure | acide chlorique | ácido clórico | ácido clórico
+perchloric acid | Perchlorsäure | acide perchlorique | ácido perclórico | ácido perclórico
+hypobromous acid | Hypobromige Säure | acide hypobromeux | ácido hipobromoso | ácido hipobromoso
+bromic acid | Bromsäure | acide bromique | ácido brómico | ácido brômico
+perbromic acid | Perbromsäure | acide perbromique | ácido perbrómico | ácido perbrômico
+hypoiodous acid | Hypoiodige Säure | acide hypoiodeux | ácido hipoyodoso | ácido hipoiodoso
+iodic acid | Iodsäure | acide iodique | ácido yódico | ácido iódico
+periodic acid | Periodsäure | acide périodique | ácido peryódico | ácido periódico
+orthoperiodic acid | Orthoperiodsäure | acide orthopériodique | ácido ortoperyódico | ácido ortoperiódico
+boric acid | Borsäure | acide borique | ácido bórico | ácido bórico
+silicic acid | Kieselsäure | acide silicique | ácido silícico | ácido silícico
+selenic acid | Selensäure | acide sélénique | ácido selénico | ácido selênico
+selenous acid | Selenige Säure | acide sélénieux | ácido selenioso | ácido selenioso
+chromic acid | Chromsäure | acide chromique | ácido crómico | ácido crômico
+permanganic acid | Permangansäure | acide permanganique | ácido permangánico | ácido permangânico
+thionyl chloride | Thionylchlorid | chlorure de thionyle | cloruro de tionilo | cloreto de tionila
+sulfuryl chloride | Sulfurylchlorid | chlorure de sulfuryle | cloruro de sulfurilo | cloreto de sulfurila
+phosphoryl chloride | Phosphorylchlorid | chlorure de phosphoryle | cloruro de fosforilo | cloreto de fosforila
+ethylene glycol | Ethylenglycol | éthylène glycol | etilenglicol | etilenoglicol
+ethylene oxide | Ethylenoxid | oxyde d’éthylène | óxido de etileno | óxido de etileno
+propylene oxide | Propylenoxid | oxyde de propylène | óxido de propileno | óxido de propileno
+glycerol | Glycerin | glycérol | glicerol | glicerol
+isopropanol | Isopropanol | isopropanol | isopropanol | isopropanol
+isopropyl alcohol | Isopropylalkohol | alcool isopropylique | alcohol isopropílico | álcool isopropílico
+benzyl alcohol | Benzylalkohol | alcool benzylique | alcohol bencílico | álcool benzílico
+tert-butanol | tert-Butanol | tert-butanol | terc-butanol | terc-butanol
+acetone | Aceton | acétone | acetona | acetona
+butanone | Butanon | butanone | butanona | butanona
+propionic acid | Propionsäure | acide propionique | ácido propiónico | ácido propiônico
+butyric acid | Buttersäure | acide butyrique | ácido butírico | ácido butírico
+valeric acid | Valeriansäure | acide valérique | ácido valérico | ácido valérico
+caproic acid | Capronsäure | acide caproïque | ácido caproico | ácido caproico
+palmitic acid | Palmitinsäure | acide palmitique | ácido palmítico | ácido palmítico
+stearic acid | Stearinsäure | acide stéarique | ácido esteárico | ácido esteárico
+oleic acid | Ölsäure | acide oléique | ácido oleico | ácido oleico
+linoleic acid | Linolsäure | acide linoléique | ácido linoleico | ácido linoleico
+sorbic acid | Sorbinsäure | acide sorbique | ácido sórbico | ácido sórbico
+oxalic acid | Oxalsäure | acide oxalique | ácido oxálico | ácido oxálico
+malonic acid | Malonsäure | acide malonique | ácido malónico | ácido malônico
+succinic acid | Bernsteinsäure | acide succinique | ácido succínico | ácido succínico
+glutaric acid | Glutarsäure | acide glutarique | ácido glutárico | ácido glutárico
+adipic acid | Adipinsäure | acide adipique | ácido adípico | ácido adípico
+maleic acid | Maleinsäure | acide maléique | ácido maleico | ácido maleico
+fumaric acid | Fumarsäure | acide fumarique | ácido fumárico | ácido fumárico
+lactic acid | Milchsäure | acide lactique | ácido láctico | ácido lático
+citric acid | Citronensäure | acide citrique | ácido cítrico | ácido cítrico
+tartaric acid | Weinsäure | acide tartrique | ácido tartárico | ácido tartárico
+malic acid | Äpfelsäure | acide malique | ácido málico | ácido málico
+pyruvic acid | Brenztraubensäure | acide pyruvique | ácido pirúvico | ácido pirúvico
+glycolic acid | Glycolsäure | acide glycolique | ácido glicólico | ácido glicólico
+acrylic acid | Acrylsäure | acide acrylique | ácido acrílico | ácido acrílico
+salicylic acid | Salicylsäure | acide salicylique | ácido salicílico | ácido salicílico
+gallic acid | Gallussäure | acide gallique | ácido gálico | ácido gálico
+cinnamic acid | Zimtsäure | acide cinnamique | ácido cinámico | ácido cinâmico
+phthalic acid | Phthalsäure | acide phtalique | ácido ftálico | ácido ftálico
+terephthalic acid | Terephthalsäure | acide téréphtalique | ácido tereftálico | ácido tereftálico
+picric acid | Pikrinsäure | acide picrique | ácido pícrico | ácido pícrico
+uric acid | Harnsäure | acide urique | ácido úrico | ácido úrico
+ascorbic acid | Ascorbinsäure | acide ascorbique | ácido ascórbico | ácido ascórbico
+nicotinic acid | Nicotinsäure | acide nicotinique | ácido nicotínico | ácido nicotínico
+retinoic acid | Retinsäure | acide rétinoïque | ácido retinoico | ácido retinoico
+p-toluenesulfonic acid | p-Toluolsulfonsäure | acide p-toluènesulfonique | ácido p-toluenosulfónico | ácido p-toluenossulfônico
+triflic acid | Trifluormethansulfonsäure | acide trifluorométhanesulfonique | ácido trifluorometanosulfónico | ácido trifluorometanossulfônico
+tfa | Trifluoressigsäure | acide trifluoroacétique | ácido trifluoroacético | ácido trifluoroacético
+acetic anhydride | Essigsäureanhydrid | anhydride acétique | anhídrido acético | anidrido acético
+phthalic anhydride | Phthalsäureanhydrid | anhydride phtalique | anhídrido ftálico | anidrido ftálico
+boc anhydride | Di-tert-butyldicarbonat | dicarbonate de di-tert-butyle | dicarbonato de di-terc-butilo | dicarbonato de di-terc-butila
+di-tert-butyl dicarbonate | Di-tert-butyldicarbonat | dicarbonate de di-tert-butyle | dicarbonato de di-terc-butilo | dicarbonato de di-terc-butila
+dimethyl sulfoxide | Dimethylsulfoxid | diméthylsulfoxyde | dimetilsulfóxido | dimetilsulfóxido
+dmso | DMSO | DMSO | DMSO | DMSO
+dmf | DMF | DMF | DMF | DMF
+thf | THF | THF | THF | THF
+dme | Dimethoxyethan | diméthoxyéthane | dimetoxietano | dimetoxietano
+hmpa | HMPT | HMPT | HMPA | HMPA
+nmp | N-Methylpyrrolidon | N-méthylpyrrolidone | N-metilpirrolidona | N-metilpirrolidona
+n-methyl-2-pyrrolidone | N-Methyl-2-pyrrolidon | N-méthyl-2-pyrrolidone | N-metil-2-pirrolidona | N-metil-2-pirrolidona
+sulfolane | Sulfolan | sulfolane | sulfolano | sulfolano
+diethyl ether | Diethylether | éther diéthylique | éter dietílico | éter dietílico
+methyl tert-butyl ether | Methyl-tert-butylether | éther méthyl-tert-butylique | éter metil terc-butílico | éter metil-terc-butílico
+mtbe | Methyl-tert-butylether | éther méthyl-tert-butylique | éter metil terc-butílico | éter metil-terc-butílico
+chloroform | Chloroform | chloroforme | cloroformo | clorofórmio
+isoprene | Isopren | isoprène | isopreno | isopreno
+vinyl chloride | Vinylchlorid | chlorure de vinyle | cloruro de vinilo | cloreto de vinila
+acrylonitrile | Acrylnitril | acrylonitrile | acrilonitrilo | acrilonitrila
+methyl methacrylate | Methylmethacrylat | méthacrylate de méthyle | metacrilato de metilo | metacrilato de metila
+ethyl acetoacetate | Acetessigester | acétoacétate d’éthyle | acetoacetato de etilo | acetoacetato de etila
+diethyl malonate | Malonsäurediethylester | malonate de diéthyle | malonato de dietilo | malonato de dietila
+dimethyl carbonate | Dimethylcarbonat | carbonate de diméthyle | carbonato de dimetilo | carbonato de dimetila
+acetylacetone | Acetylaceton | acétylacétone | acetilacetona | acetilacetona
+epichlorohydrin | Epichlorhydrin | épichlorohydrine | epiclorhidrina | epicloridrina
+caprolactam | Caprolactam | caprolactame | caprolactama | caprolactama
+gamma-butyrolactone | γ-Butyrolacton | γ-butyrolactone | γ-butirolactona | γ-butirolactona
+ethanolamine | Ethanolamin | éthanolamine | etanolamina | etanolamina
+diisopropylethylamine | Diisopropylethylamin | diisopropyléthylamine | diisopropiletilamina | di-isopropiletilamina
+dipea | Diisopropylethylamin | diisopropyléthylamine | diisopropiletilamina | di-isopropiletilamina
+dicyclohexylcarbodiimide | Dicyclohexylcarbodiimid | dicyclohexylcarbodiimide | diciclohexilcarbodiimida | diciclo-hexilcarbodi-imida
+dcc | Dicyclohexylcarbodiimid | dicyclohexylcarbodiimide | diciclohexilcarbodiimida | diciclo-hexilcarbodi-imida
+dmap | 4-Dimethylaminopyridin | 4-diméthylaminopyridine | 4-dimetilaminopiridina | 4-dimetilaminopiridina
+dbu | DBU | DBU | DBU | DBU
+edta | EDTA | EDTA | EDTA | EDTA
+n-bromosuccinimide | N-Bromsuccinimid | N-bromosuccinimide | N-bromosuccinimida | N-bromossuccinimida
+nbs | N-Bromsuccinimid | N-bromosuccinimide | N-bromosuccinimida | N-bromossuccinimida
+succinimide | Succinimid | succinimide | succinimida | succinimida
+tosyl chloride | Tosylchlorid | chlorure de tosyle | cloruro de tosilo | cloreto de tosila
+mesyl chloride | Mesylchlorid | chlorure de mésyle | cloruro de mesilo | cloreto de mesila
+trityl chloride | Tritylchlorid | chlorure de trityle | cloruro de tritilo | cloreto de tritila
+2-mercaptoethanol | 2-Mercaptoethanol | 2-mercaptoéthanol | 2-mercaptoetanol | 2-mercaptoetanol
+dithiothreitol | Dithiothreitol | dithiothréitol | ditiotreitol | ditiotreitol
+dtt | Dithiothreitol | dithiothréitol | ditiotreitol | ditiotreitol
+xylene | Xylol | xylène | xileno | xileno
+o-xylene | o-Xylol | o-xylène | o-xileno | o-xileno
+m-xylene | m-Xylol | m-xylène | m-xileno | m-xileno
+p-xylene | p-Xylol | p-xylène | p-xileno | p-xileno
+styrene | Styrol | styrène | estireno | estireno
+mesitylene | Mesitylen | mésitylène | mesitileno | mesitileno
+cumene | Cumol | cumène | cumeno | cumeno
+anisole | Anisol | anisole | anisol | anisol
+acetophenone | Acetophenon | acétophénone | acetofenona | acetofenona
+benzophenone | Benzophenon | benzophénone | benzofenona | benzofenona
+benzil | Benzil | benzile | bencilo | benzila
+benzoin | Benzoin | benzoïne | benzoína | benzoína
+hydroquinone | Hydrochinon | hydroquinone | hidroquinona | hidroquinona
+catechol | Brenzcatechin | catéchol | catecol | catecol
+resorcinol | Resorcin | résorcinol | resorcinol | resorcinol
+benzoquinone | Benzochinon | benzoquinone | benzoquinona | benzoquinona
+p-benzoquinone | p-Benzochinon | p-benzoquinone | p-benzoquinona | p-benzoquinona
+trinitrotoluene | Trinitrotoluol | trinitrotoluène | trinitrotolueno | trinitrotolueno
+tnt | TNT | TNT | TNT | TNT
+bisphenol a | Bisphenol A | bisphénol A | bisfenol A | bisfenol A
+phenolphthalein | Phenolphthalein | phénolphtaléine | fenolftaleína | fenolftaleína
+glycine | Glycin | glycine | glicina | glicina
+alanine | Alanin | alanine | alanina | alanina
+valine | Valin | valine | valina | valina
+leucine | Leucin | leucine | leucina | leucina
+isoleucine | Isoleucin | isoleucine | isoleucina | isoleucina
+serine | Serin | sérine | serina | serina
+threonine | Threonin | thréonine | treonina | treonina
+cysteine | Cystein | cystéine | cisteína | cisteína
+methionine | Methionin | méthionine | metionina | metionina
+phenylalanine | Phenylalanin | phénylalanine | fenilalanina | fenilalanina
+tyrosine | Tyrosin | tyrosine | tirosina | tirosina
+tryptophan | Tryptophan | tryptophane | triptófano | triptofano
+proline | Prolin | proline | prolina | prolina
+aspartic acid | Asparaginsäure | acide aspartique | ácido aspártico | ácido aspártico
+glutamic acid | Glutaminsäure | acide glutamique | ácido glutámico | ácido glutâmico
+asparagine | Asparagin | asparagine | asparagina | asparagina
+glutamine | Glutamin | glutamine | glutamina | glutamina
+lysine | Lysin | lysine | lisina | lisina
+arginine | Arginin | arginine | arginina | arginina
+histidine | Histidin | histidine | histidina | histidina
+taurine | Taurin | taurine | taurina | taurina
+creatine | Kreatin | créatine | creatina | creatina
+gamma-aminobutyric acid | γ-Aminobuttersäure | acide γ-aminobutyrique | ácido γ-aminobutírico | ácido γ-aminobutírico
+gaba | GABA | GABA | GABA | GABA
+adenine | Adenin | adénine | adenina | adenina
+guanine | Guanin | guanine | guanina | guanina
+cytosine | Cytosin | cytosine | citosina | citosina
+thymine | Thymin | thymine | timina | timina
+uracil | Uracil | uracile | uracilo | uracila
+adenosine | Adenosin | adénosine | adenosina | adenosina
+glucose | Glucose | glucose | glucosa | glicose
+fructose | Fructose | fructose | fructosa | frutose
+sucrose | Saccharose | saccharose | sacarosa | sacarose
+ribose | Ribose | ribose | ribosa | ribose
+deoxyribose | Desoxyribose | désoxyribose | desoxirribosa | desoxirribose
+galactose | Galactose | galactose | galactosa | galactose
+mannose | Mannose | mannose | manosa | manose
+sorbitol | Sorbit | sorbitol | sorbitol | sorbitol
+mannitol | Mannit | mannitol | manitol | manitol
+atropine | Atropin | atropine | atropina | atropina
+hyoscyamine | Hyoscyamin | hyoscyamine | hiosciamina | hiosciamina
+scopolamine | Scopolamin | scopolamine | escopolamina | escopolamina
+hyoscine | Scopolamin | scopolamine | escopolamina | escopolamina
+cocaine | Cocain | cocaïne | cocaína | cocaína
+tropine | Tropin | tropine | tropina | tropina
+morphine | Morphin | morphine | morfina | morfina
+codeine | Codein | codéine | codeína | codeína
+quinine | Chinin | quinine | quinina | quinina
+capsaicin | Capsaicin | capsaïcine | capsaicina | capsaicina
+caffeine | Coffein | caféine | cafeína | cafeína
+theobromine | Theobromin | théobromine | teobromina | teobromina
+theophylline | Theophyllin | théophylline | teofilina | teofilina
+nicotine | Nicotin | nicotine | nicotina | nicotina
+ephedrine | Ephedrin | éphédrine | efedrina | efedrina
+pseudoephedrine | Pseudoephedrin | pseudoéphédrine | pseudoefedrina | pseudoefedrina
+amphetamine | Amphetamin | amphétamine | anfetamina | anfetamina
+methamphetamine | Methamphetamin | méthamphétamine | metanfetamina | metanfetamina
+mescaline | Mescalin | mescaline | mescalina | mescalina
+tetrahydrocannabinol | Tetrahydrocannabinol | tétrahydrocannabinol | tetrahidrocannabinol | tetra-hidrocanabinol
+thc | Tetrahydrocannabinol | tétrahydrocannabinol | tetrahidrocannabinol | tetra-hidrocanabinol
+cannabidiol | Cannabidiol | cannabidiol | cannabidiol | canabidiol
+cbd | Cannabidiol | cannabidiol | cannabidiol | canabidiol
+histamine | Histamin | histamine | histamina | histamina
+dopamine | Dopamin | dopamine | dopamina | dopamina
+serotonin | Serotonin | sérotonine | serotonina | serotonina
+adrenaline | Adrenalin | adrénaline | adrenalina | adrenalina
+epinephrine | Adrenalin | adrénaline | adrenalina | adrenalina
+noradrenaline | Noradrenalin | noradrénaline | noradrenalina | noradrenalina
+norepinephrine | Noradrenalin | noradrénaline | noradrenalina | noradrenalina
+melatonin | Melatonin | mélatonine | melatonina | melatonina
+acetylcholine | Acetylcholin | acétylcholine | acetilcolina | acetilcolina
+choline | Cholin | choline | colina | colina
+levodopa | Levodopa | lévodopa | levodopa | levodopa
+l-dopa | Levodopa | lévodopa | levodopa | levodopa
+testosterone | Testosteron | testostérone | testosterona | testosterona
+progesterone | Progesteron | progestérone | progesterona | progesterona
+estradiol | Estradiol | estradiol | estradiol | estradiol
+cortisol | Cortisol | cortisol | cortisol | cortisol
+hydrocortisone | Hydrocortison | hydrocortisone | hidrocortisona | hidrocortisona
+cholesterol | Cholesterin | cholestérol | colesterol | colesterol
+retinol | Retinol | rétinol | retinol | retinol
+vitamin a | Retinol | rétinol | retinol | retinol
+retinal | Retinal | rétinal | retinal | retinal
+tretinoin | Tretinoin | trétinoïne | tretinoína | tretinoína
+beta-carotene | β-Carotin | β-carotène | β-caroteno | β-caroteno
+vitamin c | Ascorbinsäure | acide ascorbique | ácido ascórbico | ácido ascórbico
+nicotinamide | Nicotinamid | nicotinamide | nicotinamida | nicotinamida
+niacinamide | Nicotinamid | nicotinamide | nicotinamida | nicotinamida
+niacin | Nicotinsäure | acide nicotinique | ácido nicotínico | ácido nicotínico
+vitamin b3 | Nicotinsäure | acide nicotinique | ácido nicotínico | ácido nicotínico
+pyridoxine | Pyridoxin | pyridoxine | piridoxina | piridoxina
+vitamin b6 | Pyridoxin | pyridoxine | piridoxina | piridoxina
+thiamine | Thiamin | thiamine | tiamina | tiamina
+vitamin b1 | Thiamin | thiamine | tiamina | tiamina
+riboflavin | Riboflavin | riboflavine | riboflavina | riboflavina
+vitamin b2 | Riboflavin | riboflavine | riboflavina | riboflavina
+biotin | Biotin | biotine | biotina | biotina
+alpha-tocopherol | α-Tocopherol | α-tocophérol | α-tocoferol | α-tocoferol
+vitamin e | α-Tocopherol | α-tocophérol | α-tocoferol | α-tocoferol
+aspirin | Aspirin | aspirine | aspirina | aspirina
+acetylsalicylic acid | Acetylsalicylsäure | acide acétylsalicylique | ácido acetilsalicílico | ácido acetilsalicílico
+paracetamol | Paracetamol | paracétamol | paracetamol | paracetamol
+acetaminophen | Paracetamol | paracétamol | paracetamol | paracetamol
+ibuprofen | Ibuprofen | ibuprofène | ibuprofeno | ibuprofeno
+naproxen | Naproxen | naproxène | naproxeno | naproxeno
+diclofenac | Diclofenac | diclofénac | diclofenaco | diclofenaco
+ketoprofen | Ketoprofen | kétoprofène | ketoprofeno | cetoprofeno
+indomethacin | Indometacin | indométacine | indometacina | indometacina
+metformin | Metformin | metformine | metformina | metformina
+lidocaine | Lidocain | lidocaïne | lidocaína | lidocaína
+procaine | Procain | procaïne | procaína | procaína
+benzocaine | Benzocain | benzocaïne | benzocaína | benzocaína
+diazepam | Diazepam | diazépam | diazepam | diazepam
+fluoxetine | Fluoxetin | fluoxétine | fluoxetina | fluoxetina
+diphenhydramine | Diphenhydramin | diphénhydramine | difenhidramina | difenidramina
+omeprazole | Omeprazol | oméprazole | omeprazol | omeprazol
+warfarin | Warfarin | warfarine | warfarina | varfarina
+chlorpromazine | Chlorpromazin | chlorpromazine | clorpromazina | clorpromazina
+haloperidol | Haloperidol | halopéridol | haloperidol | haloperidol
+propranolol | Propranolol | propranolol | propranolol | propranolol
+salbutamol | Salbutamol | salbutamol | salbutamol | salbutamol
+albuterol | Salbutamol | salbutamol | salbutamol | salbutamol
+atenolol | Atenolol | aténolol | atenolol | atenolol
+captopril | Captopril | captopril | captopril | captopril
+tamoxifen | Tamoxifen | tamoxifène | tamoxifeno | tamoxifeno
+ciprofloxacin | Ciprofloxacin | ciprofloxacine | ciprofloxacino | ciprofloxacino
+metronidazole | Metronidazol | métronidazole | metronidazol | metronidazol
+sulfanilamide | Sulfanilamid | sulfanilamide | sulfanilamida | sulfanilamida
+sulfamethoxazole | Sulfamethoxazol | sulfaméthoxazole | sulfametoxazol | sulfametoxazol
+trimethoprim | Trimethoprim | triméthoprime | trimetoprima | trimetoprima
+chloramphenicol | Chloramphenicol | chloramphénicol | cloranfenicol | cloranfenicol
+isoniazid | Isoniazid | isoniazide | isoniazida | isoniazida
+acyclovir | Aciclovir | aciclovir | aciclovir | aciclovir
+penicillin g | Benzylpenicillin | benzylpénicilline | bencilpenicilina | benzilpenicilina
+benzylpenicillin | Benzylpenicillin | benzylpénicilline | bencilpenicilina | benzilpenicilina
+amoxicillin | Amoxicillin | amoxicilline | amoxicilina | amoxicilina
+vanillin | Vanillin | vanilline | vainillina | vanilina
+menthol | Menthol | menthol | mentol | mentol
+menthone | Menthon | menthone | mentona | mentona
+citral | Citral | citral | citral | citral
+geraniol | Geraniol | géraniol | geraniol | geraniol
+linalool | Linalool | linalol | linalool | linalol
+limonene | Limonen | limonène | limoneno | limoneno
+camphor | Campher | camphre | alcanfor | cânfora
+carvone | Carvon | carvone | carvona | carvona
+eugenol | Eugenol | eugénol | eugenol | eugenol
+thymol | Thymol | thymol | timol | timol
+carvacrol | Carvacrol | carvacrol | carvacrol | carvacrol
+cinnamaldehyde | Zimtaldehyd | cinnamaldéhyde | cinamaldehído | cinamaldeído
+coumarin | Cumarin | coumarine | cumarina | cumarina
+safrole | Safrol | safrole | safrol | safrol
+anethole | Anethol | anéthole | anetol | anetol
+alpha-pinene | α-Pinen | α-pinène | α-pineno | α-pineno
+curcumin | Curcumin | curcumine | curcumina | curcumina
+resveratrol | Resveratrol | resvératrol | resveratrol | resveratrol
+quercetin | Quercetin | quercétine | quercetina | quercetina
+ferrocene | Ferrocen | ferrocène | ferroceno | ferroceno

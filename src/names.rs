@@ -526,7 +526,11 @@ fn first_alpha_locant(subs: &[(usize, String)]) -> usize {
 }
 
 fn alpha_key(name: &str) -> String {
-    name.trim_start_matches('(').trim_start_matches("tert-").trim_start_matches("sec-").to_string()
+    let mut s = crate::localname::spelling(name);
+    for p in ["(", "tert-", "sec-", "terc-", "трет-", "втор-"] {
+        s = s.trim_start_matches(p).to_string();
+    }
+    s
 }
 
 /// Longest chain in a tree; picks the one with most substituents, then lowest locants.

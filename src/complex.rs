@@ -609,7 +609,7 @@ fn hapto_name(f: &Found, atoms: &[usize], donors: &[usize]) -> Option<(String, i
 }
 
 /// The metal's name in a complex: "copper", or "cuprate" in an anion.
-fn metal_word(z: u8, anion: bool) -> String {
+pub fn metal_word(z: u8, anion: bool) -> String {
     let name = elements::ELEMENTS[z as usize].name.to_lowercase();
     if !anion {
         return name;
@@ -619,6 +619,8 @@ fn metal_word(z: u8, anion: bool) -> String {
         26 => "ferrate".into(),
         47 => "argentate".into(),
         79 => "aurate".into(),
+        42 => "molybdate".into(),
+        74 => "tungstate".into(),
         _ => {
             for (end, new) in [("ium", "ate"), ("um", "ate"), ("ese", "ate"), ("y", "ate")] {
                 if let Some(h) = name.strip_suffix(end) {
@@ -655,7 +657,7 @@ pub fn complex_name(d0: &Doc) -> Option<String> {
     }
     let total: i32 = d.atoms.iter().map(|a| a.charge as i32).sum::<i32>();
     let ox = total - lig_charge;
-    let key = |n: &str| n.chars().filter(|c| c.is_ascii_lowercase()).collect::<String>();
+    let key = |n: &str| crate::localname::spelling(n).chars().filter(|c| c.is_lowercase() && !matches!(c, 'κ' | 'η')).collect::<String>();
     names.sort_by_key(|x| key(&x.0));
     let mut out = String::new();
     for (n, k, enclosed) in &names {

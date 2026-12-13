@@ -1,0 +1,4962 @@
+# The Japanese translation of Formula's user interface (see README.md in this folder).
+msgid ""
+msgstr ""
+"Project-Id-Version: Formula\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: app.rs
+msgid " % of length"
+msgstr " % (長さ)"
+
+#: app.rs
+msgid " cm"
+msgstr " cm"
+
+#: app.rs
+msgid " mm"
+msgstr " mm"
+
+#: app.rs app/menus.rs app/shapeui.rs
+msgid " pt"
+msgstr " pt"
+
+#: app.rs
+msgid "(no name found)"
+msgstr "(名称が見つかりません)"
+
+#: app/menus.rs
+msgid "15° Clockwise"
+msgstr "時計回りに 15°"
+
+#: app/menus.rs
+msgid "15° Counter-clockwise"
+msgstr "反時計回りに 15°"
+
+#: sugars.rs
+msgid "2-Deoxy-{}-ribofuranose"
+msgstr "2-デオキシ-{}-リボフラノース"
+
+#: sugars.rs
+msgid "2-Deoxy-{}-ribopyranose"
+msgstr "2-デオキシ-{}-リボピラノース"
+
+#: sugars.rs
+msgid "2-Deoxy-{}-ribose"
+msgstr "2-デオキシ-{}-リボース"
+
+#: sugars.rs
+msgid "2-Deoxyribose"
+msgstr "2-デオキシリボース"
+
+#: templates.rs
+msgid "2′-Deoxyadenosine 5′-monophosphate (A)"
+msgstr "2′-デオキシアデノシン 5′-一リン酸 (A)"
+
+#: templates.rs
+msgid "2′-Deoxycytidine 5′-monophosphate (C)"
+msgstr "2′-デオキシシチジン 5′-一リン酸 (C)"
+
+#: templates.rs
+msgid "2′-Deoxyguanosine 5′-monophosphate (G)"
+msgstr "2′-デオキシグアノシン 5′-一リン酸 (G)"
+
+#: app/menus.rs
+msgid "90° Clockwise"
+msgstr "時計回りに 90°"
+
+#: app/menus.rs
+msgid "90° Counter-clockwise"
+msgstr "反時計回りに 90°"
+
+#: app.rs
+msgid "A crash log with the details was saved."
+msgstr "詳細を記録したクラッシュログを保存しました。"
+
+#: app.rs
+msgid "A desktop editor for chemical structures and reactions."
+msgstr "化学構造と反応を描くためのデスクトップエディタです。"
+
+#: app/menus.rs
+msgid "A fixed distance in millimeters between objects"
+msgstr "オブジェクト間の一定の間隔 (ミリメートル)"
+
+#: app.rs
+msgid "A name that Formula can't write in this language is shown in English."
+msgstr "Formula が日本語で書けない名称は英語で表示されます。"
+
+#: app.rs
+msgid "A selected branch turns around the atom it is attached to."
+msgstr "選択した枝は、結合している原子を中心に回転します。"
+
+#: templates.rs
+msgid "AMP"
+msgstr "AMP"
+
+#: app.rs
+msgid "About"
+msgstr "このアプリについて"
+
+#: macapp.rs
+msgid "About Formula"
+msgstr "Formula について"
+
+#: app/menus.rs
+msgid "About {}"
+msgstr "{} について"
+
+#: elements.rs
+msgid "Actinium"
+msgstr "アクチニウム"
+
+#: app/menus.rs
+msgid "Actual Size"
+msgstr "実際のサイズ"
+
+#: icons.rs
+msgid "Acyclic Chain"
+msgstr "非環式鎖"
+
+#: templates.rs
+msgid "Adamantane"
+msgstr "アダマンタン"
+
+#: app/menus.rs
+msgid "Add Frame"
+msgstr "枠を追加"
+
+#: app/menus.rs
+msgid "Add the drawing from another file to this one (ChemDraw, MOL, SDF, RXN, CML or SMILES)"
+msgstr "別のファイルの図をこの図に追加 (ChemDraw、MOL、SDF、RXN、CML、SMILES)"
+
+#: app.rs
+msgid "Add the name as text under the structure (⌥⌘N)"
+msgstr "名称をテキストとして構造の下に追加 (⌥⌘N)"
+
+#: app/nmrui.rs
+msgid "Add the peak list as text under the structure"
+msgstr "ピークリストをテキストとして構造の下に追加"
+
+#: app/panels.rs
+msgid "Add the ticked lines as text under the structure"
+msgstr "チェックした行をテキストとして構造の下に追加"
+
+#: app/panels.rs
+msgid "Add the ticked properties as text under the structure"
+msgstr "チェックした物性をテキストとして構造の下に追加"
+
+#: app/seq.rs
+msgid "Add to Drawing"
+msgstr "ドキュメントに追加"
+
+#: hotkeys.rs
+msgid "Added C=C"
+msgstr "C=C を追加しました"
+
+#: hotkeys.rs
+msgid "Added C=O"
+msgstr "C=O を追加しました"
+
+#: hotkeys.rs
+msgid "Added C≡C"
+msgstr "C≡C を追加しました"
+
+#: hotkeys.rs
+msgid "Added SO2"
+msgstr "SO2 を追加しました"
+
+#: hotkeys.rs
+msgid "Added a benzene ring"
+msgstr "ベンゼン環を追加しました"
+
+#: hotkeys.rs
+msgid "Added a bond"
+msgstr "結合を追加しました"
+
+#: hotkeys.rs
+msgid "Added a cyclohexane chair"
+msgstr "いす形シクロヘキサンを追加しました"
+
+#: app/menus.rs
+msgid "Added a frame"
+msgstr "枠を追加しました"
+
+#: hotkeys.rs
+msgid "Added a tert-butyl group"
+msgstr "tert-ブチル基を追加しました"
+
+#: hotkeys.rs
+msgid "Added a wedged and a hashed bond"
+msgstr "くさび形結合と破線くさび形結合を追加しました"
+
+#: hotkeys.rs
+msgid "Added a {}-membered ring"
+msgstr "{} 員環を追加しました"
+
+#: app/menus.rs
+msgid "Added the name under the structure"
+msgstr "構造の下に名称を追加しました"
+
+#: app/seq.rs
+msgid "Added the sequence to the drawing"
+msgstr "配列をドキュメントに追加しました"
+
+#: hotkeys.rs
+msgid "Added two bonds"
+msgstr "結合を 2 本追加しました"
+
+#: app/seq.rs
+msgid "Added {} sequence from {}"
+msgid_plural "Added {} sequences from {}"
+msgstr[0] "{} 本の配列を追加しました ({})"
+
+#: templates.rs
+msgid "Adenine"
+msgstr "アデニン"
+
+#: templates.rs
+msgid "Adenine (A), a purine base of DNA and RNA"
+msgstr "アデニン (A)、DNA と RNA のプリン塩基"
+
+#: templates.rs
+msgid "Adenosine 5′-monophosphate (A)"
+msgstr "アデノシン 5′-一リン酸 (A)"
+
+#: app.rs templates.rs
+msgid "Alanine"
+msgstr "アラニン"
+
+#: app/menus.rs
+msgid "Align"
+msgstr "整列"
+
+#: app/menus.rs
+msgid "Align Left / L-R Centers / Right"
+msgstr "左揃え / 左右中央揃え / 右揃え"
+
+#: app/menus.rs
+msgid "Align Top / T-B Centers / Bottom"
+msgstr "上揃え / 上下中央揃え / 下揃え"
+
+#: app/menus.rs
+msgid "Align left"
+msgstr "左揃え"
+
+#: app/menus.rs
+msgid "Align right"
+msgstr "右揃え"
+
+#: app.rs
+msgid "Aligned {} object: {}"
+msgid_plural "Aligned {} objects: {}"
+msgstr[0] "{} 個のオブジェクトを整列しました: {}"
+
+#: app/menus.rs
+msgid "Alignment"
+msgstr "整列"
+
+#: app/menus.rs
+msgid "All Arrow Styles…"
+msgstr "すべての矢印スタイル…"
+
+#: app.rs
+msgid "All chemistry documents"
+msgstr "すべての化学ドキュメント"
+
+#: sugars.rs
+msgid "Allo"
+msgstr "アロ"
+
+#: sugars.rs
+msgid "Allose"
+msgstr "アロース"
+
+#: sugars.rs
+msgid "Altro"
+msgstr "アルトロ"
+
+#: sugars.rs
+msgid "Altrose"
+msgstr "アルトロース"
+
+#: elements.rs
+msgid "Aluminium"
+msgstr "アルミニウム"
+
+#: elements.rs
+msgid "Americium"
+msgstr "アメリシウム"
+
+#: templates.rs
+msgid "Amino Acids"
+msgstr "アミノ酸"
+
+#: app/menus.rs app/panels.rs
+msgid "Analysis"
+msgstr "解析"
+
+#: app.rs app/panels.rs
+msgid "Angle:"
+msgstr "角度:"
+
+#: app.rs templates.rs
+msgid "Anthracene"
+msgstr "アントラセン"
+
+#: elements.rs
+msgid "Antimony"
+msgstr "アンチモン"
+
+#: app/shapeui.rs
+msgid "Any other color: color wheel and numbers"
+msgstr "その他の色: カラーホイールと数値"
+
+#: app.rs
+msgid "Applied the “{}” drawing settings"
+msgstr "描画設定「{}」を適用しました"
+
+#: app.rs
+msgid "Applied to the selected objects."
+msgstr "選択したオブジェクトに適用しました。"
+
+#: app/menus.rs
+msgid "Applies to the labels of the selected atoms."
+msgstr "選択した原子のラベルに適用されます。"
+
+#: app/menus.rs
+msgid "Applies to the selected captions and to new ones; underline and sub- and superscript also to the characters selected in text being edited."
+msgstr "選択したテキストと新しいテキストに適用されます。下線、下付き、上付きは、編集中のテキストで選択した文字にも適用されます。"
+
+#: app/menus.rs
+msgid "Apply Document Settings from"
+msgstr "ドキュメント設定の適用元"
+
+#: sugars.rs
+msgid "Arabino"
+msgstr "アラビノ"
+
+#: sugars.rs
+msgid "Arabinose"
+msgstr "アラビノース"
+
+#: templates.rs
+msgid "Arginine"
+msgstr "アルギニン"
+
+#: elements.rs
+msgid "Argon"
+msgstr "アルゴン"
+
+#: templates.rs
+msgid "Aromatics"
+msgstr "芳香族"
+
+#: app/arrowpick.rs
+msgid "Arrow styles"
+msgstr "矢印のスタイル"
+
+#: icons.rs
+msgid "Arrows"
+msgstr "矢印"
+
+#: elements.rs
+msgid "Arsenic"
+msgstr "ヒ素"
+
+#: app/menus.rs
+msgid "As in the Document Style"
+msgstr "ドキュメントのスタイルに従う"
+
+#: templates.rs
+msgid "Asparagine"
+msgstr "アスパラギン"
+
+#: templates.rs
+msgid "Aspartic acid"
+msgstr "アスパラギン酸"
+
+#: app.rs
+msgid "Aspirin"
+msgstr "アスピリン"
+
+#: elements.rs
+msgid "Astatine"
+msgstr "アスタチン"
+
+#: icons.rs
+msgid "Atom Label"
+msgstr "原子ラベル"
+
+#: app/menus.rs
+msgid "Atom Label Size"
+msgstr "原子ラベルのサイズ"
+
+#: app.rs
+msgid "Atom label size"
+msgstr "原子ラベルのサイズ"
+
+#: app/menus.rs
+msgid "Atom labels:"
+msgstr "原子ラベル:"
+
+#: app/isotope.rs
+msgid "Atom: {}"
+msgstr "原子: {}"
+
+#: app.rs
+msgid ""
+"Atomic number: {}\n"
+"Atomic weight: {:.4}\n"
+"Most abundant isotope: {:.6}"
+msgstr ""
+"原子番号: {}\n"
+"原子量: {:.4}\n"
+"最も多い同位体: {:.6}"
+
+#: app/seq.rs
+msgid "Back-transcribe to DNA"
+msgstr "DNA に逆転写"
+
+#: props.rs
+msgid "Bar"
+msgstr "bar"
+
+#: elements.rs
+msgid "Barium"
+msgstr "バリウム"
+
+#: app/shapeui.rs
+msgid "Behind the other shapes, arrows and text (⌘])"
+msgstr "ほかの図形、矢印、テキストの背面へ (⌘])"
+
+#: app.rs icons.rs templates.rs
+msgid "Benzene"
+msgstr "ベンゼン"
+
+#: elements.rs
+msgid "Berkelium"
+msgstr "バークリウム"
+
+#: elements.rs
+msgid "Beryllium"
+msgstr "ベリリウム"
+
+#: templates.rs
+msgid "Bicyclo[2.2.1]hept-2-ene"
+msgstr "ビシクロ[2.2.1]ヘプタ-2-エン"
+
+#: templates.rs
+msgid "Bicyclo[2.2.1]heptane"
+msgstr "ビシクロ[2.2.1]ヘプタン"
+
+#: app/panels.rs
+msgid "Biopolymer"
+msgstr "生体高分子"
+
+#: app/seq.rs
+msgid "Biopolymer (FASTA)"
+msgstr "生体高分子 (FASTA)"
+
+#: elements.rs
+msgid "Bismuth"
+msgstr "ビスマス"
+
+#: app/colorpick.rs app/shapeui.rs
+msgid "Black"
+msgstr "黒"
+
+#: arrows.rs
+msgid "Block arrow"
+msgstr "ブロック矢印"
+
+#: app/colorpick.rs app/menus.rs
+msgid "Blue"
+msgstr "青"
+
+#: sugars.rs
+msgid "Boat"
+msgstr "舟形"
+
+#: elements.rs
+msgid "Bohrium"
+msgstr "ボーリウム"
+
+#: props.rs
+msgid "Boiling Point"
+msgstr "沸点"
+
+#: app/menus.rs
+msgid "Bold"
+msgstr "ボールド"
+
+#: app/menus.rs
+msgid "Bold (⌘B)"
+msgstr "ボールド (⌘B)"
+
+#: icons.rs
+msgid "Bold Bond"
+msgstr "太線結合"
+
+#: app.rs
+msgid "Bold atom labels"
+msgstr "原子ラベルをボールドにする"
+
+#: app.rs
+msgid "Bold width"
+msgstr "太線結合の幅"
+
+#: icons.rs
+msgid "Bond"
+msgstr "結合"
+
+#: hotkeys.rs
+msgid "Bond changed"
+msgstr "結合を変更しました"
+
+#: app.rs
+msgid "Bond length"
+msgstr "結合長"
+
+#: elements.rs
+msgid "Boron"
+msgstr "ホウ素"
+
+#: arrange.rs
+msgid "Bottom Edges"
+msgstr "下端"
+
+#: app.rs
+msgid "Brackets"
+msgstr "角かっこ"
+
+#: app/colorpick.rs
+msgid "Brightness"
+msgstr "明度"
+
+#: macapp.rs
+msgid "Bring All to Front"
+msgstr "すべてを手前に移動"
+
+#: app/menus.rs app/shapeui.rs
+msgid "Bring to Front"
+msgstr "最前面へ移動"
+
+#: app/menus.rs
+msgid "Bring to Front / Send to Back"
+msgstr "最前面へ移動 / 最背面へ移動"
+
+#: elements.rs
+msgid "Bromine"
+msgstr "臭素"
+
+#: app/menus.rs
+msgid "Brought to front"
+msgstr "最前面へ移動しました"
+
+#: app/menus.rs
+msgid "By Element"
+msgstr "元素ごと"
+
+#: hotkeys.rs
+msgid "C=O; at a chain end the chain goes on from the carbonyl"
+msgstr "C=O。鎖の末端では、カルボニルから鎖が続きます"
+
+#: app.rs
+msgid "CDX and CDXML documents and stationery"
+msgstr "CDX / CDXML ドキュメントとテンプレート"
+
+#: app.rs
+msgid "CDX document (*.cdx)"
+msgstr "CDX ドキュメント (*.cdx)"
+
+#: app.rs app/menus.rs
+msgid "CDX stationery (*.ctp)"
+msgstr "CDX ドキュメントテンプレート (*.ctp)"
+
+#: app/menus.rs
+msgid "CDXML Text"
+msgstr "CDXML テキスト"
+
+#: app.rs app/menus.rs
+msgid "CDXML document (*.cdxml)"
+msgstr "CDXML ドキュメント (*.cdxml)"
+
+#: app/panels.rs
+msgid "CLogP"
+msgstr "CLogP"
+
+#: templates.rs
+msgid "CMP"
+msgstr "CMP"
+
+#: app/panels.rs
+msgid "CMR"
+msgstr "CMR"
+
+#: elements.rs
+msgid "Cadmium"
+msgstr "カドミウム"
+
+#: elements.rs
+msgid "Caesium"
+msgstr "セシウム"
+
+#: app.rs
+msgid "Caffeine"
+msgstr "カフェイン"
+
+#: elements.rs
+msgid "Calcium"
+msgstr "カルシウム"
+
+#: elements.rs
+msgid "Californium"
+msgstr "カリホルニウム"
+
+#: app.rs
+msgid "Cancel"
+msgstr "キャンセル"
+
+#: app.rs
+msgid "Caption font"
+msgstr "テキストのフォント"
+
+#: app.rs
+msgid "Caption size"
+msgstr "テキストのサイズ"
+
+#: elements.rs
+msgid "Carbon"
+msgstr "炭素"
+
+#: app/menus.rs
+msgid "Center on Page"
+msgstr "ページの中央に配置"
+
+#: app/menus.rs
+msgid "Center"
+msgstr "中央揃え"
+
+#: elements.rs
+msgid "Cerium"
+msgstr "セリウム"
+
+#: sugars.rs
+msgid "Chair"
+msgstr "いす形"
+
+#: app.rs
+msgid "Change the Language"
+msgstr "言語の変更"
+
+#: app/shapeui.rs
+msgid "Changes apply to the selected shape and to new ones."
+msgstr "変更は選択した図形と新しい図形に適用されます。"
+
+#: app/shapeui.rs
+msgid "Changes apply to the {} selected shape and to new ones."
+msgid_plural "Changes apply to the {} selected shapes and to new ones."
+msgstr[0] "変更は選択した {} 個の図形と新しい図形に適用されます。"
+
+#: app/menus.rs
+msgid "Changes the selected arrows, or picks the arrow drawn next."
+msgstr "選択した矢印を変更するか、次に描く矢印を選びます。"
+
+#: app/isotope.rs
+msgid "Charge +1"
+msgstr "電荷 +1"
+
+#: hotkeys.rs
+msgid "Charge lowered"
+msgstr "電荷を下げました"
+
+#: hotkeys.rs
+msgid "Charge raised"
+msgstr "電荷を上げました"
+
+#: app/isotope.rs
+msgid "Charge −1"
+msgstr "電荷 −1"
+
+#: app/menus.rs
+msgid "Check Structure"
+msgstr "構造をチェック"
+
+#: app.rs app/menus.rs
+msgid "Chemical Markup Language (*.cml)"
+msgstr "Chemical Markup Language (*.cml)"
+
+#: app/menus.rs app/panels.rs
+msgid "Chemical Properties"
+msgstr "化学的性質"
+
+#: app/menus.rs
+msgid "Chemical Properties Report"
+msgstr "化学的性質のレポート"
+
+#: app/menus.rs
+msgid "Chemical structures"
+msgstr "化学構造"
+
+#: elements.rs
+msgid "Chlorine"
+msgstr "塩素"
+
+#: app.rs
+msgid "Cholesterol"
+msgstr "コレステロール"
+
+#: app.rs
+msgid "Choose…"
+msgstr "選択…"
+
+#: elements.rs
+msgid "Chromium"
+msgstr "クロム"
+
+#: templates.rs
+msgid "Citrulline"
+msgstr "シトルリン"
+
+#: app.rs
+msgid "Clean Up"
+msgstr "整える"
+
+#: app/menus.rs
+msgid "Clean Up Structure"
+msgstr "構造を整える"
+
+#: app.rs
+msgid "Cleaned up structure"
+msgstr "構造を整えました"
+
+#: app/menus.rs
+msgid "Clear"
+msgstr "消去"
+
+#: app/menus.rs
+msgid "Clear Menu"
+msgstr "メニューを消去"
+
+#: icons.rs
+msgid "Click an atom to add or remove a radical dot."
+msgstr "原子をクリックすると、ラジカルの点を追加または削除します。"
+
+#: icons.rs
+msgid "Click an atom to change its charge."
+msgstr "原子をクリックすると、電荷を変更します。"
+
+#: icons.rs
+msgid "Click an atom to change its element, or empty space to add an atom."
+msgstr "原子をクリックすると元素を変更し、空いた場所をクリックすると原子を追加します。"
+
+#: icons.rs
+msgid "Click an atom to type its label (e.g. N, OH, CO2Me). Click empty space to add a caption."
+msgstr "原子をクリックしてラベルを入力します (例: N、OH、CO2Me)。空いた場所をクリックするとテキストを追加します。"
+
+#: app/menus.rs
+msgid "Click an atom with the Text tool and type a nickname. Some also have a hot key: press it over an atom. Click a nickname below to add it to the drawing."
+msgstr "「テキスト」ツールで原子をクリックし、略号を入力します。ホットキーのある略号もあります。原子の上で押してください。下の略号をクリックするとドキュメントに追加されます。"
+
+#: app.rs
+msgid "Click an element to use it with the Atom Label tool. If atoms are selected, they change to it."
+msgstr "元素をクリックすると「原子ラベル」ツールで使えます。選択した原子はその元素に変わります。"
+
+#: icons.rs
+msgid "Click empty space for a new ring, an atom for a spiro ring, or a bond to fuse a ring. Hold the button and move to place it; pull far from an atom to attach it by a bond."
+msgstr "空いた場所をクリックすると新しい環、原子をクリックするとスピロ環、結合をクリックすると縮合環を描きます。ボタンを押したまま動かして位置を決めます。原子から遠くへ引くと、結合を介してつながります。"
+
+#: icons.rs
+msgid "Click or drag over atoms, bonds and objects to delete them."
+msgstr "原子、結合、オブジェクトをクリックするか、その上をドラッグして削除します。"
+
+#: icons.rs
+msgid "Click to add a bond, drag to draw one in any direction. Click a bond to change it."
+msgstr "クリックで結合を追加し、ドラッグで好きな方向に描きます。結合をクリックすると変更できます。"
+
+#: app.rs
+msgid "Clipboard text isn't a structure this app understands"
+msgstr "クリップボードのテキストは、このアプリで認識できる構造ではありません"
+
+#: app.rs
+msgid "Clockwise"
+msgstr "時計回り"
+
+#: app/menus.rs
+msgid "Close"
+msgstr "閉じる"
+
+#: elements.rs
+msgid "Cobalt"
+msgstr "コバルト"
+
+#: app/menus.rs
+msgid "Colors"
+msgstr "カラー"
+
+#: app/shapeui.rs
+msgid "Color"
+msgstr "カラー"
+
+#: app/menus.rs
+msgid "Color Atoms by Element"
+msgstr "元素ごとに原子を色分け"
+
+#: app/seq.rs
+msgid "Complement"
+msgstr "相補鎖"
+
+#: app/seq.rs
+msgid "Composition:"
+msgstr "組成:"
+
+#: app.rs
+msgid "Compound Names"
+msgstr "化合物名"
+
+#: app/menus.rs
+msgid "Compound Names in This Language"
+msgstr "化合物名を日本語で表示"
+
+#: app.rs
+msgid "Compound names in this language"
+msgstr "化合物名を日本語で表示"
+
+#: templates.rs
+msgid "Conformers"
+msgstr "立体配座"
+
+#: app/menus.rs
+msgid "Convert Name to Structure"
+msgstr "名称を構造に変換"
+
+#: app/menus.rs
+msgid "Convert Structure to Name"
+msgstr "構造を名称に変換"
+
+#: elements.rs
+msgid "Copernicium"
+msgstr "コペルニシウム"
+
+#: app.rs
+msgid "Copied (as a drawing, and as SMILES text for other apps)"
+msgstr "コピーしました (図として、またほかのアプリ用に SMILES テキストとして)"
+
+#: app/menus.rs
+msgid "Copied CDXML text"
+msgstr "CDXML テキストをコピーしました"
+
+#: app/menus.rs app/panels.rs
+msgid "Copied SMILES"
+msgstr "SMILES をコピーしました"
+
+#: app.rs
+msgid "Copied as a picture with the structure inside: paste it into Word or PowerPoint, or copy it back from there to edit it here"
+msgstr "構造を含む画像としてコピーしました。Word や PowerPoint にペーストするか、そこからコピーし直してここで編集できます"
+
+#: app.rs
+msgid "Copied for LibreOffice: paste it there, then double-click it to edit it here (for Word, use the other copy)"
+msgstr "LibreOffice 用にコピーしました。LibreOffice にペーストし、ダブルクリックするとここで編集できます (Word にはもう一方のコピーを使ってください)"
+
+#: app/panels.rs
+msgid "Copied formula"
+msgstr "分子式をコピーしました"
+
+#: app/menus.rs
+msgid "Copied molfile text"
+msgstr "molfile テキストをコピーしました"
+
+#: app/menus.rs
+msgid "Copied the name"
+msgstr "名称をコピーしました"
+
+#: app/nmrui.rs
+msgid "Copied the predicted NMR peaks"
+msgstr "予測した NMR ピークをコピーしました"
+
+#: app/panels.rs
+msgid "Copied the predicted peaks"
+msgstr "予測したピークをコピーしました"
+
+#: app/menus.rs
+msgid "Copied the report"
+msgstr "レポートをコピーしました"
+
+#: app/seq.rs
+msgid "Copied the sequence as FASTA"
+msgstr "配列を FASTA としてコピーしました"
+
+#: elements.rs
+msgid "Copper"
+msgstr "銅"
+
+#: app/menus.rs
+msgid "Copy"
+msgstr "コピー"
+
+#: app.rs
+msgid "Copy (⌘C) puts the drawing on the clipboard as a picture with the structure stored inside it. Paste it into Word, PowerPoint or Excel: it shows as a picture. Later, copy that picture there and paste it here (⌘V) to get the editable structure back."
+msgstr "「コピー」(⌘C) は、構造を内部に保存した画像として図をクリップボードに入れます。Word、PowerPoint、Excel にペーストすると画像として表示されます。あとでその画像をコピーしてここにペースト (⌘V) すると、編集できる構造に戻ります。"
+
+#: app/menus.rs
+msgid "Copy As"
+msgstr "形式を選んでコピー"
+
+#: app/seq.rs
+msgid "Copy FASTA"
+msgstr "FASTA をコピー"
+
+#: app/panels.rs
+msgid "Copy SMILES"
+msgstr "SMILES をコピー"
+
+#: app/menus.rs
+msgid "Copy for LibreOffice"
+msgstr "LibreOffice 用にコピー"
+
+#: app/menus.rs
+msgid "Copy for LibreOffice / for Word (the other one from ⌘C, Windows)"
+msgstr "LibreOffice 用 / Word 用にコピー (⌘C と反対の方式、Windows)"
+
+#: app/menus.rs
+msgid "Copy for LibreOffice by Default"
+msgstr "標準で LibreOffice 用にコピー"
+
+#: app/menus.rs
+msgid "Copy for Word and Other Programs"
+msgstr "Word とほかのプログラム用にコピー"
+
+#: app/panels.rs
+msgid "Copy formula"
+msgstr "分子式をコピー"
+
+#: app/menus.rs
+msgid "Copy now makes the copy for LibreOffice (Ctrl+Shift+C makes the one for Word and other programs)"
+msgstr "「コピー」は LibreOffice 用になりました (Word とほかのプログラム用は Ctrl+Shift+C)"
+
+#: app/menus.rs
+msgid "Copy now makes the copy for Word and other programs (Ctrl+Shift+C makes the one for LibreOffice)"
+msgstr "「コピー」は Word とほかのプログラム用になりました (LibreOffice 用は Ctrl+Shift+C)"
+
+#: app/nmrui.rs
+msgid "Copy peak list"
+msgstr "ピークリストをコピー"
+
+#: app/panels.rs
+msgid "Copy peaks"
+msgstr "ピークをコピー"
+
+#: app/panels.rs
+msgid "Copy the peak list as text (m/z and intensity, tab separated)"
+msgstr "ピークリストをテキストとしてコピー (m/z と強度、タブ区切り)"
+
+#: app/nmrui.rs
+msgid "Copy the peaks as written in an experimental section"
+msgstr "実験項の書式でピークをコピー"
+
+#: app/nmrui.rs
+msgid "Corrected with measured spectra: {} published compound with the same surroundings"
+msgid_plural "Corrected with measured spectra: {} published compounds with the same surroundings"
+msgstr[0] "実測スペクトルで補正: 同じ環境をもつ報告済み化合物 {} 件"
+
+#: app/menus.rs
+msgid "Could not open the viewer: {}"
+msgstr "ビューアを開けませんでした: {}"
+
+#: app.rs
+msgid "Could not open {}: {}"
+msgstr "{} を開けませんでした: {}"
+
+#: app/menus.rs
+msgid "Could not prepare printing: {}"
+msgstr "印刷の準備ができませんでした: {}"
+
+#: app.rs app/menus.rs app/seq.rs
+msgid "Could not read {}: {}"
+msgstr "{} を読み込めませんでした: {}"
+
+#: app.rs
+msgid "Could not restore the drawing: {}"
+msgstr "図を復元できませんでした: {}"
+
+#: app.rs
+msgid "Could not save picture: {}"
+msgstr "画像を保存できませんでした: {}"
+
+#: app/nmrui.rs
+msgid "Could not save the spectrum: {}"
+msgstr "スペクトルを保存できませんでした: {}"
+
+#: app.rs app/seq.rs
+msgid "Could not save {}: {}"
+msgstr "{} を保存できませんでした: {}"
+
+#: app.rs
+msgid "Could not save: {}"
+msgstr "保存できませんでした: {}"
+
+#: app.rs
+msgid "Couldn't put a picture on the clipboard ({}); copied SMILES text instead"
+msgstr "画像をクリップボードに入れられませんでした ({})。代わりに SMILES テキストをコピーしました"
+
+#: app.rs
+msgid "Couldn't read that SMILES: {}"
+msgstr "この SMILES を読み取れませんでした: {}"
+
+#: app.rs
+msgid "Couldn't read that name: it isn't in the built-in list of known compounds and isn't a systematic name Formula can read (chains, single rings, benzene and common groups). Try the systematic name or SMILES."
+msgstr "この名称を読み取れませんでした。内蔵の既知化合物リストになく、Formula が読み取れる体系名 (鎖、単環、ベンゼン、一般的な基) でもありません。体系名または SMILES を試してください。"
+
+#: app.rs
+msgid "Counter-clockwise"
+msgstr "反時計回り"
+
+#: props.rs
+msgid "Critical Pres"
+msgstr "臨界圧力"
+
+#: props.rs
+msgid "Critical Temp"
+msgstr "臨界温度"
+
+#: props.rs
+msgid "Critical Vol"
+msgstr "臨界体積"
+
+#: elements.rs
+msgid "Curium"
+msgstr "キュリウム"
+
+#: app/menus.rs
+msgid "Curved Arrow"
+msgstr "曲がった矢印"
+
+#: arrows.rs
+msgid "Curved arrow"
+msgstr "曲がった矢印"
+
+#: app/menus.rs
+msgid "Curves"
+msgstr "矢印"
+
+#: app.rs doc.rs
+msgid "Custom"
+msgstr "カスタム"
+
+#: app.rs
+msgid "Custom (type the size)"
+msgstr "カスタム (サイズを入力)"
+
+#: app/menus.rs
+msgid "Cut"
+msgstr "カット"
+
+#: app.rs
+msgid "Cut (as a drawing, and as SMILES text for other apps)"
+msgstr "カットしました (図として、またほかのアプリ用に SMILES テキストとして)"
+
+#: app/menus.rs
+msgid "Cut / Copy / Paste"
+msgstr "カット / コピー / ペースト"
+
+#: app.rs
+msgid "Cut as a picture with the structure inside: paste it into Word or PowerPoint, or copy it back from there to edit it here"
+msgstr "構造を含む画像としてカットしました。Word や PowerPoint にペーストするか、そこからコピーし直してここで編集できます"
+
+#: app.rs
+msgid "Cut for LibreOffice: paste it there, then double-click it to edit it here (for Word, use the other copy)"
+msgstr "LibreOffice 用にカットしました。LibreOffice にペーストし、ダブルクリックするとここで編集できます (Word にはもう一方のコピーを使ってください)"
+
+#: app/menus.rs
+msgid "Cyan"
+msgstr "シアン"
+
+#: app/seq.rs
+msgid "Cyclic (head to tail)"
+msgstr "環状 (頭-尾)"
+
+#: templates.rs
+msgid "Cycloalkanes"
+msgstr "シクロアルカン"
+
+#: icons.rs templates.rs
+msgid "Cyclobutane"
+msgstr "シクロブタン"
+
+#: icons.rs templates.rs
+msgid "Cycloheptane"
+msgstr "シクロヘプタン"
+
+#: icons.rs templates.rs
+msgid "Cyclohexane"
+msgstr "シクロヘキサン"
+
+#: app.rs
+msgid "Cyclohexanone"
+msgstr "シクロヘキサノン"
+
+#: icons.rs templates.rs
+msgid "Cyclooctane"
+msgstr "シクロオクタン"
+
+#: icons.rs
+msgid "Cyclopentadiene"
+msgstr "シクロペンタジエン"
+
+#: icons.rs templates.rs
+msgid "Cyclopentane"
+msgstr "シクロペンタン"
+
+#: icons.rs templates.rs
+msgid "Cyclopropane"
+msgstr "シクロプロパン"
+
+#: templates.rs
+msgid "Cysteine"
+msgstr "システイン"
+
+#: templates.rs
+msgid "Cytidine 5′-monophosphate (C)"
+msgstr "シチジン 5′-一リン酸 (C)"
+
+#: templates.rs
+msgid "Cytosine"
+msgstr "シトシン"
+
+#: templates.rs
+msgid "Cytosine (C), a pyrimidine base of DNA and RNA"
+msgstr "シトシン (C)、DNA と RNA のピリミジン塩基"
+
+#: templates.rs
+msgid "D-Amino Acids"
+msgstr "D-アミノ酸"
+
+#: sequence.rs
+msgid "DNA"
+msgstr "DNA"
+
+#: templates.rs
+msgid "DNA Templates"
+msgstr "DNA テンプレート"
+
+#: app.rs
+msgid "Dark background"
+msgstr "暗い背景"
+
+#: elements.rs
+msgid "Darmstadtium"
+msgstr "ダームスタチウム"
+
+#: app/menus.rs
+msgid "Dashed Arrow"
+msgstr "破線矢印"
+
+#: icons.rs
+msgid "Dashed Bond"
+msgstr "破線結合"
+
+#: arrows.rs
+msgid "Dashed arrow"
+msgstr "破線矢印"
+
+#: templates.rs
+msgid "Decahydronaphthalene"
+msgstr "デカヒドロナフタレン"
+
+#: templates.rs
+msgid "Decalin"
+msgstr "デカリン"
+
+#: app/panels.rs
+msgid "Decimals:"
+msgstr "小数点以下の桁数:"
+
+#: app/panels.rs
+msgid "Details"
+msgstr "詳細"
+
+#: app.rs
+msgid "Developed by Arkadiy Bazhin with the help of CraftAnything and Claude Code."
+msgstr "開発: Arkadiy Bazhin。CraftAnything と Claude Code の協力を得て作成しました。"
+
+#: app.rs
+msgid "Discard"
+msgstr "破棄"
+
+#: app/panels.rs
+msgid "Distance:"
+msgstr "距離:"
+
+#: app/menus.rs
+msgid "Distribute"
+msgstr "等間隔に配置"
+
+#: app/menus.rs
+msgid "Distribute Horizontally / Vertically"
+msgstr "左右 / 上下に等間隔に配置"
+
+#: app.rs
+msgid "Distribute Horizontally with Gap"
+msgstr "間隔を指定して左右に配置"
+
+#: app.rs
+msgid "Distribute Vertically with Gap"
+msgstr "間隔を指定して上下に配置"
+
+#: app.rs
+msgid "Distributed {} object evenly horizontally"
+msgid_plural "Distributed {} objects evenly horizontally"
+msgstr[0] "{} 個のオブジェクトを左右に等間隔に配置しました"
+
+#: app.rs
+msgid "Distributed {} object evenly vertically"
+msgid_plural "Distributed {} objects evenly vertically"
+msgstr[0] "{} 個のオブジェクトを上下に等間隔に配置しました"
+
+#: app.rs
+msgid "Distributed {} object horizontally with a {} mm gap"
+msgid_plural "Distributed {} objects horizontally with a {} mm gap"
+msgstr[0] "{} 個のオブジェクトを左右に {} mm 間隔で配置しました"
+
+#: app.rs
+msgid "Distributed {} object vertically with a {} mm gap"
+msgid_plural "Distributed {} objects vertically with a {} mm gap"
+msgstr[0] "{} 個のオブジェクトを上下に {} mm 間隔で配置しました"
+
+#: app/panels.rs
+msgid "Document"
+msgstr "ドキュメント"
+
+#: app/menus.rs
+msgid "Document Settings"
+msgstr "ドキュメント設定"
+
+#: app/shapeui.rs
+msgid "Document width"
+msgstr "ドキュメントと同じ"
+
+#: app.rs
+msgid "Don't Save"
+msgstr "保存しない"
+
+#: app/seq.rs
+msgid "Done"
+msgstr "完了"
+
+#: doc.rs
+msgid "Dotted"
+msgstr "点線"
+
+#: icons.rs
+msgid "Double Bond"
+msgstr "二重結合"
+
+#: app.rs
+msgid "Double bond spacing"
+msgstr "二重結合の間隔"
+
+#: app/seq.rs
+msgid "Double-click a sequence in the drawing to edit it here."
+msgstr "ドキュメント内の配列をダブルクリックすると、ここで編集できます。"
+
+#: icons.rs
+msgid "Drag a box to select. Drag a selection to move it. Double-click selects a whole structure."
+msgstr "ドラッグで四角く囲んで選択します。選択範囲をドラッグすると移動します。ダブルクリックで構造全体を選択します。"
+
+#: icons.rs
+msgid "Drag around objects to select them. Drag a selection to move it. Double-click selects a whole structure."
+msgstr "オブジェクトを囲むようにドラッグして選択します。選択範囲をドラッグすると移動します。ダブルクリックで構造全体を選択します。"
+
+#: icons.rs
+msgid "Drag to draw a shape or brackets. Pick the kind in the side panel."
+msgstr "ドラッグして図形またはかっこを描きます。種類はサイドパネルで選びます。"
+
+#: icons.rs
+msgid "Drag to draw a zig-zag carbon chain."
+msgstr "ドラッグしてジグザグの炭素鎖を描きます。"
+
+#: icons.rs
+msgid "Drag to draw an arrow. Pick the style in the toolbar above or from the list under this button."
+msgstr "ドラッグして矢印を描きます。スタイルは上のツールバーか、このボタンの下のリストで選びます。"
+
+#: app/seq.rs
+msgid "Draw Structure"
+msgstr "構造を描く"
+
+#: app/panels.rs
+msgid "Draw a structure to estimate its properties."
+msgstr "構造を描くと、その物性を推算します。"
+
+#: app/panels.rs
+msgid "Draw a structure to see its formula, masses and properties here."
+msgstr "構造を描くと、分子式、質量、物性がここに表示されます。"
+
+#: app/nmrui.rs
+msgid "Draw a structure to see its predicted ¹H and ¹³C NMR spectra here."
+msgstr "構造を描くと、予測した ¹H と ¹³C の NMR スペクトルがここに表示されます。"
+
+#: app/seq.rs
+msgid "Draw as Monomers (HELM)"
+msgstr "モノマーとして描く (HELM)"
+
+#: app.rs
+msgid "Draw or select a structure, or a formula written as text."
+msgstr "構造またはテキストで書いた化学式を描くか選択してください。"
+
+#: app/menus.rs
+msgid "Draw or select something to frame"
+msgstr "枠で囲むものを描くか選択してください"
+
+#: app/seq.rs
+msgid "Draw the peptide as a chain of amino-acid circles, as the HELM editor does (dA, dF… for D-amino acids)"
+msgstr "HELM エディタのように、ペプチドをアミノ酸の円の鎖として描きます (D-アミノ酸は dA、dF…)"
+
+#: app/seq.rs
+msgid "Draw the peptide atom by atom (up to 40 residues). Lower-case letters are D-amino acids."
+msgstr "ペプチドを原子ごとに描きます (40 残基まで)。小文字は D-アミノ酸です。"
+
+#: app/seq.rs
+msgid "Draw the strand as HELM monomers: sugars (R or dR) joined by phosphates (P), each carrying its base"
+msgstr "鎖を HELM モノマーとして描きます。糖 (R または dR) がリン酸 (P) でつながり、それぞれが塩基をもちます"
+
+#: app.rs
+msgid "Drawing"
+msgstr "描き方"
+
+#: app.rs
+msgid "Drawing area: {:.2} × {:.2} cm per page, about {:.0} × {:.0} bond lengths ({:.2} cm each)."
+msgstr "描画領域: 1 ページあたり {:.2} × {:.2} cm、結合長で約 {:.0} × {:.0} (各 {:.2} cm)。"
+
+#: app.rs
+msgid "Drawing settings"
+msgstr "描画設定"
+
+#: app/tpl.rs
+msgid "Drawing:"
+msgstr "表示法:"
+
+#: app/seq.rs
+msgid "Drew the DNA as monomers"
+msgstr "DNA をモノマーとして描きました"
+
+#: app/seq.rs
+msgid "Drew the RNA as monomers"
+msgstr "RNA をモノマーとして描きました"
+
+#: app/seq.rs
+msgid "Drew the cyclic peptide"
+msgstr "環状ペプチドを描きました"
+
+#: app/seq.rs
+msgid "Drew the peptide as monomers"
+msgstr "ペプチドをモノマーとして描きました"
+
+#: app/seq.rs
+msgid "Drew the peptide structure"
+msgstr "ペプチドの構造を描きました"
+
+#: elements.rs
+msgid "Dubnium"
+msgstr "ドブニウム"
+
+#: elements.rs
+msgid "Dysprosium"
+msgstr "ジスプロシウム"
+
+#: app/menus.rs
+msgid "Edit"
+msgstr "編集"
+
+#: app/isotope.rs
+msgid "Edit Label…"
+msgstr "ラベルを編集…"
+
+#: app/seq.rs
+msgid "Edit the selected sequence"
+msgstr "選択した配列を編集"
+
+#: app/seq.rs
+msgid "Editing the sequence in the drawing"
+msgstr "ドキュメント内の配列を編集中"
+
+#: app.rs
+msgid "Editing the structure from the document ({} atom): close this window (or use Save) to put your changes into it"
+msgid_plural "Editing the structure from the document ({} atoms): close this window (or use Save) to put your changes into it"
+msgstr[0] "ドキュメントの構造を編集中 ({} 原子)。このウィンドウを閉じるか「保存」を使うと、変更がドキュメントに反映されます"
+
+#: elements.rs
+msgid "Einsteinium"
+msgstr "アインスタイニウム"
+
+#: app/panels.rs
+msgid "Elem. Anal.:"
+msgstr "元素分析:"
+
+#: app.rs app/menus.rs app/nmrui.rs
+msgid "Encapsulated PostScript (*.eps)"
+msgstr "Encapsulated PostScript (*.eps)"
+
+#: hotkeys.rs
+msgid "Enter"
+msgstr "Enter"
+
+#: app.rs
+msgid "Enter to apply"
+msgstr "Enter で適用"
+
+#: sugars.rs
+msgid "Envelope"
+msgstr "封筒形"
+
+#: app/menus.rs
+msgid "Equilibrium Arrow"
+msgstr "平衡矢印"
+
+#: arrows.rs
+msgid "Equilibrium arrow"
+msgstr "平衡矢印"
+
+#: icons.rs
+msgid "Eraser"
+msgstr "消しゴム"
+
+#: elements.rs
+msgid "Erbium"
+msgstr "エルビウム"
+
+#: app/nmrui.rs
+msgid "Estimated offline from additive increment rules, corrected (✓) with measured shifts from about 3,500 published compounds with the same surroundings (typical error ±0.2 ppm for ¹H, ±2–5 ppm for ¹³C). Equivalent atoms share a peak; diastereotopic protons, long-range couplings and second-order effects are not modelled. OH and NH shifts depend on concentration and solvent."
+msgstr "加成則によりオフラインで推算し、同じ環境をもつ約 3,500 件の報告済み化合物の実測シフトで補正しています (✓)。典型的な誤差は ¹H で ±0.2 ppm、¹³C で ±2–5 ppm です。等価な原子は 1 本のピークになります。ジアステレオトピックなプロトン、遠隔カップリング、二次の効果は考慮していません。OH と NH のシフトは濃度と溶媒に依存します。"
+
+#: app/panels.rs
+msgid "Estimates calculated on this computer: Joback group contributions (temperatures, critical values, energies), Moriguchi Log P, atom-refractivity MR and Ertl tPSA."
+msgstr "このコンピュータで計算した推算値: Joback の原子団寄与法 (温度、臨界値、エネルギー)、Moriguchi の Log P、原子屈折による MR、Ertl の tPSA。"
+
+#: elements.rs
+msgid "Europium"
+msgstr "ユウロピウム"
+
+#: app/menus.rs
+msgid "Evenly"
+msgstr "等間隔"
+
+#: app/arrowpick.rs
+msgid "Every arrow style: head sizes, half heads, curved, block, no-go, equilibrium and rotation arrows"
+msgstr "すべての矢印スタイル: 矢じりのサイズ、片側の矢じり、曲がった矢印、ブロック矢印、禁止矢印、平衡矢印、回転矢印"
+
+#: app/panels.rs app/seq.rs
+msgid "Exact Mass:"
+msgstr "精密質量:"
+
+#: app/menus.rs
+msgid "Expand Label"
+msgstr "ラベルを展開"
+
+#: app.rs
+msgid "Expanded {} label"
+msgid_plural "Expanded {} labels"
+msgstr[0] "{} 個のラベルを展開しました"
+
+#: app/menus.rs
+msgid "Export"
+msgstr "書き出す"
+
+#: app.rs app/menus.rs
+msgid "FASTA sequences (*.fasta)"
+msgstr "FASTA 配列 (*.fasta)"
+
+#: elements.rs
+msgid "Fermium"
+msgstr "フェルミウム"
+
+#: app/menus.rs
+msgid "File"
+msgstr "ファイル"
+
+#: app.rs
+msgid "Files"
+msgstr "ファイル"
+
+#: sugars.rs
+msgid "Fischer projection"
+msgstr "フィッシャー投影式"
+
+#: app.rs
+msgid "Fit"
+msgstr "合わせる"
+
+#: app.rs
+msgid "Fit drawing to window (⌘0)"
+msgstr "図をウィンドウに合わせる (⌘0)"
+
+#: app/menus.rs
+msgid "Fit to Window"
+msgstr "ウィンドウに合わせる"
+
+#: app/menus.rs
+msgid "Fixed Angles"
+msgstr "角度を固定"
+
+#: app/menus.rs
+msgid "Fixed Lengths"
+msgstr "長さを固定"
+
+#: app.rs
+msgid "Fixed angles off"
+msgstr "角度の固定: オフ"
+
+#: app.rs
+msgid "Fixed angles on"
+msgstr "角度の固定: オン"
+
+#: app.rs
+msgid "Fixed lengths off"
+msgstr "長さの固定: オフ"
+
+#: app.rs
+msgid "Fixed lengths on"
+msgstr "長さの固定: オン"
+
+#: elements.rs
+msgid "Flerovium"
+msgstr "フレロビウム"
+
+#: app/menus.rs
+msgid "Flip Horizontal"
+msgstr "左右に反転"
+
+#: app/menus.rs
+msgid "Flip Vertical"
+msgstr "上下に反転"
+
+#: app.rs
+msgid "Flipped horizontally"
+msgstr "左右に反転しました"
+
+#: app.rs
+msgid "Flipped vertically"
+msgstr "上下に反転しました"
+
+#: elements.rs
+msgid "Fluorine"
+msgstr "フッ素"
+
+#: app/menus.rs
+msgid "Font size of the labels of the selected atoms"
+msgstr "選択した原子のラベルのフォントサイズ"
+
+#: app/menus.rs
+msgid "Font size of the selected text and of new text"
+msgstr "選択したテキストと新しいテキストのフォントサイズ"
+
+#: app.rs
+msgid "For new lines and shapes."
+msgstr "新しい線と図形に使います。"
+
+#: app.rs
+msgid "For the selected shapes and new ones."
+msgstr "選択した図形と新しい図形に使います。"
+
+#: app/menus.rs
+msgid "Foreground (Black)"
+msgstr "前景 (黒)"
+
+#: app/tpl.rs
+msgid "Form:"
+msgstr "形:"
+
+#: app/menus.rs
+msgid "Formula"
+msgstr "化学式"
+
+#: app/menus.rs
+msgctxt "text style"
+msgid "Formula"
+msgstr "化学式"
+
+#: app/panels.rs app/seq.rs
+msgid "Formula:"
+msgstr "分子式:"
+
+#: elements.rs
+msgid "Francium"
+msgstr "フランシウム"
+
+#: app.rs
+msgid "Free software under the MIT License."
+msgstr "MIT ライセンスのフリーソフトウェアです。"
+
+#: cdx.rs
+msgid "From the file"
+msgstr "ファイルの値"
+
+#: sugars.rs
+msgid "Fructo"
+msgstr "フルクト"
+
+#: sugars.rs
+msgid "Fructose"
+msgstr "フルクトース"
+
+#: sugars.rs
+msgid "Fuco"
+msgstr "フコ"
+
+#: sugars.rs
+msgid "Fucose (6-deoxygalactose)"
+msgstr "フコース (6-デオキシガラクトース)"
+
+#: templates.rs
+msgid "Furan"
+msgstr "フラン"
+
+#: app/tpl.rs
+msgid "Furanose"
+msgstr "フラノース"
+
+#: app/seq.rs
+msgid "GC content:"
+msgstr "GC 含量:"
+
+#: templates.rs
+msgid "GMP"
+msgstr "GMP"
+
+#: elements.rs
+msgid "Gadolinium"
+msgstr "ガドリニウム"
+
+#: sugars.rs
+msgid "Galacto"
+msgstr "ガラクト"
+
+#: sugars.rs
+msgid "Galactose"
+msgstr "ガラクトース"
+
+#: elements.rs
+msgid "Gallium"
+msgstr "ガリウム"
+
+#: app.rs
+msgid "Gap between objects:"
+msgstr "オブジェクト間の間隔:"
+
+#: app/menus.rs
+msgid "Gap…"
+msgstr "間隔…"
+
+#: elements.rs
+msgid "Germanium"
+msgstr "ゲルマニウム"
+
+#: props.rs
+msgid "Gibbs Energy"
+msgstr "ギブズエネルギー"
+
+#: sugars.rs
+msgid "Gluco"
+msgstr "グルコ"
+
+#: app.rs sugars.rs
+msgid "Glucose"
+msgstr "グルコース"
+
+#: templates.rs
+msgid "Glutamic acid"
+msgstr "グルタミン酸"
+
+#: templates.rs
+msgid "Glutamine"
+msgstr "グルタミン"
+
+#: templates.rs
+msgid "Glycine"
+msgstr "グリシン"
+
+#: elements.rs
+msgid "Gold"
+msgstr "金"
+
+#: app/colorpick.rs app/menus.rs
+msgid "Green"
+msgstr "緑"
+
+#: app/menus.rs
+msgid "Gray"
+msgstr "グレー"
+
+#: app/nmrui.rs
+msgid "Group"
+msgstr "基"
+
+#: app/menus.rs
+msgctxt "verb"
+msgid "Group"
+msgstr "グループ化"
+
+#: app/menus.rs
+msgid "Group / Ungroup"
+msgstr "グループ化 / グループ解除"
+
+#: app/menus.rs
+msgid "Grouped: the objects are now selected and moved together"
+msgstr "グループ化しました。オブジェクトはまとめて選択・移動されます"
+
+#: templates.rs
+msgid "Guanine"
+msgstr "グアニン"
+
+#: templates.rs
+msgid "Guanine (G), a purine base of DNA and RNA"
+msgstr "グアニン (G)、DNA と RNA のプリン塩基"
+
+#: templates.rs
+msgid "Guanosine 5′-monophosphate (G)"
+msgstr "グアノシン 5′-一リン酸 (G)"
+
+#: sugars.rs
+msgid "Gulo"
+msgstr "グロ"
+
+#: sugars.rs
+msgid "Gulose"
+msgstr "グロース"
+
+#: app/panels.rs
+msgid "H-bond acceptors:"
+msgstr "水素結合アクセプター:"
+
+#: app/panels.rs
+msgid "H-bond donors:"
+msgstr "水素結合ドナー:"
+
+#: elements.rs
+msgid "Hafnium"
+msgstr "ハフニウム"
+
+#: sugars.rs
+msgid "Half-chair"
+msgstr "半いす形"
+
+#: app.rs
+msgid "Hash spacing"
+msgstr "破線くさびの間隔"
+
+#: icons.rs
+msgid "Hashed Wedged Bond"
+msgstr "破線くさび形結合"
+
+#: elements.rs
+msgid "Hassium"
+msgstr "ハッシウム"
+
+#: sugars.rs
+msgid "Haworth projection"
+msgstr "ハース投影式"
+
+#: props.rs
+msgid "Heat of Form"
+msgstr "生成エンタルピー"
+
+#: app/panels.rs
+msgid "Heavy atoms:"
+msgstr "重原子:"
+
+#: app/panels.rs
+msgid "Height:"
+msgstr "高さ:"
+
+#: elements.rs
+msgid "Helium"
+msgstr "ヘリウム"
+
+#: app/menus.rs app/panels.rs macapp.rs
+msgid "Help"
+msgstr "ヘルプ"
+
+#: app/panels.rs
+msgid "Henry's Law"
+msgstr "ヘンリー定数"
+
+#: app/colorpick.rs
+msgid "Hex code of the color, as on web pages"
+msgstr "Web ページと同じ、色の 16 進コード"
+
+#: templates.rs
+msgid "Hexoses"
+msgstr "ヘキソース"
+
+#: macapp.rs
+msgid "Hide Formula"
+msgstr "Formula を隠す"
+
+#: macapp.rs
+msgid "Hide Others"
+msgstr "ほかを隠す"
+
+#: app.rs
+msgid "Hide implicit hydrogens"
+msgstr "暗黙の水素を隠す"
+
+#: templates.rs
+msgid "Histidine"
+msgstr "ヒスチジン"
+
+#: elements.rs
+msgid "Holmium"
+msgstr "ホルミウム"
+
+#: app/menus.rs
+msgid "Horizontally"
+msgstr "左右方向"
+
+#: app/menus.rs
+msgid "Hot Keys Cheat Sheet"
+msgstr "ホットキー一覧"
+
+#: app.rs
+msgid "Hot key {}: {}"
+msgstr "ホットキー {}: {}"
+
+#: app.rs
+msgid "Hot keys"
+msgstr "ホットキー"
+
+#: app/colorpick.rs
+msgid "Hue"
+msgstr "色相"
+
+#: elements.rs
+msgid "Hydrogen"
+msgstr "水素"
+
+#: app.rs
+msgid "ISIS/Sketch files use a closed, undocumented format, so this app can't read them. Save them as .mol or .cdxml from the program that made them."
+msgstr "ISIS/Sketch ファイルは非公開の閉じた形式のため、このアプリでは読み込めません。作成したプログラムで .mol または .cdxml として保存してください。"
+
+#: app/panels.rs
+msgid "IUPAC name:"
+msgstr "IUPAC 名:"
+
+#: sugars.rs
+msgid "Ido"
+msgstr "イド"
+
+#: sugars.rs
+msgid "Idose"
+msgstr "イドース"
+
+#: templates.rs
+msgid "Imidazole"
+msgstr "イミダゾール"
+
+#: app/shapeui.rs
+msgid "In front of the other shapes, arrows and text (⌘[)"
+msgstr "ほかの図形、矢印、テキストの前面へ (⌘[)"
+
+#: app.rs
+msgid "Independent project, not affiliated with or endorsed by any chemistry software company or publisher. File-format and journal names are used only to describe compatibility."
+msgstr "独立したプロジェクトであり、化学ソフトウェア会社や出版社との提携関係はなく、その承認も受けていません。ファイル形式名と学術誌名は互換性を示すためだけに使っています。"
+
+#: app.rs
+msgid "Index:"
+msgstr "添字:"
+
+#: elements.rs
+msgid "Indium"
+msgstr "インジウム"
+
+#: app.rs templates.rs
+msgid "Indole"
+msgstr "インドール"
+
+#: app/panels.rs
+msgid "Info"
+msgstr "情報"
+
+#: app/menus.rs
+msgid "Insert File…"
+msgstr "ファイルを挿入…"
+
+#: app.rs
+msgid "Insert Name"
+msgstr "名称を挿入"
+
+#: app.rs
+msgid "Insert SMILES"
+msgstr "SMILES を挿入"
+
+#: app/menus.rs
+msgid "Insert SMILES…"
+msgstr "SMILES を挿入…"
+
+#: app.rs
+msgid "Insert Structure"
+msgstr "構造を挿入"
+
+#: app.rs
+msgid "Inserted structure from SMILES"
+msgstr "SMILES から構造を挿入しました"
+
+#: app.rs app/menus.rs
+msgid "Inserted {}"
+msgstr "{} を挿入しました"
+
+#: app/panels.rs
+msgid "Intensity"
+msgstr "強度"
+
+#: app/menus.rs
+msgid "Invert Selection"
+msgstr "選択範囲を反転"
+
+#: elements.rs
+msgid "Iodine"
+msgstr "ヨウ素"
+
+#: app/panels.rs
+msgid "Ion:"
+msgstr "イオン:"
+
+#: elements.rs
+msgid "Iridium"
+msgstr "イリジウム"
+
+#: elements.rs
+msgid "Iron"
+msgstr "鉄"
+
+#: templates.rs
+msgid "Isoleucine"
+msgstr "イソロイシン"
+
+#: app/isotope.rs app/menus.rs
+msgid "Isotope"
+msgstr "同位体"
+
+#: app/nmrui.rs
+msgid "Isotope enrichment:"
+msgstr "同位体濃縮度:"
+
+#: app/panels.rs
+msgid "Isotope peaks of the ion a mass spectrometer sees: [M+H]⁺ for a neutral molecule, the molecule itself if it is a cation or an anion"
+msgstr "質量分析計で観測されるイオンの同位体ピーク: 中性分子では [M+H]⁺、カチオンやアニオンではその化学種自身"
+
+#: app.rs
+msgid "It is larger than one page."
+msgstr "1 ページより大きいです。"
+
+#: app.rs
+msgid "It spreads over {} page ({} across, {} down)."
+msgid_plural "It spreads over {} pages ({} across, {} down)."
+msgstr[0] "{} ページにわたります (横 {}、縦 {})。"
+
+#: app/menus.rs
+msgid "Italic"
+msgstr "イタリック"
+
+#: app/menus.rs
+msgid "Italic (⌘I)"
+msgstr "イタリック (⌘I)"
+
+#: app/menus.rs
+msgid "Its tables, also sorted by shift (free PDF at the Caltech library)"
+msgstr "論文の表、シフト順の表も収録 (Caltech 図書館の無料 PDF)"
+
+#: app/nmrui.rs
+msgid "J (Hz)"
+msgstr "J (Hz)"
+
+#: app.rs
+msgid "Joined atoms"
+msgstr "原子を結合しました"
+
+#: app/menus.rs
+msgid "Justified"
+msgstr "両端揃え"
+
+#: app/menus.rs
+msgid "Justify"
+msgstr "両端揃え"
+
+#: props.rs
+msgid "K"
+msgstr "K"
+
+#: app.rs
+msgid "Keys"
+msgstr "キー"
+
+#: elements.rs
+msgid "Krypton"
+msgstr "クリプトン"
+
+#: arrange.rs
+msgid "L/R Centers"
+msgstr "左右中央揃え"
+
+#: app.rs
+msgid "Label font"
+msgstr "ラベルのフォント"
+
+#: hotkeys.rs
+msgid "Label {}"
+msgstr "ラベル {}"
+
+#: app.rs
+msgid "Labels: {}"
+msgstr "ラベル: {}"
+
+#: app.rs
+msgid "Landscape"
+msgstr "横"
+
+#: app/menus.rs
+msgid "Language"
+msgstr "言語"
+
+#: elements.rs
+msgid "Lanthanum"
+msgstr "ランタン"
+
+#: icons.rs
+msgid "Lasso"
+msgstr "投げなわ"
+
+#: elements.rs
+msgid "Lawrencium"
+msgstr "ローレンシウム"
+
+#: elements.rs
+msgid "Lead"
+msgstr "鉛"
+
+#: app/menus.rs
+msgid "Left"
+msgstr "左揃え"
+
+#: arrange.rs
+msgid "Left Edges"
+msgstr "左端"
+
+#: app/menus.rs
+msgid "Leftover solvents, water, grease and other common impurities give known peaks in ¹H and ¹³C spectra. This paper lists them in 12 deuterated solvents, CDCl₃, DMSO-d₆ and CD₂Cl₂ among them:"
+msgstr "残留溶媒、水、グリースなどのよくある不純物は、¹H および ¹³C スペクトルに既知のピークを与えます。この論文は、CDCl₃、DMSO-d₆、CD₂Cl₂ を含む 12 種類の重水素化溶媒での値を一覧にしています:"
+
+#: app/seq.rs
+msgid "Length:"
+msgstr "長さ:"
+
+#: doc.rs
+msgid "Letter"
+msgstr "レター"
+
+#: templates.rs
+msgid "Leucine"
+msgstr "ロイシン"
+
+#: app.rs
+msgid "LibreOffice (Writer, Calc, Impress, Draw) pastes a picture whenever the copy includes one, while Word needs the picture to paste an object. So for LibreOffice use Edit ▸ Copy for LibreOffice (Ctrl+Shift+C), or turn on Edit ▸ Copy for LibreOffice by Default; the normal Copy is for Word and other programs. In LibreOffice, Paste Special ▸ Formula Structure also works after a normal Copy."
+msgstr "LibreOffice (Writer、Calc、Impress、Draw) は、コピーに画像が含まれていると必ず画像をペーストします。一方、Word はオブジェクトのペーストに画像を必要とします。そのため LibreOffice では 編集 ▸ LibreOffice 用にコピー (Ctrl+Shift+C) を使うか、編集 ▸ 標準で LibreOffice 用にコピー をオンにしてください。通常の「コピー」は Word とほかのプログラム用です。LibreOffice では、通常のコピーのあとでも 形式を選択して貼り付け ▸ Formula Structure が使えます。"
+
+#: app.rs
+msgid "Line"
+msgstr "線"
+
+#: app/shapeui.rs
+msgid "Line ends"
+msgstr "線端"
+
+#: app/shapeui.rs
+msgid "Line type"
+msgstr "線の種類"
+
+#: app.rs
+msgid "Line width"
+msgstr "線の太さ"
+
+#: app/shapeui.rs
+msgid "Lines and shapes"
+msgstr "線と図形"
+
+#: app/menus.rs
+msgid "List Nicknames"
+msgstr "略号の一覧"
+
+#: elements.rs
+msgid "Lithium"
+msgstr "リチウム"
+
+#: elements.rs
+msgid "Livermorium"
+msgstr "リバモリウム"
+
+#: props.rs
+msgid "Log P"
+msgstr "Log P"
+
+#: doc.rs
+msgid "Long and short dashes"
+msgstr "一点鎖線"
+
+#: doc.rs
+msgid "Long dashes"
+msgstr "長い破線"
+
+#: elements.rs
+msgid "Lutetium"
+msgstr "ルテチウム"
+
+#: templates.rs
+msgid "Lysine"
+msgstr "リシン"
+
+#: sugars.rs
+msgid "Lyxo"
+msgstr "リキソ"
+
+#: sugars.rs
+msgid "Lyxose"
+msgstr "リキソース"
+
+#: app.rs
+msgid "MDL Molfile (*.mol)"
+msgstr "MDL Molfile (*.mol)"
+
+#: app.rs app/menus.rs
+msgid "MDL Molfile V2000 (*.mol)"
+msgstr "MDL Molfile V2000 (*.mol)"
+
+#: app/menus.rs
+msgid "MDL Molfile V3000 (*.mol)"
+msgstr "MDL Molfile V3000 (*.mol)"
+
+#: props.rs
+msgid "MR"
+msgstr "MR"
+
+#: app/menus.rs
+msgid "Magenta"
+msgstr "マゼンタ"
+
+#: elements.rs
+msgid "Magnesium"
+msgstr "マグネシウム"
+
+#: app/menus.rs
+msgid "Magnify"
+msgstr "大きくする"
+
+#: app/menus.rs
+msgid "Magnify / Reduce"
+msgstr "大きくする / 小さくする"
+
+#: elements.rs
+msgid "Manganese"
+msgstr "マンガン"
+
+#: sugars.rs
+msgid "Manno"
+msgstr "マンノ"
+
+#: sugars.rs
+msgid "Mannose"
+msgstr "マンノース"
+
+#: app.rs
+msgid "Margin width"
+msgstr "余白の幅"
+
+#: app.rs
+msgid "Margins"
+msgstr "余白"
+
+#: app/menus.rs
+msgid "Mark a nitrogen as ¹⁵N first (right-click ▸ Isotope, or type 15N)"
+msgstr "先に窒素を ¹⁵N に指定してください (右クリック ▸ 同位体、または 15N と入力)"
+
+#: icons.rs
+msgid "Marquee"
+msgstr "長方形選択"
+
+#: app.rs
+msgid "Marquee or Lasso: drag around things; Shift adds. Double-click selects a whole structure. Drag a selection to move it; dropping an atom onto another joins them."
+msgstr "長方形選択または投げなわ: オブジェクトを囲みます。Shift で選択に追加します。ダブルクリックで構造全体を選択します。選択範囲をドラッグすると移動します。原子を別の原子に重ねると結合します。"
+
+#: app/panels.rs
+msgid "Mass Spectrum (predicted)"
+msgstr "質量スペクトル (予測)"
+
+#: app/isotope.rs
+msgid "Mass number:"
+msgstr "質量数:"
+
+#: app.rs
+msgid "Measured from the edge of one object to the edge of the next; the first object stays in place."
+msgstr "オブジェクトの端から次のオブジェクトの端までを測ります。最初のオブジェクトは動きません。"
+
+#: elements.rs
+msgid "Meitnerium"
+msgstr "マイトネリウム"
+
+#: props.rs
+msgid "Melting Point"
+msgstr "融点"
+
+#: elements.rs
+msgid "Mendelevium"
+msgstr "メンデレビウム"
+
+#: elements.rs
+msgid "Mercury"
+msgstr "水銀"
+
+#: templates.rs
+msgid "Methionine"
+msgstr "メチオニン"
+
+#: macapp.rs
+msgid "Minimize"
+msgstr "しまう"
+
+#: app/panels.rs app/seq.rs
+msgid "Mol. Wt.:"
+msgstr "分子量:"
+
+#: app/menus.rs
+msgid "Molfile"
+msgstr "Molfile"
+
+#: elements.rs
+msgid "Molybdenum"
+msgstr "モリブデン"
+
+#: app/panels.rs
+msgid "Monoisotopic m/z:"
+msgstr "モノアイソトピック m/z:"
+
+#: app/panels.rs
+msgid "Monoisotopic mass: the most abundant isotope of every element (an ion's charge is included)"
+msgstr "モノアイソトピック質量: 各元素の最も多い同位体による質量 (イオンの電荷を考慮)"
+
+#: app/arrowpick.rs
+msgid "More Styles ▾"
+msgstr "その他のスタイル ▾"
+
+#: elements.rs
+msgid "Moscovium"
+msgstr "モスコビウム"
+
+#: app/panels.rs
+msgid "Most abundant m/z:"
+msgstr "最も強い m/z:"
+
+#: app/menus.rs
+msgid "Move selection by 1 pt / 10 pt"
+msgstr "選択範囲を 1 pt / 10 pt 移動"
+
+#: app.rs
+msgid "Move the mouse to place the ring; release to add it (pull far from an atom to hang it by a bond)"
+msgstr "マウスを動かして環の位置を決め、離すと追加します (原子から遠くへ引くと、結合を介してつながります)"
+
+#: app.rs
+msgid "Moved the charge sign (double-click it to put it back)"
+msgstr "電荷記号を移動しました (ダブルクリックで元の位置に戻ります)"
+
+#: app.rs
+msgid "Moved the isotope number (double-click it to put it back)"
+msgstr "同位体の数字を移動しました (ダブルクリックで元の位置に戻ります)"
+
+#: app.rs
+msgid "Moved the line's end"
+msgstr "線の端を移動しました"
+
+#: app/nmrui.rs
+msgid "Mult."
+msgstr "多重度"
+
+#: nmr.rs
+msgid "N on phosphorane"
+msgstr "ホスホラン上の N"
+
+#: nmr.rs
+msgid "NH (amide)"
+msgstr "NH (アミド)"
+
+#: nmr.rs
+msgid "NH⁺ (amidinium)"
+msgstr "NH⁺ (アミジニウム)"
+
+#: nmr.rs
+msgid "NH⁺ (ammonium)"
+msgstr "NH⁺ (アンモニウム)"
+
+#: nmr.rs
+msgid "NH⁺ (aromatic)"
+msgstr "NH⁺ (芳香族)"
+
+#: nmr.rs
+msgid "NH⁺ (iminium)"
+msgstr "NH⁺ (イミニウム)"
+
+#: nmr.rs
+msgid "NH₂⁺ (ammonium)"
+msgstr "NH₂⁺ (アンモニウム)"
+
+#: nmr.rs
+msgid "NH₃⁺ (ammonium)"
+msgstr "NH₃⁺ (アンモニウム)"
+
+#: app/panels.rs
+msgid "NMR"
+msgstr "NMR"
+
+#: app/menus.rs
+msgid "NMR Shifts of Impurities"
+msgstr "不純物の NMR シフト"
+
+#: app/nmrui.rs
+msgid "NMR Spectrum (predicted)"
+msgstr "NMR スペクトル (予測)"
+
+#: app/menus.rs
+msgid "Name"
+msgstr "名称"
+
+#: app.rs
+msgid "Name to Structure"
+msgstr "名称から構造へ"
+
+#: app/panels.rs
+msgid "Name ↔ Structure"
+msgstr "名称 ↔ 構造"
+
+#: app/seq.rs
+msgid "Name:"
+msgstr "名称:"
+
+#: app.rs templates.rs
+msgid "Naphthalene"
+msgstr "ナフタレン"
+
+#: app/isotope.rs
+msgid "Natural {}"
+msgstr "天然の{}"
+
+#: app/panels.rs
+msgid "Needs a licensed calculator that is not included"
+msgstr "同梱されていない有償の計算プログラムが必要です"
+
+#: icons.rs
+msgid "Negative Charge"
+msgstr "負電荷"
+
+#: elements.rs
+msgid "Neodymium"
+msgstr "ネオジム"
+
+#: elements.rs
+msgid "Neon"
+msgstr "ネオン"
+
+#: elements.rs
+msgid "Neptunium"
+msgstr "ネプツニウム"
+
+#: app.rs
+msgid "New"
+msgstr "新規"
+
+#: app/seq.rs
+msgctxt "sequence"
+msgid "New"
+msgstr "新規"
+
+#: app/menus.rs
+msgid "New Document"
+msgstr "新規ドキュメント"
+
+#: app.rs
+msgid "New document"
+msgstr "新規ドキュメント"
+
+#: app.rs
+msgid "New document in a new window (⌘N)"
+msgstr "新しいウィンドウで新規ドキュメントを作成 (⌘N)"
+
+#: app.rs
+msgid "New document with the “{}” settings"
+msgstr "「{}」の設定で新規ドキュメントを作成しました"
+
+#: app/menus.rs
+msgid "New from Stationery"
+msgstr "テンプレートから新規作成"
+
+#: elements.rs
+msgid "Nickel"
+msgstr "ニッケル"
+
+#: app/menus.rs
+msgid "Nickname"
+msgstr "略号"
+
+#: app/menus.rs
+msgid "Nicknames"
+msgstr "略号"
+
+#: elements.rs
+msgid "Nihonium"
+msgstr "ニホニウム"
+
+#: elements.rs
+msgid "Niobium"
+msgstr "ニオブ"
+
+#: elements.rs
+msgid "Nitrogen"
+msgstr "窒素"
+
+#: app/nmrui.rs
+msgid "No fluorine in this structure."
+msgstr "この構造にフッ素はありません。"
+
+#: app/seq.rs
+msgid "No formula: the sequence has letters without a fixed composition (X, N, B, Z, gaps or stops)."
+msgstr "化学式なし: 組成が定まらない文字が配列に含まれています (X、N、B、Z、ギャップ、終止)。"
+
+#: app.rs
+msgid "No group labels to expand (known: Me, Et, Ph, OMe, CO2H, NO2, Boc, …)"
+msgstr "展開できる基のラベルがありません (対応: Me、Et、Ph、OMe、CO2H、NO2、Boc…)"
+
+#: app/menus.rs
+msgid "No name found for this structure"
+msgstr "この構造の名称は見つかりませんでした"
+
+#: app/menus.rs
+msgid "No name found for this structure (names come from a built-in list and rules for simple compounds)"
+msgstr "この構造の名称は見つかりませんでした (名称は内蔵リストと簡単な化合物の規則から求めています)"
+
+#: app/nmrui.rs
+msgid "No phosphorus in this structure."
+msgstr "この構造にリンはありません。"
+
+#: app/menus.rs
+msgid "No problems found"
+msgstr "問題は見つかりませんでした"
+
+#: app/menus.rs
+msgid "No recent documents"
+msgstr "最近使ったドキュメントはありません"
+
+#: app/seq.rs
+msgid "No sequence found in that text"
+msgstr "このテキストに配列は見つかりませんでした"
+
+#: app/seq.rs
+msgid "No sequences in {}"
+msgstr "{} に配列がありません"
+
+#: app/menus.rs
+msgid "No-Go Arrow"
+msgstr "禁止矢印"
+
+#: arrows.rs
+msgid "No-go arrow (crossed)"
+msgstr "禁止矢印 (×印)"
+
+#: arrows.rs
+msgid "No-go arrow (slashed)"
+msgstr "禁止矢印 (斜線)"
+
+#: elements.rs
+msgid "Nobelium"
+msgstr "ノーベリウム"
+
+#: templates.rs
+msgid "Norbornane"
+msgstr "ノルボルナン"
+
+#: templates.rs
+msgid "Norbornene"
+msgstr "ノルボルネン"
+
+#: app/isotope.rs
+msgid "Not in the isotope table: shown, but masses use the natural element."
+msgstr "同位体表にありません。表示はされますが、質量には天然の元素を使います。"
+
+#: app.rs
+msgid "Not included"
+msgstr "含まれていません"
+
+#: app/nmrui.rs
+msgid "Not included (label not understood): {}"
+msgstr "含まれていません (認識できないラベル): {}"
+
+#: app/seq.rs
+msgid "Not {} letters: {}{}"
+msgstr "無効な文字 ({}): {}{}"
+
+#: app/menus.rs
+msgid "Nothing to print"
+msgstr "印刷するものがありません"
+
+#: templates.rs
+msgid "Nucleic Bases"
+msgstr "核酸塩基"
+
+#: app.rs
+msgid "Number of repeats (e.g. 3) or a label such as n, shown at the lower right of the brackets. Leave empty for none."
+msgstr "繰り返しの数 (例: 3) または n などの記号。かっこの右下に表示されます。不要なら空のままにします。"
+
+#: app/menus.rs
+msgid "Numbers after letters become subscripts (⌘F)"
+msgstr "文字のあとの数字を下付きにします (⌘F)"
+
+#: nmr.rs
+msgid "OH (H-bonded)"
+msgstr "OH (水素結合)"
+
+#: app.rs
+msgid "OK"
+msgstr "OK"
+
+#: app/menus.rs
+msgid "Object"
+msgstr "オブジェクト"
+
+#: elements.rs
+msgid "Oganesson"
+msgstr "オガネソン"
+
+#: app.rs
+msgid "On Windows, Word, PowerPoint and Excel paste it as a Formula Structure object. Double-click the object to edit it here; closing this window (or Save) puts the changes back into the document or slide. Their Insert ▸ Object also lists Formula Structure."
+msgstr "Windows では、Word、PowerPoint、Excel に「Formula Structure」オブジェクトとしてペーストされます。オブジェクトをダブルクリックするとここで編集できます。このウィンドウを閉じるか「保存」を使うと、変更が文書やスライドに反映されます。各プログラムの 挿入 ▸ オブジェクト にも「Formula Structure」があります。"
+
+#: app.rs
+msgid "On a bond"
+msgstr "結合の上"
+
+#: app.rs
+msgid "On an atom"
+msgstr "原子の上"
+
+#: app/menus.rs
+msgid "On: Copy (Ctrl+C) makes the copy for LibreOffice (an object you can double-click to edit here), and Ctrl+Shift+C the copy for Word and other programs. Off: the other way round. Word can't paste the LibreOffice copy. Remembered."
+msgstr "オン: 「コピー」(Ctrl+C) は LibreOffice 用 (ダブルクリックでここで編集できるオブジェクト)、Ctrl+Shift+C は Word とほかのプログラム用になります。オフ: その逆です。LibreOffice 用のコピーは Word にペーストできません。この設定は保存されます。"
+
+#: app.rs
+msgid "Online features run by the original vendor (cloud storage and sharing, account sign-in, online name and property services) are left out. Everything here works offline."
+msgstr "元の開発元が運営するオンライン機能 (クラウド保存と共有、アカウントのサインイン、オンラインの名称・物性サービス) は含まれていません。ここにあるものはすべてオフラインで動作します。"
+
+#: app/seq.rs
+msgid "Only the 20 standard amino acids (and U) can be drawn as a structure"
+msgstr "構造として描けるのは標準アミノ酸 20 種 (と U) だけです"
+
+#: app/menus.rs
+msgid "Only the object, no pictures: LibreOffice (Writer, Calc, Impress, Draw) pastes an object you can double-click to edit here. Word can't paste this copy; use the normal Copy for Word."
+msgstr "オブジェクトのみで画像なし: LibreOffice (Writer、Calc、Impress、Draw) に、ダブルクリックでここで編集できるオブジェクトをペーストします。Word にはペーストできません。Word には通常の「コピー」を使ってください。"
+
+#: app.rs
+msgid "Open"
+msgstr "開く"
+
+#: app/seq.rs
+msgid "Open FASTA…"
+msgstr "FASTA を開く…"
+
+#: app/menus.rs
+msgid "Open Recent"
+msgstr "最近使った項目を開く"
+
+#: app/menus.rs
+msgid "Open Templates"
+msgstr "テンプレートを開く"
+
+#: app.rs
+msgid "Open a file (⌘O)"
+msgstr "ファイルを開く (⌘O)"
+
+#: app/tpl.rs
+msgid "Open chain"
+msgstr "開鎖形"
+
+#: app.rs
+msgid "Open the embedded objects log"
+msgstr "埋め込みオブジェクトのログを開く"
+
+#: app.rs
+msgid "Opened a new document in a new window; this drawing stays here"
+msgstr "新しいウィンドウで新規ドキュメントを開きました。このドキュメントはここに残ります"
+
+#: app/menus.rs
+msgid "Opened the drawing in the system viewer; print from there"
+msgstr "図をシステムのビューアで開きました。印刷はそこから行ってください"
+
+#: app.rs
+msgid "Opened {}"
+msgstr "{} を開きました"
+
+#: app.rs
+msgid "Opened {} — {} item this app can't show is kept and will be saved back unchanged"
+msgid_plural "Opened {} — {} items this app can't show are kept and will be saved back unchanged"
+msgstr[0] "{} を開きました — このアプリで表示できない {} 個の項目は保持され、保存時にそのまま書き戻されます"
+
+#: app.rs
+msgid "Opening {} in a new window"
+msgstr "{} を新しいウィンドウで開いています"
+
+#: app.rs
+msgid "Opens and saves CDX and CDXML documents (.cdx, .cdxml, .ctp), molfiles V2000/V3000, SD files, reaction files V2000/V3000, CML and SMILES. Exports PDF, EPS, SVG, PNG, JPEG, GIF, BMP and TIFF. Parts of a CDX or CDXML document this app can't show are kept and written back when you save in the same format."
+msgstr "CDX / CDXML ドキュメント (.cdx、.cdxml、.ctp)、molfile V2000/V3000、SD ファイル、反応ファイル V2000/V3000、CML、SMILES を開いて保存できます。PDF、EPS、SVG、PNG、JPEG、GIF、BMP、TIFF に書き出せます。CDX / CDXML ドキュメントのうちこのアプリで表示できない部分は保持され、同じ形式で保存すると書き戻されます。"
+
+#: app/menus.rs
+msgid "Open…"
+msgstr "開く…"
+
+#: app/menus.rs
+msgid "Orange"
+msgstr "オレンジ"
+
+#: app/shapeui.rs
+msgctxt "stacking"
+msgid "Order"
+msgstr "重ね順"
+
+#: elements.rs
+msgid "Osmium"
+msgstr "オスミウム"
+
+#: app.rs
+msgid "Other Color"
+msgstr "その他のカラー"
+
+#: app/isotope.rs
+msgid "Other mass numbers: right-click an atom ▸ Isotope."
+msgstr "その他の質量数: 原子を右クリック ▸ 同位体。"
+
+#: app.rs app/menus.rs
+msgid "Other…"
+msgstr "その他…"
+
+#: app.rs
+msgid "Oval"
+msgstr "楕円"
+
+#: app/shapeui.rs
+msgid "Own color"
+msgstr "独自の色"
+
+#: elements.rs
+msgid "Oxygen"
+msgstr "酸素"
+
+#: app.rs
+msgid "Page"
+msgstr "ページ"
+
+#: elements.rs
+msgid "Palladium"
+msgstr "パラジウム"
+
+#: app.rs
+msgid "Paper"
+msgstr "用紙"
+
+#: app.rs
+msgid "Paper size"
+msgstr "用紙サイズ"
+
+#: app.rs
+msgid "Parentheses"
+msgstr "丸かっこ"
+
+#: app/menus.rs app/nmrui.rs app/panels.rs
+msgid "Paste"
+msgstr "ペースト"
+
+#: app/seq.rs
+msgid "Paste FASTA"
+msgstr "FASTA をペースト"
+
+#: app/menus.rs
+msgid "Paste Special"
+msgstr "形式を選択してペースト"
+
+#: app.rs
+msgid "Pasted"
+msgstr "ペーストしました"
+
+#: app/panels.rs
+msgid "Pasted the analysis under the structure"
+msgstr "解析結果を構造の下にペーストしました"
+
+#: app/nmrui.rs
+msgid "Pasted the predicted NMR peaks under the structure"
+msgstr "予測した NMR ピークを構造の下にペーストしました"
+
+#: app/panels.rs
+msgid "Pasted the properties under the structure"
+msgstr "物性を構造の下にペーストしました"
+
+#: app.rs
+msgid "Pasted the structure from the clipboard; edit it, then Copy and paste it back"
+msgstr "クリップボードの構造をペーストしました。編集したら、コピーして元の場所にペーストしてください"
+
+#: app/panels.rs
+msgid "Peaks ({})"
+msgstr "ピーク ({})"
+
+#: templates.rs
+msgid "Pentoses"
+msgstr "ペントース"
+
+#: app/panels.rs
+msgid "Periodic Table"
+msgstr "周期表"
+
+#: templates.rs
+msgid "Phenanthrene"
+msgstr "フェナントレン"
+
+#: templates.rs
+msgid "Phenylalanine"
+msgstr "フェニルアラニン"
+
+#: elements.rs
+msgid "Phosphorus"
+msgstr "リン"
+
+#: app/shapeui.rs
+msgid "Pick a shape above and drag in the drawing. Select one shape and drag the squares on its sides and corners to resize it; Shift at a corner keeps the proportions. A selected line has a square at each end."
+msgstr "上で図形を選び、図の中でドラッグします。図形を 1 つ選択し、辺や角の四角をドラッグするとサイズを変更できます。角で Shift を押すと縦横比を保ちます。選択した線の両端には四角が表示されます。"
+
+#: app/tpl.rs
+msgid "Pick a template first"
+msgstr "先にテンプレートを選んでください"
+
+#: icons.rs
+msgid "Pick a template from the list, then click in the drawing to place it."
+msgstr "リストからテンプレートを選び、ドキュメントをクリックして配置します。"
+
+#: app.rs
+msgid "Pick a tool on the left and click or drag here to draw."
+msgstr "左のツールを選び、ここをクリックまたはドラッグして描きます。"
+
+#: app/tpl.rs
+msgid "Placed {}"
+msgstr "{} を配置しました"
+
+#: app/menus.rs
+msgid "Plain"
+msgstr "標準"
+
+#: app/menus.rs
+msgid "Plain / Bold / Italic / Formula text"
+msgstr "標準 / ボールド / イタリック / 化学式テキスト"
+
+#: app/menus.rs
+msgid "Plain Line"
+msgstr "単純な線"
+
+#: arrows.rs
+msgid "Plain line"
+msgstr "単純な線"
+
+#: app/arrowpick.rs
+msgid "Plain line. Picking a style also changes the selected arrows."
+msgstr "単純な線。スタイルを選ぶと、選択中の矢印も変わります。"
+
+#: elements.rs
+msgid "Platinum"
+msgstr "白金"
+
+#: elements.rs
+msgid "Plutonium"
+msgstr "プルトニウム"
+
+#: app.rs
+msgid "Point at an atom or a bond and type a key. When the pointer is away from the structure, keys act on the hotspot (green dot): the atom you last changed. Arrow keys move the hotspot along bonds; Esc clears it; Delete removes what you point at."
+msgstr "原子または結合を指してキーを押します。ポインタが構造から離れているときは、アクティブな原子 (緑の点)、つまり最後に変更した原子に作用します。矢印キーで結合に沿って移動し、Esc で解除し、Delete で指しているものを削除します。"
+
+#: elements.rs
+msgid "Polonium"
+msgstr "ポロニウム"
+
+#: app.rs
+msgid "Portrait"
+msgstr "縦"
+
+#: app/panels.rs
+msgid "Positions are measured from the ruler origin; Y grows downwards. Angles are counter-clockwise from the right."
+msgstr "位置は定規の原点から測り、Y は下に向かって増えます。角度は右方向から反時計回りに測ります。"
+
+#: icons.rs
+msgid "Positive Charge"
+msgstr "正電荷"
+
+#: elements.rs
+msgid "Potassium"
+msgstr "カリウム"
+
+#: elements.rs
+msgid "Praseodymium"
+msgstr "プラセオジム"
+
+#: app/menus.rs
+msgid "Predict ³¹P-NMR Shifts"
+msgstr "³¹P NMR シフトを予測"
+
+#: app/menus.rs
+msgid "Predict ¹H-NMR Shifts"
+msgstr "¹H NMR シフトを予測"
+
+#: app/menus.rs
+msgid "Predict ¹³C-NMR Shifts"
+msgstr "¹³C NMR シフトを予測"
+
+#: app/menus.rs
+msgid "Predict ¹⁵N-NMR Shifts"
+msgstr "¹⁵N NMR シフトを予測"
+
+#: app/menus.rs
+msgid "Predict ¹⁹F-NMR Shifts"
+msgstr "¹⁹F NMR シフトを予測"
+
+#: app/menus.rs
+msgid "Print…"
+msgstr "プリント…"
+
+#: app.rs
+msgid "Programs that can't hold embedded objects at all (WordCraft, DeckCraft, image editors) always paste a sharp picture with a see-through background. The structure is stored inside that picture, so if the program keeps the picture as it is, copying it back and pasting here gives the editable structure."
+msgstr "埋め込みオブジェクトをまったく扱えないプログラム (WordCraft、DeckCraft、画像編集ソフト) には、常に背景が透明な鮮明な画像がペーストされます。構造はその画像の中に保存されているので、プログラムが画像をそのまま保持していれば、コピーし直してここにペーストすると編集できる構造に戻ります。"
+
+#: templates.rs
+msgid "Proline"
+msgstr "プロリン"
+
+#: elements.rs
+msgid "Promethium"
+msgstr "プロメチウム"
+
+#: app/panels.rs
+msgid "Properties"
+msgstr "物性"
+
+#: app/panels.rs
+msgid "Property"
+msgstr "物性"
+
+#: elements.rs
+msgid "Protactinium"
+msgstr "プロトアクチニウム"
+
+#: sequence.rs
+msgid "Protein"
+msgstr "タンパク質"
+
+#: sugars.rs
+msgid "Psico"
+msgstr "プシコ"
+
+#: sugars.rs
+msgid "Psicose"
+msgstr "プシコース"
+
+#: app.rs templates.rs
+msgid "Purine"
+msgstr "プリン"
+
+#: app/menus.rs
+msgid "Purple"
+msgstr "紫"
+
+#: app.rs
+msgid "Put back in its usual place"
+msgstr "通常の位置に戻しました"
+
+#: app.rs
+msgid "Putting the changes into {}…"
+msgstr "変更を {} に反映しています…"
+
+#: app/tpl.rs
+msgid "Pyranose"
+msgstr "ピラノース"
+
+#: app.rs templates.rs
+msgid "Pyridine"
+msgstr "ピリジン"
+
+#: templates.rs
+msgid "Pyrimidine"
+msgstr "ピリミジン"
+
+#: templates.rs
+msgid "Pyrrole"
+msgstr "ピロール"
+
+#: templates.rs
+msgid "Quinoline"
+msgstr "キノリン"
+
+#: app/menus.rs
+msgid "Quit"
+msgstr "終了"
+
+#: macapp.rs
+msgid "Quit Formula"
+msgstr "Formula を終了"
+
+#: sequence.rs
+msgid "RNA"
+msgstr "RNA"
+
+#: templates.rs
+msgid "RNA Templates"
+msgstr "RNA テンプレート"
+
+#: icons.rs
+msgid "Radical"
+msgstr "ラジカル"
+
+#: elements.rs
+msgid "Radium"
+msgstr "ラジウム"
+
+#: elements.rs
+msgid "Radon"
+msgstr "ラドン"
+
+#: app/menus.rs
+msgid "Reaction Arrow"
+msgstr "反応矢印"
+
+#: app.rs
+msgid "Reaction Molfile (*.rxn)"
+msgstr "反応 Molfile (*.rxn)"
+
+#: app.rs app/menus.rs
+msgid "Reaction Molfile V2000 (*.rxn)"
+msgstr "反応 Molfile V2000 (*.rxn)"
+
+#: app/menus.rs
+msgid "Reaction Molfile V3000 (*.rxn)"
+msgstr "反応 Molfile V3000 (*.rxn)"
+
+#: arrows.rs
+msgid "Reaction arrow"
+msgstr "反応矢印"
+
+#: app.rs app/menus.rs
+msgid "Ready"
+msgstr "準備完了"
+
+#: app.rs
+msgid "Rectangle"
+msgstr "長方形"
+
+#: app/colorpick.rs app/menus.rs
+msgid "Red"
+msgstr "赤"
+
+#: app/menus.rs
+msgid "Redo"
+msgstr "やり直す"
+
+#: app/menus.rs
+msgid "Reduce"
+msgstr "小さくする"
+
+#: app.rs
+msgid "Removed the charge (erase again to remove the atom)"
+msgstr "電荷を削除しました (もう一度消すと原子を削除します)"
+
+#: app.rs
+msgid "Removed the radical (erase again to remove the atom)"
+msgstr "ラジカルを削除しました (もう一度消すと原子を削除します)"
+
+#: app/panels.rs
+msgid "Report…"
+msgstr "レポート…"
+
+#: app.rs
+msgid "Resized"
+msgstr "サイズを変更しました"
+
+#: app.rs
+msgid "Resizing to {}%"
+msgstr "サイズを {}% に変更中"
+
+#: app.rs
+msgid "Resizing to {}% × {}%  (Shift at a corner keeps the proportions)"
+msgstr "サイズを {}% × {}% に変更中  (角で Shift を押すと縦横比を保ちます)"
+
+#: app/menus.rs
+msgid "Resonance Arrow"
+msgstr "共鳴矢印"
+
+#: arrows.rs
+msgid "Resonance arrow"
+msgstr "共鳴矢印"
+
+#: app.rs
+msgid "Restore"
+msgstr "復元"
+
+#: app.rs
+msgid "Restored the drawing. Save it to keep it."
+msgstr "図を復元しました。残すには保存してください。"
+
+#: app/menus.rs
+msgid "Retrosynthetic Arrow"
+msgstr "逆合成矢印"
+
+#: arrows.rs
+msgid "Retrosynthetic arrow"
+msgstr "逆合成矢印"
+
+#: app/seq.rs
+msgid "Reverse Complement"
+msgstr "逆相補鎖"
+
+#: sugars.rs
+msgid "Rhamno"
+msgstr "ラムノ"
+
+#: sugars.rs
+msgid "Rhamnose (6-deoxymannose)"
+msgstr "ラムノース (6-デオキシマンノース)"
+
+#: elements.rs
+msgid "Rhenium"
+msgstr "レニウム"
+
+#: elements.rs
+msgid "Rhodium"
+msgstr "ロジウム"
+
+#: sugars.rs
+msgid "Ribo"
+msgstr "リボ"
+
+#: sugars.rs
+msgid "Ribose"
+msgstr "リボース"
+
+#: sugars.rs
+msgid "Ribulo"
+msgstr "リブロ"
+
+#: sugars.rs
+msgid "Ribulose"
+msgstr "リブロース"
+
+#: app/menus.rs
+msgid "Right"
+msgstr "右揃え"
+
+#: arrange.rs
+msgid "Right Edges"
+msgstr "右端"
+
+#: app.rs
+msgid "Ring added"
+msgstr "環を追加しました"
+
+#: app/panels.rs
+msgid "Rings:"
+msgstr "環:"
+
+#: elements.rs
+msgid "Roentgenium"
+msgstr "レントゲニウム"
+
+#: app/panels.rs
+msgid "Rotatable bonds:"
+msgstr "回転可能な結合:"
+
+#: app.rs
+msgid "Rotate"
+msgstr "回転"
+
+#: app/menus.rs
+msgid "Rotate 180° Horizontal"
+msgstr "左右に 180° 回転"
+
+#: app/menus.rs
+msgid "Rotate 180° Horizontal / Vertical"
+msgstr "左右 / 上下に 180° 回転"
+
+#: app/menus.rs
+msgid "Rotate 180° Vertical"
+msgstr "上下に 180° 回転"
+
+#: app/menus.rs
+msgid "Rotate by"
+msgstr "回転角度"
+
+#: app.rs
+msgid "Rotated 180° about the horizontal axis"
+msgstr "水平軸を中心に 180° 回転しました"
+
+#: app.rs
+msgid "Rotated 180° about the vertical axis"
+msgstr "垂直軸を中心に 180° 回転しました"
+
+#: app.rs
+msgid "Rotated the selected part 180° about the bond joining it to the rest"
+msgstr "選択した部分を、残りとつながる結合を軸に 180° 回転しました"
+
+#: app.rs
+msgid "Rotated {}° clockwise"
+msgstr "時計回りに {}° 回転しました"
+
+#: app.rs
+msgid "Rotated {}° counter-clockwise"
+msgstr "反時計回りに {}° 回転しました"
+
+#: app/menus.rs
+msgid "Rotate…"
+msgstr "回転…"
+
+#: app.rs
+msgid "Rotating {}°  (hold Shift for 15° steps)"
+msgstr "{}° 回転中  (Shift を押すと 15° 刻み)"
+
+#: arrows.rs
+msgid "Rotation arrow"
+msgstr "回転矢印"
+
+#: app/shapeui.rs
+msgid "Rounded"
+msgstr "丸"
+
+#: app.rs
+msgid "Rounded Rectangle"
+msgstr "角丸長方形"
+
+#: elements.rs
+msgid "Rubidium"
+msgstr "ルビジウム"
+
+#: elements.rs
+msgid "Ruthenium"
+msgstr "ルテニウム"
+
+#: elements.rs
+msgid "Rutherfordium"
+msgstr "ラザホージウム"
+
+#: app.rs app/menus.rs
+msgid "SDfile (*.sdf)"
+msgstr "SD ファイル (*.sdf)"
+
+#: app.rs app/nmrui.rs
+msgid "SVG picture (*.svg)"
+msgstr "SVG 画像 (*.svg)"
+
+#: app/panels.rs
+msgid "Salt:"
+msgstr "塩:"
+
+#: elements.rs
+msgid "Samarium"
+msgstr "サマリウム"
+
+#: app.rs
+msgid "Sans-serif"
+msgstr "サンセリフ"
+
+#: app/colorpick.rs
+msgid "Saturation"
+msgstr "彩度"
+
+#: app.rs app/menus.rs
+msgid "Save"
+msgstr "保存"
+
+#: app.rs
+msgid "Save (⌘S)"
+msgstr "保存 (⌘S)"
+
+#: app/menus.rs
+msgid "Save As…"
+msgstr "別名で保存…"
+
+#: app/seq.rs
+msgid "Save FASTA…"
+msgstr "FASTA を保存…"
+
+#: app/nmrui.rs
+msgid "Save Spectrum as Picture"
+msgstr "スペクトルを画像として保存"
+
+#: app.rs
+msgid "Save changes before closing?"
+msgstr "閉じる前に変更を保存しますか?"
+
+#: app/nmrui.rs
+msgid "Save picture…"
+msgstr "画像を保存…"
+
+#: app/nmrui.rs
+msgid "Save this spectrum as a picture (PNG, JPEG, TIFF, SVG, PDF or EPS)"
+msgstr "このスペクトルを画像として保存 (PNG、JPEG、TIFF、SVG、PDF、EPS)"
+
+#: app.rs
+msgid "Saved picture {}"
+msgstr "画像 {} を保存しました"
+
+#: app/nmrui.rs
+msgid "Saved the spectrum as {}"
+msgstr "スペクトルを {} として保存しました"
+
+#: app.rs app/seq.rs
+msgid "Saved {}"
+msgstr "{} を保存しました"
+
+#: app.rs
+msgid "Saving picture {}…"
+msgstr "画像 {} を保存中…"
+
+#: app.rs
+msgid "Scale"
+msgstr "拡大・縮小"
+
+#: app.rs
+msgid "Scale to:"
+msgstr "倍率:"
+
+#: app.rs
+msgid "Scaled to {}% (bonds, line widths and labels together)"
+msgstr "{}% に拡大・縮小しました (結合、線の太さ、ラベルも一緒に)"
+
+#: app/menus.rs
+msgid "Scale…"
+msgstr "拡大・縮小…"
+
+#: app.rs
+msgid "Scaling to {}%"
+msgstr "{}% に拡大・縮小中"
+
+#: elements.rs
+msgid "Scandium"
+msgstr "スカンジウム"
+
+#: elements.rs
+msgid "Seaborgium"
+msgstr "シーボーギウム"
+
+#: app/panels.rs
+msgid "Sel X:"
+msgstr "選択 X:"
+
+#: app/panels.rs
+msgid "Sel Y:"
+msgstr "選択 Y:"
+
+#: app/menus.rs
+msgid "Select All"
+msgstr "すべてを選択"
+
+#: app/panels.rs
+msgid "Select a single structure to see its properties."
+msgstr "構造を 1 つ選択すると物性が表示されます。"
+
+#: app/panels.rs
+msgid "Select a single structure."
+msgstr "構造を 1 つ選択してください。"
+
+#: app/menus.rs
+msgid "Select atoms or a structure to change its label size"
+msgstr "ラベルのサイズを変えるには、原子または構造を選択してください"
+
+#: app/isotope.rs
+msgid "Select atoms, or right-click one."
+msgstr "原子を選択するか、原子を右クリックしてください。"
+
+#: app/menus.rs
+msgid "Select shapes, arrows or text to change their stacking order"
+msgstr "重ね順を変えるには、図形、矢印、テキストを選択してください"
+
+#: app.rs
+msgid "Select something first, then pick a color"
+msgstr "先に何かを選択してから、カラーを選んでください"
+
+#: app/menus.rs
+msgid "Select text, or characters in the text being edited"
+msgstr "テキスト、または編集中のテキストの文字を選択してください"
+
+#: app/menus.rs
+msgid "Select the objects to group or ungroup"
+msgstr "グループ化または解除するオブジェクトを選択してください"
+
+#: app.rs
+msgid "Select three or more objects to distribute"
+msgstr "等間隔に配置するには、オブジェクトを 3 個以上選択してください"
+
+#: app.rs
+msgid "Select two or more objects to align"
+msgstr "整列するには、オブジェクトを 2 個以上選択してください"
+
+#: app.rs
+msgid "Select two or more objects to distribute"
+msgstr "配置するには、オブジェクトを 2 個以上選択してください"
+
+#: app/menus.rs
+msgid "Select two or more objects to group"
+msgstr "グループ化するには、オブジェクトを 2 個以上選択してください"
+
+#: app.rs
+msgid "Selecting"
+msgstr "選択のしかた"
+
+#: app/panels.rs
+msgid "Selection"
+msgstr "選択範囲"
+
+#: elements.rs
+msgid "Selenium"
+msgstr "セレン"
+
+#: app/menus.rs app/shapeui.rs
+msgid "Send to Back"
+msgstr "最背面へ移動"
+
+#: app/menus.rs
+msgid "Sent to back"
+msgstr "最背面へ移動しました"
+
+#: app.rs
+msgid "Serif"
+msgstr "セリフ"
+
+#: templates.rs
+msgid "Serine"
+msgstr "セリン"
+
+#: macapp.rs
+msgid "Services"
+msgstr "サービス"
+
+#: app/isotope.rs
+msgid "Set"
+msgstr "設定"
+
+#: app/shapeui.rs
+msgid "Settings for new lines and shapes. Select shapes to change them."
+msgstr "新しい線と図形の設定です。変更するには図形を選択してください。"
+
+#: app/panels.rs
+msgid "Shape"
+msgstr "図形"
+
+#: app/shapeui.rs icons.rs
+msgid "Shapes and Brackets"
+msgstr "図形とかっこ"
+
+#: app/nmrui.rs
+msgid "Share of molecules carrying the label. Below 100 %, a ¹⁵N–H shows as a doublet (labelled) over a singlet (unlabelled)."
+msgstr "標識をもつ分子の割合。100 % 未満では、¹⁵N–H は一重線 (非標識) に二重線 (標識) が重なって現れます。"
+
+#: doc.rs
+msgid "Short dashes"
+msgstr "短い破線"
+
+#: app/menus.rs
+msgid "Shortcuts Cheat Sheet"
+msgstr "ショートカット一覧"
+
+#: macapp.rs
+msgid "Show All"
+msgstr "すべてを表示"
+
+#: app/menus.rs
+msgid "Show Analysis Window"
+msgstr "解析ウィンドウを表示"
+
+#: app/menus.rs
+msgid "Show Biopolymer Window"
+msgstr "生体高分子ウィンドウを表示"
+
+#: app/menus.rs
+msgid "Show Carbon Labels"
+msgstr "炭素ラベルを表示"
+
+#: app/menus.rs
+msgid "Show Chemical Properties Window"
+msgstr "化学的性質ウィンドウを表示"
+
+#: app/menus.rs
+msgid "Show Chemical Warnings"
+msgstr "化学的な警告を表示"
+
+#: app.rs
+msgid "Show Crash Log"
+msgstr "クラッシュログを表示"
+
+#: app/menus.rs
+msgid "Show Crosshair"
+msgstr "十字線を表示"
+
+#: app/menus.rs
+msgid "Show Document"
+msgstr "ドキュメントを表示"
+
+#: app/menus.rs
+msgid "Show Document Settings"
+msgstr "ドキュメント設定を表示"
+
+#: app/menus.rs
+msgid "Show Grid"
+msgstr "グリッドを表示"
+
+#: app/menus.rs
+msgid "Show Info Window"
+msgstr "情報ウィンドウを表示"
+
+#: app/menus.rs
+msgid "Show NMR Window"
+msgstr "NMR ウィンドウを表示"
+
+#: app/menus.rs
+msgid "Show Name ↔ Structure Window"
+msgstr "名称 ↔ 構造ウィンドウを表示"
+
+#: app/menus.rs
+msgid "Show Page"
+msgstr "ページを表示"
+
+#: app/menus.rs
+msgid "Show Periodic Table Window"
+msgstr "周期表ウィンドウを表示"
+
+#: app/menus.rs
+msgid "Show Rulers"
+msgstr "定規を表示"
+
+#: app.rs
+msgid "Show Whole Page"
+msgstr "ページ全体を表示"
+
+#: app.rs
+msgid "Show carbon labels"
+msgstr "炭素ラベルを表示"
+
+#: app.rs
+msgid "Show chemical warnings"
+msgstr "化学的な警告を表示"
+
+#: app/nmrui.rs
+msgid "Show shifts on the structure"
+msgstr "構造上にシフトを表示"
+
+#: app.rs
+msgid "Show terminal carbon labels"
+msgstr "末端の炭素ラベルを表示"
+
+#: app.rs
+msgid "Show the page"
+msgstr "ページを表示"
+
+#: app.rs
+msgid "Side Panel"
+msgstr "サイドパネル"
+
+#: elements.rs
+msgid "Silicon"
+msgstr "ケイ素"
+
+#: elements.rs
+msgid "Silver"
+msgstr "銀"
+
+#: app/seq.rs
+msgid "Single strand with 5′-OH and 3′-OH ends."
+msgstr "5′-OH 末端と 3′-OH 末端をもつ一本鎖。"
+
+#: app/menus.rs
+msgid "Size"
+msgstr "サイズ"
+
+#: sugars.rs
+msgid "Skew-boat"
+msgstr "ねじれ舟形"
+
+#: elements.rs
+msgid "Sodium"
+msgstr "ナトリウム"
+
+#: doc.rs
+msgid "Solid"
+msgstr "実線"
+
+#: icons.rs
+msgid "Solid Bond"
+msgstr "単結合"
+
+#: sugars.rs
+msgid "Sorbo"
+msgstr "ソルボ"
+
+#: sugars.rs
+msgid "Sorbose"
+msgstr "ソルボース"
+
+#: app/seq.rs
+msgid "Standard genetic code, first reading frame; * marks a stop"
+msgstr "標準遺伝暗号、第 1 読み枠。* は終止コドンを示します"
+
+#: app.rs
+msgid "Started by a document, but could not connect to it; details are in {}"
+msgstr "ドキュメントから起動されましたが、ドキュメントに接続できませんでした。詳細は {} にあります"
+
+#: app/shapeui.rs
+msgid "Straight"
+msgstr "直角"
+
+#: elements.rs
+msgid "Strontium"
+msgstr "ストロンチウム"
+
+#: app/menus.rs
+msgid "Structure"
+msgstr "構造"
+
+#: app/menus.rs
+msgid "Structure from Text (SMILES, Molfile, CDXML or Name)"
+msgstr "テキストから構造を作成 (SMILES、Molfile、CDXML、名称)"
+
+#: app.rs
+msgid "Structure in {}"
+msgstr "{} の構造"
+
+#: app.rs
+msgid "Structure to Name"
+msgstr "構造から名称へ"
+
+#: app/nmrui.rs app/panels.rs
+msgid "Structure {}"
+msgstr "構造 {}"
+
+#: app/menus.rs
+msgid "Style"
+msgstr "スタイル"
+
+#: app.rs
+msgid "Style:"
+msgstr "スタイル:"
+
+#: app/menus.rs
+msgid "Subscript"
+msgstr "下付き"
+
+#: app/menus.rs
+msgid "Subscript; in text being edited, the selected characters"
+msgstr "下付き。編集中のテキストでは選択した文字に適用"
+
+#: app/tpl.rs
+msgid "Sugar Builder: any sugar, any projection or conformer"
+msgstr "糖ビルダー: 任意の糖、投影式、立体配座"
+
+#: app/tpl.rs
+msgid "Sugar:"
+msgstr "糖:"
+
+#: elements.rs
+msgid "Sulfur"
+msgstr "硫黄"
+
+#: app/menus.rs
+msgid "Superscript"
+msgstr "上付き"
+
+#: app/menus.rs
+msgid "Superscript; in text being edited, the selected characters"
+msgstr "上付き。編集中のテキストでは選択した文字に適用"
+
+#: app/panels.rs
+msgid "Systematic name worked out from the structure by the IUPAC rules; no online service is used."
+msgstr "IUPAC 規則により構造から導いた体系名です。オンラインサービスは使いません。"
+
+#: arrange.rs
+msgid "T/B Centers"
+msgstr "上下中央揃え"
+
+#: app.rs
+msgid "Table…"
+msgstr "周期表…"
+
+#: sugars.rs
+msgid "Tagato"
+msgstr "タガト"
+
+#: sugars.rs
+msgid "Tagatose"
+msgstr "タガトース"
+
+#: sugars.rs
+msgid "Talo"
+msgstr "タロ"
+
+#: sugars.rs
+msgid "Talose"
+msgstr "タロース"
+
+#: elements.rs
+msgid "Tantalum"
+msgstr "タンタル"
+
+#: elements.rs
+msgid "Technetium"
+msgstr "テクネチウム"
+
+#: elements.rs
+msgid "Tellurium"
+msgstr "テルル"
+
+#: app.rs
+msgid "Template:"
+msgstr "テンプレート:"
+
+#: app.rs icons.rs
+msgid "Templates"
+msgstr "テンプレート"
+
+#: elements.rs
+msgid "Tennessine"
+msgstr "テネシン"
+
+#: elements.rs
+msgid "Terbium"
+msgstr "テルビウム"
+
+#: app/menus.rs icons.rs
+msgid "Text"
+msgstr "テキスト"
+
+#: app/menus.rs
+msgid "Text as Caption"
+msgstr "テキストをそのまま配置"
+
+#: app/menus.rs
+msgid "Text:"
+msgstr "テキスト:"
+
+#: elements.rs
+msgid "Thallium"
+msgstr "タリウム"
+
+#: cdx.rs
+msgid "The CDX document object was not found."
+msgstr "CDX のドキュメントオブジェクトが見つかりませんでした。"
+
+#: app.rs
+msgid "The clipboard has no structure or text this app understands"
+msgstr "クリップボードに、このアプリで認識できる構造やテキストがありません"
+
+#: app/colorpick.rs
+msgid "The color before: click to go back to it"
+msgstr "変更前の色: クリックすると戻ります"
+
+#: app.rs
+msgid "The document holding this structure isn't connected any more; use Save As to keep a copy"
+msgstr "この構造を含むドキュメントとの接続が切れています。「別名で保存」でコピーを残してください"
+
+#: app.rs
+msgid "The document sent no structure: draw one here, then close this window to put it into the document"
+msgstr "ドキュメントから構造が送られませんでした。ここで描いてこのウィンドウを閉じると、ドキュメントに入ります"
+
+#: app/panels.rs
+msgid "The ions drawn, named together as one salt."
+msgstr "描かれたイオンを 1 つの塩としてまとめて命名します。"
+
+#: app/menus.rs
+msgid "The links open in your web browser. The tables belong to the publisher, so they are not copied into Formula."
+msgstr "リンクは Web ブラウザで開きます。表は出版社のものなので、Formula にはコピーしていません。"
+
+#: app.rs
+msgid "The names of compounds in this language have not been checked by a native speaker, and some may be wrong."
+msgstr "日本語の化合物名はネイティブスピーカーによる確認を受けておらず、誤りが含まれる可能性があります。"
+
+#: app/colorpick.rs
+msgid "The new color"
+msgstr "新しい色"
+
+#: app/menus.rs
+msgid "The object with its pictures: Word, PowerPoint and Excel paste an object you can double-click to edit here; programs that can't hold objects (WordCraft, DeckCraft, image editors) paste the picture. LibreOffice pastes a picture."
+msgstr "画像付きのオブジェクト: Word、PowerPoint、Excel には、ダブルクリックでここで編集できるオブジェクトをペーストします。オブジェクトを扱えないプログラム (WordCraft、DeckCraft、画像編集ソフト) には画像をペーストします。LibreOffice には画像をペーストします。"
+
+#: app/menus.rs
+msgid "The paper at the publisher (ACS)"
+msgstr "出版社 (ACS) の論文ページ"
+
+#: app.rs
+msgid "The selection (or the whole drawing) grows or shrinks around its center."
+msgstr "選択範囲 (または図全体) を、その中心を基準に拡大・縮小します。"
+
+#: app.rs
+msgid "The structure from the document could not be read ({})"
+msgstr "ドキュメントの構造を読み取れませんでした ({})"
+
+#: app.rs
+msgid "The translation into {} has not been checked by a native speaker. Its quality is not guaranteed."
+msgstr "{} の翻訳はネイティブスピーカーによる確認を受けていません。翻訳の品質は保証されません。"
+
+#: app/nmrui.rs
+msgid "There is no fluorine in the drawing (or the selection)."
+msgstr "ドキュメント (または選択範囲) にフッ素はありません。"
+
+#: app/nmrui.rs
+msgid "There is no phosphorus in the drawing (or the selection)."
+msgstr "ドキュメント (または選択範囲) にリンはありません。"
+
+#: app/menus.rs app/seq.rs
+msgid "There is no text on the clipboard"
+msgstr "クリップボードにテキストがありません"
+
+#: templates.rs
+msgid "Thiophene"
+msgstr "チオフェン"
+
+#: app.rs
+msgid "This document"
+msgstr "このドキュメント"
+
+#: app.rs
+msgid "This drawing: {:.2} × {:.2} cm, {:.0} % of the page width and {:.0} % of its height."
+msgstr "この図: {:.2} × {:.2} cm、ページ幅の {:.0} %、高さの {:.0} %。"
+
+#: cdx.rs
+msgid "This is not a CDX file (its header is missing)."
+msgstr "これは CDX ファイルではありません (ヘッダがありません)。"
+
+#: cdx.rs
+msgid "This is not a CDXML file."
+msgstr "これは CDXML ファイルではありません。"
+
+#: app/panels.rs
+msgid "This structure has a group the estimation method has no value for"
+msgstr "この構造には、推算法に値のない基が含まれています"
+
+#: elements.rs
+msgid "Thorium"
+msgstr "トリウム"
+
+#: templates.rs
+msgid "Threonine"
+msgstr "トレオニン"
+
+#: elements.rs
+msgid "Thulium"
+msgstr "ツリウム"
+
+#: templates.rs
+msgid "Thymidine 5′-monophosphate (T)"
+msgstr "チミジン 5′-一リン酸 (T)"
+
+#: templates.rs
+msgid "Thymine"
+msgstr "チミン"
+
+#: templates.rs
+msgid "Thymine (T), a pyrimidine base of DNA"
+msgstr "チミン (T)、DNA のピリミジン塩基"
+
+#: app.rs
+msgid "Tidy bond lengths and angles (⇧⌘K)"
+msgstr "結合の長さと角度を整える (⇧⌘K)"
+
+#: elements.rs
+msgid "Tin"
+msgstr "スズ"
+
+#: elements.rs
+msgid "Titanium"
+msgstr "チタン"
+
+#: app.rs
+msgid "To go back, choose “{}” in the same menu."
+msgstr "英語に戻すには、同じメニューの「{}」を選びます。"
+
+#: app/seq.rs
+msgid "Tools"
+msgstr "ツール"
+
+#: arrange.rs
+msgid "Top Edges"
+msgstr "上端"
+
+#: app/panels.rs
+msgid "Tracking"
+msgstr "ポインタの位置"
+
+#: app/seq.rs
+msgid "Transcribe to RNA"
+msgstr "RNA に転写"
+
+#: app/seq.rs
+msgid "Translate to Protein"
+msgstr "タンパク質に翻訳"
+
+#: app.rs
+msgid "Transportable Graphics files use a closed, undocumented format, so this app can't read them."
+msgstr "Transportable Graphics ファイルは非公開の閉じた形式のため、このアプリでは読み込めません。"
+
+#: templates.rs
+msgid "Tricyclo[3.3.1.1³,⁷]decane"
+msgstr "トリシクロ[3.3.1.1³,⁷]デカン"
+
+#: icons.rs
+msgid "Triple Bond"
+msgstr "三重結合"
+
+#: app/panels.rs
+msgid "Trivial name:"
+msgstr "慣用名:"
+
+#: templates.rs
+msgid "Tryptophan"
+msgstr "トリプトファン"
+
+#: elements.rs
+msgid "Tungsten"
+msgstr "タングステン"
+
+#: app/menus.rs
+msgid "Turn over left-to-right, keeping the stereochemistry. A selected part joined by one bond turns about that bond."
+msgstr "立体化学を保ったまま左右に裏返します。1 本の結合でつながる選択部分は、その結合を軸に回転します。"
+
+#: app/menus.rs
+msgid "Turn over top-to-bottom, keeping the stereochemistry. A selected part joined by one bond turns about that bond."
+msgstr "立体化学を保ったまま上下に裏返します。1 本の結合でつながる選択部分は、その結合を軸に回転します。"
+
+#: sugars.rs
+msgid "Twist"
+msgstr "ねじれ形"
+
+#: app.rs
+msgid "Type a name (e.g. caffeine, 2-methylbutane, cyclohexane) or SMILES."
+msgstr "英語の名称 (例: caffeine、2-methylbutane、cyclohexane) または SMILES を入力します。"
+
+#: app/seq.rs
+msgid "Type or paste letters (MKTAYIAKQR…, ATGGCC…) or a whole FASTA record"
+msgstr "文字 (MKTAYIAKQR…、ATGGCC…) または FASTA レコード全体を入力またはペーストします"
+
+#: app/seq.rs
+msgid "Type:"
+msgstr "種類:"
+
+#: templates.rs
+msgid "Tyrosine"
+msgstr "チロシン"
+
+#: templates.rs
+msgid "UMP"
+msgstr "UMP"
+
+#: arrows.rs
+msgid "Unbalanced equilibrium"
+msgstr "偏った平衡"
+
+#: app/menus.rs
+msgid "Underline"
+msgstr "下線"
+
+#: app/menus.rs
+msgid "Underline (⌘U); in text being edited, the selected characters"
+msgstr "下線 (⌘U)。編集中のテキストでは選択した文字に適用"
+
+#: app/menus.rs
+msgid "Underline text"
+msgstr "テキストに下線を引く"
+
+#: app/menus.rs
+msgid "Underline, Sub- and Superscript"
+msgstr "下線、下付き、上付き"
+
+#: app/menus.rs
+msgid "Undo"
+msgstr "取り消す"
+
+#: app/menus.rs
+msgid "Ungroup"
+msgstr "グループ解除"
+
+#: app/menus.rs
+msgid "Ungrouped"
+msgstr "グループを解除しました"
+
+#: app/panels.rs
+msgid "Unit"
+msgstr "単位"
+
+#: app.rs
+msgid "Untitled_{}"
+msgstr "名称未設定_{}"
+
+#: app.rs
+msgid "Updated the structure in {}"
+msgstr "{} の構造を更新しました"
+
+#: templates.rs
+msgid "Uracil"
+msgstr "ウラシル"
+
+#: templates.rs
+msgid "Uracil (U), a pyrimidine base of RNA"
+msgstr "ウラシル (U)、RNA のピリミジン塩基"
+
+#: elements.rs
+msgid "Uranium"
+msgstr "ウラン"
+
+#: templates.rs
+msgid "Uridine 5′-monophosphate (U)"
+msgstr "ウリジン 5′-一リン酸 (U)"
+
+#: app/tpl.rs
+msgid "Use This Drawing"
+msgstr "この図を使う"
+
+#: app/shapeui.rs
+msgid "Use the document's line width (Document tab)"
+msgstr "ドキュメントの線の太さを使う (「ドキュメント」タブ)"
+
+#: app.rs
+msgid "Use the drawing settings of another document or stationery file"
+msgstr "別のドキュメントまたはテンプレートファイルの描画設定を使う"
+
+#: app/panels.rs
+msgid "Usual name of a well-known compound, from the built-in list."
+msgstr "よく知られた化合物の通称 (内蔵リストより)。"
+
+#: templates.rs
+msgid "Valine"
+msgstr "バリン"
+
+#: app/panels.rs
+msgid "Value"
+msgstr "値"
+
+#: elements.rs
+msgid "Vanadium"
+msgstr "バナジウム"
+
+#: app.rs
+msgid "Version 3.x .chm files use an old undocumented format, so this app can't read them."
+msgstr "バージョン 3.x の .chm ファイルは非公開の古い形式のため、このアプリでは読み込めません。"
+
+#: app.rs
+msgid "Version {}"
+msgstr "バージョン {}"
+
+#: app/menus.rs
+msgid "Vertically"
+msgstr "上下方向"
+
+#: app/menus.rs
+msgid "View"
+msgstr "表示"
+
+#: app.rs
+msgid "Waiting for the document to send the structure…"
+msgstr "ドキュメントから構造が送られるのを待っています…"
+
+#: icons.rs
+msgid "Wavy Bond"
+msgstr "波線結合"
+
+#: icons.rs
+msgid "Wedged Bond"
+msgstr "くさび形結合"
+
+#: app.rs
+msgid "What Word or PowerPoint asked Formula to do, step by step (useful when something goes wrong)"
+msgstr "Word や PowerPoint が Formula に要求した処理を順に記録したものです (問題が起きたときに役立ちます)"
+
+#: app/panels.rs
+msgid "Whole drawing"
+msgstr "図全体"
+
+#: app/shapeui.rs
+msgid "Width"
+msgstr "太さ"
+
+#: app/panels.rs
+msgid "Width:"
+msgstr "幅:"
+
+#: macapp.rs
+msgid "Window"
+msgstr "ウィンドウ"
+
+#: app.rs
+msgid "Word, PowerPoint and other documents"
+msgstr "Word、PowerPoint、その他の文書"
+
+#: elements.rs
+msgid "Xenon"
+msgstr "キセノン"
+
+#: sugars.rs
+msgid "Xylo"
+msgstr "キシロ"
+
+#: sugars.rs
+msgid "Xylose"
+msgstr "キシロース"
+
+#: sugars.rs
+msgid "Xylulo"
+msgstr "キシルロ"
+
+#: sugars.rs
+msgid "Xylulose"
+msgstr "キシルロース"
+
+#: app/menus.rs
+msgid "Yellow"
+msgstr "黄"
+
+#: app.rs
+msgid "Your changes will be lost if you don't save them."
+msgstr "保存しないと、変更内容は失われます。"
+
+#: app.rs
+msgid "Your unsaved drawing was kept ({}). Restore it?"
+msgstr "未保存の図が残っています ({})。復元しますか?"
+
+#: elements.rs
+msgid "Ytterbium"
+msgstr "イッテルビウム"
+
+#: elements.rs
+msgid "Yttrium"
+msgstr "イットリウム"
+
+#: elements.rs
+msgid "Zinc"
+msgstr "亜鉛"
+
+#: elements.rs
+msgid "Zirconium"
+msgstr "ジルコニウム"
+
+#: macapp.rs
+msgid "Zoom"
+msgstr "拡大/縮小"
+
+#: app/menus.rs
+msgid "Zoom In"
+msgstr "拡大"
+
+#: app/menus.rs
+msgid "Zoom In / Out"
+msgstr "表示を拡大 / 縮小"
+
+#: app/menus.rs
+msgid "Zoom Out"
+msgstr "縮小"
+
+#: app.rs
+msgid "Zoom in"
+msgstr "拡大"
+
+#: app.rs
+msgid "Zoom out"
+msgstr "縮小"
+
+#: app.rs
+msgid "a document"
+msgstr "ドキュメント"
+
+#: recover.rs
+msgid "a minute ago"
+msgstr "1 分前"
+
+#: cdx.rs
+msgid "a property runs past the end of the file"
+msgstr "プロパティがファイルの終わりを越えています"
+
+#: hotkeys.rs
+msgid "alkyne (C≡C)"
+msgstr "アルキン (C≡C)"
+
+#: nmr.rs
+msgid "amidine N="
+msgstr "アミジン N="
+
+#: nmr.rs
+msgid "amine N"
+msgstr "アミン N"
+
+#: nmr.rs
+msgid "aminophosphine"
+msgstr "アミノホスフィン"
+
+#: nmr.rs
+msgid "ammonium N"
+msgstr "アンモニウム N"
+
+#: recover.rs
+msgid "an hour ago"
+msgstr "1 時間前"
+
+#: arrows.rs
+msgid "anticlockwise"
+msgstr "反時計回り"
+
+#: app/menus.rs
+msgid "arrow keys / ⇧ arrow keys"
+msgstr "矢印キー / ⇧ 矢印キー"
+
+#: nmr.rs
+msgid "arylamine N"
+msgstr "アリールアミン N"
+
+#: nmr.rs
+msgid "aza-ylide P=N"
+msgstr "アザイリド P=N"
+
+#: nmr.rs
+msgid "azide Nα"
+msgstr "アジド Nα"
+
+#: nmr.rs
+msgid "azide Nβ"
+msgstr "アジド Nβ"
+
+#: nmr.rs
+msgid "azide Nγ"
+msgstr "アジド Nγ"
+
+#: nmr.rs
+msgid "azo N"
+msgstr "アゾ N"
+
+#: nmr.rs
+msgid "azole N"
+msgstr "アゾール N"
+
+#: formats.rs
+msgid "bad aromatic atom"
+msgstr "不正な芳香族原子"
+
+#: formats.rs
+msgid "bad bond"
+msgstr "不正な結合"
+
+#: xml.rs
+msgid "bad close tag"
+msgstr "不正な閉じタグ"
+
+#: formats.rs
+msgid "bad counts line"
+msgstr "不正なカウント行"
+
+#: formats.rs
+msgid "bad ring number"
+msgstr "不正な環番号"
+
+#: hotkeys.rs
+msgid "bold"
+msgstr "太線"
+
+#: hotkeys.rs
+msgid "bold double"
+msgstr "一方が太線の二重結合"
+
+#: app.rs
+msgid "bottom"
+msgstr "下"
+
+#: formats.rs
+msgid "branch before atom"
+msgstr "原子の前に分岐があります"
+
+#: arrows.rs
+msgid "bulging down"
+msgstr "下に膨らむ"
+
+#: arrows.rs
+msgid "bulging up"
+msgstr "上に膨らむ"
+
+#: app.rs
+msgid "can't write .{} files from the command line"
+msgstr "コマンドラインから .{} ファイルは書き出せません"
+
+#: app.rs
+msgid "caption text"
+msgstr "テキストを入力"
+
+#: nmr.rs
+msgid "carbamate N"
+msgstr "カルバメート N"
+
+#: clip.rs
+msgid "clipboard busy"
+msgstr "クリップボードが使用中"
+
+#: arrows.rs
+msgid "clockwise"
+msgstr "時計回り"
+
+#: app/panels.rs props.rs
+msgid "cm³/mol"
+msgstr "cm³/mol"
+
+#: formats.rs
+msgid "could not assign aromatic double bonds"
+msgstr "芳香族の二重結合を割り当てられませんでした"
+
+#: hotkeys.rs
+msgid "cyclohexane chair, two orientations"
+msgstr "いす形シクロヘキサン、2 つの向き"
+
+#: templates.rs
+msgid "dAMP"
+msgstr "dAMP"
+
+#: templates.rs
+msgid "dCMP"
+msgstr "dCMP"
+
+#: templates.rs
+msgid "dGMP"
+msgstr "dGMP"
+
+#: templates.rs
+msgid "dTMP"
+msgstr "dTMP"
+
+#: hotkeys.rs
+msgid "dashed"
+msgstr "破線"
+
+#: nmr.rs
+msgid "diarylamine N"
+msgstr "ジアリールアミン N"
+
+#: hotkeys.rs
+msgid "double with one dashed line"
+msgstr "一方が破線の二重結合"
+
+#: app.rs
+msgid "drag to move this end (Shift: 15° steps)"
+msgstr "ドラッグでこの端を移動 (Shift: 15° 刻み)"
+
+#: app.rs
+msgid "drag to resize"
+msgstr "ドラッグでサイズを変更"
+
+#: app.rs
+msgid "drag to resize (Shift keeps proportions)"
+msgstr "ドラッグでサイズを変更 (Shift で縦横比を保つ)"
+
+#: app.rs
+msgid "drag to rotate"
+msgstr "ドラッグで回転"
+
+#: app.rs
+msgid "drag to scale"
+msgstr "ドラッグで拡大・縮小"
+
+#: app.rs
+msgid "e.g. CC(=O)Oc1ccccc1C(O)=O"
+msgstr "例: CC(=O)Oc1ccccc1C(O)=O"
+
+#: app.rs
+msgid "e.g. OH"
+msgstr "例: OH"
+
+#: app/seq.rs
+msgid "e.g. sp|P69905|HBA_HUMAN"
+msgstr "例: sp|P69905|HBA_HUMAN"
+
+#: hotkeys.rs
+msgid "edit the label"
+msgstr "ラベルを編集"
+
+#: formats.rs
+msgid "empty SMILES"
+msgstr "SMILES が空です"
+
+#: formats.rs
+msgid "empty bracket atom"
+msgstr "角かっこ内に原子がありません"
+
+#: nmr.rs
+msgid "enamine N"
+msgstr "エナミン N"
+
+#: nmr.rs
+msgid "enol OH (H-bonded)"
+msgstr "エノール OH (水素結合)"
+
+#: cdx.rs
+msgid "file ends early"
+msgstr "ファイルが途中で終わっています"
+
+#: cdx.rs
+msgid "file nests objects too deeply"
+msgstr "ファイル内のオブジェクトの入れ子が深すぎます"
+
+#: arrows.rs
+msgid "full head (electron pair)"
+msgstr "両側の矢じり (電子対)"
+
+#: hotkeys.rs
+msgid "fuse a benzene ring"
+msgstr "ベンゼン環を縮合"
+
+#: hotkeys.rs
+msgid "fuse a cyclohexane chair, two orientations"
+msgstr "いす形シクロヘキサンを縮合、2 つの向き"
+
+#: hotkeys.rs
+msgid "fuse a five-membered ring with two double bonds"
+msgstr "二重結合を 2 つもつ五員環を縮合"
+
+#: hotkeys.rs
+msgid "fuse a ring of 3 / 4 / 5 / 6 / 7 / 8 atoms"
+msgstr "3 / 4 / 5 / 6 / 7 / 8 員環を縮合"
+
+#: hotkeys.rs
+msgid "hashed (even width)"
+msgstr "破線くさび (幅が一定)"
+
+#: hotkeys.rs
+msgid "hashed wedge"
+msgstr "破線くさび"
+
+#: arrows.rs
+msgid "heads at both ends"
+msgstr "両端に矢じり"
+
+#: app/tpl.rs
+msgid "hexose"
+msgstr "ヘキソース"
+
+#: nmr.rs
+msgid "hydrazine N"
+msgstr "ヒドラジン N"
+
+#: nmr.rs
+msgid "hydrazone N="
+msgstr "ヒドラゾン N="
+
+#: nmr.rs
+msgid "imide N"
+msgstr "イミド N"
+
+#: nmr.rs
+msgid "imine N"
+msgstr "イミン N"
+
+#: app/seq.rs
+msgid "is this a protein?"
+msgstr "タンパク質ではありませんか?"
+
+#: props.rs
+msgid "kJ/mol"
+msgstr "kJ/mol"
+
+#: arrows.rs
+msgid "large head"
+msgstr "大きい矢じり"
+
+#: app.rs
+msgid "left"
+msgstr "左"
+
+#: recover.rs
+msgid "less than a minute ago"
+msgstr "1 分以内"
+
+#: app/seq.rs
+msgid "lower case = D-amino acid"
+msgstr "小文字 = D-アミノ酸"
+
+#: arrows.rs
+msgid "lower half head"
+msgstr "下側だけの矢じり"
+
+#: arrows.rs
+msgid "medium head"
+msgstr "中くらいの矢じり"
+
+#: formats.rs
+msgid "missing atom line"
+msgstr "原子の行がありません"
+
+#: formats.rs
+msgid "missing bond line"
+msgstr "結合の行がありません"
+
+#: formats.rs
+msgid "missing counts"
+msgstr "カウントがありません"
+
+#: formats.rs
+msgid "molfile too short"
+msgstr "molfile が短すぎます"
+
+#: app/panels.rs
+msgid "n/a"
+msgstr "該当なし"
+
+#: app.rs
+msgid "name"
+msgstr "英語の名称"
+
+#: xml.rs
+msgid "no XML element found"
+msgstr "XML 要素が見つかりません"
+
+#: formats.rs
+msgid "no atoms in CML"
+msgstr "CML に原子がありません"
+
+#: clip.rs
+msgid "no clipboard (is a desktop session running?)"
+msgstr "クリップボードがありません (デスクトップセッションは動作していますか?)"
+
+#: recover.rs
+msgid "no folder for the recovery copy"
+msgstr "復元用コピーのフォルダがありません"
+
+#: sequence.rs
+msgid "no sequences found in the file"
+msgstr "ファイルに配列が見つかりません"
+
+#: formats.rs
+msgid "no structures found"
+msgstr "構造が見つかりません"
+
+#: app.rs
+msgid "none chosen"
+msgstr "未選択"
+
+#: formats.rs
+msgid "not a reaction file"
+msgstr "反応ファイルではありません"
+
+#: export.rs
+msgid "nothing to save"
+msgstr "保存するものがありません"
+
+#: nmr.rs
+msgid "oxime N"
+msgstr "オキシム N"
+
+#: app/tpl.rs
+msgid "pentose"
+msgstr "ペントース"
+
+#: nmr.rs
+msgid "phosphate"
+msgstr "リン酸エステル"
+
+#: nmr.rs
+msgid "phosphinate"
+msgstr "ホスフィン酸エステル"
+
+#: nmr.rs
+msgid "phosphine"
+msgstr "ホスフィン"
+
+#: nmr.rs
+msgid "phosphine oxide"
+msgstr "ホスフィンオキシド"
+
+#: nmr.rs
+msgid "phosphite"
+msgstr "亜リン酸エステル"
+
+#: nmr.rs
+msgid "phosphonate"
+msgstr "ホスホン酸エステル"
+
+#: nmr.rs
+msgid "phosphonium"
+msgstr "ホスホニウム"
+
+#: nmr.rs
+msgid "phosphorane"
+msgstr "ホスホラン"
+
+#: clip.rs
+msgid "pictures on the clipboard aren't supported on this system"
+msgstr "このシステムではクリップボードの画像を扱えません"
+
+#: nmr.rs
+msgid "primary amide"
+msgstr "第一級アミド"
+
+#: nmr.rs
+msgid "pyridine-type N"
+msgstr "ピリジン型 N"
+
+#: nmr.rs
+msgid "pyridinium N"
+msgstr "ピリジニウム N"
+
+#: nmr.rs
+msgid "pyrrole-type N"
+msgstr "ピロール型 N"
+
+#: hotkeys.rs
+msgid "raise / lower the charge"
+msgstr "電荷を上げる / 下げる"
+
+#: app.rs
+msgid "right"
+msgstr "右"
+
+#: formats.rs
+msgid "ring bond before atom"
+msgstr "原子の前に環の結合があります"
+
+#: hotkeys.rs
+msgid "ring: benzene"
+msgstr "環: ベンゼン"
+
+#: hotkeys.rs
+msgid "ring: six / five / four / three (spiro on a chain atom); hotspot to the far ring atom"
+msgstr "環: 六 / 五 / 四 / 三員環 (鎖の原子ではスピロ)。アクティブな原子は環の反対側に移ります"
+
+#: nmr.rs
+msgid "secondary amide"
+msgstr "第二級アミド"
+
+#: hotkeys.rs
+msgid "single / double / triple"
+msgstr "単 / 二重 / 三重"
+
+#: hotkeys.rs
+msgid "single bond (hotspot moves to the new atom)"
+msgstr "単結合 (新しい原子がアクティブになります)"
+
+#: hotkeys.rs
+msgid "single bond, other zig-zag direction; straight out from a chain atom"
+msgstr "単結合、ジグザグの反対方向。鎖の原子ではまっすぐ外側へ"
+
+#: arrows.rs
+msgid "small head"
+msgstr "小さい矢じり"
+
+#: nmr.rs
+msgid "sulfonamide"
+msgstr "スルホンアミド"
+
+#: hotkeys.rs
+msgid "sulfonyl (SO2); at a chain end the chain goes on from the S"
+msgstr "スルホニル (SO2)。鎖の末端では、S から鎖が続きます"
+
+#: props.rs
+msgid "tPSA"
+msgstr "tPSA"
+
+#: nmr.rs
+msgid "tertiary amide"
+msgstr "第三級アミド"
+
+#: clip.rs
+msgid "the clipboard is busy"
+msgstr "クリップボードが使用中です"
+
+#: clip.rs
+msgid "the clipboard refused the picture"
+msgstr "クリップボードが画像を受け付けませんでした"
+
+#: app.rs
+msgid "the document"
+msgstr "ドキュメント"
+
+#: sequence.rs
+msgid "the drawing has no sequences (add one in the Biopolymer panel)"
+msgstr "ドキュメントに配列がありません (「生体高分子」パネルで追加してください)"
+
+#: app.rs
+msgid "the drawing is empty"
+msgstr "ドキュメントが空です"
+
+#: clip.rs spectrum.rs
+msgid "the picture could not be drawn"
+msgstr "画像を描画できませんでした"
+
+#: app.rs
+msgid "this format is closed and undocumented, so it can't be written here; use .cdx or .cdxml instead"
+msgstr "この形式は非公開の閉じた形式のため、ここでは書き出せません。.cdx または .cdxml を使ってください"
+
+#: hotkeys.rs
+msgid "three bonds (tert-butyl); on a chain atom: two bonds, wedge and hash"
+msgstr "3 本の結合 (tert-ブチル)。鎖の原子では、くさびと破線くさびの 2 本"
+
+#: app.rs
+msgid "top"
+msgstr "上"
+
+#: nmr.rs
+msgid "triazene N1"
+msgstr "トリアゼン N1"
+
+#: nmr.rs
+msgid "triazene N2"
+msgstr "トリアゼン N2"
+
+#: nmr.rs
+msgid "triazene N3"
+msgstr "トリアゼン N3"
+
+#: hotkeys.rs
+msgid "two bonds (branch or gem-dimethyl)"
+msgstr "2 本の結合 (分岐または gem-ジメチル)"
+
+#: hotkeys.rs
+msgid "two bonds, one wedged / hashed; the chain goes on along the plain one"
+msgstr "2 本の結合、一方はくさび / 破線くさび。鎖は通常の結合のほうに続きます"
+
+#: formats.rs
+msgid "unbalanced )"
+msgstr "対応しない )"
+
+#: xml.rs
+msgid "unclosed CDATA"
+msgstr "閉じられていない CDATA"
+
+#: formats.rs
+msgid "unclosed ["
+msgstr "閉じられていない ["
+
+#: xml.rs
+msgid "unclosed attribute"
+msgstr "閉じられていない属性"
+
+#: xml.rs
+msgid "unclosed comment"
+msgstr "閉じられていないコメント"
+
+#: formats.rs
+msgid "unclosed ring"
+msgstr "閉じられていない環"
+
+#: formats.rs
+msgid "unexpected '{}'"
+msgstr "予期しない「{}」"
+
+#: xml.rs
+msgid "unexpected end"
+msgstr "予期しない終わり"
+
+#: formats.rs
+msgid "unknown element"
+msgstr "不明な元素"
+
+#: formats.rs
+msgid "unknown element {}"
+msgstr "不明な元素 {}"
+
+#: app.rs
+msgid "unknown file type .{}"
+msgstr "不明なファイル形式 .{}"
+
+#: spectrum.rs
+msgid "unknown picture type .{}"
+msgstr "不明な画像形式 .{}"
+
+#: arrows.rs
+msgid "upper half head"
+msgstr "上側だけの矢じり"
+
+#: nmr.rs
+msgid "urea N"
+msgstr "尿素 N"
+
+#: hotkeys.rs
+msgid "vinyl (C=C)"
+msgstr "ビニル (C=C)"
+
+#: hotkeys.rs
+msgid "wavy"
+msgstr "波線"
+
+#: hotkeys.rs
+msgid "wedge"
+msgstr "くさび"
+
+#: arrows.rs
+msgid "wide"
+msgstr "幅広"
+
+#: nmr.rs
+msgid "ylide P=C"
+msgstr "イリド P=C"
+
+#: app/panels.rs
+msgid "{:.2} cm"
+msgstr "{:.2} cm"
+
+#: app.rs
+msgid ""
+"{} ({})\n"
+"Atomic number {}\n"
+"Atomic weight {:.3}"
+msgstr ""
+"{} ({})\n"
+"原子番号 {}\n"
+"原子量 {:.3}"
+
+#: app/seq.rs
+msgid "{} D-amino acid"
+msgid_plural "{} D-amino acids"
+msgstr[0] "{} 個の D-アミノ酸"
+
+#: app/nmrui.rs
+msgid "{} MHz"
+msgstr "{} MHz"
+
+#: app/menus.rs
+msgid "{} atom has too many bonds (marked with a red box)"
+msgid_plural "{} atoms have too many bonds (marked with red boxes)"
+msgstr[0] "{} 個の原子の結合が多すぎます (赤い枠で表示)"
+
+#: app/isotope.rs
+msgid "{} atom labelled as {}{}"
+msgid_plural "{} atoms labelled as {}{}"
+msgstr[0] "{} 個の原子を {}{} で標識しました"
+
+#: app/isotope.rs
+msgid "{} atom set to natural {}"
+msgid_plural "{} atoms set to natural {}"
+msgstr[0] "{} 個の原子を天然の{}に戻しました"
+
+#: app.rs
+msgid "{} atoms, {} bonds, {} arrows, {} captions, {} shapes"
+msgstr "原子 {}、結合 {}、矢印 {}、テキスト {}、図形 {}"
+
+#: app.rs
+msgid "{} closed unexpectedly"
+msgstr "{} が予期せず終了しました"
+
+#: recover.rs
+msgid "{} day ago"
+msgid_plural "{} days ago"
+msgstr[0] "{} 日前"
+
+#: app.rs
+msgid "{} drawing of this size fits on a page."
+msgid_plural "{} drawings of this size fit on a page."
+msgstr[0] "このサイズの図は 1 ページに {} 個入ります。"
+
+#: recover.rs
+msgid "{} hour ago"
+msgid_plural "{} hours ago"
+msgstr[0] "{} 時間前"
+
+#: app.rs
+msgid "{} item from the opened file is kept unchanged for saving (e.g. tables, spectra or plates this app doesn't show)."
+msgid_plural "{} items from the opened file are kept unchanged for saving (e.g. tables, spectra or plates this app doesn't show)."
+msgstr[0] "開いたファイルの {} 個の項目は、保存用にそのまま保持されます (このアプリで表示しない表、スペクトル、TLC プレートなど)。"
+
+#: recover.rs
+msgid "{} minute ago"
+msgid_plural "{} minutes ago"
+msgstr[0] "{} 分前"
+
+#: app/seq.rs
+msgid "{} nucleotide"
+msgid_plural "{} nucleotides"
+msgstr[0] "{} ヌクレオチド"
+
+#: app/menus.rs
+msgid "{} pt"
+msgstr "{} pt"
+
+#: app/seq.rs
+msgid "{} residue"
+msgid_plural "{} residues"
+msgstr[0] "{} 残基"
+
+#: app/seq.rs
+msgid "{} sequence found; the first is in the editor. Use Open FASTA to add them all."
+msgid_plural "{} sequences found; the first is in the editor. Use Open FASTA to add them all."
+msgstr[0] "{} 本の配列が見つかりました。最初の配列がエディタに入っています。すべて追加するには「FASTA を開く」を使ってください。"
+
+#: app.rs
+msgid ""
+"{} version {}\n"
+"{}\n"
+"{}"
+msgstr ""
+"{} バージョン {}\n"
+"{}\n"
+"{}"
+
+#: app/isotope.rs
+msgid "{} {} atom"
+msgid_plural "{} {} atoms"
+msgstr[0] "{} 個の {} 原子"
+
+#: app.rs
+msgid "{}: (no name found)"
+msgstr "{}: (名称が見つかりません)"
+
+#: app/tpl.rs
+msgid "{}: click in the drawing to place it"
+msgstr "{}: ドキュメントをクリックして配置します"
+
+#: sugars.rs
+msgid "{}furanose"
+msgstr "{}フラノース"
+
+#: sugars.rs
+msgid "{}pyranose"
+msgstr "{}ピラノース"
+
+#: app/isotope.rs
+msgid "²H (D, deuterium)"
+msgstr "²H (D、重水素)"
+
+#: app/isotope.rs
+msgid "³H (T, tritium)"
+msgstr "³H (T、トリチウム)"
+
+#: app/nmrui.rs
+msgid "¹⁵N spectrum of the ¹⁵N-labelled nitrogens"
+msgstr "¹⁵N 標識した窒素の ¹⁵N スペクトル"
+
+#: props.rs
+msgid "Å²"
+msgstr "Å²"
+
+#: app/nmrui.rs spectrum.rs
+msgid "δ (ppm)"
+msgstr "δ (ppm)"
+
+#: app/nmrui.rs
+msgid "δ from 85% H₃PO₄; proton-decoupled (³¹P{¹H}), couplings to F and P shown."
+msgstr "δ は 85% H₃PO₄ 基準。プロトンデカップリング (³¹P{¹H})、F および P とのカップリングを表示します。"
+
+#: app/nmrui.rs
+msgid "δ from CFCl₃; couplings to H and P shown, F–F couplings not modelled."
+msgstr "δ は CFCl₃ 基準。H および P とのカップリングを表示します。F–F カップリングは考慮していません。"
+
+#: app/nmrui.rs
+msgid "δ from liquid NH₃ (subtract 380.5 for the CH₃NO₂ scale); proton-decoupled (¹⁵N{¹H}); only ¹⁵N-labelled nitrogens are shown."
+msgstr "δ は液体 NH₃ 基準 (CH₃NO₂ 基準にするには 380.5 を引きます)。プロトンデカップリング (¹⁵N{¹H})。¹⁵N 標識した窒素だけを表示します。"
+
+#: app/nmrui.rs
+msgid "δ {:.2} ppm  ·  {}{}  ·  {}  ·  {}"
+msgstr "δ {:.2} ppm  ·  {}{}  ·  {}  ·  {}"
+
+#: app.rs
+msgid ""
+"• Bond tools: click empty space for a bond, click an atom to grow from it, drag to aim. Click a bond to raise its order (single → double → triple) or flip a wedge.\n"
+"• Rings: click empty space, an atom (spiro) or a bond (fused).\n"
+"• Chain: drag to draw a zig-zag chain; the count shows while dragging.\n"
+"• Text tool: click an atom and type a label (N, OH, NH2, CO2Me, OMe, Ph, NH4+). Click empty space for a caption.\n"
+"• Arrows and shapes: drag; pick the type in the toolbar.\n"
+"• Rotate: select, then drag the round handle at the top-right of the selection (Shift = 15° steps), or Object ▸ Rotate… (⌘R). A selected branch turns around the atom it hangs from. ⇧⌘H / ⇧⌘V turn the selection over by 180° and keep its stereochemistry.\n"
+"• Arrange: Object ▸ Align lines up edges or centers; Object ▸ Distribute spreads objects evenly or with a gap in millimeters.\n"
+"• View ▸ Show Rulers / Show Grid: centimeter rulers and a 1 cm grid."
+msgstr ""
+"• 結合: 空いた場所をクリックすると結合を追加し、原子をクリックするとそこから伸ばします。ドラッグで方向を決めます。結合をクリックすると次数が上がり (単 → 二重 → 三重)、くさびは反転します。\n"
+"• 環: 空いた場所、原子 (スピロ)、結合 (縮合) をクリックします。\n"
+"• 鎖: ドラッグしてジグザグの鎖を描きます。ドラッグ中に原子数が表示されます。\n"
+"• テキスト: 原子をクリックしてラベルを入力します (N、OH、NH2、CO2Me、OMe、Ph、NH4+)。空いた場所をクリックするとテキストを追加します。\n"
+"• 矢印と図形: ドラッグします。種類はツールバーで選びます。\n"
+"• 回転: 選択して右上の丸いハンドルをドラッグするか (Shift = 15° 刻み)、オブジェクト ▸ 回転… (⌘R) を使います。選択した枝は、つながっている原子を中心に回転します。⇧⌘H / ⇧⌘V は立体化学を保ったまま選択範囲を 180° 裏返します。\n"
+"• 配置: オブジェクト ▸ 整列 は端や中心を揃えます。オブジェクト ▸ 等間隔に配置 は等間隔またはミリメートル単位の間隔で並べます。\n"
+"• 表示 ▸ 定規を表示 / グリッドを表示: センチメートルの定規と 1 cm のグリッド。"
+
+#: app.rs
+msgid "↶ Undo"
+msgstr "↶ 取り消す"
+
+#: app.rs
+msgid "↷ Redo"
+msgstr "↷ やり直す"
+
+#: app.rs
+msgid "⌘Enter or click outside to finish"
+msgstr "⌘Enter または外側をクリックして完了"
+
+#: app.rs
+msgid ""
+"⌘N new · ⌘O open · ⌘S save · ⇧⌘S save as\n"
+"⌘Z undo · ⇧⌘Z redo · ⌘X ⌘C ⌘V · ⌘A select all\n"
+"⇧⌘K clean up structure · ⌘+ ⌘− zoom · ⌘0 fit\n"
+"Scroll to move around, pinch or ⌘-scroll to zoom, right-drag to pan."
+msgstr ""
+"⌘N 新規 · ⌘O 開く · ⌘S 保存 · ⇧⌘S 別名で保存\n"
+"⌘Z 取り消す · ⇧⌘Z やり直す · ⌘X ⌘C ⌘V · ⌘A すべてを選択\n"
+"⇧⌘K 構造を整える · ⌘+ ⌘− 拡大/縮小 · ⌘0 合わせる\n"
+"スクロールで移動、ピンチまたは ⌘-スクロールで拡大/縮小、右ドラッグで表示位置を移動。"
+
+#: app/panels.rs
+msgid "⚠ {} atom has more bonds than allowed"
+msgid_plural "⚠ {} atoms have more bonds than allowed"
+msgstr[0] "⚠ {} 個の原子の結合が許容数を超えています"
+
+msgid "“{}” could not be opened."
+msgstr "“{}”を開けませんでした。"
+
+msgid "“{}” could not be saved."
+msgstr "“{}”を保存できませんでした。"
+
+msgid "Do you want to save the changes made to “{}”?"
+msgstr "“{}”に加えた変更を保存しますか？"
+
+msgid "Save…"
+msgstr "保存…"
+
+msgid "Settings…"
+msgstr "設定…"
+
+msgid "Settings"
+msgstr "設定"
+
+msgid "Appearance:"
+msgstr "外観:"
+
+msgid "Same as the Mac"
+msgstr "Macと同じ"
+
+msgid "Light"
+msgstr "ライト"
+
+msgid "Dark"
+msgstr "ダーク"
+
+msgid "Language:"
+msgstr "言語:"
+
+msgid "The page itself keeps the colors of the document."
+msgstr "ページ自体は書類の色を保ちます。"
+
+msgid "Enter Full Screen"
+msgstr "フルスクリーンにする"
+
+msgid "Exit Full Screen"
+msgstr "フルスクリーンを解除"
+
+msgid "Sent to the printer"
+msgstr "プリンタに送信しました"
+
+msgid "The drawing could not be printed."
+msgstr "図をプリントできませんでした。"
+
+msgid "macOS could not read the page"
+msgstr "macOSがページを読み込めませんでした"
+
+msgid "Drawing: empty"
+msgstr "図: 空"
+
+msgid "Drawing: {}"
+msgstr "図: {}"

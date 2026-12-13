@@ -3144,3 +3144,174 @@ fn spectrum_pictures() {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+/// The permission kept for a recent file (App Store version) leads back to the file, also
+/// after it was renamed.
+#[cfg(target_os = "macos")]
+#[test]
+fn recent_file_bookmarks_lead_back_to_the_file() {
+    use crate::access::imp::{bookmark, resolve};
+    let dir = std::env::temp_dir().canonicalize().unwrap().join(format!("formula-bookmark-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (a, b) = (dir.join("a.smi"), dir.join("b.smi"));
+    std::fs::write(&a, "CCO").unwrap();
+    let mark = bookmark(&a).expect("a bookmark");
+    let at = |m: &[u8]| std::path::PathBuf::from(resolve(m).expect("resolved").path().unwrap().to_string()).canonicalize().unwrap();
+    assert_eq!(at(&mark), a);
+    std::fs::rename(&a, &b).unwrap();
+    assert_eq!(at(&mark), b);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn hot_keys_work_with_the_russian_keyboard() {
+    use crate::hotkeys::latin_key;
+    assert_eq!(latin_key("щ"), "o");
+    assert_eq!(latin_key("Щ"), "O");
+    assert_eq!((latin_key("я"), latin_key("ь"), latin_key("д"), latin_key("Ь")), ("z".into(), "m".into(), "l".into(), "M".into()));
+    assert_eq!((latin_key("o"), latin_key("6"), latin_key("+"), latin_key("é")), ("o".into(), "6".into(), "+".into(), "é".into()));
+}
+
+/// Sugar names are put together from two texts; none may be missing in the Russian translation.
+#[test]
+fn sugar_names_are_translated() {
+    let po = include_str!("../lang/ru.po");
+    for s in crate::sugars::HEXOSES.iter().chain(crate::sugars::PENTOSES) {
+        for text in [s.name, s.stem] {
+            assert!(po.contains(&format!("msgid \"{text}\"\nmsgstr \"")) && !po.contains(&format!("msgid \"{text}\"\nmsgstr \"\"")), "{text}");
+        }
+    }
+}
+
+/// Every language offered has a font with its characters.
+#[test]
+fn the_languages_can_be_shown() {
+    for (code, name, _) in crate::lang::LANGUAGES.iter().filter(|l| crate::lang::can_show(l.0)) {
+        let ctx = egui::Context::default();
+        crate::app::setup_fonts(&ctx, Some(code));
+        let _ = ctx.run_ui(Default::default(), |_| {});
+        assert!(ctx.fonts_mut(|f| f.has_glyphs(&egui::FontId::proportional(13.0), name)), "{name}");
+    }
+}
+
+/// The colour window: colours survive the way to hue, saturation and brightness and back, and
+/// hex codes are read in the usual spellings.
+#[test]
+fn the_colour_window_keeps_colours() {
+    use crate::app::colorpick::{hex, read_hex, to_hsv, to_rgb};
+    for r in (0..=255).step_by(15) {
+        for g in (0..=255).step_by(15) {
+            for b in (0..=255).step_by(15) {
+                let c = [r as u8, g as u8, b as u8];
+                assert_eq!(to_rgb(to_hsv(c)), c);
+                assert_eq!(read_hex(&hex(c)), Some(c));
+            }
+        }
+    }
+    assert_eq!((to_rgb([1.0 / 3.0, 1.0, 1.0]), to_rgb([0.5, 1.0, 1.0]), to_rgb([1.0, 1.0, 1.0])), ([0, 255, 0], [0, 255, 255], [255, 0, 0]));
+    assert_eq!((read_hex("#1a2B3c"), read_hex("f80"), read_hex(" 102030 ")), (Some([26, 43, 60]), Some([255, 136, 0]), Some([16, 32, 48])));
+    assert_eq!((read_hex("12"), read_hex("xyzxyz"), read_hex("")), (None, None, None));
+}
+
+/// Arrows with half a head are named the same way whether straight or curved.
+#[test]
+fn half_heads_have_one_name() {
+    let list = crate::arrows::presets();
+    for (row, name) in [(3, "upper half head"), (4, "lower half head")] {
+        for p in &list[row * crate::arrows::COLS..(row + 1) * crate::arrows::COLS] {
+            let d = crate::arrows::describe(p.kind, &p.style);
+            assert!(d.contains(name), "{d}");
+        }
+    }
+}
+
+/// Every SMILES in the tests and the built-in lists, with the names Formula gives it: a file of
+/// "SMILES, systematic name, usual name" lines at FORMULA_NAMES_OUT, to check names in bulk.
+#[test]
+#[ignore]
+fn dump_names() {
+    let Some(out) = std::env::var_os("FORMULA_NAMES_OUT") else { return };
+    let mut smiles: Vec<String> = crate::names::all_names().map(|(_, s)| s.to_string()).collect();
+    if let Some(f) = std::env::var_os("FORMULA_SMILES_IN") {
+        smiles.extend(std::fs::read_to_string(f).unwrap().lines().map(str::to_string));
+    }
+    let mut seen = std::collections::HashSet::new();
+    let mut text = String::new();
+    for s in smiles.into_iter().filter(|s| seen.insert(s.clone())) {
+        let Ok(d) = formats::parse_smiles(&s) else { continue };
+        let Ok((i, t)) = std::panic::catch_unwind(|| crate::names::structure_names(&d)) else { continue };
+        let g = std::env::var("FORMULA_NAMES_LANG").ok().and_then(|c| crate::localname::grammar(&c));
+        let (li, lt) = crate::localname::names(g, || crate::names::structure_names(&d));
+        text += &format!("{}\t{}\t{}\t{}\t{}\n", s, i.unwrap_or_default(), t.unwrap_or_default(), li.unwrap_or_default(), lt.unwrap_or_default());
+    }
+    std::fs::write(out, text).unwrap();
+}
+
+/// A Japanese, Korean or Chinese name put into a drawing survives saving and is drawn in PDF files.
+#[test]
+fn east_asian_names_are_kept_in_files() {
+    for (code, text) in [("ja", "3-メチルブタン酸エチル"), ("ko", "3-메틸뷰탄산 에틸"), ("zh-CN", "3-甲基丁酸乙酯, 1H-1,4-苯并二氮杂䓬, 䓛")] {
+        let mut d = formats::parse_smiles("CCOC(=O)CC(C)C").unwrap();
+        d.captions.push(crate::doc::Caption { pos: egui::pos2(0.0, 60.0), text: text.into(), size: 10.0, bold: false, italic: false, serif: false, formula: false, color: None, extra: None, seq: None, align: Default::default(), marks: Vec::new(), grouped: 0 });
+        assert_eq!(cdx::read_cdx(&cdx::write_cdx(&d)).unwrap().captions[0].text, text);
+        assert_eq!(cdx::read_cdxml(&cdx::write_cdxml(&d)).unwrap().captions[0].text, text);
+        if let Some(dir) = std::env::var_os("FORMULA_PICTURES_OUT") {
+            std::fs::write(std::path::Path::new(&dir).join(format!("{code}.cdxml")), cdx::write_cdxml(&d)).unwrap();
+        }
+        if !crate::lang::can_show(code) {
+            continue; // A computer without fonts for it.
+        }
+        // With the interface in that language, and in English.
+        for also in [Some(code), None] {
+            let ctx = egui::Context::default();
+            crate::app::setup_fonts(&ctx, also);
+            let _ = ctx.run_ui(egui::RawInput::default(), |_| {});
+            let pdf = crate::export::to_pdf(&d, &ctx, false);
+            if let Some(dir) = std::env::var_os("FORMULA_PICTURES_OUT") {
+                std::fs::write(std::path::Path::new(&dir).join(format!("{code}.pdf")), &pdf).unwrap();
+            }
+            assert!(!String::from_utf8_lossy(&pdf).contains("??"), "{code}: letters were lost");
+        }
+    }
+}
+
+/// Text beyond Latin letters survives saving, with its sub- and superscripts where they were,
+/// and is drawn in PDF and PostScript files.
+#[test]
+fn russian_text_is_kept_in_files() {
+    let mut d = formats::parse_smiles("CCO").unwrap();
+    let mut c = crate::doc::Caption { pos: egui::pos2(0.0, 60.0), text: "η⁵-Этанол\nвода x2".into(), size: 10.0, bold: false, italic: false, serif: false, formula: false, color: None, extra: None, seq: None, align: Default::default(), marks: Vec::new(), grouped: 0 };
+    let n = c.text.chars().count();
+    c.marks = (0..n).map(|k| if k == n - 1 { crate::doc::MARK_SUB } else { 0 }).collect();
+    d.captions.push(c.clone());
+    c.text = "Ethanol −5°".into();
+    c.marks = Vec::new();
+    d.captions.push(c);
+    let bytes = cdx::write_cdx(&d);
+    let back = cdx::read_cdx(&bytes).unwrap();
+    for (a, b) in d.captions.iter().zip(&back.captions) {
+        assert_eq!((a.text.replace('−', "-"), &a.marks), (b.text.replace('−', "-"), &b.marks));
+    }
+    // Read and saved again without a change, and after one.
+    let mut again = cdx::read_cdx(&cdx::write_cdx(&back)).unwrap();
+    assert_eq!(again.captions[0].text, d.captions[0].text);
+    again.captions[0].text = "Метанол".into();
+    again.captions[0].marks = Vec::new();
+    assert_eq!(cdx::read_cdx(&cdx::write_cdx(&again)).unwrap().captions[0].text, "Метанол");
+    assert_eq!(cdx::read_cdxml(&cdx::write_cdxml(&d)).unwrap().captions[0].text, d.captions[0].text);
+    // Pictures: drawn as outlines, while Latin text stays text.
+    let ctx = egui::Context::default();
+    crate::app::setup_fonts(&ctx, None);
+    let _ = ctx.run_ui(egui::RawInput::default(), |_| {});
+    let eps = crate::export::to_eps(&d, &ctx, false);
+    let pdf = crate::export::to_pdf(&d, &ctx, false);
+    if let Some(dir) = std::env::var_os("FORMULA_PICTURES_OUT") {
+        std::fs::write(std::path::Path::new(&dir).join("russian.pdf"), &pdf).unwrap();
+        std::fs::write(std::path::Path::new(&dir).join("russian.eps"), eps.as_bytes()).unwrap();
+    }
+    let pdf = String::from_utf8_lossy(&pdf).into_owned();
+    assert!(eps.contains("curveto") && eps.contains("(Ethanol") && pdf.contains("(Ethanol"));
+    assert!(!eps.contains("?)") && !pdf.contains("?)") && !eps.contains("(?") && !pdf.contains("(?"), "a letter was lost");
+    // Only text that needs it gets the second, UTF-8 property.
+    assert_eq!(bytes.windows(2).filter(|w| *w == [0x09, 0x07]).count(), 1);
+}

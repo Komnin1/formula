@@ -3,6 +3,7 @@
 //! sequence in the drawing, and peptides turned into structures.
 
 use crate::chem::{self, Formula};
+use crate::lang::tr;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -16,9 +17,9 @@ pub enum SeqKind {
 impl SeqKind {
     pub fn name(self) -> &'static str {
         match self {
-            SeqKind::Protein => "Protein",
-            SeqKind::Dna => "DNA",
-            SeqKind::Rna => "RNA",
+            SeqKind::Protein => crate::lang::tr("Protein"),
+            SeqKind::Dna => crate::lang::tr("DNA"),
+            SeqKind::Rna => crate::lang::tr("RNA"),
         }
     }
     /// Letters that may appear (IUPAC codes, gap "-" and stop "*").
@@ -608,7 +609,7 @@ pub fn caption(rec: &Record, kind: SeqKind, pos: egui::Pos2, size: f32) -> crate
 pub fn doc_from_fasta(text: &str) -> Result<crate::doc::Doc, String> {
     let recs: Vec<Record> = parse_fasta(text).into_iter().filter(|r| !r.seq.is_empty()).collect();
     if recs.is_empty() {
-        return Err("no sequences found in the file".into());
+        return Err(tr("no sequences found in the file").into());
     }
     let mut d = crate::doc::Doc::default();
     let size = d.style.caption_size.max(8.0);
@@ -626,7 +627,7 @@ pub fn doc_from_fasta(text: &str) -> Result<crate::doc::Doc, String> {
 pub fn doc_to_fasta(d: &crate::doc::Doc) -> Result<String, String> {
     let recs: Vec<Record> = d.captions.iter().filter(|c| c.seq.is_some()).flat_map(|c| parse_fasta(&c.text)).collect();
     if recs.is_empty() {
-        return Err("the drawing has no sequences (add one in the Sequence panel)".into());
+        return Err(tr("the drawing has no sequences (add one in the Biopolymer panel)").into());
     }
     Ok(to_fasta(&recs, 60))
 }

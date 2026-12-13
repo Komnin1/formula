@@ -1,5 +1,7 @@
 //! A small XML reader/writer, enough for CDXML and CML files.
 
+use crate::lang::tr;
+
 #[derive(Clone, Debug, Default)]
 pub struct Node {
     pub name: String,
@@ -81,11 +83,11 @@ pub fn parse(src: &str) -> Result<Node, String> {
     while i < b.len() {
         if b[i] == b'<' {
             if src[i..].starts_with("<!--") {
-                i = src[i..].find("-->").map(|j| i + j + 3).ok_or("unclosed comment")?;
+                i = src[i..].find("-->").map(|j| i + j + 3).ok_or(tr("unclosed comment"))?;
                 continue;
             }
             if src[i..].starts_with("<![CDATA[") {
-                let j = src[i..].find("]]>").ok_or("unclosed CDATA")?;
+                let j = src[i..].find("]]>").ok_or(tr("unclosed CDATA"))?;
                 let t = &src[i + 9..i + j];
                 stack.last_mut().unwrap().children.push(Child::Text(t.to_string()));
                 i += j + 3;
@@ -108,7 +110,7 @@ pub fn parse(src: &str) -> Result<Node, String> {
                 continue;
             }
             if src[i..].starts_with("</") {
-                let j = src[i..].find('>').ok_or("bad close tag")? + i;
+                let j = src[i..].find('>').ok_or(tr("bad close tag"))? + i;
                 let n = stack.pop().ok_or("unbalanced")?;
                 if stack.is_empty() {
                     return Err("unbalanced".into());
@@ -130,7 +132,7 @@ pub fn parse(src: &str) -> Result<Node, String> {
                     j += 1;
                 }
                 if j >= b.len() {
-                    return Err("unexpected end".into());
+                    return Err(tr("unexpected end").into());
                 }
                 if b[j] == b'>' {
                     j += 1;
@@ -157,7 +159,7 @@ pub fn parse(src: &str) -> Result<Node, String> {
                     let q = b[j];
                     if q == b'"' || q == b'\'' {
                         let vs = j + 1;
-                        let ve = src[vs..].find(q as char).ok_or("unclosed attribute")? + vs;
+                        let ve = src[vs..].find(q as char).ok_or(tr("unclosed attribute"))? + vs;
                         node.attrs.push((key, unescape(&src[vs..ve])));
                         j = ve + 1;
                     } else {
@@ -194,7 +196,7 @@ pub fn parse(src: &str) -> Result<Node, String> {
     root.children
         .into_iter()
         .find_map(|c| if let Child::El(n) = c { Some(n) } else { None })
-        .ok_or_else(|| "no XML element found".to_string())
+        .ok_or_else(|| tr("no XML element found").to_string())
 }
 
 pub fn write(n: &Node, indent: usize, out: &mut String) {

@@ -2,6 +2,7 @@
 //! recovery file every few seconds while it has unsaved changes, and an error inside the
 //! program writes a crash log before it closes. The next start offers the drawing back.
 
+use crate::lang::tr;
 use std::path::PathBuf;
 use std::time::SystemTime;
 
@@ -68,7 +69,7 @@ pub fn crash_dir() -> Option<PathBuf> {
 /// Copy the drawing to the recovery file (written next to it first, so a stop half-way
 /// through never leaves a broken copy).
 pub fn save(doc: &crate::doc::Doc, win: u32) -> Result<(), String> {
-    let f = recovery_file(win).ok_or("no folder for the recovery copy")?;
+    let f = recovery_file(win).ok_or(tr("no folder for the recovery copy"))?;
     if let Some(d) = f.parent() {
         std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
     }
@@ -130,12 +131,12 @@ pub fn crash_log_since(since: SystemTime) -> Option<PathBuf> {
 pub fn ago(t: SystemTime) -> String {
     let s = SystemTime::now().duration_since(t).map(|d| d.as_secs()).unwrap_or(0);
     match s {
-        0..=59 => "less than a minute ago".into(),
-        60..=119 => "a minute ago".into(),
-        120..=3599 => format!("{} minutes ago", s / 60),
-        3600..=7199 => "an hour ago".into(),
-        7200..=86399 => format!("{} hours ago", s / 3600),
-        _ => format!("{} days ago", s / 86400),
+        0..=59 => tr("less than a minute ago").into(),
+        60..=119 => tr("a minute ago").into(),
+        120..=3599 => trn!(s / 60, "{} minute ago", "{} minutes ago", s / 60),
+        3600..=7199 => tr("an hour ago").into(),
+        7200..=86399 => trn!(s / 3600, "{} hour ago", "{} hours ago", s / 3600),
+        _ => trn!(s / 86400, "{} day ago", "{} days ago", s / 86400),
     }
 }
 
