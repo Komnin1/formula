@@ -1,6 +1,6 @@
 # Third-party libraries
 
-Formula is built with these open-source Rust libraries (fetched by Cargo at build time). Each keeps its own license; all of them allow redistribution in source and binary form. When distributing a compiled app, include this file and the libraries' license notices.
+Formula is built with these open-source Rust libraries (fetched by Cargo at build time). Each keeps its own license; all of them allow redistribution in source and binary form. Their license texts are in THIRD-PARTY-LICENSES.txt (written by `tools/make_licenses.py`); when distributing a compiled app, include both files.
 
 | Library | Version | License |
 |---|---|---|

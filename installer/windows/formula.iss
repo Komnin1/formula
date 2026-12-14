@@ -61,6 +61,8 @@ Source: "formula.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#AppRoot}\README.md"; DestDir: "{app}"; DestName: "README.txt"; Flags: ignoreversion
 Source: "{#AppRoot}\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 Source: "{#AppRoot}\THIRD-PARTY.md"; DestDir: "{app}"; DestName: "THIRD-PARTY.txt"; Flags: ignoreversion
+Source: "{#AppRoot}\THIRD-PARTY-LICENSES.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#AppRoot}\NMR-DATA-SOURCES.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"; IconFilename: "{app}\formula.ico"

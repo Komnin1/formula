@@ -5053,3 +5053,27 @@ msgstr "Рисунок: пусто"
 
 msgid "Drawing: {}"
 msgstr "Рисунок: {}"
+
+msgid "Opens in your web browser"
+msgstr "Откроется в браузере"
+
+msgid "Privacy Policy"
+msgstr "Политика конфиденциальности"
+
+msgid "Support"
+msgstr "Поддержка"
+
+msgid "User Manual"
+msgstr "Руководство пользователя"
+
+msgid "the file is damaged"
+msgstr "файл повреждён"
+
+msgid "Corrected with measured spectra: {} article has compounds with the same surroundings"
+msgid_plural "Corrected with measured spectra: {} articles have compounds with the same surroundings"
+msgstr[0] "Уточнено по измеренным спектрам: соединения с таким же окружением есть в {} статье"
+msgstr[1] "Уточнено по измеренным спектрам: соединения с таким же окружением есть в {} статьях"
+msgstr[2] "Уточнено по измеренным спектрам: соединения с таким же окружением есть в {} статьях"
+
+msgid "Estimated offline from increment rules and the measured shifts of about 21,000 published compounds; ✓ marks atoms whose surroundings occur among them. Typical error: ±0.1–0.2 ppm for ¹H, ±1–3 ppm for ¹³C, about ±0.7 ppm for OH and NH, which depend on solvent and concentration. Equivalent atoms share a peak; diastereotopic protons, long-range couplings and second-order effects are not modelled."
+msgstr "Рассчитано на этом компьютере по инкрементам и измеренным сдвигам примерно 21 000 опубликованных соединений; знаком ✓ отмечены атомы, окружение которых среди них встречается. Типичная ошибка: ±0,1–0,2 м.д. для ¹H, ±1–3 м.д. для ¹³C, около ±0,7 м.д. для OH и NH, сдвиги которых зависят от растворителя и концентрации. Эквивалентные атомы дают общий сигнал; диастереотопные протоны, дальние константы и эффекты второго порядка не учитываются."

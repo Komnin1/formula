@@ -960,12 +960,6 @@ msgstr "Copier la liste des pics sous forme de texte (m/z et intensité, sépar�
 msgid "Copy the peaks as written in an experimental section"
 msgstr "Copier les pics tels qu’on les écrit dans une partie expérimentale"
 
-#: app/nmrui.rs
-msgid "Corrected with measured spectra: {} published compound with the same surroundings"
-msgid_plural "Corrected with measured spectra: {} published compounds with the same surroundings"
-msgstr[0] "Corrigé à l’aide de spectres mesurés : {} composé publié avec le même environnement"
-msgstr[1] "Corrigé à l’aide de spectres mesurés : {} composés publiés avec le même environnement"
-
 #: app/menus.rs
 msgid "Could not open the viewer: {}"
 msgstr "Impossible d’ouvrir la visionneuse : {}"
@@ -1435,10 +1429,6 @@ msgstr "Gomme"
 #: elements.rs
 msgid "Erbium"
 msgstr "Erbium"
-
-#: app/nmrui.rs
-msgid "Estimated offline from additive increment rules, corrected (✓) with measured shifts from about 3,500 published compounds with the same surroundings (typical error ±0.2 ppm for ¹H, ±2–5 ppm for ¹³C). Equivalent atoms share a peak; diastereotopic protons, long-range couplings and second-order effects are not modelled. OH and NH shifts depend on concentration and solvent."
-msgstr "Estimé hors ligne par des règles d’incréments additifs, corrigé (✓) avec les déplacements mesurés d’environ 3 500 composés publiés ayant le même environnement (erreur typique ±0,2 ppm pour ¹H, ±2–5 ppm pour ¹³C). Les atomes équivalents partagent un pic ; les protons diastéréotopiques, les couplages à longue distance et les effets du second ordre ne sont pas modélisés. Les déplacements OH et NH dépendent de la concentration et du solvant."
 
 #: app/panels.rs
 msgid "Estimates calculated on this computer: Joback group contributions (temperatures, critical values, energies), Moriguchi Log P, atom-refractivity MR and Ertl tPSA."
@@ -4986,3 +4976,26 @@ msgstr "Dessin : vide"
 
 msgid "Drawing: {}"
 msgstr "Dessin : {}"
+
+msgid "Opens in your web browser"
+msgstr "S’ouvre dans votre navigateur web"
+
+msgid "Privacy Policy"
+msgstr "Politique de confidentialité"
+
+msgid "Support"
+msgstr "Assistance"
+
+msgid "User Manual"
+msgstr "Manuel d’utilisation"
+
+msgid "the file is damaged"
+msgstr "le fichier est endommagé"
+
+msgid "Corrected with measured spectra: {} article has compounds with the same surroundings"
+msgid_plural "Corrected with measured spectra: {} articles have compounds with the same surroundings"
+msgstr[0] "Corrigé à l’aide de spectres mesurés : {} article contient des composés ayant le même environnement"
+msgstr[1] "Corrigé à l’aide de spectres mesurés : {} articles contiennent des composés ayant le même environnement"
+
+msgid "Estimated offline from increment rules and the measured shifts of about 21,000 published compounds; ✓ marks atoms whose surroundings occur among them. Typical error: ±0.1–0.2 ppm for ¹H, ±1–3 ppm for ¹³C, about ±0.7 ppm for OH and NH, which depend on solvent and concentration. Equivalent atoms share a peak; diastereotopic protons, long-range couplings and second-order effects are not modelled."
+msgstr "Estimé hors ligne par des règles d’incréments et les déplacements mesurés d’environ 21 000 composés publiés ; ✓ signale les atomes dont l’environnement y figure. Erreur typique : ±0,1–0,2 ppm pour ¹H, ±1–3 ppm pour ¹³C, environ ±0,7 ppm pour OH et NH, qui dépendent du solvant et de la concentration. Les atomes équivalents partagent un pic ; les protons diastéréotopiques, les couplages à longue distance et les effets du second ordre ne sont pas modélisés."

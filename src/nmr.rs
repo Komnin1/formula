@@ -30,7 +30,8 @@ pub struct Peak {
     /// Share of the molecules giving this signal (partly enriched labels: the labelled and
     /// unlabelled isotopomers give separate peaks).
     pub frac: f64,
-    /// Shift taken from measured spectra of this many compounds with the same surroundings (0: from the rules).
+    /// Number of articles with compounds that have the same surroundings, whose measured spectra
+    /// correct the shift (0: only the rules and less alike compounds).
     pub learned: u16,
 }
 
@@ -76,6 +77,8 @@ struct Mol {
     enrich: f64,
     /// Measured shifts by surroundings.
     db: Option<std::sync::Arc<ShiftDb>>,
+    /// The solvent, as in `solvent_class`.
+    solvent: u8,
 }
 
 impl Mol {
@@ -222,7 +225,7 @@ impl Mol {
             .collect();
         let pos = d.atoms.iter().map(|a| a.pos).collect();
         let charge = d.atoms.iter().map(|a| a.charge).collect();
-        let mut m = Mol { el, h, iso, dn, charge, pos, adj, arom, arom_bond, rings, arings, owner, class: vec![0; n], alive, exchange: false, enrich: 1.0, db: None };
+        let mut m = Mol { el, h, iso, dn, charge, pos, adj, arom, arom_bond, rings, arings, owner, class: vec![0; n], alive, exchange: false, enrich: 1.0, db: None, solvent: 0 };
         m.class = m.symmetry();
         m
     }
@@ -279,6 +282,11 @@ impl Mol {
         self.el[a] == 6 && self.adj[a].iter().any(|(j, o)| *o == 2 && self.el[*j] == 8)
     }
     /// Smallest ring containing the atom.
+    /// C=S, C=Se, C=Te.
+    fn thiocarbonyl(&self, a: usize) -> bool {
+        self.el[a] == 6 && self.adj[a].iter().any(|(y, o)| *o == 2 && matches!(self.el[*y], 16 | 34 | 52))
+    }
+
     fn ring_of(&self, a: usize) -> Option<&Vec<usize>> {
         self.rings.iter().filter(|r| r.contains(&a)).min_by_key(|r| r.len())
     }
@@ -341,6 +349,12 @@ enum Sub {
     P3,
     P5,
     Pplus,
+    /// Silicon (and germanium), boron, selenium, tellurium, tin.
+    Si,
+    B,
+    Se,
+    Te,
+    Sn,
     Other,
 }
 
@@ -400,6 +414,12 @@ fn incr(s: Sub) -> Inc {
         P3 => inc(1.0, 0.4, 0.1, [0.06, -0.04, 0.0], [9.0, 5.2, 0.0, 0.2], [0.6, 0.2, 0.0], [12.0, 2.0], [18.0, 1.0, -1.0]),
         P5 => inc(2.0, 1.0, 0.2, [0.41, 0.20, 0.27], [4.0, 3.6, 0.0, 3.4], [1.1, 0.9, 0.6], [8.0, 10.0], [17.0, 1.0, -1.0]),
         Pplus => inc(3.2, 2.2, 0.4, [0.48, 0.41, 0.58], [-10.0, 6.0, 2.1, 7.0], [1.4, 1.2, 0.9], [-5.0, 25.0], [12.0, 1.0, -1.0]),
+        // Trimethylsilylbenzene, vinylsilanes, phenylboronic esters, selenoanisole, aryl stannanes.
+        Si => inc(0.10, -0.60, 0.0, [0.20, 0.0, 0.0], [11.6, 4.9, -0.7, 0.4], [0.85, 0.40, 0.60], [17.0, 7.0], [-1.5, 1.0, -1.0]),
+        B => inc(0.30, -0.40, 0.0, [0.50, 0.07, 0.15], [1.0, 6.3, -0.6, 2.9], [0.30, 0.70, 0.80], [-3.0, 14.0], [6.0, 3.0, -1.0]),
+        Se => inc(2.10, 1.50, 0.25, [0.15, -0.05, -0.08], [2.5, 2.5, 0.7, -1.8], [1.20, 0.20, 0.10], [5.0, -5.0], [10.0, 8.0, -2.0]),
+        Te => inc(2.00, 1.60, 0.4, [0.40, -0.10, 0.0], [-16.0, 9.5, 1.0, -0.8], [1.60, 0.90, 0.50], [-15.0, 5.0], [-14.0, 9.0, 0.0]),
+        Sn => inc(0.10, -0.40, 0.1, [0.20, 0.0, 0.0], [13.0, 8.0, -0.3, -0.3], [1.30, 0.40, 0.90], [15.0, 8.0], [-7.0, 4.0, 2.0]),
         Other => inc(1.0, 0.2, 0.0, [0.0, 0.0, 0.0], [5.0, 0.0, 0.0, 0.0], [0.5, 0.0, 0.0], [5.0, 0.0], [5.0, 3.0, -2.0]),
     }
 }
@@ -465,7 +485,7 @@ impl Mol {
                 if oxy >= 2 {
                     return Sub::No2;
                 }
-                if others.iter().any(|y| self.carbonyl(*y) || (self.el[*y] == 16 && self.adj[*y].iter().any(|(z, o)| *o == 2 && self.el[*z] == 8))) {
+                if others.iter().any(|y| self.carbonyl(*y) || self.thiocarbonyl(*y) || (self.el[*y] == 16 && self.adj[*y].iter().any(|(z, o)| *o == 2 && self.el[*z] == 8))) {
                     return Sub::Nhcor;
                 }
                 if self.arom[x] {
@@ -496,7 +516,11 @@ impl Mol {
                     Sub::P3
                 }
             }
-            14 | 5 => Sub::Alkyl,
+            14 | 32 => Sub::Si,
+            5 => Sub::B,
+            34 => Sub::Se,
+            52 => Sub::Te,
+            50 => Sub::Sn,
             _ => Sub::Other,
         }
     }
@@ -600,18 +624,30 @@ impl Mol {
         let labelled = self.iso[n] == 15;
         let aroyl = self.nbrs(c).any(|y| self.arom[y]);
         let hb = self.ortho_acceptor(c);
-        let salt = if self.has_cation() { 2.3 } else { 0.0 };
+        let salt = if self.solvent != 2 && self.has_cation() { 2.3 } else { 0.0 };
         let site = |shift: f64, nh: usize, jn: f64| HSite { atom: n, n: nh, shift, what: txt!("NH (amide)"), exch: false, hpos: None, jn: if labelled { jn } else { 0.0 } };
         if self.h[n] >= 2 {
             // ¹J(¹⁵N,H): 90.0 Hz for the H-bonded proton, 86.8 Hz for the free one.
+            if self.solvent == 2 {
+                return vec![site(if aroyl { 8.0 } else { 7.5 } + salt * 0.5, 1, if hb { 90.0 } else { 88.5 }), site(if aroyl { 7.4 } else { 7.0 } + salt * 0.5, 1, 86.8)];
+            }
             let free = 5.7 + if aroyl { 0.0 } else { -0.2 } + salt * 0.5;
             let bonded = if hb { 8.7 } else { 6.2 + salt * 0.5 };
             vec![site(bonded, 1, if hb { 90.0 } else { 88.5 }), site(free, 1, 86.8)]
         } else {
             let n_aryl = self.nbrs(n).any(|y| y != c && self.arom[y]);
-            let mut s = if n_aryl { 7.6 } else { 6.2 + if aroyl { 0.2 } else { 0.0 } };
+            // In DMSO the N–H is held by the solvent and far downfield; hydrazides more so.
+            let hydrazide = self.nbrs(n).any(|y| self.el[y] == 7);
+            let mut s = match (self.solvent == 2, hydrazide, n_aryl) {
+                (true, true, _) => 11.3,
+                (true, _, true) => 10.2,
+                (true, ..) => 8.2 + if aroyl { 0.3 } else { 0.0 },
+                (_, true, _) => 9.2,
+                (_, _, true) => 7.6,
+                _ => 6.2 + if aroyl { 0.2 } else { 0.0 },
+            };
             s += salt;
-            if hb {
+            if hb && self.solvent != 2 {
                 s += 0.9;
             }
             vec![site(s, 1, 92.0)]
@@ -653,7 +689,7 @@ impl Mol {
                         if self.charge[y] > 0 {
                             out.push(site(9.0, "CH=N⁺", false));
                         } else {
-                            out.push(site(8.1, "CH=N", false));
+                            out.push(site(8.45, "CH=N", false));
                         }
                     } else if self.sp3(a) {
                         let (s, w) = self.sp3_h(a);
@@ -686,6 +722,14 @@ impl Mol {
                         Some(_) => (2.0, "OH"),
                         None => (1.56, "OH"),
                     };
+                    // DMSO holds free O–H protons further downfield.
+                    let s = match (self.solvent == 2, what) {
+                        (true, "COOH") => 12.9,
+                        (true, "=N–OH") => 11.4,
+                        (true, "OH") if s > 5.0 => 9.6,
+                        (true, "OH") if s < 5.0 && nb.len() == 1 => 4.9,
+                        _ => s,
+                    };
                     out.push(site(s, what, true));
                 }
                 // Protonated nitrogen: iminium, ammonium and pyridinium N–H, far downfield in
@@ -711,19 +755,37 @@ impl Mol {
                 7 => {
                     let nb: Vec<usize> = self.nbrs(a).collect();
                     let acyl = nb.iter().any(|y| self.carbonyl(*y) || (self.el[*y] == 16 && self.adj[*y].iter().any(|(z, o)| *o == 2 && self.el[*z] == 8)));
-                    let s = if acyl {
-                        if self.h[a] >= 2 {
-                            6.0
-                        } else if nb.iter().any(|y| self.arom[*y]) {
-                            7.6
-                        } else {
-                            6.2
+                    let dmso = self.solvent == 2;
+                    let aryl = nb.iter().any(|y| self.arom[*y]);
+                    let s = if nb.iter().any(|y| self.thiocarbonyl(*y)) {
+                        // Thioamides, thioureas, thiosemicarbazides.
+                        if dmso { if aryl { 10.0 } else { 9.0 } } else if aryl { 8.2 } else { 7.2 }
+                    } else if acyl {
+                        match (self.h[a] >= 2, aryl) {
+                            (true, _) => if dmso { 7.3 } else { 5.2 },
+                            (_, true) => if dmso { 10.2 } else { 7.4 },
+                            _ => if dmso { 7.8 } else { 5.6 },
                         }
                     } else if self.arom[a] {
                         let more_n = self.aring_of(a).is_some_and(|r| r.iter().filter(|x| self.el[**x] == 7).count() > 1);
-                        if more_n { 10.5 } else { 8.1 }
-                    } else if nb.iter().any(|y| self.arom[*y]) {
-                        3.8
+                        match (more_n, dmso) {
+                            (true, true) => 12.8,
+                            (true, _) => 10.5,
+                            (_, true) => 11.3,
+                            _ => 8.1,
+                        }
+                    } else if nb.iter().any(|y| self.el[*y] == 7 && self.adj[*y].iter().any(|(_, o)| *o == 2)) {
+                        // Hydrazones N–H.
+                        if dmso { 10.6 } else { 8.0 }
+                    } else if aryl {
+                        match (self.h[a] >= 2, dmso) {
+                            (true, true) => 5.7,
+                            (false, true) => 7.8,
+                            (true, _) => 3.9,
+                            _ => 5.0,
+                        }
+                    } else if dmso {
+                        2.3
                     } else {
                         1.4
                     };
@@ -797,9 +859,13 @@ impl Mol {
             }
         }
         s += beta.min(1.0);
+        // Next to N⁺ (ammonium, iminium).
+        if subs.iter().any(|(x, k)| self.charge[*x] > 0 && matches!(k, Sub::Nr | Sub::Imine)) {
+            s += 0.9;
+        }
         if let Some(r) = self.ring_of(a) {
             s += match r.len() {
-                3 => -1.1,
+                3 => -0.7,
                 4 => 0.7,
                 5 => 0.25,
                 6 => 0.18,
@@ -1031,15 +1097,16 @@ impl Mol {
 
     fn h_peaks(&self) -> Vec<Peak> {
         let mut sites = self.h_sites();
-        // Measured shifts for C–H with the same surroundings (not for the two different H of an
-        // alkene CH2, nor for OH/NH).
+        // Corrections from measured spectra. An atom with two signals (=CH2, CONH2) has one for
+        // each, the one further downfield first.
         let mut learned = vec![0u16; sites.len()];
+        let rules: Vec<(usize, f64)> = sites.iter().map(|s| (s.atom, s.shift)).collect();
         for (k, s) in sites.iter_mut().enumerate() {
-            if self.el[s.atom] == 6 && !s.exch && (s.hpos.is_none() || self.h[s.atom] == 1) {
-                if let Some((c, n)) = self.db_shift(1, s.atom) {
-                    s.shift += c;
-                    learned[k] = n;
-                }
+            let same = |f: fn(f64, f64) -> bool| rules.iter().any(|(a, v)| *a == s.atom && f(*v, s.shift));
+            let which = if same(|v, me| v > me + 1e-6) { 2 } else if same(|v, me| v < me - 1e-6) { 1 } else { 0 };
+            if let Some((c, n)) = self.db_shift(1, s.atom, s.what, which) {
+                s.shift += c;
+                learned[k] = n;
             }
         }
         let mut peaks: Vec<(u64, Peak)> = Vec::new();
@@ -1149,6 +1216,12 @@ impl Mol {
                 _ => {
                     if rest.iter().any(|y| self.el[*y] == 17) {
                         170.0
+                    } else if rest.iter().any(|y| matches!(self.el[*y], 14 | 32)) {
+                        // Acylsilanes and acylgermanes.
+                        if c_conj > 0 { 235.0 } else { 245.0 }
+                    } else if rest.iter().any(|y| matches!(self.el[*y], 16 | 34 | 52)) {
+                        // Thio- and selenoesters.
+                        if c_conj > 0 { 190.5 } else { 195.5 }
                     } else if self.h[a] > 0 {
                         if c_conj > 0 { 192.0 } else { 201.0 }
                     } else {
@@ -1159,12 +1232,42 @@ impl Mol {
                                 _ => 208.0,
                             },
                             1 => 198.0,
-                            _ => 196.5,
+                            // Both neighbours conjugated: quinones 183, chromones, quinolones and
+                            // the like (O or N in the ring) 177, aryl vinyl ketones 190, diaryl
+                            // ketones 196.
+                            _ => match self.rings.iter().find(|r| r.len() == 6 && r.contains(&a)) {
+                                Some(r) if r.iter().any(|x| *x != a && self.carbonyl(*x) && self.nbrs(*x).all(|y| self.el[y] != 7)) => 183.0,
+                                Some(r) if r.iter().any(|x| self.hetero(*x)) => 177.0,
+                                Some(_) => 185.0,
+                                None if rest.iter().any(|y| !self.arom[*y]) => 190.0,
+                                None => 196.0,
+                            },
                         }
                     }
                 }
             };
             return Some((s, "C=O"));
+        }
+        // C=S by its two neighbours (thiourea 181, thioamide 200, dithioester 226, thioketone
+        // 235); C=Se is a little further downfield.
+        if let (true, Some(y)) = (!self.arom[a], self.adj[a].iter().find(|(y, o)| *o == 2 && matches!(self.el[*y], 16 | 34 | 52)).map(|x| x.0)) {
+            if self.adj[a].iter().filter(|(_, o)| *o == 2).count() >= 2 {
+                return Some((if nb.iter().any(|x| self.el[*x] == 7) { 136.0 } else { 190.0 }, "=C="));
+            }
+            let n = |e: &[u8]| nb.iter().filter(|x| **x != y && e.contains(&(self.el[**x]))).count();
+            let s = match (n(&[7]), n(&[8]), n(&[16, 34])) {
+                (2, _, _) => 180.0,
+                (1, 0, 1) => 195.0,
+                (1, 1, _) => 188.0,
+                (0, 0, 2) => 222.0,
+                (0, 1, 1) => 214.0,
+                (0, 2, _) => 195.0,
+                (0, 1, 0) => 212.0,
+                (0, 0, 1) => 226.0,
+                (1, 0, 0) => 200.0,
+                _ => 235.0,
+            };
+            return Some((if self.el[y] == 16 { s } else { s + 3.0 }, if self.el[y] == 16 { "C=S" } else { "C=Se" }));
         }
         if self.adj[a].iter().any(|(y, o)| *o == 3 && self.el[*y] == 7) {
             let ar = nb.iter().any(|y| self.arom[*y]);
@@ -1174,17 +1277,18 @@ impl Mol {
             return Some((self.aromatic_c(a), "Ar C"));
         }
         if self.adj[a].iter().filter(|(_, o)| *o == 2).count() >= 2 {
-            return Some((210.0, "=C="));
+            // Allenes 207, isocyanates 124, carbodiimides 140, ketenimines 190.
+            let n = nb.iter().filter(|x| self.el[**x] == 7).count();
+            let o = nb.iter().any(|x| self.el[*x] == 8);
+            return Some((match (n, o) { (2.., _) => 140.0, (1, true) => 124.0, (1, _) => 190.0, (_, true) => 200.0, _ => 207.0 }, "=C="));
         }
         if self.adj[a].iter().any(|(y, o)| *o == 2 && self.el[*y] == 7) {
+            // Diazo compounds C=N⁺=N⁻.
+            if self.adj[a].iter().any(|(y, o)| *o == 2 && self.el[*y] == 7 && self.charge[*y] > 0 && self.adj[*y].iter().any(|(z, p)| *z != a && *p >= 2 && self.el[*z] == 7)) {
+                return Some((62.0, "C=N"));
+            }
             let oxime = self.adj[a].iter().any(|(y, o)| *o == 2 && self.el[*y] == 7 && self.nbrs(*y).any(|z| self.el[z] == 8));
             return Some((if oxime { 150.0 } else { 160.0 }, "C=N"));
-        }
-        if self.adj[a].iter().any(|(y, o)| *o == 2 && self.el[*y] == 16) {
-            return Some((200.0, "C=S"));
-        }
-        if self.arom[a] {
-            return Some((self.aromatic_c(a), "Ar C"));
         }
         if let Some(b) = self.adj[a].iter().find(|(_, o)| *o == 3).map(|x| x.0) {
             let mut s: f64 = 72.0;
@@ -1239,6 +1343,12 @@ impl Mol {
     /// sp3 carbon: Grant–Paul counts of carbons 1–4 bonds away (through sp3 carbons), the α/β/γ
     /// increments of other groups, branching and ring corrections.
     fn sp3_c(&self, a: usize) -> f64 {
+        // CF3 and CF2 don't add up from increments.
+        match self.nbrs(a).filter(|x| self.el[*x] == 9).count() {
+            0 | 1 => {}
+            2 => return if self.h[a] > 0 { 113.0 } else { 117.0 },
+            _ => return if self.nbrs(a).any(|x| self.el[x] == 16) { 125.0 } else { 122.5 },
+        }
         let mut s = -2.3;
         let gp = [9.1, 9.4, -2.5, 0.3];
         let mut dist: HashMap<usize, usize> = HashMap::new();
@@ -1263,6 +1373,10 @@ impl Mol {
                     // Heteroatoms on an inner carbon add less than on a chain end.
                     if d == 0 && matches!(self.el[v], 7 | 8) && self.nbrs(a).filter(|y| self.el[*y] == 6).count() >= 2 {
                         x -= 6.0;
+                    }
+                    // Silyl ethers.
+                    if d == 0 && self.el[v] == 8 && self.nbrs(v).any(|y| self.el[y] == 14) {
+                        x -= 5.0;
                     }
                     s += x;
                 }
@@ -1365,7 +1479,7 @@ impl Mol {
         for a in 0..self.el.len() {
             let Some((shift, what)) = self.c_shift(a) else { continue };
             // A measured shift for the same surroundings, if the database has one.
-            let (shift, learned) = match self.db_shift(13, a) {
+            let (shift, learned) = match self.db_shift(13, a, what, 0) {
                 Some((c, n)) => (shift + c, n),
                 None => (shift, 0),
             };
@@ -2165,7 +2279,7 @@ fn f_ar(s: Sub) -> [f64; 3] {
         So2r => [6.0, 3.0, 10.0],
         P3 => [0.0, 1.0, 2.0],
         P5 | Pplus => [0.0, 2.0, 7.0],
-        Other => [0.0, 0.0, 0.0],
+        Si | B | Se | Te | Sn | Other => [0.0, 0.0, 0.0],
     }
 }
 
@@ -2179,6 +2293,8 @@ pub fn predict(doc: &Doc, atoms: &[usize]) -> Prediction {
 pub struct Options {
     /// Protic deuterated solvent (D2O, CD3OD): OH/NH/SH protons are exchanged.
     pub exchange: bool,
+    /// The solvent, as in `solvent_class` (CDCl3 unless set), for shifts that depend on it.
+    pub solvent: u8,
     /// Isotopic enrichment of labelled atoms, 0–1 (1: fully labelled).
     pub enrich: f64,
     /// Measured shifts to use where an atom's surroundings are known: the built-in database
@@ -2196,7 +2312,7 @@ pub enum DbChoice {
 
 impl Default for Options {
     fn default() -> Self {
-        Options { exchange: false, enrich: 1.0, db: DbChoice::Builtin }
+        Options { exchange: false, solvent: 1, enrich: 1.0, db: DbChoice::Builtin }
     }
 }
 
@@ -2206,6 +2322,7 @@ pub fn predict_with(doc: &Doc, atoms: &[usize], o: Options) -> Prediction {
     let mut m = Mol::build(doc, &keep, &mut skipped);
     m.exchange = o.exchange;
     m.enrich = o.enrich;
+    m.solvent = o.solvent;
     m.db = match o.db {
         DbChoice::Builtin => ShiftDb::builtin(),
         DbChoice::None => None,
@@ -2217,17 +2334,61 @@ pub fn predict_with(doc: &Doc, atoms: &[usize], o: Options) -> Prediction {
 // ---------------------------------------------------------------------------
 // Measured shifts by atom surroundings (HOSE-code style)
 
-/// Corrections to the rule-based ¹H and ¹³C shifts, keyed by an atom's surroundings out to 2 and
-/// 3 bonds, learnt from published spectra (see `nmrlearn`): the median of measured − rules.
+/// Levels of surroundings: 0 is the kind of group, n the atoms up to n bonds away.
+pub const LEVELS: usize = 6;
+
+/// Longest path, in bonds, that is looked at one by one.
+const PATH: usize = 5;
+
+/// An atom's surroundings, as keys.
+#[derive(Clone, Debug, Default)]
+pub struct EnvKeys {
+    /// All atoms around it, one key per level.
+    pub tree: [u64; LEVELS],
+    /// Every path of bonds that leads away from it, one key for each atom reached.
+    pub paths: Vec<u64>,
+}
+
+/// Corrections to the rule-based ¹H and ¹³C shifts, keyed by an atom's surroundings, learnt from
+/// published spectra (see `nmrlearn`). They add up: the kind of group, the atoms around it at
+/// each level (in any solvent, and what differs in this one), and the effect of each atom
+/// further away by the path that leads to it.
 #[derive(Debug, Default)]
 pub struct ShiftDb {
-    /// (nucleus 1 or 13, radius, surroundings key) → (median correction: measured − rules, ppm;
-    /// number of measurements).
-    pub map: HashMap<(u8, u8, u64), (f32, u16)>,
+    /// `db_key` → (correction in ppm, number of articles it comes from).
+    pub map: HashMap<u64, (f32, u8)>,
 }
 
 /// The built-in database (from assets/nmr_shifts.bin, made by the `build_nmr_db` test).
 const BUILTIN_DB: &[u8] = include_bytes!("../assets/nmr_shifts.bin");
+
+/// Solvents with corrections of their own: 1 CDCl3 (and CD2Cl2), 2 DMSO-d6, 3 CD3OD and D2O;
+/// 0 any other.
+pub fn solvent_class(name: &str) -> u8 {
+    match name.replace('₂', "2").replace('₃', "3").replace('₆', "6").as_str() {
+        "CDCl3" | "CD2Cl2" => 1,
+        "DMSO-d6" => 2,
+        "CD3OD" | "D2O" => 3,
+        _ => 0,
+    }
+}
+
+/// The keys of a signal's corrections in the database: for its surroundings level by level, then
+/// the same for the solvent, then for the paths. 48 bits are enough to tell them apart.
+pub fn db_keys(nucleus: u8, solvent: u8, k: &EnvKeys) -> impl Iterator<Item = u64> + '_ {
+    let mix = move |key: u64, solvent: u8, kind: usize| (key ^ (nucleus as u64 | (solvent as u64) << 8 | (kind as u64) << 16)).wrapping_mul(0x9E3779B97F4A7C15) >> 16;
+    let tree = move |s: u8| k.tree.iter().enumerate().map(move |(level, x)| mix(*x, s, level));
+    tree(0).chain(tree(solvent).filter(move |_| solvent != 0)).chain(k.paths.iter().map(move |x| mix(*x, 0, 100)))
+}
+
+/// The keys for one signal of an atom: the kind of group as level 0, and `which` of its two
+/// signals it is (0: it has only one).
+pub fn site_keys(env: &EnvKeys, what: &str, which: u64) -> EnvKeys {
+    let mut k = env.clone();
+    k.tree[0] = fnv(what);
+    k.tree.iter_mut().chain(k.paths.iter_mut()).for_each(|x| *x ^= which.wrapping_mul(0xD6E8FEB86659FD93));
+    k
+}
 
 impl ShiftDb {
     pub fn builtin() -> Option<std::sync::Arc<ShiftDb>> {
@@ -2235,54 +2396,59 @@ impl ShiftDb {
         DB.get_or_init(|| ShiftDb::from_bytes(BUILTIN_DB).map(std::sync::Arc::new)).clone()
     }
 
-    /// Entries as fixed records (nucleus, radius, key, median, count), deflate-compressed.
+    /// Entries sorted by key, column by column (steps between keys, corrections in 1/100 ppm,
+    /// counts), deflate-compressed.
     pub fn to_bytes(&self) -> Vec<u8> {
-        let mut keys: Vec<_> = self.map.keys().copied().collect();
-        keys.sort();
-        let mut raw = Vec::with_capacity(keys.len() * 16);
-        for k in keys {
-            let (s, n) = self.map[&k];
-            raw.push(k.0);
-            raw.push(k.1);
-            raw.extend_from_slice(&k.2.to_le_bytes());
-            raw.extend_from_slice(&((s * 100.0).round() as i32).to_le_bytes());
-            raw.extend_from_slice(&n.to_le_bytes());
+        let mut keys: Vec<u64> = self.map.keys().copied().collect();
+        keys.sort_unstable();
+        let mut raw = (keys.len() as u32).to_le_bytes().to_vec();
+        let mut last = 0;
+        for k in &keys {
+            raw.extend_from_slice(&(k - last).to_le_bytes()[..6]);
+            last = *k;
         }
-        let mut out = b"NMRDB1".to_vec();
+        for k in &keys {
+            raw.extend_from_slice(&((self.map[k].0 * 100.0).round().clamp(-32000.0, 32000.0) as i16).to_le_bytes());
+        }
+        raw.extend(keys.iter().map(|k| self.map[k].1));
+        let mut out = b"NMRDB2".to_vec();
         out.extend(miniz_oxide::deflate::compress_to_vec(&raw, 9));
         out
     }
 
     pub fn from_bytes(b: &[u8]) -> Option<ShiftDb> {
-        let body = b.strip_prefix(b"NMRDB1")?;
-        let raw = miniz_oxide::inflate::decompress_to_vec(body).ok()?;
-        let mut map = HashMap::new();
-        for r in raw.chunks_exact(16) {
-            let key = u64::from_le_bytes(r[2..10].try_into().ok()?);
-            let s = i32::from_le_bytes(r[10..14].try_into().ok()?) as f32 / 100.0;
-            let n = u16::from_le_bytes(r[14..16].try_into().ok()?);
-            map.insert((r[0], r[1], key), (s, n));
+        let raw = miniz_oxide::inflate::decompress_to_vec(b.strip_prefix(b"NMRDB2")?).ok()?;
+        let n = u32::from_le_bytes(raw.get(..4)?.try_into().ok()?) as usize;
+        let raw = &raw[4..];
+        if raw.len() != n * 9 {
+            return None;
+        }
+        let mut map = HashMap::with_capacity(n);
+        let mut key = 0u64;
+        for i in 0..n {
+            let mut d = [0u8; 8];
+            d[..6].copy_from_slice(&raw[i * 6..i * 6 + 6]);
+            key += u64::from_le_bytes(d);
+            let c = i16::from_le_bytes([raw[n * 6 + i * 2], raw[n * 6 + i * 2 + 1]]);
+            map.insert(key, (c as f32 / 100.0, raw[n * 8 + i]));
         }
         (!map.is_empty()).then_some(ShiftDb { map })
     }
 
-    /// The measured shift for these surroundings, from the most specific level with enough
-    /// data: 4 bonds (1 compound is enough), 3 bonds (2), 2 bonds (3). Returns the shift, the
-    /// number of compounds and the radius used.
-    ///
-    /// Stored are corrections to the rules (measured − rules): from 3 bonds out if known, else
-    /// 2, shrunk towards 0 when few measurements support them (× n / (n + 3)). On articles
-    /// left out of the database this cut the mean error by about 10 % (¹H) and 5 % (¹³C);
-    /// using measured values outright made unseen compounds worse.
-    pub fn lookup(&self, nucleus: u8, keys: &[u64; 3]) -> Option<(f64, u16, u8)> {
-        for (k, r) in [(keys[1], 3u8), (keys[0], 2)] {
-            if let Some(&(c, n)) = self.map.get(&(nucleus, r, k)) {
-                // Large corrections usually come from peaks matched to the wrong atom: capped.
-                let cap = if nucleus == 1 { 0.5 } else { 3.0 };
-                return Some(((c as f64 * n as f64 / (n as f64 + 3.0)).clamp(-cap, cap), n, r));
+    /// The correction for a signal with these surroundings, and the number of articles with the
+    /// same surroundings to at least 2 bonds (0: only less alike atoms are known).
+    pub fn lookup(&self, nucleus: u8, solvent: u8, keys: &EnvKeys) -> Option<(f64, u8)> {
+        let (mut sum, mut n, mut any) = (0.0, 0, false);
+        for (i, k) in db_keys(nucleus, solvent, keys).enumerate() {
+            if let Some(&(c, articles)) = self.map.get(&k) {
+                sum += c as f64;
+                any = true;
+                if (2..LEVELS).contains(&i) {
+                    n = articles;
+                }
             }
         }
-        None
+        any.then_some((sum, n))
     }
 }
 
@@ -2298,14 +2464,14 @@ fn fnv(s: &str) -> u64 {
 impl Mol {
     /// An atom's description: element, aromatic, hydrogens, charge.
     fn env_desc(&self, x: usize) -> String {
-        format!("{}{}{}{}", crate::elements::symbol(self.el[x]), if self.arom[x] { "a" } else { "" }, self.h[x] + self.dn[x], match self.charge[x] {
+        format!("{}{}{}{}", crate::elements::symbol(self.el[x]), if self.arom[x] { "a" } else if self.rings.iter().any(|r| r.contains(&x)) { "r" } else { "" }, self.h[x] + self.dn[x], match self.charge[x] {
             0 => String::new(),
             c => format!("{:+}", c),
         })
     }
 
     /// The tree of atoms reached from `a` (not going straight back to `from`), `depth` bonds deep.
-    fn env_tree(&self, a: usize, from: usize, depth: u8) -> String {
+    fn env_tree(&self, a: usize, from: usize, depth: usize) -> String {
         let mut s = self.env_desc(a);
         if depth == 0 {
             return s;
@@ -2326,25 +2492,50 @@ impl Mol {
         s
     }
 
-    /// Keys of an atom's surroundings out to 2, 3 and 4 bonds.
-    fn env_keys(&self, a: usize) -> [u64; 3] {
-        [2u8, 3, 4].map(|r| fnv(&self.env_tree(a, usize::MAX, r)))
+    /// Keys of an atom's surroundings, each level one bond further. Rings the atom is in belong
+    /// to it from level 2 on: their sizes.
+    fn env_keys(&self, a: usize) -> EnvKeys {
+        let mut sizes: Vec<usize> = self.rings.iter().filter(|r| r.contains(&a)).map(|r| r.len()).collect();
+        sizes.sort_unstable();
+        let tree = std::array::from_fn(|r| fnv(&if r < 2 { self.env_tree(a, usize::MAX, r) } else { format!("{:?}{}", sizes, self.env_tree(a, usize::MAX, r)) }));
+        let mut paths = Vec::new();
+        self.env_paths(&mut vec![a], &self.env_desc(a), &mut paths);
+        EnvKeys { tree, paths }
     }
 
-    /// The learnt correction for atom `a`, if the database knows its surroundings.
-    fn db_shift(&self, nucleus: u8, a: usize) -> Option<(f64, u16)> {
+    /// Keys of all paths that go on from `path` (atoms, and their description so far).
+    fn env_paths(&self, path: &mut Vec<usize>, text: &str, out: &mut Vec<u64>) {
+        let Some(&a) = path.last() else { return };
+        if path.len() > PATH {
+            return;
+        }
+        for &(y, o) in &self.adj[a] {
+            if !self.alive[y] || path.contains(&y) {
+                continue;
+            }
+            let b = if self.is_arom_bond(a, y) { ':' } else { ['-', '-', '=', '#'][(o as usize).min(3)] };
+            let t = format!("{}{}{}", text, b, self.env_desc(y));
+            out.push(fnv(&t));
+            path.push(y);
+            self.env_paths(path, &t, out);
+            path.pop();
+        }
+    }
+
+    /// The learnt correction for a signal of atom `a`, if the database knows its surroundings.
+    fn db_shift(&self, nucleus: u8, a: usize, what: &str, which: u64) -> Option<(f64, u16)> {
         let db = self.db.as_ref()?;
-        // Labelled atoms and atoms of expanded labels keep the rules.
-        if self.iso[a] != 0 || self.charge[a] != 0 {
+        // Labelled atoms keep the rules.
+        if self.iso[a] != 0 {
             return None;
         }
-        db.lookup(nucleus, &self.env_keys(a)).map(|(s, n, _)| (s, n))
+        db.lookup(nucleus, self.solvent, &site_keys(&self.env_keys(a), what, which)).map(|(s, n)| (s, n as u16))
     }
 }
 
 /// Surroundings keys of each atom of a drawing (index = atom), for learning from spectra.
 /// Only for drawings without group labels, where atoms are not renumbered.
-pub fn atom_keys(doc: &Doc) -> Vec<[u64; 3]> {
+pub fn atom_keys(doc: &Doc) -> Vec<EnvKeys> {
     let keep: HashSet<usize> = (0..doc.atoms.len()).collect();
     let mut skipped = Vec::new();
     let m = Mol::build(doc, &keep, &mut skipped);

@@ -36,11 +36,15 @@ Store and run in Apple's sandbox, with the ID `io.github.Komnin1.Formula`.
 It needs Xcode, the *Apple Distribution* and *Mac Installer Distribution* certificates in the
 keychain, and the *Mac App Store Connect* provisioning profile for that ID in Downloads (or give
 its path after the command). Don't put the profile in this folder: it isn't meant to be public.
+The script builds with a copy of the window library in which undocumented mouse pointers are
+replaced by Apple's public ones (`winit-public-only.patch`), and stops if anything undocumented is
+left in the program.
 To upload the same version again, give a higher build number: `BUILD=0.0.12 sh …`.
 
 ## Files
 
 - `build-app-store.sh`, `app-store.entitlements`: the App Store package and what its app may do.
+- `winit-public-only.patch`: the change to the window library for the App Store package.
 - `build-on-mac.command`: installs what's missing, then runs `build-dmg.sh`.
 - `build-dmg.sh`: builds `Formula.app` and the disk image. The version comes from
   `Cargo.toml`.

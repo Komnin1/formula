@@ -55,7 +55,7 @@ impl App {
             if f.is_empty() || f.len() > 400 || !f.iter().any(|&i| nmr_atom(i)) {
                 continue;
             }
-            let o = nmr::Options { exchange: SOLVENTS[self.nmr_solvent].3, enrich: self.nmr_enrich / 100.0, ..Default::default() };
+            let o = nmr::Options { exchange: SOLVENTS[self.nmr_solvent].3, solvent: nmr::solvent_class(SOLVENTS[self.nmr_solvent].0), enrich: self.nmr_enrich / 100.0, ..Default::default() };
             let p = nmr::predict_with(&self.doc, &f, o);
             if p.h.is_empty() && p.c.is_empty() && p.f.is_empty() && p.p.is_empty() && p.n.is_empty() {
                 continue;
@@ -233,7 +233,7 @@ impl App {
                         let r3 = ui.label(if p.j.is_empty() || p.mult == "m" { "—".to_string() } else { p.j.iter().map(|j| format!("{:.1}", j)).collect::<Vec<_>>().join(", ") });
                         let r4 = ui.label(nmr::count_text(p));
                         let r5 = if p.learned > 0 {
-                            ui.label(format!("{} ✓", crate::nmr::surroundings(&p.what))).on_hover_text(trn!(p.learned, "Corrected with measured spectra: {} published compound with the same surroundings", "Corrected with measured spectra: {} published compounds with the same surroundings", p.learned))
+                            ui.label(format!("{} ✓", crate::nmr::surroundings(&p.what))).on_hover_text(trn!(p.learned, "Corrected with measured spectra: {} article has compounds with the same surroundings", "Corrected with measured spectra: {} articles have compounds with the same surroundings", p.learned))
                         } else {
                             ui.label(crate::nmr::surroundings(&p.what))
                         };
@@ -271,9 +271,8 @@ impl App {
         ui.add_space(4.0);
         ui.label(
             egui::RichText::new(
-                tr("Estimated offline from additive increment rules, corrected (✓) with measured shifts from about 3,500 published compounds with the same surroundings (typical error ±0.2 ppm for ¹H, ±2–5 ppm for ¹³C). \
-                 Equivalent atoms share a peak; diastereotopic protons, long-range couplings and second-order effects are not modelled. \
-                 OH and NH shifts depend on concentration and solvent."),
+                tr("Estimated offline from increment rules and the measured shifts of about 21,000 published compounds; ✓ marks atoms whose surroundings occur among them. Typical error: ±0.1–0.2 ppm for ¹H, ±1–3 ppm for ¹³C, about ±0.7 ppm for OH and NH, which depend on solvent and concentration. \
+                 Equivalent atoms share a peak; diastereotopic protons, long-range couplings and second-order effects are not modelled."),
             )
             .small()
             .color(look::muted(ui)),

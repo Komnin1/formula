@@ -957,11 +957,6 @@ msgstr "ピークリストをテキストとしてコピー (m/z と強度、タ
 msgid "Copy the peaks as written in an experimental section"
 msgstr "実験項の書式でピークをコピー"
 
-#: app/nmrui.rs
-msgid "Corrected with measured spectra: {} published compound with the same surroundings"
-msgid_plural "Corrected with measured spectra: {} published compounds with the same surroundings"
-msgstr[0] "実測スペクトルで補正: 同じ環境をもつ報告済み化合物 {} 件"
-
 #: app/menus.rs
 msgid "Could not open the viewer: {}"
 msgstr "ビューアを開けませんでした: {}"
@@ -1426,10 +1421,6 @@ msgstr "消しゴム"
 #: elements.rs
 msgid "Erbium"
 msgstr "エルビウム"
-
-#: app/nmrui.rs
-msgid "Estimated offline from additive increment rules, corrected (✓) with measured shifts from about 3,500 published compounds with the same surroundings (typical error ±0.2 ppm for ¹H, ±2–5 ppm for ¹³C). Equivalent atoms share a peak; diastereotopic protons, long-range couplings and second-order effects are not modelled. OH and NH shifts depend on concentration and solvent."
-msgstr "加成則によりオフラインで推算し、同じ環境をもつ約 3,500 件の報告済み化合物の実測シフトで補正しています (✓)。典型的な誤差は ¹H で ±0.2 ppm、¹³C で ±2–5 ppm です。等価な原子は 1 本のピークになります。ジアステレオトピックなプロトン、遠隔カップリング、二次の効果は考慮していません。OH と NH のシフトは濃度と溶媒に依存します。"
 
 #: app/panels.rs
 msgid "Estimates calculated on this computer: Joback group contributions (temperatures, critical values, energies), Moriguchi Log P, atom-refractivity MR and Ertl tPSA."
@@ -4960,3 +4951,25 @@ msgstr "図: 空"
 
 msgid "Drawing: {}"
 msgstr "図: {}"
+
+msgid "Opens in your web browser"
+msgstr "Web ブラウザーで開きます"
+
+msgid "Privacy Policy"
+msgstr "プライバシーポリシー"
+
+msgid "Support"
+msgstr "サポート"
+
+msgid "User Manual"
+msgstr "ユーザーマニュアル"
+
+msgid "the file is damaged"
+msgstr "ファイルが壊れています"
+
+msgid "Corrected with measured spectra: {} article has compounds with the same surroundings"
+msgid_plural "Corrected with measured spectra: {} articles have compounds with the same surroundings"
+msgstr[0] "実測スペクトルで補正: 同じ環境をもつ化合物が {} 件の論文にあります"
+
+msgid "Estimated offline from increment rules and the measured shifts of about 21,000 published compounds; ✓ marks atoms whose surroundings occur among them. Typical error: ±0.1–0.2 ppm for ¹H, ±1–3 ppm for ¹³C, about ±0.7 ppm for OH and NH, which depend on solvent and concentration. Equivalent atoms share a peak; diastereotopic protons, long-range couplings and second-order effects are not modelled."
+msgstr "増分則と約 21,000 件の報告済み化合物の実測シフトからオフラインで推算しています。✓ は、同じ環境がその中にある原子を示します。典型的な誤差は ¹H で ±0.1–0.2 ppm、¹³C で ±1–3 ppm、溶媒と濃度に依存する OH と NH で約 ±0.7 ppm です。等価な原子は 1 本のピークになります。ジアステレオトピックなプロトン、遠隔カップリング、二次の効果は考慮していません。"

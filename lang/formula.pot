@@ -586,16 +586,8 @@ msgstr ""
 msgid "CDXML document (*.cdxml)"
 msgstr ""
 
-#: app/panels.rs
-msgid "CLogP"
-msgstr ""
-
 #: templates.rs
 msgid "CMP"
-msgstr ""
-
-#: app/panels.rs
-msgid "CMR"
 msgstr ""
 
 #: elements.rs
@@ -961,8 +953,8 @@ msgid "Copy the peaks as written in an experimental section"
 msgstr ""
 
 #: app/nmrui.rs
-msgid "Corrected with measured spectra: {} published compound with the same surroundings"
-msgid_plural "Corrected with measured spectra: {} published compounds with the same surroundings"
+msgid "Corrected with measured spectra: {} article has compounds with the same surroundings"
+msgid_plural "Corrected with measured spectra: {} articles have compounds with the same surroundings"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -1457,7 +1449,7 @@ msgid "Erbium"
 msgstr ""
 
 #: app/nmrui.rs
-msgid "Estimated offline from additive increment rules, corrected (✓) with measured shifts from about 3,500 published compounds with the same surroundings (typical error ±0.2 ppm for ¹H, ±2–5 ppm for ¹³C). Equivalent atoms share a peak; diastereotopic protons, long-range couplings and second-order effects are not modelled. OH and NH shifts depend on concentration and solvent."
+msgid "Estimated offline from increment rules and the measured shifts of about 21,000 published compounds; ✓ marks atoms whose surroundings occur among them. Typical error: ±0.1–0.2 ppm for ¹H, ±1–3 ppm for ¹³C, about ±0.7 ppm for OH and NH, which depend on solvent and concentration. Equivalent atoms share a peak; diastereotopic protons, long-range couplings and second-order effects are not modelled."
 msgstr ""
 
 #: app/panels.rs
@@ -1810,10 +1802,6 @@ msgstr ""
 
 #: app/menus.rs app/panels.rs macapp.rs
 msgid "Help"
-msgstr ""
-
-#: app/panels.rs
-msgid "Henry's Law"
 msgstr ""
 
 #: app/colorpick.rs
@@ -2390,10 +2378,6 @@ msgstr ""
 msgid "Natural {}"
 msgstr ""
 
-#: app/panels.rs
-msgid "Needs a licensed calculator that is not included"
-msgstr ""
-
 #: icons.rs
 msgid "Negative Charge"
 msgstr ""
@@ -2658,6 +2642,10 @@ msgid "Opens and saves CDX and CDXML documents (.cdx, .cdxml, .ctp), molfiles V2
 msgstr ""
 
 #: app/menus.rs
+msgid "Opens in your web browser"
+msgstr ""
+
+#: app/menus.rs
 msgid "Open…"
 msgstr ""
 
@@ -2872,6 +2860,10 @@ msgstr ""
 
 #: app/menus.rs
 msgid "Print…"
+msgstr ""
+
+#: app.rs app/menus.rs
+msgid "Privacy Policy"
 msgstr ""
 
 #: app.rs
@@ -3638,6 +3630,10 @@ msgstr ""
 msgid "Superscript; in text being edited, the selected characters"
 msgstr ""
 
+#: app.rs app/menus.rs
+msgid "Support"
+msgstr ""
+
 #: app/panels.rs
 msgid "Systematic name worked out from the structure by the IUPAC rules; no online service is used."
 msgstr ""
@@ -3998,6 +3994,10 @@ msgstr ""
 msgid "Use the drawing settings of another document or stationery file"
 msgstr ""
 
+#: app/menus.rs
+msgid "User Manual"
+msgstr ""
+
 #: app/panels.rs
 msgid "Usual name of a well-known compound, from the built-in list."
 msgstr ""
@@ -4274,7 +4274,7 @@ msgstr ""
 msgid "clockwise"
 msgstr ""
 
-#: app/panels.rs props.rs
+#: props.rs
 msgid "cm³/mol"
 msgstr ""
 
@@ -4656,6 +4656,10 @@ msgstr ""
 
 #: app.rs
 msgid "the drawing is empty"
+msgstr ""
+
+#: xml.rs
+msgid "the file is damaged"
 msgstr ""
 
 #: clip.rs spectrum.rs

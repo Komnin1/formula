@@ -76,6 +76,10 @@ pub fn escape(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
+/// Elements inside elements: real files stay far below this; a damaged one could go so deep that
+/// the program runs out of stack.
+const MAX_DEPTH: usize = 400;
+
 pub fn parse(src: &str) -> Result<Node, String> {
     let b = src.as_bytes();
     let mut i = 0;
@@ -156,7 +160,8 @@ pub fn parse(src: &str) -> Result<Node, String> {
                     while j < b.len() && b[j].is_ascii_whitespace() {
                         j += 1;
                     }
-                    let q = b[j];
+                    // A file cut off right after the "=".
+                    let Some(&q) = b.get(j) else { return Err(tr("unexpected end").into()) };
                     if q == b'"' || q == b'\'' {
                         let vs = j + 1;
                         let ve = src[vs..].find(q as char).ok_or(tr("unclosed attribute"))? + vs;
@@ -176,6 +181,8 @@ pub fn parse(src: &str) -> Result<Node, String> {
             i = j;
             if self_close {
                 stack.last_mut().unwrap().children.push(Child::El(node));
+            } else if stack.len() > MAX_DEPTH {
+                return Err(tr("the file is damaged").into());
             } else {
                 stack.push(node);
             }

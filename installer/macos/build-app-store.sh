@@ -18,7 +18,7 @@ VERSION="$(sed -n 's/^version *= *"\([^"]*\)".*/\1/p' "$APP_DIR/Cargo.toml" | he
 BUILD="${BUILD:-$VERSION}"
 OUT="$HERE/Output"
 WORK="$(mktemp -d /tmp/formula-store.XXXXXX)"
-trap 'rm -rf "$WORK"' EXIT
+trap 'if [ -f "$WORK/Cargo.lock" ]; then cp "$WORK/Cargo.lock" "$APP_DIR/Cargo.lock"; fi; rm -rf "$WORK"' EXIT
 APP="$WORK/Formula.app"
 PB=/usr/libexec/PlistBuddy
 
@@ -44,7 +44,31 @@ else
     done
 fi
 
+# The App Store refuses programs that use undocumented parts of macOS. The window library, winit,
+# names a few undocumented cursors, so this version is built with a copy that uses Apple's public
+# ones (winit-public-only.patch). Cargo notes the copy in Cargo.lock; the original comes back at
+# the end.
+cd "$APP_DIR"
+cargo fetch
+WINIT_VERSION="$(sed -n '/^name = "winit"$/{n;s/^version = "\(.*\)"$/\1/p;}' Cargo.lock)"
+WINIT_SOURCE="$(ls -d "${CARGO_HOME:-$HOME/.cargo}"/registry/src/*/"winit-$WINIT_VERSION" | head -1)"
+export CARGO_TARGET_DIR="$APP_DIR/target/app-store"
+export WINIT="$CARGO_TARGET_DIR/winit"
+rm -rf "$WINIT"
+mkdir -p "$CARGO_TARGET_DIR"
+cp -R "$WINIT_SOURCE" "$WINIT"
+patch -d "$WINIT" -p1 < "$HERE/winit-public-only.patch"
+cp Cargo.lock "$WORK/Cargo.lock"
+
 APP_ONLY="$APP" sh "$HERE/build-dmg.sh"
+
+# Nothing undocumented may be left in the program.
+for name in _helpCursor _zoomInCursor _zoomOutCursor _windowResizeNorth _windowResizeSouth busyButClickableCursor _wantsKeyDownForEvent CGSSetWindowBackgroundBlurRadius; do
+    if { strings -a "$APP/Contents/MacOS/formula"; nm -u "$APP/Contents/MacOS/formula"; } | grep -q "$name"; then
+        echo "The program still uses $name, which Apple doesn't document"
+        exit 1
+    fi
+done
 
 echo "== Preparing the App Store version ($ID, build $BUILD)"
 PLIST="$APP/Contents/Info.plist"

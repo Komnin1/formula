@@ -1,0 +1,114 @@
+diff -u -r a/src/platform_impl/macos/cursor.rs b/src/platform_impl/macos/cursor.rs
+--- a/src/platform_impl/macos/cursor.rs
++++ b/src/platform_impl/macos/cursor.rs
+@@ -75,41 +75,31 @@
+     }
+ }
+ 
+-macro_rules! def_undocumented_cursor {
+-    {$(
+-        $(#[$($m:meta)*])*
+-        fn $name:ident();
+-    )*} => {$(
+-        $(#[$($m)*])*
+-        #[allow(non_snake_case)]
+-        fn $name() -> Retained<NSCursor> {
+-            unsafe { try_cursor_from_selector(sel!($name)).unwrap_or_else(|| default_cursor()) }
+-        }
+-    )*};
++/// Formula, App Store version: only cursors that Apple documents. These came with macOS 15;
++/// older versions show the arrow.
++fn zoom_cursor(inwards: bool) -> Retained<NSCursor> {
++    let sel = if inwards { sel!(zoomInCursor) } else { sel!(zoomOutCursor) };
++    unsafe { try_cursor_from_selector(sel) }.unwrap_or_else(default_cursor)
+ }
+ 
+-def_undocumented_cursor!(
+-    // Undocumented cursors: https://stackoverflow.com/a/46635398/5435443
+-    fn _helpCursor();
+-    fn _zoomInCursor();
+-    fn _zoomOutCursor();
+-    fn _windowResizeNorthEastCursor();
+-    fn _windowResizeNorthWestCursor();
+-    fn _windowResizeSouthEastCursor();
+-    fn _windowResizeSouthWestCursor();
+-    fn _windowResizeNorthEastSouthWestCursor();
+-    fn _windowResizeNorthWestSouthEastCursor();
++const TOP: usize = 1;
++const LEFT: usize = 2;
++const BOTTOM: usize = 4;
++const RIGHT: usize = 8;
+ 
+-    // While these two are available, the former just loads a white arrow,
+-    // and the latter loads an ugly deflated beachball!
+-    // pub fn _moveCursor();
+-    // pub fn _waitCursor();
++/// The cursor for resizing from a corner, in both directions.
++fn corner_cursor(position: usize) -> Retained<NSCursor> {
++    let cls = NSCursor::class();
++    let both: usize = 3;
++    unsafe {
++        if msg_send![cls, respondsToSelector: sel!(frameResizeCursorFromPosition:inDirections:)] {
++            msg_send_id![cls, frameResizeCursorFromPosition: position, inDirections: both]
++        } else {
++            default_cursor()
++        }
++    }
++}
+ 
+-    // An even more undocumented cursor...
+-    // https://bugs.eclipse.org/bugs/show_bug.cgi?id=522349
+-    fn busyButClickableCursor();
+-);
+-
+ // Note that loading `busybutclickable` with this code won't animate
+ // the frames; instead you'll just get them all in a column.
+ unsafe fn load_webkit_cursor(name: &NSString) -> Retained<NSCursor> {
+@@ -206,18 +196,18 @@
+         CursorIcon::SResize => NSCursor::resizeDownCursor(),
+         CursorIcon::EwResize | CursorIcon::ColResize => NSCursor::resizeLeftRightCursor(),
+         CursorIcon::NsResize | CursorIcon::RowResize => NSCursor::resizeUpDownCursor(),
+-        CursorIcon::Help => _helpCursor(),
+-        CursorIcon::ZoomIn => _zoomInCursor(),
+-        CursorIcon::ZoomOut => _zoomOutCursor(),
+-        CursorIcon::NeResize => _windowResizeNorthEastCursor(),
+-        CursorIcon::NwResize => _windowResizeNorthWestCursor(),
+-        CursorIcon::SeResize => _windowResizeSouthEastCursor(),
+-        CursorIcon::SwResize => _windowResizeSouthWestCursor(),
+-        CursorIcon::NeswResize => _windowResizeNorthEastSouthWestCursor(),
+-        CursorIcon::NwseResize => _windowResizeNorthWestSouthEastCursor(),
++        CursorIcon::Help => default_cursor(),
++        CursorIcon::ZoomIn => zoom_cursor(true),
++        CursorIcon::ZoomOut => zoom_cursor(false),
++        CursorIcon::NeResize => corner_cursor(TOP | RIGHT),
++        CursorIcon::NwResize => corner_cursor(TOP | LEFT),
++        CursorIcon::SeResize => corner_cursor(BOTTOM | RIGHT),
++        CursorIcon::SwResize => corner_cursor(BOTTOM | LEFT),
++        CursorIcon::NeswResize => corner_cursor(TOP | RIGHT),
++        CursorIcon::NwseResize => corner_cursor(TOP | LEFT),
+         // This is the wrong semantics for `Wait`, but it's the same as
+         // what's used in Safari and Chrome.
+-        CursorIcon::Wait | CursorIcon::Progress => busyButClickableCursor(),
++        CursorIcon::Wait | CursorIcon::Progress => default_cursor(),
+         CursorIcon::Move | CursorIcon::AllScroll => webkit_move(),
+         CursorIcon::Cell => webkit_cell(),
+         _ => default_cursor(),
+diff -u -r a/src/platform_impl/macos/view.rs b/src/platform_impl/macos/view.rs
+--- a/src/platform_impl/macos/view.rs
++++ b/src/platform_impl/macos/view.rs
+@@ -766,15 +766,6 @@
+             });
+         }
+ 
+-        // Allows us to receive Ctrl-Tab and Ctrl-Esc.
+-        // Note that this *doesn't* help with any missing Cmd inputs.
+-        // https://github.com/chromium/chromium/blob/a86a8a6bcfa438fa3ac2eba6f02b3ad1f8e0756f/ui/views/cocoa/bridged_content_view.mm#L816
+-        #[method(_wantsKeyDownForEvent:)]
+-        fn wants_key_down_for_event(&self, _event: &NSEvent) -> bool {
+-            trace_scope!("_wantsKeyDownForEvent:");
+-            true
+-        }
+-
+         #[method(acceptsFirstMouse:)]
+         fn accepts_first_mouse(&self, _event: &NSEvent) -> bool {
+             trace_scope!("acceptsFirstMouse:");

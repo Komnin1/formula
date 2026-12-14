@@ -960,12 +960,6 @@ msgstr "Copiar la lista de picos como texto (m/z e intensidad, separados por tab
 msgid "Copy the peaks as written in an experimental section"
 msgstr "Copiar los picos tal como se escriben en una parte experimental"
 
-#: app/nmrui.rs
-msgid "Corrected with measured spectra: {} published compound with the same surroundings"
-msgid_plural "Corrected with measured spectra: {} published compounds with the same surroundings"
-msgstr[0] "Corregido con espectros medidos: {} compuesto publicado con el mismo entorno"
-msgstr[1] "Corregido con espectros medidos: {} compuestos publicados con el mismo entorno"
-
 #: app/menus.rs
 msgid "Could not open the viewer: {}"
 msgstr "No se pudo abrir el visor: {}"
@@ -1435,10 +1429,6 @@ msgstr "Borrador"
 #: elements.rs
 msgid "Erbium"
 msgstr "Erbio"
-
-#: app/nmrui.rs
-msgid "Estimated offline from additive increment rules, corrected (✓) with measured shifts from about 3,500 published compounds with the same surroundings (typical error ±0.2 ppm for ¹H, ±2–5 ppm for ¹³C). Equivalent atoms share a peak; diastereotopic protons, long-range couplings and second-order effects are not modelled. OH and NH shifts depend on concentration and solvent."
-msgstr "Estimado sin conexión mediante reglas aditivas de incrementos y corregido (✓) con desplazamientos medidos de unos 3500 compuestos publicados con el mismo entorno (error típico ±0,2 ppm para ¹H, ±2–5 ppm para ¹³C). Los átomos equivalentes comparten un pico; no se modelan los protones diastereotópicos, los acoplamientos a larga distancia ni los efectos de segundo orden. Los desplazamientos de OH y NH dependen de la concentración y del disolvente."
 
 #: app/panels.rs
 msgid "Estimates calculated on this computer: Joback group contributions (temperatures, critical values, energies), Moriguchi Log P, atom-refractivity MR and Ertl tPSA."
@@ -4986,3 +4976,26 @@ msgstr "Dibujo: vacío"
 
 msgid "Drawing: {}"
 msgstr "Dibujo: {}"
+
+msgid "Opens in your web browser"
+msgstr "Se abre en el navegador web"
+
+msgid "Privacy Policy"
+msgstr "Política de privacidad"
+
+msgid "Support"
+msgstr "Soporte"
+
+msgid "User Manual"
+msgstr "Manual de usuario"
+
+msgid "the file is damaged"
+msgstr "el archivo está dañado"
+
+msgid "Corrected with measured spectra: {} article has compounds with the same surroundings"
+msgid_plural "Corrected with measured spectra: {} articles have compounds with the same surroundings"
+msgstr[0] "Corregido con espectros medidos: {} artículo contiene compuestos con el mismo entorno"
+msgstr[1] "Corregido con espectros medidos: {} artículos contienen compuestos con el mismo entorno"
+
+msgid "Estimated offline from increment rules and the measured shifts of about 21,000 published compounds; ✓ marks atoms whose surroundings occur among them. Typical error: ±0.1–0.2 ppm for ¹H, ±1–3 ppm for ¹³C, about ±0.7 ppm for OH and NH, which depend on solvent and concentration. Equivalent atoms share a peak; diastereotopic protons, long-range couplings and second-order effects are not modelled."
+msgstr "Estimado sin conexión mediante reglas de incrementos y los desplazamientos medidos de unos 21 000 compuestos publicados; ✓ señala los átomos cuyo entorno aparece entre ellos. Error típico: ±0,1–0,2 ppm para ¹H, ±1–3 ppm para ¹³C, unos ±0,7 ppm para OH y NH, que dependen del disolvente y de la concentración. Los átomos equivalentes comparten un pico; no se modelan los protones diastereotópicos, los acoplamientos a larga distancia ni los efectos de segundo orden."

@@ -13,6 +13,26 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.17 — 2026-12-14
+
+- NMR prediction is more accurate. It has learnt from about 21,000 published compounds instead of 3,500. On articles kept out of the learning, the mean error is half of what it was for ¹H (0.18 instead of 0.36 ppm) and a third smaller for ¹³C (2.5 instead of 3.8 ppm).
+- The largest gains are at very low and very high shifts: protons and carbons next to silicon, H-bonded OH and NH, carboxylic acids, C=S, C=Se, isothiocyanates, acylsilanes, quinones and CF3.
+- OH and NH shifts follow the chosen solvent: an amide N–H is further downfield in DMSO-d₆ than in CDCl₃.
+- The articles that the prediction has learnt from, with their authors and licences, are listed in `NMR-DATA-SOURCES.txt`, which comes with the program.
+
+## 0.0.16 — 2026-12-13
+
+- SD files open whether or not their structures have a title. Without one they were refused with "bad counts line", also when Formula had saved them.
+- A CDXML or CML file that was cut off no longer closes Formula; it says that the file can't be read.
+- Labels with a hot key (N3, SiH3, PH2, BH2, MgBr, Fmoc, H, D) keep their atoms in SMILES, Molfile, RXN, SD and CML files, where they became an unknown atom. Structure ▸ Expand Label draws the groups among them out.
+- Fmoc counts in the formula and masses, also in labels such as NHFmoc, and is in File ▸ List Nicknames.
+- CML files keep radicals, and labels such as R1.
+- Help ▸ User Manual, Support and Privacy Policy open these pages in the web browser. The About box links to the last two.
+- The Properties tab no longer lists three properties that Formula can't calculate (Henry's Law, CLogP and CMR).
+- The licence texts of the libraries that Formula is built with come with the program, in `THIRD-PARTY-LICENSES.txt`.
+- Mac: the Shortcuts Cheat Sheet no longer lists a shortcut that exists only on Windows.
+- Mac App Store version: undocumented mouse pointers that came with the window library are replaced by Apple's public ones.
+
 ## 0.0.15 — 2026-12-13
 
 - Compound names in German, French, Spanish and Brazilian Portuguese, as in Russian since 0.0.12: View ▸ Compound Names in This Language, or the same box in the Name ↔ Structure tab. "3-Methylbutansäure", "3-méthylbutanoate d’éthyle", "cloruro de hierro(III)", "ácido benzenossulfônico". Prefixes follow the alphabet of the language, which can change the numbering: 1-iodo-4-methylbenzene is "1-metil-4-yodobenceno" in Spanish. No native speaker has checked these names yet, and Formula says so when they are switched on.

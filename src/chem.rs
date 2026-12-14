@@ -31,6 +31,7 @@ pub const ABBREVIATIONS: &[(&str, &str, &str)] = &[
     ("Bz", "C7H5O", "C(=O)c1ccccc1"),
     ("Boc", "C5H9O2", "C(=O)OC(C)(C)C"),
     ("Cbz", "C8H7O2", "C(=O)OCc1ccccc1"),
+    ("Fmoc", "C15H11O2", "C(=O)OCC1c2ccccc2-c2ccccc12"),
     ("Ts", "C7H7O2S", "S(=O)(=O)c1ccc(C)cc1"),
     ("Ms", "CH3O2S", "S(C)(=O)=O"),
     ("Tf", "CF3O2S", "S(=O)(=O)C(F)(F)F"),
@@ -75,6 +76,11 @@ pub const GROUP_SMILES: &[(&str, &str)] = &[
     ("SO2Me", "S(C)(=O)=O"),
     ("SMe", "SC"),
     ("CH2OH", "CO"),
+    ("N3", "N=[N+]=[N-]"),
+    ("SiH3", "[SiH3]"),
+    ("PH2", "P"),
+    ("BH2", "B"),
+    ("MgBr", "[Mg]Br"),
 ];
 
 pub fn expansion_smiles(label: &str) -> Option<&'static str> {

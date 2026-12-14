@@ -1172,6 +1172,12 @@ impl App {
             if m.button(tr("NMR Shifts of Impurities")) {
                 self.show_impurities = true;
             }
+            m.separator();
+            for (name, url) in [(tr("User Manual"), super::MANUAL_URL), (tr("Support"), super::SUPPORT_URL), (tr("Privacy Policy"), super::PRIVACY_URL)] {
+                if m.item_tip(true, name, "", tr("Opens in your web browser")) {
+                    ctx.open_url(egui::OpenUrl::new_tab(url));
+                }
+            }
             if !m.mac_bar() && {
                 m.separator();
                 m.button(&trf!("About {}", APP_NAME))
@@ -1242,7 +1248,8 @@ impl App {
             egui::Window::new(tr("Shortcuts Cheat Sheet")).open(&mut open).default_width(420.0).show(ctx, |ui| {
                 egui::ScrollArea::vertical().max_height(480.0).show(ui, |ui| {
                     egui::Grid::new("sc").striped(true).num_columns(2).show(ui, |ui| {
-                        for (a, k) in SHORTCUTS {
+                        // The copy for LibreOffice exists only on Windows.
+                        for (a, k) in SHORTCUTS.iter().filter(|s| cfg!(windows) || !s.0.starts_with("Copy for LibreOffice")) {
                             ui.label(super::keys(tr(a)));
                             ui.label(egui::RichText::new(super::keys(tr(k))).monospace());
                             ui.end_row();

@@ -21,6 +21,8 @@ install -m 755 "$CARGO_TARGET_DIR/release/formula" "$PKG/usr/bin/formula"
 install -m 644 assets/icon.png "$PKG/usr/share/icons/hicolor/256x256/apps/formula.png"
 install -m 644 LICENSE "$PKG/usr/share/doc/formula/copyright"
 install -m 644 THIRD-PARTY.md "$PKG/usr/share/doc/formula/THIRD-PARTY.md"
+install -m 644 THIRD-PARTY-LICENSES.txt "$PKG/usr/share/doc/formula/THIRD-PARTY-LICENSES.txt"
+install -m 644 NMR-DATA-SOURCES.txt "$PKG/usr/share/doc/formula/NMR-DATA-SOURCES.txt"
 
 cat > "$PKG/usr/share/applications/formula.desktop" <<EOF
 [Desktop Entry]

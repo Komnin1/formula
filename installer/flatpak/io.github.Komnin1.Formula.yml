@@ -32,6 +32,8 @@ modules:
       - install -Dm644 installer/flatpak/io.github.Komnin1.Formula.metainfo.xml /app/share/metainfo/io.github.Komnin1.Formula.metainfo.xml
       - install -Dm644 LICENSE /app/share/licenses/io.github.Komnin1.Formula/LICENSE
       - install -Dm644 THIRD-PARTY.md /app/share/licenses/io.github.Komnin1.Formula/THIRD-PARTY.md
+      - install -Dm644 THIRD-PARTY-LICENSES.txt /app/share/licenses/io.github.Komnin1.Formula/THIRD-PARTY-LICENSES.txt
+      - install -Dm644 NMR-DATA-SOURCES.txt /app/share/licenses/io.github.Komnin1.Formula/NMR-DATA-SOURCES.txt
     sources:
       - type: dir
         path: ../..

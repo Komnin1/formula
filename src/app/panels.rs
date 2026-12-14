@@ -4,26 +4,17 @@ use super::*;
 use crate::props;
 
 /// Rows of the Chemical Properties tab.
-pub(super) const PROP_ROWS: usize = 13;
-
-/// Rows that need a licensed calculator this app doesn't include.
-const NOT_INCLUDED: &[(&str, &str)] = &[(txt!("Henry's Law"), ""), (txt!("CLogP"), ""), (txt!("CMR"), txt!("cm³/mol"))];
+pub(super) const PROP_ROWS: usize = 10;
 
 const AN_LABELS: [&str; 5] = [txt!("Formula:"), txt!("Exact Mass:"), txt!("Mol. Wt.:"), "m/z:", txt!("Elem. Anal.:")];
 const AN_PASTE: [&str; 5] = ["Chemical Formula: ", "Exact Mass: ", "Molecular Weight: ", "m/z: ", "Elemental Analysis: "];
 
-/// Name, value (None = not available) and unit of every property row, in display order.
+/// Name, value (None = no estimate for this structure) and unit of every property row.
 fn property_rows(p: Option<&props::ChemProps>) -> Vec<(&'static str, Option<String>, &'static str)> {
-    let mut rows = match p {
+    match p {
         Some(p) => props::rows(p),
         None => props::rows(&props::ChemProps::default()),
-    };
-    let at = rows.iter().position(|r| r.0 == "Heat of Form").unwrap_or(rows.len());
-    rows.insert(at, (NOT_INCLUDED[0].0, None, NOT_INCLUDED[0].1));
-    for (n, u) in &NOT_INCLUDED[1..] {
-        rows.push((n, None, u));
     }
-    rows
 }
 
 impl App {
@@ -258,7 +249,6 @@ impl App {
         }
         out += "\nBoiling and melting points, critical values and energies: Joback group contributions.\n";
         out += "Log P: Moriguchi method. MR: atom refractivities. tPSA: Ertl fragment method.\n";
-        out += "Henry's Law, CLogP and CMR need licensed calculators that are not included.\n";
         if !p.unknown_groups.is_empty() {
             out += &format!("Groups without Joback values: {}\n", p.unknown_groups.join(", "));
         }
@@ -283,22 +273,14 @@ impl App {
                 ui.label(egui::RichText::new(tr("Unit")).strong());
                 ui.end_row();
                 for (k, (n, v, u)) in rows.iter().enumerate() {
-                    let na = NOT_INCLUDED.iter().any(|x| x.0 == *n);
-                    if na {
-                        ui.add_enabled(false, egui::Checkbox::new(&mut false, tr(n)));
-                    } else {
-                        ui.checkbox(&mut self.prop_show[k], tr(n));
-                    }
+                    ui.checkbox(&mut self.prop_show[k], tr(n));
                     let txt = match (v, p.is_some()) {
                         (Some(v), _) => egui::RichText::new(v.clone()),
-                        (None, true) if na => egui::RichText::new("—").color(look::muted(ui)),
                         (None, true) => egui::RichText::new(tr("n/a")).color(look::muted(ui)),
                         (None, false) => egui::RichText::new(""),
                     };
                     let r = ui.label(txt);
-                    if na {
-                        r.on_hover_text(tr("Needs a licensed calculator that is not included"));
-                    } else if v.is_none() && p.is_some() {
+                    if v.is_none() && p.is_some() {
                         r.on_hover_text(tr("This structure has a group the estimation method has no value for"));
                     }
                     ui.label(if u.is_empty() { "" } else { tr(u) });

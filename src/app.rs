@@ -40,6 +40,11 @@ pub fn app_id() -> String {
 }
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const APP_CREDIT: &str = txt!("Developed by Arkadiy Bazhin with the help of CraftAnything and Claude Code.");
+/// Pages about Formula, opened in the web browser. The App Store asks for the privacy policy
+/// inside the program too.
+pub const MANUAL_URL: &str = "https://github.com/Komnin1/formula/blob/main/docs/MANUAL.md";
+pub const SUPPORT_URL: &str = "https://github.com/Komnin1/formula/blob/main/docs/SUPPORT.md";
+pub const PRIVACY_URL: &str = "https://github.com/Komnin1/formula/blob/main/docs/PRIVACY.md";
 pub const APP_LICENSE: &str = txt!("Free software under the MIT License.");
 pub const APP_DISCLAIMER: &str = txt!("Independent project, not affiliated with or endorsed by any chemistry software company or publisher. File-format and journal names are used only to describe compatibility.");
 
@@ -2645,6 +2650,9 @@ impl App {
                 ui.add_space(6.0);
                 ui.label(tr(APP_LICENSE));
                 ui.label(egui::RichText::new(tr(APP_DISCLAIMER)).small().weak());
+                ui.add_space(6.0);
+                ui.hyperlink_to(tr("Privacy Policy"), PRIVACY_URL);
+                ui.hyperlink_to(tr("Support"), SUPPORT_URL);
                 ui.add_space(10.0);
                 if ui.button(tr("OK")).clicked() {
                     self.show_about = false;

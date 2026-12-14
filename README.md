@@ -4,8 +4,10 @@ A free desktop editor for chemical structures and reactions, for macOS, Windows 
 Draw molecules for papers and reports, check formulas and masses, predict NMR spectra and
 exchange files in CDX/CDXML, Molfile and SMILES — all offline.
 
-Version 0.0.11 (see [CHANGELOG.md](CHANGELOG.md)). Developed by Arkadiy Bazhin with the help
-of CraftAnything and Claude Code.
+Developed by Arkadiy Bazhin with the help of CraftAnything and Claude Code.
+
+[Manual](docs/MANUAL.md) · [Support](docs/SUPPORT.md) · [Privacy policy](docs/PRIVACY.md) ·
+[What is new](CHANGELOG.md)
 
 ![Formula with the ACS Document 1996 style](shots/acs.png)
 
@@ -104,7 +106,8 @@ the analysis, NMR and naming tools.
 ### NMR prediction
 
 - ¹H, ¹³C, ¹⁹F, ³¹P and ¹⁵N chemical shifts, predicted offline from standard increment
-  rules, with corrections learned from published spectra.
+  rules, with corrections learned from the spectra of about 21,000 published compounds. OH and NH
+  shifts follow the chosen solvent.
 - Multiplicities and coupling constants (H–H, and couplings to P, F, ¹³C, ¹⁵N and D).
 - Spectrum with real peak shapes at 300–800 MHz with the solvent peak, a peak table, and shifts written next
   to the atoms; hover a peak to see its atoms.
@@ -230,4 +233,6 @@ property of their owners.
 
 ## License
 
-MIT; see LICENSE. Third-party libraries are listed in THIRD-PARTY.md.
+MIT; see LICENSE. Third-party libraries are listed in THIRD-PARTY.md, with their
+license texts in THIRD-PARTY-LICENSES.txt. The open-access articles (CC BY) that the NMR
+prediction has learned from are listed in NMR-DATA-SOURCES.txt.

@@ -960,12 +960,6 @@ msgstr "Die Signalliste als Text kopieren (m/z und Intensität, durch Tabulator 
 msgid "Copy the peaks as written in an experimental section"
 msgstr "Die Signale so kopieren, wie sie im Experimentalteil stehen"
 
-#: app/nmrui.rs
-msgid "Corrected with measured spectra: {} published compound with the same surroundings"
-msgid_plural "Corrected with measured spectra: {} published compounds with the same surroundings"
-msgstr[0] "Anhand gemessener Spektren korrigiert: {} publizierte Verbindung mit derselben Umgebung"
-msgstr[1] "Anhand gemessener Spektren korrigiert: {} publizierte Verbindungen mit derselben Umgebung"
-
 #: app/menus.rs
 msgid "Could not open the viewer: {}"
 msgstr "Das Anzeigeprogramm konnte nicht geöffnet werden: {}"
@@ -1435,10 +1429,6 @@ msgstr "Radierer"
 #: elements.rs
 msgid "Erbium"
 msgstr "Erbium"
-
-#: app/nmrui.rs
-msgid "Estimated offline from additive increment rules, corrected (✓) with measured shifts from about 3,500 published compounds with the same surroundings (typical error ±0.2 ppm for ¹H, ±2–5 ppm for ¹³C). Equivalent atoms share a peak; diastereotopic protons, long-range couplings and second-order effects are not modelled. OH and NH shifts depend on concentration and solvent."
-msgstr "Offline nach additiven Inkrementregeln abgeschätzt und (✓) mit gemessenen Verschiebungen aus etwa 3500 publizierten Verbindungen mit derselben Umgebung korrigiert (typischer Fehler ±0,2 ppm für ¹H, ±2–5 ppm für ¹³C). Äquivalente Atome teilen sich ein Signal; diastereotope Protonen, weitreichende Kopplungen und Effekte zweiter Ordnung werden nicht modelliert. OH- und NH-Verschiebungen hängen von Konzentration und Lösungsmittel ab."
 
 #: app/panels.rs
 msgid "Estimates calculated on this computer: Joback group contributions (temperatures, critical values, energies), Moriguchi Log P, atom-refractivity MR and Ertl tPSA."
@@ -4986,3 +4976,26 @@ msgstr "Zeichnung: leer"
 
 msgid "Drawing: {}"
 msgstr "Zeichnung: {}"
+
+msgid "Opens in your web browser"
+msgstr "Wird im Webbrowser geöffnet"
+
+msgid "Privacy Policy"
+msgstr "Datenschutzerklärung"
+
+msgid "Support"
+msgstr "Support"
+
+msgid "User Manual"
+msgstr "Benutzerhandbuch"
+
+msgid "the file is damaged"
+msgstr "die Datei ist beschädigt"
+
+msgid "Corrected with measured spectra: {} article has compounds with the same surroundings"
+msgid_plural "Corrected with measured spectra: {} articles have compounds with the same surroundings"
+msgstr[0] "Anhand gemessener Spektren korrigiert: {} Artikel enthält Verbindungen mit derselben Umgebung"
+msgstr[1] "Anhand gemessener Spektren korrigiert: {} Artikel enthalten Verbindungen mit derselben Umgebung"
+
+msgid "Estimated offline from increment rules and the measured shifts of about 21,000 published compounds; ✓ marks atoms whose surroundings occur among them. Typical error: ±0.1–0.2 ppm for ¹H, ±1–3 ppm for ¹³C, about ±0.7 ppm for OH and NH, which depend on solvent and concentration. Equivalent atoms share a peak; diastereotopic protons, long-range couplings and second-order effects are not modelled."
+msgstr "Offline abgeschätzt nach Inkrementregeln und den gemessenen Verschiebungen von etwa 21 000 publizierten Verbindungen; ✓ kennzeichnet Atome, deren Umgebung darunter vorkommt. Typischer Fehler: ±0,1–0,2 ppm für ¹H, ±1–3 ppm für ¹³C, etwa ±0,7 ppm für OH und NH, die von Lösungsmittel und Konzentration abhängen. Äquivalente Atome teilen sich ein Signal; diastereotope Protonen, weitreichende Kopplungen und Effekte zweiter Ordnung werden nicht modelliert."

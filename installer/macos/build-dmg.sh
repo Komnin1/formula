@@ -23,10 +23,16 @@ echo "== Building $NAME $VERSION"
 cd "$APP_DIR"
 export MACOSX_DEPLOYMENT_TARGET=11.0
 targets=""
+TARGET_DIR="${CARGO_TARGET_DIR:-target}"
 for t in aarch64-apple-darwin x86_64-apple-darwin; do
     if rustup target list --installed | grep -qx "$t"; then
-        cargo build --release --target "$t"
-        targets="$targets target/$t/release/formula"
+        # WINIT: the window library's source to use instead of the published one (build-app-store.sh).
+        if [ -n "${WINIT:-}" ]; then
+            cargo build --release --target "$t" --config "patch.crates-io.winit.path=\"$WINIT\""
+        else
+            cargo build --release --target "$t"
+        fi
+        targets="$targets $TARGET_DIR/$t/release/formula"
     fi
 done
 [ -n "$targets" ] || { echo "No Mac build target installed (rustup target add aarch64-apple-darwin)"; exit 1; }
@@ -177,6 +183,8 @@ PLIST
 plutil -lint "$BUNDLE/Contents/Info.plist" >/dev/null
 cp "$APP_DIR/LICENSE" "$BUNDLE/Contents/Resources/LICENSE.txt"
 cp "$APP_DIR/THIRD-PARTY.md" "$BUNDLE/Contents/Resources/THIRD-PARTY.txt"
+cp "$APP_DIR/THIRD-PARTY-LICENSES.txt" "$BUNDLE/Contents/Resources/"
+cp "$APP_DIR/NMR-DATA-SOURCES.txt" "$BUNDLE/Contents/Resources/"
 
 # build-app-store.sh takes the app from here and signs it itself.
 if [ -n "${APP_ONLY:-}" ]; then

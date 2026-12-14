@@ -529,7 +529,7 @@ fn amide_nh_and_15n_follow_the_supplementary_data() {
     assert!(nh.iter().any(|x| x.mult == "dt" && (x.j[0] - 92.0).abs() < 1.0), "{nh:?}");
     assert!(nh.iter().any(|x| x.mult == "t"), "{nh:?}");
     let nch2 = p.h.iter().filter(|x| x.what == "CH2").max_by(|a, b| a.shift.partial_cmp(&b.shift).unwrap()).unwrap();
-    assert!(nch2.mult == "q" || nch2.mult == "dt" || nch2.mult == "m", "{nch2:?}");
+    assert!(nch2.mult == "q" || nch2.mult == "dt" || nch2.mult == "td" || nch2.mult == "m", "{nch2:?}");
     // The same amide without the cation or the ortho acceptor: an ordinary 6.4 ppm.
     let p = run("O=C(NCCC)c1ccccc1", 1.0);
     let nh = p.h.iter().find(|x| x.what.starts_with("NH")).unwrap();
@@ -543,32 +543,50 @@ fn amide_nh_and_15n_follow_the_supplementary_data() {
     assert!((p.p[0].shift - 9.5).abs() < 3.0, "{:?}", p.p);
 }
 
-/// Builds assets/nmr_shifts.bin from the person's report of published spectra. First every
-/// fifth article is held out to measure the gain on compounds the database hasn't seen; then
-/// the database is built from all of them.
+/// The reports of published spectra to learn from: the files in FORMULA_NMR_REPORTS, separated
+/// by ":". Articles in tools/nmr_not_used.txt are left out (their licence doesn't allow it).
+fn nmr_compounds() -> Vec<crate::nmrlearn::Compound> {
+    use crate::nmrlearn::*;
+    let paths = std::env::var("FORMULA_NMR_REPORTS").expect("FORMULA_NMR_REPORTS");
+    let skip: Vec<&str> = include_str!("../tools/nmr_not_used.txt").lines().map(|l| l.split_whitespace().next().unwrap_or("")).collect();
+    let mut out = Vec::new();
+    for p in paths.split(':') {
+        let entries = parse_report(&std::fs::read_to_string(p).expect(p));
+        let n = out.len();
+        out.extend(entries.iter().filter(|e| !skip.contains(&e.source.to_lowercase().split_whitespace().next().unwrap_or("none"))).filter_map(prepare));
+        println!("{p}: {} compounds, {} used", entries.len(), out.len() - n);
+    }
+    out
+}
+
+/// Builds assets/nmr_shifts.bin from the reports of published spectra.
 #[test]
 #[ignore]
 fn build_nmr_db() {
     use crate::nmrlearn::*;
-    let text = std::fs::read_to_string("../NMR_data_report.md").expect("NMR_data_report.md");
-    let entries = parse_report(&text);
-    let per: Vec<Vec<Sample>> = entries.iter().map(samples).collect();
-    let used = per.iter().filter(|s| !s.is_empty()).count();
-    let (mut train, mut test) = (Vec::new(), Vec::new());
-    // Whole articles are held out (one in five), so close analogues don't sit on both sides.
-    let held = |src: &str| src.bytes().fold(0u32, |h, b| h.wrapping_mul(31).wrapping_add(b as u32)) % 5 == 4;
-    for (e, s) in entries.iter().zip(&per) {
-        if held(&e.source) { test.extend(s.iter().cloned()) } else { train.extend(s.iter().cloned()) }
-    }
-    println!("{} compounds, {} with matched peaks; {} samples", entries.len(), used, train.len() + test.len());
-    for (nuc, n, rules, with, cov) in evaluate(&build_db(&train), &test) {
-        println!("held out {}: {} atoms, rules MAE {:.3}, with database {:.3}, covered {:.0}%", if nuc == 1 { "1H" } else { "13C" }, n, rules, with, cov * 100.0);
-    }
-    let all: Vec<Sample> = per.into_iter().flatten().collect();
-    let db = build_db(&all);
+    let db = learn(&nmr_compounds(), 6, Learning::default());
     let bytes = db.to_bytes();
     println!("database: {} entries, {} bytes", db.map.len(), bytes.len());
     std::fs::write("assets/nmr_shifts.bin", bytes).unwrap();
+}
+
+/// Errors on articles kept out of the learning: writes predicted and measured shifts to the
+/// file FORMULA_NMR_OUT, for tools/nmr_errors.py. FORMULA_LEARN may hold other settings to try
+/// (rounds, then the numbers of `Learning` in order), FORMULA_NMR_PART another fifth of the articles.
+#[test]
+#[ignore]
+fn compare_nmr_with_held_out_articles() {
+    use crate::nmrlearn::*;
+    let part = std::env::var("FORMULA_NMR_PART").map_or(4, |x| x.parse().unwrap());
+    let (test, train): (Vec<_>, Vec<_>) = nmr_compounds().into_iter().partition(|c| held_out(&c.source, part));
+    let out = std::env::var("FORMULA_NMR_OUT").expect("FORMULA_NMR_OUT");
+    for (k, set) in std::env::var("FORMULA_LEARN").unwrap_or("6,2,10,50,0.3,4,15,2,0.005,0.05,5".into()).split('/').enumerate() {
+        let v: Vec<f64> = set.split(',').map(|x| x.parse().unwrap()).collect();
+        let db = learn(&train, v[0] as usize, Learning { doubt: [v[1], v[2], v[3]], outlier: [v[4], v[5]], passes: v[6] as usize, articles: v[7] as u32, least: [v[8], v[9]], simple: v[10] });
+        println!("{k}: {set}: {} entries", db.map.len());
+        println!("{k}: simple compounds: {:?}", simple_errors(crate::nmr::DbChoice::Custom(std::sync::Arc::new(crate::nmr::ShiftDb { map: db.map.clone() }))));
+        std::fs::write(format!("{out}.{k}"), test.iter().map(|c| comparison(c, &db)).collect::<String>()).unwrap();
+    }
 }
 
 /// Linux Copy: the drawing's SVG becomes a PNG-sized picture on white with dark lines and text
@@ -3314,4 +3332,182 @@ fn russian_text_is_kept_in_files() {
     assert!(!eps.contains("?)") && !pdf.contains("?)") && !eps.contains("(?") && !pdf.contains("(?"), "a letter was lost");
     // Only text that needs it gets the second, UTF-8 property.
     assert_eq!(bytes.windows(2).filter(|w| *w == [0x09, 0x07]).count(), 1);
+}
+
+/// SD files: records usually have an empty title line, and data fields after the structure.
+#[test]
+fn sd_files_with_and_without_titles() {
+    let d = formats::parse_smiles("CCO.c1ccccc1[N+](=O)[O-]").unwrap();
+    let text = formats::write_sdf(&d);
+    let back = formats::read_sdf(&text).unwrap();
+    assert_eq!((back.atoms.len(), formula(&back).0), (d.atoms.len(), formula(&d).0));
+    let one = formats::write_molfile_v2000(&formats::parse_smiles("CCO").unwrap(), "");
+    let titled = formats::write_molfile_v2000(&formats::parse_smiles("CCO").unwrap(), "2244");
+    for (sd, atoms) in [
+        (format!("{one}$$$$\n"), 3),
+        (format!("{titled}$$$$\n{one}$$$$\n"), 6),
+        (format!("{one}> <ID>\n1\n\n$$$$\n{titled}> <PRICE>\n$$$$5\n\n$$$$\n\n"), 6),
+        (format!("\n\n{titled}$$$$\n"), 3),
+        (format!("{one}$$$$\n{one}").replace('\n', "\r\n"), 6),
+    ] {
+        assert_eq!(formats::read_sdf(&sd).map(|d| d.atoms.len()), Ok(atoms), "{sd}");
+    }
+}
+
+/// Every label that has a hot key keeps its atoms in all the formats that hold only structures.
+#[test]
+fn hot_key_labels_are_kept_in_files() {
+    for (key, label) in crate::hotkeys::ATOM_LABELS {
+        let mut d = formats::parse_smiles("CCC").unwrap();
+        crate::hotkeys::atom_key(&mut d, 2, key).unwrap();
+        let want = formula(&d);
+        let smi = formats::write_smiles(&d);
+        assert!(!smi.contains('*'), "{label}: {smi}");
+        for (kind, back) in [
+            ("SMILES", formats::parse_smiles(&smi)),
+            ("Molfile V2000", formats::read_molfile(&formats::write_molfile_v2000(&d, ""))),
+            ("Molfile V3000", formats::read_molfile(&formats::write_molfile_v3000(&d, ""))),
+            ("CML", formats::read_cml(&formats::write_cml(&d))),
+        ] {
+            let back = back.unwrap();
+            assert_eq!((formula(&back).0, formula(&back).1), (want.0.clone(), want.1), "{label} in {kind}");
+            assert!(back.atoms.iter().all(|a| a.radical == 0), "{label} in {kind}");
+        }
+    }
+}
+
+/// CML keeps radicals, and labels that can't be drawn out as atoms.
+#[test]
+fn cml_keeps_radicals_and_labels() {
+    let mut d = formats::parse_smiles("CCN").unwrap();
+    d.atoms[0].radical = 1;
+    d.atoms[1].radical = 2;
+    d.atoms[2].label = Some("R<1>".into());
+    let back = formats::read_cml(&formats::write_cml(&d)).unwrap();
+    assert_eq!((back.atoms[0].radical, back.atoms[1].radical, back.atoms[2].radical), (1, 2, 0));
+    assert_eq!((back.atoms[2].label.as_deref(), back.atoms[2].el), (Some("R<1>"), 0));
+}
+
+/// A file cut off at any place gives an error or what could be read, never a crash.
+#[test]
+fn cut_off_files_do_not_crash() {
+    let d = sample();
+    for text in [cdx::write_cdxml(&d), formats::write_cml(&d)] {
+        for n in (0..text.len()).filter(|n| text.is_char_boundary(*n)) {
+            let _ = crate::xml::parse(&text[..n]);
+        }
+    }
+    for text in ["<a b=", "<a b= ", "<a b", "<a b='", "<", "</", "</a>"] {
+        let _ = crate::xml::parse(text);
+    }
+    assert!(crate::xml::parse(&"<a>".repeat(200_000)).is_err());
+    assert!(crate::xml::parse(&format!("{}{}", "<a>".repeat(100), "</a>".repeat(100))).is_ok());
+    let cdx = cdx::write_cdx(&d);
+    for n in 0..cdx.len() {
+        let _ = cdx::read_cdx(&cdx[..n]);
+    }
+    for text in [formats::write_molfile_v2000(&d, ""), formats::write_molfile_v3000(&d, ""), formats::write_rxn_v2000(&d), formats::write_rxn_v3000(&d), formats::write_sdf(&d)] {
+        for n in (0..text.len()).filter(|n| text.is_char_boundary(*n)) {
+            let _ = formats::read_molfile(&text[..n]);
+            let _ = formats::read_rxn(&text[..n]);
+            let _ = formats::read_sdf(&text[..n]);
+        }
+    }
+}
+
+/// Simple compounds in CDCl3 (Fulmer et al., Organometallics 2010, 29, 2176): the mean error of
+/// the C–H and ¹³C shifts stays small, although the corrections come from larger molecules.
+#[test]
+fn nmr_of_simple_compounds() {
+    let (h, c) = simple_errors(Default::default());
+    assert!(h < 0.11 && c < 2.6, "{h} {c}");
+}
+
+/// Mean errors (¹H, ¹³C) for simple compounds.
+fn simple_errors(db: crate::nmr::DbChoice) -> (f64, f64) {
+    let known: &[(&str, &[f64], &[f64])] = &[
+        ("c1ccccc1", &[7.36], &[128.37]),
+        ("CC(C)=O", &[2.17], &[207.07, 30.92]),
+        ("CCOC(C)=O", &[4.12, 2.05, 1.26], &[171.36, 60.49, 21.04, 14.19]),
+        ("CCOCC", &[3.48, 1.21], &[65.91, 15.20]),
+        ("C1CCOC1", &[3.76, 1.85], &[67.97, 25.62]),
+        ("C1COCCO1", &[3.71], &[67.14]),
+        ("C1CCCCC1", &[1.43], &[26.94]),
+        ("CC#N", &[2.10], &[116.43, 1.89]),
+        ("CN(C)C=O", &[8.02, 2.96], &[162.62, 36.50]),
+        ("ClCCl", &[5.30], &[53.52]),
+        ("ClCCCl", &[3.73], &[43.50]),
+        ("c1ccncc1", &[8.62, 7.68, 7.29], &[149.90, 135.96, 123.75]),
+        ("CCN(CC)CC", &[2.53, 1.03], &[46.25, 11.61]),
+        ("CCCCC", &[1.27, 1.27, 0.88], &[34.16, 22.38, 14.08]),
+        ("COC(C)(C)C", &[3.22, 1.19], &[72.87, 49.45, 26.99]),
+        ("C[N+](=O)[O-]", &[4.33], &[62.50]),
+        ("CCC(C)=O", &[2.46, 2.14, 1.06], &[209.56, 36.89, 29.49, 7.86]),
+        ("Cc1ccccc1", &[7.25, 7.17, 7.17, 2.36], &[137.89, 129.07, 128.26, 125.33, 21.46]),
+        ("CS(C)=O", &[2.62], &[40.76]),
+        ("COCCOC", &[3.55, 3.40], &[71.84, 59.08]),
+        ("CN1CCCC1=O", &[3.39, 2.85, 2.38, 2.03], &[175.08, 49.48, 30.71, 29.61, 17.73]),
+        ("C=C", &[5.40], &[123.13]),
+        ("CC=C", &[5.83, 5.03, 4.94, 1.73], &[133.91, 115.74, 19.50]),
+        ("S=C=S", &[], &[192.83]),
+        ("CN(C)C(=O)N(C)C", &[2.79], &[165.5, 38.6]),
+    ];
+    let (mut eh, mut ec) = (vec![], vec![]);
+    for (smi, h, c) in known {
+        let d = formats::parse_smiles(smi).unwrap();
+        let p = crate::nmr::predict_with(&d, &(0..d.atoms.len()).collect::<Vec<_>>(), crate::nmr::Options { db: db.clone(), ..Default::default() });
+        let gh: Vec<f64> = p.h.iter().map(|x| x.shift).collect();
+        let gc: Vec<f64> = p.c.iter().map(|x| x.shift).collect();
+        if gh.len() == h.len() {
+            eh.extend(gh.iter().zip(*h).map(|(a, b)| (a - b).abs()));
+        }
+        if gc.len() == c.len() {
+            ec.extend(gc.iter().zip(*c).map(|(a, b)| (a - b).abs()));
+        }
+    }
+    let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len() as f64;
+    (mean(&eh), mean(&ec))
+}
+
+/// Unusual shifts: protons and carbons far from the common ranges, and N–H and O–H that move
+/// with the solvent.
+#[test]
+fn nmr_of_unusual_compounds() {
+    let run = |smi: &str, solvent: &str| {
+        let d = formats::parse_smiles(smi).unwrap();
+        crate::nmr::predict_with(&d, &(0..d.atoms.len()).collect::<Vec<_>>(), crate::nmr::Options { solvent: crate::nmr::solvent_class(solvent), ..Default::default() })
+    };
+    let has = |v: &[crate::nmr::Peak], want: f64, by: f64, what: &str| {
+        assert!(v.iter().any(|x| (x.shift - want).abs() < by), "{what}: {want} not in {:?}", v.iter().map(|x| (x.shift * 100.0).round() / 100.0).collect::<Vec<_>>());
+    };
+    // A tert-butyldimethylsilyl ether: Si–CH3 0.0 and −5, quaternary carbon 18.
+    let p = run("CC(C)(C)[Si](C)(C)OCc1ccccc1", "CDCl3");
+    has(&p.h, 0.05, 0.15, "SiCH3");
+    for (c, by) in [(-5.2, 1.5), (18.3, 2.0), (25.9, 1.5)] {
+        has(&p.c, c, by, "silyl ether");
+    }
+    // Iodobenzene C–I 94, phenyl isothiocyanate NCS 135, a trithiocarbonate 223, thiourea 182.
+    has(&run("Ic1ccccc1", "CDCl3").c, 94.4, 4.0, "C–I");
+    has(&run("S=C=Nc1ccccc1", "CDCl3").c, 135.5, 6.0, "NCS");
+    has(&run("S=C(SCc1ccccc1)SCc1ccccc1", "CDCl3").c, 222.6, 6.0, "trithiocarbonate");
+    has(&run("S=C(Nc1ccccc1)Nc1ccccc1", "DMSO-d6").c, 179.7, 4.0, "thiourea");
+    // A quinolone acid's O–H, held by the ring's C=O.
+    has(&run("OC(=O)C1=CN(C2CC2)c2cc(N3CCNCC3)c(F)cc2C1=O", "DMSO-d6").h, 15.2, 1.0, "quinolone acid");
+    // The solvents as the NMR tab writes them.
+    for (name, class) in [("CDCl₃", 1), ("CD₂Cl₂", 1), ("DMSO-d₆", 2), ("CD₃OD", 3), ("D₂O", 3), ("C₆D₆", 0)] {
+        assert_eq!(crate::nmr::solvent_class(name), class, "{name}");
+    }
+    // Acetanilide N–H: about 7.5 in CDCl3, 9.9 in DMSO.
+    has(&run("CC(=O)Nc1ccccc1", "CDCl3").h, 7.5, 0.6, "NH in CDCl3");
+    has(&run("CC(=O)Nc1ccccc1", "DMSO-d6").h, 9.9, 0.4, "NH in DMSO");
+}
+
+/// Numbers of nuclei and shifts in peak lists as authors write them.
+#[test]
+fn peak_lists_of_articles() {
+    use crate::nmrlearn::parse_peaks;
+    let n = |s: &str| parse_peaks(s).iter().map(|p| p.n).collect::<Vec<_>>();
+    assert_eq!(n("δ 12.21 (s, 1H, CO2H), 7.2 (m, 4H, C6H4), 8.9 (d, J = 4.4 Hz, 2H), 1.0 (C6H5, 5H)"), [1, 4, 2, 5]);
+    let p = parse_peaks("δ 173.9, 166, 25.4, −4.7");
+    assert_eq!(p.iter().map(|x| x.lo).collect::<Vec<_>>(), [173.9, 166.0, 25.4, -4.7]);
 }

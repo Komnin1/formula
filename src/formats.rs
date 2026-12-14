@@ -416,6 +416,26 @@ pub fn expand_labels(d: &Doc) -> Doc {
     out
 }
 
+/// The drawing as plain atoms, for SMILES and CML: known groups drawn out, and "H", "D" and "T"
+/// written as labels turned into hydrogen atoms of that mass.
+fn plain_atoms(d: &Doc) -> Doc {
+    let mut out = expand_labels(d);
+    for a in &mut out.atoms {
+        let mass = match a.label.as_deref() {
+            Some("H") => 0,
+            Some("D") => 2,
+            Some("T") => 3,
+            _ => continue,
+        };
+        a.label = None;
+        a.el = elements::H;
+        if a.isotope == 0 {
+            a.isotope = mass;
+        }
+    }
+    out
+}
+
 /// Expand one labelled atom in place. Returns false if the label isn't known.
 pub fn expand_atom(d: &mut Doc, i: usize) -> bool {
     let Some(label) = d.atoms[i].label.clone() else { return false };
@@ -457,7 +477,7 @@ pub fn expand_atom(d: &mut Doc, i: usize) -> bool {
 }
 
 pub fn write_smiles(d0: &Doc) -> String {
-    let d = expand_labels(d0);
+    let d = plain_atoms(d0);
     let adj = d.adjacency();
     let mut parts = Vec::new();
     for frag in d.fragments() {
@@ -851,12 +871,22 @@ fn place_raw(d: &mut Doc, raw: &[(f32, f32)]) {
 pub fn read_sdf(text: &str) -> Result<Doc, String> {
     let mut out = Doc::default();
     let mut x = 0.0;
-    for rec in text.split("$$$$") {
+    // Records end with a line "$$$$". The first line of a record is its title and is often empty,
+    // so it has to stay; a record that can't be read that way may have extra empty lines before it.
+    let mut records = vec![String::new()];
+    for l in text.lines() {
+        if l.trim_end() == "$$$$" {
+            records.push(String::new());
+        } else if let Some(r) = records.last_mut() {
+            r.push_str(l);
+            r.push('\n');
+        }
+    }
+    for rec in records {
         if rec.trim().is_empty() {
             continue;
         }
-        let rec = rec.trim_start_matches(['\r', '\n']);
-        let d = read_molfile(rec)?;
+        let d = read_molfile(&rec).or_else(|e| read_molfile(rec.trim_start_matches('\n')).map_err(|_| e))?;
         let b = d.bounds_of(None).unwrap_or(egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(0.0, 0.0)));
         out.merge(&d, vec2(x - b.min.x, -b.center().y));
         x += b.width() + BOND_LEN * 2.0;
@@ -1000,21 +1030,31 @@ pub fn read_rxn(text: &str) -> Result<Doc, String> {
 // CML
 
 pub fn write_cml(d0: &Doc) -> String {
-    let d = expand_labels(d0);
+    let d = plain_atoms(d0);
     let mut s = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<cml xmlns=\"http://www.xml-cml.org/schema\">\n");
     for (fi, f) in d.fragments().iter().enumerate() {
         s.push_str(&format!(" <molecule id=\"m{}\">\n  <atomArray>\n", fi + 1));
         for &i in f {
             let a = &d.atoms[i];
-            let sym = if a.el == 0 { "R" } else { elements::symbol(a.el) };
+            // A label that can't be drawn out as atoms ("R1", "X") is a dummy atom with that title.
+            let sym = if a.el == 0 || a.label.is_some() { "R" } else { elements::symbol(a.el) };
             let mut extra = String::new();
+            if let Some(l) = &a.label {
+                extra.push_str(&format!(" title=\"{}\"", xml::escape(l)));
+            }
+            if a.radical != 0 {
+                // One unpaired electron is a doublet; two electrons are written as a singlet, as in a Molfile.
+                extra.push_str(&format!(" spinMultiplicity=\"{}\"", if a.radical == 1 { 2 } else { 1 }));
+            }
             if a.charge != 0 {
                 extra.push_str(&format!(" formalCharge=\"{}\"", a.charge));
             }
             if a.isotope != 0 {
                 extra.push_str(&format!(" isotopeNumber=\"{}\"", a.isotope));
             }
-            extra.push_str(&format!(" hydrogenCount=\"{}\"", d.implicit_h(i)));
+            if a.label.is_none() {
+                extra.push_str(&format!(" hydrogenCount=\"{}\"", d.implicit_h(i)));
+            }
             s.push_str(&format!(
                 "   <atom id=\"a{}\" elementType=\"{}\" x2=\"{:.4}\" y2=\"{:.4}\"{}/>\n",
                 i + 1, sym, a.pos.x * MOL_SCALE, -a.pos.y * MOL_SCALE, extra
@@ -1057,7 +1097,13 @@ pub fn read_cml(text: &str) -> Result<Doc, String> {
         let sym = a.attr("elementType").unwrap_or("C");
         let x: f32 = a.attr("x2").or(a.attr("x3")).and_then(|v| v.parse().ok()).unwrap_or(0.0);
         let y: f32 = a.attr("y2").or(a.attr("y3")).and_then(|v| v.parse().ok()).unwrap_or(0.0);
+        let sym = if matches!(sym, "R" | "Du" | "Dummy") { a.attr("title").unwrap_or(sym) } else { sym };
         let mut at = atom_from_symbol(sym, pos2(0.0, 0.0));
+        at.radical = match a.attr("spinMultiplicity").and_then(|v| v.parse::<u8>().ok()) {
+            Some(2) => 1,
+            Some(1 | 3) => 2,
+            _ => 0,
+        };
         at.charge = a.attr("formalCharge").and_then(|v| v.parse().ok()).unwrap_or(0);
         at.isotope = a.attr("isotopeNumber").and_then(|v| v.parse().ok()).unwrap_or(0);
         if let Some(id) = a.attr("id") {
