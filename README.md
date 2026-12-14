@@ -23,7 +23,6 @@ Get the installer for your computer from the
 | Windows, 32-bit | `Formula-Setup-<version>-x86.exe` |
 | Linux x86-64 (Debian 12+, Ubuntu 22.04+) | `formula_<version>_amd64.deb` |
 | Linux ARM64 (e.g. Raspberry Pi 4/5) | `formula_<version>_arm64.deb` |
-| Linux ARM64, any distribution (Flatpak) | `formula_<version>_arm64.flatpak` |
 
 The release page explains how to open the app the first time on each system. To build it
 yourself, see [BUILD.md](BUILD.md).
