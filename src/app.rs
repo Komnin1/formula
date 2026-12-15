@@ -604,6 +604,10 @@ impl App {
         if std::env::args().any(|a| a == "--new-window") {
             app.new_window_request = Some(None);
         }
+        // `--edit-sequence 0`: open that sequence block in the Biopolymer editor (for checks).
+        if let Some(i) = std::env::args().skip_while(|a| a != "--edit-sequence").nth(1).and_then(|v| v.parse::<usize>().ok()) {
+            app.open_sequence(i);
+        }
         if std::env::args().any(|a| a == "--select-all") {
             app.sel = app.doc.select_all();
             app.tool = Tool::Marquee;
@@ -1371,10 +1375,13 @@ impl App {
                 let a = &self.doc.atoms[i];
                 if a.el != elements::C || a.label.is_some() {
                     if self.doc.degree(i) > 0 {
+                        // A plain carbon of the chain: two bonds, no "CH2" written.
                         let a = &mut self.doc.atoms[i];
                         a.el = elements::C;
                         a.label = None;
                         a.charge = 0;
+                        a.isotope = 0;
+                        a.show = false;
                         return;
                     }
                 }
@@ -1800,6 +1807,7 @@ impl App {
         }
         self.checkpoint();
         chem::clean(&mut self.doc, &atoms);
+        chem::hide_carbon_labels(&mut self.doc, &atoms);
         self.status(tr("Cleaned up structure"));
     }
 
@@ -1930,7 +1938,14 @@ impl App {
         let frags: Vec<Vec<usize>> = self.doc.fragments().into_iter().map(|f| f.into_iter().filter(|i| atoms.contains(i)).collect::<Vec<_>>()).filter(|f| !f.is_empty()).collect();
         let chem = if frags.len() == 1 { Some(crate::props::compute(&self.doc, &frags[0])) } else { None };
         let sub = self.doc.extract(&Selection { atoms: atoms.iter().copied().collect(), ..Default::default() });
-        let salt = if frags.len() > 1 && sub.atoms.len() <= 200 { crate::localname::one(crate::localname::current(), || crate::salts::structure_name(&sub)) } else { None };
+        // Ions drawn apart: a salt, or a ferrocene drawn as Fe²⁺ and two rings.
+        let salt = if frags.len() > 1 && sub.atoms.len() <= 200 {
+            // Then whatever else names the parts together: a complex with ferrocenyl ligands,
+            // "zinc chloride—ethanol (1/1)".
+            crate::localname::one(crate::localname::current(), || crate::salts::structure_name(&sub).or_else(|| names::ionic_ferrocene(&formats::expand_labels(&sub))).or_else(|| names::adduct_name(&sub)).or_else(|| names::structure_names(&sub).0))
+        } else {
+            None
+        };
         self.analysis = Analysis { key, lines, total_formula: parts.join(" · "), warnings, smiles: if sub.atoms.is_empty() { String::new() } else { formats::write_smiles(&sub) }, chem, salt };
     }
 }
@@ -3317,7 +3332,11 @@ impl App {
         }
         let name = names.join("\n");
         let found = self.analysis.salt.is_some() || self.analysis.lines.iter().any(|f| f.name.is_some());
-        ui.label(if name.is_empty() { tr("Draw or select a structure, or a formula written as text.").to_string() } else { name });
+        if name.is_empty() {
+            ui.label(tr("Draw or select a structure, or a formula written as text."));
+        } else {
+            ui.label(name_job(ui, &name));
+        }
         if crate::localname::available().is_some() {
             let mut on = crate::localname::current().is_some();
             if ui.checkbox(&mut on, tr("Compound names in this language")).changed() {
@@ -4900,4 +4919,17 @@ pub(crate) fn free_spot(doc: &Doc, size: Vec2, at: Pos2) -> Pos2 {
         cost(a).partial_cmp(&cost(b)).unwrap()
     });
     steps.into_iter().map(|(i, j)| at + vec2(i as f32 * sx, j as f32 * sy)).find(|&c| free(c)).unwrap_or(at)
+}
+
+/// A compound name laid out with the letters IUPAC prints in italics ("N,N-", "(2R)-",
+/// "tert-", "2H-"), wrapped to the width left.
+pub(crate) fn name_job(ui: &egui::Ui, name: &str) -> egui::text::LayoutJob {
+    let italic = names::italic_positions(name);
+    let mut job = egui::text::LayoutJob::default();
+    let fmt = |it: bool| egui::TextFormat { font_id: egui::TextStyle::Body.resolve(ui.style()), color: ui.visuals().text_color(), italics: it, ..Default::default() };
+    for (k, ch) in name.chars().enumerate() {
+        job.append(&ch.to_string(), 0.0, fmt(italic.contains(&k)));
+    }
+    job.wrap.max_width = ui.available_width();
+    job
 }

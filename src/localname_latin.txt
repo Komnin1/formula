@@ -27,6 +27,46 @@ heptadec | heptadec | heptadéc | heptadec | heptadec
 octadec | octadec | octadéc | octadec | octadec
 nonadec | nonadec | nonadéc | nonadec | nonadec
 icos | icos | icos | icos | icos
+henicos | henicos | henicos | henicos | henicos
+docos | docos | docos | docos | docos
+tricos | tricos | tricos | tricos | tricos
+tetracos | tetracos | tétracos | tetracos | tetracos
+pentacos | pentacos | pentacos | pentacos | pentacos
+hexacos | hexacos | hexacos | hexacos | hexacos
+heptacos | heptacos | heptacos | heptacos | heptacos
+octacos | octacos | octacos | octacos | octacos
+nonacos | nonacos | nonacos | nonacos | nonacos
+triacont | triacont | triacont | triacont | triacont
+hentriacont | hentriacont | hentriacont | hentriacont | hentriacont
+dotriacont | dotriacont | dotriacont | dotriacont | dotriacont
+tritriacont | tritriacont | tritriacont | tritriacont | tritriacont
+tetratriacont | tetratriacont | tétratriacont | tetratriacont | tetratriacont
+pentatriacont | pentatriacont | pentatriacont | pentatriacont | pentatriacont
+hexatriacont | hexatriacont | hexatriacont | hexatriacont | hexatriacont
+heptatriacont | heptatriacont | heptatriacont | heptatriacont | heptatriacont
+octatriacont | octatriacont | octatriacont | octatriacont | octatriacont
+nonatriacont | nonatriacont | nonatriacont | nonatriacont | nonatriacont
+tetracont | tetracont | tétracont | tetracont | tetracont
+hentetracont | hentetracont | hentétracont | hentetracont | hentetracont
+dotetracont | dotetracont | dotétracont | dotetracont | dotetracont
+tritetracont | tritetracont | tritétracont | tritetracont | tritetracont
+tetratetracont | tetratetracont | tétratétracont | tetratetracont | tetratetracont
+pentatetracont | pentatetracont | pentatétracont | pentatetracont | pentatetracont
+hexatetracont | hexatetracont | hexatétracont | hexatetracont | hexatetracont
+heptatetracont | heptatetracont | heptatétracont | heptatetracont | heptatetracont
+octatetracont | octatetracont | octatétracont | octatetracont | octatetracont
+nonatetracont | nonatetracont | nonatétracont | nonatetracont | nonatetracont
+pentacont | pentacont | pentacont | pentacont | pentacont
+henpentacont | henpentacont | henpentacont | henpentacont | henpentacont
+dopentacont | dopentacont | dopentacont | dopentacont | dopentacont
+tripentacont | tripentacont | tripentacont | tripentacont | tripentacont
+tetrapentacont | tetrapentacont | tétrapentacont | tetrapentacont | tetrapentacont
+pentapentacont | pentapentacont | pentapentacont | pentapentacont | pentapentacont
+hexapentacont | hexapentacont | hexapentacont | hexapentacont | hexapentacont
+heptapentacont | heptapentacont | heptapentacont | heptapentacont | heptapentacont
+octapentacont | octapentacont | octapentacont | octapentacont | octapentacont
+nonapentacont | nonapentacont | nonapentacont | nonapentacont | nonapentacont
+hexacont | hexacont | hexacont | hexacont | hexacont
 an(e) | an | ane | ano | ano
 en(e) | en | ène | eno | eno
 yn(e) | in | yne | ino | ino
@@ -48,6 +88,16 @@ deca | deca | déca | deca | deca
 undeca | undeca | undéca | undeca | undeca
 dodeca | dodeca | dodéca | dodeca | dodeca
 icosa | icosa | icosa | icosa | icosa
+henicosa | henicosa | henicosa | henicosa | henicosa
+docosa | docosa | docosa | docosa | docosa
+tricosa | tricosa | tricosa | tricosa | tricosa
+tetracosa | tetracosa | tétracosa | tetracosa | tetracosa
+pentacosa | pentacosa | pentacosa | pentacosa | pentacosa
+hexacosa | hexacosa | hexacosa | hexacosa | hexacosa
+heptacosa | heptacosa | heptacosa | heptacosa | heptacosa
+octacosa | octacosa | octacosa | octacosa | octacosa
+nonacosa | nonacosa | nonacosa | nonacosa | nonacosa
+triaconta | triaconta | triaconta | triaconta | triaconta
 tetr | tetr | tétr | tetr | tetr
 bis | bis | bis | bis | bis
 tris | tris | tris | tris | tris
@@ -75,10 +125,23 @@ carbaldehyde | carbaldehyd | carbaldéhyde | carbaldehído | carbaldeído
 carbonitrile | carbonitril | carbonitrile | carbonitrilo | carbonitrila
 carboxamid(e) | carboxamid | carboxamide | carboxamida | carboxamida
 sulfonamid(e) | sulfonamid | sulfonamide | sulfonamida | sulfonamida
+sulfinamid(e) | sulfinamid | sulfinamide | sulfinamida | sulfinamida
 hydrazid(e) | hydrazid | hydrazide | hidrazida | hidrazida
+ferrocen(e) | ferrocen | ferrocène | ferroceno | ferroceno
+ferrocenyl | ferrocenyl | ferrocényl | ferrocenil | ferrocenil
+carbothioamid(e) | carbothioamid | carbothioamide | carbotioamida | carbotioamida
+thioamid(e) | thioamid | thioamide | tioamida | tioamida
+carboximidamid(e) | carboximidamid | carboximidamide | carboximidamida | carboximidamida
+imidamid(e) | imidamid | imidamide | imidamida | imidamida
+carbohydrazid(e) | carbohydrazid | carbohydrazide | carbohidrazida | carbo-hidrazida
+benzohydrazid(e) | benzohydrazid | benzohydrazide | benzohidrazida | benzo-hidrazida
+acetohydrazid(e) | acetohydrazid | acétohydrazide | acetohidrazida | aceto-hidrazida
+formohydrazid(e) | formohydrazid | formohydrazide | formohidrazida | formo-hidrazida
+carbamat(e) | carbamat | carbamate | carbamato | carbamato
 oat(e) | oat | oate | oato | oato
 carboxylat(e) | carboxylat | carboxylate | carboxilato | carboxilato
 sulfonat(e) | sulfonat | sulfonate | sulfonato | sulfonato
+phosphonat(e) | phosphonat | phosphonate | fosfonato | fosfonato
 olat(e) | olat | olate | olato | olato
 thiolat(e) | thiolat | thiolate | tiolato | tiolato
 ium | ium | ium | io | io
@@ -91,6 +154,7 @@ boronic | boronsäure | boronique | borónico | borônico
 acetic | essigsäure | acétique | acético | acético
 formic | ameisensäure | formique | fórmico | fórmico
 benzoic | benzoesäure | benzoïque | benzoico | benzoico
+carbamic | carbamidsäure | carbamique | carbámico | carbâmico
 acetat(e) | acetat | acétate | acetato | acetato
 format(e) | formiat | formiate | formiato | formiato
 benzoat(e) | benzoat | benzoate | benzoato | benzoato
@@ -105,6 +169,8 @@ formaldehyde | formaldehyd | formaldéhyde | formaldehído | formaldeído
 benzaldehyde | benzaldehyd | benzaldéhyde | benzaldehído | benzaldeído
 yl | yl | yl | il | il
 ylidene | yliden | ylidène | ilideno | ilideno
+sulfanylidene | sulfanyliden | sulfanylidène | sulfanilideno | sulfanilideno
+selanylidene | selanyliden | sélanylidène | selanilideno | selanilideno
 ylidyne | ylidin | ylidyne | ilidino | ilidino
 oyl | oyl | oyl | oil | oil
 oxy | oxy | oxy | oxi | oxi
@@ -126,13 +192,16 @@ nitro | nitro | nitro | nitro | nitro
 nitroso | nitroso | nitroso | nitroso | nitroso
 cyano | cyan | cyano | ciano | ciano
 azido | azido | azido | azido | azido
+diazo | diazo | diazo | diazo | diazo
 isocyano | isocyan | isocyano | isociano | isociano
 cyanato | cyanato | cyanato | cianato | cianato
 isocyanato | isocyanato | isocyanato | isocianato | isocianato
+isoselenocyanato | isoselenocyanato | isosélénocyanato | isoselenocianato | isoselenocianato
 thiocyanato | thiocyanato | thiocyanato | tiocianato | tiocianato
 isothiocyanato | isothiocyanato | isothiocyanato | isotiocianato | isotiocianato
 phenyl | phenyl | phényl | fenil | fenil
 benzyl | benzyl | benzyl | bencil | benzil
+benzylidene | benzyliden | benzylidène | bencilideno | benzilideno
 benzoyl | benzoyl | benzoyl | benzoil | benzoil
 allyl | allyl | allyl | alil | alil
 anilino | anilino | anilino | anilino | anilino
@@ -146,12 +215,18 @@ amido | amido | amido | amido | amido
 carboxy | carboxy | carboxy | carboxi | carboxi
 carbonyl | carbonyl | carbonyl | carbonil | carbonil
 carbamoyl | carbamoyl | carbamoyl | carbamoil | carbamoil
+carbamothioyl | carbamothioyl | carbamothioyl | carbamotioil | carbamotioil
+carbamimidoyl | carbamimidoyl | carbamimidoyl | carbamimidoil | carbamimidoil
+carbamimidamido | carbamimidamido | carbamimidamido | carbamimidamido | carbamimidamido
+phosphorothioyl | phosphorothioyl | phosphorothioyl | fosforotioil | fosforotioil
 sulfo | sulfo | sulfo | sulfo | sulfo
 sulfanyl | sulfanyl | sulfanyl | sulfanil | sulfanil
 selanyl | selanyl | sélanyl | selanil | selanil
 tellanyl | tellanyl | tellanyl | telanil | telanil
 sulfinyl | sulfinyl | sulfinyl | sulfinil | sulfinil
 sulfonyl | sulfonyl | sulfonyl | sulfonil | sulfonil
+sulfonimidoyl | sulfonimidoyl | sulfonimidoyl | sulfonimidoil | sulfonimidoil
+peroxy | peroxy | peroxy | peroxi | peroxi
 sulfamoyl | sulfamoyl | sulfamoyl | sulfamoil | sulfamoil
 seleninyl | seleninyl | séléninyl | seleninil | seleninil
 selenonyl | selenonyl | sélénonyl | selenonil | selenonil
@@ -306,12 +381,18 @@ ammonium | ammonium | ammonium | amonio | amônio
 phosphin(e) | phosphin | phosphine | fosfina | fosfina
 phosphan(e) | phosphan | phosphane | fosfano | fosfano
 phosphonium | phosphonium | phosphonium | fosfonio | fosfônio
+sulfanium | sulfanium | sulfanium | sulfanio | sulfânio
+iodanium | iodanium | iodanium | yodanio | iodânio
+phosphanium | phosphanium | phosphanium | fosfanio | fosfânio
 arsin(e) | arsin | arsine | arsina | arsina
 stibin(e) | stibin | stibine | estibina | estibina
 bismin(e) | bismin | bismine | bismina | bismina
 bismuthan(e) | bismuthan | bismuthane | bismutano | bismutano
 boran(e) | boran | borane | borano | borano
 urea | harnstoff | urée | urea | ureia
+thiourea | thioharnstoff | thiourée | tiourea | tioureia
+selenourea | selenoharnstoff | sélénourée | selenourea | selenoureia
+guanidin(e) | guanidin | guanidine | guanidina | guanidina
 hydrido | hydrido | hydrido | hidrido | hidrido
 fluorido | fluorido | fluorido | fluorido | fluorido
 chlorido | chlorido | chlorido | clorido | clorido
@@ -646,6 +727,9 @@ palmitic acid | Palmitinsäure | acide palmitique | ácido palmítico | ácido p
 stearic acid | Stearinsäure | acide stéarique | ácido esteárico | ácido esteárico
 oleic acid | Ölsäure | acide oléique | ácido oleico | ácido oleico
 linoleic acid | Linolsäure | acide linoléique | ácido linoleico | ácido linoleico
+arachidonic acid | Arachidonsäure | acide arachidonique | ácido araquidónico | ácido araquidônico
+eicosapentaenoic acid | Eicosapentaensäure | acide eicosapentaénoïque | ácido eicosapentaenoico | ácido eicosapentaenoico
+docosahexaenoic acid | Docosahexaensäure | acide docosahexaénoïque | ácido docosahexaenoico | ácido docosa-hexaenoico
 sorbic acid | Sorbinsäure | acide sorbique | ácido sórbico | ácido sórbico
 oxalic acid | Oxalsäure | acide oxalique | ácido oxálico | ácido oxálico
 malonic acid | Malonsäure | acide malonique | ácido malónico | ácido malônico
@@ -880,6 +964,8 @@ vanillin | Vanillin | vanilline | vainillina | vanilina
 menthol | Menthol | menthol | mentol | mentol
 menthone | Menthon | menthone | mentona | mentona
 citral | Citral | citral | citral | citral
+geranial | Geranial | géranial | geranial | geranial
+neral | Neral | néral | neral | neral
 geraniol | Geraniol | géraniol | geraniol | geraniol
 linalool | Linalool | linalol | linalool | linalol
 limonene | Limonen | limonène | limoneno | limoneno

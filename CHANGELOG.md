@@ -13,6 +13,214 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.47 — 2026-12-15
+
+- New screenshots on the project page, taken with this version.
+- `--edit-sequence N` opens the Nth text block's sequence in the Biopolymer tab at start (for screenshots and checks).
+
+## 0.0.46 — 2026-12-15
+
+- Fixed: a Russian name typed into Name to Structure lost its stereodescriptors' case ("(E)", "(1S,3aR)") and could not be read; only the Russian letters are now taken in lower case.
+- Russian names that end in a ring name are read with its English "e" ("…-1,3-тиазол" → "…-1,3-thiazole"), and the "e" of prefixes such as "methylidene" is left alone.
+- Porphyrins drawn with their double bonds and N–H placed differently count as the same compound when a name is read back.
+- All 28,681 Russian names of the test set now read back to the structure they name.
+
+## 0.0.45 — 2026-12-15
+
+- Russian names are read back in nearly all cases (28,677 of the 28,681 test names): names with "оксидо" ("1-оксидопиридин-1-ий", "…метил(оксидо)азанийилиден…"), "триэтиларсаноксид", esters of groups in brackets ("[(9Z)-…-3-ил]бензоат"), and names where English keeps or drops a final "e" that Russian doesn't show ("…-1,9-диен-4,6-диин-3-ил", "…-1,3-дитиол-4-карбоксилат").
+
+## 0.0.44 — 2026-12-15
+
+- Russian: every compound name of the test set is now in Russian. Adducts are written with the class word first and the compound in the genitive ("гидрохлорид пиридин-2-амина", "гидрохлорид 4-аминобутановой кислоты", "дигидрат гидрохлорида …"); esters of phosphorus and sulfur acids as carboxylic esters are ("(4-ацетилфенил)-диэтилфосфат", "бис(дифенилметил)фосфат калия", "пропилсульфат натрия", "этил-гидро-фенилфосфонат").
+- Russian names are read in more forms: adducts in both orders ("гидрохлорид X" and "X гидрохлорид"), salts of metals and of ammonium, azanium and other "-ий" ions ("хлорид натрия", "хлорид триэтилазания", "хлорид анилиния", "3-метилбутаноат натрия"), and the esters above.
+- English "triethylazanium chloride" and other azanium salts with carbon groups only are read.
+
+## 0.0.43 — 2026-12-15
+
+- Russian compound names: 644 of the 852 names that were left in English are now in Russian. New: fused-ring prefixes (пирано, [1]бензопирано, диоксоло, оксазино, триазино, тетразоло, тиадиазоло, оксадиазоло, азепино…, built from the ring name), хроман, изохроман, тиохроман, сульфино, "…фосфиноксид"/"…фосфинсульфид"/"…арсанселенид" on any groups, salts of organic cations with "-олят" anions, "гидросульфат …", cage borate salts, and anions named with "оксидо" or "сульфонато". Names typed in Russian in these forms are read too, except salts.
+- Spiro names are read with a component written without its final "e" ("spiro[…pyrrol-1,3′-indole]").
+
+## 0.0.42 — 2026-12-15
+
+- Drawings of several pieces that are named together (a complex with ferrocenyl ligands drawn with its irons apart, "zinc chloride—ethanol (1/1)") now get that name in the Name ↔ Structure and Analysis tabs, not "(no name found)" for each piece.
+
+## 0.0.41 — 2026-12-15
+
+- Cyclic sulfoximines with S=N in the ring ("6-fluoro-1-oxo-1-(propan-2-yl)-1λ⁶,2-benzothiazine").
+- Iodine(III) in von Baeyer ring names ("11λ³-ioda-8-azatetracyclo[…]", cited first among replacement prefixes).
+- Deuterium on side groups ("[methoxy(²H₁)methyl]benzene", "4-[(²H₃)methoxy]benzoic acid").
+- Metal complexes whose ligands carry ferrocenyl groups ("chlorido[1-(ferrocenylmethyl)-3-methyl-1,3-dihydro-2*H*-imidazol-2-ylidene]gold(I)").
+- A name that can only be made in the English order is shown in English in another language rather than left out.
+- Russian: new word иода.
+- Checked against the 28,791 compounds from published NMR spectra: 99.98 % named and read back (28,784); the 7 left are drawings with errors.
+
+## 0.0.40 — 2026-12-15
+
+- Ring O⁺ and Se⁺ cations: pyrylium and selenopyrylium salts ("4-methyl-2,6-diphenylpyran-1-ium", "…selenopyran-1-ium"), oxonium rings ("1-methyloxolan-1-ium"), and the dyes built on them.
+- Cumulated =C=N– groups ("…[(2-carbamothioylhydrazinylidene)methylidene]…").
+- Iminium dyes that also carry an azide (Si-rhodamine azides): the azide's N⁺ no longer counts as a second cation.
+- Checked against the 28,791 compounds from published NMR spectra: 99.96 % named and read back (28,780).
+
+## 0.0.39 — 2026-12-15
+
+- Ring N⁻ anions whose group holds a ring cation ("3-(4-azido-2-oxido-1,2,5-oxadiazol-2-ium-3-yl)-1*H*-1,2,4-triazol-1-ide", and its energetic salts), and zwitterions in von Baeyer-named ring systems ("…-pentaen-6-ium-7-ide").
+- Benziodazolones ("1-(acetyloxy)-2-methyl-1,2-dihydro-1λ³,2-benziodazol-3-one"), sulfenate esters and O–S–S–O compounds ("[(methylsulfanyl)oxy]methane", "1-[(ethoxydisulfanyl)oxy]ethane"), "(sulfinylamino)" and "(seleninylamino)" groups, and an NH₃⁺ on a ring N ("1-azaniumylpiperidine").
+- Russian: benziodoxole and benziodazole names are now in Russian ("1-гидрокси-1λ³,2-бензиодоксол-3(1*H*)-он").
+- Checked against the 28,791 compounds from published NMR spectra: 99.95 % named and read back (28,777).
+
+## 0.0.38 — 2026-12-15
+
+- The Analysis tab shows the IUPAC name, the trivial name and the salt name with their italic letters too.
+
+## 0.0.37 — 2026-12-15
+
+- Fixed: a name that starts with an italic letter ("*N*,*N*-…", "*tert*-…") came back entirely in italics when a CDX or CDXML file was opened again; now only those letters are italic.
+- Fixed: prefixes that start with a heteroatom locant are put in alphabetical order by the group's own name ("3-(butylamino)-4-phenoxy-5-(*N*-phenylazepane-1-sulfonimidoyl)benzoic acid"); three names changed.
+- New: spiro N⁺ salts with a von Baeyer component (binaphthyl azepinium salts), protonated hydrazines and hydrazones ("methyl(phenylamino)azanium chloride"), silylidene groups (C=SiH₂), sulfonimidoyl groups on a ring N ("*N*-phenylazepane-1-sulfonimidoyl"), and salts of phosphoric monoesters that keep one H ("sodium methyl hydrogen phosphate") are read back.
+- Large molecules with many like groups are compared faster when a name is read back.
+- Russian: new word силилиден.
+- Checked against the 28,791 compounds from published NMR spectra: 99.9 % named and read back (28,769).
+
+## 0.0.36 — 2026-12-15
+
+- Italic letters are also found at the start of a line, when several names are shown one under another.
+
+## 0.0.35 — 2026-12-15
+
+- The other letters IUPAC prints in italics are italic too: heteroatom locants ("*N*,*N*-dimethylaniline", "*N*′-", "*S*-acid"), stereodescriptors ("(2*R*,3*S*)-", "(*E*)-"), "*tert*-", "*sec*-", "*cis*-", "*trans*-" (and "*трет*-", "*втор*-", "*цис*-", "*транс*-"), fusion letters ("pyrazolo[1,5-*a*]pyrimidine") and "*NNO*-azoxy".
+
+## 0.0.34 — 2026-12-15
+
+- The "H" of indicated hydrogen is set in italics in compound names ("2*H*-pyran", "quinolin-2(1*H*)-one"), in the Name ↔ Structure tab and in names inserted into the drawing; it stays italic in saved CDX/CDXML files and in PDF and SVG pictures.
+
+## 0.0.33 — 2026-12-15
+
+- Ring N⁻ anions of azoles ("1H-1,2,4-triazol-1-ide", "sodium 5-phenyl-2H-tetrazol-2-ide"), also beside a ring cation ("…-5-ium-4-ide").
+- Ferrocenes with a group on each ring ("1-(1′-acetylferrocen-1-yl)ethan-1-one").
+- Triple bonds in bridged and other von Baeyer ring names ("bicyclo[2.2.2]oct-7-yne", "…-hexaen-9-yne"); spiro systems whose spiro atom is an N⁺ shared by two named rings ("1,3-dihydrospiro[isoindole-2,1′-pyrrolidin]-2-ium bromide").
+- Deuterium and tritium drawn on the parent chain or ring ("trichloro(²H₁)methane", "2-tridecyl(2-²H₁)oxirane").
+- Thioic S-acids ("benzenecarbothioic S-acid"), oxo groups on ring selenium, silyl groups on ring silicon and germanium, and a metal salt drawn beside a neutral molecule ("zinc chloride—ethanol (1/1)").
+- Fixed: a phenolate salt with a second OH elsewhere was called "hydrogen …-olate"; that OH is no acid hydrogen of the name. The two drawings of azulene (double bonds shifted) count as one compound when a name is read back, and boron difluoride dipyrromethene groups keep their "5H-4λ⁴,5λ⁴-" in prefixes.
+- Russian: new words ид (for ring anions), тиовая and карботиовая S-кислота; salts of N⁻ and B⁻ anions are now named in Russian too ("5-фенил-2H-тетразол-2-ид натрия").
+- Checked against the 28,791 compounds from published NMR spectra: 99.9 % named and read back.
+
+## 0.0.32 — 2026-12-15
+
+- Zwitterions with both charges on one ring: "1-methylpyridin-1-ium-3-carboxylate", "…-3-ium-5-olate" (sydnones); a zwitterion drawn in another charge-separated form gets the name of the form that has one, and such forms count as the same compound when a name is read back.
+- Azoxy compounds ("4-(phenyl-NNO-azoxy)benzoic acid"), diazonium salts ("4-methylbenzene-1-diazonium chloride"), azanide and boranuide anions ("sodium bis(methanesulfonyl)azanide", "potassium trifluoro(phenyl)boranuide"), cage borates ("…-2,6,7-trioxa-1-boranuidabicyclo[2.2.2]octane") and boron difluoride chelates ("…-1,3,2-oxazaborinin-3-ium-2-uide").
+- Metal complexes with carbene ligands drawn C=M ("chlorido(1,3-dimethyl-1,3-dihydro-2H-imidazol-2-ylidene)gold(I)") and with carbon groups bound by one bond ("chlorido(phenyl)mercury(II)"); a complex drawn beside another molecule is named as parts.
+- Sulfate esters ("propyl hydrogen sulfate"), H-phosphonates ("propan-2-yl hydrogen phosphonate"), O⁻ on phosphorus and sulfur groups as "oxido", "phosphonato" and "sulfonato", triiodide salts, hydroxyazanium and alkoxyazanium salts.
+- N,N-bis(sulfonyl)amines are named as sulfonamides ("N-(methanesulfonyl)methanesulfonamide"); also (phosphanyl)oxy groups, (sulfanyl)selanyl groups, azidoamino groups, sulfamoyl groups with N=C, and alkyl groups longer than 20 carbons.
+- Russian: new words диазоний, азанид, борануид, борануида, уид, сульфонато, фосфонато, трииодид.
+- Checked against the 28,791 compounds from published NMR spectra: 99.8 % named and read back.
+
+## 0.0.31 — 2026-12-15
+
+- Ring systems without a main group are chosen by IUPAC seniority (P-44.2): a ring with nitrogen first, then other heteroatoms, then more rings ("1-benzyl-5-iodo-4-propyl-1H-1,2,3-triazole").
+- Porphyrins are named as porphyrins ("5,10,15,20-tetraphenyl-21H,23H-porphyrin").
+- Branched silicon and germanium chains ("2,2-bis(trimethylsilyl)trisilane" and the like), Si–Ge bonds, silyl groups on nitrogen ("N-(trimethylsilyl)aniline") and silyloxy groups on nitrogen.
+- Selenium(IV), tellurium(IV) and iodine(III) compounds: "trichloro(phenyl)-λ⁴-tellane", "dichloro(phenyl)-λ³-iodane" and their groups.
+- Iminium salts ("[amino(ethylsulfanyl)methylidene]azanium bromide"), ring sulfonium salts ("1-pentylthiolan-1-ium iodide", "phenothiazin-5-ium chloride"), alkoxyphosphonium salts, thiolate salts (xanthates, dithiocarbamates).
+- Phosphites ("triethyl phosphite"), iminophosphoranes ("N-(triethoxy-λ⁵-phosphanylidene)aniline"), P–Se esters, ring phosphorus groups joined through oxygen.
+- Amidoximes, N-chloroamines, sulfonyl hydrazides, sulfilimines, sulfoxonium ylides, N-sulfonyl imines, esters of N-hydroxy rings, two amines on one carbon ("N-ethyl-N′-methylethane-1,1-diamine"), fused rings with N⁺ at a fusion atom ("quinolizin-5-ium").
+- Hydrogen atoms drawn out are left out of the name; ions drawn with a neutral molecule are named as parts ("A—B (1/1)").
+- Russian: salts of organic cations name the anion first and the cation in the genitive ("хлорид тетраметиламмония", "иодид 1-пентилтиолан-1-ия"), as for metal salts; new words: теллан, селан, иодан, иоданил, порфирин, азаний, фосфит, сульфинимидоил.
+- Checked against the 28,791 compounds from published NMR spectra: 99.6 % named and read back.
+
+## 0.0.30 — 2026-12-15
+
+- Russian names write "дикоза-" for 22-carbon chains ("дикозан"); "докоза-" is still read.
+- Phosphorus groups on nitrogen: phosphoramidates ("{[phenoxy(…)phosphoryl]amino}") and "[bis(diphenylphosphanyl)amino]".
+- A group that starts with a multiplier is enclosed when multiplied or cited first: "bis(diphenylphosphanyl)", "(diphenylphosphanyl)(phenyl)".
+- Compounds without carbon get their usual name as the name ("phosphoric acid").
+- Checked against the 28,791 compounds from published NMR spectra: 99.1 % named and read back.
+
+## 0.0.29 — 2026-12-15
+
+- Amine oxides always get the functional class name, also when another group is the main one: "3-[(dimethylamino)methyl]phenol N-oxide" ("-N-оксид" in Russian).
+- Arachidonic, eicosapentaenoic and docosahexaenoic acid are read as names but no longer given for a drawn structure, which gets its IUPAC name only.
+- Hypervalent iodine rings: "1-hydroxy-1λ³,2-benziodoxol-3(1H)-one" and its relatives.
+- Ring nitrogens joined by N=C ("[(4H-1,2,4-triazol-4-yl)imino]"), sulfoximines with a group on N ("[N-(trifluoroacetyl)methanesulfonimidoyl]"), borane adducts ("borane—methanamine (1/1)").
+- Ferrocenes drawn with the ring charge on another carbon now count as the same structure when a name is checked.
+- Checked against the 28,791 compounds from published NMR spectra: 99.0 % named and read back.
+
+## 0.0.28 — 2026-12-15
+
+- Name to Structure reads names typed in Russian. Older spellings are read too, though never written: "эйкозан", "генэйкозан", "фосфоний" for "фосфаний", "иодоний" for "иоданий".
+- New usual names: arachidonic, eicosapentaenoic and docosahexaenoic acid (all Z), in every language.
+- Amine oxides: "N,N-dimethyl-1-phenylmethanamine N-oxide", or "[dimethyl(oxido)azaniumyl]" as a group; in every language.
+- Sulfenamides: "N-(phenylsulfanyl)acetamide", "{[(2-nitrophenyl)sulfanyl]amino}".
+- Checked against the 28,791 compounds from published NMR spectra: 98.8 % named and read back.
+
+## 0.0.27 — 2026-12-15
+
+Structure to name, checked again against the compounds from published NMR spectra. The 29 drawn with impossible valences (neutral four-bonded boron or nitrogen, carbon with more than four bonds) are left out of the check and get no name on purpose. Of the other 28,791, 98.7 % now get a name that reads back to the same structure (98.1 % in 0.0.26).
+
+- Ring cations can be groups: "(pyridin-1-ium-1-yl)", so zwitterions with a sulfonate and molecules with two cation rings are named; a cation ring is the parent before neutral groups, an anion before a cation.
+- Named and read: guanidinium ions, sulfanium, iodanium and P–H phosphanium ions, quaternary ammonium groups next to an anion ("(trimethylazaniumyl)"), sulfinamides, amides on a ring nitrogen ("N-(morpholin-4-yl)…"), N-halogen compounds, phosphonic acids, their esters and salts, the "phosphono" prefix, phosphine and arsane sulfides and selenides, isoselenocyanates.
+- Rings and chains of up to 60 atoms (before: rings up to 30, chains up to 20); spiro compounds whose components are bridged or fused systems with no fusion name, named with von Baeyer components.
+- Reading: stereodescriptors with primed or lettered locants ("(7′R,8′aR)"), compound locants and long "ene" lists in spiro names.
+- Neutral nitrogen with four bonds (unless one is to oxygen) now gives no name, as boron and carbon already did.
+- The new name parts are translated in all eight languages.
+- Still without a name: metal complexes, hypervalent iodine, boron complexes, dyes and other charged systems, branched silicon chains and some ring systems.
+
+## 0.0.26 — 2026-12-15
+
+Structure to name, checked against 28,820 compounds from published NMR spectra: 98 % now get a name that reads back to the same structure (about 94 % before).
+
+- New classes named and read: sulfonate esters; protonated amines ("-aminium", "azaniumyl"), carboxylate, sulfonate and alkoxide anions ("-oate", "-olate"), zwitterions and N-oxides ("oxido"), with anions ranked before cations and cations before acids; guanidines, amidines ("-carboximidamide") and their prefixes; selenoureas; esters of phosphoric acid ("diethyl hydrogen phosphate") and their salts; phosphorus ylides and iminophosphoranes ("λ⁵-phosphanylidene"); peroxides and hydroperoxides; diazo compounds, isocyanides, nitrate esters, nitramines, nitrones, sulfoximines and thiosulfinates; silanols and molecules with several silicon centres.
+- Rings: selenium and tellurium in rings with nitrogen ("benzoselenazole", "selenadiazole"); cyclic peroxides; spiro compounds whose components are fused systems; dispiro names with ″ locants are read; heterocyclic "-ylidene" groups, with added hydrogen where needed ("pyridin-4(1H)-ylidene").
+- Prefixes: substituted sulfamoyl groups, sulfonyl hydrazides, N-hydroxy and N-alkoxy amino groups, oxime ethers, N-oxy rings, boronic acids, "carbamothioyl", "carbamimidoyl", "carbamimidamido".
+- Fixed: a parent chosen without the main group (a "carboxy" or "sulfonyl…amino" name where an acid or sulfonamide name was due) now gives no name rather than a wrong one; "di-tert-butyl" had no hyphen; furan and pyran acyl groups were spelt with a final "e"; "piperazine-1,4-diium" lost its "e"; a few groups lost their brackets; ring numbers past 99 in very deeply nested names.
+- Structures with impossible valences (carbon with more than four bonds, neutral boron with four) get no name.
+- The new name parts are translated in all eight languages. Names of phosphoric esters are still given in English in the other languages.
+- Still without a name: mostly metal complexes, hypervalent iodine, boron complexes, ring cations that carry other main groups, long silicon chains and some ring systems.
+
+## 0.0.25 — 2026-12-15
+
+- "citral" is drawn as the mixture it is, geranial and neral side by side; each is named on its own ("geranial", "neral").
+
+## 0.0.24 — 2026-12-15
+
+- Well-known compounds with a fixed double-bond geometry are drawn as that isomer from their name: maleic acid (Z) and fumaric acid (E), oleic and linoleic acid (Z), geraniol (E), retinol, retinal, retinoic acid and β-carotene (all E), tamoxifen (Z), cinnamic acid, cinnamaldehyde, anethole, capsaicin, curcumin and resveratrol (E). Before, "maleic acid" gave fumaric acid and "oleic acid" its E isomer.
+- Their usual names go only with that isomer: a drawn Z cinnamic acid is named "(2Z)-3-phenylprop-2-enoic acid" without "(cinnamic acid)".
+
+## 0.0.23 — 2026-12-14
+
+- SMILES: "/" and "\\" around a double bond now decide how it is drawn, so an inserted (Z)-alkene is drawn cis and named Z. Before, the layout chose, and about a quarter of such double bonds came out the other way.
+
+## 0.0.22 — 2026-12-14
+
+- Ferrocenes drawn as Fe²⁺ with two cyclopentadienide rings are named: "ferrocenylmethanol", "1-ferrocenylethan-1-one", "ferrocenecarboxylic acid", "3-methylferrocene-1-carbaldehyde", also with several ferrocene units ("2-butyl-1,3-diferrocenylpropane-1,3-dione"); Name to Structure reads these names into that drawing.
+
+## 0.0.21 — 2026-12-14
+
+- Three rings fused in a row are named by fusion nomenclature when they have no name of their own: "9H-pyrimido[4,5-b]indole", "pyrazolo[1,5-a]quinoxaline", "7H-furo[3,2-g][1]benzopyran-7-one", "dibenzo[b,f]oxepine", "naphtho[2,3-b]thiophene", "[1]benzothieno[2,3-d]pyrimidine"; Name to Structure reads them.
+- Of the compounds from published spectra, 84 % now get a name that reads back into the same structure.
+
+## 0.0.20 — 2026-12-14
+
+Structure to Name was tried on about 29,000 compounds from published spectra. Names Formula couldn't give, gave wrongly or couldn't read back were sorted by cause and fixed:
+
+- Wrong names corrected: a group joined by a double bond (=CH–Ar) is "-ylidene", not "-yl" ("2-benzylidenecyclopentan-1-one"); more than ten like groups get their multiplier ("undecafluoro"); groups on one carbon are kept apart ("cyclohexyl(phenyl)methoxy"); hydrazines keep the groups on both nitrogens; S=N and P=N groups are no longer named as S or P groups.
+- New classes: sulfonamides, sulfonic acids, thioamides, thiones, hydrazides, ureas and thioureas, carbamates, ring cations ("1-ethyl-3-methyl-1H-imidazol-3-ium") and their salts.
+- Ring systems of two fused rings are named by fusion nomenclature ("pyrazolo[1,5-a]pyrimidine", "7H-pyrrolo[2,3-d]pyrimidine", "2,1,3-benzothiadiazole") when they have no name of their own; 2,6- and 2,7-naphthyridine are known.
+- IUPAC forms: "phenoxy", "-sulfanylidene", "(hydroxyimino)", "pyridine-3-carbonyl", "N¹,N⁴-" for the nitrogens of diamines and diamides.
+- Name to Structure reads all of these, stereodescriptors after the first word ("methyl (2S)-…"), "N,2-dimethyl…" and locants such as "6a".
+- 79 % of the compounds now get a name that reads back into the same structure, up from 54 %.
+
+## 0.0.19 — 2026-12-14
+
+- Erasing a nitrogen, oxygen or other atom in a chain leaves a plain carbon: two bonds meeting, without "CH2" written.
+- Clean Up takes away "CH3", "CH2" and "CH" written on carbons of the structure, so the chain is drawn as bonds only.
+- Structure to Name names azides ("4-azidobenzoic acid") and says which nitrogen of a diamine carries a group: "N¹,N⁴-bis(3-aminopropyl)butane-1,4-diamine", "N¹-methyl-N²-phenylethane-1,2-diamine", where it wrote "N,N-" before.
+- The Open and Save windows are in the computer's language, also when Formula's own language is set to another one.
+
+## 0.0.18 — 2026-12-14
+
+- NMR prediction: the increments behind the ¹H and ¹³C shifts are fitted to measured spectra from open-access articles (CC BY) instead of taken from textbook tables. On articles kept out of the fit, the mean error for ¹³C falls from 2.5 to 2.3 ppm; for ¹H it stays at 0.18 ppm.
+- About 2,000 small molecules are new among the spectra the prediction has learnt from, now about 23,000 compounds. `NMR-DATA-SOURCES.txt` lists the added articles.
+
 ## 0.0.17 — 2026-12-14
 
 - NMR prediction is more accurate. It has learnt from about 21,000 published compounds instead of 3,500. On articles kept out of the learning, the mean error is half of what it was for ¹H (0.18 instead of 0.36 ppm) and a third smaller for ¹³C (2.5 instead of 3.8 ppm).

@@ -541,7 +541,17 @@ impl App {
             self.status(tr("No name found for this structure (names come from a built-in list and rules for simple compounds)"));
             return;
         }
-        self.caption_below(names.join("\n"), false, ctx);
+        let text = names.join("\n");
+        let italic = crate::names::italic_positions(&text);
+        self.caption_below(text, false, ctx);
+        // The "H" of indicated hydrogen in italics: "5-phenyl-2H-tetrazole".
+        if let Some(c) = self.doc.captions.last_mut().filter(|_| !italic.is_empty()) {
+            let mut m = vec![0u8; c.text.chars().count()];
+            for k in italic {
+                m[k] = crate::doc::MARK_ITALIC;
+            }
+            c.marks = m;
+        }
         self.status(tr("Added the name under the structure"));
     }
 

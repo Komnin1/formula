@@ -42,6 +42,11 @@ pub fn parse_smiles_oriented(s: &str, orient: &dyn Fn(&mut Doc)) -> Result<Doc, 
     let mut rings: HashMap<u32, (usize, Option<u8>)> = HashMap::new();
     let mut chir: Vec<u8> = Vec::new();
     let mut slots: Vec<Vec<Slot>> = Vec::new();
+    // "/" and "\": the direction of single bonds next to double bonds, as written:
+    // (atom written first, atom written second, +1 for "/", -1 for "\").
+    let mut dirs: Vec<(usize, usize, i8)> = Vec::new();
+    let mut pending_dir: Option<i8> = None;
+    let mut ring_dir: HashMap<u32, i8> = HashMap::new();
     let ch: Vec<char> = s.chars().collect();
     let mut i = 0;
     let connect = |d: &mut Doc, bond_arom: &mut Vec<bool>, arom: &Vec<bool>, a: usize, b: usize, ord: Option<u8>| {
@@ -66,10 +71,20 @@ pub fn parse_smiles_oriented(s: &str, orient: &dyn Fn(&mut Doc)) -> Result<Doc, 
             '#' => { pending = Some((3, Stereo::None)); i += 1; }
             '$' => { pending = Some((3, Stereo::None)); i += 1; }
             ':' => { pending = None; i += 1; }
-            '/' | '\\' => { pending = Some((1, Stereo::None)); i += 1; }
-            '.' => { prev = None; pending = None; i += 1; }
+            '/' | '\\' => {
+                pending = Some((1, Stereo::None));
+                pending_dir = Some(if c == '/' { 1 } else { -1 });
+                i += 1;
+            }
+            '.' => { prev = None; pending = None; pending_dir = None; i += 1; }
             '%' | '0'..='9' => {
-                let num: u32 = if c == '%' {
+                let num: u32 = if c == '%' && ch.get(i + 1) == Some(&'(') {
+                    // "%(123)": ring numbers past 99.
+                    let close = ch[i..].iter().position(|&x| x == ')').ok_or(tr("bad ring number"))? + i;
+                    let n: String = ch[i + 2..close].iter().collect();
+                    i = close + 1;
+                    n.parse().map_err(|_| tr("bad ring number"))?
+                } else if c == '%' {
                     let n: String = ch[i + 1..(i + 3).min(ch.len())].iter().collect();
                     i += 3;
                     n.parse().map_err(|_| tr("bad ring number"))?
@@ -79,13 +94,23 @@ pub fn parse_smiles_oriented(s: &str, orient: &dyn Fn(&mut Doc)) -> Result<Doc, 
                 };
                 let cur = prev.ok_or(tr("ring bond before atom"))?;
                 let ord = pending.take().map(|p| p.0);
+                let dir = pending_dir.take();
                 if let Some((other, o2)) = rings.remove(&num) {
+                    // A mark at the opening digit reads from there; one here, from this atom.
+                    match (ring_dir.remove(&num), dir) {
+                        (Some(dd), _) => dirs.push((other, cur, dd)),
+                        (None, Some(dd)) => dirs.push((cur, other, dd)),
+                        _ => {}
+                    }
                     connect(&mut d, &mut bond_arom, &arom, other, cur, ord.or(o2));
                     slots[cur].push(Slot::Atom(other));
                     if let Some(sl) = slots[other].iter_mut().find(|x| **x == Slot::Ring(num)) {
                         *sl = Slot::Atom(cur);
                     }
                 } else {
+                    if let Some(dd) = dir {
+                        ring_dir.insert(num, dd);
+                    }
                     rings.insert(num, (cur, ord));
                     slots[cur].push(Slot::Ring(num));
                 }
@@ -104,6 +129,9 @@ pub fn parse_smiles_oriented(s: &str, orient: &dyn Fn(&mut Doc)) -> Result<Doc, 
                 slots.push(Vec::new());
                 if let Some(p) = prev {
                     let ord = pending.take().map(|x| x.0);
+                    if let Some(dd) = pending_dir.take() {
+                        dirs.push((p, idx, dd));
+                    }
                     connect(&mut d, &mut bond_arom, &arom, p, idx, ord);
                     slots[idx].push(Slot::Atom(p));
                     slots[p].push(Slot::Atom(idx));
@@ -122,6 +150,9 @@ pub fn parse_smiles_oriented(s: &str, orient: &dyn Fn(&mut Doc)) -> Result<Doc, 
                 slots.push(Vec::new());
                 if let Some(p) = prev {
                     let ord = pending.take().map(|x| x.0);
+                    if let Some(dd) = pending_dir.take() {
+                        dirs.push((p, idx, dd));
+                    }
                     connect(&mut d, &mut bond_arom, &arom, p, idx, ord);
                     slots[idx].push(Slot::Atom(p));
                     slots[p].push(Slot::Atom(idx));
@@ -148,6 +179,9 @@ pub fn parse_smiles_oriented(s: &str, orient: &dyn Fn(&mut Doc)) -> Result<Doc, 
                 slots.push(Vec::new());
                 if let Some(p) = prev {
                     let ord = pending.take().map(|x| x.0);
+                    if let Some(dd) = pending_dir.take() {
+                        dirs.push((p, idx, dd));
+                    }
                     connect(&mut d, &mut bond_arom, &arom, p, idx, ord);
                     slots[idx].push(Slot::Atom(p));
                     slots[p].push(Slot::Atom(idx));
@@ -176,8 +210,65 @@ pub fn parse_smiles_oriented(s: &str, orient: &dyn Fn(&mut Doc)) -> Result<Doc, 
     }
     chem::layout(&mut d);
     orient(&mut d);
+    set_double_bond_geometry(&mut d, &dirs);
     assign_wedges(&mut d, &chir, &slots);
     Ok(d)
+}
+
+/// Draw each double bond marked with "/" and "\" cis or trans as written: where the layout
+/// put it the other way, one side is mirrored across the bond (only for bonds outside rings).
+fn set_double_bond_geometry(d: &mut Doc, dirs: &[(usize, usize, i8)]) {
+    if dirs.is_empty() {
+        return;
+    }
+    // The side of neighbour x as seen from atom a: + or − (SMILES rules: "x/a" is +, "a/x" −).
+    let side = |a: usize, x: usize| -> Option<i8> {
+        dirs.iter().find_map(|&(p, q, s)| if (p, q) == (x, a) { Some(s) } else if (p, q) == (a, x) { Some(-s) } else { None })
+    };
+    let ring_bonds = chem::ring_bonds(d, &chem::sssr(d));
+    for bi in 0..d.bonds.len() {
+        let (a, b) = (d.bonds[bi].a, d.bonds[bi].b);
+        if d.bonds[bi].order != 2 || ring_bonds.contains(&bi) {
+            continue;
+        }
+        let pick = |c: usize, other: usize| d.neighbors(c).into_iter().filter(|&x| x != other).find_map(|x| side(c, x).map(|s| (x, s)));
+        let (Some((x, sx)), Some((y, sy))) = (pick(a, b), pick(b, a)) else { continue };
+        // Equal sides: cis; opposite: trans.
+        let want_cis = sx == sy;
+        let (pa, pb) = (d.atoms[a].pos, d.atoms[b].pos);
+        let axis = pb - pa;
+        let cross = |p: egui::Pos2| axis.x * (p.y - pa.y) - axis.y * (p.x - pa.x);
+        let (cx, cy) = (cross(d.atoms[x].pos), cross(d.atoms[y].pos));
+        if cx.abs() < 1e-3 || cy.abs() < 1e-3 || (cx * cy > 0.0) == want_cis {
+            continue;
+        }
+        // Mirror b's side (everything reached from b without crossing a) across the axis.
+        let mut side_atoms = vec![b];
+        let mut k = 0;
+        while k < side_atoms.len() {
+            let u = side_atoms[k];
+            for v in d.neighbors(u) {
+                if v != a && !side_atoms.contains(&v) {
+                    side_atoms.push(v);
+                }
+            }
+            k += 1;
+        }
+        if side_atoms.contains(&a) {
+            continue;
+        }
+        let len2 = axis.length_sq();
+        if len2 < 1e-6 {
+            continue;
+        }
+        for &u in &side_atoms {
+            let p = d.atoms[u].pos - pa;
+            let t = (p.x * axis.x + p.y * axis.y) / len2;
+            let foot = axis * t;
+            let m = foot * 2.0 - p;
+            d.atoms[u].pos = pa + m;
+        }
+    }
 }
 
 /// Draw each @ / @@ centre with one wedged or hashed bond. The bond goes to an outside

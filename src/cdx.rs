@@ -274,6 +274,9 @@ fn marks_from_runs(runs: &[(usize, u16)], len: usize) -> Vec<u8> {
     for (k, &(start, face)) in runs.iter().enumerate() {
         let end = runs.get(k + 1).map(|r| r.0).unwrap_or(len).min(len);
         let mut bits = if face & 4 != 0 { crate::doc::MARK_UNDER } else { 0 };
+        if face & 2 != 0 {
+            bits |= crate::doc::MARK_ITALIC;
+        }
         if face & 0x60 == 0x20 {
             bits |= crate::doc::MARK_SUB;
         } else if face & 0x60 == 0x40 {
@@ -281,6 +284,12 @@ fn marks_from_runs(runs: &[(usize, u16)], len: usize) -> Vec<u8> {
         }
         for x in m.iter_mut().take(end).skip(start) {
             *x = bits;
+        }
+    }
+    // Italics over the whole caption are the caption's own, not a mark.
+    if m.iter().all(|&x| x & crate::doc::MARK_ITALIC != 0) {
+        for x in m.iter_mut() {
+            *x &= !crate::doc::MARK_ITALIC;
         }
     }
     if m.iter().all(|&x| x == 0) { Vec::new() } else { m }
@@ -292,7 +301,7 @@ fn caption_runs_out(c: &Caption) -> Vec<(usize, String, u16)> {
     let mut out: Vec<(usize, String, u16)> = Vec::new();
     for (i, ch) in c.text.chars().enumerate() {
         let m = c.mark(i);
-        let mut face = base | if m & crate::doc::MARK_UNDER != 0 { 4 } else { 0 };
+        let mut face = base | if m & crate::doc::MARK_UNDER != 0 { 4 } else { 0 } | if m & crate::doc::MARK_ITALIC != 0 { 2 } else { 0 };
         if !c.formula {
             face |= if m & crate::doc::MARK_SUB != 0 { 0x20 } else if m & crate::doc::MARK_SUP != 0 { 0x40 } else { 0 };
         }
@@ -679,7 +688,8 @@ impl Reader {
             text: text.clone(),
             size,
             bold: face & 1 != 0,
-            italic: face & 2 != 0,
+            // Italic only when every run is: a name that starts with "N,N-" is not italic.
+            italic: if runs.is_empty() { face & 2 != 0 } else { runs.iter().all(|r| r.1 & 2 != 0) },
             serif: self.serif_fonts.contains(&(font as u16)),
             formula: face & 0x60 == 0x60,
             color: color_from_index(&self.fx.colors, color as i32),
@@ -2676,7 +2686,8 @@ impl XReader {
             text: text.clone(),
             size,
             bold: face & 1 != 0,
-            italic: face & 2 != 0,
+            // Italic only when every run is: a name that starts with "N,N-" is not italic.
+            italic: if runs.is_empty() { face & 2 != 0 } else { runs.iter().all(|r| r.1 & 2 != 0) },
             serif: font.is_some_and(|f| self.serif_fonts.contains(&f)),
             formula: face & 0x60 == 0x60,
             color: first.and_then(|s| s.attr("color")).and_then(|v| v.parse::<i32>().ok()).and_then(|i| color_from_index(&self.colors, i)),

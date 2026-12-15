@@ -304,8 +304,8 @@ fn class<const L: usize>(words: &[&str]) -> Option<String> {
         let glued = !acid.contains(|c: char| c.is_ascii_digit()) && acid.starts_with(|c: char| c.is_lowercase());
         return Some(format!("{first}{}{acid}", if glued { "" } else { "-" }));
     }
-    if matches!(b, "fluoride" | "chloride" | "bromide" | "iodide" | "cyanide" | "azide" | "oxide") && first.chars().all(|c| c.is_lowercase() || c == '-') {
-        let first = if b == "oxide" { first } else { group::<L>(&first)? };
+    if matches!(b, "fluoride" | "chloride" | "bromide" | "iodide" | "cyanide" | "azide" | "oxide" | "sulfide" | "selenide") && first.chars().all(|c| c.is_lowercase() || c == '-') {
+        let first = if matches!(b, "oxide" | "sulfide" | "selenide") { first } else { group::<L>(&first)? };
         return Some(two_classes::<L>(&[first], find::<L>("anions", b)?));
     }
     None

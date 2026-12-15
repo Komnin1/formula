@@ -1,11 +1,16 @@
 //! Predicted ¹H and ¹³C NMR spectra, computed offline from additive increments:
-//! - ¹H: Shoolery/Pretsch increments for sp³ C–H, benzene ortho/meta/para increments,
-//!   Pascual–Meier–Simon increments for alkene H, base values for heteroaromatics, aldehydes,
-//!   acids, alcohols and amines; multiplicities by the n+1 rule with typical J values;
-//! - ¹³C: Grant–Paul for sp³ carbons with substituent α/β/γ increments, benzene
-//!   ipso/ortho/meta/para increments, alkene increments, carbonyl and nitrile base values.
+//! - ¹H: an increment for each group on sp³ C–H, ortho/meta/para increments on aromatic rings,
+//!   geminal/cis/trans increments for alkene H, base values for heteroaromatics, aldehydes, acids,
+//!   alcohols and amines; multiplicities by the n+1 rule with typical J values;
+//! - ¹³C: α/β/γ increments and branching for sp³ carbons, ipso/ortho/meta/para increments on
+//!   aromatic rings, increments for alkenes, base values for carbonyls and nitriles.
+//!
+//! The form of these rules is that of the usual additive schemes; their numbers for ¹H and ¹³C
+//! were fitted to measured spectra from open-access (CC BY) articles, listed in
+//! NMR-DATA-SOURCES.txt (see tools/nmr_refit). Corrections for the closer surroundings of an atom
+//! are learnt from the same spectra (`ShiftDb`).
 //! Equivalent atoms are found from the structure's symmetry (topology) and share one peak.
-//! Typical accuracy is about ±0.3 ppm for ¹H and ±5 ppm for ¹³C.
+//! Typical accuracy is ±0.1–0.2 ppm for ¹H and ±1–3 ppm for ¹³C.
 
 use crate::chem;
 use crate::doc::*;
@@ -360,7 +365,7 @@ enum Sub {
 
 /// Increments for one substituent type.
 struct Inc {
-    /// ¹H: δ of CH3–X; Shoolery-type Z for CH2/CH; β effect on H two bonds further.
+    /// ¹H: δ of CH3–X; Z for CH2/CH; β effect on H two bonds further.
     ch3: f64,
     z: f64,
     beta_h: f64,
@@ -380,47 +385,47 @@ const fn inc(ch3: f64, z: f64, beta_h: f64, ar_h: [f64; 3], ar_c: [f64; 4], al_h
     Inc { ch3, z, beta_h, ar_h, ar_c, al_h, al_c, c }
 }
 
-/// Values from the standard increment tables (Pretsch, Silverstein); rounded.
+/// Fitted to measured spectra (tools/nmr_refit). Alkyl is the reference for Z and β. Groups with
+/// little data (tin, tellurium, acid chlorides, boron on sp³ carbon) follow related groups.
 fn incr(s: Sub) -> Inc {
     use Sub::*;
     match s {
-        Alkyl => inc(0.86, 0.0, 0.0, [-0.18, -0.11, -0.21], [9.3, 0.7, -0.1, -2.9], [0.45, -0.22, -0.28], [10.6, -7.9], [9.1, 9.4, -2.5]),
-        Cf3 => inc(1.2, 0.6, 0.2, [0.32, 0.14, 0.20], [2.6, -3.1, 0.4, 3.4], [0.66, 0.61, 0.32], [4.0, 3.0], [10.0, 1.0, -2.0]),
-        Vinyl => inc(1.71, 0.75, 0.1, [0.04, -0.04, -0.12], [9.5, -2.0, 0.2, -0.5], [1.00, -0.09, -0.23], [13.6, -7.0], [20.0, 6.0, -0.5]),
-        Alkynyl => inc(1.80, 0.90, 0.15, [0.15, -0.02, -0.01], [-6.1, 3.8, 0.4, -0.2], [0.47, 0.38, 0.12], [-14.0, 7.0], [4.5, 5.5, -3.5]),
-        Aryl => inc(2.34, 1.45, 0.3, [0.23, 0.07, -0.02], [13.0, -1.1, 0.5, -1.0], [1.38, 0.36, -0.07], [12.5, -11.0], [23.0, 9.0, -2.0]),
-        Cho => inc(2.20, 1.10, 0.2, [0.53, 0.18, 0.28], [8.2, 1.2, 0.5, 5.8], [1.02, 0.95, 1.17], [15.3, 14.5], [31.0, 0.0, -2.0]),
-        Cor => inc(2.10, 1.20, 0.2, [0.60, 0.10, 0.20], [8.9, 0.1, -0.1, 4.4], [1.10, 1.12, 0.87], [13.8, 4.7], [30.0, 1.0, -2.0]),
-        Cooh => inc(2.08, 1.00, 0.2, [0.77, 0.11, 0.25], [2.1, 1.6, -0.1, 5.2], [0.97, 1.41, 0.71], [5.0, 9.8], [21.0, 3.0, -2.0]),
-        Coor => inc(2.01, 0.95, 0.2, [0.68, 0.08, 0.19], [2.0, 1.2, -0.1, 4.3], [0.80, 1.18, 0.55], [6.3, 7.0], [20.0, 3.0, -2.0]),
-        Conr => inc(2.02, 1.00, 0.2, [0.46, 0.09, 0.17], [5.0, -1.2, 0.1, 3.4], [1.37, 0.98, 0.46], [9.0, 4.0], [22.0, 2.5, -2.0]),
-        Cocl => inc(2.66, 1.60, 0.3, [0.84, 0.22, 0.36], [4.7, 2.7, 0.3, 6.6], [1.11, 1.46, 1.01], [8.0, 14.0], [33.0, 2.0, -3.0]),
-        Cn => inc(1.98, 1.20, 0.4, [0.29, 0.12, 0.25], [-15.7, 3.6, 0.7, 4.3], [0.27, 0.75, 0.55], [-15.1, 14.2], [4.0, 3.0, -3.0]),
-        Imine => inc(2.0, 1.1, 0.2, [0.4, 0.1, 0.2], [6.0, 0.0, 0.0, 2.0], [1.0, 0.8, 0.6], [10.0, 5.0], [25.0, 2.0, -2.0]),
-        Oh => inc(3.39, 2.30, 0.25, [-0.53, -0.14, -0.43], [26.9, -12.8, 1.4, -7.4], [1.22, -1.07, -1.21], [29.0, -39.0], [48.0, 10.0, -5.0]),
-        Or => inc(3.30, 2.15, 0.25, [-0.45, -0.07, -0.41], [31.4, -14.4, 1.0, -7.7], [1.22, -1.07, -1.21], [29.0, -39.0], [58.0, 8.0, -4.0]),
-        Oar => inc(3.73, 2.75, 0.35, [-0.36, -0.04, -0.28], [27.6, -11.2, -0.3, -6.9], [1.21, -0.60, -1.00], [28.0, -37.0], [57.0, 7.0, -4.0]),
-        Ocor => inc(3.67, 2.85, 0.35, [-0.27, 0.02, -0.13], [22.4, -7.1, 0.4, -3.2], [2.11, -0.35, -0.64], [18.4, -26.7], [52.0, 6.5, -6.0]),
-        Nr => inc(2.30, 1.30, 0.15, [-0.71, -0.22, -0.62], [18.2, -13.4, 0.8, -10.0], [0.80, -1.26, -1.21], [28.0, -32.0], [29.0, 11.0, -5.0]),
-        Nar => inc(3.70, 2.40, 0.25, [-0.20, -0.05, -0.20], [10.0, -5.0, 0.5, -4.0], [1.0, -0.5, -0.7], [15.0, -15.0], [33.0, 8.0, -4.0]),
-        Nhcor => inc(2.80, 1.95, 0.2, [0.14, -0.07, -0.27], [9.7, -8.1, 0.2, -4.4], [2.08, -0.57, -0.72], [20.0, -25.0], [26.0, 8.0, -4.0]),
-        No2 => inc(4.29, 3.10, 0.6, [0.95, 0.26, 0.38], [19.9, -4.9, 0.9, 6.1], [1.87, 1.32, 0.62], [22.3, -0.9], [63.0, 4.0, -5.0]),
-        F => inc(4.26, 3.10, 0.3, [-0.26, 0.00, -0.20], [34.8, -13.0, 1.6, -4.4], [1.54, -0.40, -1.02], [24.9, -34.3], [68.0, 9.0, -4.0]),
-        Cl => inc(3.05, 2.30, 0.45, [0.03, -0.02, -0.09], [6.4, 0.2, 1.0, -2.0], [1.08, 0.18, 0.13], [2.8, -6.1], [31.0, 11.0, -4.0]),
-        Br => inc(2.68, 2.10, 0.55, [0.18, -0.08, -0.04], [-5.4, 3.4, 2.2, -1.0], [1.07, 0.45, 0.55], [-8.6, -0.9], [20.0, 11.0, -3.0]),
-        I => inc(2.16, 1.90, 0.6, [0.39, -0.21, 0.00], [-32.2, 9.9, 2.6, -7.3], [1.14, 0.81, 0.88], [-38.1, 7.0], [-6.0, 11.0, -1.0]),
-        Sr => inc(2.09, 1.30, 0.2, [-0.08, -0.10, -0.24], [10.0, -1.9, 0.2, -3.6], [1.11, -0.29, -0.13], [18.0, -16.0], [20.0, 7.0, -3.0]),
-        So2r => inc(2.90, 1.75, 0.4, [0.71, 0.30, 0.38], [12.3, -1.4, 0.8, 5.1], [1.55, 1.16, 0.93], [12.0, 6.0], [40.0, 1.0, -3.0]),
-        P3 => inc(1.0, 0.4, 0.1, [0.06, -0.04, 0.0], [9.0, 5.2, 0.0, 0.2], [0.6, 0.2, 0.0], [12.0, 2.0], [18.0, 1.0, -1.0]),
-        P5 => inc(2.0, 1.0, 0.2, [0.41, 0.20, 0.27], [4.0, 3.6, 0.0, 3.4], [1.1, 0.9, 0.6], [8.0, 10.0], [17.0, 1.0, -1.0]),
-        Pplus => inc(3.2, 2.2, 0.4, [0.48, 0.41, 0.58], [-10.0, 6.0, 2.1, 7.0], [1.4, 1.2, 0.9], [-5.0, 25.0], [12.0, 1.0, -1.0]),
-        // Trimethylsilylbenzene, vinylsilanes, phenylboronic esters, selenoanisole, aryl stannanes.
-        Si => inc(0.10, -0.60, 0.0, [0.20, 0.0, 0.0], [11.6, 4.9, -0.7, 0.4], [0.85, 0.40, 0.60], [17.0, 7.0], [-1.5, 1.0, -1.0]),
-        B => inc(0.30, -0.40, 0.0, [0.50, 0.07, 0.15], [1.0, 6.3, -0.6, 2.9], [0.30, 0.70, 0.80], [-3.0, 14.0], [6.0, 3.0, -1.0]),
-        Se => inc(2.10, 1.50, 0.25, [0.15, -0.05, -0.08], [2.5, 2.5, 0.7, -1.8], [1.20, 0.20, 0.10], [5.0, -5.0], [10.0, 8.0, -2.0]),
-        Te => inc(2.00, 1.60, 0.4, [0.40, -0.10, 0.0], [-16.0, 9.5, 1.0, -0.8], [1.60, 0.90, 0.50], [-15.0, 5.0], [-14.0, 9.0, 0.0]),
-        Sn => inc(0.10, -0.40, 0.1, [0.20, 0.0, 0.0], [13.0, 8.0, -0.3, -0.3], [1.30, 0.40, 0.90], [15.0, 8.0], [-7.0, 4.0, 2.0]),
-        Other => inc(1.0, 0.2, 0.0, [0.0, 0.0, 0.0], [5.0, 0.0, 0.0, 0.0], [0.5, 0.0, 0.0], [5.0, 0.0], [5.0, 3.0, -2.0]),
+        Alkyl => inc(0.97, 0.0, 0.0, [-0.06, -0.09, -0.17], [10.7, -1.2, 0.2, -0.6], [0.55, -0.39, -0.17], [10.8, -6.1], [23.1, 3.6, -2.5]),
+        Cf3 => inc(1.88, 0.82, 0.31, [0.35, 0.2, 0.2], [2.8, -2.9, 0.9, 2.6], [1.47, 0.38, 0.19], [-3.6, 10.1], [13.2, 3.6, -2.5]),
+        Vinyl => inc(1.93, 0.79, 0.08, [0.28, 0.05, 0.02], [6.5, -1.6, 0.3, 1.9], [1.13, 0.36, 0.29], [7.8, -3.4], [14.2, 3.4, -1.4]),
+        Alkynyl => inc(1.88, 0.85, 0.17, [0.16, -0.01, 0.0], [-6.6, 3.6, 0.5, 0.9], [0.7, 0.22, 0.27], [-2.2, -1.7], [2.6, 4.3, -2.5]),
+        Aryl => inc(2.38, 1.36, 0.31, [0.39, 0.1, 0.01], [8.8, -2.1, 1.2, 0.5], [1.61, 0.44, 0.08], [10.7, -6.8], [14.9, 5.1, -1.7]),
+        Cho => inc(2.08, 1.01, 0.15, [0.54, 0.11, 0.24], [7.6, 2.3, 0.8, 6.3], [0.99, 0.74, 0.29], [13.7, 13.6], [26.7, -0.4, -2.4]),
+        Cor => inc(2.22, 1.15, 0.27, [0.63, 0.13, 0.25], [7.4, 0.4, 0.4, 4.7], [1.58, 0.93, 0.41], [8.4, 8.5], [24.1, 2.0, -1.2]),
+        Cooh => inc(1.87, 0.92, 0.25, [0.58, 0.14, 0.2], [2.6, 1.3, 0.6, 4.3], [1.58, 0.49, 0.33], [2.5, 9.2], [16.0, 2.6, -2.2]),
+        Coor => inc(2.13, 0.91, 0.31, [0.64, 0.09, 0.27], [1.4, 2.2, 0.0, 4.9], [0.87, 0.86, 0.91], [0.6, 10.8], [16.8, 1.8, -1.7]),
+        Conr => inc(2.06, 0.86, 0.24, [0.53, 0.09, 0.19], [5.1, -0.5, -0.5, 3.4], [0.95, 0.81, 0.59], [2.7, 7.2], [17.5, 1.9, -1.2]),
+        Cocl => inc(2.39, 1.33, 0.39, [0.65, 0.15, 0.0], [9.3, 0.2, 0.0, 3.5], [1.47, 0.31, 0.39], [9.4, 5.8], [19.7, 3.2, -3.1]),
+        Cn => inc(2.23, 1.16, 0.29, [0.43, 0.11, 0.28], [-17.3, 3.6, 0.5, 4.0], [1.27, 1.13, 0.69], [-16.8, 11.4], [3.6, 2.7, -1.3]),
+        Imine => inc(2.39, 1.62, 0.2, [0.44, 0.15, 0.05], [8.8, -3.9, 0.4, 1.5], [1.57, 0.45, 0.9], [10.3, -0.8], [18.9, 2.9, -2.5]),
+        Oh => inc(3.08, 2.02, 0.05, [-0.52, -0.11, -0.42], [30.1, -13.2, 1.3, -8.6], [1.51, -0.69, -0.27], [27.4, -23.9], [44.1, 7.3, -4.1]),
+        Or => inc(3.43, 2.06, 0.18, [-0.4, -0.06, -0.41], [31.3, -13.7, 0.9, -6.8], [1.65, -0.72, -0.26], [27.5, -25.2], [51.5, 5.1, -3.4]),
+        Oar => inc(3.84, 2.7, 0.36, [-0.16, 0.03, -0.23], [27.0, -10.8, 1.6, -3.4], [2.15, -0.77, -0.43], [23.0, -19.0], [51.6, 4.2, -4.1]),
+        Ocor => inc(3.79, 2.81, 0.33, [-0.18, 0.09, -0.09], [23.6, -11.0, 0.4, -2.7], [1.97, -0.56, -0.19], [26.1, -22.1], [49.3, 3.6, -4.6]),
+        Nr => inc(2.65, 1.39, 0.2, [-0.51, -0.17, -0.57], [17.2, -14.2, 1.7, -9.4], [2.04, -0.43, 0.27], [12.1, -27.0], [35.5, 4.6, -3.6]),
+        Nar => inc(3.88, 3.13, 0.5, [0.36, 0.17, 0.03], [8.7, -6.5, 1.4, -0.4], [2.44, 0.39, 0.2], [8.7, -15.8], [30.7, 5.3, -4.1]),
+        Nhcor => inc(3.14, 2.0, 0.18, [0.2, -0.04, -0.23], [10.5, -8.8, 0.6, -3.5], [1.96, -0.18, -0.29], [13.5, -22.5], [27.0, 4.2, -3.1]),
+        No2 => inc(3.96, 2.9, 0.51, [0.85, 0.18, 0.29], [19.7, -4.5, 1.1, 4.9], [1.71, 1.26, 0.39], [21.9, 8.4], [57.6, 4.2, -3.8]),
+        F => inc(3.91, 2.84, 0.31, [-0.22, 0.03, -0.09], [33.6, -12.8, 1.6, -3.8], [1.21, -0.09, -0.37], [34.2, -15.0], [63.0, 0.7, -2.9]),
+        Cl => inc(3.24, 2.18, 0.4, [0.07, 0.0, -0.07], [5.0, -1.2, 2.0, -0.9], [1.58, 0.29, 0.81], [6.8, -4.0], [25.7, 6.5, -3.0]),
+        Br => inc(2.99, 1.92, 0.34, [0.13, -0.07, -0.01], [-7.1, 2.0, 1.3, -1.0], [1.5, 0.4, 0.3], [-10.3, 1.8], [14.8, 8.3, -2.5]),
+        I => inc(2.95, 1.88, 0.44, [0.36, -0.2, 0.09], [-33.0, 6.5, 1.0, 0.7], [1.0, 0.58, 1.02], [-36.1, 1.9], [-10.0, 7.8, -3.2]),
+        Sr => inc(2.41, 1.53, 0.28, [0.01, -0.06, -0.17], [10.2, -0.8, 1.3, -2.4], [1.3, 0.16, 0.27], [10.9, -7.3], [15.8, 5.0, -2.6]),
+        So2r => inc(3.07, 1.84, 0.4, [0.53, 0.13, 0.31], [10.6, -1.0, 1.6, 4.7], [1.39, 1.31, 0.6], [8.7, 10.0], [36.8, -0.9, -3.3]),
+        P3 => inc(1.96, 0.75, 0.06, [0.16, 0.01, -0.04], [7.5, 3.0, 4.0, 0.1], [1.25, 0.23, 0.29], [8.9, -2.6], [18.9, -1.2, -1.7]),
+        P5 => inc(1.65, 0.56, 0.24, [0.47, 0.06, -0.01], [4.9, 3.1, 1.0, 4.1], [0.86, 0.49, 0.47], [3.1, 14.3], [10.1, 0.6, -1.2]),
+        Pplus => inc(3.0, 1.88, 0.37, [0.49, 0.31, 0.27], [-10.4, 6.5, 5.1, 2.3], [1.47, 0.88, 0.29], [-10.1, 2.5], [11.0, -0.2, -4.0]),
+        Si => inc(0.14, -0.67, -0.01, [0.23, 0.02, 0.05], [9.8, 5.4, -1.0, 1.7], [0.55, 0.05, 0.17], [11.5, 7.1], [-7.0, 2.0, 1.7]),
+        B => inc(0.14, -0.66, 0.15, [0.35, 0.14, -0.12], [6.6, 5.7, -0.6, 0.5], [1.47, -0.09, 0.29], [8.5, -3.0], [15.8, 4.8, -1.5]),
+        Se => inc(2.35, 1.46, 0.33, [0.19, -0.04, 0.08], [7.5, 0.9, -1.0, 0.2], [1.53, 0.22, 0.39], [15.9, -1.8], [11.8, 6.4, -2.1]),
+        Te => inc(2.35, 1.29, 0.34, [0.3, -0.1, 0.1], [-10.2, 7.8, 1.3, -0.9], [1.92, 0.36, 0.29], [5.0, -2.1], [-11.1, 8.6, -0.8]),
+        Sn => inc(0.29, -0.51, 0.14, [0.12, -0.02, 0.04], [13.8, 7.0, 0.0, 2.4], [0.55, 0.05, 0.29], [13.9, 4.7], [-7.3, 3.4, 2.0]),
+        Other => inc(2.06, 1.0, 0.36, [0.36, -0.02, 0.05], [12.1, 0.7, 1.3, 1.9], [1.47, 0.31, 0.29], [12.1, 1.3], [24.4, 3.5, -1.9]),
     }
 }
 
@@ -570,16 +575,16 @@ impl Mol {
             for y in self.nbrs(q).filter(|y| !self.arom[*y] && *y != r) {
                 let v = if self.carbonyl(y) {
                     if self.h[y] > 0 {
-                        11.0
+                        11.4
                     } else if self.nbrs(y).any(|z| matches!(self.el[z], 8 | 7) && self.order(y, z) == 1) {
-                        10.8
+                        11.98
                     } else {
-                        12.2
+                        12.88
                     }
                 } else if self.el[y] == 6 && self.adj[y].iter().any(|(z, o)| *o == 2 && self.el[*z] == 7) {
-                    13.2
+                    11.58
                 } else if self.el[y] == 7 && self.nbrs(y).filter(|z| self.el[*z] == 8).count() >= 2 {
-                    10.6
+                    10.7
                 } else {
                     continue;
                 };
@@ -629,7 +634,7 @@ impl Mol {
         if self.h[n] >= 2 {
             // ¹J(¹⁵N,H): 90.0 Hz for the H-bonded proton, 86.8 Hz for the free one.
             if self.solvent == 2 {
-                return vec![site(if aroyl { 8.0 } else { 7.5 } + salt * 0.5, 1, if hb { 90.0 } else { 88.5 }), site(if aroyl { 7.4 } else { 7.0 } + salt * 0.5, 1, 86.8)];
+                return vec![site(if aroyl { 7.84 } else { 7.06 } + salt * 0.5, 1, if hb { 90.0 } else { 88.5 }), site(if aroyl { 7.42 } else { 6.97 } + salt * 0.5, 1, 86.8)];
             }
             let free = 5.7 + if aroyl { 0.0 } else { -0.2 } + salt * 0.5;
             let bonded = if hb { 8.7 } else { 6.2 + salt * 0.5 };
@@ -639,11 +644,11 @@ impl Mol {
             // In DMSO the N–H is held by the solvent and far downfield; hydrazides more so.
             let hydrazide = self.nbrs(n).any(|y| self.el[y] == 7);
             let mut s = match (self.solvent == 2, hydrazide, n_aryl) {
-                (true, true, _) => 11.3,
-                (true, _, true) => 10.2,
-                (true, ..) => 8.2 + if aroyl { 0.3 } else { 0.0 },
-                (_, true, _) => 9.2,
-                (_, _, true) => 7.6,
+                (true, true, _) => 10.44,
+                (true, _, true) => 10.33,
+                (true, ..) => 8.46 + if aroyl { 0.47 } else { 0.0 },
+                (_, true, _) => 9.52,
+                (_, _, true) => 8.27,
                 _ => 6.2 + if aroyl { 0.2 } else { 0.0 },
             };
             s += salt;
@@ -670,26 +675,26 @@ impl Mol {
                     } else if self.carbonyl(a) {
                         let rest: Vec<usize> = self.nbrs(a).filter(|y| !(self.el[*y] == 8 && self.order(a, *y) == 2)).collect();
                         let s = if rest.iter().any(|y| self.el[*y] == 8) {
-                            8.05
+                            8.14
                         } else if rest.iter().any(|y| self.el[*y] == 7) {
-                            8.15
+                            8.16
                         } else if rest.iter().any(|y| self.arom[*y] || self.adj[*y].iter().any(|(_, o)| *o == 2)) {
-                            9.95
+                            10.0
                         } else {
-                            9.75
+                            9.66
                         };
                         out.push(site(s, "CHO", false));
                     } else if self.adj[a].iter().any(|(_, o)| *o == 3) {
                         let conj = self.nbrs(a).any(|y| self.nbrs(y).any(|z| z != a && (self.arom[z] || self.carbonyl(z))));
-                        out.push(site(if conj { 3.05 } else { 1.95 }, "≡CH", false));
+                        out.push(site(if conj { 3.4 } else { 2.55 }, "≡CH", false));
                     } else if let Some(b) = self.adj[a].iter().find(|(y, o)| *o == 2 && self.el[*y] == 6).map(|x| x.0) {
                         out.extend(self.alkene_h(a, b));
                     } else if let Some(&(y, _)) = self.adj[a].iter().find(|(y, o)| *o == 2 && self.el[*y] == 7) {
                         // Iminium C–H (CH=N⁺) is further downfield than an imine's.
                         if self.charge[y] > 0 {
-                            out.push(site(9.0, "CH=N⁺", false));
+                            out.push(site(7.17, "CH=N⁺", false));
                         } else {
-                            out.push(site(8.45, "CH=N", false));
+                            out.push(site(8.47, "CH=N", false));
                         }
                     } else if self.sp3(a) {
                         let (s, w) = self.sp3_h(a);
@@ -703,31 +708,31 @@ impl Mol {
                     let nb: Vec<usize> = self.nbrs(a).collect();
                     let oxo = |y: usize| self.adj[y].iter().filter(|(z, o)| *o == 2 && self.el[*z] == 8).count();
                     let (s, what) = match nb.first() {
-                        Some(&y) if self.carbonyl(y) => (if self.nbrs(y).any(|z| self.arom[z]) { 12.0 } else { 11.5 }, "COOH"),
+                        Some(&y) if self.carbonyl(y) => (if self.nbrs(y).any(|z| self.arom[z]) { 12.27 } else { 10.71 }, "COOH"),
                         // Sulfonic and phosphoric/phosphonic acids.
-                        Some(&y) if self.el[y] == 16 && oxo(y) >= 2 => (11.0, "SO3H"),
-                        Some(&y) if self.el[y] == 15 && oxo(y) >= 1 => (10.5, "P–OH"),
+                        Some(&y) if self.el[y] == 16 && oxo(y) >= 2 => (10.72, "SO3H"),
+                        Some(&y) if self.el[y] == 15 && oxo(y) >= 1 => (8.29, "P–OH"),
                         // Oximes C=N–OH.
-                        Some(&y) if self.el[y] == 7 && self.charge[y] == 0 && self.adj[y].iter().any(|(_, o)| *o == 2) => (9.5, "=N–OH"),
+                        Some(&y) if self.el[y] == 7 && self.charge[y] == 0 && self.adj[y].iter().any(|(_, o)| *o == 2) => (8.85, "=N–OH"),
                         Some(&y) if self.arom[y] => match self.ortho_hbond(y) {
                             Some(v) => (v, txt!("OH (H-bonded)")),
-                            None => (5.5, "OH"),
+                            None => (5.8, "OH"),
                         },
                         Some(&y) if self.adj[y].iter().any(|(_, o)| *o == 2) => {
                             // Enols of 1,3-dicarbonyls, H-bonded in a six-membered ring
                             // (acetylacetone enol 15.5).
                             let enol = self.adj[y].iter().any(|(z, o)| *o == 2 && self.el[*z] == 6 && self.nbrs(*z).any(|w| w != y && self.carbonyl(w)));
-                            if enol { (15.5, txt!("enol OH (H-bonded)")) } else { (5.5, "OH") }
+                            if enol { (14.32, txt!("enol OH (H-bonded)")) } else { (6.96, "OH") }
                         }
-                        Some(_) => (2.0, "OH"),
+                        Some(_) => (2.42, "OH"),
                         None => (1.56, "OH"),
                     };
                     // DMSO holds free O–H protons further downfield.
                     let s = match (self.solvent == 2, what) {
-                        (true, "COOH") => 12.9,
-                        (true, "=N–OH") => 11.4,
-                        (true, "OH") if s > 5.0 => 9.6,
-                        (true, "OH") if s < 5.0 && nb.len() == 1 => 4.9,
+                        (true, "COOH") => 12.93,
+                        (true, "=N–OH") => 10.96,
+                        (true, "OH") if s > 5.0 => 9.68,
+                        (true, "OH") if s < 5.0 && nb.len() == 1 => 5.33,
                         _ => s,
                     };
                     out.push(site(s, what, true));
@@ -759,7 +764,7 @@ impl Mol {
                     let aryl = nb.iter().any(|y| self.arom[*y]);
                     let s = if nb.iter().any(|y| self.thiocarbonyl(*y)) {
                         // Thioamides, thioureas, thiosemicarbazides.
-                        if dmso { if aryl { 10.0 } else { 9.0 } } else if aryl { 8.2 } else { 7.2 }
+                        if dmso { if aryl { 10.74 } else { 9.87 } } else if aryl { 9.31 } else { 8.66 }
                     } else if acyl {
                         match (self.h[a] >= 2, aryl) {
                             (true, _) => if dmso { 7.3 } else { 5.2 },
@@ -769,25 +774,25 @@ impl Mol {
                     } else if self.arom[a] {
                         let more_n = self.aring_of(a).is_some_and(|r| r.iter().filter(|x| self.el[**x] == 7).count() > 1);
                         match (more_n, dmso) {
-                            (true, true) => 12.8,
-                            (true, _) => 10.5,
-                            (_, true) => 11.3,
-                            _ => 8.1,
+                            (true, true) => 13.26,
+                            (true, _) => 10.42,
+                            (_, true) => 11.81,
+                            _ => 8.53,
                         }
                     } else if nb.iter().any(|y| self.el[*y] == 7 && self.adj[*y].iter().any(|(_, o)| *o == 2)) {
                         // Hydrazones N–H.
-                        if dmso { 10.6 } else { 8.0 }
+                        if dmso { 11.16 } else { 8.18 }
                     } else if aryl {
                         match (self.h[a] >= 2, dmso) {
-                            (true, true) => 5.7,
-                            (false, true) => 7.8,
-                            (true, _) => 3.9,
-                            _ => 5.0,
+                            (true, true) => 6.49,
+                            (false, true) => 8.24,
+                            (true, _) => 3.95,
+                            _ => 6.28,
                         }
                     } else if dmso {
-                        2.3
+                        5.96
                     } else {
-                        1.4
+                        2.13
                     };
                     // ¹J(¹⁵N,H): pyrrole-type ≈ 97, arylamine ≈ 85, alkylamine ≈ 75 Hz.
                     let jn = if self.iso[a] != 15 {
@@ -803,14 +808,14 @@ impl Mol {
                 }
                 16 => {
                     let ar = self.nbrs(a).any(|y| self.arom[y]);
-                    out.push(site(if ar { 3.4 } else { 1.4 }, "SH", true));
+                    out.push(site(if ar { 3.65 } else { 1.45 }, "SH", true));
                 }
                 15 => {
                     let s = match self.p_kind(a) {
                         PKind::P3 => if self.nbrs(a).any(|y| self.arom[y]) { 4.0 } else { 2.8 },
-                        PKind::Ester => 6.8,
+                        PKind::Ester => 6.72,
                         PKind::Plus => 7.5,
-                        _ => 8.0,
+                        _ => 7.0,
                     };
                     out.push(site(s, "PH", false));
                 }
@@ -838,14 +843,14 @@ impl Mol {
                 let (x, k) = subs[0];
                 // A methyl ketone on an aromatic ring (acetophenone 2.6).
                 let ar_ketone = k == Sub::Cor && self.nbrs(x).any(|y| y != a && self.arom[y]);
-                incr(k).ch3 + if ar_ketone { 0.45 } else { 0.0 }
+                incr(k).ch3 + if ar_ketone { 0.35 } else { 0.0 }
             }
             n => {
                 let mut z: f64 = subs.iter().map(|x| incr(x.1).z).sum();
                 if z > 3.0 {
                     z = 3.0 + 0.6 * (z - 3.0);
                 }
-                (if n == 2 { 1.25 } else { 1.50 }) + z
+                (if n == 2 { 1.38 } else { 1.64 }) + z
             }
         };
         // β effects of groups on neighbouring sp3 carbons.
@@ -861,14 +866,14 @@ impl Mol {
         s += beta.min(1.0);
         // Next to N⁺ (ammonium, iminium).
         if subs.iter().any(|(x, k)| self.charge[*x] > 0 && matches!(k, Sub::Nr | Sub::Imine)) {
-            s += 0.9;
+            s += 0.52;
         }
         if let Some(r) = self.ring_of(a) {
             s += match r.len() {
-                3 => -0.7,
-                4 => 0.7,
-                5 => 0.25,
-                6 => 0.18,
+                3 => -0.79,
+                4 => 0.25,
+                5 => 0.24,
+                6 => 0.04,
                 _ => 0.1,
             };
         }
@@ -886,19 +891,19 @@ impl Mol {
         let mut base = if r.len() == 6 {
             if het.is_empty() {
                 if fused {
-                    if self.nbrs(a).any(junction) { 7.80 } else { 7.45 }
+                    if self.nbrs(a).any(junction) { 7.88 } else { 7.41 }
                 } else {
-                    7.27
+                    7.35
                 }
             } else {
                 let near = het.iter().filter(|x| self.ring_dist(&r, a, **x) == 1).count();
                 let d = het.iter().map(|x| self.ring_dist(&r, a, *x)).min().unwrap_or(3);
                 (match (near, d) {
-                    (2.., _) => 9.2,
-                    (_, 1) => 8.6,
-                    (_, 2) => 7.3,
-                    _ => 7.7,
-                }) + if fused { 0.1 } else { 0.0 }
+                    (2.., _) => 8.37,
+                    (_, 1) => 8.52,
+                    (_, 2) => 7.37,
+                    _ => 7.83,
+                }) + if fused { 0.34 } else { 0.0 }
             }
         } else {
             let adj_het: Vec<usize> = het.iter().copied().filter(|x| self.ring_dist(&r, a, *x) == 1).collect();
@@ -912,14 +917,14 @@ impl Mol {
             (match adj_het.len() {
                 2.. => {
                     if adj_het.iter().any(|x| self.el[*x] == 16) {
-                        8.8
+                        8.89
                     } else {
-                        7.9
+                        8.05
                     }
                 }
-                1 => [7.4, 7.3, 6.7, 7.5, 7.0][kind(adj_het[0])],
-                _ => het.first().map(|x| [6.4, 7.1, 6.2, 7.1, 6.8][kind(*x)]).unwrap_or(6.5),
-            }) + if fused { 0.2 } else { 0.0 }
+                1 => [7.54, 7.39, 7.3, 7.54, 7.42][kind(adj_het[0])],
+                _ => het.first().map(|x| [6.53, 7.0, 6.27, 6.2, 7.52][kind(*x)]).unwrap_or(6.5),
+            }) + if fused { 0.19 } else { 0.0 }
         };
         for &q in &r {
             let d = self.ring_dist(&r, a, q);
@@ -936,7 +941,7 @@ impl Mol {
         base
     }
 
-    /// Alkene H (Pascual–Meier–Simon): 5.25 + geminal, cis and trans increments.
+    /// Alkene H: a base value + geminal, cis and trans increments.
     fn alkene_h(&self, a: usize, b: usize) -> Vec<HSite> {
         let pa = self.pos[a];
         let axis = self.pos[b] - pa;
@@ -953,14 +958,14 @@ impl Mol {
             if k == Sub::Alkyl {
                 // CH2–O, CH2–N or CH2–halogen behave differently from plain alkyl.
                 if self.nbrs(x).any(|y| y != from && matches!(self.el[y], 8 | 7)) {
-                    return [0.64, -0.01, -0.02];
+                    return [0.6, -0.15, -0.04];
                 }
                 if self.nbrs(x).any(|y| y != from && matches!(self.el[y], 9 | 17 | 35 | 53)) {
-                    return [0.70, 0.11, -0.04];
+                    return [1.01, -0.01, 0.07];
                 }
             }
             if k == Sub::Vinyl {
-                return [1.24, 0.02, -0.05];
+                return [1.57, -0.15, 0.63];
             }
             incr(k).al_h
         };
@@ -970,7 +975,7 @@ impl Mol {
             .map(|hd| {
                 let hp = pa + *hd;
                 let side_h = cross(axis, hp - pa).signum();
-                let mut s = 5.25;
+                let mut s = 5.29;
                 for &x in heavy.iter().filter(|x| **x != b) {
                     s += vals(a, x)[0];
                 }
@@ -1187,60 +1192,60 @@ impl Mol {
             let n: Vec<usize> = rest.iter().copied().filter(|y| self.el[*y] == 7).collect();
             let c_conj = rest.iter().filter(|y| self.el[**y] == 6 && conj(**y)).count();
             let s = match (o.len(), n.len()) {
-                (2, _) => 155.0,
-                (1, 1) => 156.0,
-                (0, 2) => 158.0,
+                (2, _) => 154.1,
+                (1, 1) => 155.2,
+                (0, 2) => 153.5,
                 (1, 0) => {
                     let oo = o[0];
                     if self.h[oo] > 0 || self.adj[oo].len() == 1 {
-                        if c_conj > 0 { 172.0 } else { 178.0 }
+                        if c_conj > 0 { 167.0 } else { 174.0 }
                     } else if self.nbrs(oo).any(|z| z != a && self.carbonyl(z)) {
-                        167.0
+                        168.4
                     } else if self.h[a] > 0 {
-                        161.0
+                        160.5
                     } else if c_conj > 0 {
-                        166.5
+                        164.5
                     } else {
-                        171.0
+                        171.2
                     }
                 }
                 (0, 1) => {
                     if self.h[a] > 0 {
-                        162.0
+                        161.5
                     } else if c_conj > 0 {
-                        168.0
+                        164.2
                     } else {
-                        172.0
+                        170.5
                     }
                 }
                 _ => {
                     if rest.iter().any(|y| self.el[*y] == 17) {
-                        170.0
+                        169.0
                     } else if rest.iter().any(|y| matches!(self.el[*y], 14 | 32)) {
                         // Acylsilanes and acylgermanes.
-                        if c_conj > 0 { 235.0 } else { 245.0 }
+                        if c_conj > 0 { 234.1 } else { 245.0 }
                     } else if rest.iter().any(|y| matches!(self.el[*y], 16 | 34 | 52)) {
                         // Thio- and selenoesters.
-                        if c_conj > 0 { 190.5 } else { 195.5 }
+                        if c_conj > 0 { 190.9 } else { 198.6 }
                     } else if self.h[a] > 0 {
-                        if c_conj > 0 { 192.0 } else { 201.0 }
+                        if c_conj > 0 { 190.5 } else { 201.7 }
                     } else {
                         match c_conj {
                             0 => match self.ring_of(a).map(|r| r.len()) {
-                                Some(5) => 219.0,
-                                Some(6) => 211.0,
-                                _ => 208.0,
+                                Some(5) => 218.9,
+                                Some(6) => 210.3,
+                                _ => 206.3,
                             },
-                            1 => 198.0,
+                            1 => 196.7,
                             // Both neighbours conjugated: quinones 183, chromones, quinolones and
                             // the like (O or N in the ring) 177, aryl vinyl ketones 190, diaryl
                             // ketones 196.
                             _ => match self.rings.iter().find(|r| r.len() == 6 && r.contains(&a)) {
-                                Some(r) if r.iter().any(|x| *x != a && self.carbonyl(*x) && self.nbrs(*x).all(|y| self.el[y] != 7)) => 183.0,
-                                Some(r) if r.iter().any(|x| self.hetero(*x)) => 177.0,
-                                Some(_) => 185.0,
-                                None if rest.iter().any(|y| !self.arom[*y]) => 190.0,
-                                None => 196.0,
+                                Some(r) if r.iter().any(|x| *x != a && self.carbonyl(*x) && self.nbrs(*x).all(|y| self.el[y] != 7)) => 181.2,
+                                Some(r) if r.iter().any(|x| self.hetero(*x)) => 177.2,
+                                Some(_) => 182.7,
+                                None if rest.iter().any(|y| !self.arom[*y]) => 188.6,
+                                None => 190.3,
                             },
                         }
                     }
@@ -1252,26 +1257,26 @@ impl Mol {
         // 235); C=Se is a little further downfield.
         if let (true, Some(y)) = (!self.arom[a], self.adj[a].iter().find(|(y, o)| *o == 2 && matches!(self.el[*y], 16 | 34 | 52)).map(|x| x.0)) {
             if self.adj[a].iter().filter(|(_, o)| *o == 2).count() >= 2 {
-                return Some((if nb.iter().any(|x| self.el[*x] == 7) { 136.0 } else { 190.0 }, "=C="));
+                return Some((if nb.iter().any(|x| self.el[*x] == 7) { 133.9 } else { 190.0 }, "=C="));
             }
             let n = |e: &[u8]| nb.iter().filter(|x| **x != y && e.contains(&(self.el[**x]))).count();
             let s = match (n(&[7]), n(&[8]), n(&[16, 34])) {
-                (2, _, _) => 180.0,
-                (1, 0, 1) => 195.0,
-                (1, 1, _) => 188.0,
-                (0, 0, 2) => 222.0,
-                (0, 1, 1) => 214.0,
+                (2, _, _) => 178.7,
+                (1, 0, 1) => 195.6,
+                (1, 1, _) => 184.9,
+                (0, 0, 2) => 219.6,
+                (0, 1, 1) => 215.0,
                 (0, 2, _) => 195.0,
-                (0, 1, 0) => 212.0,
-                (0, 0, 1) => 226.0,
-                (1, 0, 0) => 200.0,
-                _ => 235.0,
+                (0, 1, 0) => 193.3,
+                (0, 0, 1) => 226.2,
+                (1, 0, 0) => 195.0,
+                _ => 203.6,
             };
-            return Some((if self.el[y] == 16 { s } else { s + 3.0 }, if self.el[y] == 16 { "C=S" } else { "C=Se" }));
+            return Some((if self.el[y] == 16 { s } else { s + 1.4 }, if self.el[y] == 16 { "C=S" } else { "C=Se" }));
         }
         if self.adj[a].iter().any(|(y, o)| *o == 3 && self.el[*y] == 7) {
             let ar = nb.iter().any(|y| self.arom[*y]);
-            return Some((if ar { 118.8 } else { 119.5 }, "C≡N"));
+            return Some((if ar { 117.0 } else { 115.7 }, "C≡N"));
         }
         if self.arom[a] {
             return Some((self.aromatic_c(a), "Ar C"));
@@ -1280,49 +1285,49 @@ impl Mol {
             // Allenes 207, isocyanates 124, carbodiimides 140, ketenimines 190.
             let n = nb.iter().filter(|x| self.el[**x] == 7).count();
             let o = nb.iter().any(|x| self.el[*x] == 8);
-            return Some((match (n, o) { (2.., _) => 140.0, (1, true) => 124.0, (1, _) => 190.0, (_, true) => 200.0, _ => 207.0 }, "=C="));
+            return Some((match (n, o) { (2.., _) => 140.0, (1, true) => 124.0, (1, _) => 190.0, (_, true) => 200.0, _ => 209.3 }, "=C="));
         }
         if self.adj[a].iter().any(|(y, o)| *o == 2 && self.el[*y] == 7) {
             // Diazo compounds C=N⁺=N⁻.
             if self.adj[a].iter().any(|(y, o)| *o == 2 && self.el[*y] == 7 && self.charge[*y] > 0 && self.adj[*y].iter().any(|(z, p)| *z != a && *p >= 2 && self.el[*z] == 7)) {
-                return Some((62.0, "C=N"));
+                return Some((48.5, "C=N"));
             }
             let oxime = self.adj[a].iter().any(|(y, o)| *o == 2 && self.el[*y] == 7 && self.nbrs(*y).any(|z| self.el[z] == 8));
-            return Some((if oxime { 150.0 } else { 160.0 }, "C=N"));
+            return Some((if oxime { 151.0 } else { 153.0 }, "C=N"));
         }
         if let Some(b) = self.adj[a].iter().find(|(_, o)| *o == 3).map(|x| x.0) {
             let mut s: f64 = 72.0;
             for x in nb.iter().copied().filter(|x| *x != b && self.el[*x] > 1) {
                 s += match self.sub(a, x) {
-                    Sub::Alkyl => 10.5,
-                    Sub::Aryl | Sub::Vinyl => 11.5,
-                    Sub::Cor | Sub::Coor | Sub::Cooh | Sub::Cho => 6.0,
-                    _ => 8.0,
+                    Sub::Alkyl => 7.7,
+                    Sub::Aryl | Sub::Vinyl => 8.3,
+                    Sub::Cor | Sub::Coor | Sub::Cooh | Sub::Cho => 2.3,
+                    _ => 4.4,
                 };
             }
             for x in self.nbrs(b).filter(|x| *x != a && self.el[*x] > 1) {
                 s += match self.sub(b, x) {
-                    Sub::Alkyl => -5.5,
-                    Sub::Aryl | Sub::Vinyl => 5.2,
-                    Sub::Cor | Sub::Coor | Sub::Cooh | Sub::Cho => 8.0,
+                    Sub::Alkyl => 1.1,
+                    Sub::Aryl | Sub::Vinyl => 11.8,
+                    Sub::Cor | Sub::Coor | Sub::Cooh | Sub::Cho => 10.8,
                     _ => 0.0,
                 };
             }
             return Some((s, "C≡C"));
         }
         if let Some(b) = self.adj[a].iter().find(|(y, o)| *o == 2 && self.el[*y] == 6).map(|x| x.0) {
-            let mut s = 123.3;
+            let mut s = 122.9;
             // The carbon's own side: α, β, γ; the other end's: α', β', γ'.
             for (c, sign) in [(a, 0usize), (b, 1)] {
                 let other = if c == a { b } else { a };
                 for x in self.nbrs(c).filter(|x| *x != other && self.el[*x] > 1) {
                     let k = self.sub(c, x);
                     if k == Sub::Alkyl && self.el[x] == 6 {
-                        s += [10.6, -7.9][sign];
+                        s += [9.2, -5.9][sign];
                         for y in self.nbrs(x).filter(|y| *y != c && self.el[*y] > 1) {
-                            s += [7.2, -1.8][sign];
+                            s += [4.3, -0.5][sign];
                             for _z in self.nbrs(y).filter(|z| *z != x && self.el[*z] > 1) {
-                                s += [-1.5, 1.5][sign];
+                                s += [-1.4, 0.6][sign];
                             }
                         }
                     } else {
@@ -1340,17 +1345,17 @@ impl Mol {
         }))
     }
 
-    /// sp3 carbon: Grant–Paul counts of carbons 1–4 bonds away (through sp3 carbons), the α/β/γ
+    /// sp3 carbon: counts of carbons 1–4 bonds away (through sp3 carbons), the α/β/γ
     /// increments of other groups, branching and ring corrections.
     fn sp3_c(&self, a: usize) -> f64 {
         // CF3 and CF2 don't add up from increments.
         match self.nbrs(a).filter(|x| self.el[*x] == 9).count() {
             0 | 1 => {}
-            2 => return if self.h[a] > 0 { 113.0 } else { 117.0 },
-            _ => return if self.nbrs(a).any(|x| self.el[x] == 16) { 125.0 } else { 122.5 },
+            2 => return if self.h[a] > 0 { 116.3 } else { 115.3 },
+            _ => return if self.nbrs(a).any(|x| self.el[x] == 16) { 121.8 } else { 123.2 },
         }
-        let mut s = -2.3;
-        let gp = [9.1, 9.4, -2.5, 0.3];
+        let mut s = 3.8;
+        let gp = [7.7, 6.0, -1.7, 0.4];
         let mut dist: HashMap<usize, usize> = HashMap::new();
         dist.insert(a, 0);
         let mut q = VecDeque::new();
@@ -1372,42 +1377,42 @@ impl Mol {
                     let mut x = incr(self.sub(u, v)).c[d];
                     // Heteroatoms on an inner carbon add less than on a chain end.
                     if d == 0 && matches!(self.el[v], 7 | 8) && self.nbrs(a).filter(|y| self.el[*y] == 6).count() >= 2 {
-                        x -= 6.0;
+                        x -= 4.2;
                     }
                     // Silyl ethers.
                     if d == 0 && self.el[v] == 8 && self.nbrs(v).any(|y| self.el[y] == 14) {
-                        x -= 5.0;
+                        x -= 5.7;
                     }
                     s += x;
                 }
             }
         }
-        // Branching corrections (Grant–Paul), by numbers of carbon neighbours.
+        // Branching corrections, by numbers of carbon neighbours.
         let cdeg = |x: usize| self.nbrs(x).filter(|y| self.el[*y] == 6).count();
         let da = cdeg(a);
         for x in self.nbrs(a).filter(|x| self.sp3(*x)) {
             s += match (da, cdeg(x)) {
-                (1, 3) => -1.1,
-                (1, 4) => -3.4,
-                (2, 3) => -2.5,
-                (2, 4) => -7.2,
-                (3, 2) => -3.7,
-                (3, 3) => -9.5,
-                (3, 4) => -15.0,
-                (4, 1) => -1.5,
-                (4, 2) => -8.4,
-                (4, 3) => -15.0,
-                (4, 4) => -25.0,
+                (1, 3) => 0.5,
+                (1, 4) => 0.3,
+                (2, 3) => 0.7,
+                (2, 4) => 2.0,
+                (3, 2) => -1.7,
+                (3, 3) => -1.6,
+                (3, 4) => -3.0,
+                (4, 1) => -2.0,
+                (4, 2) => -3.0,
+                (4, 3) => -2.3,
+                (4, 4) => -25.7,
                 _ => 0.0,
             };
         }
         if let Some(r) = self.ring_of(a) {
             s += match r.len() {
-                3 => -18.7,
-                4 => -3.0,
-                5 => -9.0,
-                6 => -5.0,
-                7 => -1.3,
+                3 => -16.7,
+                4 => 0.0,
+                5 => -0.7,
+                6 => -2.6,
+                7 => 0.2,
                 _ => 0.0,
             };
         }
@@ -1423,18 +1428,18 @@ impl Mol {
         let junction = self.arings.iter().filter(|q| q.contains(&a)).count() > 1;
         let next_to_het = self.nbrs(a).any(|x| self.hetero(x) && s.contains(&x));
         let mut base = if junction {
-            if next_to_het { 137.0 } else { 131.0 }
+            if next_to_het { 141.1 } else { 130.6 }
         } else if r.len() == 6 {
             if het.is_empty() {
-                if s.len() > r.len() { 127.0 } else { 128.5 }
+                if s.len() > r.len() { 124.0 } else { 128.3 }
             } else {
                 let near = het.iter().filter(|x| self.ring_dist(&r, a, **x) == 1).count();
                 let d = het.iter().map(|x| self.ring_dist(&r, a, *x)).min().unwrap_or(3);
                 match (near, d) {
-                    (2.., _) => 158.0,
-                    (_, 1) => 150.0,
-                    (_, 2) => 124.0,
-                    _ => 136.0,
+                    (2.., _) => 151.5,
+                    (_, 1) => 146.9,
+                    (_, 2) => 122.5,
+                    _ => 137.5,
                 }
             }
         } else {
@@ -1449,13 +1454,13 @@ impl Mol {
             match adj_het.len() {
                 2.. => {
                     if adj_het.iter().all(|x| self.el[*x] == 7) {
-                        136.0
+                        143.7
                     } else {
-                        152.0
+                        154.3
                     }
                 }
-                1 => [143.0, 125.5, 118.0, 140.0, 130.0][kind(adj_het[0])],
-                _ => het.first().map(|x| [110.0, 127.0, 108.0, 122.0, 125.0][kind(*x)]).unwrap_or(125.0),
+                1 => [145.9, 127.0, 121.6, 138.4, 120.9][kind(adj_het[0])],
+                _ => het.first().map(|x| [111.8, 128.3, 106.3, 106.8, 130.3][kind(*x)]).unwrap_or(125.0),
             }
         };
         let scale = if het.is_empty() { 1.0 } else { 0.8 };

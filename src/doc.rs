@@ -498,7 +498,7 @@ pub struct Caption {
     /// How the lines line up with each other.
     #[serde(default, skip_serializing_if = "TextAlign::is_left")]
     pub align: TextAlign,
-    /// Per character of `text`: MARK_SUB, MARK_SUP and MARK_UNDER bits (empty: none).
+    /// Per character of `text`: MARK_SUB, MARK_SUP, MARK_UNDER and MARK_ITALIC bits (empty: none).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub marks: Vec<u8>,
     /// Group number (0: not in a group): objects of a group are selected together.
@@ -513,6 +513,8 @@ fn is_zero(x: &u32) -> bool {
 pub const MARK_SUB: u8 = 1;
 pub const MARK_SUP: u8 = 2;
 pub const MARK_UNDER: u8 = 4;
+/// Italic letters inside a plain caption: the "H" of indicated hydrogen in a compound name.
+pub const MARK_ITALIC: u8 = 8;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TextAlign {

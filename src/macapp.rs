@@ -287,12 +287,11 @@ mod imp {
     pub fn before_launch() {
         let h = handler();
         unsafe {
-            // The system's own windows (Open, Save…) in Formula's language, not the computer's.
-            let code = crate::lang::code();
-            let code = if code == "zh-CN" { "zh-Hans" } else { &code };
-            let codes = objc2_foundation::NSArray::from_retained_slice(&[objc2_foundation::NSString::from_str(code)]);
+            // The system's own windows (Open, Save…) follow the computer's language, whatever
+            // language Formula's own texts are in. Earlier versions stored Formula's language
+            // for them in its settings; take that out, so the system's choice applies again.
             let defaults: *mut AnyObject = msg_send![class!(NSUserDefaults), standardUserDefaults];
-            let _: () = msg_send![defaults, setObject: &*codes, forKey: &*objc2_foundation::NSString::from_str("AppleLanguages")];
+            let _: () = msg_send![defaults, removeObjectForKey: &*objc2_foundation::NSString::from_str("AppleLanguages")];
             let centre: *mut AnyObject = msg_send![class!(NSNotificationCenter), defaultCenter];
             let name = objc2_foundation::NSString::from_str("NSApplicationWillFinishLaunchingNotification");
             let none: *mut AnyObject = std::ptr::null_mut();

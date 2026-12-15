@@ -90,12 +90,13 @@ fn words() -> Vec<(String, Vec<String>)> {
 /// "buta-1,3-diene".
 fn chain(s: &str) -> Option<(String, &str)> {
     const LONG: &[(&str, &str)] = &[
+        ("二十一", "henicos"), ("二十二", "docos"), ("二十三", "tricos"), ("二十四", "tetracos"), ("二十五", "pentacos"), ("二十六", "hexacos"), ("二十七", "heptacos"), ("二十八", "octacos"), ("二十九", "nonacos"), ("三十一", "hentriacont"), ("三十二", "dotriacont"), ("三十三", "tritriacont"), ("三十四", "tetratriacont"), ("三十五", "pentatriacont"), ("三十六", "hexatriacont"), ("三十七", "heptatriacont"), ("三十八", "octatriacont"), ("三十九", "nonatriacont"), ("四十一", "hentetracont"), ("四十二", "dotetracont"), ("四十三", "tritetracont"), ("四十四", "tetratetracont"), ("四十五", "pentatetracont"), ("四十六", "hexatetracont"), ("四十七", "heptatetracont"), ("四十八", "octatetracont"), ("四十九", "nonatetracont"), ("五十一", "henpentacont"), ("五十二", "dopentacont"), ("五十三", "tripentacont"), ("五十四", "tetrapentacont"), ("五十五", "pentapentacont"), ("五十六", "hexapentacont"), ("五十七", "heptapentacont"), ("五十八", "octapentacont"), ("五十九", "nonapentacont"), ("三十", "triacont"), ("四十", "tetracont"), ("五十", "pentacont"), ("六十", "hexacont"),
         ("二十", "icos"), ("十一", "undec"), ("十二", "dodec"), ("十三", "tridec"), ("十四", "tetradec"), ("十五", "pentadec"), ("十六", "hexadec"), ("十七", "heptadec"), ("十八", "octadec"), ("十九", "nonadec"),
         ("甲", "meth"), ("乙", "eth"), ("丙", "prop"), ("丁", "but"), ("戊", "pent"), ("己", "hex"), ("庚", "hept"), ("辛", "oct"), ("壬", "non"), ("癸", "dec"),
     ];
     let (zh, en) = LONG.iter().find(|l| s.starts_with(l.0))?;
     let mut rest = &s[zh.len()..];
-    let long = zh.chars().count() == 2;
+    let long = zh.chars().count() >= 2;
     if let Some(r) = rest.strip_prefix('碳').filter(|_| long) {
         rest = r;
     } else if let Some(r) = rest.strip_prefix('烷') {

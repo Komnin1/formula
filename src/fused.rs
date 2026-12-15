@@ -1,0 +1,624 @@
+//! Two rings sharing one bond (ortho-fused bicycles) that have no retained name, named by
+//! fusion nomenclature (IUPAC 2013, P-25.3): "pyrazolo[1,5-a]pyrimidine",
+//! "7H-pyrrolo[2,3-d]pyrimidine", "imidazo[2,1-b][1,3]thiazole", "cyclopenta[b]pyridine", and
+//! benzene with a heteromonocycle as a benzo name (P-25.2.2.4): "2,1,3-benzothiadiazole".
+//!
+//! - The base component is chosen by P-25.3.1.3: a nitrogenous ring; failing that the ring with
+//!   the heteroatom first in O, S, Se, Te…; then the larger ring, more heteroatoms, more kinds
+//!   of heteroatoms, more of those first in that order, and lower locants for them.
+//! - Each component keeps its own numbering (heteroatoms as low as possible). The fusion bond
+//!   gets the earliest letter of the base; the attached component's locants are as low as
+//!   possible and cited in the direction of the base's lettering (P-25.3.1.3).
+//! - The whole system is numbered round the periphery from an atom next to a fusion atom,
+//!   fusion carbons taking the locant before them with "a" and fusion heteroatoms a number
+//!   of their own: heteroatoms as low as possible, then in the order O, S, Se, Te, N, then
+//!   fusion carbons, then fusion heteroatoms (P-25.3.3.1.2).
+//!
+//! The system becomes a template like any named one, so hydro prefixes, indicated and added
+//! hydrogen and the substituents work as usual. Names are read back by building every system
+//! a name can stand for and keeping the one that is named that way.
+
+use crate::hetero::{locant_key, Template};
+use crate::spirofused::{hw_key, hw_name_as, keep, read_hw_els, Reading, HETERO};
+
+const C: u8 = 6;
+const N: u8 = 7;
+const O: u8 = 8;
+const S: u8 = 16;
+
+/// The elements fusion names are made of here.
+pub(crate) fn allowed(e: u8) -> bool {
+    matches!(e, 6 | 7 | 8 | 16 | 34)
+}
+
+/// A ring's elements in every numbering of its own that puts the heteroatoms lowest
+/// (`order[k]` = the position in `ring` of the atom numbered k + 1).
+pub(crate) fn own_numberings(els: &[u8]) -> Vec<Vec<usize>> {
+    let n = els.len();
+    let mut all = Vec::new();
+    for s in 0..n {
+        for d in [true, false] {
+            all.push((0..n).map(|k| if d { (s + k) % n } else { (s + n - k) % n }).collect::<Vec<usize>>());
+        }
+    }
+    let key = |o: &Vec<usize>| hw_key(&o.iter().map(|&i| els[i]).collect::<Vec<u8>>());
+    let Some(low) = all.iter().map(key).min() else { return Vec::new() };
+    all.into_iter().filter(|o| key(o) == low).collect()
+}
+
+/// A ring's elements put in its own numbering.
+fn in_own_order(els: &[u8]) -> Vec<u8> {
+    match own_numberings(els).first() {
+        Some(o) => o.iter().map(|&i| els[i]).collect(),
+        None => els.to_vec(),
+    }
+}
+
+/// The name of a mancude monocycle ("pyrimidine", "1,3-thiazole", "tetrazole"), its atoms in
+/// any order; None for a carbocycle other than benzene.
+pub(crate) fn ring_name(els: &[u8]) -> Option<String> {
+    let els = &in_own_order(els)[..];
+    let n = els.len();
+    let pat = |p: &[u8]| els == p;
+    let retained = match n {
+        5 if pat(&[N, C, C, C, C]) => Some("pyrrole"),
+        5 if pat(&[N, C, N, C, C]) => Some("imidazole"),
+        5 if pat(&[N, N, C, C, C]) => Some("pyrazole"),
+        5 if pat(&[N, N, N, N, C]) => Some("tetrazole"),
+        6 if els.iter().all(|&e| e == C) => Some("benzene"),
+        6 if pat(&[N, C, C, C, C, C]) => Some("pyridine"),
+        6 if pat(&[N, N, C, C, C, C]) => Some("pyridazine"),
+        6 if pat(&[N, C, N, C, C, C]) => Some("pyrimidine"),
+        6 if pat(&[N, C, C, N, C, C]) => Some("pyrazine"),
+        _ => None,
+    };
+    if let Some(r) = retained {
+        return Some(r.to_string());
+    }
+    if els.iter().all(|&e| e == C) {
+        return None;
+    }
+    hw_name_as(els, false)
+}
+
+/// The prefix form of a component ("pyrimido", "[1,3]thiazolo", "furo", "cyclopenta").
+pub(crate) fn prefix_form(els: &[u8]) -> Option<String> {
+    if els.iter().all(|&e| e == 6) {
+        return match els.len() {
+            5 => Some("cyclopenta".into()),
+            6 => Some("benzo".into()),
+            7 => Some("cyclohepta".into()),
+            _ => None,
+        };
+    }
+    let name = ring_name(els)?;
+    let special = match name.as_str() {
+        "furan" => Some("furo"),
+        "thiophene" => Some("thieno"),
+        "selenophene" => Some("selenopheno"),
+        "imidazole" => Some("imidazo"),
+        "pyridine" => Some("pyrido"),
+        "pyrimidine" => Some("pyrimido"),
+        "pyrazine" => Some("pyrazino"),
+        "pyridazine" => Some("pyridazino"),
+        "pyran" => Some("pyrano"),
+        "thiopyran" => Some("thiopyrano"),
+        _ => None,
+    };
+    if let Some(p) = special {
+        return Some(p.to_string());
+    }
+    let body = name.strip_suffix('e').unwrap_or(&name);
+    Some(cite(&format!("{}o", body)))
+}
+
+/// "1,3-thiazole" as written after a fusion descriptor or inside a name: "[1,3]thiazole".
+pub(crate) fn cite(name: &str) -> String {
+    match name.split_once('-') {
+        Some((l, rest)) if l.starts_with(|c: char| c.is_ascii_digit()) => format!("[{}]{}", l, rest),
+        _ => name.to_string(),
+    }
+}
+
+/// How senior a component is as the base (larger is more senior), P-25.3.1.3.
+fn seniority(els: &[u8]) -> (bool, i32, usize, usize, usize, Vec<usize>, std::cmp::Reverse<Vec<usize>>) {
+    let has_n = els.contains(&7);
+    let first = HETERO.iter().position(|h| els.contains(&h.0)).map(|p| -(p as i32)).unwrap_or(-100);
+    let hetero = els.iter().filter(|&&e| e != 6).count();
+    let kinds = HETERO.iter().filter(|h| els.contains(&h.0)).count();
+    let counts: Vec<usize> = HETERO.iter().map(|h| els.iter().filter(|&&e| e == h.0).count()).collect();
+    let own = own_numberings(els).first().map(|o| (0..els.len()).filter(|&k| els[o[k]] != 6).map(|k| k + 1).collect()).unwrap_or_default();
+    (has_n, if has_n { 0 } else { first }, els.len(), hetero, kinds, counts, std::cmp::Reverse(own))
+}
+
+/// The two rings of an ortho-fused bicycle: (ring A, ring B, fusion atoms), each ring from
+/// one fusion atom round to the other, as positions in `atoms`.
+fn split(atoms: &[usize], nbs: &dyn Fn(usize) -> Vec<usize>) -> Option<(Vec<usize>, Vec<usize>, (usize, usize))> {
+    let n = atoms.len();
+    let pos = |a: usize| atoms.iter().position(|&x| x == a);
+    let adj: Vec<Vec<usize>> = atoms.iter().map(|&a| nbs(a).into_iter().filter_map(pos).collect()).collect();
+    let bonds: usize = adj.iter().map(|v| v.len()).sum::<usize>() / 2;
+    if bonds != n + 1 || adj.iter().any(|v| v.len() < 2 || v.len() > 3) {
+        return None;
+    }
+    let fusion: Vec<usize> = (0..n).filter(|&k| adj[k].len() == 3).collect();
+    let [f1, f2] = fusion[..] else { return None };
+    if !adj[f1].contains(&f2) {
+        return None;
+    }
+    // The two paths from f1 to f2 that don't use the shared bond.
+    let mut rings = Vec::new();
+    for &start in adj[f1].iter().filter(|&&x| x != f2) {
+        let mut path = vec![f1, start];
+        while *path.last()? != f2 {
+            let cur = *path.last()?;
+            let prev = path[path.len() - 2];
+            let next = *adj[cur].iter().find(|&&x| x != prev && (x == f2 || adj[x].len() == 2))?;
+            path.push(next);
+            if path.len() > n {
+                return None;
+            }
+        }
+        rings.push(path);
+    }
+    let [a, b] = <[Vec<usize>; 2]>::try_from(rings).ok()?;
+    if a.len() + b.len() != n + 2 {
+        return None;
+    }
+    Some((a, b, (f1, f2)))
+}
+
+/// One numbering of the whole system: positions (into `atoms`) in locant order, and the
+/// locants.
+type Numbering = (Vec<usize>, Vec<String>);
+
+/// Every peripheral numbering, best first by P-25.3.3.1.2; the allowed ones are those equal
+/// to the first.
+fn numberings(els: &[u8], a: &[usize], b: &[usize], f: (usize, usize)) -> Vec<(Numbering, Vec<Vec<u32>>)> {
+    // The periphery: ring A from f1 to f2, then ring B back from f2 towards f1.
+    let mut cycle: Vec<usize> = a.to_vec();
+    cycle.extend(b.iter().rev().skip(1).take(b.len() - 2));
+    let n = cycle.len();
+    let mut out = Vec::new();
+    for (i, &x) in cycle.iter().enumerate() {
+        if x == f.0 || x == f.1 {
+            continue;
+        }
+        for d in [1, n - 1] {
+            // Start next to a fusion atom, going away from it.
+            let back = cycle[(i + n - d) % n];
+            if back != f.0 && back != f.1 {
+                continue;
+            }
+            let order: Vec<usize> = (0..n).map(|k| cycle[(i + k * d) % n]).collect();
+            let mut labels = Vec::new();
+            let mut count = 0;
+            for &p in &order {
+                if (p == f.0 || p == f.1) && els[p] == 6 {
+                    labels.push(format!("{}a", count));
+                } else {
+                    count += 1;
+                    labels.push(count.to_string());
+                }
+            }
+            let key_of = |filter: &dyn Fn(usize) -> bool| -> Vec<u32> {
+                let mut v: Vec<u32> = order.iter().zip(&labels).filter(|(p, _)| filter(**p)).map(|(_, l)| locant_key(l)).collect();
+                v.sort();
+                v
+            };
+            let fusion = |p: usize| p == f.0 || p == f.1;
+            let mut key = vec![key_of(&|p| els[p] != 6)];
+            for h in HETERO {
+                key.push(key_of(&|p| els[p] == h.0));
+            }
+            key.push(key_of(&|p| fusion(p) && els[p] == 6));
+            key.push(key_of(&|p| fusion(p) && els[p] != 6));
+            out.push(((order, labels), key));
+        }
+    }
+    out.sort_by(|x, y| x.1.cmp(&y.1));
+    out
+}
+
+/// The fusion name of the system, or None.
+fn system_name(els: &[u8], a: &[usize], b: &[usize], f: (usize, usize), best: &Numbering) -> Option<String> {
+    let ring_els = |r: &[usize]| r.iter().map(|&p| els[p]).collect::<Vec<u8>>();
+    let (ea, eb) = (ring_els(a), ring_els(b));
+    let carbo = |e: &[u8]| e.iter().all(|&x| x == 6);
+    if carbo(&ea) && carbo(&eb) {
+        return None;
+    }
+    // Benzene and a heteromonocycle: a benzo name with the system's own heteroatom locants,
+    // cited in the order O, S, Se, Te, N: "2,1,3-benzothiadiazole", "3-benzazepine".
+    for (benz, other) in [(&ea, &eb), (&eb, &ea)] {
+        if benz.len() == 6 && carbo(benz) && !carbo(other) {
+            let name = ring_name(other)?;
+            let stem = name.split_once('-').map(|x| x.1).unwrap_or(&name).to_string();
+            let (order, labels) = best;
+            let locs: Vec<String> = HETERO.iter().flat_map(|h| order.iter().zip(labels).filter(move |(p, _)| els[**p] == h.0).map(|(_, l)| l.clone())).collect();
+            let joined = if stem.starts_with(['a', 'e', 'i', 'o', 'u']) { format!("benz{}", stem) } else { format!("benzo{}", stem) };
+            return Some(format!("{}-{}", locs.join(","), joined));
+        }
+    }
+    // The base component.
+    let (base, att) = if carbo(&ea) {
+        (b, a)
+    } else if carbo(&eb) {
+        (a, b)
+    } else if seniority(&eb) > seniority(&ea) {
+        (b, a)
+    } else {
+        (a, b)
+    };
+    let (bels, aels) = (ring_els(base), ring_els(att));
+    let base_name = ring_name(&bels)?;
+    let prefix = prefix_form(&aels)?;
+    // Positions of the fusion atoms within each ring (rings run f1 … f2).
+    let fused_in = |r: &[usize]| (r.iter().position(|&p| p == f.0), r.iter().position(|&p| p == f.1));
+    let (bf1, bf2) = fused_in(base);
+    let (af1, af2) = fused_in(att);
+    let (bf1, bf2, af1, af2) = (bf1?, bf2?, af1?, af2?);
+    let nb = bels.len();
+    let na = aels.len();
+    // Every base numbering: the letter of the fusion bond and which fusion atom comes first.
+    let mut best: Option<(usize, Vec<usize>, Vec<usize>)> = None;
+    for bo in own_numberings(&bels) {
+        let loc = |p: usize| bo.iter().position(|&x| x == p).map(|k| k + 1);
+        let (l1, l2) = (loc(bf1)?, loc(bf2)?);
+        // The bond from locant k to k+1 is letter k ("a" for 1-2); from n to 1 is letter n.
+        let (letter, first_is_f1) = if l2 == l1 + 1 {
+            (l1, true)
+        } else if l1 == l2 + 1 {
+            (l2, false)
+        } else if l1 == nb && l2 == 1 {
+            (nb, true)
+        } else if l2 == nb && l1 == 1 {
+            (nb, false)
+        } else {
+            return None;
+        };
+        let attached: Vec<Vec<usize>> = if carbo(&aels) {
+            vec![Vec::new()]
+        } else {
+            own_numberings(&aels)
+                .into_iter()
+                .filter_map(|ao| {
+                    let aloc = |p: usize| ao.iter().position(|&x| x == p).map(|k| k + 1);
+                    let (x1, x2) = (aloc(af1)?, aloc(af2)?);
+                    Some(if first_is_f1 { vec![x1, x2] } else { vec![x2, x1] })
+                })
+                .collect()
+        };
+        for seq in attached {
+            let mut sorted = seq.clone();
+            sorted.sort();
+            let cand = (letter, sorted, seq);
+            if best.as_ref().is_none_or(|b| (cand.0, &cand.1, &cand.2) < (b.0, &b.1, &b.2)) {
+                best = Some(cand);
+            }
+        }
+    }
+    let (letter, _, seq) = best?;
+    let _ = na;
+    let letter_ch = (b'a' + (letter - 1) as u8) as char;
+    let desc = if seq.is_empty() { format!("[{}]", letter_ch) } else { format!("[{},{}-{}]", seq[0], seq[1], letter_ch) };
+    Some(format!("{}{}{}", prefix, desc, cite(&base_name)))
+}
+
+/// A drawn ring system named here: the template and every allowed numbering (`map[t]` = the
+/// drawn atom at template position t).
+pub fn name_system(atoms: &[usize], el: &dyn Fn(usize) -> u8, nbs: &dyn Fn(usize) -> Vec<usize>) -> Option<(&'static Template, Vec<Vec<usize>>)> {
+    let els: Vec<u8> = atoms.iter().map(|&a| el(a)).collect();
+    if els.iter().any(|&e| !allowed(e)) {
+        return None;
+    }
+    let Some((ra, rb, f)) = split(atoms, nbs) else {
+        return crate::fused3::name_system(atoms, el, nbs);
+    };
+    if !(5..=7).contains(&ra.len()) || !(5..=7).contains(&rb.len()) {
+        return None;
+    }
+    let all = numberings(&els, &ra, &rb, f);
+    let low = all.first()?.1.clone();
+    let allowed_n: Vec<&Numbering> = all.iter().filter(|x| x.1 == low).map(|x| &x.0).collect();
+    let best = allowed_n[0];
+    let name = system_name(&els, &ra, &rb, f, best)?;
+    let (order, labels) = best;
+    let pos_of = |p: usize| order.iter().position(|&x| x == p);
+    let t_els: Vec<u8> = order.iter().map(|&p| els[p]).collect();
+    let mut bonds = Vec::new();
+    for (i, &p) in order.iter().enumerate() {
+        for q in nbs(atoms[p]) {
+            let j = pos_of(atoms.iter().position(|&x| x == q)?)?;
+            if i < j {
+                bonds.push((i, j));
+            }
+        }
+    }
+    let tpl = keep(name, &t_els, labels, &bonds, Vec::new(), Vec::new())?;
+    // The allowed numberings, as maps onto the drawn atoms in the template's order.
+    let mut maps = Vec::new();
+    for (o, _) in allowed_n {
+        maps.push(o.iter().map(|&p| atoms[p]).collect::<Vec<usize>>());
+    }
+    Some((tpl, maps))
+}
+
+/// A component as read: its elements in its own numbering.
+pub(crate) fn read_component(name: &str, prefix: bool) -> Option<Vec<u8>> {
+    let whole = if prefix {
+        match name {
+            "benzo" => return Some(vec![C; 6]),
+            "cyclopenta" => return Some(vec![C; 5]),
+            "cyclohepta" => return Some(vec![C; 7]),
+            "furo" => "furan".to_string(),
+            "thieno" => "thiophene".to_string(),
+            "selenopheno" => "selenophene".to_string(),
+            "imidazo" => "imidazole".to_string(),
+            "pyrido" => "pyridine".to_string(),
+            "pyrimido" => "pyrimidine".to_string(),
+            "pyrazino" => "pyrazine".to_string(),
+            "pyridazino" => "pyridazine".to_string(),
+            "pyrano" => "pyran".to_string(),
+            "thiopyrano" => "thiopyran".to_string(),
+            _ => format!("{}e", name.strip_suffix('o')?),
+        }
+    } else {
+        name.to_string()
+    };
+    // "(1,3)thiazole" as written in a name → "1,3-thiazole".
+    let whole = match whole.strip_prefix('(').and_then(|r| r.split_once(')')) {
+        Some((l, rest)) => format!("{}-{}", l, rest),
+        None => whole,
+    };
+    let fixed: Option<Vec<u8>> = match whole.as_str() {
+        "pyrrole" => Some(vec![N, C, C, C, C]),
+        "imidazole" => Some(vec![N, C, N, C, C]),
+        "pyrazole" => Some(vec![N, N, C, C, C]),
+        "tetrazole" => Some(vec![N, N, N, N, C]),
+        "pyridine" => Some(vec![N, C, C, C, C, C]),
+        "pyridazine" => Some(vec![N, N, C, C, C, C]),
+        "pyrimidine" => Some(vec![N, C, N, C, C, C]),
+        "pyrazine" => Some(vec![N, C, C, N, C, C]),
+        "furan" => Some(vec![O, C, C, C, C]),
+        "thiophene" => Some(vec![S, C, C, C, C]),
+        "pyran" => Some(vec![O, C, C, C, C, C]),
+        "thiopyran" => Some(vec![S, C, C, C, C, C]),
+        _ => None,
+    };
+    let els = match fixed {
+        Some(e) => e,
+        None => read_hw_els(&whole)?,
+    };
+    (5..=7).contains(&els.len()).then_some(els)
+}
+
+/// The ring bonds of two components fused at base positions (p, p+1 round the ring) to
+/// attached positions (x, y): the elements and bonds of the whole system.
+fn build(bels: &[u8], p: usize, q: usize, aels: &[u8], x: usize, y: usize) -> Option<(Vec<u8>, Vec<(usize, usize)>)> {
+    let (nb, na) = (bels.len(), aels.len());
+    if bels[p] != aels[x] || bels[q] != aels[y] {
+        return None;
+    }
+    // x and y must be neighbours in the attached ring.
+    let adj_a = |i: usize, j: usize| (i + 1) % na == j || (j + 1) % na == i;
+    if !adj_a(x, y) {
+        return None;
+    }
+    let mut els = bels.to_vec();
+    let mut bonds: Vec<(usize, usize)> = (0..nb).map(|k| (k, (k + 1) % nb)).collect();
+    // Walk the attached ring from y away from x, to x.
+    let step = if (y + 1) % na == x { na - 1 } else { 1 };
+    let mut prev = q;
+    let mut cur = (y + step) % na;
+    while cur != x {
+        els.push(aels[cur]);
+        let idx = els.len() - 1;
+        bonds.push((prev, idx));
+        prev = idx;
+        cur = (cur + step) % na;
+    }
+    bonds.push((prev, p));
+    Some((els, bonds))
+}
+
+/// The system and name a fusion name stands for, if this namer writes it that way.
+fn construct(text: &str) -> Option<&'static Template> {
+    // "prefix(x,y-l)base" or "prefix(l)base", read with ( ) for [ ]. The descriptor is the
+    // bracket that holds a letter.
+    let mut cands = Vec::new();
+    for (i, ch) in text.char_indices() {
+        if ch != '(' {
+            continue;
+        }
+        let close = i + text[i..].find(')')?;
+        let inner = &text[i + 1..close];
+        let (locs, letter) = match inner.rsplit_once('-') {
+            Some((l, r)) => (Some(l), r),
+            None => (None, inner),
+        };
+        if letter.len() == 1 && letter.chars().all(|c| c.is_ascii_lowercase()) {
+            cands.push((i, close, locs.map(str::to_string), letter.as_bytes()[0] - b'a' + 1));
+        }
+    }
+    for (i, close, locs, letter) in cands {
+        let (pre, post) = (&text[..i], &text[close + 1..]);
+        let (Some(aels), Some(bels)) = (read_component(pre, true), read_component(post, false)) else { continue };
+        let att_locs: Option<(usize, usize)> = match &locs {
+            Some(l) => {
+                let Some((a, b)) = l.split_once(',') else { continue };
+                let (Ok(a), Ok(b)) = (a.parse::<usize>(), b.parse::<usize>()) else { continue };
+                if a == 0 || b == 0 {
+                    continue;
+                }
+                Some((a, b))
+            }
+            None => None,
+        };
+        let nb = bels.len();
+        let letter = letter as usize;
+        if letter > nb {
+            continue;
+        }
+        let (p, q) = (letter - 1, letter % nb);
+        let tries: Vec<(usize, usize)> = match att_locs {
+            Some((x, y)) if x <= aels.len() && y <= aels.len() => vec![(x - 1, y - 1)],
+            Some(_) => continue,
+            None => {
+                let na = aels.len();
+                (0..na).flat_map(|x| [(x, (x + 1) % na), ((x + 1) % na, x)]).collect()
+            }
+        };
+        for (x, y) in tries {
+            let Some((els, bonds)) = build(&bels, p, q, &aels, x, y) else { continue };
+            if let Some(t) = named_as(&els, &bonds, text) {
+                return Some(t);
+            }
+        }
+    }
+    None
+}
+
+/// The heteroatoms a ring name without locants stands for, in the order O, S, Se, N
+/// ("thiadiazole" → S, N, N), and the ring size.
+fn stem_ring(stem: &str) -> Option<(Vec<u8>, usize)> {
+    let size = if stem.ends_with("epine") {
+        7
+    } else if stem.ends_with("ole") || ["furan", "thiophene", "selenophene"].contains(&stem) {
+        5
+    } else if stem.ends_with("ine") || stem.ends_with("pyran") {
+        6
+    } else {
+        return None;
+    };
+    let mut els = Vec::new();
+    for (e, w) in [(O, "ox"), (S, "thi"), (34u8, "selen"), (N, "az")] {
+        let k = if stem.contains(&format!("tetr{}", w)) {
+            4
+        } else if stem.contains(&format!("tri{}", w)) {
+            3
+        } else if stem.contains(&format!("di{}", w)) {
+            2
+        } else if stem.contains(w) || (e == O && (stem.contains("furan") || stem.ends_with("pyran") && !stem.contains("thiopyran"))) {
+            1
+        } else {
+            0
+        };
+        els.extend(std::iter::repeat_n(e, k));
+    }
+    (!els.is_empty()).then_some((els, size))
+}
+
+/// A benzo name ("2,1,3-benzothiadiazole", "3-benzazepine") as the system it stands for:
+/// the heteroring numbered first, its heteroatoms at the cited locants.
+fn construct_benzo(locs: &str, stem: &str, text: &str) -> Option<&'static Template> {
+    let (cited, n) = stem_ring(stem)?;
+    let locs: Vec<&str> = locs.split(',').collect();
+    if locs.len() != cited.len() {
+        return None;
+    }
+    let total = n + 4;
+    let mut labels: Vec<String> = (1..=n - 2).map(|k| k.to_string()).collect();
+    labels.push(format!("{}a", n - 2));
+    for k in 0..4 {
+        labels.push((n - 1 + k).to_string());
+    }
+    labels.push(format!("{}a", n + 2));
+    let mut els = vec![C; total];
+    for (l, &e) in locs.iter().zip(&cited) {
+        let p = labels.iter().position(|x| x == l).filter(|&p| p < n - 2)?;
+        els[p] = e;
+    }
+    let mut bonds: Vec<(usize, usize)> = (0..total).map(|k| (k, (k + 1) % total)).collect();
+    bonds.push((n - 2, total - 1));
+    named_as(&els, &bonds, text)
+}
+
+/// The template of a built system when the namer gives it exactly this (read) name.
+pub(crate) fn named_as(els: &[u8], bonds: &[(usize, usize)], text: &str) -> Option<&'static Template> {
+    let atoms: Vec<usize> = (0..els.len()).collect();
+    let nbs = |i: usize| -> Vec<usize> { bonds.iter().filter_map(|&(a, b)| if a == i { Some(b) } else if b == i { Some(a) } else { None }).collect() };
+    let (t, _) = name_system(&atoms, &|i| els[i], &nbs)?;
+    (normalized(t.name) == text).then_some(t)
+}
+
+/// A name as the reader sees it: small letters, ( ) for [ ].
+pub(crate) fn normalized(name: &str) -> String {
+    name.to_lowercase().replace(['[', '{'], "(").replace([']', '}'], ")").replace('′', "'")
+}
+
+/// Fusion names made here, found in a (normalized) name: "pyrazolo(1,5-a)pyrimidin-7-amine".
+pub fn read(s: &str) -> Vec<Reading> {
+    let mut out = Vec::new();
+    let b = s.as_bytes();
+    // Where a component name can begin (also right after a prefix: "dimethylpyrazolo…").
+    let starts = ["pyr", "fur", "thien", "imidaz", "benz", "cyclopenta", "cyclohepta", "selen", "ox", "thi", "az", "triaz", "tetraz", "di", "(", "naphth", "quin", "isoquin", "indol", "indaz", "inden", "cinnol", "phthalaz", "pterid", "azulen"];
+    let has_descriptor = ('a'..='n').any(|l| s.contains(&format!("-{})", l)) || s.contains(&format!("({})", l))) || s.contains(",b)") || s.contains(",e)") || s.contains(",f)") || s.contains(",d)");
+    for st in 0..s.len() {
+        if !s.is_char_boundary(st) {
+            continue;
+        }
+        let rest = &s[st..];
+        let lead_digit = b[st].is_ascii_digit() && (st == 0 || matches!(b[st - 1], b'-' | b'(' | b' ' | b','));
+        if !lead_digit && !starts.iter().any(|w| rest.starts_with(w)) {
+            continue;
+        }
+        // Benzo names: "2,1,3-benzothiadiazole" (the locants start the name).
+        if b[st].is_ascii_digit() && (st == 0 || !b[st - 1].is_ascii_digit()) {
+            if let Some(dash) = rest.find('-') {
+                let locs = &rest[..dash];
+                if locs.chars().all(|c| c.is_ascii_digit() || c == ',') {
+                    let after = &rest[dash + 1..];
+                    for head in ["benzo", "benz"] {
+                        let Some(stem_text) = after.strip_prefix(head) else { continue };
+                        for end in 3..=stem_text.len().min(30) {
+                            if !stem_text.is_char_boundary(end) {
+                                continue;
+                            }
+                            let stem = &stem_text[..end];
+                            let next = stem_text[end..].chars().next();
+                            for (form, full) in [(stem.to_string(), true), (format!("{}e", stem), false)] {
+                                if full && next.is_some_and(|c| c.is_ascii_alphabetic()) {
+                                    continue;
+                                }
+                                if !full && !next.is_some_and(|c| c == '-' || "aeiouy".contains(c)) {
+                                    continue;
+                                }
+                                let text = format!("{}-{}{}", locs, head, form);
+                                if let Some(t) = construct_benzo(locs, &form, &text) {
+                                    out.push(Reading { template: t, start: st, end: st + dash + 1 + head.len() + end, full, doubles: Vec::new() });
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // Fusion names with a descriptor: "pyrazolo(1,5-a)pyrimidine", "(1,2,4)triazolo(…)".
+        if !has_descriptor || lead_digit {
+            continue;
+        }
+        for end in st + 8..=s.len().min(st + 70) {
+            if !s.is_char_boundary(end) {
+                continue;
+            }
+            let text = &s[st..end];
+            if !text.ends_with(|c: char| c.is_ascii_alphabetic()) || !text.contains(')') {
+                continue;
+            }
+            let next = s[end..].chars().next();
+            for (form, full) in [(text.to_string(), true), (format!("{}e", text), false)] {
+                if full && next.is_some_and(|c| c.is_ascii_alphabetic()) {
+                    continue;
+                }
+                if !full && !next.is_some_and(|c| c == '-' || "aeiouy".contains(c)) {
+                    continue;
+                }
+                if let Some(t) = construct(&form).or_else(|| crate::fused3::construct(&form)) {
+                    out.push(Reading { template: t, start: st, end, full, doubles: Vec::new() });
+                }
+            }
+        }
+    }
+    out
+}

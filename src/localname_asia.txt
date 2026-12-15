@@ -30,6 +30,46 @@ heptadec | ヘプタデc | 헵타데ㅋ
 octadec | オクタデc | 옥타데ㅋ
 nonadec | ノナデc | 노나데ㅋ
 icos | イコs | 아이코ㅅ
+henicos | ヘンイコs | 헨아이코ㅅ
+docos | ドコs | 도코ㅅ
+tricos | トリコs | 트라이코ㅅ
+tetracos | テトラコs | 테트라코ㅅ
+pentacos | ペンタコs | 펜타코ㅅ
+hexacos | ヘキサコs | 헥사코ㅅ
+heptacos | ヘプタコs | 헵타코ㅅ
+octacos | オクタコs | 옥타코ㅅ
+nonacos | ノナコs | 노나코ㅅ
+triacont | トリアコンt | 트라이아콘ㅌ
+hentriacont | ヘントリアコンt | 헨트라이아콘ㅌ
+dotriacont | ドトリアコンt | 도트라이아콘ㅌ
+tritriacont | トリトリアコンt | 트라이트라이아콘ㅌ
+tetratriacont | テトラトリアコンt | 테트라트라이아콘ㅌ
+pentatriacont | ペンタトリアコンt | 펜타트라이아콘ㅌ
+hexatriacont | ヘキサトリアコンt | 헥사트라이아콘ㅌ
+heptatriacont | ヘプタトリアコンt | 헵타트라이아콘ㅌ
+octatriacont | オクタトリアコンt | 옥타트라이아콘ㅌ
+nonatriacont | ノナトリアコンt | 노나트라이아콘ㅌ
+tetracont | テトラコンt | 테트라콘ㅌ
+hentetracont | ヘンテトラコンt | 헨테트라콘ㅌ
+dotetracont | ドテトラコンt | 도테트라콘ㅌ
+tritetracont | トリテトラコンt | 트라이테트라콘ㅌ
+tetratetracont | テトラテトラコンt | 테트라테트라콘ㅌ
+pentatetracont | ペンタテトラコンt | 펜타테트라콘ㅌ
+hexatetracont | ヘキサテトラコンt | 헥사테트라콘ㅌ
+heptatetracont | ヘプタテトラコンt | 헵타테트라콘ㅌ
+octatetracont | オクタテトラコンt | 옥타테트라콘ㅌ
+nonatetracont | ノナテトラコンt | 노나테트라콘ㅌ
+pentacont | ペンタコンt | 펜타콘ㅌ
+henpentacont | ヘンペンタコンt | 헨펜타콘ㅌ
+dopentacont | ドペンタコンt | 도펜타콘ㅌ
+tripentacont | トリペンタコンt | 트라이펜타콘ㅌ
+tetrapentacont | テトラペンタコンt | 테트라펜타콘ㅌ
+pentapentacont | ペンタペンタコンt | 펜타펜타콘ㅌ
+hexapentacont | ヘキサペンタコンt | 헥사펜타콘ㅌ
+heptapentacont | ヘプタペンタコンt | 헵타펜타콘ㅌ
+octapentacont | オクタペンタコンt | 옥타펜타콘ㅌ
+nonapentacont | ノナペンタコンt | 노나펜타콘ㅌ
+hexacont | ヘキサコンt | 헥사콘ㅌ
 an(e) | an | 에인
 en(e) | en | 엔
 yn(e) | in | 아인
@@ -51,6 +91,16 @@ deca | デカ | 데카
 undeca | ウンデカ | 운데카
 dodeca | ドデカ | 도데카
 icosa | イコサ | 아이코사
+henicosa | ヘンイコサ | 헨아이코사
+docosa | ドコサ | 도코사
+tricosa | トリコサ | 트라이코사
+tetracosa | テトラコサ | 테트라코사
+pentacosa | ペンタコサ | 펜타코사
+hexacosa | ヘキサコサ | 헥사코사
+heptacosa | ヘプタコサ | 헵타코사
+octacosa | オクタコサ | 옥타코사
+nonacosa | ノナコサ | 노나코사
+triaconta | トリアコンタ | 트라이아콘타
 tetr | テトr | 테트ㄹ
 bis | ビス | 비스
 tris | トリス | 트리스
@@ -78,7 +128,19 @@ carbaldehyde | カルバルデヒド | 카브알데하이드
 carbonitrile | カルボニトリル | 카보나이트릴
 carboxamid(e) | カルボキサミド | 카복사마이드
 sulfonamid(e) | スルホンアミド | 설폰아마이드
+sulfinamid(e) | スルフィンアミド | 설핀아마이드
 hydrazid(e) | ヒドラジド | 하이드라자이드
+ferrocen(e) | フェロセン | 페로센
+ferrocenyl | フェロセニル | 페로세닐
+carbothioamid(e) | カルボチオアミド | 카보싸이오아마이드
+thioamid(e) | チオアミド | 싸이오아마이드
+carboximidamid(e) | カルボキシイミドアミド | 카복스이미드아마이드
+imidamid(e) | イミドアミド | 이미드아마이드
+carbohydrazid(e) | カルボヒドラジド | 카보하이드라자이드
+benzohydrazid(e) | ベンゾヒドラジド | 벤조하이드라자이드
+acetohydrazid(e) | アセトヒドラジド | 아세토하이드라자이드
+formohydrazid(e) | ホルモヒドラジド | 포모하이드라자이드
+carbamat(e) | カルバマート | 카바메이트
 oat(e) | oアート | 오에이트
 carboxylat(e) | カルボキシラート | 카복실레이트
 sulfonat(e) | スルホナート | 설포네이트
@@ -97,6 +159,7 @@ boronic | ボロン酸 | 보론산
 acetic | 酢酸 | 아세트산
 formic | ギ酸 | 폼산
 benzoic | 安息香酸 | 벤조산
+carbamic | カルバミン酸 | 카밤산
 acetat(e) | アセタート | 아세테이트
 format(e) | ホルマート | 폼에이트
 benzoat(e) | ベンゾアート | 벤조에이트
@@ -111,6 +174,8 @@ formaldehyde | ホルムアルデヒド | 폼알데하이드
 benzaldehyde | ベンズアルデヒド | 벤즈알데하이드
 yl | iル | 일
 ylidene | iリデン | 일리덴
+sulfanylidene | スルファニリデン | 설파닐리덴
+selanylidene | セラニリデン | 셀라닐리덴
 ylidyne | iリジン | 일리다인
 oyl | oイル | 오일
 oxy | オキシ | 옥시
@@ -132,13 +197,16 @@ nitro | ニトロ | 나이트로
 nitroso | ニトロソ | 나이트로소
 cyano | シアノ | 사이아노
 azido | アジド | 아자이도
+diazo | ジアゾ | 다이아조
 isocyano | イソシアノ | 아이소사이아노
 cyanato | シアナト | 사이아나토
 isocyanato | イソシアナト | 아이소사이아나토
+isoselenocyanato | イソセレノシアナト | 아이소셀레노사이아나토
 thiocyanato | チオシアナト | 싸이오사이아나토
 isothiocyanato | イソチオシアナト | 아이소싸이오사이아나토
 phenyl | フェニル | 페닐
 benzyl | ベンジル | 벤질
+benzylidene | ベンジリデン | 벤질리덴
 benzoyl | ベンゾイル | 벤조일
 allyl | アリル | 알릴
 anilino | アニリノ | 아닐리노
@@ -152,12 +220,18 @@ amido | アミド | 아미도
 carboxy | カルボキシ | 카복시
 carbonyl | カルボニル | 카보닐
 carbamoyl | カルバモイル | 카바모일
+carbamothioyl | カルバモチオイル | 카바모싸이오일
+carbamimidoyl | カルバムイミドイル | 카밤이미도일
+carbamimidamido | カルバムイミドアミド | 카밤이미드아미도
+phosphorothioyl | ホスホロチオイル | 포스포로싸이오일
 sulfo | スルホ | 설포
 sulfanyl | スルファニル | 설판일
 selanyl | セラニル | 셀란일
 tellanyl | テラニル | 텔란일
 sulfinyl | スルフィニル | 설피닐
 sulfonyl | スルホニル | 설포닐
+sulfonimidoyl | スルホンイミドイル | 설폰이미도일
+peroxy | ペルオキシ | 퍼옥시
 sulfamoyl | スルファモイル | 설파모일
 seleninyl | セレニニル | 셀레니닐
 selenonyl | セレノニル | 셀레노닐
@@ -325,12 +399,18 @@ ammonium | アンモニウム | 암모늄
 phosphin(e) | ホスフィn | 포스핀
 phosphan(e) | ホスファn | 포스페인
 phosphonium | ホスホニウム | 포스포늄
+sulfanium | スルファニウム | 설파늄
+iodanium | ヨーダニウム | 아이오다늄
+phosphanium | ホスファニウム | 포스파늄
 arsin(e) | アルシn | 아르신
 stibin(e) | スチビn | 스티빈
 bismin(e) | ビスミn | 비스민
 bismuthan(e) | ビスムタn | 비스무테인
 boran(e) | ボラn | 보레인
 urea | 尿素 | 요소
+thiourea | チオ尿素 | 싸이오요소
+selenourea | セレノ尿素 | 셀레노요소
+guanidin(e) | グアニジン | 구아니딘
 hydrido | ヒドリド | 하이드리도
 fluorido | フルオリド | 플루오리도
 chlorido | クロリド | 클로리도
@@ -619,6 +699,9 @@ palmitic acid | パルミチン酸 | 팔미트산
 stearic acid | ステアリン酸 | 스테아르산
 oleic acid | オレイン酸 | 올레산
 linoleic acid | リノール酸 | 리놀레산
+arachidonic acid | アラキドン酸 | 아라키돈산
+eicosapentaenoic acid | エイコサペンタエン酸 | 에이코사펜타엔산
+docosahexaenoic acid | ドコサヘキサエン酸 | 도코사헥사엔산
 sorbic acid | ソルビン酸 | 소브산
 oxalic acid | シュウ酸 | 옥살산
 malonic acid | マロン酸 | 말론산
@@ -853,6 +936,8 @@ vanillin | バニリン | 바닐린
 menthol | メントール | 멘톨
 menthone | メントン | 멘톤
 citral | シトラール | 시트랄
+geranial | ゲラニアール | 제라니알
+neral | ネラール | 네랄
 geraniol | ゲラニオール | 제라니올
 linalool | リナロール | 리날로올
 limonene | リモネン | 리모넨

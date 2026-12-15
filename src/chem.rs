@@ -928,6 +928,29 @@ pub fn clean(doc: &mut Doc, atoms: &[usize]) {
     }
 }
 
+/// Clean Up draws chain carbons skeletally: "CH3", "CH2" and "CH" written on bonded carbons
+/// (shown or typed as a label) go. Methane on its own, labelled isotopes, charges and
+/// radicals keep their symbol.
+pub fn hide_carbon_labels(doc: &mut Doc, atoms: &[usize]) {
+    for &i in atoms {
+        if doc.degree(i) == 0 {
+            continue;
+        }
+        let a = &mut doc.atoms[i];
+        if a.monomer.is_some() {
+            continue;
+        }
+        if let Some(l) = a.label.as_deref() {
+            if matches!(l.trim(), "CH3" | "H3C" | "CH2" | "H2C" | "CH" | "HC" | "C") {
+                a.simplify_label();
+            }
+        }
+        if a.el == crate::elements::C && a.label.is_none() && a.show && a.isotope == 0 && a.charge == 0 && a.radical == 0 {
+            a.show = false;
+        }
+    }
+}
+
 #[derive(Default, Clone)]
 pub struct Properties {
     pub heavy_atoms: usize,

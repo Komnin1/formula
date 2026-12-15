@@ -271,7 +271,7 @@ impl App {
         ui.add_space(4.0);
         ui.label(
             egui::RichText::new(
-                tr("Estimated offline from increment rules and the measured shifts of about 21,000 published compounds; ✓ marks atoms whose surroundings occur among them. Typical error: ±0.1–0.2 ppm for ¹H, ±1–3 ppm for ¹³C, about ±0.7 ppm for OH and NH, which depend on solvent and concentration. \
+                tr("Estimated offline from increment rules and the measured shifts of about 23,000 published compounds; ✓ marks atoms whose surroundings occur among them. Typical error: ±0.1–0.2 ppm for ¹H, ±1–3 ppm for ¹³C, about ±0.7 ppm for OH and NH, which depend on solvent and concentration. \
                  Equivalent atoms share a peak; diastereotopic protons, long-range couplings and second-order effects are not modelled."),
             )
             .small()

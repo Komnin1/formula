@@ -104,9 +104,9 @@ the analysis, NMR and naming tools.
 
 ### NMR prediction
 
-- ¹H, ¹³C, ¹⁹F, ³¹P and ¹⁵N chemical shifts, predicted offline from standard increment
-  rules, with corrections learned from the spectra of about 21,000 published compounds. OH and NH
-  shifts follow the chosen solvent.
+- ¹H, ¹³C, ¹⁹F, ³¹P and ¹⁵N chemical shifts, predicted offline from increment
+  rules. For ¹H and ¹³C, the rules and their corrections are fitted to the spectra of about
+  23,000 published compounds. OH and NH shifts follow the chosen solvent.
 - Multiplicities and coupling constants (H–H, and couplings to P, F, ¹³C, ¹⁵N and D).
 - Spectrum with real peak shapes at 300–800 MHz with the solvent peak, a peak table, and shifts written next
   to the atoms; hover a peak to see its atoms.
@@ -129,13 +129,20 @@ the analysis, NMR and naming tools.
   "3-метил-4-этилгексан" for 3-ethyl-4-methylhexane, "1-metil-4-yodobenceno" for
   1-iodo-4-methylbenzene. Chinese, Japanese and Korean names ("3-乙基-4-甲基己烷",
   "3-エチル-4-メチルヘキサン", "3-에틸-4-메틸헥세인") keep the English order. The Russian
-  names have been checked by a native speaker, the others have not. Names are typed in English.
+  names have been checked by a native speaker, the others have not. Russian names can also be
+  typed into Name ▸ Structure ("гидрохлорид пиридин-2-амина", "хлорид триэтилазания"); in the
+  other languages names are typed in English.
 - **Name-to-structure conversion (and vice versa).** Systematic IUPAC names are generated
   for most drawn structures, including bridged, caged and spiro ring systems
   (bicyclo[2.2.1]heptane, tricyclo[3.3.1.1³,⁷]decane, spiro[4.5]decane). *R*/*S* and *E*/*Z*
   descriptors are supported. About 300 well-known compounds (drugs, vitamins, natural
   products, reagents) also get their trivial names, shown next to the systematic one:
-  "2-(acetyloxy)benzoic acid (aspirin)".
+  "2-(acetyloxy)benzoic acid (aspirin)". Checked against 28,791 compounds from published NMR
+  spectra, 99.98 % get a name that reads back to the same structure; the rest are drawings
+  with errors. Ring anions and zwitterions, salts and adducts, isotope labels, cyclic
+  sulfoximines, iodine(III) rings and ferrocenes with groups on both rings are named too.
+- The letters IUPAC prints in italics are italic in names: indicated hydrogen ("2*H*-pyran"),
+  heteroatom locants ("*N*,*N*-"), stereodescriptors, "*tert*-" and fusion letters.
 - **Metal complexes** with one d-block metal get additive names (IUPAC Red Book, IR-9):
   ligands in alphabetical order, the κ convention for chelating ligands and the metal's
   oxidation number, as in "tetraamminecopper(II)" or "bis(acetato-κO)copper(II)". Bonds to
@@ -173,7 +180,7 @@ the analysis, NMR and naming tools.
 - HELM biopolymers in CDX/CDXML files open as coloured monomer shapes.
 
 <p>
-  <img src="shots/seq-protein.png" alt="Protein sequence (GSK3B) with formula, masses and amino-acid composition" width="49%">
+  <img src="shots/seq-protein.png" alt="Protein sequence (ubiquitin) with formula, masses and amino-acid composition" width="49%">
   <img src="shots/seq-helm.png" alt="Peptide drawn as HELM-style monomer circles" width="49%">
 </p>
 <p>

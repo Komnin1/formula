@@ -582,7 +582,7 @@ fn compare_nmr_with_held_out_articles() {
     let out = std::env::var("FORMULA_NMR_OUT").expect("FORMULA_NMR_OUT");
     for (k, set) in std::env::var("FORMULA_LEARN").unwrap_or("6,2,10,50,0.3,4,15,2,0.005,0.05,5".into()).split('/').enumerate() {
         let v: Vec<f64> = set.split(',').map(|x| x.parse().unwrap()).collect();
-        let db = learn(&train, v[0] as usize, Learning { doubt: [v[1], v[2], v[3]], outlier: [v[4], v[5]], passes: v[6] as usize, articles: v[7] as u32, least: [v[8], v[9]], simple: v[10] });
+        let db = learn(&train, v[0] as usize, Learning { doubt: [v[1], v[2], v[3]], outlier: [v[4], v[5]], passes: v[6] as usize, articles: v[7] as u32, least: [v[8], v[9]], known: v[10] });
         println!("{k}: {set}: {} entries", db.map.len());
         println!("{k}: simple compounds: {:?}", simple_errors(crate::nmr::DbChoice::Custom(std::sync::Arc::new(crate::nmr::ShiftDb { map: db.map.clone() }))));
         std::fs::write(format!("{out}.{k}"), test.iter().map(|c| comparison(c, &db)).collect::<String>()).unwrap();
@@ -3243,6 +3243,36 @@ fn half_heads_have_one_name() {
     }
 }
 
+/// The letters IUPAC prints in italics are found, and nothing else.
+#[test]
+fn italic_letters_of_names() {
+    let it = |n: &str| crate::names::italic_positions(n).into_iter().map(|k| n.chars().nth(k).unwrap()).collect::<String>();
+    assert_eq!(crate::names::italic_positions("5-phenyl-2H-tetrazol-2-ide"), vec![10]);
+    assert_eq!(it("1H,3H-benzo[de]isochromene"), "HHde");
+    assert_eq!(it("quinolin-2(1H)-one"), "H");
+    assert_eq!(it("4aH-carbazole"), "H");
+    assert_eq!(it("5-фенил-2H-тетразол-2-ид натрия"), "H");
+    assert_eq!(it("trichloro(²H₁)methane"), "");
+    assert_eq!(it("N,N-dimethylaniline"), "NN");
+    assert_eq!(it("N′-benzylidenebenzohydrazide"), "N");
+    assert_eq!(it("benzenecarbothioic S-acid"), "S");
+    assert_eq!(it("(2R,3S)-2,3-dibromobutane"), "RS");
+    assert_eq!(it("(2E)-but-2-enoic acid"), "E");
+    assert_eq!(it("tert-butyl (2-hydroxyethyl)carbamate"), "tert");
+    assert_eq!(it("трет-бутанол"), "трет");
+    assert_eq!(it("pyrazolo[1,5-a]pyrimidine"), "a");
+    assert_eq!(it("3,7-diamino-7H-[1,2,4]triazolo[5,1-c][1,2,4]triazol-2-ium"), "Hc");
+    assert_eq!(it("4-[phenyl-NNO-azoxy]benzoic acid"), "NNO");
+    assert_eq!(it("spiro[cyclopentane-1,1′-indene]"), "");
+    assert_eq!(it("bicyclo[2.2.1]heptane"), "");
+    assert_eq!(it("HCl"), "");
+    assert_eq!(it("sodium chloride"), "");
+    assert_eq!(it("(propan-2-yl)benzene"), "");
+    assert_eq!(it("chlorido(phenyl)mercury(II)"), "");
+    assert_eq!(it("4-methylpyridine N-oxide"), "N");
+    assert_eq!(it("benzene\nN,N-dimethylaniline\n2H-pyran"), "NNH");
+}
+
 /// Every SMILES in the tests and the built-in lists, with the names Formula gives it: a file of
 /// "SMILES, systematic name, usual name" lines at FORMULA_NAMES_OUT, to check names in bulk.
 #[test]
@@ -3510,4 +3540,620 @@ fn peak_lists_of_articles() {
     assert_eq!(n("δ 12.21 (s, 1H, CO2H), 7.2 (m, 4H, C6H4), 8.9 (d, J = 4.4 Hz, 2H), 1.0 (C6H5, 5H)"), [1, 4, 2, 5]);
     let p = parse_peaks("δ 173.9, 166, 25.4, −4.7");
     assert_eq!(p.iter().map(|x| x.lo).collect::<Vec<_>>(), [173.9, 166.0, 25.4, -4.7]);
+}
+
+/// Azides and the groups on the nitrogens of diamines (N¹, N⁴ say which nitrogen).
+#[test]
+fn names_of_azides_and_diamines() {
+    let name = |smi: &str| crate::names::structure_names(&formats::parse_smiles(smi).unwrap()).0.unwrap_or_default();
+    for (smi, want) in [
+        ("[N-]=[N+]=Nc1ccccc1", "azidobenzene"),
+        ("[N-]=[N+]=NCCC", "1-azidopropane"),
+        ("OC(=O)c1ccc(N=[N+]=[N-])cc1", "4-azidobenzoic acid"),
+        ("NCCCNCCCCNCCCN", "N¹,N⁴-bis(3-aminopropyl)butane-1,4-diamine"),
+        ("CN(C)CCN", "N¹,N¹-dimethylethane-1,2-diamine"),
+        ("NCCN(C)C", "N¹,N¹-dimethylethane-1,2-diamine"),
+        ("CNCCNC", "N¹,N²-dimethylethane-1,2-diamine"),
+        ("CNCCNc1ccccc1", "N¹-methyl-N²-phenylethane-1,2-diamine"),
+        ("CNc1ccc(NC)cc1", "N¹,N⁴-dimethylbenzene-1,4-diamine"),
+        ("CN(C)c1ccccc1", "N,N-dimethylaniline"),
+        ("NCCCNCCCCNCCCNc1c(F)c(F)c(N=[N+]=[N-])c(F)c1F", "N¹-(3-aminopropyl)-N⁴-{3-[(4-azido-2,3,5,6-tetrafluorophenyl)amino]propyl}butane-1,4-diamine"),
+    ] {
+        assert_eq!(name(smi), want, "{smi}");
+    }
+}
+
+/// Clean Up draws chain carbons as bare vertices: no "CH3", "CH2" or "CH" left written.
+#[test]
+fn clean_up_hides_carbon_labels() {
+    let mut d = formats::parse_smiles("CCCNC").unwrap();
+    d.atoms[0].show = true;
+    d.atoms[1].show = true;
+    d.atoms[2].label = Some("CH2".into());
+    d.atoms[2].el = 0;
+    let all: Vec<usize> = (0..d.atoms.len()).collect();
+    chem::hide_carbon_labels(&mut d, &all);
+    for i in 0..3 {
+        assert!(!d.atoms[i].show && d.atoms[i].label.is_none() && d.atoms[i].el == crate::elements::C, "atom {i}");
+    }
+    // The nitrogen keeps its symbol; methane on its own keeps "CH4".
+    assert_eq!(d.atoms[3].el, 7);
+    let mut m = formats::parse_smiles("C").unwrap();
+    m.atoms[0].show = true;
+    chem::hide_carbon_labels(&mut m, &[0]);
+    assert!(m.atoms[0].show);
+}
+
+/// Names every structure of a table (SMILES, printed name, source) and reads the names back:
+/// FORMULA_NAME_CHECK=in.tsv FORMULA_NAME_OUT=out.tsv. Not part of the usual tests.
+#[test]
+#[ignore]
+fn check_names_of_published_compounds() {
+    use std::io::Write;
+    let input = std::env::var("FORMULA_NAME_CHECK").unwrap();
+    let out = std::env::var("FORMULA_NAME_OUT").unwrap();
+    let rows: Vec<(String, String, String)> = std::fs::read_to_string(&input)
+        .unwrap()
+        .lines()
+        .filter_map(|l| {
+            let mut p = l.split('\t');
+            Some((p.next()?.to_string(), p.next().unwrap_or("").to_string(), p.next().unwrap_or("").to_string()))
+        })
+        .collect();
+    let rows = std::sync::Arc::new(rows);
+    let next = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let (tx, rx) = std::sync::mpsc::channel::<String>();
+    let threads = 10;
+    for _ in 0..threads {
+        let (rows, next, tx) = (rows.clone(), next.clone(), tx.clone());
+        std::thread::spawn(move || loop {
+            let i = next.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            if i >= rows.len() {
+                break;
+            }
+            let (smi, printed, src) = &rows[i];
+            let res = std::panic::catch_unwind(|| {
+                let t = std::time::Instant::now();
+                let Ok(d) = formats::parse_smiles(smi) else { return ("bad_smiles".to_string(), String::new(), String::new(), 0) };
+                // Without stereo marks for the comparison (graphs only).
+                let (sys, triv) = names::structure_names(&d);
+                let ours = sys.clone().or(triv.clone()).unwrap_or_default();
+                let status = match &sys {
+                    None => "no_name".to_string(),
+                    Some(n) => match names::name_to_structure(n) {
+                        None => "back_unread".to_string(),
+                        Some(b) => {
+                            if names::same_structure(&formats::expand_labels(&b), &formats::expand_labels(&d)) {
+                                "ok".to_string()
+                            } else {
+                                let (fb, fd) = (formula_of(&formats::expand_labels(&b)), formula_of(&formats::expand_labels(&d)));
+                                if fb == fd { "back_differs_isomer".to_string() } else { format!("back_differs {fd} -> {fb}") }
+                            }
+                        }
+                    },
+                };
+                let printed_status = if printed.is_empty() {
+                    String::new()
+                } else {
+                    match names::name_to_structure(printed) {
+                        None => "unread".to_string(),
+                        Some(b) => if names::same_structure(&formats::expand_labels(&b), &formats::expand_labels(&d)) { "same".to_string() } else { "differs".to_string() },
+                    }
+                };
+                (status, ours, printed_status, t.elapsed().as_millis() as u64)
+            });
+            let line = match res {
+                Ok((st, ours, ps, ms)) => format!("{st}\t{ps}\t{ms}\t{smi}\t{ours}\t{printed}\t{src}"),
+                Err(_) => format!("panic\t\t0\t{smi}\t\t{printed}\t{src}"),
+            };
+            let _ = tx.send(line);
+        });
+    }
+    drop(tx);
+    let mut f = std::fs::File::create(&out).unwrap();
+    for (k, line) in rx.iter().enumerate() {
+        writeln!(f, "{line}").unwrap();
+        if k % 500 == 0 {
+            f.flush().unwrap();
+        }
+    }
+}
+
+/// For structures that got no name: which ring system can't be named on its own, or which
+/// features the rest has. FORMULA_NAME_CHECK=failures.tsv (SMILES in column 4)
+/// FORMULA_NAME_OUT=causes.tsv. Not part of the usual tests.
+#[test]
+#[ignore]
+fn diagnose_unnamed_compounds() {
+    use std::collections::{BTreeSet, HashMap, HashSet};
+    use std::io::Write;
+    let input = std::env::var("FORMULA_NAME_CHECK").unwrap();
+    let out = std::env::var("FORMULA_NAME_OUT").unwrap();
+    let mut f = std::fs::File::create(&out).unwrap();
+    for line in std::fs::read_to_string(&input).unwrap().lines() {
+        let cols: Vec<&str> = line.split('\t').collect();
+        let (status, smi) = (cols[0], cols[3]);
+        let Ok(d0) = formats::parse_smiles(smi) else { continue };
+        let d = formats::expand_labels(&d0);
+        let res = std::panic::catch_unwind(|| {
+            let mut causes: Vec<String> = Vec::new();
+            let rings = chem::sssr(&d);
+            let rb = chem::ring_bonds(&d, &rings);
+            // Ring systems: atoms joined by ring bonds.
+            let n = d.atoms.len();
+            let mut sys = vec![usize::MAX; n];
+            let mut k = 0;
+            let adj = d.adjacency();
+            for s in 0..n {
+                if sys[s] != usize::MAX || !rb.iter().any(|&b| d.bonds[b].a == s || d.bonds[b].b == s) {
+                    continue;
+                }
+                let mut st = vec![s];
+                sys[s] = k;
+                while let Some(x) = st.pop() {
+                    for &(y, bi) in &adj[x] {
+                        if rb.contains(&bi) && sys[y] == usize::MAX {
+                            sys[y] = k;
+                            st.push(y);
+                        }
+                    }
+                }
+                k += 1;
+            }
+            for s in 0..k {
+                let mut atoms: Vec<usize> = (0..n).filter(|&i| sys[i] == s).collect();
+                // Exocyclic =O, =S, =N on the system stay with it ("-one").
+                for &a in atoms.clone().iter() {
+                    for &(y, bi) in &adj[a] {
+                        if sys[y] == usize::MAX && d.bonds[bi].order == 2 && adj[y].len() == 1 && !atoms.contains(&y) {
+                            atoms.push(y);
+                        }
+                    }
+                }
+                let idx: HashMap<usize, usize> = atoms.iter().enumerate().map(|(i, &a)| (a, i)).collect();
+                let mut sub = crate::doc::Doc::default();
+                for &a in &atoms {
+                    let mut at = d.atoms[a].clone();
+                    at.label = None;
+                    sub.atoms.push(at);
+                }
+                for b in &d.bonds {
+                    if let (Some(&x), Some(&y)) = (idx.get(&b.a), idx.get(&b.b)) {
+                        sub.add_bond(x, y, b.order, crate::doc::Stereo::None);
+                    }
+                }
+                if names::structure_names(&sub).0.is_none() {
+                    // A key for the ring system: element, degree and order of its bonds, refined.
+                    let sadj = sub.adjacency();
+                    let mut lab: Vec<u64> = sub.atoms.iter().enumerate().map(|(i, a)| (a.el as u64) * 1000 + sadj[i].len() as u64 * 10 + (a.charge + 5) as u64).collect();
+                    for _ in 0..4 {
+                        lab = (0..sub.atoms.len())
+                            .map(|i| {
+                                let mut v: Vec<u64> = sadj[i].iter().map(|&(j, bi)| lab[j].wrapping_mul(31).wrapping_add(sub.bonds[bi].order as u64)).collect();
+                                v.sort();
+                                v.iter().fold(lab[i].wrapping_mul(1_000_003), |h, x| h.wrapping_mul(16_777_619) ^ x)
+                            })
+                            .collect();
+                    }
+                    lab.sort();
+                    let h = lab.iter().fold(sub.atoms.len() as u64, |h, x| h.wrapping_mul(1_000_000_007) ^ x);
+                    causes.push(format!("ring\t{:016x}\t{}", h, formats::write_smiles(&sub)));
+                }
+            }
+            if causes.is_empty() {
+                let mut feat: BTreeSet<&str> = BTreeSet::new();
+                if d.fragments().len() > 1 {
+                    feat.insert("several parts");
+                }
+                let ring_atom: HashSet<usize> = (0..n).filter(|&i| sys[i] != usize::MAX).collect();
+                for (i, a) in d.atoms.iter().enumerate() {
+                    if a.charge != 0 {
+                        feat.insert("charge");
+                    }
+                    if a.isotope != 0 {
+                        feat.insert("isotope");
+                    }
+                    if a.radical != 0 {
+                        feat.insert("radical");
+                    }
+                    match a.el {
+                        1 | 6 | 7 | 8 | 9 | 17 | 35 | 53 => {}
+                        16 => {
+                            let o = adj[i].iter().filter(|&&(y, bi)| d.atoms[y].el == 8 && d.bonds[bi].order == 2).count();
+                            let nn = adj[i].iter().any(|&(y, _)| d.atoms[y].el == 7);
+                            if o == 2 && nn { feat.insert("sulfonamide"); } else if o == 2 { feat.insert("sulfonyl"); } else if o == 1 { feat.insert("sulfinyl"); }
+                        }
+                        5 => { feat.insert("boron"); }
+                        14 => { feat.insert("silicon"); }
+                        15 => { feat.insert("phosphorus"); }
+                        34 => { feat.insert("selenium"); }
+                        _ => { feat.insert("other element"); }
+                    }
+                    if ring_atom.contains(&i) {
+                        continue;
+                    }
+                    for &(y, bi) in &adj[i] {
+                        let (e1, e2, o) = (a.el, d.atoms[y].el, d.bonds[bi].order);
+                        if i < y && e1 == 7 && e2 == 7 { feat.insert("N–N"); }
+                        if (e1 == 7 && e2 == 8) || (e1 == 8 && e2 == 7) { feat.insert("N–O"); }
+                        if e1 == 6 && e2 == 7 && o == 2 { feat.insert("C=N"); }
+                        if e1 == 6 && e2 == 6 && o == 2 && !ring_atom.contains(&y) { feat.insert("C=C"); }
+                        if e1 == 6 && e2 == 6 && o == 3 { feat.insert("C≡C"); }
+                        if e1 == 8 && e2 == 8 { feat.insert("O–O"); }
+                        if e1 == 6 && e2 == 16 && o == 2 { feat.insert("C=S"); }
+                    }
+                }
+                let ns: Vec<&str> = feat.into_iter().collect();
+                causes.push(format!("other\t{}\t", if ns.is_empty() { "-".to_string() } else { ns.join(", ") }));
+            }
+            causes
+        });
+        match res {
+            Ok(c) => {
+                for c in c {
+                    writeln!(f, "{status}\t{c}\t{smi}").unwrap();
+                }
+            }
+            Err(_) => writeln!(f, "{status}\tpanic\t\t\t{smi}").unwrap(),
+        }
+    }
+}
+
+/// Names found wrong or missing when the compounds of the NMR search were named (2026-12):
+/// each is the IUPAC name, and reads back into the same structure.
+#[test]
+fn names_of_published_compound_classes() {
+    let cases = [
+        // Groups joined by a double bond.
+        ("O=C1CCCC1=Cc1ccccc1", "2-benzylidenecyclopentan-1-one"),
+        ("O=C1CCCCC1=C1CCCCC1", "2-cyclohexylidenecyclohexan-1-one"),
+        ("CC(C)=C1CCCC1=O", "2-(propan-2-ylidene)cyclopentan-1-one"),
+        ("CC(=NO)C(=O)O", "2-(hydroxyimino)propanoic acid"),
+        ("O=C1NC(=S)SC1", "2-sulfanylidene-1,3-thiazolidin-4-one"),
+        // Named while checking the 28,820 NMR compounds (0.0.26).
+        ("Cc1ccc(S(=O)(=O)OCCCF)cc1", "3-fluoropropyl 4-methylbenzene-1-sulfonate"),
+        ("CC(=O)C[NH+](C)C.[Cl-]", "N,N-dimethyl-2-oxopropan-1-aminium chloride"),
+        ("[NH3+]CC(=O)[O-]", "2-azaniumylacetate"),
+        ("CC(=O)c1c([O-])cc(C)oc1=O.[Na+]", "sodium 3-acetyl-6-methyl-2-oxo-2H-pyran-4-olate"),
+        ("Cc1cc[n+]([O-])cc1", "4-methyl-1-oxidopyridin-1-ium"),
+        ("NC(=N)Nc1ccccc1", "N-phenylguanidine"),
+        ("CN(C)C(=N)NC(N)=N", "N′-carbamimidoyl-N,N-dimethylguanidine"),
+        ("NC(=N)c1ccncc1", "pyridine-4-carboximidamide"),
+        ("NC(CCCNC(N)=N)C(O)=O", "2-amino-5-carbamimidamidopentanoic acid"),
+        ("O=C1N(c2ccccc2)[Se]c2ccccc21", "2-phenyl-1,2-benzoselenazol-3(2H)-one"),
+        ("CC(C)(C)OOc1ccccc1", "(tert-butylperoxy)benzene"),
+        ("N1CCC2(OOCOO2)CC1", "1,2,4,5-tetraoxa-9-azaspiro[5.5]undecane"),
+        ("CCOP(=O)(O)OCC", "diethyl hydrogen phosphate"),
+        ("O=P([O-])(OC(c1ccccc1)c1ccccc1)OC(c1ccccc1)c1ccccc1.[K+]", "potassium bis(diphenylmethyl) phosphate"),
+        ("CCOC(=O)C=[N+]=[N-]", "ethyl 2-diazoacetate"),
+        ("CC(C)Cc1ccc(C(C)C(=O)OCCO[N+](=O)[O-])cc1", "2-(nitrooxy)ethyl 2-[4-(2-methylpropyl)phenyl]propanoate"),
+        ("CS(=O)(=N)c1ccccc1", "(methanesulfonimidoyl)benzene"),
+        ("N#CC(C#N)=c1cc(C(F)(F)F)n(-c2ccccc2)c(C(F)(F)F)c1", "2-[1-phenyl-2,6-bis(trifluoromethyl)pyridin-4(1H)-ylidene]propanedinitrile"),
+        ("O=C1C2C(C3=CC=CC=C3O1)C1(C(=O)NC3=CC=CC=C31)NC2", "2,3,3a,9b-tetrahydro-1′H-spiro[[1]benzopyrano[3,4-c]pyrrole-1,3′-indole]-2′,4-dione"),
+        ("CC(C)(C)c1cc(C(C)(C)C)c(O)c(C(C)(C)C)c1", "2,4,6-tri-tert-butylphenol"),
+        ("C[Si](O)(c1ccccc1)c1ccccc1", "methyldi(phenyl)silanol"),
+        // 0.0.27.
+        ("[O-]S(=O)(=O)CCC[n+]1ccccc1", "3-(pyridin-1-ium-1-yl)propane-1-sulfonate"),
+        ("C[n+]1ccc(cc1)-c1cc[n+](C)cc1", "1-methyl-4-(1-methylpyridin-1-ium-4-yl)pyridin-1-ium"),
+        ("C[N+](C)(C)CC(=O)[O-]", "2-(trimethylazaniumyl)acetate"),
+        ("NC(=[NH2+])Nc1ccccc1.[Cl-]", "N-phenylguanidinium chloride"),
+        ("[Br-].C[S+](CC(=O)C1=CC=CC=C1)C", "dimethyl(2-oxo-2-phenylethyl)sulfanium bromide"),
+        ("CC(C)(C)S(=O)/N=C/c1ccccc1", "N-benzylidene-2-methylpropane-2-sulfinamide"),
+        ("CC(=O)NN1CCOCC1", "N-(morpholin-4-yl)acetamide"),
+        ("BrN1C(CCC1=O)=O", "1-bromopyrrolidine-2,5-dione"),
+        ("CCOP(=O)(Cc1ccccc1)OCC", "diethyl benzylphosphonate"),
+        ("NCCP(=O)(O)O", "(2-aminoethyl)phosphonic acid"),
+        ("OP(=O)(O)CC(=O)O", "2-phosphonoacetic acid"),
+        ("C(C)P(CC)(CC)=[Se]", "triethylphosphine selenide"),
+        // 0.0.28.
+        ("C[N+](C)([O-])Cc1ccccc1", "N,N-dimethyl-1-phenylmethanamine N-oxide"),
+        ("OC=1C=C(C[N+](C)(C)[O-])C=CC1", "3-[(dimethylamino)methyl]phenol N-oxide"),
+        ("OI1OC(C2=C1C=CC=C2)=O", "1-hydroxy-1λ³,2-benziodoxol-3(1H)-one"),
+        ("CC(=O)NSc1ccccc1", "N-(phenylsulfanyl)acetamide"),
+        // 0.0.30.
+        ("BrC=1C=C(C=CC1)N(P(C1=CC=CC=C1)C1=CC=CC=C1)P(C1=CC=CC=C1)C1=CC=CC=C1", "1-[bis(diphenylphosphanyl)amino]-3-bromobenzene"),
+        ("CC(=CCOP(=O)(OC1=CC=CC=C1)N[C@@H](C)C(=O)OC)C", "methyl (2S)-2-({[(3-methylbut-2-en-1-yl)oxy](phenoxy)phosphoryl}amino)propanoate"),
+        ("OP(O)(O)=O", "phosphoric acid"),
+        ("CCCCCCCCCCCCCCCCCCCCCC(=O)O", "docosanoic acid"),
+        ("O=C1CCCCCCCCCCCCCCC=CCCC=CCCO1", "1-oxacyclotetracosa-17,21-dien-2-one"),
+        ("C1N2CCOCCN(CCCCCCCCCCCCCCCCCCCC1)CCOCC2", "26,31-dioxa-1,23-diazabicyclo[21.5.5]tritriacontane"),
+        ("C1CC2CCCN2C11c2ccccc2-c2nc3ccccc3nc21", "1,2,5,6,7,7a-hexahydro-2′,9′-diazaspiro[pyrrolizine-3,17′-tetracyclo[8.7.0.0³,⁸.0¹¹,¹⁶]heptadecan]-1′,3′,5′,7′,9′,11′,13′,15′-octaene"),
+        // 0.0.31.
+        ("c1ccc2cccc[n+]2c1.[Br-]", "quinolizin-5-ium bromide"),
+        ("C1CSC2=[N+]1C=CC=C2.[Br-]", "2,3-dihydro[1,3]thiazolo[3,2-a]pyridin-4-ium bromide"),
+        ("Cn1cc[n+]2ccccc12.[Br-]", "1-methyl-1H-imidazo[1,2-a]pyridin-4-ium bromide"),
+        ("ONC(=N)c1ccccc1", "N-hydroxybenzenecarboximidamide"),
+        ("ClNc1ccccc1", "N-chloroaniline"),
+        ("NNS(=O)(=O)c1ccccc1", "(hydrazinylsulfonyl)benzene"),
+        ("CS(C)(=O)=CC(=O)c1ccccc1", "2-[dimethyl(oxo)-λ⁶-sulfanylidene]-1-phenylethan-1-one"),
+        ("OC(=O)CCC(=NS(=O)(=O)C)C", "4-[(methanesulfonyl)imino]pentanoic acid"),
+        ("c1ccccc1Cn1cc(CCC)c(I)n1", "1-benzyl-3-iodo-4-propyl-1H-pyrazole"),
+        ("c1ccccc1[Te](Cl)(Cl)Cl", "trichloro(phenyl)-λ⁴-tellane"),
+        ("ClI(Cl)c1ccccc1", "dichloro(phenyl)-λ³-iodane"),
+        ("C[Si](C)(C)[Si]([Si](C)(C)C)([Si](C)(C)C)C", "1,1,1,2,3,3,3-heptamethyl-2-(trimethylsilyl)trisilane"),
+        ("C[Si](C)(C)[Ge](C)(C)C", "trimethyl(trimethylgermyl)silane"),
+        ("C[Si](C)(C)Nc1ccccc1", "N-(trimethylsilyl)aniline"),
+        ("c1ccc(cc1)-c1c2ccc(n2)c(-c2ccccc2)c2ccc([nH]2)c(-c2ccccc2)c2ccc(n2)c(-c2ccccc2)c2ccc1[nH]2", "5,10,15,20-tetraphenyl-21H,23H-porphyrin"),
+        ("CCSC(N)=[NH2+].[Br-]", "[amino(ethylsulfanyl)methylidene]azanium bromide"),
+        ("CCOC(=S)[S-].[K+]", "potassium ethoxy(sulfanylidene)methanethiolate"),
+        ("CCOP(OCC)OCC", "triethyl phosphite"),
+        ("c1ccccc1P(c1ccccc1)(c1ccccc1)=NC(=O)c1ccccc1", "N-(triphenyl-λ⁵-phosphanylidene)benzamide"),
+        ("CCOP(=Nc1ccccc1)(OCC)OCC", "N-(triethoxy-λ⁵-phosphanylidene)aniline"),
+        ("CCOP(=S)(OCC)[Se]c1ccccc1", "[(diethoxyphosphorothioyl)selanyl]benzene"),
+        ("[I-].CCCCC[S+]1CCCC1", "1-pentylthiolan-1-ium iodide"),
+        ("c1ccc2[s+]c3ccccc3nc2c1.[Cl-]", "phenothiazin-5-ium chloride"),
+        ("CNC(C)NCC", "N-ethyl-N′-methylethane-1,1-diamine"),
+        ("OC(=O)CCOP1(=O)OCCCO1", "3-[(2-oxo-1,3,2-dioxaphosphinan-2-yl)oxy]propanoic acid"),
+        ("CC[NH2+]CC.CC(=O)C", "N-ethylethanaminium—propan-2-one (1/1)"),
+        // 0.0.32.
+        ("c1ccccc1[N+]1=NOC([O-])=C1", "3-phenyl-1,2,3-oxadiazol-3-ium-5-olate"),
+        ("BrC1=CC=C(C=C1)[N+]=1[N-]OC(C1)=O", "3-(4-bromophenyl)-1,2,3-oxadiazol-3-ium-5-olate"),
+        ("C[n+]1cccc(C(=O)[O-])c1", "1-methylpyridin-1-ium-3-carboxylate"),
+        ("CC1=CC=C(C=[NH+]1)S(=O)(=O)[O-]", "6-methylpyridin-1-ium-3-sulfonate"),
+        ("c1ccccc1/N=[N+]([O-])/c1ccc(cc1)C(=O)O", "4-[phenyl-NNO-azoxy]benzoic acid"),
+        ("c1ccccc1/[N+]([O-])=N/c1ccc(cc1)C(=O)O", "4-[phenyl-ONN-azoxy]benzoic acid"),
+        ("Cl[Au-2]=C1N(C)C=CN1C", "chlorido(1,3-dimethyl-1,3-dihydro-2H-imidazol-2-ylidene)gold(I)"),
+        ("c1ccccc1[Hg]Cl", "chlorido(phenyl)mercury(II)"),
+        ("Cc1ccc(cc1)[N+]#N.[Cl-]", "4-methylbenzene-1-diazonium chloride"),
+        ("CS(=O)(=O)[N-]S(=O)(=O)C.[Na+]", "sodium bis(methanesulfonyl)azanide"),
+        ("CS(=O)(=O)NS(=O)(=O)C", "N-(methanesulfonyl)methanesulfonamide"),
+        ("F[B-](F)(F)c1ccccc1.[K+]", "potassium trifluoro(phenyl)boranuide"),
+        ("COc1ccc(cc1)[B-]12OCC(CO1)(CO2)C.[K+]", "potassium 1-(4-methoxyphenyl)-4-methyl-2,6,7-trioxa-1-boranuidabicyclo[2.2.2]octane"),
+        ("F[B-]1(OC(=CC(=[N+]1C)C)C)F", "2,2-difluoro-3,4,6-trimethyl-1,3,2-oxazaborinin-3-ium-2-uide"),
+        ("CCCCO[NH2+]C.[Cl-]", "butoxy(methyl)azanium chloride"),
+        ("O[NH3+].[Cl-]", "hydroxyazanium chloride"),
+        ("[I-](I)I.C[n+]1ccccc1", "1-methylpyridin-1-ium triiodide"),
+        ("CC(C)OP(=O)O", "propan-2-yl hydrogen phosphonate"),
+        ("OS(=O)(=O)OCCC", "propyl hydrogen sulfate"),
+        ("CCCOS(=O)(=O)[O-].[Na+]", "sodium propyl sulfate"),
+        ("C[N+](C)(C)CCCOS(=O)(=O)[O-]", "3-(trimethylazaniumyl)propyl sulfate"),
+        ("OC(=O)c1ccc(cc1)S(=O)(=O)N=C(N)N", "4-[(diaminomethylidene)sulfamoyl]benzoic acid"),
+        ("OC(=O)CCOP(c1ccccc1)c1ccccc1", "3-[(diphenylphosphanyl)oxy]propanoic acid"),
+        ("CC[Se]Sc1ccccc1", "1-[(phenylsulfanyl)selanyl]ethane"),
+        ("CNN=[N+]=[N-]", "(azidoamino)methane"),
+        ("CCOC(=O)[N-][n+]1ccccc1", "(ethoxycarbonyl)(pyridin-1-ium-1-yl)azanide"),
+        ("CN(C)C(=S)[S-]", "(dimethylamino)(sulfanylidene)methanethiolate"),
+        ("C[Si](C)(C)CCCCCCCCCCCCCCCCCCCCC", "henicosyltri(methyl)silane"),
+        // 0.0.33.
+        ("C1=N[N-]C=N1", "1H-1,2,4-triazol-1-ide"),
+        ("[n-]1ccc2ccccc21", "1H-indol-1-ide"),
+        ("[Na+].c1ccc(-c2nn[n-]n2)cc1", "sodium 5-phenyl-2H-tetrazol-2-ide"),
+        ("C(#N)CCN([N+]=1[N-]C=2C(=NON2)N1)CCC#N", "5-[bis(2-cyanoethyl)amino]-4H-[1,2,3]triazolo[4,5-c][1,2,5]oxadiazol-5-ium-4-ide"),
+        ("CC(=O)[C-]1C=CC=C1.CC(=O)[C-]1C=CC=C1.[Fe+2]", "1-(1′-acetylferrocen-1-yl)ethan-1-one"),
+        ("N1=C(C=CC2=CC=CC=C12)[C-]1C=CC=C1.OC(C)[C-]1C=CC=C1.[Fe+2]", "1-[1′-(quinolin-2-yl)ferrocen-1-yl]ethan-1-ol"),
+        ("c1ccc2c(c1)C#Cc1ccccc1C2", "tricyclo[9.4.0.0³,⁸]pentadeca-1(15),3,5,7,11,13-hexaen-9-yne"),
+        ("C1CC2CCC1C#C2", "bicyclo[2.2.2]oct-7-yne"),
+        ("[2H]C(Cl)(Cl)Cl", "trichloro(²H₁)methane"),
+        ("[2H]C1(CCCCCCCCCCCCC)CO1", "2-tridecyl(2-²H₁)oxirane"),
+        ("[2H]C([2H])([2H])O", "(²H₃)methanol"),
+        ("O=C1N(c2ccccc2)[Se](=O)c2ccccc12", "1-oxo-2-phenyl-1,2-benzoselenazol-3(2H)-one"),
+        ("C1CC[N+]2(C1)Cc1ccccc1C2.[Br-]", "1,3-dihydrospiro[isoindole-2,1′-pyrrolidin]-2-ium bromide"),
+        ("C[Si]1(C)[Si](C)(C)[Si](C)(C)[Si]([Si](C)(C)C)([Si](C)(C)C)[Si](C)(C)[Si]1(C)C", "1,1,2,2,3,3,4,4,5,5-decamethyl-6,6-bis(trimethylsilyl)-1,2,3,4,5,6-hexasilinane"),
+        ("[Cl-].[Cl-].[Zn+2].CCO", "zinc chloride—ethanol (1/1)"),
+        ("CC(=O)S", "ethanethioic S-acid"),
+        ("SC(=O)c1ccccc1", "benzenecarbothioic S-acid"),
+        ("CCCCC(=O)S", "pentanethioic S-acid"),
+        ("[O-]c1ccc(CO)cc1.[Na+]", "sodium 4-(hydroxymethyl)phenolate"),
+        ("CC1=CC=C2C=CC=CC=C12", "1-methylazulene"),
+        ("C1=CC2=CC=CC=CC2=C1C", "1-methylazulene"),
+        // 0.0.39.
+        ("N(=[N+]=[N-])C=1C(=[N+](ON1)[O-])C1=N[N-]C=N1", "3-(4-azido-2-oxido-1,2,5-oxadiazol-2-ium-3-yl)-1H-1,2,4-triazol-1-ide"),
+        ("CCOC(=O)C=2C=[N+]3N(C=4C(=NC=CN4)[N-]3)C2", "4-(ethoxycarbonyl)-2,6,7,9,12-pentaazatricyclo[6.4.0.0²,⁶]dodeca-1(12),3,5,8,10-pentaen-6-ium-7-ide"),
+        ("CC(=O)OI1N(C)C(=O)c2ccccc21", "1-(acetyloxy)-2-methyl-1,2-dihydro-1λ³,2-benziodazol-3-one"),
+        ("COSC", "[(methylsulfanyl)oxy]methane"),
+        ("CCOSSOCC", "1-[(ethoxydisulfanyl)oxy]ethane"),
+        ("OC(=O)c1ccc(N=[Se]=O)cc1", "4-(seleninylamino)benzoic acid"),
+        ("O=S=Nc1ccccc1", "(sulfinylamino)benzene"),
+        ("[NH3+]N1CCCCC1", "1-azaniumylpiperidine"),
+        ("C[NH2+]Nc1ccccc1.[Cl-]", "methyl(phenylamino)azanium chloride"),
+        ("CC(O)=[SiH2]", "1-silylideneethan-1-ol"),
+        ("COP(=O)(O)[O-].[Na+]", "sodium methyl hydrogen phosphate"),
+        // 0.0.40.
+        ("c1ccc(cc1)C1=CC(=CC(=[O+]1)c1ccccc1)C", "4-methyl-2,6-diphenylpyran-1-ium"),
+        ("c1ccc(cc1)C1=CC(=CC(=[Se+]1)c1ccccc1)C", "4-methyl-2,6-diphenylselenopyran-1-ium"),
+        ("C[O+]1CCCC1", "1-methyloxolan-1-ium"),
+        ("OC(=O)CC1=CCC(C=C1)=C=NNC(N)=S", "2-{4-[(2-carbamothioylhydrazinylidene)methylidene]cyclohexa-1,5-dien-1-yl}acetic acid"),
+        ("C1CC[Se]CC1", "selenane"),
+        // 0.0.41.
+        ("CC(C)S1(=O)=NC=Cc2cc(F)ccc21", "6-fluoro-1-oxo-1-(propan-2-yl)-1λ⁶,2-benzothiazine"),
+        ("C1=CNSc2ccccc21", "2H-1,2-benzothiazine"),
+        ("[2H]C(OC)c1ccccc1", "[methoxy(²H₁)methyl]benzene"),
+        ("OC(=O)c1ccc(OC([2H])([2H])[2H])cc1", "4-[(²H₃)methoxy]benzoic acid"),
+        ("c1ccc2c(c1)I(OC(C)=O)c1ccccc12", "8-(acetyloxy)-8λ³-iodatricyclo[7.4.0.0²,⁷]trideca-1(13),2,4,6,9,11-hexaene"),
+        ("[C-]1(C=CC=C1)CN1C=CN(C)C1=[Au-2]Cl.[CH-]1C=CC=C1.[Fe+2]", "chlorido[1-(ferrocenylmethyl)-3-methyl-1,3-dihydro-2H-imidazol-2-ylidene]gold(I)"),
+        // Classes named by a suffix.
+        ("Cc1ccc(S(=O)(=O)NC)cc1", "N,4-dimethylbenzene-1-sulfonamide"),
+        ("O=S(=O)(Nc1ccccc1)c1ccccc1", "N-phenylbenzenesulfonamide"),
+        ("Oc1ccc(S(=O)(=O)O)cc1", "4-hydroxybenzene-1-sulfonic acid"),
+        ("CC(=S)N", "ethanethioamide"),
+        ("S=C1NCCN1", "imidazolidine-2-thione"),
+        ("NNC(=O)c1ccncc1", "pyridine-4-carbohydrazide"),
+        ("O=C(NN=Cc1ccccc1)c1ccccc1", "N′-benzylidenebenzohydrazide"),
+        ("CC(C)(C)OC(=O)NCCO", "tert-butyl (2-hydroxyethyl)carbamate"),
+        ("O=C(Nc1ccc(Cl)c(C(F)(F)F)c1)Nc1ccc(C)cc1", "N-[4-chloro-3-(trifluoromethyl)phenyl]-N′-(4-methylphenyl)urea"),
+        ("O=C(Nc1ccccc1)N1CCCC1", "N-phenylpyrrolidine-1-carboxamide"),
+        ("NC(=S)Nc1ccccc1", "phenylthiourea"),
+        // Locants on nitrogen, multipliers, parentheses.
+        ("CNCCNc1ccccc1", "N¹-methyl-N²-phenylethane-1,2-diamine"),
+        ("CNC(=O)c1ccccc1C", "N,2-dimethylbenzamide"),
+        ("O=C(Nc1ccccc1)c1cccc(C(=O)NC)c1", "N¹-methyl-N³-phenylbenzene-1,3-dicarboxamide"),
+        ("FC(F)(F)C(F)(F)C(F)(F)C(F)(F)C(F)(F)CCO", "3,3,4,4,5,5,6,6,7,7,7-undecafluoroheptan-1-ol"),
+        ("C1(CCCCC1)C(OC(CCC(=O)O)=O)C1=CC=CC=C1", "4-[cyclohexyl(phenyl)methoxy]-4-oxobutanoic acid"),
+        ("O=C(NCC(=O)O)C1CCCCC1", "2-[(cyclohexanecarbonyl)amino]acetic acid"),
+        ("O=C(c1cccnc1)N1CCCC1C(=O)O", "1-(pyridine-3-carbonyl)pyrrolidine-2-carboxylic acid"),
+        ("CS(=O)(=O)Nc1ccccc1C(=O)O", "2-[(methanesulfonyl)amino]benzoic acid"),
+        ("Clc1ccc(OCC(=O)O)cc1", "2-(4-chlorophenoxy)acetic acid"),
+        // Fused ring systems without a retained name.
+        ("Cc1cc(C)n2ncc(C#N)c2n1", "5,7-dimethylpyrazolo[1,5-a]pyrimidine-3-carbonitrile"),
+        ("c1ncc2cc[nH]c2n1", "7H-pyrrolo[2,3-d]pyrimidine"),
+        ("c1cn2ccsc2n1", "imidazo[2,1-b][1,3]thiazole"),
+        ("c1ccn2c(c1)nnc2", "[1,2,4]triazolo[4,3-a]pyridine"),
+        ("Clc1ccc2nsnc2c1", "5-chloro-2,1,3-benzothiadiazole"),
+        ("O=C1NC=Nc2sccc21", "thieno[2,3-d]pyrimidin-4(3H)-one"),
+        ("c1cncc2ccncc12", "2,6-naphthyridine"),
+        // Three rings in a row.
+        ("c1ccc2c(c1)[nH]c1ncncc12", "9H-pyrimido[4,5-b]indole"),
+        ("c1ccc2c(c1)ncc1ccnn12", "pyrazolo[1,5-a]quinoxaline"),
+        ("O=c1ccc2cc3ccoc3cc2o1", "7H-furo[3,2-g][1]benzopyran-7-one"),
+        ("c1ccc2c(c1)Oc1ccccc1C=C2", "dibenzo[b,f]oxepine"),
+        ("c1ccc2cc3sccc3cc2c1", "naphtho[2,3-b]thiophene"),
+        ("c1ccc2c(c1)sc1ncncc12", "[1]benzothieno[2,3-d]pyrimidine"),
+        ("c1ccc2cc3cncnc3cc2c1", "benzo[g]quinazoline"),
+        ("Cn1c(C)[n+](C)c2cc3ccccc3cc21", "1,2,3-trimethyl-1H-naphtho[2,3-d]imidazol-3-ium"),
+        // Ferrocenes drawn as Fe²⁺ and two cyclopentadienide rings.
+        ("OC[c-]1cccc1.[Fe+2].c1cc[cH-]c1", "ferrocenylmethanol"),
+        ("CC(=O)[c-]1cccc1.[Fe+2].c1cc[cH-]c1", "1-ferrocenylethan-1-one"),
+        ("OC(=O)[c-]1cccc1.[Fe+2].c1cc[cH-]c1", "ferrocenecarboxylic acid"),
+        ("Cc1cc[c-](C=O)c1.[Fe+2].c1cc[cH-]c1", "3-methylferrocene-1-carbaldehyde"),
+        ("CCCCC(C(=O)[C-]1C=CC=C1)C(=O)[C-]1C=CC=C1.[CH-]1C=CC=C1.[Fe+2].[CH-]1C=CC=C1.[Fe+2]", "2-butyl-1,3-diferrocenylpropane-1,3-dione"),
+        // Ring cations and their salts.
+        ("CCn1cc[n+](C)c1", "1-ethyl-3-methyl-1H-imidazol-3-ium"),
+        ("C[N+]1(C)CCCCC1", "1,1-dimethylpiperidin-1-ium"),
+        ("[I-].C[n+]1ccccc1", "1-methylpyridin-1-ium iodide"),
+    ];
+    let mut bad = Vec::new();
+    for (smi, want) in cases {
+        let d = formats::parse_smiles(smi).unwrap();
+        let got = names::structure_names(&d).0.unwrap_or_default();
+        // E/Z descriptors come from the drawing; the rest must match.
+        let plain = |n: &str| n.replace("(E)-", "").replace("(Z)-", "").replace("[(E)-", "[").replace("[(Z)-", "[");
+        if plain(&got).replace("[benzylidene]", "benzylidene").replace("[hydroxyimino]", "(hydroxyimino)") != want {
+            bad.push(format!("{smi}: {got} (want {want})"));
+            continue;
+        }
+        match names::name_to_structure(&got) {
+            Some(b) if names::same_structure(&formats::expand_labels(&b), &formats::expand_labels(&d)) => {}
+            _ => bad.push(format!("{smi}: {got} doesn't read back")),
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// SMILES "/" and "\\" set how a double bond is drawn, so its name has the written E or Z.
+#[test]
+fn smiles_double_bond_marks_set_e_and_z() {
+    let cases = [
+        ("C/C=C/C(=O)O", "(2E)-but-2-enoic acid"),
+        ("C/C=C\\C(=O)O", "(2Z)-but-2-enoic acid"),
+        ("OC(=O)/C=C\\c1ccccc1", "(2Z)-3-phenylprop-2-enoic acid"),
+        ("C/C=C\\C=C/C(=O)O", "(2Z,4Z)-hexa-2,4-dienoic acid"),
+        ("O=C1CCC/C1=C/c1ccccc1", "2-[(Z)-benzylidene]cyclopentan-1-one"),
+        ("C\\C(=C/CN(C=O)C)\\CCC=C(C)C", "N-[(2E)-3,7-dimethylocta-2,6-dien-1-yl]-N-methylformamide"),
+    ];
+    for (smi, want) in cases {
+        let d = formats::parse_smiles(smi).unwrap();
+        assert_eq!(names::structure_names(&d).0.as_deref(), Some(want), "{smi}");
+    }
+}
+
+/// Well-known compounds with a fixed double-bond geometry are drawn that way from their name,
+/// and their usual name is given only to that isomer.
+#[test]
+fn usual_names_follow_e_and_z() {
+    let name_of = |smi: &str| names::structure_names(&formats::parse_smiles(smi).unwrap());
+    assert_eq!(name_of("OC(=O)/C=C/c1ccccc1").1.as_deref(), Some("cinnamic acid"));
+    assert_eq!(name_of("OC(=O)/C=C\\c1ccccc1").1, None);
+    assert_eq!(name_of("OC(=O)/C=C\\C(O)=O").1.as_deref(), Some("maleic acid"));
+    assert_eq!(name_of("OC(=O)/C=C/C(O)=O").1.as_deref(), Some("fumaric acid"));
+    // Citral is drawn as its two isomers.
+    let citral = names::name_to_structure("citral").unwrap();
+    let parts: Vec<Option<String>> = citral.fragments().into_iter().map(|f| names::structure_names(&citral.extract(&crate::doc::Selection { atoms: f.into_iter().collect(), ..Default::default() })).1).collect();
+    assert_eq!(parts, [Some("geranial".to_string()), Some("neral".to_string())]);
+    for (name, want) in [("maleic acid", "(2Z)-but-2-enedioic acid"), ("oleic acid", "(9Z)-octadec-9-enoic acid"), ("geraniol", "(2E)-3,7-dimethylocta-2,6-dien-1-ol")] {
+        let d = names::name_to_structure(name).unwrap();
+        assert_eq!(crate::iupac::structure_to_name(&d).as_deref(), Some(want), "{name}");
+    }
+}
+
+/// Structures of the naming check whose drawing breaks valence rules (an atom with more bonds
+/// than its element allows, not counting bonds to metals): they are left out of the check.
+/// FORMULA_NAME_CHECK=in.tsv FORMULA_NAME_OUT=out.tsv: writes the rows that break them.
+#[test]
+#[ignore]
+fn impossible_valences_in_name_check() {
+    let text = std::fs::read_to_string(std::env::var("FORMULA_NAME_CHECK").unwrap()).unwrap();
+    let mut out = String::new();
+    for line in text.lines() {
+        let smi = line.split('\t').next().unwrap_or("");
+        let Ok(d) = formats::parse_smiles(smi) else { continue };
+        let d = formats::expand_labels(&d);
+        let bad = (0..d.atoms.len()).find(|&i| {
+            let a = &d.atoms[i];
+            if a.el == 0 || crate::doc::is_metal_el(a.el) {
+                return false;
+            }
+            let to_metal: i32 = d.bonds.iter().filter(|b| (b.a == i || b.b == i) && crate::doc::is_metal_el(d.atoms[b.other(i)].el)).map(|b| b.order as i32).sum();
+            let used = d.bond_order_sum(i) + a.radical as i32 - to_metal;
+            let vals = crate::elements::charged_valences(a.el, a.charge as i32);
+            // Neutral N with four or five bonds only as the old nitro or N-oxide drawing (N=O).
+            let n_oxo = d.bonds.iter().any(|b| (b.a == i || b.b == i) && b.order == 2 && d.atoms[b.other(i)].el == 8);
+            if a.el == 7 && a.charge == 0 && used > 3 && !n_oxo {
+                return true;
+            }
+            vals.last().is_some_and(|&max| used > max)
+        });
+        if let Some(i) = bad {
+            out.push_str(&format!("{}\t{}\t{}\n", line, crate::elements::symbol(d.atoms[i].el), d.atoms[i].charge));
+        }
+    }
+    std::fs::write(std::env::var("FORMULA_NAME_OUT").unwrap(), out).unwrap();
+}
+
+/// A name whose first letters are italic ("N,N-…") is read back with only those letters
+/// italic, from CDX and CDXML files.
+#[test]
+fn italic_letters_survive_files() {
+    let text = "N,N-dimethylaniline";
+    let mut d = formats::parse_smiles("CN(C)c1ccccc1").unwrap();
+    let mut marks = vec![0u8; text.chars().count()];
+    for k in crate::names::italic_positions(text) {
+        marks[k] = crate::doc::MARK_ITALIC;
+    }
+    d.captions.push(crate::doc::Caption { pos: egui::pos2(0.0, 60.0), text: text.into(), size: 10.0, bold: false, italic: false, serif: false, formula: false, color: None, extra: None, seq: None, align: Default::default(), marks: marks.clone(), grouped: 0 });
+    if let Some(dir) = std::env::var_os("FORMULA_PICTURES_OUT") {
+        std::fs::write(std::path::Path::new(&dir).join("italic-name.cdxml"), cdx::write_cdxml(&d)).unwrap();
+    }
+    for back in [cdx::read_cdx(&cdx::write_cdx(&d)).unwrap(), cdx::read_cdxml(&cdx::write_cdxml(&d)).unwrap()] {
+        let c = &back.captions[0];
+        assert!(!c.italic, "the whole caption became italic");
+        assert_eq!(c.marks, marks);
+    }
+}
+
+/// Drawings for the README screenshots, written to FORMULA_SHOTS_OUT: luciferin with its name
+/// under it, a peptide and a DNA strand as HELM monomers, each with its sequence block.
+#[test]
+#[ignore]
+fn readme_shot_drawings() {
+    let Some(dir) = std::env::var_os("FORMULA_SHOTS_OUT") else { return };
+    let dir = std::path::Path::new(&dir);
+    let caption = |text: &str, x: f32, y: f32| crate::doc::Caption { pos: egui::pos2(x, y), text: text.into(), size: 10.0, bold: false, italic: false, serif: false, formula: false, color: None, extra: None, seq: None, align: Default::default(), marks: Vec::new(), grouped: 0 };
+    // Luciferin and its name, italic letters marked as Insert Name does.
+    let mut d = formats::parse_smiles("OC1=CC2=C(C=C1)N=C(S2)C1=N[C@@H](CS1)C(=O)O").unwrap();
+    let name = crate::names::structure_names(&d).0.unwrap();
+    let b = d.bounds_of(None).unwrap();
+    let mut c = caption(&name, b.min.x, b.max.y + 24.0);
+    let mut m = vec![0u8; name.chars().count()];
+    for k in crate::names::italic_positions(&name) {
+        m[k] = crate::doc::MARK_ITALIC;
+    }
+    c.marks = m;
+    d.captions.push(c);
+    std::fs::write(dir.join("luciferin.cdxml"), cdx::write_cdxml(&d)).unwrap();
+    // A peptide drawn as monomers, and its sequence block below.
+    let pep = "DLPSLFSPPRKGRGKNCIFSQVLNHLYVKYPCRSVLK";
+    let mut d = crate::sequence::peptide_monomers(&crate::sequence::peptide_residues(pep), false);
+    let b = d.bounds_of(None).unwrap();
+    let mut s = caption(&format!(">peptide\n{pep}"), b.min.x, b.max.y + 40.0);
+    s.seq = Some(crate::sequence::SeqKind::Protein);
+    d.captions.push(s);
+    std::fs::write(dir.join("seq-helm.cdxml"), cdx::write_cdxml(&d)).unwrap();
+    // A DNA strand drawn as monomers.
+    let dna = "CATTTCTC";
+    let mut d = crate::sequence::nucleic_monomers(dna, crate::sequence::SeqKind::Dna);
+    let b = d.bounds_of(None).unwrap();
+    let mut s = caption(&format!(">DNA\n{dna}"), b.min.x, b.max.y + 40.0);
+    s.seq = Some(crate::sequence::SeqKind::Dna);
+    d.captions.push(s);
+    std::fs::write(dir.join("seq-dna-helm.cdxml"), cdx::write_cdxml(&d)).unwrap();
 }

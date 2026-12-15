@@ -4971,5 +4971,5 @@ msgid "Corrected with measured spectra: {} article has compounds with the same s
 msgid_plural "Corrected with measured spectra: {} articles have compounds with the same surroundings"
 msgstr[0] "측정 스펙트럼으로 보정: 같은 환경을 가진 화합물이 논문 {}편에 있습니다"
 
-msgid "Estimated offline from increment rules and the measured shifts of about 21,000 published compounds; ✓ marks atoms whose surroundings occur among them. Typical error: ±0.1–0.2 ppm for ¹H, ±1–3 ppm for ¹³C, about ±0.7 ppm for OH and NH, which depend on solvent and concentration. Equivalent atoms share a peak; diastereotopic protons, long-range couplings and second-order effects are not modelled."
-msgstr "증분 규칙과 발표된 화합물 약 21,000개의 측정값으로 오프라인에서 추정합니다. ✓는 같은 환경이 그 안에 있는 원자를 나타냅니다. 일반적인 오차: ¹H ±0.1–0.2 ppm, ¹³C ±1–3 ppm, 용매와 농도에 따라 달라지는 OH와 NH는 약 ±0.7 ppm. 동등한 원자는 하나의 피크로 나타납니다. 부분입체이성질성 양성자, 원거리 짝지음, 이차 효과는 고려하지 않습니다."
+msgid "Estimated offline from increment rules and the measured shifts of about 23,000 published compounds; ✓ marks atoms whose surroundings occur among them. Typical error: ±0.1–0.2 ppm for ¹H, ±1–3 ppm for ¹³C, about ±0.7 ppm for OH and NH, which depend on solvent and concentration. Equivalent atoms share a peak; diastereotopic protons, long-range couplings and second-order effects are not modelled."
+msgstr "증분 규칙과 발표된 화합물 약 23,000개의 측정값으로 오프라인에서 추정합니다. ✓는 같은 환경이 그 안에 있는 원자를 나타냅니다. 일반적인 오차: ¹H ±0.1–0.2 ppm, ¹³C ±1–3 ppm, 용매와 농도에 따라 달라지는 OH와 NH는 약 ±0.7 ppm. 동등한 원자는 하나의 피크로 나타납니다. 부분입체이성질성 양성자, 원거리 짝지음, 이차 효과는 고려하지 않습니다."

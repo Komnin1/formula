@@ -28,6 +28,8 @@ const N: u8 = 7;
 const O: u8 = 8;
 const S: u8 = 16;
 const B: u8 = 5;
+const I: u8 = 53;
+const SE: u8 = 34;
 
 const R5: &[(u8, u8)] = &[(0, 1), (1, 2), (2, 3), (3, 4), (4, 0)];
 const R6: &[(u8, u8)] = &[(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 0)];
@@ -60,6 +62,7 @@ const F666A: &[(u8, u8)] = &[(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 6), (6,
 /// Phenanthridine and phenanthroline: 1…4, 4a, 5, 6, 6a, 7…10, 10a, 10b.
 const F666B: &[(u8, u8)] = &[(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 6), (6, 7), (7, 8), (8, 9), (9, 10), (10, 11), (11, 12), (12, 13), (13, 0), (4, 13), (7, 12)];
 /// Carbazole and fluorene: 1…4, 4a, 4b, 5…8, 8a, 9, 9a.
+const PORPHYRIN: &[(u8, u8)] = &[(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 6), (6, 7), (7, 8), (8, 9), (9, 10), (10, 11), (11, 12), (12, 13), (13, 14), (14, 15), (15, 16), (16, 17), (17, 18), (18, 19), (19, 0), (20, 0), (20, 3), (21, 5), (21, 8), (22, 10), (22, 13), (23, 15), (23, 18)];
 const F656: &[(u8, u8)] = &[(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 6), (6, 7), (7, 8), (8, 9), (9, 10), (10, 11), (11, 12), (12, 0), (4, 12), (5, 10)];
 /// Dibenzofuran: 1…4, 4a, 5, 5a, 6…9, 9a, 9b.
 const F656H: &[(u8, u8)] = &[(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 6), (6, 7), (7, 8), (8, 9), (9, 10), (10, 11), (11, 12), (12, 0), (4, 12), (6, 11)];
@@ -126,6 +129,7 @@ pub static TEMPLATES: &[Template] = &[
     t!("thiomorpholine", &[(S, L6[0]), (C, L6[1]), (C, L6[2]), (N, L6[3]), (C, L6[4]), (C, L6[5])], R6, 0, sat),
     t!("oxane", &[(O, L6[0]), (C, L6[1]), (C, L6[2]), (C, L6[3]), (C, L6[4]), (C, L6[5])], R6, 0, sat),
     t!("thiane", &[(S, L6[0]), (C, L6[1]), (C, L6[2]), (C, L6[3]), (C, L6[4]), (C, L6[5])], R6, 0, sat),
+    t!("selenane", &[(SE, L6[0]), (C, L6[1]), (C, L6[2]), (C, L6[3]), (C, L6[4]), (C, L6[5])], R6, 0, sat),
     t!("1,4-dioxane", &[(O, L6[0]), (C, L6[1]), (C, L6[2]), (O, L6[3]), (C, L6[4]), (C, L6[5])], R6, 0, sat),
     // Six-membered heteroaromatics
     t!("pyridine", &[(N, L6[0]), (C, L6[1]), (C, L6[2]), (C, L6[3]), (C, L6[4]), (C, L6[5])], R6, 0),
@@ -135,6 +139,7 @@ pub static TEMPLATES: &[Template] = &[
     t!("1,3,5-triazine", &[(N, L6[0]), (C, L6[1]), (N, L6[2]), (C, L6[3]), (N, L6[4]), (C, L6[5])], R6, 0),
     t!("pyran", &[(O, L6[0]), (C, L6[1]), (C, L6[2]), (C, L6[3]), (C, L6[4]), (C, L6[5])], R6, 1),
     t!("thiopyran", &[(S, L6[0]), (C, L6[1]), (C, L6[2]), (C, L6[3]), (C, L6[4]), (C, L6[5])], R6, 1),
+    t!("selenopyran", &[(SE, L6[0]), (C, L6[1]), (C, L6[2]), (C, L6[3]), (C, L6[4]), (C, L6[5])], R6, 1),
     // Benzene fused to a five-membered ring
     t!("indole", &[(N, "1"), (C, "2"), (C, "3"), (C, "3a"), (C, "4"), (C, "5"), (C, "6"), (C, "7"), (C, "7a")], F56, 1),
     t!("1-benzofuran", &[(O, "1"), (C, "2"), (C, "3"), (C, "3a"), (C, "4"), (C, "5"), (C, "6"), (C, "7"), (C, "7a")], F56, 0),
@@ -189,6 +194,8 @@ pub static TEMPLATES: &[Template] = &[
     t!("1,8-naphthyridine", &[(N, "1"), (C, "2"), (C, "3"), (C, "4"), (C, "4a"), (C, "5"), (C, "6"), (C, "7"), (N, "8"), (C, "8a")], F66, 0),
     t!("1,5-naphthyridine", &[(N, "1"), (C, "2"), (C, "3"), (C, "4"), (C, "4a"), (N, "5"), (C, "6"), (C, "7"), (C, "8"), (C, "8a")], F66, 0),
     t!("1,6-naphthyridine", &[(N, "1"), (C, "2"), (C, "3"), (C, "4"), (C, "4a"), (C, "5"), (N, "6"), (C, "7"), (C, "8"), (C, "8a")], F66, 0),
+    t!("2,6-naphthyridine", &[(C, "1"), (N, "2"), (C, "3"), (C, "4"), (C, "4a"), (C, "5"), (N, "6"), (C, "7"), (C, "8"), (C, "8a")], F66, 0),
+    t!("2,7-naphthyridine", &[(C, "1"), (N, "2"), (C, "3"), (C, "4"), (C, "4a"), (C, "5"), (C, "6"), (N, "7"), (C, "8"), (C, "8a")], F66, 0),
     t!("1,7-naphthyridine", &[(N, "1"), (C, "2"), (C, "3"), (C, "4"), (C, "4a"), (C, "5"), (C, "6"), (N, "7"), (C, "8"), (C, "8a")], F66, 0),
     t!("pteridine", &[(N, "1"), (C, "2"), (N, "3"), (C, "4"), (C, "4a"), (N, "5"), (C, "6"), (C, "7"), (N, "8"), (C, "8a")], F66, 0),
     t!("pyrido[2,3-d]pyrimidine", &[(N, "1"), (C, "2"), (N, "3"), (C, "4"), (C, "4a"), (C, "5"), (C, "6"), (C, "7"), (N, "8"), (C, "8a")], F66, 0),
@@ -201,11 +208,17 @@ pub static TEMPLATES: &[Template] = &[
     t!("2-benzofuran", &[(C, "1"), (O, "2"), (C, "3"), (C, "3a"), (C, "4"), (C, "5"), (C, "6"), (C, "7"), (C, "7a")], F56, 0),
     t!("1,2-benzoxazole", &[(O, "1"), (N, "2"), (C, "3"), (C, "3a"), (C, "4"), (C, "5"), (C, "6"), (C, "7"), (C, "7a")], F56, 0),
     t!("1,2-benzothiazole", &[(S, "1"), (N, "2"), (C, "3"), (C, "3a"), (C, "4"), (C, "5"), (C, "6"), (C, "7"), (C, "7a")], F56, 0),
+    // Hypervalent iodine: "1-hydroxy-1λ³,2-benziodoxol-3(1H)-one" (2-iodosobenzoic acid).
+    t!("1λ³,2-benziodoxole", &[(I, "1"), (O, "2"), (C, "3"), (C, "3a"), (C, "4"), (C, "5"), (C, "6"), (C, "7"), (C, "7a")], F56, 0),
+    // And with N: "1-(acetyloxy)-2-methyl-1λ³,2-benziodazol-3(2H)-one".
+    t!("1λ³,2-benziodazole", &[(I, "1"), (N, "2"), (C, "3"), (C, "3a"), (C, "4"), (C, "5"), (C, "6"), (C, "7"), (C, "7a")], F56, 0),
     t!("benzotriazole", &[(N, "1"), (N, "2"), (N, "3"), (C, "3a"), (C, "4"), (C, "5"), (C, "6"), (C, "7"), (C, "7a")], F56, 1),
     t!("pyrrolo[2,3-b]pyridine", &[(N, "1"), (C, "2"), (C, "3"), (C, "3a"), (C, "4"), (C, "5"), (C, "6"), (N, "7"), (C, "7a")], F56, 1),
     t!("pyrazolo[3,4-d]pyrimidine", &[(N, "1"), (N, "2"), (C, "3"), (C, "3a"), (C, "4"), (N, "5"), (C, "6"), (N, "7"), (C, "7a")], F56, 1),
     t!("pyrrolizine", &[(C, "1"), (C, "2"), (C, "3"), (N, "4"), (C, "5"), (C, "6"), (C, "7"), (C, "7a")], F55, 1),
     t!("thieno[3,4-d]imidazole", &[(N, "1"), (C, "2"), (N, "3"), (C, "3a"), (C, "4"), (S, "5"), (C, "6"), (C, "6a")], F55, 1),
+    // Porphyrin: 1–20 round the outside, N21–N24 inside (P-25.? retained, "21H,23H-porphyrin").
+    t!("porphyrin", &[(C, "1"), (C, "2"), (C, "3"), (C, "4"), (C, "5"), (C, "6"), (C, "7"), (C, "8"), (C, "9"), (C, "10"), (C, "11"), (C, "12"), (C, "13"), (C, "14"), (C, "15"), (C, "16"), (C, "17"), (C, "18"), (C, "19"), (C, "20"), (N, "21"), (N, "22"), (N, "23"), (N, "24")], PORPHYRIN, 2),
     t!("azulene", &[(C, "1"), (C, "2"), (C, "3"), (C, "3a"), (C, "4"), (C, "5"), (C, "6"), (C, "7"), (C, "8"), (C, "8a")], F57, 0),
     t!("pentalene", &[(C, "1"), (C, "2"), (C, "3"), (C, "3a"), (C, "4"), (C, "5"), (C, "6"), (C, "6a")], F55, 0),
     // Benzene fused to a seven-membered ring
@@ -236,6 +249,15 @@ pub static TEMPLATES: &[Template] = &[
     t!("pyrene", &[(C, "1"), (C, "2"), (C, "3"), (C, "3a"), (C, "4"), (C, "5"), (C, "5a"), (C, "6"), (C, "7"), (C, "8"), (C, "8a"), (C, "9"), (C, "10"), (C, "10a"), (C, "10b"), (C, "10c")], PYRENE_BONDS, 0),
     t!("chrysene", &[(C, "1"), (C, "2"), (C, "3"), (C, "4"), (C, "4a"), (C, "4b"), (C, "5"), (C, "6"), (C, "6a"), (C, "7"), (C, "8"), (C, "9"), (C, "10"), (C, "10a"), (C, "10b"), (C, "11"), (C, "12"), (C, "12a")], CHRYSENE_BONDS, 0),
     t!("tetracene", &[(C, "1"), (C, "2"), (C, "3"), (C, "4"), (C, "4a"), (C, "5"), (C, "5a"), (C, "6"), (C, "6a"), (C, "7"), (C, "8"), (C, "9"), (C, "10"), (C, "10a"), (C, "11"), (C, "11a"), (C, "12"), (C, "12a")], TETRACENE_BONDS, 0),
+    // A cyclic sulfoximine, S(VI) with S=N in the ring: "6-fluoro-1-oxo-1-(propan-2-yl)-1λ⁶,2-benzothiazine".
+    Template {
+        name: "1λ⁶,2-benzothiazine",
+        atoms: &[(S, "1"), (N, "2"), (C, "3"), (C, "4"), (C, "4a"), (C, "5"), (C, "6"), (C, "7"), (C, "8"), (C, "8a")],
+        bonds: F66,
+        indicated: 0,
+        saturated: false,
+        fixed_prefix: Some(""),
+    },
     // The boron-dipyrromethene (BODIPY) core.
     Template {
         name: "dipyrrolo[1,2-c:2′,1′-f][1,3,2]diazaborinine",
@@ -246,6 +268,18 @@ pub static TEMPLATES: &[Template] = &[
         fixed_prefix: Some("5H-4λ⁴,5λ⁴-"),
     },
 ];
+
+/// The substituted ring of a ferrocene drawn as Fe²⁺ with two cyclopentadienide rings: named
+/// "ferrocene", "ferrocenyl" (P-69.5? the retained name). Used only while such a ring is named or
+/// read, never matched against other drawings.
+pub static FERROCENE: Template = Template {
+    name: "ferrocene",
+    atoms: &[(C, "1"), (C, "2"), (C, "3"), (C, "4"), (C, "5")],
+    bonds: R5,
+    indicated: 0,
+    saturated: false,
+    fixed_prefix: Some(""),
+};
 
 /// Names that were used before the IUPAC 2013 preferred names, still read in names that are
 /// typed in: (current name, older name). ChemDraw and many papers write the older ones.

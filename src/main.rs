@@ -21,6 +21,8 @@ mod elements;
 mod emf;
 mod export;
 mod formats;
+mod fused;
+mod fused3;
 mod hetero;
 mod hotkeys;
 mod icons;
@@ -74,7 +76,7 @@ fn main() -> eframe::Result {
                 args.next();
                 args.next();
             }
-            "--appearance" | "--style" | "--tab" | "--templates" | "--stationery" | "--also-open" => {
+            "--appearance" | "--style" | "--tab" | "--templates" | "--stationery" | "--also-open" | "--edit-sequence" => {
                 args.next();
             }
             s if ole::is_embedding_arg(s) => {}

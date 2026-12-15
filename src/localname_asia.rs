@@ -351,6 +351,12 @@ fn class<const L: usize>(words: &[&str]) -> Option<String> {
     if b == "oxide" {
         return Some(format!("{first}{space}{}", ["オキシド", "옥사이드"][L]));
     }
+    if b == "sulfide" {
+        return Some(format!("{first}{space}{}", ["スルフィド", "설파이드"][L]));
+    }
+    if b == "selenide" {
+        return Some(format!("{first}{space}{}", ["セレニド", "셀레나이드"][L]));
+    }
     if !a.ends_with("yl") {
         return None;
     }

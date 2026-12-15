@@ -1,16 +1,16 @@
 """Writes NMR-DATA-SOURCES.txt: the articles whose spectra Formula's NMR prediction has learnt from,
 with authors and licences. The licences (Creative Commons Attribution) ask for this credit.
 
-    python3 tools/make_nmr_sources.py first-report.md provenance.tsv
+    python3 tools/make_nmr_sources.py first-report.md provenance.tsv [provenance.tsv ...]
 
-provenance.tsv lists the articles of the second report. The details of the first report's articles
+The provenance files list the articles of the other reports. The details of the first report's articles
 come from PubMed (only their DOIs are sent)."""
 import csv, json, ssl, sys, time, urllib.parse, urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 csv.field_size_limit(10**8)
-report, provenance = sys.argv[1:3]
+report, provenance = sys.argv[1], sys.argv[2:]
 ctx = ssl.create_default_context(cafile="/etc/ssl/cert.pem") if Path("/etc/ssl/cert.pem").exists() else None
 
 
@@ -42,7 +42,7 @@ for i in range(0, len(first), 40):
         au = [a["name"] for a in x["authors"] if a.get("authtype") == "Author"]
         rows[doi.lower()] = (au[0] + (" et al." if len(au) > 1 else "") if au else "", x["title"].rstrip("."), x["fulljournalname"], x["pubdate"][:4], "CC BY", "https://creativecommons.org/licenses/by/4.0/")
 missing = [d for d in first if d.lower() not in rows]
-for r in csv.DictReader(open(provenance, encoding="utf8"), delimiter="\t", quoting=csv.QUOTE_NONE):
+for r in (r for p in provenance for r in csv.DictReader(open(p, encoding="utf8"), delimiter="\t", quoting=csv.QUOTE_NONE)):
     url = r["Licence URL"] if r["Licence URL"].startswith("http") else "https://creativecommons.org/licenses/by/4.0/"
     rows.setdefault(r["DOI"].lower(), (r["Authors"], r["Title"].rstrip("."), r["Journal"], r["Year"], r["Licence"], url))
 out = [

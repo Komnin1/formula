@@ -39,7 +39,7 @@ use std::sync::Mutex;
 use crate::hetero::{self, Template, locant_key};
 
 /// "dispiro", "trispiro", … by the number of spiro atoms.
-const MULT: [&str; 11] = ["", "", "di", "tri", "tetra", "penta", "hexa", "hepta", "octa", "nona", "deca"];
+const MULT: [&str; 31] = ["", "", "di", "tri", "tetra", "penta", "hexa", "hepta", "octa", "nona", "deca", "undeca", "dodeca", "trideca", "tetradeca", "pentadeca", "hexadeca", "heptadeca", "octadeca", "nonadeca", "icosa", "henicosa", "docosa", "tricosa", "tetracosa", "pentacosa", "hexacosa", "heptacosa", "octacosa", "nonacosa", "triaconta"];
 /// Identical components grouped: "bis(cyclopentane)", "tris(bicyclo[2.2.1]heptane)".
 const MULT_GROUP: [&str; 11] = ["", "", "bis", "tris", "tetrakis", "pentakis", "hexakis", "heptakis", "octakis", "nonakis", "decakis"];
 /// A chain of identical components: "spirobi", "dispiroter", "trispiroquater" (P-24.4, with
@@ -168,7 +168,7 @@ fn level(first: &Comp, i: usize) -> usize {
 
 /// The Hantzsch–Widman name of a saturated ring (`saturated`) or of its fully unsaturated
 /// form: "1,4-dioxine", "1,3-dithiole", "1,2,4-trioxolane" (IUPAC P-22.2.2.1).
-fn hw_name_as(els: &[u8], saturated: bool) -> Option<String> {
+pub(crate) fn hw_name_as(els: &[u8], saturated: bool) -> Option<String> {
     let n = els.len();
     if !(3..=10).contains(&n) {
         return None;
@@ -225,7 +225,7 @@ fn hw_name_as(els: &[u8], saturated: bool) -> Option<String> {
     // The multiplier's "a" goes too: "tetroxa" (P-22.2.2.1.2).
     for (el, word) in &present {
         let k = els.iter().filter(|&&e| e == *el).count();
-        push(&mut text, MULT[k.min(10)]);
+        push(&mut text, MULT[k.min(30)]);
         push(&mut text, word);
     }
     push(&mut text, stem);
@@ -237,7 +237,7 @@ fn hw_name_as(els: &[u8], saturated: bool) -> Option<String> {
 /// Numbering of a heteromonocycle: locant 1 for the heteroatom first in the order O, S, N, P,
 /// B, then the heteroatoms as low as possible as a set, then in that order (P-22.2.2.1.3,
 /// P-22.2.3.2.3).
-fn hw_key(els: &[u8]) -> (usize, Vec<usize>, Vec<usize>) {
+pub(crate) fn hw_key(els: &[u8]) -> (usize, Vec<usize>, Vec<usize>) {
     let first = HETERO.iter().position(|h| h.0 == els[0]).unwrap_or(HETERO.len());
     let set: Vec<usize> = (0..els.len()).filter(|&k| els[k] != 6).collect();
     let seniority: Vec<usize> = HETERO.iter().flat_map(|h| (0..els.len()).filter(move |&k| els[k] == h.0)).collect();
@@ -265,7 +265,7 @@ fn large_ring_name(els: &[u8]) -> Option<String> {
         if at.is_empty() {
             continue;
         }
-        prefix.push(if total == 1 { word.to_string() } else { format!("{}-{}{}", at.join(","), MULT[at.len().min(10)], word) });
+        prefix.push(if total == 1 { word.to_string() } else { format!("{}-{}{}", at.join(","), MULT[at.len().min(30)], word) });
     }
     if prefix.is_empty() || els.iter().any(|&e| e != 6 && !HETERO.iter().any(|h| h.0 == e)) {
         return None;
@@ -370,6 +370,11 @@ fn hw_comp(els: Vec<u8>, saturated: bool) -> Option<Comp> {
     })
 }
 
+/// The elements of a Hantzsch–Widman ring as read, in its own numbering ("1,3-thiazole").
+pub(crate) fn read_hw_els(name: &str) -> Option<Vec<u8>> {
+    read_hw(name).map(|c| c.els)
+}
+
 /// A Hantzsch–Widman name as read ("1,3,5-trithiane", "oxocane"): every way of placing the
 /// heteroatoms that gives this name back.
 fn read_hw(name: &str) -> Option<Comp> {
@@ -452,7 +457,8 @@ fn primed(l: &str, level: usize) -> String {
 /// Whether a ring atom with `deg` ring bonds has a double bond in the mancude ring: carbon,
 /// Si, Ge, Sn and Pb, and N, P, As, Sb and Bi with two ring bonds (P-22.2.2.1.4).
 pub fn needs_double(el: u8, deg: usize) -> bool {
-    matches!(el, 6 | 14 | 32 | 50 | 82) || (matches!(el, 7 | 15 | 33 | 51 | 83) && deg == 2)
+    // λ³-iodine in a ring takes a double bond in the mancude parent ("1λ³,2-benziodoxole").
+    matches!(el, 6 | 14 | 32 | 50 | 82) || (matches!(el, 7 | 15 | 33 | 51 | 83 | 53) && deg == 2)
 }
 
 /// The fewest atoms that must carry indicated hydrogen so that every other atom that needs a
@@ -645,8 +651,11 @@ fn compose(chain: &[Comp], joins: &[Join], repl: &[(usize, u8)]) -> Option<&'sta
         fixed.push(s);
         ene.retain(|&p| p != s);
     }
+    // The spiro atoms: an N there may be the N⁺ shared with a named ring
+    // ("…-13-ium", the "13-aza" of the carbon-named component).
+    let spiro_at: Vec<usize> = joins.iter().map(|j| idx[j.0][j.1]).collect();
     for &(p, el) in repl {
-        if p >= count || els[p] != 6 || !ene.contains(&p) || !HETERO.iter().any(|h| h.0 == el) {
+        if p >= count || els[p] != 6 || !(ene.contains(&p) || (el == 7 && spiro_at.contains(&p))) || !HETERO.iter().any(|h| h.0 == el) {
             return None;
         }
         els[p] = el;
@@ -662,7 +671,7 @@ fn compose(chain: &[Comp], joins: &[Join], repl: &[(usize, u8)]) -> Option<&'sta
         }
         at.sort_by_key(|l| locant_key(l));
         let locs = at.iter().map(|l| l.as_str()).collect::<Vec<_>>().join(",");
-        prefix.push(format!("{}-{}{}", locs, MULT[at.len().min(10)], word));
+        prefix.push(format!("{}-{}{}", locs, MULT[at.len().min(30)], word));
     }
     let name = match prefix.join("-") {
         p if p.is_empty() => core,
@@ -673,7 +682,7 @@ fn compose(chain: &[Comp], joins: &[Join], repl: &[(usize, u8)]) -> Option<&'sta
 }
 
 /// The template for a ring system named here, made once per name.
-fn keep(name: String, els: &[u8], labels: &[String], bonds: &[(usize, usize)], fixed: Vec<usize>, ene: Vec<usize>) -> Option<&'static Template> {
+pub(crate) fn keep(name: String, els: &[u8], labels: &[String], bonds: &[(usize, usize)], fixed: Vec<usize>, ene: Vec<usize>) -> Option<&'static Template> {
     let count = els.len();
     let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
     let kept = kept.get_or_insert_with(HashMap::new);
@@ -725,7 +734,9 @@ fn ring_maps(atoms: &[usize], nbs: &dyn Fn(usize) -> Vec<usize>) -> Option<Vec<V
 }
 
 fn drawn(atoms: &[usize], spiros: &[usize], el: &dyn Fn(usize) -> u8, nbs: &dyn Fn(usize) -> Vec<usize>, order: Order) -> Option<Drawn> {
-    if spiros.iter().any(|&s| el(s) != 6) {
+    // A spiro atom is carbon, or the N⁺ shared by two named rings:
+    // "1,3-dihydrospiro[isoindole-2,1′-pyrrolidin]-2-ium".
+    if spiros.iter().any(|&s| !matches!(el(s), 6 | 7)) {
         return None;
     }
     let ring_bonds: usize = atoms.iter().map(|&a| nbs(a).len()).sum::<usize>() / 2;
@@ -740,6 +751,9 @@ fn drawn(atoms: &[usize], spiros: &[usize], el: &dyn Fn(usize) -> u8, nbs: &dyn 
         (cycloalkane(atoms.len())?, ring_maps(atoms, nbs)?)
     } else if let Some((ti, maps)) = hetero::match_system(atoms, el, nbs, saturated) {
         (from_template(&hetero::TEMPLATES[ti]), maps)
+    } else if let Some((t, maps)) = (rings >= 2).then(|| crate::fused::name_system(atoms, el, nbs)).flatten() {
+        // A fused system with no retained name: "[1]benzopyrano[3,4-c]pyrrole".
+        (from_template(t), maps)
     } else if rings == 1 && atoms.len() <= 10 && !all_c && !bond_orders.contains(&3) {
         // A ring with no retained name: "[1,3,5]trithiane", "[1,5]dithiocane"; with double
         // bonds the unsaturated name with hydro prefixes, "2,3-dihydro-[1,4]dioxine".
@@ -751,8 +765,9 @@ fn drawn(atoms: &[usize], spiros: &[usize], el: &dyn Fn(usize) -> u8, nbs: &dyn 
     } else if carbon_ok && rings == 1 && atoms.len() > 10 {
         // A large ring with replacement prefixes: "…-1′-cyclododecane" with "2′,12′-dioxa".
         (cycloalkane(atoms.len())?, ring_maps(atoms, nbs)?)
-    } else if carbon_ok && rings > 1 {
-        // A von Baeyer system, heteroatoms as replacement prefixes.
+    } else if rings > 1 && !bond_orders.contains(&3) {
+        // A von Baeyer system, heteroatoms as replacement prefixes, double bonds as "ene"
+        // endings: also for a fused system with no fusion name here (P-24.5.1).
         let (t, maps) = crate::bridged::name_system(atoms, &|_| 6, nbs)?;
         if !t.name.contains("cyclo[") {
             return None;
@@ -1143,7 +1158,8 @@ fn read_comp(name: &str) -> Option<Comp> {
     // "(1,3)dioxolane", as cited, is "1,3-dioxolane".
     let unbracketed;
     let name = match name.strip_prefix('(').and_then(|r| r.split_once(')')) {
-        Some((locs, rest)) if locs.starts_with(|c: char| c.is_ascii_digit()) => {
+        // Not a fused name that starts so: "(1)benzopyrano(3,4-c)pyrrole".
+        Some((locs, rest)) if locs.starts_with(|c: char| c.is_ascii_digit()) && !rest.contains('(') => {
             unbracketed = format!("{}-{}", locs, rest);
             unbracketed.as_str()
         }
@@ -1161,6 +1177,8 @@ fn read_comp(name: &str) -> Option<Comp> {
         .find(|t| plain(t.name) == name || hetero::OLDER_NAMES.iter().any(|o| o.0 == t.name && plain(o.1) == name))
         .map(from_template)
         .or_else(|| read_hw(name))
+        // A fused component: "(1)benzopyrano(3,4-c)pyrrole".
+        .or_else(|| crate::fused::read(name).into_iter().find(|r| r.start == 0 && r.end == name.len() && r.full).map(|r| from_template(r.template)))
 }
 
 /// A component or a group of identical ones as cited: "indene", "bis(cyclopentane)" →
@@ -1176,7 +1194,9 @@ fn read_item(body: &str, last: bool) -> Option<(Comp, usize, bool)> {
     if last {
         comp_and_form(body).map(|(c, f)| (c, 1, f))
     } else {
-        read_comp(body).map(|c| (c, 1, true))
+        // Also without its final "e", as a name put back from another language may write it:
+        // "spiro[[1]benzopyrano[3,4-c]pyrrol-1,3′-indole]".
+        read_comp(body).or_else(|| read_comp(&format!("{}e", body))).map(|c| (c, 1, true))
     }
 }
 
@@ -1241,7 +1261,7 @@ fn unit_pos(c: &Comp, l: &str, primes: usize) -> Option<usize> {
 
 fn spiro_ok(c: &Comp, p: usize) -> Option<usize> {
     let deg = c.bonds.iter().filter(|b| b.0 == p || b.1 == p).count();
-    (c.els[p] == 6 && deg == 2).then_some(p)
+    (matches!(c.els[p], 6 | 7) && deg == 2).then_some(p)
 }
 
 /// The component in `body`, also in its short form before an ending ("inden").
@@ -1279,7 +1299,7 @@ fn read_replacement(s: &str, at: usize) -> (usize, Vec<(String, u8)>) {
     loop {
         let Some((el, w)) = HETERO.iter().find(|(_, w)| pre.ends_with(*w)) else { break };
         let body = &pre[..pre.len() - w.len()];
-        let (body, m) = match MULT.iter().enumerate().skip(2).find(|(_, mw)| body.ends_with(**mw)) {
+        let (body, m) = match MULT.iter().enumerate().skip(2).filter(|(_, mw)| body.ends_with(**mw)).max_by_key(|(_, mw)| mw.len()) {
             Some((m, mw)) => (&body[..body.len() - mw.len()], m),
             None => (body, 1),
         };
@@ -1303,11 +1323,21 @@ fn read_ene(t: &Template, post: &str) -> Option<(Vec<(usize, usize)>, bool, usiz
     let dash = p.find('-')?;
     let mut doubles = Vec::new();
     for l in p[..dash].split(',') {
+        // "2'(7')": a compound locant names the other end of the double bond.
+        let (l, other) = match l.split_once('(') {
+            Some((a, b)) => (a, Some(b.strip_suffix(')')?)),
+            None => (l, None),
+        };
         let a = position(t, l)?;
-        // The double bond goes to the next locant in the same component.
-        let (num, primes, _) = locant_at(&plain_label(t.atoms[a].1))?;
-        let n: usize = num.parse().ok()?;
-        let b = position(t, &format!("{}{}", n + 1, "'".repeat(primes)))?;
+        let b = match other {
+            Some(o) => position(t, o)?,
+            None => {
+                // The double bond goes to the next locant in the same component.
+                let (num, primes, _) = locant_at(&plain_label(t.atoms[a].1))?;
+                let n: usize = num.parse().ok()?;
+                position(t, &format!("{}{}", n + 1, "'".repeat(primes)))?
+            }
+        };
         let (x, y) = (a.min(b), a.max(b));
         if !info.ene.contains(&a) || !info.ene.contains(&b) || !t.bonds.iter().any(|&(i, j)| (i.min(j) as usize, i.max(j) as usize) == (x, y)) {
             return None;
@@ -1395,7 +1425,7 @@ pub fn read(s: &str) -> Vec<Reading> {
         let open = at + 5;
         let Some(close) = close_of(s, open) else { continue };
         let inner = &s[open + 1..close];
-        let k = MULT.iter().enumerate().skip(2).filter(|(_, w)| s[..at].ends_with(**w)).map(|x| x.0).max().unwrap_or(1);
+        let k = MULT.iter().enumerate().skip(2).filter(|(_, w)| s[..at].ends_with(**w)).max_by_key(|(_, w)| w.len()).map(|x| x.0).unwrap_or(1);
         let start = at - if k > 1 { MULT[k].len() } else { 0 };
         // Split at "-<locant>,<locant>[:<locant>,<locant>…]-" outside brackets.
         type Pairs = Vec<((String, usize), (String, usize))>;

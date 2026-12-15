@@ -9,16 +9,19 @@ use crate::hetero::Template;
 use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 
-const STEMS: [&str; 31] = [
-    "", "meth", "eth", "prop", "but", "pent", "hex", "hept", "oct", "non", "dec", "undec", "dodec", "tridec", "tetradec", "pentadec", "hexadec",
-    "heptadec", "octadec", "nonadec", "icos", "henicos", "docos", "tricos", "tetracos", "pentacos", "hexacos", "heptacos", "octacos", "nonacos",
-    "triacont",
-];
+// Chain stems up to 60 ring atoms, shared with the rest of the namer.
+use crate::iupac::STEMS;
 const RINGS: [&str; 11] = ["", "", "bi", "tri", "tetra", "penta", "hexa", "hepta", "octa", "nona", "deca"];
-const MULT: [&str; 11] = ["", "", "di", "tri", "tetra", "penta", "hexa", "hepta", "octa", "nona", "deca"];
+const MULT: [&str; 31] = ["", "", "di", "tri", "tetra", "penta", "hexa", "hepta", "octa", "nona", "deca", "undeca", "dodeca", "trideca", "tetradeca", "pentadeca", "hexadeca", "heptadeca", "octadeca", "nonadeca", "icosa", "henicosa", "docosa", "tricosa", "tetracosa", "pentacosa", "hexacosa", "heptacosa", "octacosa", "nonacosa", "triaconta"];
 
 /// Replacement prefixes in order of seniority (O before S before N…).
-use crate::spirofused::HETERO;
+/// Replacement prefixes, with B⁻ ("boranuida", P-31.1.4.2.4) as a stand-in element code.
+pub const BORANUIDA: u8 = 105;
+const HETERO: [(u8, &str); 16] = {
+    let h = crate::spirofused::HETERO;
+    // Iodine(III) too, written "11λ³-ioda" and cited first, as halogens are (P-31.1.4.2.4).
+    [(53, "ioda"), h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], h[8], h[9], h[10], h[11], h[12], (BORANUIDA, "boranuida"), h[13]]
+};
 
 /// A von Baeyer or spiro name: `true` for templates made here.
 pub fn is_generated(t: &Template) -> bool {
@@ -57,7 +60,7 @@ struct Numbering {
 /// (`map[t]` = the drawn atom for template atom t), like `hetero::match_system`.
 pub fn name_system(atoms: &[usize], el: &dyn Fn(usize) -> u8, ring_nbs: &dyn Fn(usize) -> Vec<usize>) -> Option<(&'static Template, Vec<Vec<usize>>)> {
     let n = atoms.len();
-    if !(4..=30).contains(&n) {
+    if !(4..=60).contains(&n) {
         return None;
     }
     let idx: HashMap<usize, usize> = atoms.iter().enumerate().map(|(i, &a)| (a, i)).collect();
@@ -106,17 +109,18 @@ pub fn name_system(atoms: &[usize], el: &dyn Fn(usize) -> u8, ring_nbs: &dyn Fn(
     // "2-oxa-6-aza", "1,4-diaza".
     let mut prefix = String::new();
     for (h, word) in HETERO {
-        let locs: Vec<String> = (0..n).filter(|&k| els[first.order[k]] == h).map(|k| (k + 1).to_string()).collect();
+        let locs: Vec<String> = (0..n).filter(|&k| els[first.order[k]] == h).map(|k| if h == 53 { format!("{}λ³", k + 1) } else { (k + 1).to_string() }).collect();
         if locs.is_empty() {
             continue;
         }
         if !prefix.is_empty() {
             prefix.push('-');
         }
-        prefix.push_str(&format!("{}-{}{}", locs.join(","), MULT[locs.len().min(10)], word));
+        prefix.push_str(&format!("{}-{}{}", locs.join(","), MULT[locs.len().min(30)], word));
     }
     let name = format!("{}{}{}{}ane", prefix, word, first.descriptor, STEMS.get(n)?);
-    let elements: Vec<u8> = first.order.iter().map(|&i| els[i]).collect();
+    // The template holds boron for "boranuida"; its charge is the drawing's.
+    let elements: Vec<u8> = first.order.iter().map(|&i| if els[i] == BORANUIDA { 5 } else { els[i] }).collect();
     let tpl = template(&name, &elements, &adj, &first.order);
     let mut maps: Vec<Vec<usize>> = Vec::new();
     for x in chosen {
@@ -646,6 +650,19 @@ pub struct Reading {
     pub full: bool,
     /// Ring double bonds, as template atom pairs.
     pub doubles: Vec<(usize, usize)>,
+    /// Ring triple bonds: "…-hexaen-9-yne".
+    pub triples: Vec<(usize, usize)>,
+}
+
+/// "-9-yne", "-9,11-diyn…": the triple bond part after "…en".
+fn yne_follows(rest: &str) -> bool {
+    let Some(r) = rest.strip_prefix('-') else { return false };
+    let k = r.find(|c: char| !(c.is_ascii_digit() || matches!(c, ',' | '(' | ')'))).unwrap_or(r.len());
+    if k == 0 {
+        return false;
+    }
+    let Some(w) = r[k..].strip_prefix('-') else { return false };
+    w.starts_with("yn") || MULT.iter().skip(2).any(|m| w.strip_prefix(*m).is_some_and(|x| x.starts_with("yn")))
 }
 
 /// Turn superscripts ("1³,⁷"), "1^3,7", "1^{3,7}" and "1~3,7~" into "1(3,7)".
@@ -900,7 +917,7 @@ fn read_at(s: &str, at: usize) -> Option<Reading> {
         }
         n = next;
     }
-    if !(3..=30).contains(&n) {
+    if !(3..=60).contains(&n) {
         return None;
     }
     // The alkane after the bracket, with any double bonds: "heptane", "heptan",
@@ -908,7 +925,10 @@ fn read_at(s: &str, at: usize) -> Option<Reading> {
     let after = &s[close + 1..];
     let stem = STEMS.get(n).filter(|x| !x.is_empty())?;
     let r = after.strip_prefix(*stem)?;
-    let mut doubles: Vec<usize> = Vec::new();
+    // Double bonds by their first locant, or with the other end given: "1(10)"; then any
+    // triple bonds: "hexa-1,3-dien-5-yne", "tetradec-7-yne".
+    let mut doubles: Vec<(usize, Option<usize>)> = Vec::new();
+    let mut triples: Vec<(usize, Option<usize>)> = Vec::new();
     let (tail_len, full);
     if r.starts_with("ane") {
         tail_len = 3;
@@ -918,28 +938,55 @@ fn read_at(s: &str, at: usize) -> Option<Reading> {
         full = false;
     } else {
         let several = r.starts_with("a-");
-        let body = r.strip_prefix("a-").or_else(|| r.strip_prefix('-'))?;
-        let dash = body.find('-')?;
-        for l in body[..dash].split(',') {
-            doubles.push(l.parse::<usize>().ok()?.checked_sub(1)?);
-        }
-        let word = &body[dash + 1..];
-        let m = MULT.iter().enumerate().skip(2).find(|(_, w)| word.starts_with(**w)).map(|x| x.0).unwrap_or(1);
-        if m != doubles.len() || (m > 1) != several {
+        let mut used = if several { 2 } else { 1 };
+        if !several && !r.starts_with('-') {
             return None;
         }
-        let skip = if m > 1 { MULT[m].len() } else { 0 };
-        let w = &word[skip..];
-        let used = r.len() - word.len() + skip;
-        if w.starts_with("ene") {
-            tail_len = used + 3;
-            full = true;
-        } else if w.starts_with("en") {
-            tail_len = used + 2;
-            full = false;
-        } else {
+        let mut total = 0;
+        let mut ended = None;
+        for round in 0..2 {
+            let body = &r[used..];
+            let dash = body.find('-')?;
+            let mut locs = Vec::new();
+            for l in body[..dash].split(',') {
+                match l.split_once('(') {
+                    Some((a, b)) => locs.push((a.parse::<usize>().ok()?.checked_sub(1)?, Some(b.strip_suffix(')')?.parse::<usize>().ok()?.checked_sub(1)?))),
+                    None => locs.push((l.parse::<usize>().ok()?.checked_sub(1)?, None)),
+                }
+            }
+            let word = &body[dash + 1..];
+            let m = MULT.iter().enumerate().skip(2).filter(|(_, w)| word.starts_with(**w)).max_by_key(|(_, w)| w.len()).map(|x| x.0).unwrap_or(1);
+            if m != locs.len() {
+                return None;
+            }
+            let skip = if m > 1 { MULT[m].len() } else { 0 };
+            let w = &word[skip..];
+            used += dash + 1 + skip;
+            total += m;
+            let yne = if w.starts_with("en") && round == 0 {
+                false
+            } else if w.starts_with("yn") {
+                true
+            } else {
+                return None;
+            };
+            used += 2;
+            if yne { triples.extend(locs) } else { doubles.extend(locs) }
+            // "…dien-5-yne": a triple bond part follows.
+            let rest = &r[used..];
+            if !yne && yne_follows(rest) {
+                used += 1;
+                continue;
+            }
+            ended = Some(rest.starts_with('e'));
+            break;
+        }
+        let e = ended?;
+        if (total > 1) != several {
             return None;
         }
+        full = e;
+        tail_len = used + usize::from(e);
     }
     let end = close + 1 + stem.len() + tail_len;
     if full && s[end..].chars().next().is_some_and(|c| c.is_ascii_alphabetic()) {
@@ -950,11 +997,11 @@ fn read_at(s: &str, at: usize) -> Option<Reading> {
     let mut pre = &s[..start];
     while let Some((el, w)) = HETERO.iter().find(|(_, w)| pre.ends_with(*w)) {
         let body = &pre[..pre.len() - w.len()];
-        let (body, m) = match MULT.iter().enumerate().skip(2).find(|(_, mw)| body.ends_with(**mw)) {
+        let (body, m) = match MULT.iter().enumerate().skip(2).filter(|(_, mw)| body.ends_with(**mw)).max_by_key(|(_, mw)| mw.len()) {
             Some((m, mw)) => (&body[..body.len() - mw.len()], m),
             None => (body, 1),
         };
-        let Some(body) = body.strip_suffix('-') else {
+        let Some(body) = body.strip_suffix('-').map(|b| if *el == 53 { b.strip_suffix("λ3").unwrap_or(b) } else { b }) else {
             // A ring's only heteroatom has no locant: "oxacyclododecane".
             if mono && m == 1 && elements.iter().all(|&e| e == 6) && !body.ends_with(|c: char| c.is_ascii_digit()) {
                 elements[0] = *el;
@@ -976,16 +1023,19 @@ fn read_at(s: &str, at: usize) -> Option<Reading> {
     if mono && elements.iter().all(|&e| e == 6) {
         return None;
     }
-    let pairs: Vec<(usize, usize)> = doubles
-        .iter()
-        .map(|&k| {
-            let mut nbs: Vec<usize> = bonds.iter().filter_map(|&(p, q)| if p == k { Some(q) } else if q == k { Some(p) } else { None }).filter(|&o| o > k).collect();
+    let pair = |&(k, other): &(usize, Option<usize>)| {
+            let mut nbs: Vec<usize> = bonds.iter().filter_map(|&(p, q)| if p == k { Some(q) } else if q == k { Some(p) } else { None }).collect();
+            if let Some(o) = other {
+                return nbs.contains(&o).then_some((k, o));
+            }
+            nbs.retain(|&o| o > k);
             nbs.sort();
             nbs.first().map(|&o| (k, o))
-        })
-        .collect::<Option<_>>()?;
+    };
+    let pairs: Vec<(usize, usize)> = doubles.iter().map(pair).collect::<Option<_>>()?;
+    let triples: Vec<(usize, usize)> = triples.iter().map(pair).collect::<Option<_>>()?;
     let text = &s[start..end];
     let name = if full { format!("read:{}", text) } else { format!("read:{}e", text) };
     let tpl = kept(&name, &elements, bonds.iter().map(|&(p, q)| (p.min(q) as u8, p.max(q) as u8)).collect());
-    Some(Reading { start: pre.len(), end, template: tpl, full, doubles: pairs })
+    Some(Reading { start: pre.len(), end, template: tpl, full, doubles: pairs, triples })
 }

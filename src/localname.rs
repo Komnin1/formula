@@ -26,9 +26,19 @@ pub mod latin;
 pub mod asia;
 #[path = "localname_zh.rs"]
 pub mod zh;
-#[cfg(test)]
 #[path = "localname_back.rs"]
 mod back;
+
+/// English readings of a name typed in a language other than English (now Russian), for
+/// Name to Structure; empty for an English name.
+pub fn english_readings(name: &str) -> Vec<String> {
+    if name.chars().any(|c| ('\u{0400}'..='\u{04FF}').contains(&c)) {
+        // Only the Russian letters in lower case: "(E)", "(1S,3aR)", "1H" stay as they are.
+        let low: String = name.trim().chars().map(|c| if ('\u{0400}'..='\u{04FF}').contains(&c) { c.to_lowercase().next().unwrap_or(c) } else { c }).collect();
+        return ru::readings(&low);
+    }
+    Vec::new()
+}
 
 /// How one language writes names.
 pub struct Grammar {
@@ -140,10 +150,25 @@ pub fn spelling(prefix: &str) -> String {
 /// the systematic one can't be written in `g`. `name` works the two names out.
 pub fn names(g: Option<&'static Grammar>, name: impl Fn() -> (Option<String>, Option<String>)) -> (Option<String>, Option<String>) {
     let Some(g) = g else { return name() };
+    // A mixture "A—B (1/1)": each part in the language.
+    let (en_i, en_u) = name();
+    if let Some((body, ratio)) = en_i.as_deref().and_then(|n| n.rsplit_once(" (")).filter(|(b, _)| b.contains('—')) {
+        let parts: Option<Vec<String>> = body.split('—').map(|p| whole(g, p)).collect();
+        if let Some(parts) = parts {
+            let usual = en_u.as_deref().and_then(g.whole);
+            return (Some(format!("{} ({}", parts.join("—"), ratio)), usual.or(en_u));
+        }
+        return (en_i, en_u);
+    }
     let (iupac, usual) = if g.english_order { name() } else { in_order_of(g, &name) };
+    // A name made only in the English order (an isotope label placed by its English
+    // stand-in): shown in English rather than not at all.
+    if iupac.is_none() && en_i.is_some() {
+        return (en_i, en_u);
+    }
     let local_usual = usual.as_deref().and_then(g.whole);
     match iupac.as_deref() {
-        Some(i) => match (g.whole)(i) {
+        Some(i) => match whole(g, i) {
             // The same word for both ("бензол") is given once.
             Some(i) => {
                 let usual = local_usual.filter(|u| *u != i);
@@ -156,6 +181,25 @@ pub fn names(g: Option<&'static Grammar>, name: impl Fn() -> (Option<String>, Op
             None => (None, usual),
         },
     }
+}
+
+/// A whole name in `g`, with the amine-oxide class word: "N,N-диметилметанамин-N-оксид",
+/// "N-oxyde de N,N-diméthylméthanamine".
+fn whole(g: &Grammar, name: &str) -> Option<String> {
+    if let Some(base) = name.strip_suffix(" N-oxide") {
+        let b = (g.whole)(base)?;
+        return Some(match g.code {
+            "ru" => format!("{b}-N-оксид"),
+            "de" => format!("{b}-N-oxid"),
+            "fr" => format!("N-oxyde de {b}"),
+            "es" | "pt-BR" => format!("N-óxido de {b}"),
+            "ja" => format!("{b} N-オキシド"),
+            "ko" => format!("{b} N-옥사이드"),
+            "zh-CN" => format!("{b} N-氧化物"),
+            _ => return None,
+        });
+    }
+    (g.whole)(name)
 }
 
 /// One name (of a salt, or of a formula written as text) in the language `g`, or in English.

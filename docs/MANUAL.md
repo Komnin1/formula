@@ -1,6 +1,6 @@
 # Formula: user manual
 
-For Formula 0.0.17. The shortcuts are the Mac ones; on Windows and Linux use Ctrl for ⌘ and Alt
+For Formula 0.0.47. The shortcuts are the Mac ones; on Windows and Linux use Ctrl for ⌘ and Alt
 for ⌥. In the menus, ▸ means "then choose".
 
 - [1. First steps](#1-first-steps)
@@ -229,7 +229,7 @@ MHz) and the solvent. For ¹⁵N, first label a nitrogen as ¹⁵N.
 - *Save picture…* saves the spectrum as PNG, JPEG, TIFF, SVG, PDF or EPS.
 
 **How far to trust it.** The shifts come from increment rules, corrected with the measured shifts
-of about 21,000 published compounds. A ✓ marks atoms whose surroundings occur among them; the
+of about 23,000 published compounds. A ✓ marks atoms whose surroundings occur among them; the
 others are less certain. The typical error is ±0.1 to 0.2 ppm for ¹H and ±1 to 3 ppm for ¹³C;
 single values can be further off. OH and NH shifts depend on concentration and solvent: choose
 the solvent you measure in, and expect about ±0.7 ppm. Diastereotopic protons, long-range

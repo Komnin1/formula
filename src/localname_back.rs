@@ -90,7 +90,13 @@ pub fn glued_ester(name: &str, yl: &str, parts: &Parts) -> Vec<String> {
             continue;
         }
         let tail = tail.strip_prefix('-').unwrap_or(tail);
-        for a in pieces(head, parts).iter().take(12) {
+        // A group in brackets is written without them in English: "[(9Z)-…-3-ил]бензоат" →
+        // "(9Z)-…-3-yl benzoate".
+        let mut heads = pieces(head, parts);
+        if let Some(inner) = head.strip_prefix(['(', '[', '{']).and_then(|h| h.strip_suffix([')', ']', '}'])) {
+            heads.splice(0..0, pieces(inner, parts));
+        }
+        for a in heads.iter().take(12) {
             for b in pieces(tail, parts).iter().take(40) {
                 out.push(format!("{a} {b}"));
             }
@@ -100,6 +106,7 @@ pub fn glued_ester(name: &str, yl: &str, parts: &Parts) -> Vec<String> {
 }
 
 /// Structures of common kinds: every group on every parent.
+#[cfg(test)]
 pub fn structures() -> Vec<String> {
     const GROUPS: &[&str] = &[
         "C", "CC", "C(C)C", "C(C)(C)C", "CC(C)C", "CCCCC", "F", "Cl", "Br", "I", "O", "OC", "OCC", "OC(C)C", "Oc9ccccc9", "N", "NC", "N(C)CC", "NC(C)=O", "[N+](=O)[O-]", "C#N", "C(=O)O",
@@ -125,6 +132,7 @@ pub fn structures() -> Vec<String> {
 /// Write the names of many structures in a language and read them back through `english`.
 /// FORMULA_SMILES_IN names a file with other structures. `skip` says which English names aren't
 /// put together from parts.
+#[cfg(test)]
 pub fn check(code: &str, english: &dyn Fn(&str) -> Vec<String>, skip: &dyn Fn(&str) -> bool) {
     let smiles: Vec<String> = match std::env::var_os("FORMULA_SMILES_IN") {
         Some(f) => std::fs::read_to_string(f).unwrap().lines().map(str::to_string).collect(),
@@ -142,7 +150,8 @@ pub fn check(code: &str, english: &dyn Fn(&str) -> Vec<String>, skip: &dyn Fn(&s
         let d = crate::formats::expand_labels(&d);
         let Some(en) = crate::names::structure_names(&d).0 else { continue };
         // Only names that Formula reads in English.
-        if same(&d, &en) != Some(true) || skip(&en) {
+        // Mixtures ("A—B (1/1)") are their parts, each checked on its own.
+        if same(&d, &en) != Some(true) || skip(&en) || en.contains('—') {
             continue;
         }
         let Some(local) = super::names(g, || crate::names::structure_names(&d)).0 else { continue };

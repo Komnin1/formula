@@ -1,0 +1,1263 @@
+--- a/src/nmr.rs
++++ b/src/nmr.rs
+@@ -570,16 +570,16 @@
+             for y in self.nbrs(q).filter(|y| !self.arom[*y] && *y != r) {
+                 let v = if self.carbonyl(y) {
+                     if self.h[y] > 0 {
+-                        11.0
++                        par(0, 11.0)
+                     } else if self.nbrs(y).any(|z| matches!(self.el[z], 8 | 7) && self.order(y, z) == 1) {
+-                        10.8
++                        par(1, 10.8)
+                     } else {
+-                        12.2
++                        par(2, 12.2)
+                     }
+                 } else if self.el[y] == 6 && self.adj[y].iter().any(|(z, o)| *o == 2 && self.el[*z] == 7) {
+-                    13.2
++                    par(3, 13.2)
+                 } else if self.el[y] == 7 && self.nbrs(y).filter(|z| self.el[*z] == 8).count() >= 2 {
+-                    10.6
++                    par(4, 10.6)
+                 } else {
+                     continue;
+                 };
+@@ -624,33 +624,33 @@
+         let labelled = self.iso[n] == 15;
+         let aroyl = self.nbrs(c).any(|y| self.arom[y]);
+         let hb = self.ortho_acceptor(c);
+-        let salt = if self.solvent != 2 && self.has_cation() { 2.3 } else { 0.0 };
++        let salt = if self.solvent != 2 && self.has_cation() { par(5, 2.3) } else { par(6, 0.0) };
+         let site = |shift: f64, nh: usize, jn: f64| HSite { atom: n, n: nh, shift, what: txt!("NH (amide)"), exch: false, hpos: None, jn: if labelled { jn } else { 0.0 } };
+         if self.h[n] >= 2 {
+             // ¹J(¹⁵N,H): 90.0 Hz for the H-bonded proton, 86.8 Hz for the free one.
+             if self.solvent == 2 {
+-                return vec![site(if aroyl { 8.0 } else { 7.5 } + salt * 0.5, 1, if hb { 90.0 } else { 88.5 }), site(if aroyl { 7.4 } else { 7.0 } + salt * 0.5, 1, 86.8)];
++                return vec![site(if aroyl { par(7, 8.0) } else { par(8, 7.5) } + salt * par(9, 0.5), 1, if hb { par(10, 90.0) } else { par(11, 88.5) }), site(if aroyl { par(12, 7.4) } else { par(13, 7.0) } + salt * par(14, 0.5), 1, par(15, 86.8))];
+             }
+-            let free = 5.7 + if aroyl { 0.0 } else { -0.2 } + salt * 0.5;
+-            let bonded = if hb { 8.7 } else { 6.2 + salt * 0.5 };
+-            vec![site(bonded, 1, if hb { 90.0 } else { 88.5 }), site(free, 1, 86.8)]
++            let free = par(16, 5.7) + if aroyl { par(17, 0.0) } else { par(18, -0.2) } + salt * par(19, 0.5);
++            let bonded = if hb { par(20, 8.7) } else { par(21, 6.2) + salt * par(22, 0.5) };
++            vec![site(bonded, 1, if hb { par(23, 90.0) } else { par(24, 88.5) }), site(free, 1, par(25, 86.8))]
+         } else {
+             let n_aryl = self.nbrs(n).any(|y| y != c && self.arom[y]);
+             // In DMSO the N–H is held by the solvent and far downfield; hydrazides more so.
+             let hydrazide = self.nbrs(n).any(|y| self.el[y] == 7);
+             let mut s = match (self.solvent == 2, hydrazide, n_aryl) {
+-                (true, true, _) => 11.3,
+-                (true, _, true) => 10.2,
+-                (true, ..) => 8.2 + if aroyl { 0.3 } else { 0.0 },
+-                (_, true, _) => 9.2,
+-                (_, _, true) => 7.6,
+-                _ => 6.2 + if aroyl { 0.2 } else { 0.0 },
++                (true, true, _) => par(26, 11.3),
++                (true, _, true) => par(27, 10.2),
++                (true, ..) => par(28, 8.2) + if aroyl { par(29, 0.3) } else { par(30, 0.0) },
++                (_, true, _) => par(31, 9.2),
++                (_, _, true) => par(32, 7.6),
++                _ => par(33, 6.2) + if aroyl { par(34, 0.2) } else { par(35, 0.0) },
+             };
+             s += salt;
+             if hb && self.solvent != 2 {
+-                s += 0.9;
++                s += par(36, 0.9);
+             }
+-            vec![site(s, 1, 92.0)]
++            vec![site(s, 1, par(37, 92.0))]
+         }
+     }
+ }
+@@ -670,26 +670,26 @@
+                     } else if self.carbonyl(a) {
+                         let rest: Vec<usize> = self.nbrs(a).filter(|y| !(self.el[*y] == 8 && self.order(a, *y) == 2)).collect();
+                         let s = if rest.iter().any(|y| self.el[*y] == 8) {
+-                            8.05
+-                        } else if rest.iter().any(|y| self.el[*y] == 7) {
+-                            8.15
++                            par(38, 8.05)
++                        } else if rest.iter().any(|y| self.el[*y] == 7) {
++                            par(39, 8.15)
+                         } else if rest.iter().any(|y| self.arom[*y] || self.adj[*y].iter().any(|(_, o)| *o == 2)) {
+-                            9.95
++                            par(40, 9.95)
+                         } else {
+-                            9.75
++                            par(41, 9.75)
+                         };
+                         out.push(site(s, "CHO", false));
+                     } else if self.adj[a].iter().any(|(_, o)| *o == 3) {
+                         let conj = self.nbrs(a).any(|y| self.nbrs(y).any(|z| z != a && (self.arom[z] || self.carbonyl(z))));
+-                        out.push(site(if conj { 3.05 } else { 1.95 }, "≡CH", false));
++                        out.push(site(if conj { par(42, 3.05) } else { par(43, 1.95) }, "≡CH", false));
+                     } else if let Some(b) = self.adj[a].iter().find(|(y, o)| *o == 2 && self.el[*y] == 6).map(|x| x.0) {
+                         out.extend(self.alkene_h(a, b));
+                     } else if let Some(&(y, _)) = self.adj[a].iter().find(|(y, o)| *o == 2 && self.el[*y] == 7) {
+                         // Iminium C–H (CH=N⁺) is further downfield than an imine's.
+                         if self.charge[y] > 0 {
+-                            out.push(site(9.0, "CH=N⁺", false));
++                            out.push(site(par(44, 9.0), "CH=N⁺", false));
+                         } else {
+-                            out.push(site(8.45, "CH=N", false));
++                            out.push(site(par(45, 8.45), "CH=N", false));
+                         }
+                     } else if self.sp3(a) {
+                         let (s, w) = self.sp3_h(a);
+@@ -703,31 +703,31 @@
+                     let nb: Vec<usize> = self.nbrs(a).collect();
+                     let oxo = |y: usize| self.adj[y].iter().filter(|(z, o)| *o == 2 && self.el[*z] == 8).count();
+                     let (s, what) = match nb.first() {
+-                        Some(&y) if self.carbonyl(y) => (if self.nbrs(y).any(|z| self.arom[z]) { 12.0 } else { 11.5 }, "COOH"),
++                        Some(&y) if self.carbonyl(y) => (if self.nbrs(y).any(|z| self.arom[z]) { par(46, 12.0) } else { par(47, 11.5) }, "COOH"),
+                         // Sulfonic and phosphoric/phosphonic acids.
+-                        Some(&y) if self.el[y] == 16 && oxo(y) >= 2 => (11.0, "SO3H"),
+-                        Some(&y) if self.el[y] == 15 && oxo(y) >= 1 => (10.5, "P–OH"),
++                        Some(&y) if self.el[y] == 16 && oxo(y) >= 2 => (par(48, 11.0), "SO3H"),
++                        Some(&y) if self.el[y] == 15 && oxo(y) >= 1 => (par(49, 10.5), "P–OH"),
+                         // Oximes C=N–OH.
+-                        Some(&y) if self.el[y] == 7 && self.charge[y] == 0 && self.adj[y].iter().any(|(_, o)| *o == 2) => (9.5, "=N–OH"),
++                        Some(&y) if self.el[y] == 7 && self.charge[y] == 0 && self.adj[y].iter().any(|(_, o)| *o == 2) => (par(50, 9.5), "=N–OH"),
+                         Some(&y) if self.arom[y] => match self.ortho_hbond(y) {
+                             Some(v) => (v, txt!("OH (H-bonded)")),
+-                            None => (5.5, "OH"),
++                            None => (par(51, 5.5), "OH"),
+                         },
+                         Some(&y) if self.adj[y].iter().any(|(_, o)| *o == 2) => {
+                             // Enols of 1,3-dicarbonyls, H-bonded in a six-membered ring
+                             // (acetylacetone enol 15.5).
+                             let enol = self.adj[y].iter().any(|(z, o)| *o == 2 && self.el[*z] == 6 && self.nbrs(*z).any(|w| w != y && self.carbonyl(w)));
+-                            if enol { (15.5, txt!("enol OH (H-bonded)")) } else { (5.5, "OH") }
++                            if enol { (par(52, 15.5), txt!("enol OH (H-bonded)")) } else { (par(53, 5.5), "OH") }
+                         }
+-                        Some(_) => (2.0, "OH"),
+-                        None => (1.56, "OH"),
++                        Some(_) => (par(54, 2.0), "OH"),
++                        None => (par(55, 1.56), "OH"),
+                     };
+                     // DMSO holds free O–H protons further downfield.
+                     let s = match (self.solvent == 2, what) {
+-                        (true, "COOH") => 12.9,
+-                        (true, "=N–OH") => 11.4,
+-                        (true, "OH") if s > 5.0 => 9.6,
+-                        (true, "OH") if s < 5.0 && nb.len() == 1 => 4.9,
++                        (true, "COOH") => par(56, 12.9),
++                        (true, "=N–OH") => par(57, 11.4),
++                        (true, "OH") if s > 5.0 => par(58, 9.6),
++                        (true, "OH") if s < 5.0 && nb.len() == 1 => par(59, 4.9),
+                         _ => s,
+                     };
+                     out.push(site(s, what, true));
+@@ -739,15 +739,15 @@
+                     let aryl = nb.iter().any(|y| self.arom[*y]);
+                     let (s, what) = if self.arom[a] {
+                         let more_n = self.aring_of(a).is_some_and(|r| r.iter().filter(|x| self.el[**x] == 7).count() > 1);
+-                        (if more_n { 13.5 } else { 14.5 }, txt!("NH⁺ (aromatic)"))
++                        (if more_n { par(60, 13.5) } else { par(61, 14.5) }, txt!("NH⁺ (aromatic)"))
+                     } else if let Some(&(c, _)) = self.adj[a].iter().find(|(y, o)| *o == 2 && self.el[*y] == 6) {
+                         // Amidinium and guanidinium N–H share the charge and are less shifted.
+-                        if self.nbrs(c).any(|y| y != a && self.el[y] == 7) { (8.5, txt!("NH⁺ (amidinium)")) } else { (13.0, txt!("NH⁺ (iminium)")) }
++                        if self.nbrs(c).any(|y| y != a && self.el[y] == 7) { (par(62, 8.5), txt!("NH⁺ (amidinium)")) } else { (par(63, 13.0), txt!("NH⁺ (iminium)")) }
+                     } else {
+                         match self.h[a] {
+-                            1 => (if aryl { 10.5 } else { 11.5 }, txt!("NH⁺ (ammonium)")),
+-                            2 => (if aryl { 10.0 } else { 9.5 }, txt!("NH₂⁺ (ammonium)")),
+-                            _ => (if aryl { 10.0 } else { 8.2 }, txt!("NH₃⁺ (ammonium)")),
++                            1 => (if aryl { par(64, 10.5) } else { par(65, 11.5) }, txt!("NH⁺ (ammonium)")),
++                            2 => (if aryl { par(66, 10.0) } else { par(67, 9.5) }, txt!("NH₂⁺ (ammonium)")),
++                            _ => (if aryl { par(68, 10.0) } else { par(69, 8.2) }, txt!("NH₃⁺ (ammonium)")),
+                         }
+                     };
+                     out.push(site(s, what, true));
+@@ -759,58 +759,58 @@
+                     let aryl = nb.iter().any(|y| self.arom[*y]);
+                     let s = if nb.iter().any(|y| self.thiocarbonyl(*y)) {
+                         // Thioamides, thioureas, thiosemicarbazides.
+-                        if dmso { if aryl { 10.0 } else { 9.0 } } else if aryl { 8.2 } else { 7.2 }
++                        if dmso { if aryl { par(70, 10.0) } else { par(71, 9.0) } } else if aryl { par(72, 8.2) } else { par(73, 7.2) }
+                     } else if acyl {
+                         match (self.h[a] >= 2, aryl) {
+-                            (true, _) => if dmso { 7.3 } else { 5.2 },
+-                            (_, true) => if dmso { 10.2 } else { 7.4 },
+-                            _ => if dmso { 7.8 } else { 5.6 },
++                            (true, _) => if dmso { par(74, 7.3) } else { par(75, 5.2) },
++                            (_, true) => if dmso { par(76, 10.2) } else { par(77, 7.4) },
++                            _ => if dmso { par(78, 7.8) } else { par(79, 5.6) },
+                         }
+                     } else if self.arom[a] {
+                         let more_n = self.aring_of(a).is_some_and(|r| r.iter().filter(|x| self.el[**x] == 7).count() > 1);
+                         match (more_n, dmso) {
+-                            (true, true) => 12.8,
+-                            (true, _) => 10.5,
+-                            (_, true) => 11.3,
+-                            _ => 8.1,
++                            (true, true) => par(80, 12.8),
++                            (true, _) => par(81, 10.5),
++                            (_, true) => par(82, 11.3),
++                            _ => par(83, 8.1),
+                         }
+                     } else if nb.iter().any(|y| self.el[*y] == 7 && self.adj[*y].iter().any(|(_, o)| *o == 2)) {
+                         // Hydrazones N–H.
+-                        if dmso { 10.6 } else { 8.0 }
++                        if dmso { par(84, 10.6) } else { par(85, 8.0) }
+                     } else if aryl {
+                         match (self.h[a] >= 2, dmso) {
+-                            (true, true) => 5.7,
+-                            (false, true) => 7.8,
+-                            (true, _) => 3.9,
+-                            _ => 5.0,
++                            (true, true) => par(86, 5.7),
++                            (false, true) => par(87, 7.8),
++                            (true, _) => par(88, 3.9),
++                            _ => par(89, 5.0),
+                         }
+                     } else if dmso {
+-                        2.3
++                        par(90, 2.3)
+                     } else {
+-                        1.4
++                        par(91, 1.4)
+                     };
+                     // ¹J(¹⁵N,H): pyrrole-type ≈ 97, arylamine ≈ 85, alkylamine ≈ 75 Hz.
+                     let jn = if self.iso[a] != 15 {
+-                        0.0
++                        par(92, 0.0)
+                     } else if self.arom[a] {
+-                        97.0
++                        par(93, 97.0)
+                     } else if nb.iter().any(|y| self.arom[*y]) {
+-                        85.0
++                        par(94, 85.0)
+                     } else {
+-                        75.0
++                        par(95, 75.0)
+                     };
+                     out.push(HSite { jn, ..site(s, "NH", true) });
+                 }
+                 16 => {
+                     let ar = self.nbrs(a).any(|y| self.arom[y]);
+-                    out.push(site(if ar { 3.4 } else { 1.4 }, "SH", true));
++                    out.push(site(if ar { par(96, 3.4) } else { par(97, 1.4) }, "SH", true));
+                 }
+                 15 => {
+                     let s = match self.p_kind(a) {
+-                        PKind::P3 => if self.nbrs(a).any(|y| self.arom[y]) { 4.0 } else { 2.8 },
+-                        PKind::Ester => 6.8,
+-                        PKind::Plus => 7.5,
+-                        _ => 8.0,
++                        PKind::P3 => if self.nbrs(a).any(|y| self.arom[y]) { par(98, 4.0) } else { par(99, 2.8) },
++                        PKind::Ester => par(100, 6.8),
++                        PKind::Plus => par(101, 7.5),
++                        _ => par(102, 8.0),
+                     };
+                     out.push(site(s, "PH", false));
+                 }
+@@ -831,21 +831,21 @@
+             _ => "CH",
+         };
+         if subs.is_empty() {
+-            return (0.23, what);
++            return (par(103, 0.23), what);
+         }
+         let mut s = match self.h[a] {
+             3 => {
+                 let (x, k) = subs[0];
+                 // A methyl ketone on an aromatic ring (acetophenone 2.6).
+                 let ar_ketone = k == Sub::Cor && self.nbrs(x).any(|y| y != a && self.arom[y]);
+-                incr(k).ch3 + if ar_ketone { 0.45 } else { 0.0 }
++                inc_par(k, 0) + if ar_ketone { par(104, 0.45) } else { par(105, 0.0) }
+             }
+             n => {
+-                let mut z: f64 = subs.iter().map(|x| incr(x.1).z).sum();
++                let mut z: f64 = subs.iter().map(|x| inc_par(x.1, 1)).sum();
+                 if z > 3.0 {
+-                    z = 3.0 + 0.6 * (z - 3.0);
++                    z = par(106, 3.0) + par(107, 0.6) * (z - par(108, 3.0));
+                 }
+-                (if n == 2 { 1.25 } else { 1.50 }) + z
++                (if n == 2 { par(109, 1.25) } else { par(110, 1.50) }) + z
+             }
+         };
+         // β effects of groups on neighbouring sp3 carbons.
+@@ -855,21 +855,21 @@
+                 continue;
+             }
+             for y in self.nbrs(x).filter(|y| *y != a && self.el[*y] > 1) {
+-                beta += incr(self.sub(x, y)).beta_h;
++                beta += inc_par(self.sub(x, y), 2);
+             }
+         }
+-        s += beta.min(1.0);
++        s += beta.min(par(111, 1.0));
+         // Next to N⁺ (ammonium, iminium).
+         if subs.iter().any(|(x, k)| self.charge[*x] > 0 && matches!(k, Sub::Nr | Sub::Imine)) {
+-            s += 0.9;
++            s += par(112, 0.9);
+         }
+         if let Some(r) = self.ring_of(a) {
+             s += match r.len() {
+-                3 => -0.7,
+-                4 => 0.7,
+-                5 => 0.25,
+-                6 => 0.18,
+-                _ => 0.1,
++                3 => par(113, -0.7),
++                4 => par(114, 0.7),
++                5 => par(115, 0.25),
++                6 => par(116, 0.18),
++                _ => par(117, 0.1),
+             };
+         }
+         (s.clamp(-0.5, 7.5), what)
+@@ -878,7 +878,7 @@
+     /// Aromatic C–H: base value for the ring (benzene, fused, heteroaromatic) plus the
+     /// ortho/meta/para increments of the ring's substituents.
+     fn aromatic_h(&self, a: usize) -> f64 {
+-        let Some(r) = self.aring_of(a).cloned() else { return 7.3 };
++        let Some(r) = self.aring_of(a).cloned() else { return par(118, 7.3) };
+         let s = self.fused_with(&r);
+         let fused = s.len() > r.len();
+         let het: Vec<usize> = r.iter().copied().filter(|x| self.hetero(*x)).collect();
+@@ -886,19 +886,19 @@
+         let mut base = if r.len() == 6 {
+             if het.is_empty() {
+                 if fused {
+-                    if self.nbrs(a).any(junction) { 7.80 } else { 7.45 }
++                    if self.nbrs(a).any(junction) { par(119, 7.80) } else { par(120, 7.45) }
+                 } else {
+-                    7.27
++                    par(121, 7.27)
+                 }
+             } else {
+                 let near = het.iter().filter(|x| self.ring_dist(&r, a, **x) == 1).count();
+                 let d = het.iter().map(|x| self.ring_dist(&r, a, *x)).min().unwrap_or(3);
+                 (match (near, d) {
+-                    (2.., _) => 9.2,
+-                    (_, 1) => 8.6,
+-                    (_, 2) => 7.3,
+-                    _ => 7.7,
+-                }) + if fused { 0.1 } else { 0.0 }
++                    (2.., _) => par(122, 9.2),
++                    (_, 1) => par(123, 8.6),
++                    (_, 2) => par(124, 7.3),
++                    _ => par(125, 7.7),
++                }) + if fused { par(126, 0.1) } else { par(127, 0.0) }
+             }
+         } else {
+             let adj_het: Vec<usize> = het.iter().copied().filter(|x| self.ring_dist(&r, a, *x) == 1).collect();
+@@ -912,14 +912,14 @@
+             (match adj_het.len() {
+                 2.. => {
+                     if adj_het.iter().any(|x| self.el[*x] == 16) {
+-                        8.8
++                        par(128, 8.8)
+                     } else {
+-                        7.9
++                        par(129, 7.9)
+                     }
+                 }
+-                1 => [7.4, 7.3, 6.7, 7.5, 7.0][kind(adj_het[0])],
+-                _ => het.first().map(|x| [6.4, 7.1, 6.2, 7.1, 6.8][kind(*x)]).unwrap_or(6.5),
+-            }) + if fused { 0.2 } else { 0.0 }
++                1 => [par(130, 7.4), par(131, 7.3), par(132, 6.7), par(133, 7.5), par(134, 7.0)][kind(adj_het[0])],
++                _ => het.first().map(|x| [par(135, 6.4), par(136, 7.1), par(137, 6.2), par(138, 7.1), par(139, 6.8)][kind(*x)]).unwrap_or(par(140, 6.5)),
++            }) + if fused { par(141, 0.2) } else { par(142, 0.0) }
+         };
+         for &q in &r {
+             let d = self.ring_dist(&r, a, q);
+@@ -930,7 +930,7 @@
+                 if s.contains(&x) || self.el[x] <= 1 {
+                     continue;
+                 }
+-                base += incr(self.sub(q, x)).ar_h[d - 1];
++                base += inc_par(self.sub(q, x), 3 + d - 1);
+             }
+         }
+         base
+@@ -953,16 +953,16 @@
+             if k == Sub::Alkyl {
+                 // CH2–O, CH2–N or CH2–halogen behave differently from plain alkyl.
+                 if self.nbrs(x).any(|y| y != from && matches!(self.el[y], 8 | 7)) {
+-                    return [0.64, -0.01, -0.02];
++                    return [par(143, 0.64), par(144, -0.01), par(145, -0.02)];
+                 }
+                 if self.nbrs(x).any(|y| y != from && matches!(self.el[y], 9 | 17 | 35 | 53)) {
+-                    return [0.70, 0.11, -0.04];
++                    return [par(146, 0.70), par(147, 0.11), par(148, -0.04)];
+                 }
+             }
+             if k == Sub::Vinyl {
+-                return [1.24, 0.02, -0.05];
++                return [par(149, 1.24), par(150, 0.02), par(151, -0.05)];
+             }
+-            incr(k).al_h
++            [inc_par(k, 10), inc_par(k, 11), inc_par(k, 12)]
+         };
+         let n_each = if hdirs.len() == 2 { 1 } else { self.h[a] };
+         hdirs
+@@ -970,7 +970,7 @@
+             .map(|hd| {
+                 let hp = pa + *hd;
+                 let side_h = cross(axis, hp - pa).signum();
+-                let mut s = 5.25;
++                let mut s = par(152, 5.25);
+                 for &x in heavy.iter().filter(|x| **x != b) {
+                     s += vals(a, x)[0];
+                 }
+@@ -1187,60 +1187,60 @@
+             let n: Vec<usize> = rest.iter().copied().filter(|y| self.el[*y] == 7).collect();
+             let c_conj = rest.iter().filter(|y| self.el[**y] == 6 && conj(**y)).count();
+             let s = match (o.len(), n.len()) {
+-                (2, _) => 155.0,
+-                (1, 1) => 156.0,
+-                (0, 2) => 158.0,
++                (2, _) => par(153, 155.0),
++                (1, 1) => par(154, 156.0),
++                (0, 2) => par(155, 158.0),
+                 (1, 0) => {
+                     let oo = o[0];
+                     if self.h[oo] > 0 || self.adj[oo].len() == 1 {
+-                        if c_conj > 0 { 172.0 } else { 178.0 }
++                        if c_conj > 0 { par(156, 172.0) } else { par(157, 178.0) }
+                     } else if self.nbrs(oo).any(|z| z != a && self.carbonyl(z)) {
+-                        167.0
++                        par(158, 167.0)
+                     } else if self.h[a] > 0 {
+-                        161.0
++                        par(159, 161.0)
+                     } else if c_conj > 0 {
+-                        166.5
++                        par(160, 166.5)
+                     } else {
+-                        171.0
++                        par(161, 171.0)
+                     }
+                 }
+                 (0, 1) => {
+                     if self.h[a] > 0 {
+-                        162.0
++                        par(162, 162.0)
+                     } else if c_conj > 0 {
+-                        168.0
++                        par(163, 168.0)
+                     } else {
+-                        172.0
++                        par(164, 172.0)
+                     }
+                 }
+                 _ => {
+                     if rest.iter().any(|y| self.el[*y] == 17) {
+-                        170.0
++                        par(165, 170.0)
+                     } else if rest.iter().any(|y| matches!(self.el[*y], 14 | 32)) {
+                         // Acylsilanes and acylgermanes.
+-                        if c_conj > 0 { 235.0 } else { 245.0 }
++                        if c_conj > 0 { par(166, 235.0) } else { par(167, 245.0) }
+                     } else if rest.iter().any(|y| matches!(self.el[*y], 16 | 34 | 52)) {
+                         // Thio- and selenoesters.
+-                        if c_conj > 0 { 190.5 } else { 195.5 }
++                        if c_conj > 0 { par(168, 190.5) } else { par(169, 195.5) }
+                     } else if self.h[a] > 0 {
+-                        if c_conj > 0 { 192.0 } else { 201.0 }
++                        if c_conj > 0 { par(170, 192.0) } else { par(171, 201.0) }
+                     } else {
+                         match c_conj {
+                             0 => match self.ring_of(a).map(|r| r.len()) {
+-                                Some(5) => 219.0,
+-                                Some(6) => 211.0,
+-                                _ => 208.0,
++                                Some(5) => par(172, 219.0),
++                                Some(6) => par(173, 211.0),
++                                _ => par(174, 208.0),
+                             },
+-                            1 => 198.0,
++                            1 => par(175, 198.0),
+                             // Both neighbours conjugated: quinones 183, chromones, quinolones and
+                             // the like (O or N in the ring) 177, aryl vinyl ketones 190, diaryl
+                             // ketones 196.
+                             _ => match self.rings.iter().find(|r| r.len() == 6 && r.contains(&a)) {
+-                                Some(r) if r.iter().any(|x| *x != a && self.carbonyl(*x) && self.nbrs(*x).all(|y| self.el[y] != 7)) => 183.0,
+-                                Some(r) if r.iter().any(|x| self.hetero(*x)) => 177.0,
+-                                Some(_) => 185.0,
+-                                None if rest.iter().any(|y| !self.arom[*y]) => 190.0,
+-                                None => 196.0,
++                                Some(r) if r.iter().any(|x| *x != a && self.carbonyl(*x) && self.nbrs(*x).all(|y| self.el[y] != 7)) => par(176, 183.0),
++                                Some(r) if r.iter().any(|x| self.hetero(*x)) => par(177, 177.0),
++                                Some(_) => par(178, 185.0),
++                                None if rest.iter().any(|y| !self.arom[*y]) => par(179, 190.0),
++                                None => par(180, 196.0),
+                             },
+                         }
+                     }
+@@ -1252,26 +1252,26 @@
+         // 235); C=Se is a little further downfield.
+         if let (true, Some(y)) = (!self.arom[a], self.adj[a].iter().find(|(y, o)| *o == 2 && matches!(self.el[*y], 16 | 34 | 52)).map(|x| x.0)) {
+             if self.adj[a].iter().filter(|(_, o)| *o == 2).count() >= 2 {
+-                return Some((if nb.iter().any(|x| self.el[*x] == 7) { 136.0 } else { 190.0 }, "=C="));
++                return Some((if nb.iter().any(|x| self.el[*x] == 7) { par(181, 136.0) } else { par(182, 190.0) }, "=C="));
+             }
+             let n = |e: &[u8]| nb.iter().filter(|x| **x != y && e.contains(&(self.el[**x]))).count();
+             let s = match (n(&[7]), n(&[8]), n(&[16, 34])) {
+-                (2, _, _) => 180.0,
+-                (1, 0, 1) => 195.0,
+-                (1, 1, _) => 188.0,
+-                (0, 0, 2) => 222.0,
+-                (0, 1, 1) => 214.0,
+-                (0, 2, _) => 195.0,
+-                (0, 1, 0) => 212.0,
+-                (0, 0, 1) => 226.0,
+-                (1, 0, 0) => 200.0,
+-                _ => 235.0,
++                (2, _, _) => par(183, 180.0),
++                (1, 0, 1) => par(184, 195.0),
++                (1, 1, _) => par(185, 188.0),
++                (0, 0, 2) => par(186, 222.0),
++                (0, 1, 1) => par(187, 214.0),
++                (0, 2, _) => par(188, 195.0),
++                (0, 1, 0) => par(189, 212.0),
++                (0, 0, 1) => par(190, 226.0),
++                (1, 0, 0) => par(191, 200.0),
++                _ => par(192, 235.0),
+             };
+-            return Some((if self.el[y] == 16 { s } else { s + 3.0 }, if self.el[y] == 16 { "C=S" } else { "C=Se" }));
++            return Some((if self.el[y] == 16 { s } else { s + par(193, 3.0) }, if self.el[y] == 16 { "C=S" } else { "C=Se" }));
+         }
+         if self.adj[a].iter().any(|(y, o)| *o == 3 && self.el[*y] == 7) {
+             let ar = nb.iter().any(|y| self.arom[*y]);
+-            return Some((if ar { 118.8 } else { 119.5 }, "C≡N"));
++            return Some((if ar { par(194, 118.8) } else { par(195, 119.5) }, "C≡N"));
+         }
+         if self.arom[a] {
+             return Some((self.aromatic_c(a), "Ar C"));
+@@ -1280,53 +1280,53 @@
+             // Allenes 207, isocyanates 124, carbodiimides 140, ketenimines 190.
+             let n = nb.iter().filter(|x| self.el[**x] == 7).count();
+             let o = nb.iter().any(|x| self.el[*x] == 8);
+-            return Some((match (n, o) { (2.., _) => 140.0, (1, true) => 124.0, (1, _) => 190.0, (_, true) => 200.0, _ => 207.0 }, "=C="));
++            return Some((match (n, o) { (2.., _) => par(196, 140.0), (1, true) => par(197, 124.0), (1, _) => par(198, 190.0), (_, true) => par(199, 200.0), _ => par(200, 207.0) }, "=C="));
+         }
+         if self.adj[a].iter().any(|(y, o)| *o == 2 && self.el[*y] == 7) {
+             // Diazo compounds C=N⁺=N⁻.
+             if self.adj[a].iter().any(|(y, o)| *o == 2 && self.el[*y] == 7 && self.charge[*y] > 0 && self.adj[*y].iter().any(|(z, p)| *z != a && *p >= 2 && self.el[*z] == 7)) {
+-                return Some((62.0, "C=N"));
++                return Some((par(201, 62.0), "C=N"));
+             }
+             let oxime = self.adj[a].iter().any(|(y, o)| *o == 2 && self.el[*y] == 7 && self.nbrs(*y).any(|z| self.el[z] == 8));
+-            return Some((if oxime { 150.0 } else { 160.0 }, "C=N"));
++            return Some((if oxime { par(202, 150.0) } else { par(203, 160.0) }, "C=N"));
+         }
+         if let Some(b) = self.adj[a].iter().find(|(_, o)| *o == 3).map(|x| x.0) {
+             let mut s: f64 = 72.0;
+             for x in nb.iter().copied().filter(|x| *x != b && self.el[*x] > 1) {
+                 s += match self.sub(a, x) {
+-                    Sub::Alkyl => 10.5,
+-                    Sub::Aryl | Sub::Vinyl => 11.5,
+-                    Sub::Cor | Sub::Coor | Sub::Cooh | Sub::Cho => 6.0,
+-                    _ => 8.0,
++                    Sub::Alkyl => par(204, 10.5),
++                    Sub::Aryl | Sub::Vinyl => par(205, 11.5),
++                    Sub::Cor | Sub::Coor | Sub::Cooh | Sub::Cho => par(206, 6.0),
++                    _ => par(207, 8.0),
+                 };
+             }
+             for x in self.nbrs(b).filter(|x| *x != a && self.el[*x] > 1) {
+                 s += match self.sub(b, x) {
+-                    Sub::Alkyl => -5.5,
+-                    Sub::Aryl | Sub::Vinyl => 5.2,
+-                    Sub::Cor | Sub::Coor | Sub::Cooh | Sub::Cho => 8.0,
+-                    _ => 0.0,
++                    Sub::Alkyl => par(208, -5.5),
++                    Sub::Aryl | Sub::Vinyl => par(209, 5.2),
++                    Sub::Cor | Sub::Coor | Sub::Cooh | Sub::Cho => par(210, 8.0),
++                    _ => par(211, 0.0),
+                 };
+             }
+             return Some((s, "C≡C"));
+         }
+         if let Some(b) = self.adj[a].iter().find(|(y, o)| *o == 2 && self.el[*y] == 6).map(|x| x.0) {
+-            let mut s = 123.3;
++            let mut s = par(212, 123.3);
+             // The carbon's own side: α, β, γ; the other end's: α', β', γ'.
+             for (c, sign) in [(a, 0usize), (b, 1)] {
+                 let other = if c == a { b } else { a };
+                 for x in self.nbrs(c).filter(|x| *x != other && self.el[*x] > 1) {
+                     let k = self.sub(c, x);
+                     if k == Sub::Alkyl && self.el[x] == 6 {
+-                        s += [10.6, -7.9][sign];
++                        s += [par(213, 10.6), par(214, -7.9)][sign];
+                         for y in self.nbrs(x).filter(|y| *y != c && self.el[*y] > 1) {
+-                            s += [7.2, -1.8][sign];
++                            s += [par(215, 7.2), par(216, -1.8)][sign];
+                             for _z in self.nbrs(y).filter(|z| *z != x && self.el[*z] > 1) {
+-                                s += [-1.5, 1.5][sign];
++                                s += [par(217, -1.5), par(218, 1.5)][sign];
+                             }
+                         }
+                     } else {
+-                        s += incr(k).al_c[sign];
++                        s += inc_par(k, 13 + sign);
+                     }
+                 }
+             }
+@@ -1346,11 +1346,11 @@
+         // CF3 and CF2 don't add up from increments.
+         match self.nbrs(a).filter(|x| self.el[*x] == 9).count() {
+             0 | 1 => {}
+-            2 => return if self.h[a] > 0 { 113.0 } else { 117.0 },
+-            _ => return if self.nbrs(a).any(|x| self.el[x] == 16) { 125.0 } else { 122.5 },
++            2 => return if self.h[a] > 0 { par(219, 113.0) } else { par(220, 117.0) },
++            _ => return if self.nbrs(a).any(|x| self.el[x] == 16) { par(221, 125.0) } else { par(222, 122.5) },
+         }
+-        let mut s = -2.3;
+-        let gp = [9.1, 9.4, -2.5, 0.3];
++        let mut s = par(223, -2.3);
++        let gp = [par(224, 9.1), par(225, 9.4), par(226, -2.5), par(227, 0.3)];
+         let mut dist: HashMap<usize, usize> = HashMap::new();
+         dist.insert(a, 0);
+         let mut q = VecDeque::new();
+@@ -1369,14 +1369,14 @@
+                     s += gp[d];
+                     q.push_back(v);
+                 } else if d < 3 {
+-                    let mut x = incr(self.sub(u, v)).c[d];
++                    let mut x = inc_par(self.sub(u, v), 15 + d);
+                     // Heteroatoms on an inner carbon add less than on a chain end.
+                     if d == 0 && matches!(self.el[v], 7 | 8) && self.nbrs(a).filter(|y| self.el[*y] == 6).count() >= 2 {
+-                        x -= 6.0;
++                        x -= par(228, 6.0);
+                     }
+                     // Silyl ethers.
+                     if d == 0 && self.el[v] == 8 && self.nbrs(v).any(|y| self.el[y] == 14) {
+-                        x -= 5.0;
++                        x -= par(229, 5.0);
+                     }
+                     s += x;
+                 }
+@@ -1387,28 +1387,28 @@
+         let da = cdeg(a);
+         for x in self.nbrs(a).filter(|x| self.sp3(*x)) {
+             s += match (da, cdeg(x)) {
+-                (1, 3) => -1.1,
+-                (1, 4) => -3.4,
+-                (2, 3) => -2.5,
+-                (2, 4) => -7.2,
+-                (3, 2) => -3.7,
+-                (3, 3) => -9.5,
+-                (3, 4) => -15.0,
+-                (4, 1) => -1.5,
+-                (4, 2) => -8.4,
+-                (4, 3) => -15.0,
+-                (4, 4) => -25.0,
+-                _ => 0.0,
++                (1, 3) => par(230, -1.1),
++                (1, 4) => par(231, -3.4),
++                (2, 3) => par(232, -2.5),
++                (2, 4) => par(233, -7.2),
++                (3, 2) => par(234, -3.7),
++                (3, 3) => par(235, -9.5),
++                (3, 4) => par(236, -15.0),
++                (4, 1) => par(237, -1.5),
++                (4, 2) => par(238, -8.4),
++                (4, 3) => par(239, -15.0),
++                (4, 4) => par(240, -25.0),
++                _ => par(241, 0.0),
+             };
+         }
+         if let Some(r) = self.ring_of(a) {
+             s += match r.len() {
+-                3 => -18.7,
+-                4 => -3.0,
+-                5 => -9.0,
+-                6 => -5.0,
+-                7 => -1.3,
+-                _ => 0.0,
++                3 => par(242, -18.7),
++                4 => par(243, -3.0),
++                5 => par(244, -9.0),
++                6 => par(245, -5.0),
++                7 => par(246, -1.3),
++                _ => par(247, 0.0),
+             };
+         }
+         s.clamp(-10.0, 110.0)
+@@ -1417,24 +1417,24 @@
+     /// Aromatic carbon: base value for its ring and position plus ipso/ortho/meta/para
+     /// increments (scaled down on heteroaromatic rings).
+     fn aromatic_c(&self, a: usize) -> f64 {
+-        let Some(r) = self.aring_of(a).cloned() else { return 128.5 };
++        let Some(r) = self.aring_of(a).cloned() else { return par(248, 128.5) };
+         let s = self.fused_with(&r);
+         let het: Vec<usize> = r.iter().copied().filter(|x| self.hetero(*x)).collect();
+         let junction = self.arings.iter().filter(|q| q.contains(&a)).count() > 1;
+         let next_to_het = self.nbrs(a).any(|x| self.hetero(x) && s.contains(&x));
+         let mut base = if junction {
+-            if next_to_het { 137.0 } else { 131.0 }
++            if next_to_het { par(249, 137.0) } else { par(250, 131.0) }
+         } else if r.len() == 6 {
+             if het.is_empty() {
+-                if s.len() > r.len() { 127.0 } else { 128.5 }
++                if s.len() > r.len() { par(251, 127.0) } else { par(252, 128.5) }
+             } else {
+                 let near = het.iter().filter(|x| self.ring_dist(&r, a, **x) == 1).count();
+                 let d = het.iter().map(|x| self.ring_dist(&r, a, *x)).min().unwrap_or(3);
+                 match (near, d) {
+-                    (2.., _) => 158.0,
+-                    (_, 1) => 150.0,
+-                    (_, 2) => 124.0,
+-                    _ => 136.0,
++                    (2.., _) => par(253, 158.0),
++                    (_, 1) => par(254, 150.0),
++                    (_, 2) => par(255, 124.0),
++                    _ => par(256, 136.0),
+                 }
+             }
+         } else {
+@@ -1449,16 +1449,16 @@
+             match adj_het.len() {
+                 2.. => {
+                     if adj_het.iter().all(|x| self.el[*x] == 7) {
+-                        136.0
++                        par(257, 136.0)
+                     } else {
+-                        152.0
++                        par(258, 152.0)
+                     }
+                 }
+-                1 => [143.0, 125.5, 118.0, 140.0, 130.0][kind(adj_het[0])],
+-                _ => het.first().map(|x| [110.0, 127.0, 108.0, 122.0, 125.0][kind(*x)]).unwrap_or(125.0),
++                1 => [par(259, 143.0), par(260, 125.5), par(261, 118.0), par(262, 140.0), par(263, 130.0)][kind(adj_het[0])],
++                _ => het.first().map(|x| [par(264, 110.0), par(265, 127.0), par(266, 108.0), par(267, 122.0), par(268, 125.0)][kind(*x)]).unwrap_or(par(269, 125.0)),
+             }
+         };
+-        let scale = if het.is_empty() { 1.0 } else { 0.8 };
++        let scale = if het.is_empty() { par(270, 1.0) } else { par(271, 0.8) };
+         for &q in &r {
+             let d = self.ring_dist(&r, a, q);
+             if d > 3 {
+@@ -1468,7 +1468,7 @@
+                 if s.contains(&x) || self.el[x] <= 1 {
+                     continue;
+                 }
+-                base += scale * incr(self.sub(q, x)).ar_c[d];
++                base += scale * inc_par(self.sub(q, x), 6 + d);
+             }
+         }
+         base
+@@ -2630,3 +2630,54 @@
+     }
+     v
+ }
++
++// ---- adjustable rule values (experiment)
++pub type Values = std::collections::HashMap<u32, f64>;
++pub static VALUES: std::sync::RwLock<Option<std::sync::Arc<Values>>> = std::sync::RwLock::new(None);
++thread_local! {
++    pub static MINE: std::cell::RefCell<Option<std::sync::Arc<Values>>> = const { std::cell::RefCell::new(None) };
++    pub static BUMP: std::cell::Cell<(u32, f64)> = const { std::cell::Cell::new((u32::MAX, 0.0)) };
++    pub static SEEN: std::cell::RefCell<Option<std::collections::BTreeMap<u32, f64>>> = const { std::cell::RefCell::new(None) };
++}
++pub const TABLE: u32 = 100_000;
++fn par(id: u32, default: f64) -> f64 {
++    let v = MINE.with_borrow_mut(|m| {
++        if m.is_none() {
++            *m = Some(VALUES.read().unwrap().clone().unwrap_or_else(|| {
++                let Ok(f) = std::env::var("VALS") else { return Default::default() };
++                let t = std::fs::read_to_string(f).unwrap();
++                std::sync::Arc::new(t.lines().map(|l| { let f: Vec<&str> = l.split('\t').collect(); (f[0].parse().unwrap(), f[f.len() - 2].parse().unwrap()) }).collect())
++            }));
++        }
++        m.as_ref().unwrap().get(&id).copied().unwrap_or(default)
++    });
++    SEEN.with_borrow_mut(|s| if let Some(s) = s { s.insert(id, v); });
++    let (b, d) = BUMP.get();
++    if b == id { v + d } else { v }
++}
++fn inc_par(s: Sub, f: usize) -> f64 {
++    let t = incr(s);
++    let v = [t.ch3, t.z, t.beta_h, t.ar_h[0], t.ar_h[1], t.ar_h[2], t.ar_c[0], t.ar_c[1], t.ar_c[2], t.ar_c[3], t.al_h[0], t.al_h[1], t.al_h[2], t.al_c[0], t.al_c[1], t.c[0], t.c[1], t.c[2]][f];
++    par(TABLE + s as u32 * 100 + f as u32, v)
++}
++
++pub const FIXED: &[u32] = &[100001, 100002, 5, 16, 18, 20, 21, 33, 34, 36, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 6, 9, 10, 11, 14, 15, 17, 19, 22, 23, 24, 25, 30, 35, 37, 92, 93, 94, 95, 105, 106, 107, 108, 111, 127, 142, 211, 241, 247, 270, 271];
++pub const RULES: u32 = 272;
++pub fn set_values(v: Values) {
++    *VALUES.write().unwrap() = Some(std::sync::Arc::new(v));
++    MINE.set(None);
++}
++/// Value of a rule number as it was written in the program.
++pub fn table_default(id: u32) -> f64 {
++    use Sub::*;
++    let all = [Alkyl, Cf3, Vinyl, Alkynyl, Aryl, Cho, Cor, Cooh, Coor, Conr, Cocl, Cn, Imine, Oh, Or, Oar, Ocor, Nr, Nar, Nhcor, No2, F, Cl, Br, I, Sr, So2r, P3, P5, Pplus, Si, B, Se, Te, Sn, Other];
++    let s = all[((id - TABLE) / 100) as usize];
++    let t = incr(s);
++    [t.ch3, t.z, t.beta_h, t.ar_h[0], t.ar_h[1], t.ar_h[2], t.ar_c[0], t.ar_c[1], t.ar_c[2], t.ar_c[3], t.al_h[0], t.al_h[1], t.al_h[2], t.al_c[0], t.al_c[1], t.c[0], t.c[1], t.c[2]][((id - TABLE) % 100) as usize]
++}
++pub fn table_name(id: u32) -> String {
++    use Sub::*;
++    let all = [Alkyl, Cf3, Vinyl, Alkynyl, Aryl, Cho, Cor, Cooh, Coor, Conr, Cocl, Cn, Imine, Oh, Or, Oar, Ocor, Nr, Nar, Nhcor, No2, F, Cl, Br, I, Sr, So2r, P3, P5, Pplus, Si, B, Se, Te, Sn, Other];
++    let f = ["CH3-X", "Z", "betaH", "ArH-o", "ArH-m", "ArH-p", "ArC-i", "ArC-o", "ArC-m", "ArC-p", "=CH-gem", "=CH-cis", "=CH-trans", "=C-X", "=C-beta", "C-alpha", "C-beta", "C-gamma"];
++    format!("{:?}\t{}", all[((id - TABLE) / 100) as usize], f[((id - TABLE) % 100) as usize])
++}
+--- a/src/nmrlearn.rs
++++ b/src/nmrlearn.rs
+@@ -229,6 +229,7 @@
+     pub what: String,
+     /// How much it counts in the learning (1 for a measurement).
+     pub weight: f64,
++    pub site: (usize, u64),
+ }
+ 
+ /// A predicted signal of a compound: rule-based shift, number of nuclei, surroundings.
+@@ -237,10 +238,14 @@
+     count: usize,
+     keys: nmr::EnvKeys,
+     what: String,
++    site: (usize, u64),
+ }
+ 
+ /// A compound of the report made ready for matching: its predicted signals and measured peaks.
+ pub struct Compound {
++    entry: Entry,
++    /// At most 12 atoms besides hydrogen.
++    small: f64,
+     pub source: String,
+     pub id: String,
+     solvent: u8,
+@@ -271,7 +276,7 @@
+                 let more = peaks.iter().any(|y| y.atoms[0] == a && y.shift > x.shift + 1e-6);
+                 let less = peaks.iter().any(|y| y.atoms[0] == a && y.shift < x.shift - 1e-6);
+                 let which = if more { 2 } else if less { 1 } else { 0 };
+-                Site { shift: x.shift, count: x.count, keys: nmr::site_keys(&env[a], &x.what, which), what: x.what.clone() }
++                Site { shift: x.shift, count: x.count, keys: nmr::site_keys(&env[a], &x.what, which), what: x.what.clone(), site: (a, which) }
+             })
+             .collect()
+     };
+@@ -286,7 +291,7 @@
+         }
+     }
+     exp_h.sort_by(|a, b| b.0.total_cmp(&a.0));
+-    Some(Compound { source: e.source.clone(), id: e.id.clone(), solvent, c: sites(&p.c), h: sites(&p.h), exp_c, exp_h })
++    Some(Compound { small: match doc.atoms.iter().filter(|a| a.el != 1).count() { 0..=7 => tiny_weight(), 8..=12 => small_weight(), _ => 1.0 }, entry: e.clone(), source: e.source.clone(), id: e.id.clone(), solvent, c: sites(&p.c), h: sites(&p.h), exp_c, exp_h })
+ }
+ 
+ /// The measurements of a compound, matched to its signals with the help of the corrections
+@@ -294,7 +299,7 @@
+ pub fn samples(m: &Compound, db: &ShiftDb) -> Vec<Sample> {
+     let mut out = Vec::new();
+     let now = |nucleus: u8, s: &Site| s.shift + db.lookup(nucleus, m.solvent, &s.keys).map_or(0.0, |x| x.0);
+-    let sample = |nucleus: u8, s: &Site, predicted: f64, measured: f64| Sample { nucleus, solvent: m.solvent, keys: s.keys.clone(), measured, rules: s.shift, predicted, what: s.what.clone(), weight: 1.0 };
++    let sample = |nucleus: u8, s: &Site, predicted: f64, measured: f64| Sample { nucleus, solvent: m.solvent, keys: s.keys.clone(), measured, rules: s.shift, predicted, what: s.what.clone(), weight: m.small, site: s.site };
+ 
+     // ¹³C: one measured line per set of equivalent carbons.
+     let mut pc: Vec<(f64, &Site)> = m.c.iter().map(|s| (now(13, s), s)).collect();
+@@ -455,29 +460,16 @@
+     })
+ }
+ 
+-/// The published compounds are mostly large, and what is learnt from them doesn't always hold for
+-/// small ones, where the rules for ¹H are right: they were made from such compounds. These
+-/// "measurements" say so: C–H shifts of simple compounds as the rules have them.
+-fn simple_compounds(weight: f64) -> Vec<Sample> {
++/// O–H and N–H shifts of acids, H-bonded phenols and ammonium ions as the rules have them: few
++/// articles report such simple ones, and what is learnt from others doesn't fit them.
++fn known_acids(weight: f64) -> Vec<Sample> {
+     let mut out = Vec::new();
+-    let mut all: Vec<(String, bool)> = Vec::new();
+-    for r in ["C", "CC", "CCC", "C(C)C", "CCCC", "C(C)(C)C", "Cc1ccccc1", "CC=C", "C1CCCCC1", "C1CCCC1", "c1ccccc1", "C=C"] {
+-        for x in ["", "C", "CC", "O", "OC", "OCC", "N", "N(C)C", "NC", "Cl", "Br", "I", "C#N", "[N+](=O)[O-]", "C=O", "C(C)=O", "C(O)=O", "C(=O)OC", "C(=O)OCC", "C(=O)N", "C(=O)N(C)C", "OC(C)=O", "NC(C)=O", "SC", "S(C)=O", "S(C)(=O)=O", "c1ccccc1", "C=C", "F"] {
+-            // The group goes on the first atom of the residue.
+-            let smiles = if x.is_empty() { r.to_string() } else if let Some(rest) = r.strip_prefix("c1") { format!("c1({x}){rest}") } else if let Some(rest) = r.strip_prefix("C1") { format!("C1({x}){rest}") } else { format!("C({x}){}", &r[1..]) };
+-            all.push((smiles, false));
++    for smiles in ["CC(C)=[NH+]C", "C[NH+](C)C", "CC[NH+](CC)CC", "c1cc[nH+]cc1", "CC(O)=CC(C)=O", "O=Cc1ccccc1O", "CC(=O)c1ccccc1O", "COC(=O)c1ccccc1O", "CS(=O)(=O)O", "CC=NO", "CC(O)=O", "CCC(O)=O", "OC(=O)c1ccccc1"] {
++        let Some(m) = prepare(&Entry { smiles: smiles.into(), solvent: "CDCl3".into(), ..Default::default() }) else { continue };
++        for s in m.h.iter().filter(|s| s.what.contains("OH") || s.what.contains("NH") || s.what.contains("SO3H")) {
++            out.push(Sample { nucleus: 1, solvent: m.solvent, keys: s.keys.clone(), measured: s.shift, rules: s.shift, predicted: s.shift, what: s.what.clone(), weight, site: s.site });
+         }
+     }
+-    // Well-known shifts of acids, H-bonded O–H and N⁺ compounds, also built into the rules.
+-    for smiles in ["CC(C)=[NH+]C", "C[NH+](C)C", "C[N+](C)(C)C", "C[N+](C)=Cc1ccccc1", "C[N+](C)=CC", "CC[NH+](CC)CC", "c1cc[nH+]cc1", "CC(O)=CC(C)=O", "O=Cc1ccccc1O", "CC(=O)c1ccccc1O", "COC(=O)c1ccccc1O", "CS(=O)(=O)O", "CC=NO", "CC(O)=O", "CCC(O)=O", "OC(=O)c1ccccc1"] {
+-        all.push((smiles.to_string(), true));
+-    }
+-    for (smiles, exchanging) in all {
+-        let Some(m) = prepare(&Entry { smiles, solvent: "CDCl3".into(), ..Default::default() }) else { continue };
+-        for s in m.h.iter().filter(|s| exchanging || s.what.contains("CH") || s.what == "ArH") {
+-            out.push(Sample { nucleus: 1, solvent: m.solvent, keys: s.keys.clone(), measured: s.shift, rules: s.shift, predicted: s.shift, what: s.what.clone(), weight: if exchanging { 4.0 * weight } else { weight } });
+-        }
+-    }
+     out
+ }
+ 
+@@ -485,7 +477,7 @@
+ /// with them, and so on.
+ pub fn learn(m: &[Compound], rounds: usize, o: Learning) -> ShiftDb {
+     let mut db = ShiftDb::default();
+-    let simple = simple_compounds(o.simple);
++    let simple = known_acids(o.simple);
+     for _ in 0..rounds {
+         let per = samples_of(m, &db);
+         let mut by: std::collections::BTreeMap<&str, Vec<Sample>> = Default::default();
+@@ -518,4 +510,306 @@
+     };
+     let exp = |v: Vec<f64>| v.iter().map(|x| format!("{x:.3}")).collect::<Vec<_>>().join(" ; ");
+     format!("{}\t{}\t{}\t{}\t{}\t{}\t{}\n", m.id, m.source, m.solvent, list(13, &m.c), exp(m.exp_c.clone()), list(1, &m.h), exp(m.exp_h.iter().map(|x| x.0).collect()))
++}
++
++// ---- refitting the rule values (experiment)
++use crate::nmr::{Values, BUMP, SEEN, TABLE};
++
++/// Prepares entries on all processors, with the present rule values.
++pub fn prepare_all(e: &[Entry]) -> Vec<Compound> {
++    let part = e.len().div_ceil(10).max(1);
++    std::thread::scope(|s| {
++        let hs: Vec<_> = e.chunks(part).map(|c| s.spawn(move || c.iter().filter_map(prepare).collect::<Vec<_>>())).collect();
++        hs.into_iter().flat_map(|h| h.join().unwrap()).collect()
++    })
++}
++
++struct Row {
++    y: f64,
++    w: f64,
++    c13: bool,
++    j: Vec<(u32, f64)>,
++}
++
++/// How each measured shift of a compound depends on the rule values.
++fn rows(m: &Compound, ss: &[Sample], out: &mut Vec<Row>) {
++    let Ok(doc) = formats::parse_smiles(&m.entry.smiles) else { return };
++    let all: Vec<usize> = (0..doc.atoms.len()).collect();
++    let exchange = matches!(m.entry.solvent.as_str(), "CD3OD" | "D2O" | "TFA-d");
++    let run = || {
++        let p = nmr::predict_with(&doc, &all, Options { db: DbChoice::None, exchange, solvent: m.solvent, ..Default::default() });
++        let mut v: HashMap<(u8, usize, u64), f64> = HashMap::new();
++        for (nuc, peaks) in [(1u8, &p.h), (13, &p.c)] {
++            for x in peaks.iter() {
++                let a = x.atoms[0];
++                let more = peaks.iter().any(|y| y.atoms[0] == a && y.shift > x.shift + 1e-6);
++                let less = peaks.iter().any(|y| y.atoms[0] == a && y.shift < x.shift - 1e-6);
++                v.insert((nuc, a, if more { 2 } else if less { 1 } else { 0 }), x.shift);
++            }
++        }
++        v
++    };
++    SEEN.set(Some(Default::default()));
++    let base = run();
++    let seen = SEEN.take().unwrap();
++    let at = |s: &Sample| (s.nucleus, s.site.0, s.site.1);
++    let mut same: HashMap<(u8, u64), usize> = HashMap::new();
++    ss.iter().for_each(|s| *same.entry((s.nucleus, s.keys.tree[3])).or_default() += 1);
++    let first = out.len();
++    let mut which = Vec::new();
++    for s in ss {
++        if let Some(b) = base.get(&at(s)) {
++            out.push(Row { y: s.measured - b, w: s.weight / (same[&(s.nucleus, s.keys.tree[3])] as f64).sqrt(), c13: s.nucleus == 13, j: vec![] });
++            which.push(at(s));
++        }
++    }
++    for id in seen.keys().filter(|i| !nmr::FIXED.contains(i)) {
++        BUMP.set((*id, 0.02));
++        let v = run();
++        BUMP.set((u32::MAX, 0.0));
++        for (k, w) in which.iter().enumerate() {
++            if let Some(x) = v.get(w) {
++                let d = (x - base[w]) / 0.02;
++                // Larger steps come from peaks that merge or a limit that sets in.
++                if d.abs() > 1e-6 && d.abs() < 8.0 {
++                    out[first + k].j.push((*id, d));
++                }
++            }
++        }
++    }
++}
++
++fn value_of(v: &Values, defaults: &HashMap<u32, f64>, id: u32) -> f64 {
++    v.get(&id).copied().unwrap_or_else(|| if id >= TABLE { nmr::table_default(id) } else { defaults[&id] })
++}
++
++/// Fits all rule values to the measured shifts. `defaults` holds the numbers written in the
++/// program, used only where (almost) no measurement depends on them; a table entry without data
++/// gets the average of the other substituents instead. Returns the values and how many
++/// measurements each rests on.
++pub fn refit(entries: &[Entry], defaults: &HashMap<u32, f64>, cycles: usize) -> (Values, HashMap<u32, f64>) {
++    let mut now = Values::new();
++    if std::env::var_os("FLAT").is_some() {
++        // Forget which substituent does what: every one starts with the average of its column.
++        for f in 0..18 {
++            let m = (0..36).map(|k| nmr::table_default(TABLE + k * 100 + f)).sum::<f64>() / 36.0;
++            (0..36).for_each(|k| { now.insert(TABLE + k * 100 + f, m); });
++        }
++        // Only rough hints from general chemistry, so that carbons aren't taken for one another:
++        // oxygen, nitrogen and fluorine move their own sp2 carbon downfield and the next one
++        // upfield; iodine, bromine, nitrile and alkynyl move theirs upfield.
++        let names = ["Alkyl", "Cf3", "Vinyl", "Alkynyl", "Aryl", "Cho", "Cor", "Cooh", "Coor", "Conr", "Cocl", "Cn", "Imine", "Oh", "Or", "Oar", "Ocor", "Nr", "Nar", "Nhcor", "No2", "F", "Cl", "Br", "I"];
++        for (who, own, ortho, alkene, beta) in [
++            (&["Oh", "Or", "Oar", "Ocor"][..], 25.0, -12.0, 25.0, -25.0),
++            (&["Nr", "Nar", "Nhcor"], 12.0, -10.0, 15.0, -20.0),
++            (&["F"], 35.0, -12.0, 25.0, -25.0),
++            (&["I"], -35.0, 10.0, -40.0, 5.0),
++            (&["Br"], -5.0, 5.0, -10.0, 0.0),
++            (&["Cn"], -15.0, 5.0, -15.0, 10.0),
++            (&["Alkynyl"], -5.0, 5.0, -15.0, 5.0),
++            (&["Cho", "Cor", "Cooh", "Coor", "Conr"], 5.0, 0.0, 5.0, 10.0),
++        ] {
++            for w in who {
++                let k = TABLE + names.iter().position(|n| n == w).unwrap() as u32 * 100;
++                now.extend([(k + 6, own), (k + 7, ortho), (k + 13, alkene), (k + 14, beta)]);
++            }
++        }
++        // On sp3 carbon: oxygen, fluorine and nitro move it far downfield, silicon leaves carbon and
++        // hydrogen near 0.
++        for (w, c) in [("Oh", 50.0), ("Or", 50.0), ("Oar", 50.0), ("Ocor", 50.0), ("Nr", 30.0), ("Nar", 30.0), ("Nhcor", 25.0), ("No2", 55.0), ("F", 65.0), ("Cl", 25.0), ("Br", 15.0), ("I", -10.0), ("Cn", 0.0)] {
++            now.insert(TABLE + names.iter().position(|n| *n == w).unwrap() as u32 * 100 + 15, c);
++        }
++        let si = TABLE + 30 * 100;
++        now.extend([(si, 0.0), (si + 1, -0.5), (si + 15, -5.0)]);
++        // Boron and tin are like silicon for hydrogen, tin for carbon too; tellurium and P⁺ move
++        // their own aromatic carbon upfield and the next one downfield.
++        for k in [31, 34] {
++            now.extend([(TABLE + k * 100, 0.2), (TABLE + k * 100 + 1, -0.4)]);
++        }
++        now.extend([(TABLE + 3415, -8.0), (TABLE + 3306, -15.0), (TABLE + 3307, 8.0), (TABLE + 3315, -12.0), (TABLE + 2906, -10.0), (TABLE + 2907, 5.0), (TABLE + 3006, 10.0), (TABLE + 3007, 5.0), (TABLE + 3206, 0.0), (TABLE + 3207, 4.0)]);
++    }
++    let flat = std::env::var_os("FLAT").is_some();
++    // Alkyl is what the other groups are compared with.
++    now.extend([(TABLE + 1, 0.0), (TABLE + 2, 0.0)]);
++    let mut support = HashMap::new();
++    for cycle in 0..cycles {
++        nmr::set_values(now.clone());
++        let mut comps = prepare_all(entries);
++        // Compounds with few signals first: their peaks are easily matched, whatever the rules say.
++        if std::env::var_os("FLAT").is_some() {
++            let most = [6, 10, 14].get(cycle).copied().unwrap_or(usize::MAX);
++            comps.retain(|c| c.c.len() <= most);
++        }
++        // Peaks are matched with rules and corrections learnt from these rules.
++        let db = learn(&comps, 4, Learning::default());
++        let per = samples_of(&comps, &db);
++        for step in 0..3 {
++            nmr::set_values(now.clone());
++            let work: Vec<(&Compound, &Vec<Sample>)> = comps.iter().zip(&per).collect();
++            let part = work.len().div_ceil(40).max(1);
++            let next = std::sync::atomic::AtomicUsize::new(0);
++            let chunks: Vec<_> = work.chunks(part).collect();
++            let data: Vec<Row> = std::thread::scope(|s| {
++                let hs: Vec<_> = (0..10).map(|_| s.spawn(|| {
++                    let mut out = Vec::new();
++                    loop {
++                        let k = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
++                        let Some(c) = chunks.get(k) else { break out };
++                        c.iter().for_each(|(m, ss)| rows(m, ss, &mut out));
++                    }
++                })).collect();
++                hs.into_iter().flat_map(|h| h.join().unwrap()).collect()
++            });
++            let mut ids: Vec<u32> = data.iter().flat_map(|r| r.j.iter().map(|x| x.0)).collect();
++            ids.sort_unstable();
++            ids.dedup();
++            let ix: HashMap<u32, usize> = ids.iter().enumerate().map(|(i, k)| (*k, i)).collect();
++            let n = ids.len();
++            let t0: Vec<f64> = ids.iter().map(|i| value_of(&now, defaults, *i)).collect();
++            let mut t = t0.clone();
++            for _ in 0..6 {
++                // Average of each column of the table, weighted by evidence, for entries with little.
++                let mut a = vec![0.0; n * n];
++                let mut b = vec![0.0; n];
++                for r in &data {
++                    let res = r.y - r.j.iter().map(|(i, d)| d * (t[ix[i]] - t0[ix[i]])).sum::<f64>();
++                    let far = if r.c13 { 4.0 } else { 0.3 };
++                    let w = r.w * far / res.abs().max(far);
++                    let y = r.y + r.j.iter().map(|(i, d)| d * t0[ix[i]]).sum::<f64>();
++                    for (i, d) in &r.j {
++                        let i = ix[i];
++                        b[i] += w * d * y;
++                        for (k, e) in &r.j {
++                            a[i * n + ix[k]] += w * d * e;
++                        }
++                    }
++                }
++                let diag: Vec<f64> = (0..n).map(|i| a[i * n + i]).collect();
++                let guess = guesses(&ids.iter().enumerate().filter(|x| *x.1 >= TABLE).map(|(i, id)| (*id, (t[i], diag[i]))).collect());
++                for (i, id) in ids.iter().enumerate() {
++                    let (l, mu) = if *id >= TABLE {
++                        (3.0, guess[id])
++                    } else {
++                        // N–H and O–H (typical values by kind of group and solvent) stay as they are until
++                        // the C–H rules are good enough to tell the peaks apart.
++                        (if flat && cycle < 4 && *id < 103 { 1e4 } else { 0.02 }, defaults[id])
++                    };
++                    a[i * n + i] += l;
++                    b[i] += l * mu;
++                    support.insert(*id, diag[i]);
++                }
++                // Cholesky.
++                for i in 0..n {
++                    for k in 0..=i {
++                        let mut s = a[i * n + k];
++                        for q in 0..k {
++                            s -= a[i * n + q] * a[k * n + q];
++                        }
++                        a[i * n + k] = if i == k { s.max(1e-9).sqrt() } else { s / a[k * n + k] };
++                    }
++                }
++                let mut z = b.clone();
++                for i in 0..n {
++                    for q in 0..i {
++                        z[i] -= a[i * n + q] * z[q];
++                    }
++                    z[i] /= a[i * n + i];
++                }
++                for i in (0..n).rev() {
++                    for q in i + 1..n {
++                        z[i] -= a[q * n + i] * z[q];
++                    }
++                    z[i] /= a[i * n + i];
++                }
++                t = z;
++            }
++            let mut v: Vec<f64> = data.iter().filter(|r| r.c13).map(|r| r.y.abs()).collect();
++            let mut h: Vec<f64> = data.iter().filter(|r| !r.c13).map(|r| r.y.abs()).collect();
++            println!("cycle {cycle} step {step}: {} measurements, {n} values; rules alone before this step: 1H median {:.3}, 13C {:.2}", data.len(), median(&mut h), median(&mut v));
++            for (i, id) in ids.iter().enumerate() {
++                now.insert(*id, t[i]);
++            }
++        }
++    }
++    // Table entries nothing depends on.
++    let known = now.iter().filter(|x| *x.0 >= TABLE).map(|(i, v)| (*i, (*v, support.get(i).copied().unwrap_or(0.0)))).collect();
++    for (id, v) in guesses(&known) {
++        if !support.contains_key(&id) && id != TABLE + 1 && id != TABLE + 2 {
++            now.insert(id, v);
++        }
++    }
++    nmr::set_values(now.clone());
++    (now, support)
+ }
++
++fn median(v: &mut [f64]) -> f64 {
++    v.sort_by(f64::total_cmp);
++    v.get(v.len() / 2).copied().unwrap_or(0.0)
++}
++
++fn small_weight() -> f64 {
++    static W: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
++    *W.get_or_init(|| std::env::var("SMALLW").map_or(1.0, |x| x.parse().unwrap()))
++}
++
++/// What to expect of each table entry from the others: entries of one substituent go together
++/// (one that shifts CH2 a lot shifts CH3 a lot), so a column is estimated from the column that
++/// follows it best (a line through the well-known substituents), else from its own average.
++fn guesses(known: &HashMap<u32, (f64, f64)>) -> HashMap<u32, f64> {
++    let get = |s: u32, f: u32| known.get(&(TABLE + s * 100 + f)).copied();
++    let carbon = |f: u32| matches!(f, 6..=9 | 13..);
++    let mut out = HashMap::new();
++    for f in 0..18 {
++        let (mut a, mut b) = (0.0, 0.0);
++        for (v, n) in (0..36).filter_map(|s| get(s, f)) {
++            a += v * n.min(50.0);
++            b += n.min(50.0);
++        }
++        let mean = a / f64::max(b, 1e-9);
++        // The partner: (correlation, slope, means of both, column).
++        let mut best: Option<(f64, f64, f64, f64, u32)> = None;
++        for g in (0..18).filter(|g| *g != f && carbon(*g) == carbon(f)) {
++            let p: Vec<(f64, f64)> = (0..36).filter_map(|s| Some((get(s, g)?, get(s, f)?))).filter(|(x, y)| x.1 >= 20.0 && y.1 >= 20.0).map(|(x, y)| (x.0, y.0)).collect();
++            if p.len() < 8 {
++                continue;
++            }
++            let n = p.len() as f64;
++            let (mx, my) = (p.iter().map(|x| x.0).sum::<f64>() / n, p.iter().map(|x| x.1).sum::<f64>() / n);
++            let (xx, yy, xy) = p.iter().fold((1e-9, 1e-9, 0.0), |s, x| (s.0 + (x.0 - mx).powi(2), s.1 + (x.1 - my).powi(2), s.2 + (x.0 - mx) * (x.1 - my)));
++            let c = xy / (xx * yy).sqrt();
++            if c.abs() > 0.75 && best.is_none_or(|b| c.abs() > b.0) {
++                best = Some((c.abs(), xy / xx, mx, my, g));
++            }
++        }
++        for s in 0..36 {
++            // Rare groups take after their nearest relative: boron and tin after silicon (boron
++            // not as a neighbour of carbon), tellurium after selenium.
++            let like = match s {
++                31 if matches!(f, 0..=5) => Some(30),
++                34 => Some(30),
++                33 if !matches!(f, 6 | 7 | 13 | 15) => Some(32),
++                _ => None,
++            };
++            if let Some(x) = like.and_then(|l| get(l, f)).filter(|x| x.1 >= 5.0) {
++                out.insert(TABLE + s * 100 + f, x.0);
++                continue;
++            }
++            // Tellurium and P⁺ beside an aromatic or sp³ carbon are unlike all others.
++            if let Some(v) = match (s, f) { (33, 6) => Some(-15.0), (33, 7) => Some(8.0), (33, 15) => Some(-12.0), (29, 6) => Some(-10.0), (29, 7) => Some(5.0), _ => None } {
++                out.insert(TABLE + s * 100 + f, v);
++                continue;
++            }
++            let v = match best.and_then(|b| get(s, b.4).filter(|x| x.1 >= 5.0).map(|x| b.3 + b.1 * (x.0 - b.2))) {
++                Some(v) => v,
++                None => mean,
++            };
++            out.insert(TABLE + s * 100 + f, v);
++        }
++    }
++    out
++}
++
++fn tiny_weight() -> f64 {
++    static W: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
++    *W.get_or_init(|| std::env::var("TINYW").map_or(1.0, |x| x.parse().unwrap()))
++}
+--- a/src/tests.rs
++++ b/src/tests.rs
+@@ -3458,6 +3458,9 @@
+         let p = crate::nmr::predict_with(&d, &(0..d.atoms.len()).collect::<Vec<_>>(), crate::nmr::Options { db: db.clone(), ..Default::default() });
+         let gh: Vec<f64> = p.h.iter().map(|x| x.shift).collect();
+         let gc: Vec<f64> = p.c.iter().map(|x| x.shift).collect();
++        if std::env::var_os("SHOW").is_some() {
++            println!("  {smi}: {:?} / {h:?}", gh.iter().map(|x| (x * 100.0).round() / 100.0).collect::<Vec<_>>());
++        }
+         if gh.len() == h.len() {
+             eh.extend(gh.iter().zip(*h).map(|(a, b)| (a - b).abs()));
+         }
+@@ -3510,4 +3513,45 @@
+     assert_eq!(n("δ 12.21 (s, 1H, CO2H), 7.2 (m, 4H, C6H4), 8.9 (d, J = 4.4 Hz, 2H), 1.0 (C6H5, 5H)"), [1, 4, 2, 5]);
+     let p = parse_peaks("δ 173.9, 166, 25.4, −4.7");
+     assert_eq!(p.iter().map(|x| x.lo).collect::<Vec<_>>(), [173.9, 166.0, 25.4, -4.7]);
++}
++
++#[test]
++#[ignore]
++fn refit_rules() {
++    use crate::nmrlearn::*;
++    let names: Vec<&str> = include_str!("../par_names.txt").lines().collect();
++    let defaults: std::collections::HashMap<u32, f64> = names.iter().enumerate().map(|(i, n)| (i as u32, n.rsplit('[').next().unwrap().trim_end_matches(']').parse().unwrap())).collect();
++    let skip: Vec<&str> = include_str!("../tools/nmr_not_used.txt").lines().map(|l| l.split_whitespace().next().unwrap_or("")).collect();
++    let mut all = Vec::new();
++    for p in std::env::var("FORMULA_NMR_REPORTS").unwrap().split(':') {
++        all.extend(parse_report(&std::fs::read_to_string(p).unwrap()).into_iter().filter(|e| !skip.contains(&e.source.to_lowercase().split_whitespace().next().unwrap_or("none"))));
++    }
++    let out = std::env::var("FORMULA_NMR_OUT").unwrap();
++    let parts: Vec<u32> = std::env::var("PARTS").unwrap_or("0,2,9".into()).split(',').map(|x| x.parse().unwrap()).collect();
++    for part in parts {
++        let (test, train): (Vec<_>, Vec<_>) = all.iter().cloned().partition(|e| held_out(&e.source, part));
++        for mode in ["tables", "refit"] {
++            crate::nmr::set_values(Default::default());
++            let mut support = Default::default();
++            let mut v = Default::default();
++            if mode == "refit" {
++                (v, support) = refit(&train, &defaults, std::env::var("CYCLES").map_or(3, |x| x.parse().unwrap()));
++            }
++            let t = prepare_all(&test);
++            let rules = crate::nmr::ShiftDb::default();
++            std::fs::write(format!("{out}.{part}.{mode}.rules"), t.iter().map(|c| comparison(c, &rules)).collect::<String>()).unwrap();
++            let db = learn(&prepare_all(&train), 6, Learning::default());
++            std::fs::write(format!("{out}.{part}.{mode}.full"), t.iter().map(|c| comparison(c, &db)).collect::<String>()).unwrap();
++            std::fs::write(format!("{out}.{part}.{mode}.bin"), db.to_bytes()).unwrap();
++            println!("part {part} {mode}: simple compounds, rules {:?}, full {:?}", simple_errors(crate::nmr::DbChoice::None), simple_errors(crate::nmr::DbChoice::Custom(std::sync::Arc::new(crate::nmr::ShiftDb { map: db.map.clone() }))));
++            if mode == "refit" {
++                let mut s = String::new();
++                for (id, x) in v.iter().collect::<std::collections::BTreeMap<_, _>>() {
++                    let (name, old) = if *id >= crate::nmr::TABLE { (crate::nmr::table_name(*id), crate::nmr::table_default(*id)) } else { (format!("rule\t{}", names[*id as usize]), defaults[id]) };
++                    s += &format!("{id}\t{name}\t{old}\t{x:.3}\t{:.1}\n", support.get(id).copied().unwrap_or(0.0));
++                }
++                std::fs::write(format!("{out}.{part}.values"), s).unwrap();
++            }
++        }
++    }
+ }

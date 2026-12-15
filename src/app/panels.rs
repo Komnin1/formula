@@ -120,7 +120,7 @@ impl App {
         if let Some(salt) = &a.salt {
             ui.horizontal_wrapped(|ui| {
                 ui.label(egui::RichText::new(tr("Salt:")).strong());
-                ui.label(salt.as_str()).on_hover_text(tr("The ions drawn, named together as one salt."));
+                ui.label(super::name_job(ui, salt)).on_hover_text(tr("The ions drawn, named together as one salt."));
             });
             ui.add_space(4.0);
         }
@@ -128,11 +128,11 @@ impl App {
             ui.label(egui::RichText::new(if a.lines.len() > 1 { trf!("Structure {}", k + 1) } else { tr("Details").into() }).strong());
             egui::Grid::new(format!("an{}", k)).num_columns(2).spacing(vec2(10.0, 4.0)).striped(true).show(ui, |ui| {
                 ui.label(tr("IUPAC name:"));
-                ui.add(egui::Label::new(f.iupac.clone().unwrap_or_else(|| "—".into())).wrap()).on_hover_text(tr("Systematic name worked out from the structure by the IUPAC rules; no online service is used."));
+                ui.add(egui::Label::new(super::name_job(ui, f.iupac.as_deref().unwrap_or("—"))).wrap()).on_hover_text(tr("Systematic name worked out from the structure by the IUPAC rules; no online service is used."));
                 ui.end_row();
                 if let Some(t) = &f.trivial {
                     ui.label(tr("Trivial name:"));
-                    ui.add(egui::Label::new(t.clone()).wrap()).on_hover_text(tr("Usual name of a well-known compound, from the built-in list."));
+                    ui.add(egui::Label::new(super::name_job(ui, t)).wrap()).on_hover_text(tr("Usual name of a well-known compound, from the built-in list."));
                     ui.end_row();
                 }
                 for (n, v) in [

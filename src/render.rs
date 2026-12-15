@@ -1205,7 +1205,7 @@ pub fn draw_caption(c: &Caption, cv: &mut dyn Canvas, ink: Color32) {
     let face = caption_face(c);
     let (pieces, _) = caption_layout(c, cv);
     for p in pieces {
-        cv.text(c.pos + p.at, &p.text, p.size, col, face);
+        cv.text(c.pos + p.at, &p.text, p.size, col, if p.italic { Face::Italic } else { face });
         if let Some((y, x0, x1)) = p.under {
             cv.line(c.pos + vec2(x0, y), c.pos + vec2(x1, y), (c.size * 0.06).max(0.5), col);
         }
@@ -1219,29 +1219,32 @@ pub struct Piece {
     pub text: String,
     pub size: f32,
     pub under: Option<(f32, f32, f32)>,
+    /// In italics: the "H" of indicated hydrogen in a name ("2H-pyran").
+    pub italic: bool,
 }
 
 /// Lay out a caption: lines lined up as the caption says, runs in sub- and superscript, and
 /// underlines. Also the size of the whole.
 pub fn caption_layout(c: &Caption, cv: &mut dyn Canvas) -> (Vec<Piece>, Vec2) {
-    use crate::doc::{MARK_SUB, MARK_SUP, MARK_UNDER, TextAlign};
+    use crate::doc::{MARK_ITALIC, MARK_SUB, MARK_SUP, MARK_UNDER, TextAlign};
     let face = caption_face(c);
     let h = cv.measure("Hg", c.size, face).y;
     let justify = c.align == TextAlign::Justify;
     // Each line: pieces of (text, kind: 0 plain, 1 sub, 2 sup; underline; ends in a space).
-    let mut lines: Vec<Vec<(String, u8, bool, bool)>> = Vec::new();
+    let mut lines: Vec<Vec<(String, u8, bool, bool, bool)>> = Vec::new();
     let mut i = 0;
     for line in c.text.split('\n') {
-        let mut out: Vec<(String, u8, bool, bool)> = Vec::new();
+        let mut out: Vec<(String, u8, bool, bool, bool)> = Vec::new();
         let mut k = 0;
         for (run, auto_sub) in caption_runs(line, c.formula) {
             for ch in run.chars() {
                 let m = c.mark(i + k);
                 let kind = if auto_sub || m & MARK_SUB != 0 { 1 } else if m & MARK_SUP != 0 { 2 } else { 0 };
                 let under = m & MARK_UNDER != 0;
+                let it = m & MARK_ITALIC != 0;
                 match out.last_mut() {
-                    Some(last) if last.1 == kind && last.2 == under && !(justify && last.3) => last.0.push(ch),
-                    _ => out.push((ch.to_string(), kind, under, false)),
+                    Some(last) if last.1 == kind && last.2 == under && last.4 == it && !(justify && last.3) => last.0.push(ch),
+                    _ => out.push((ch.to_string(), kind, under, false, it)),
                 }
                 if ch == ' ' {
                     out.last_mut().unwrap().3 = true;
@@ -1252,7 +1255,7 @@ pub fn caption_layout(c: &Caption, cv: &mut dyn Canvas) -> (Vec<Piece>, Vec2) {
         i += line.chars().count() + 1;
         lines.push(out);
     }
-    let widths: Vec<Vec<f32>> = lines.iter().map(|l| l.iter().map(|p| cv.measure(&p.0, if p.1 == 0 { c.size } else { c.size * 0.7 }, face).x).collect()).collect();
+    let widths: Vec<Vec<f32>> = lines.iter().map(|l| l.iter().map(|p| cv.measure(&p.0, if p.1 == 0 { c.size } else { c.size * 0.7 }, if p.4 { Face::Italic } else { face }).x).collect()).collect();
     let line_w: Vec<f32> = widths.iter().map(|w| w.iter().sum()).collect();
     let full = line_w.iter().copied().fold(4.0f32, f32::max);
     let mut pieces = Vec::new();
@@ -1270,7 +1273,7 @@ pub fn caption_layout(c: &Caption, cv: &mut dyn Canvas) -> (Vec<Piece>, Vec2) {
         };
         let y = li as f32 * h;
         let count = line.len();
-        for (pi, ((text, kind, under, space), w)) in line.into_iter().zip(ws).enumerate() {
+        for (pi, ((text, kind, under, space, italic), w)) in line.into_iter().zip(ws).enumerate() {
             let (size, dy) = match kind {
                 1 => (c.size * 0.7, h * 0.4),
                 2 => (c.size * 0.7, -h * 0.1),
@@ -1280,7 +1283,7 @@ pub fn caption_layout(c: &Caption, cv: &mut dyn Canvas) -> (Vec<Piece>, Vec2) {
             // The underline follows the piece's own baseline, so it clears a lowered subscript.
             let ph = h * size / c.size;
             bottom = bottom.max(y + dy + ph);
-            pieces.push(Piece { at: vec2(x, y + dy), text, size, under: under.then_some((y + dy + ph * 0.92, x, x + w + extra)) });
+            pieces.push(Piece { at: vec2(x, y + dy), text, size, under: under.then_some((y + dy + ph * 0.92, x, x + w + extra)), italic });
             x += w + extra;
         }
     }

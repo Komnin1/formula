@@ -79,6 +79,9 @@ struct Found {
     ligands: Vec<Vec<usize>>,
     /// Donor atoms of η-bonded ligands.
     hapto: HashSet<usize>,
+    /// Carbene carbons drawn C=M ("…-2-ylidene" ligands, neutral). Such drawings put the
+    /// metal's charge two lower for each one (the C=M bond is two dative electrons).
+    carbene: HashSet<usize>,
 }
 
 fn find(d0: &Doc) -> Option<Found> {
@@ -126,6 +129,7 @@ fn find(d0: &Doc) -> Option<Found> {
         }
     }
     let mut delta = HashMap::new();
+    let mut carbene = HashSet::new();
     for &x in &donors {
         let a = &d.atoms[x];
         if is_metal(a.el) {
@@ -145,6 +149,12 @@ fn find(d0: &Doc) -> Option<Found> {
         let only = |el: u8, ord: u8| d.degree(x) == 2 && d.bonds.iter().any(|b| (b.a == x || b.b == x) && b.order == ord && d.atoms[b.other(x)].el == el);
         if a.charge == 0 && ((a.el == 6 && only(8, 3)) || (a.el == 7 && only(8, 2))) {
             delta.insert(x, 0);
+            continue;
+        }
+        // A carbene: C=M with two more single bonds and no hydrogen.
+        if a.el == 6 && a.charge == 0 && mb == 2 && d.degree(x) == 3 && used == 2 && d.implicit_h(x) == 0 {
+            delta.insert(x, 0);
+            carbene.insert(x);
             continue;
         }
         let h = match label_h.get(&x) {
@@ -183,7 +193,7 @@ fn find(d0: &Doc) -> Option<Found> {
         comp.sort();
         ligands.push(comp);
     }
-    Some(Found { d, metal, delta, ligands, hapto })
+    Some(Found { d, metal, delta, ligands, hapto, carbene })
 }
 
 /// The ligand as a structure of its own, with donor charges as given; also the map from the
@@ -269,6 +279,29 @@ fn ligand_name(f: &Found, atoms: &[usize]) -> Option<(String, i32, bool)> {
     let charge: i32 = atoms.iter().map(|&a| d.atoms[a].charge as i32).sum::<i32>() + donors.iter().map(|a| f.delta[a]).sum::<i32>();
     if donors.iter().any(|a| f.hapto.contains(a)) {
         return hapto_name(f, atoms, &donors);
+    }
+    if let [c] = donors[..] {
+        // A carbanion ligand bound by one bond: "[(4-fluorophenyl)ethynyl]", "(1,3-selenazol-5-yl)" (IR-10.2.2).
+        let simple = matches!(simple_ligand(d, atoms, c, f.delta[&c]), Some(Some(_)));
+        if d.atoms[c].el == 6 && f.delta[&c] == -1 && !simple && !f.carbene.contains(&c) && !f.hapto.contains(&c) && atoms.len() > 1 {
+            let (l, map) = ligand_doc(d, atoms, &HashMap::new());
+            let all: Vec<usize> = (0..l.atoms.len()).collect();
+            if let Some(p) = host_prefix(&l, &all, map[&c], 1).filter(|p| p.ends_with("yl") || p.ends_with("yl)")) {
+                let inner = p.strip_prefix('(').and_then(|x| x.strip_suffix(')')).unwrap_or(&p).to_string();
+                return Some((format!("({})", inner), -1, true));
+            }
+        }
+        if f.carbene.contains(&c) {
+            // "(1,3-dimethyl-1,3-dihydro-2H-imidazol-2-ylidene)": the group's own name.
+            let (l, map) = ligand_doc(d, atoms, &HashMap::new());
+            let all: Vec<usize> = (0..l.atoms.len()).collect();
+            let p = host_prefix(&l, &all, map[&c], 2)?;
+            if !p.ends_with("ylidene") && !p.ends_with("ylidene)") {
+                return None;
+            }
+            let inner = p.strip_prefix('(').and_then(|x| x.strip_suffix(')')).unwrap_or(&p).to_string();
+            return Some((format!("({})", inner), 0, true));
+        }
     }
     if donors.len() == 1 {
         match simple_ligand(d, atoms, donors[0], f.delta[&donors[0]])? {
@@ -411,6 +444,45 @@ fn pair_donors(l: &Doc, donors: &[usize], bonds: &[usize]) -> Option<Vec<usize>>
 /// The prefix for a group on a ring ("methyl", "(trimethylsilyl)"): the group is put on
 /// cyclohexane and named.
 fn ring_prefix(l: &Doc, group: &[usize], attach: usize) -> Option<String> {
+    ring_prefix_with(l, group, attach, 1)
+}
+
+/// The "…ylidene" prefix of a carbene ligand: the group is put on acetic acid, which stays
+/// the parent whatever rings the group has ("2-(1,3-dimethyl-…-2-ylidene)acetic acid").
+pub(crate) fn host_prefix(l: &Doc, group: &[usize], attach: usize, order: u8) -> Option<String> {
+    // A group bound by one bond goes on benzoic acid (an acetic acid would take a chain into
+    // its own name: "but-3-ynoic acid"), atom 0 para to the acid.
+    let (host, word, loc) = if order == 1 { ("C1=CC=C(C=C1)C(=O)O", "benzoic acid", "4-") } else { ("CC(=O)O", "acetic acid", "2-") };
+    let mut c = crate::formats::parse_smiles(host).ok()?;
+    let base = c.atoms.len();
+    let map: HashMap<usize, usize> = group.iter().enumerate().map(|(k, &a)| (a, base + k)).collect();
+    for &a in group {
+        c.atoms.push(l.atoms[a].clone());
+    }
+    for b in &l.bonds {
+        if let (Some(&x), Some(&y)) = (map.get(&b.a), map.get(&b.b)) {
+            let mut nb = b.clone();
+            nb.a = x;
+            nb.b = y;
+            nb.stereo = Default::default();
+            c.bonds.push(nb);
+        }
+    }
+    c.bonds.push(bond(0, map[&attach], order));
+    let (name, _) = crate::iupac::structure_to_name_raw(&c)?;
+    let p = name.strip_suffix(word)?;
+    let p = p.strip_prefix(loc).unwrap_or(p);
+    // The host's own C=C has no E/Z in the ligand: "[(E)-1,3-dimethyl-…ylidene]" loses it.
+    let p = match p.strip_prefix('(').or_else(|| p.strip_prefix('[')).or_else(|| p.strip_prefix('{')) {
+        Some(inner) if inner.starts_with("(E)-") || inner.starts_with("(Z)-") => format!("({}", &inner[4..]),
+        _ => p.to_string(),
+    };
+    let p = p.as_str();
+    (!p.is_empty() && !p.ends_with('-')).then(|| p.to_string())
+}
+
+/// As `ring_prefix`, the group joined by a bond of the given order.
+fn ring_prefix_with(l: &Doc, group: &[usize], attach: usize, order: u8) -> Option<String> {
     let mut c = Doc::default();
     for _ in 0..6 {
         c.atoms.push(Atom::new(Default::default(), 6));
@@ -431,7 +503,7 @@ fn ring_prefix(l: &Doc, group: &[usize], attach: usize) -> Option<String> {
             c.bonds.push(nb);
         }
     }
-    c.bonds.push(bond(0, map[&attach], 1));
+    c.bonds.push(bond(0, map[&attach], order));
     let (name, _) = crate::iupac::structure_to_name_raw(&c)?;
     let p = name.strip_suffix("cyclohexane")?;
     (!p.is_empty() && !p.ends_with('-')).then(|| p.to_string())
@@ -655,7 +727,14 @@ pub fn complex_name(d0: &Doc) -> Option<String> {
             None => names.push((n, 1, enclosed)),
         }
     }
-    let total: i32 = d.atoms.iter().map(|a| a.charge as i32).sum::<i32>();
+    // A ferrocenyl ring's C⁻ is the ferrocene's, not the complex's: its Fe²⁺ and other ring are
+    // drawn apart ("{1-(ferrocenylmethyl)-…ylidene}…gold(I)").
+    let fc_rings = if crate::iupac::ferrocene_mode() {
+        crate::chem::sssr(d).into_iter().filter(|r| r.len() == 5 && r.iter().all(|&i| d.atoms[i].el == 6) && r.iter().any(|&i| d.atoms[i].charge == -1)).count() as i32
+    } else {
+        0
+    };
+    let total: i32 = d.atoms.iter().map(|a| a.charge as i32).sum::<i32>() + 2 * f.carbene.len() as i32 + fc_rings;
     let ox = total - lig_charge;
     let key = |n: &str| crate::localname::spelling(n).chars().filter(|c| c.is_lowercase() && !matches!(c, 'κ' | 'η')).collect::<String>();
     names.sort_by_key(|x| key(&x.0));
@@ -672,6 +751,10 @@ pub fn complex_name(d0: &Doc) -> Option<String> {
     } else if total != 0 {
         // Organometallics: the charge number of an ion, no oxidation number (IR-10).
         out.push_str(&format!("({}{})", total.abs(), if total > 0 { '+' } else { '−' }));
+    }
+    // Ferrocenyl groups with one group per ring drop the locant: "(ferrocenylmethyl)".
+    if fc_rings > 0 {
+        out = out.replace("(ferrocen-1-yl)", "ferrocenyl").replace("ferrocen-1-yl", "ferrocenyl");
     }
     Some(crate::iupac::nest_enclosures(&out))
 }
@@ -781,10 +864,10 @@ pub fn read(name: &str) -> Option<String> {
     // charge of the whole ion (its ligands are drawn neutral).
     let f = find(&d)?;
     let given: i32 = f.delta.values().sum();
-    d.atoms[0].charge = match ox {
+    d.atoms[0].charge = (match ox {
         Some(ox) => ox + given,
         None => charge,
-    } as i8;
+    } - 2 * f.carbene.len() as i32) as i8;
     Some(crate::formats::write_smiles(&d))
 }
 
@@ -950,6 +1033,37 @@ fn add_ligand(d: &mut Doc, word: &str) -> Option<()> {
         let at = d.atoms.len();
         append(d, &frag);
         d.bonds.push(bond(0, at, s.2));
+        return Some(());
+    }
+    // Carbenes: "1,3-dimethyl-1,3-dihydro-2h-imidazol-2-ylidene", bound C=M; carbanions
+    // ("(4-fluorophenyl)ethynyl"), bound C–M.
+    let carbanion = base.ends_with("yl") && !base.ends_with("carbonyl") && !base.ends_with("nitrosyl");
+    if (base.ends_with("ylidene") || carbanion) && kappa.is_none() {
+        let order = if carbanion { 1 } else { 2 };
+        let smi = crate::iupac::name_to_smiles(&if carbanion { format!("4-({})benzoic acid", base) } else { format!("2-({})acetic acid", base) })?;
+        let frag = crate::formats::parse_smiles(&smi).ok()?;
+        // The acid's C(=O)OH and the carbon it is on (CH= of acetic acid, C1 of benzoic acid).
+        let acid_c = (0..frag.atoms.len()).find(|&c| {
+            frag.atoms[c].el == 6 && frag.degree(c) == 3 && frag.neighbors(c).iter().filter(|&&o| frag.atoms[o].el == 8 && frag.degree(o) == 1).count() == 2
+        })?;
+        let ch = *frag.neighbors(acid_c).iter().find(|&&x| frag.atoms[x].el == 6)?;
+        let mut host: Vec<usize> = std::iter::once(acid_c).chain(frag.neighbors(acid_c)).collect();
+        let attach = if carbanion {
+            // The benzene ring of the host; the group is on its atom para to the acid.
+            let ring = crate::chem::sssr(&frag).into_iter().find(|r| r.len() == 6 && r.contains(&ch))?;
+            let more: Vec<usize> = ring.iter().copied().filter(|a| !host.contains(a)).collect();
+            host.extend(more);
+            let para = ring.iter().copied().find(|&a| a != ch && frag.neighbors(a).iter().any(|x| !ring.contains(x)))?;
+            frag.neighbors(para).into_iter().find(|x| !ring.contains(x))?
+        } else {
+            frag.bonds.iter().find(|b| (b.a == ch || b.b == ch) && b.order == order && b.other(ch) != acid_c)?.other(ch)
+        };
+        let rest: Vec<usize> = (0..frag.atoms.len()).filter(|a| !host.contains(a)).collect();
+        let (g, map) = ligand_doc(&frag, &rest, &HashMap::new());
+        let at = d.atoms.len();
+        append(d, &g);
+        // The host (C(=O)OH and its CH=) goes; the metal takes the CH='s place.
+        d.bonds.push(bond(0, at + map[&attach], order));
         return Some(());
     }
     // Anionic ligands: read the acid, alcohol or thiol.

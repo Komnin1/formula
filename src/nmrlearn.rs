@@ -227,7 +227,7 @@ pub struct Sample {
     pub predicted: f64,
     /// What the rules call the group ("CH3", "OH", …).
     pub what: String,
-    /// How much it counts in the learning (1 for a measurement).
+    /// How much it counts in the learning.
     pub weight: f64,
 }
 
@@ -244,6 +244,9 @@ pub struct Compound {
     pub source: String,
     pub id: String,
     solvent: u8,
+    /// How much its measurements count: the reports hold few small molecules, which the rules are
+    /// mostly used for, so these count more.
+    weight: f64,
     c: Vec<Site>,
     h: Vec<Site>,
     /// Measured ¹³C shifts, from high to low.
@@ -286,7 +289,12 @@ pub fn prepare(e: &Entry) -> Option<Compound> {
         }
     }
     exp_h.sort_by(|a, b| b.0.total_cmp(&a.0));
-    Some(Compound { source: e.source.clone(), id: e.id.clone(), solvent, c: sites(&p.c), h: sites(&p.h), exp_c, exp_h })
+    let weight = match doc.atoms.iter().filter(|a| a.el != 1).count() {
+        0..=7 => 25.0,
+        8..=12 => 4.0,
+        _ => 1.0,
+    };
+    Some(Compound { source: e.source.clone(), id: e.id.clone(), solvent, weight, c: sites(&p.c), h: sites(&p.h), exp_c, exp_h })
 }
 
 /// The measurements of a compound, matched to its signals with the help of the corrections
@@ -294,7 +302,7 @@ pub fn prepare(e: &Entry) -> Option<Compound> {
 pub fn samples(m: &Compound, db: &ShiftDb) -> Vec<Sample> {
     let mut out = Vec::new();
     let now = |nucleus: u8, s: &Site| s.shift + db.lookup(nucleus, m.solvent, &s.keys).map_or(0.0, |x| x.0);
-    let sample = |nucleus: u8, s: &Site, predicted: f64, measured: f64| Sample { nucleus, solvent: m.solvent, keys: s.keys.clone(), measured, rules: s.shift, predicted, what: s.what.clone(), weight: 1.0 };
+    let sample = |nucleus: u8, s: &Site, predicted: f64, measured: f64| Sample { nucleus, solvent: m.solvent, keys: s.keys.clone(), measured, rules: s.shift, predicted, what: s.what.clone(), weight: m.weight };
 
     // ¹³C: one measured line per set of equivalent carbons.
     let mut pc: Vec<(f64, &Site)> = m.c.iter().map(|s| (now(13, s), s)).collect();
@@ -355,15 +363,18 @@ pub struct Learning {
     pub articles: u32,
     /// Corrections smaller than this (ppm, ¹H and ¹³C) aren't kept.
     pub least: [f64; 2],
-    /// How much each C–H shift of a simple compound counts (see `simple_compounds`).
-    pub simple: f64,
+    /// How much each shift of `known_compounds` counts.
+    pub known: f64,
 }
 
 impl Default for Learning {
     fn default() -> Self {
-        Learning { doubt: [2.0, 10.0, 50.0], outlier: [0.3, 4.0], passes: 15, articles: 2, least: [0.005, 0.05], simple: 5.0 }
+        Learning { doubt: [2.0, 10.0, 50.0], outlier: [0.3, 4.0], passes: 15, articles: 2, least: [0.005, 0.05], known: 5.0 }
     }
 }
+
+/// The "article" of `known_compounds`.
+const KNOWN: &str = "well-known shifts";
 
 /// Corrections from samples (grouped by article). All corrections are fitted together so that
 /// their sums come as close as possible to measured − rules (ridge regression, one correction
@@ -372,10 +383,10 @@ impl Default for Learning {
 pub fn build_db(articles: &[(&str, &[Sample])], o: Learning) -> ShiftDb {
     let fit = |nucleus: u8| {
         let mut index: HashMap<u64, u32> = HashMap::new();
-        let mut keys: Vec<(u64, f64, u32, u32)> = Vec::new(); // key, doubt, articles, last article
+        let mut keys: Vec<(u64, f64, u32, u32, u32)> = Vec::new(); // key, doubt, articles, last article, real articles
         let mut rows: Vec<(u32, u32)> = Vec::new(); // (correction, sample)
         let (mut left, mut share) = (Vec::new(), Vec::new());
-        for (art, (_, ss)) in articles.iter().enumerate() {
+        for (art, (name, ss)) in articles.iter().enumerate() {
             let mut same: HashMap<u64, usize> = HashMap::new();
             for s in ss.iter().filter(|s| s.nucleus == nucleus) {
                 *same.entry(s.keys.tree[3]).or_default() += 1;
@@ -388,13 +399,14 @@ pub fn build_db(articles: &[(&str, &[Sample])], o: Learning) -> ShiftDb {
                 for (i, k) in nmr::db_keys(nucleus, s.solvent, &s.keys).enumerate() {
                     let kind = if i < nmr::LEVELS { 0 } else if i < nmr::LEVELS + solvent { 1 } else { 2 };
                     let j = *index.entry(k).or_insert_with(|| {
-                        keys.push((k, o.doubt[kind], 0, u32::MAX));
+                        keys.push((k, o.doubt[kind], 0, u32::MAX, 0));
                         keys.len() as u32 - 1
                     });
                     let e = &mut keys[j as usize];
                     if e.3 != art as u32 {
                         e.2 += 1;
                         e.3 = art as u32;
+                        e.4 += (*name != KNOWN) as u32;
                     }
                     rows.push((j, row));
                 }
@@ -434,7 +446,7 @@ pub fn build_db(articles: &[(&str, &[Sample])], o: Learning) -> ShiftDb {
         }
         let least = o.least[(nucleus == 13) as usize];
         let kept = keys.into_iter().zip(value).filter(|(k, v)| k.2 >= o.articles && v.abs() >= least);
-        kept.map(|(k, v)| (k.0, (v as f32, k.2.min(255) as u8))).collect::<Vec<_>>()
+        kept.map(|(k, v)| (k.0, (v as f32, k.4.min(255) as u8))).collect::<Vec<_>>()
     };
     let mut db = ShiftDb::default();
     std::thread::scope(|s| {
@@ -455,27 +467,43 @@ pub fn samples_of(m: &[Compound], db: &ShiftDb) -> Vec<Vec<Sample>> {
     })
 }
 
-/// The published compounds are mostly large, and what is learnt from them doesn't always hold for
-/// small ones, where the rules for ¹H are right: they were made from such compounds. These
-/// "measurements" say so: C–H shifts of simple compounds as the rules have them.
-fn simple_compounds(weight: f64) -> Vec<Sample> {
+/// Well-known shifts in CDCl3 of acids, H-bonded phenols and ammonium ions (O–H, N–H) and of
+/// methyl compounds: hardly any article reports such simple ones, and what is learnt from others
+/// doesn't fit them.
+fn known_compounds(weight: f64) -> Vec<Sample> {
     let mut out = Vec::new();
-    let mut all: Vec<(String, bool)> = Vec::new();
-    for r in ["C", "CC", "CCC", "C(C)C", "CCCC", "C(C)(C)C", "Cc1ccccc1", "CC=C", "C1CCCCC1", "C1CCCC1", "c1ccccc1", "C=C"] {
-        for x in ["", "C", "CC", "O", "OC", "OCC", "N", "N(C)C", "NC", "Cl", "Br", "I", "C#N", "[N+](=O)[O-]", "C=O", "C(C)=O", "C(O)=O", "C(=O)OC", "C(=O)OCC", "C(=O)N", "C(=O)N(C)C", "OC(C)=O", "NC(C)=O", "SC", "S(C)=O", "S(C)(=O)=O", "c1ccccc1", "C=C", "F"] {
-            // The group goes on the first atom of the residue.
-            let smiles = if x.is_empty() { r.to_string() } else if let Some(rest) = r.strip_prefix("c1") { format!("c1({x}){rest}") } else if let Some(rest) = r.strip_prefix("C1") { format!("C1({x}){rest}") } else { format!("C({x}){}", &r[1..]) };
-            all.push((smiles, false));
+    for (smiles, shift) in [
+        ("CC(C)=[NH+]C", 13.0),
+        ("C[NH+](C)C", 11.5),
+        ("CC[NH+](CC)CC", 11.7),
+        ("c1cc[nH+]cc1", 14.5),
+        ("CC(O)=CC(C)=O", 15.5),
+        ("O=Cc1ccccc1O", 11.0),
+        ("CC(=O)c1ccccc1O", 12.2),
+        ("COC(=O)c1ccccc1O", 10.8),
+        ("CS(=O)(=O)O", 11.0),
+        ("CC=NO", 9.5),
+        ("CC(O)=O", 11.5),
+        ("CCC(O)=O", 11.5),
+        ("OC(=O)c1ccccc1", 12.0),
+    ] {
+        let Some(m) = prepare(&Entry { smiles: smiles.into(), solvent: "CDCl3".into(), ..Default::default() }) else { continue };
+        let Some(s) = m.h.iter().max_by(|a, b| a.shift.total_cmp(&b.shift)) else { continue };
+        out.push(Sample { nucleus: 1, solvent: m.solvent, keys: s.keys.clone(), measured: shift, rules: s.shift, predicted: s.shift, what: s.what.clone(), weight });
+    }
+    // Iminium C–H, unlike that of the nitrones the articles report.
+    for smiles in ["C[N+](C)=Cc1ccccc1", "C[N+](C)=CC"] {
+        let Some(m) = prepare(&Entry { smiles: smiles.into(), solvent: "CDCl3".into(), ..Default::default() }) else { continue };
+        for (what, measured) in [("CH=N⁺", 9.0), ("CH3", 3.8)] {
+            let Some(s) = m.h.iter().find(|s| s.what == what && (what != "CH3" || s.count == 6 || s.shift > 2.8)) else { continue };
+            out.push(Sample { nucleus: 1, solvent: m.solvent, keys: s.keys.clone(), measured, rules: s.shift, predicted: s.shift, what: s.what.clone(), weight });
         }
     }
-    // Well-known shifts of acids, H-bonded O–H and N⁺ compounds, also built into the rules.
-    for smiles in ["CC(C)=[NH+]C", "C[NH+](C)C", "C[N+](C)(C)C", "C[N+](C)=Cc1ccccc1", "C[N+](C)=CC", "CC[NH+](CC)CC", "c1cc[nH+]cc1", "CC(O)=CC(C)=O", "O=Cc1ccccc1O", "CC(=O)c1ccccc1O", "COC(=O)c1ccccc1O", "CS(=O)(=O)O", "CC=NO", "CC(O)=O", "CCC(O)=O", "OC(=O)c1ccccc1"] {
-        all.push((smiles.to_string(), true));
-    }
-    for (smiles, exchanging) in all {
-        let Some(m) = prepare(&Entry { smiles, solvent: "CDCl3".into(), ..Default::default() }) else { continue };
-        for s in m.h.iter().filter(|s| exchanging || s.what.contains("CH") || s.what == "ArH") {
-            out.push(Sample { nucleus: 1, solvent: m.solvent, keys: s.keys.clone(), measured: s.shift, rules: s.shift, predicted: s.shift, what: s.what.clone(), weight: if exchanging { 4.0 * weight } else { weight } });
+    for (smiles, h, c) in [("CI", 2.16, -21.0), ("CBr", 2.68, 9.6), ("CCl", 3.05, 25.6), ("CF", 4.26, 71.6), ("CO", 3.49, 50.4), ("CN", 2.45, 28.3)] {
+        let Some(m) = prepare(&Entry { smiles: smiles.into(), solvent: "CDCl3".into(), ..Default::default() }) else { continue };
+        for (nucleus, sites, measured) in [(1, &m.h, h), (13, &m.c, c)] {
+            let Some(s) = sites.iter().find(|s| s.what == "CH3") else { continue };
+            out.push(Sample { nucleus, solvent: m.solvent, keys: s.keys.clone(), measured, rules: s.shift, predicted: s.shift, what: s.what.clone(), weight });
         }
     }
     out
@@ -485,7 +513,7 @@ fn simple_compounds(weight: f64) -> Vec<Sample> {
 /// with them, and so on.
 pub fn learn(m: &[Compound], rounds: usize, o: Learning) -> ShiftDb {
     let mut db = ShiftDb::default();
-    let simple = simple_compounds(o.simple);
+    let known = known_compounds(o.known);
     for _ in 0..rounds {
         let per = samples_of(m, &db);
         let mut by: std::collections::BTreeMap<&str, Vec<Sample>> = Default::default();
@@ -493,7 +521,8 @@ pub fn learn(m: &[Compound], rounds: usize, o: Learning) -> ShiftDb {
             by.entry(&c.source).or_default().extend(s);
         }
         let mut arts: Vec<(&str, &[Sample])> = by.iter().map(|(k, v)| (*k, v.as_slice())).collect();
-        arts.push(("simple compounds", &simple));
+        // Twice, as what rests on one article is left out.
+        arts.extend([(KNOWN, known.as_slice()); 2]);
         db = build_db(&arts, o);
     }
     db

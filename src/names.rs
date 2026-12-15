@@ -9,6 +9,7 @@ use std::collections::HashSet;
 pub const COMMON: &[(&str, &str)] = &[
     ("water", "O"),
     ("ammonia", "N"),
+    ("borane", "B"),
     ("hydrogen peroxide", "OO"),
     ("hydrogen sulfide", "S"),
     ("carbon dioxide", "O=C=O"),
@@ -151,6 +152,21 @@ pub fn all_names() -> impl Iterator<Item = &'static (&'static str, &'static str)
 /// Make a structure from a name: the built-in list first, then a systematic (IUPAC) name,
 /// then simple alkanes and SMILES. Returns None when the name can't be read.
 pub fn name_to_structure(name: &str) -> Option<Doc> {
+    // A name in Russian: read through its English readings.
+    let readings = crate::localname::english_readings(name);
+    if !readings.is_empty() {
+        return readings.iter().find_map(|r| name_to_structure(r));
+    }
+    if name.contains("hydr") {
+        if let Some(d) = adduct_structure(name) {
+            return Some(d);
+        }
+    }
+    if name.contains('—') {
+        if let Some(d) = mixture_structure(name) {
+            return Some(d);
+        }
+    }
     let n = name.trim().to_lowercase();
     let plain = n.replace(['\u{2010}', '\u{2011}', '\u{2013}'], "-");
     let lookup = |k: &str| all_names().find(|(name, _)| *name == k).map(|x| x.1);
@@ -221,8 +237,210 @@ pub fn name_to_structure(name: &str) -> Option<Doc> {
     formats::parse_smiles(name.trim()).ok()
 }
 
+/// The E/Z descriptors of a name, in order: "(2E,4Z)-…" → ["2E", "4Z"].
+fn ez_of(name: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for part in name.split('(').skip(1) {
+        let Some((inner, _)) = part.split_once(")-") else { continue };
+        let items: Vec<&str> = inner.split(',').collect();
+        let stereo = |t: &str| {
+            let t = t.trim_start_matches(|c: char| c.is_ascii_digit() || c == '′' || c == '\'');
+            let t = if t.len() == 2 && t.starts_with(|c: char| ('a'..='h').contains(&c)) { &t[1..] } else { t };
+            matches!(t, "E" | "Z" | "R" | "S")
+        };
+        if items.iter().all(|t| stereo(t)) {
+            out.extend(items.iter().filter(|t| t.ends_with('E') || t.ends_with('Z')).map(|t| t.to_string()));
+        }
+    }
+    out.sort();
+    out
+}
+
+/// A well-known compound with fixed double-bond geometry ("maleic acid", "oleic acid") only
+/// names a drawing with the same E/Z; one without (no E/Z in its name) names any.
+fn same_geometry(name: &str, drawn: impl FnOnce() -> Option<String>) -> bool {
+    static EZ: std::sync::OnceLock<std::collections::HashMap<&'static str, Vec<String>>> = std::sync::OnceLock::new();
+    let table = EZ.get_or_init(|| {
+        known()
+            .iter()
+            .filter_map(|(n, c)| {
+                let sys = crate::iupac::structure_to_name(c)?;
+                let ez = ez_of(&sys);
+                (!ez.is_empty()).then_some((*n, ez))
+            })
+            .collect()
+    });
+    match table.get(name) {
+        None => true,
+        Some(want) => drawn().is_none_or(|n| ez_of(&n) == *want),
+    }
+}
+
 /// Graph match: same atoms, charges and bond orders (aromatic bonds compared as aromatic).
+/// A cyclopentadienide ring (five carbons, one C⁻, two C=C) is one aromatic anion wherever its
+/// charge is drawn: its atoms get one mark for the charge and its bonds count as aromatic.
+fn cp_rings(d: &Doc) -> (Doc, HashSet<usize>) {
+    let mut d = d.clone();
+    let mut bonds = HashSet::new();
+    for r in chem::sssr(&d) {
+        if r.len() != 5 || !r.iter().all(|&i| d.atoms[i].el == 6) {
+            continue;
+        }
+        let charges: Vec<i8> = r.iter().map(|&i| d.atoms[i].charge).collect();
+        if charges.iter().filter(|&&q| q == -1).count() != 1 || charges.iter().any(|&q| q != 0 && q != -1) {
+            continue;
+        }
+        let ring_bonds: Vec<usize> = (0..d.bonds.len()).filter(|&bi| r.contains(&d.bonds[bi].a) && r.contains(&d.bonds[bi].b)).collect();
+        if ring_bonds.iter().filter(|&&bi| d.bonds[bi].order == 2).count() != 2 {
+            continue;
+        }
+        for &i in &r {
+            d.atoms[i].charge = -100;
+        }
+        bonds.extend(ring_bonds);
+    }
+    (d, bonds)
+}
+
+/// The structure without hydrogen atoms drawn out (deuterium stays).
+fn without_drawn_h(d: &Doc) -> Option<Doc> {
+    let plain_h = |i: usize| d.atoms[i].el == 1 && d.atoms[i].isotope == 0 && d.atoms[i].charge == 0 && d.neighbors(i).len() == 1 && d.atoms[d.neighbors(i)[0]].el != 1;
+    if d.atoms.len() < 2 || !(0..d.atoms.len()).any(plain_h) {
+        return None;
+    }
+    let keep: std::collections::BTreeSet<usize> = (0..d.atoms.len()).filter(|&i| !plain_h(i)).collect();
+    Some(d.extract(&crate::doc::Selection { atoms: keep, ..Default::default() }))
+}
+
+/// Other charge-separated (resonance) forms of a structure, the anion moved along
+/// A⁻–B=C → A=B–C⁻: a sydnone drawn "N⁻–N⁺=C–C=O" is also "N=N⁺–C=C–O⁻", the form its
+/// name ("…-1,2,3-oxadiazol-3-ium-5-olate") describes. At most `max` forms, the drawn one left out.
+pub(crate) fn anion_shifts(d: &Doc, max: usize) -> Vec<Doc> {
+    let can_hold = |el: u8| matches!(el, 6 | 7 | 8 | 16);
+    if !d.atoms.iter().any(|a| a.charge < 0 && can_hold(a.el)) || d.atoms.iter().any(|a| a.label.is_some()) {
+        return Vec::new();
+    }
+    let key = |d: &Doc| (d.atoms.iter().map(|a| a.charge).collect::<Vec<_>>(), d.bonds.iter().map(|b| b.order).collect::<Vec<_>>());
+    let mut seen = HashSet::new();
+    seen.insert(key(d));
+    let mut queue = std::collections::VecDeque::from([d.clone()]);
+    let mut out = Vec::new();
+    while let Some(cur) = queue.pop_front() {
+        let adj = cur.adjacency();
+        for a in 0..cur.atoms.len() {
+            if cur.atoms[a].charge != -1 || !can_hold(cur.atoms[a].el) {
+                continue;
+            }
+            for &(b, ab) in &adj[a] {
+                if cur.bonds[ab].order != 1 {
+                    continue;
+                }
+                for &(c, bc) in &adj[b] {
+                    if c == a || cur.bonds[bc].order != 2 || cur.atoms[c].charge != 0 || !can_hold(cur.atoms[c].el) {
+                        continue;
+                    }
+                    let mut nd = cur.clone();
+                    nd.atoms[a].charge = 0;
+                    nd.atoms[c].charge = -1;
+                    nd.bonds[ab].order = 2;
+                    nd.bonds[bc].order = 1;
+                    if seen.insert(key(&nd)) {
+                        out.push(nd.clone());
+                        if out.len() >= max {
+                            return out;
+                        }
+                        queue.push_back(nd);
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The same compound: the same graph, or one of its charge-separated forms (`anion_shifts`).
+/// A porphyrin-like macrocycle (a ring of 12 atoms or more around fused rings): its double
+/// bonds and N–H can be drawn in many ways that are one compound.
+fn macrocycle(d: &Doc) -> bool {
+    let rings = chem::sssr(d);
+    rings.iter().any(|r| r.len() >= 12) && rings.iter().filter(|r| r.len() == 5).count() >= 4
+}
+
+/// The drawing with every bond of its conjugated rings set alike (order 4 in the comparison):
+/// ring bonds between atoms that have a double bond or are a ring N, O or S with single bonds.
+fn flattened(d: &Doc) -> Doc {
+    let mut f = d.clone();
+    let rings = chem::sssr(d);
+    let in_ring = |a: usize, b: usize| rings.iter().any(|r| r.contains(&a) && r.contains(&b) && {
+        let n = r.len();
+        (0..n).any(|k| (r[k] == a && r[(k + 1) % n] == b) || (r[k] == b && r[(k + 1) % n] == a))
+    });
+    let sp2 = |i: usize| {
+        let dbl = d.bonds.iter().any(|b| (b.a == i || b.b == i) && b.order == 2);
+        dbl || (matches!(d.atoms[i].el, 7 | 8 | 16) && d.bonds.iter().filter(|b| b.a == i || b.b == i).all(|b| b.order == 1))
+    };
+    for b in f.bonds.iter_mut() {
+        if b.order <= 2 && sp2(b.a) && sp2(b.b) && in_ring(b.a, b.b) {
+            b.order = 1;
+        }
+    }
+    f
+}
+
 pub(crate) fn same_structure(a: &Doc, b: &Doc) -> bool {
+    if same_structure_inner(a, b) {
+        return true;
+    }
+    // Porphyrins: tautomers and Kekulé forms of the macrocycle are one compound.
+    if macrocycle(a) && macrocycle(b) {
+        let (fa, fb) = (flattened(a), flattened(b));
+        return a.atoms.len() == b.atoms.len() && same_structure_drawn(&fa, &fb);
+    }
+    false
+}
+
+fn same_structure_inner(a: &Doc, b: &Doc) -> bool {
+    if same_structure_drawn(a, b) {
+        return true;
+    }
+    if a.atoms.len() != b.atoms.len() || a.bonds.len() != b.bonds.len() || a.atoms.iter().map(|x| x.charge as i32).sum::<i32>() != b.atoms.iter().map(|x| x.charge as i32).sum::<i32>() {
+        return false;
+    }
+    anion_shifts(a, 40).iter().any(|f| same_structure_drawn(f, b))
+}
+
+/// Bonds of rings whose every atom has its one double bond inside the ring system: the two
+/// Kekulé forms of azulene are one compound, though neither ring is aromatic on its own.
+fn conjugated_ring_bonds(d: &Doc) -> Vec<usize> {
+    let rings = chem::sssr(d);
+    let in_ring = |a: usize, b: usize| rings.iter().any(|r| r.contains(&a) && r.contains(&b) && {
+        let n = r.len();
+        (0..n).any(|k| (r[k] == a && r[(k + 1) % n] == b) || (r[k] == b && r[(k + 1) % n] == a))
+    });
+    let ok = |i: usize| {
+        let bs: Vec<usize> = (0..d.bonds.len()).filter(|&bi| d.bonds[bi].a == i || d.bonds[bi].b == i).collect();
+        let dbl: Vec<usize> = bs.iter().copied().filter(|&bi| d.bonds[bi].order == 2).collect();
+        d.atoms[i].charge == 0 && bs.iter().all(|&bi| d.bonds[bi].order <= 2) && dbl.len() == 1 && in_ring(d.bonds[dbl[0]].a, d.bonds[dbl[0]].b)
+    };
+    let good: Vec<&Vec<usize>> = rings.iter().filter(|r| r.iter().all(|&i| ok(i))).collect();
+    (0..d.bonds.len())
+        .filter(|&bi| {
+            let (a, b) = (d.bonds[bi].a, d.bonds[bi].b);
+            good.iter().any(|r| {
+                let n = r.len();
+                (0..n).any(|k| (r[k] == a && r[(k + 1) % n] == b) || (r[k] == b && r[(k + 1) % n] == a))
+            })
+        })
+        .collect()
+}
+
+fn same_structure_drawn(a: &Doc, b: &Doc) -> bool {
+    if let Some(a2) = without_drawn_h(a) {
+        return same_structure_drawn(&a2, b);
+    }
+    if let Some(b2) = without_drawn_h(b) {
+        return same_structure_drawn(a, &b2);
+    }
     if a.atoms.len() != b.atoms.len() || a.bonds.len() != b.bonds.len() {
         return false;
     }
@@ -231,8 +449,11 @@ pub(crate) fn same_structure(a: &Doc, b: &Doc) -> bool {
     if fa != fb {
         return false;
     }
-    let ar_a = chem::aromatic_bonds(a);
-    let ar_b = chem::aromatic_bonds(b);
+    let (a, cp_a) = cp_rings(a);
+    let (b, cp_b) = cp_rings(b);
+    let (a, b) = (&a, &b);
+    let ar_a: HashSet<usize> = chem::aromatic_bonds(a).into_iter().chain(cp_a).chain(conjugated_ring_bonds(a)).collect();
+    let ar_b: HashSet<usize> = chem::aromatic_bonds(b).into_iter().chain(cp_b).chain(conjugated_ring_bonds(b)).collect();
     let order = |d: &Doc, ar: &HashSet<usize>, bi: usize| if ar.contains(&bi) { 4 } else { d.bonds[bi].order };
     let adj_a = a.adjacency();
     let adj_b = b.adjacency();
@@ -312,7 +533,32 @@ pub(crate) fn same_structure(a: &Doc, b: &Doc) -> bool {
             }
         }
     }
-    let ok = |i: usize, j: usize| key(a, &adj_a, i) == key(b, &adj_b, j);
+    // Atom classes refined by their neighbours (Morgan): atoms that can match have equal
+    // classes, which keeps the search short in large molecules with many like groups.
+    let classes = |d: &Doc, adj: &Vec<Vec<(usize, usize)>>, ar: &HashSet<usize>| -> Vec<u64> {
+        use std::hash::{Hash, Hasher};
+        let h = |x: &dyn Fn(&mut std::collections::hash_map::DefaultHasher)| {
+            let mut s = std::collections::hash_map::DefaultHasher::new();
+            x(&mut s);
+            s.finish()
+        };
+        let mut c: Vec<u64> = (0..d.atoms.len()).map(|i| h(&|s| key(d, adj, i).hash(s))).collect();
+        for _ in 0..6 {
+            c = (0..d.atoms.len())
+                .map(|i| {
+                    let mut nb: Vec<(u64, u8)> = adj[i].iter().map(|&(v, bi)| (c[v], order(d, ar, bi))).collect();
+                    nb.sort_unstable();
+                    h(&|s| {
+                        c[i].hash(s);
+                        nb.hash(s);
+                    })
+                })
+                .collect();
+        }
+        c
+    };
+    let (ca, cb) = (classes(a, &adj_a, &ar_a), classes(b, &adj_b, &ar_b));
+    let ok = |i: usize, j: usize| ca[i] == cb[j] && key(a, &adj_a, i) == key(b, &adj_b, j);
     let bond_ok = |x: usize, y: usize| order(a, &ar_a, x) == order(b, &ar_b, y);
     let mut steps = 0;
     go(0, &order_a, a, b, &adj_a, &adj_b, &mut map, &mut used, &ok, &bond_ok, &mut steps)
@@ -357,6 +603,9 @@ fn structure_to_name_plain(d: &Doc) -> Option<String> {
     let complex = crate::complex::has_metal(d).then(|| crate::complex::complex_name(d));
     // Labels are expanded first so "OMe" etc. compare as atoms.
     let d = formats::expand_labels(d);
+    if let Some(n) = ionic_ferrocene(&d) {
+        return Some(n);
+    }
     if d.fragments().len() != 1 {
         return None;
     }
@@ -364,7 +613,7 @@ fn structure_to_name_plain(d: &Doc) -> Option<String> {
     let n = d.atoms.len();
     let formula = chem::atoms_formula(&d, &(0..n).collect::<Vec<_>>());
     for (name, c) in known() {
-        if c.atoms.len() == n && chem::atoms_formula(c, &(0..n).collect::<Vec<_>>()) == formula && same_structure(&d, c) {
+        if c.atoms.len() == n && chem::atoms_formula(c, &(0..n).collect::<Vec<_>>()) == formula && same_structure(&d, c) && same_geometry(name, || systematic(&d)) {
             return Some(name.to_string());
         }
     }
@@ -378,6 +627,391 @@ fn structure_to_name_plain(d: &Doc) -> Option<String> {
     }
 }
 
+/// Acid adducts and hydrates of one neutral compound: "… hydrochloride", "… dihydrobromide",
+/// "… hydrate", "… dihydrate" (a molecule with HCl, HBr, HI or water drawn beside it).
+const ADDUCT_ACIDS: [(u8, &str); 3] = [(17, "hydrochloride"), (35, "hydrobromide"), (53, "hydroiodide")];
+const WATERS: [&str; 7] = ["", "hydrate", "dihydrate", "trihydrate", "tetrahydrate", "pentahydrate", "hexahydrate"];
+const TIMES: [&str; 5] = ["", "", "di", "tri", "tetra"];
+
+pub fn adduct_name(d: &Doc) -> Option<String> {
+    let frags = d.fragments();
+    if frags.len() < 2 {
+        return None;
+    }
+    let mut acids = [0usize; 3];
+    let mut water = 0;
+    let mut main: Vec<&Vec<usize>> = Vec::new();
+    for f in &frags {
+        if f.len() == 1 && d.atoms[f[0]].charge == 0 && d.atoms[f[0]].label.is_none() {
+            let a = &d.atoms[f[0]];
+            if let Some(k) = ADDUCT_ACIDS.iter().position(|x| x.0 == a.el).filter(|_| d.implicit_h(f[0]) == 1) {
+                acids[k] += 1;
+                continue;
+            }
+            if a.el == 8 && d.implicit_h(f[0]) == 2 {
+                water += 1;
+                continue;
+            }
+        }
+        main.push(f);
+    }
+    let [m] = main[..] else { return None };
+    if acids.iter().sum::<usize>() == 0 && water == 0 {
+        return None;
+    }
+    if acids.iter().any(|&k| k >= TIMES.len()) || water >= WATERS.len() {
+        return None;
+    }
+    let part = d.extract(&crate::doc::Selection { atoms: m.iter().copied().collect(), ..Default::default() });
+    if part.atoms.iter().map(|a| a.charge as i32).sum::<i32>() != 0 {
+        return None;
+    }
+    let (sys, trivial) = structure_names(&part);
+    let mut name = sys.or(trivial)?;
+    for (k, &(_, word)) in ADDUCT_ACIDS.iter().enumerate() {
+        if acids[k] > 0 {
+            name = format!("{} {}{}", name, TIMES[acids[k]], word);
+        }
+    }
+    if water > 0 {
+        name = format!("{} {}", name, WATERS[water]);
+    }
+    Some(name)
+}
+
+/// Two or more compounds drawn together and not a salt (an acid with a base, a cocrystal):
+/// "A—B (1/1)", like compounds counted ("A—B (1/2)"), in the order drawn (P-14.? adducts).
+pub fn mixture_name(d: &Doc) -> Option<String> {
+    mixture_name_with(d, false)
+}
+
+/// As `mixture_name`; with `charged`, parts may be ions (drawn ions that aren't a balanced salt:
+/// "N-ethylethanaminium—…pyrimidine-2,4(1H,3H)-dione (1/1)").
+fn mixture_name_with(d: &Doc, charged: bool) -> Option<String> {
+    let frags = d.fragments();
+    if frags.len() < 2 || frags.len() > 6 {
+        return None;
+    }
+    let mut parts: Vec<(String, usize)> = Vec::new();
+    for f in &frags {
+        let part = d.extract(&crate::doc::Selection { atoms: f.iter().copied().collect(), ..Default::default() });
+        if !charged && part.atoms.iter().map(|a| a.charge as i32).sum::<i32>() != 0 {
+            return None;
+        }
+        let (sys, trivial) = structure_names(&part);
+        let n = sys.or(trivial)?;
+        match parts.iter_mut().find(|p| p.0 == n) {
+            Some(p) => p.1 += 1,
+            None => parts.push((n, 1)),
+        }
+    }
+    if parts.len() < 2 {
+        return None;
+    }
+    let names: Vec<&str> = parts.iter().map(|p| p.0.as_str()).collect();
+    let ratio: Vec<String> = parts.iter().map(|p| p.1.to_string()).collect();
+    Some(format!("{} ({})", names.join("—"), ratio.join("/")))
+}
+
+/// The ions of a drawing as one salt, beside its neutral molecules: "zinc chloride—ethanol (1/1)".
+fn salt_with_molecules(d: &Doc) -> Option<String> {
+    let frags = d.fragments();
+    let charge = |f: &Vec<usize>| f.iter().map(|&i| d.atoms[i].charge as i32).sum::<i32>();
+    let ions: Vec<usize> = frags.iter().filter(|f| charge(f) != 0).flatten().copied().collect();
+    let molecules: Vec<&Vec<usize>> = frags.iter().filter(|f| charge(f) == 0).collect();
+    if ions.is_empty() || molecules.is_empty() || ions.iter().map(|&i| d.atoms[i].charge as i32).sum::<i32>() != 0 {
+        return None;
+    }
+    let pick = |atoms: &[usize]| d.extract(&crate::doc::Selection { atoms: atoms.iter().copied().collect(), ..Default::default() });
+    let salt = crate::salts::structure_name(&pick(&ions))?;
+    let mut parts: Vec<(String, usize)> = vec![(salt, 1)];
+    for f in molecules {
+        let (sys, trivial) = structure_names(&pick(f));
+        let n = sys.or(trivial)?;
+        match parts.iter_mut().find(|p| p.0 == n) {
+            Some(p) => p.1 += 1,
+            None => parts.push((n, 1)),
+        }
+    }
+    let names: Vec<&str> = parts.iter().map(|p| p.0.as_str()).collect();
+    let ratio: Vec<String> = parts.iter().map(|p| p.1.to_string()).collect();
+    let name = format!("{} ({})", names.join("—"), ratio.join("/"));
+    let back = name_to_structure(&name)?;
+    same_structure(&formats::expand_labels(&back), &formats::expand_labels(d)).then_some(name)
+}
+
+/// The structure of "A—B (1/1)".
+fn mixture_structure(name: &str) -> Option<Doc> {
+    let (body, ratio) = name.trim().rsplit_once(" (")?;
+    let ratio = ratio.strip_suffix(')')?;
+    let counts: Vec<usize> = ratio.split('/').map(|x| x.parse().ok()).collect::<Option<_>>()?;
+    let names: Vec<&str> = body.split('—').collect();
+    if names.len() != counts.len() || names.len() < 2 {
+        return None;
+    }
+    let mut smi = Vec::new();
+    for (n, k) in names.iter().zip(counts) {
+        let one = formats::write_smiles(&name_to_structure(n)?);
+        for _ in 0..k {
+            smi.push(one.clone());
+        }
+    }
+    formats::parse_smiles(&smi.join(".")).ok()
+}
+
+/// The structure of an adduct's name: the compound, then the acids and the water.
+fn adduct_structure(name: &str) -> Option<Doc> {
+    let mut rest = name.trim().to_lowercase();
+    let mut extra = String::new();
+    if let Some(k) = (1..WATERS.len()).rev().find(|&k| rest.ends_with(&format!(" {}", WATERS[k]))) {
+        rest.truncate(rest.len() - WATERS[k].len() - 1);
+        extra.push_str(&".O".repeat(k));
+    }
+    let mut found = !extra.is_empty();
+    for (el, word) in ADDUCT_ACIDS {
+        for k in (1..TIMES.len()).rev() {
+            let w = format!(" {}{}", TIMES[k], word);
+            if rest.ends_with(&w) {
+                rest.truncate(rest.len() - w.len());
+                extra.push_str(&format!(".{}", crate::elements::symbol(el)).repeat(k));
+                found = true;
+                break;
+            }
+        }
+    }
+    if !found || rest.is_empty() {
+        return None;
+    }
+    let base = name_to_structure(&rest)?;
+    formats::parse_smiles(&format!("{}{}", formats::write_smiles(&base), extra)).ok()
+}
+
+/// A ferrocene drawn as Fe²⁺ with two cyclopentadienide rings, one of them substituted:
+/// "ferrocenylmethanol", "1-ferrocenylethan-1-one", "ferrocenecarboxylic acid". The plain
+/// one is "ferrocene". Groups on both rings aren't named here.
+pub fn ionic_ferrocene(d: &Doc) -> Option<String> {
+    let frags = d.fragments();
+    let fe: Vec<usize> = (0..frags.len()).filter(|&k| frags[k].len() == 1 && d.atoms[frags[k][0]].el == 26 && d.atoms[frags[k][0]].charge == 2).collect();
+    if fe.is_empty() || frags.len() != 2 * fe.len() + 1 {
+        return None;
+    }
+    let cp = |f: &Vec<usize>| f.len() == 5 && f.iter().all(|&i| d.atoms[i].el == 6) && f.iter().map(|&i| d.atoms[i].charge as i32).sum::<i32>() == -1;
+    let others: Vec<&Vec<usize>> = frags.iter().enumerate().filter(|(k, _)| !fe.contains(k)).map(|x| x.1).collect();
+    let plain = others.iter().filter(|f| cp(f)).count();
+    if fe.len() == 1 && plain == 2 {
+        return Some("ferrocene".into());
+    }
+    // One iron and a group on each ring: "1-(1′-acetylferrocen-1-yl)ethan-1-one".
+    if fe.len() == 1 && plain == 0 && others.len() == 2 {
+        // The principal group goes in the parent: the group named as a prefix at 1′ should
+        // be the one with fewer groups that could have been a suffix.
+        let suffixable = |n: &(String, String)| ["hydroxy", "oxo", "carboxy", "amino", "sulfanyl", "oyl", "acetyl", "formyl", "imino", "cyano", "carbamoyl"].iter().map(|w| n.1.matches(w).count()).sum::<usize>();
+        let mut both: Vec<(String, String)> = [ferrocene_two_rings(d, others[0], others[1]), ferrocene_two_rings(d, others[1], others[0])].into_iter().flatten().collect();
+        both.sort_by_key(suffixable);
+        if let Some((n, _)) = both.into_iter().next() {
+            return Some(n);
+        }
+    }
+    // One iron and one plain ring for each ferrocene unit, and the rest in one piece.
+    if plain != fe.len() {
+        return None;
+    }
+    let sub = others.iter().find(|f| !cp(f))?;
+    let part = d.extract(&crate::doc::Selection { atoms: sub.iter().copied().collect(), ..Default::default() });
+    if part.atoms.iter().map(|a| a.charge as i32).sum::<i32>() != -(fe.len() as i32) {
+        return None;
+    }
+    // The rings: five carbons, one of them C⁻; each must carry one group to drop its locant.
+    let rings: Vec<Vec<usize>> = chem::sssr(&part).into_iter().filter(|r| r.len() == 5 && r.iter().all(|&i| part.atoms[i].el == 6) && r.iter().any(|&i| part.atoms[i].charge == -1)).collect();
+    if rings.len() != fe.len() {
+        return None;
+    }
+    let groups: Vec<usize> = rings.iter().map(|ring| ring.iter().map(|&i| part.neighbors(i).iter().filter(|j| !ring.contains(j)).count()).sum()).collect();
+    let groups = if groups.iter().all(|&g| g == 1) { 1 } else { 0 };
+    // One group: no locant, "ferrocenyl", "ferrocenecarbaldehyde".
+    let one = groups == 1;
+    let name = crate::iupac::with_ferrocene(|| {
+        crate::iupac::structure_to_name_with(&part, |n| {
+            if !one {
+                return n;
+            }
+            n.replace("bis(ferrocen-1-yl)", "diferrocenyl").replace("tris(ferrocen-1-yl)", "triferrocenyl").replace("(ferrocen-1-yl)", "ferrocenyl").replace("ferrocen-1-yl", "ferrocenyl").replace("ferrocene-1-", "ferrocene").replace("ferrocen-1-", "ferrocen")
+        })
+    })?;
+    name.contains("ferrocen").then_some(name)
+}
+
+/// A ring of a ferrocene with one group: the ring atoms, the ring atom and group atom joined,
+/// and the group's atoms.
+fn ferrocene_ring(part: &Doc) -> Option<(Vec<usize>, usize, usize, Vec<usize>)> {
+    let rings: Vec<Vec<usize>> = chem::sssr(part).into_iter().filter(|r| r.len() == 5 && r.iter().all(|&i| part.atoms[i].el == 6) && r.iter().any(|&i| part.atoms[i].charge == -1)).collect();
+    let [ring] = &rings[..] else { return None };
+    let out: Vec<(usize, usize)> = ring.iter().flat_map(|&i| part.neighbors(i).into_iter().filter(|j| !ring.contains(j)).map(move |j| (i, j))).collect();
+    let [(r, g)] = out[..] else { return None };
+    let mut group = vec![g];
+    let mut k = 0;
+    while k < group.len() {
+        for y in part.neighbors(group[k]) {
+            if y != r && !group.contains(&y) {
+                if ring.contains(&y) {
+                    return None;
+                }
+                group.push(y);
+            }
+        }
+        k += 1;
+    }
+    Some((ring.clone(), r, g, group))
+}
+
+/// Fe²⁺ with two cyclopentadienide rings, one group on each: the name of the one on `a`, with
+/// the group on `b` at 1′ of its ferrocenyl.
+fn ferrocene_two_rings(d: &Doc, a: &[usize], b: &[usize]) -> Option<(String, String)> {
+    let pick = |f: &[usize]| d.extract(&crate::doc::Selection { atoms: f.iter().copied().collect(), ..Default::default() });
+    let (pa, pb) = (pick(a), pick(b));
+    if pa.atoms.iter().map(|x| x.charge as i32).sum::<i32>() != -1 || pb.atoms.iter().map(|x| x.charge as i32).sum::<i32>() != -1 {
+        return None;
+    }
+    ferrocene_ring(&pa)?;
+    let (_, _, g, group) = ferrocene_ring(&pb)?;
+    if group.iter().any(|&i| pb.atoms[i].charge != 0) {
+        return None;
+    }
+    let p2 = crate::complex::host_prefix(&pb, &group, g, 1)?;
+    let bare = p2.strip_prefix('(').and_then(|x| x.strip_suffix(')')).filter(|x| !x.contains(')') || x.find(')') > x.find('(')).unwrap_or(&p2).to_string();
+    let p2 = if bare.chars().all(|c| c.is_alphabetic()) { bare.clone() } else { format!("({})", bare) };
+    let name = crate::iupac::with_ferrocene(|| {
+        crate::iupac::structure_to_name_with(&pa, |n| {
+            for f in ["ferrocen-1-yl", "ferrocene-1-", "ferrocen-1-"] {
+                if n.matches(f).count() == 1 {
+                    return n.replacen(f, &format!("1′-{}{}", p2, f), 1);
+                }
+            }
+            String::new()
+        })
+    })?;
+    if !name.contains("1′-") {
+        return None;
+    }
+    let back = name_to_structure(&name)?;
+    same_structure(&formats::expand_labels(&back), &formats::expand_labels(d)).then_some((name, bare))
+}
+
+/// Characters of a name written in italics (as char positions), as IUPAC prints them (P-14.7,
+/// P-16.6): the "H" of indicated and added hydrogen ("2H-pyran", "quinolin-2(1H)-one"),
+/// heteroatom locants ("N,N-dimethyl", "N′-", "S-acid"), stereodescriptors ("(2R,3S)-",
+/// "(E)-"), "tert-", "sec-", "cis-", "trans-" (also in Russian), fusion letters
+/// ("pyrazolo[1,5-a]pyrimidine") and "NNO-azoxy".
+pub fn italic_positions(name: &str) -> Vec<usize> {
+    let c: Vec<char> = name.chars().collect();
+    let n = c.len();
+    let mut out: Vec<usize> = Vec::new();
+    // A word boundary before position k.
+    let starts = |k: usize| k == 0 || matches!(c[k - 1], '-' | ',' | '(' | '[' | '{' | ' ' | '—' | '\n');
+    let primes = |mut k: usize| {
+        while k < n && matches!(c[k], '′' | '″' | '‴' | '\'' | '¹' | '²' | '³' | '⁴' | '⁵' | '⁶' | '⁷' | '⁸' | '⁹' | '⁰') {
+            k += 1;
+        }
+        k
+    };
+    for k in 0..n {
+        // Indicated hydrogen: a locant ("2", "4a", "1′") right before "H".
+        if c[k] == 'H' && c.get(k + 1).is_none_or(|x| matches!(x, '-' | ',' | ')' | ' ' | ']')) {
+            let mut j = k;
+            while j > 0 && matches!(c[j - 1], '′' | '″' | '\'') {
+                j -= 1;
+            }
+            if j > 0 && c[j - 1].is_ascii_lowercase() {
+                j -= 1;
+            }
+            let digits_end = j;
+            while j > 0 && c[j - 1].is_ascii_digit() {
+                j -= 1;
+            }
+            if j < digits_end && (j == 0 || matches!(c[j - 1], '-' | ',' | '(' | '[' | ' ' | '\n')) {
+                out.push(k);
+            }
+        }
+        if !starts(k) {
+            continue;
+        }
+        // Heteroatom locants: "N-", "N,N′-", "N¹-", "S-acid", "O-methyl", "Se-".
+        for el in ["Se", "Te", "N", "O", "S", "P", "B"] {
+            let w: Vec<char> = el.chars().collect();
+            if c[k..].starts_with(&w) {
+                let e = primes(k + w.len());
+                if e < n && matches!(c[e], '-' | ',') && (c[e] == '-' || c.get(e + 1).is_some_and(|x| x.is_ascii_uppercase() || x.is_ascii_digit())) {
+                    out.extend(k..k + w.len());
+                }
+                break;
+            }
+        }
+        // "tert-", "sec-", "cis-", "trans-", "rac-", "rel-", and the Russian "трет-", "втор-", "цис-", "транс-".
+        for w in ["tert", "sec", "cis", "trans", "rac", "rel", "трет", "втор", "цис", "транс"] {
+            let w: Vec<char> = w.chars().collect();
+            if c[k..].starts_with(&w) && c.get(k + w.len()) == Some(&'-') {
+                out.extend(k..k + w.len());
+            }
+        }
+        // "NNO-azoxy", "ONN-azoxy".
+        for w in ["NNO-azoxy", "ONN-azoxy"] {
+            let w: Vec<char> = w.chars().collect();
+            if c[k..].starts_with(&w) {
+                out.extend(k..k + 3);
+            }
+        }
+    }
+    // Stereodescriptors: "(2R,3S)-", "(E)-", "(1R,2E)-", "(RS)".
+    let mut k = 0;
+    while k < n {
+        if c[k] == '(' {
+            if let Some(len) = c[k + 1..].iter().position(|&x| x == ')') {
+                let inner: String = c[k + 1..k + 1 + len].iter().collect();
+                let ok = !inner.is_empty()
+                    && inner.split(',').all(|it| {
+                        let it = it.trim_start_matches(|x: char| x.is_ascii_digit());
+                        // "4aR": the letter of the locant.
+                        let it = if it.len() > 1 && it.starts_with(|x: char| x.is_ascii_lowercase()) && it[1..].starts_with(|x: char| x.is_ascii_uppercase()) { &it[1..] } else { it };
+                        let it = it.trim_start_matches(['′', '\'']);
+                        matches!(it, "R" | "S" | "E" | "Z" | "RS" | "SR" | "r" | "s" | "M" | "P")
+                    })
+                    && c.get(k + 1 + len + 1).is_none_or(|x| matches!(x, '-' | ' ' | ')' | ']'));
+                if ok {
+                    // The descriptor letters only, not a locant's "a" ("3aR").
+                    for j in k + 1..k + 1 + len {
+                        if c[j].is_ascii_uppercase() || (matches!(c[j], 'r' | 's') && matches!(c[j + 1], ',' | ')')) {
+                            out.push(j);
+                        }
+                    }
+                }
+            }
+        }
+        k += 1;
+    }
+    // Fusion letters: "[b]", "[1,2-a]", "[2,1-c:1′,2′-f]", "[de]", after a ring prefix.
+    let mut k = 0;
+    while k < n {
+        if c[k] == '[' && k > 0 && c[k - 1].is_alphabetic() {
+            if let Some(len) = c[k + 1..].iter().position(|&x| x == ']') {
+                let inner = &c[k + 1..k + 1 + len];
+                let letters_ok = inner.iter().all(|x| x.is_ascii_digit() || x.is_ascii_lowercase() || matches!(x, ',' | '-' | ':' | '′' | '″' | '\''));
+                let runs_ok = inner.split(|x| !x.is_ascii_lowercase()).all(|r| r.len() <= 3) && inner.iter().any(|x| x.is_ascii_lowercase());
+                if letters_ok && runs_ok {
+                    for j in k + 1..k + 1 + len {
+                        if c[j].is_ascii_lowercase() {
+                            out.push(j);
+                        }
+                    }
+                }
+            }
+        }
+        k += 1;
+    }
+    out.sort_unstable();
+    out.dedup();
+    out
+}
+
 /// Both names of a structure: the systematic (IUPAC) name, always worked out from the
 /// structure, and the trivial name when it is a well-known compound ("2-acetoxybenzoic acid",
 /// "aspirin"). Either may be missing.
@@ -385,9 +1019,31 @@ pub fn structure_names(d: &Doc) -> (Option<String>, Option<String>) {
     if d.atoms.is_empty() {
         return (None, None);
     }
+    // Hydrogen atoms drawn out ("N/[H]") are the implicit ones; deuterium stays.
+    if let Some(d2) = without_drawn_h(d) {
+        return structure_names(&d2);
+    }
+    if let Some(n) = adduct_name(d) {
+        return (Some(n), None);
+    }
+    if let Some(n) = mixture_name(d) {
+        // A named mixture keeps its usual name ("citral").
+        let e = formats::expand_labels(d);
+        let trivial = known().iter().find(|(_, c)| c.fragments().len() > 1 && same_structure(&e, c)).map(|x| x.0.to_string());
+        return (Some(n), trivial);
+    }
     // Salts: ions drawn apart, or a sodium (etc.) drawn bonded to the acid's oxygen.
     if let Some(n) = crate::salts::structure_name(d) {
         return (Some(n), None);
+    }
+    // Ions that aren't a balanced salt, or ions with a neutral molecule: each part by its name.
+    // A metal complex drawn beside another molecule counts too ("…—(…ylidene)gold(I) (1/1)"),
+    // but not a lone metal ion (ionic ferrocenes, salts).
+    let lone_metal = d.atoms.iter().enumerate().any(|(i, a)| crate::complex::is_metal(a.el) && d.neighbors(i).is_empty());
+    if d.fragments().len() > 1 && !lone_metal {
+        if let Some(n) = mixture_name_with(d, true) {
+            return (Some(n), None);
+        }
     }
     if let Some(n) = binary_name(d) {
         // A well-known name is kept as the trivial one ("water").
@@ -395,30 +1051,91 @@ pub fn structure_names(d: &Doc) -> (Option<String>, Option<String>) {
         return (Some(n.clone()), t.filter(|t| *t != n));
     }
     let (i, t) = structure_names_plain(d);
+    // A compound with no carbon: its usual name is the IUPAC one ("phosphoric acid").
+    if i.is_none() && t.is_some() && d.atoms.iter().all(|a| a.el != 6) {
+        return (t, None);
+    }
     if i.is_some() || t.is_some() {
         return (i, t);
+    }
+    // A salt of a metal ion beside a neutral molecule: "zinc chloride—… (1/1)".
+    if d.fragments().len() > 1 && lone_metal {
+        if let Some(n) = salt_with_molecules(d) {
+            return (Some(n), None);
+        }
+    }
+    // A lone anion that only the salt namer has words for ("…methanethiolate").
+    if d.fragments().len() == 1 {
+        if let Some(n) = crate::salts::anion_name(&formats::expand_labels(d)).filter(|n| name_to_structure(n).is_some_and(|b| same_structure(&formats::expand_labels(&b), &formats::expand_labels(d)))) {
+            return (Some(n), None);
+        }
+    }
+    // Hydroxyazanium (hydroxylammonium), NH₃OH⁺; read by the azanium reader.
+    if let Ok(h) = formats::parse_smiles("O[NH3+]") {
+        if same_structure(&formats::expand_labels(d), &h) {
+            return (Some("hydroxyazanium".into()), None);
+        }
     }
     // Oxides, halides and other inorganic molecules, by their formula ("V2O5").
     (inorganic_name(d), None)
 }
 
+/// A metal complex whose ligands carry ferrocenyl groups, drawn as Fe²⁺ and two
+/// cyclopentadienide rings each: the complex named with the substituted rings as ferrocenyl,
+/// "bis{1-(ferrocenylmethyl)-3-…-1,3-dihydro-2H-imidazol-2-ylidene}chloridogold(I)".
+fn ferrocenyl_complex(d: &Doc) -> Option<String> {
+    let frags = d.fragments();
+    let fe: Vec<usize> = (0..frags.len()).filter(|&k| frags[k].len() == 1 && d.atoms[frags[k][0]].el == 26 && d.atoms[frags[k][0]].charge == 2).collect();
+    if fe.is_empty() {
+        return None;
+    }
+    let cp = |f: &Vec<usize>| f.len() == 5 && f.iter().all(|&i| d.atoms[i].el == 6) && f.iter().map(|&i| d.atoms[i].charge as i32).sum::<i32>() == -1;
+    let others: Vec<&Vec<usize>> = frags.iter().enumerate().filter(|(k, _)| !fe.contains(k)).map(|x| x.1).collect();
+    let plain = others.iter().filter(|f| cp(f)).count();
+    let rest: Vec<&&Vec<usize>> = others.iter().filter(|f| !cp(f)).collect();
+    let [main] = rest[..] else { return None };
+    if plain != fe.len() || !main.iter().any(|&i| crate::complex::is_metal(d.atoms[i].el)) {
+        return None;
+    }
+    let part = d.extract(&crate::doc::Selection { atoms: main.iter().copied().collect(), ..Default::default() });
+    // As many substituted rings as irons.
+    let rings = chem::sssr(&part).into_iter().filter(|r| r.len() == 5 && r.iter().all(|&i| part.atoms[i].el == 6) && r.iter().any(|&i| part.atoms[i].charge == -1)).count();
+    if rings != fe.len() {
+        return None;
+    }
+    let name = crate::iupac::with_ferrocene(|| crate::complex::complex_name(&part))?;
+    if !name.contains("ferrocen") {
+        return None;
+    }
+    let back = name_to_structure(&name)?;
+    same_structure(&formats::expand_labels(&back), &formats::expand_labels(d)).then_some(name)
+}
+
 fn structure_names_plain(d: &Doc) -> (Option<String>, Option<String>) {
+    if let Some(n) = ferrocenyl_complex(d) {
+        return (Some(n), None);
+    }
     // Metal complexes: additive names (before labels such as "NH3" lose their hydrogens).
     let complex = crate::complex::has_metal(d).then(|| crate::complex::complex_name(d));
     let d = formats::expand_labels(d);
+    if let Some(n) = ionic_ferrocene(&d) {
+        return (Some(n), None);
+    }
     if d.fragments().len() != 1 {
         return (None, None);
     }
     let n = d.atoms.len();
     let formula = chem::atoms_formula(&d, &(0..n).collect::<Vec<_>>());
-    let trivial = known()
-        .iter()
-        .find(|(_, c)| c.atoms.len() == n && chem::atoms_formula(c, &(0..n).collect::<Vec<_>>()) == formula && same_structure(&d, c))
-        .map(|(name, _)| name.to_string());
     let iupac = match complex {
         Some(c) => c,
         None => systematic(&d),
     };
+    // "cinnamic acid" is the E acid only: a drawn Z acid doesn't get that name; "maleic acid"
+    // and "fumaric acid" are told apart this way.
+    let trivial = known()
+        .iter()
+        .find(|(name, c)| c.atoms.len() == n && chem::atoms_formula(c, &(0..n).collect::<Vec<_>>()) == formula && same_structure(&d, c) && same_geometry(name, || iupac.clone()))
+        .map(|(name, _)| name.to_string());
     let trivial = trivial.or_else(|| (iupac.as_deref() == Some(crate::complex::FERROCENE)).then(|| "ferrocene".to_string()));
     // A trivial name that is the systematic name itself ("benzene", "naphthalene") is shown once.
     let trivial = trivial.filter(|t| iupac.as_deref().is_none_or(|i| !i.eq_ignore_ascii_case(t)));
@@ -428,7 +1145,10 @@ fn structure_names_plain(d: &Doc) -> (Option<String>, Option<String>) {
 /// The systematic name. The simpler hydrocarbon namer doesn't know isotope labels, so it
 /// isn't asked about a labelled structure (no name is better than one without the label).
 fn systematic(d: &Doc) -> Option<String> {
-    crate::iupac::structure_to_name(d).or_else(|| if d.atoms.iter().any(|a| a.isotope != 0) { None } else { hydrocarbon_name(d) })
+    crate::iupac::structure_to_name(d)
+        .or_else(|| if d.atoms.iter().any(|a| a.isotope != 0) { None } else { hydrocarbon_name(d) })
+        // A zwitterion drawn in a form the namer has no words for: one of its other forms.
+        .or_else(|| anion_shifts(d, 40).iter().find_map(crate::iupac::structure_to_name))
 }
 
 /// The two names as one line: "2-acetoxybenzoic acid (aspirin)".
@@ -443,13 +1163,17 @@ pub fn both_names(iupac: Option<&str>, trivial: Option<&str>) -> Option<String> 
 
 /// The built-in structures, read once: (name, structure). Later names for the same
 /// structure (aliases) are skipped so the first, usual name is the one given.
+/// Usual names that are read but never given for a drawn structure, which gets its IUPAC
+/// name only.
+const READ_ONLY: &[&str] = &["arachidonic acid", "eicosapentaenoic acid", "docosahexaenoic acid"];
+
 fn known() -> &'static [(&'static str, Doc)] {
     static KNOWN: std::sync::OnceLock<Vec<(&'static str, Doc)>> = std::sync::OnceLock::new();
     KNOWN.get_or_init(|| {
         let mut seen: HashSet<&'static str> = HashSet::new();
         let mut out = Vec::new();
         for (name, smi) in all_names() {
-            if !seen.insert(smi) {
+            if READ_ONLY.contains(name) || !seen.insert(smi) {
                 continue;
             }
             if let Ok(d) = formats::parse_smiles(smi) {

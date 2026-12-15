@@ -461,6 +461,10 @@ fn class(words: &[&str]) -> Option<String> {
     if b == "oxide" {
         return Some(first.strip_suffix('膦').map(|r| format!("{r}氧化膦")).unwrap_or_else(|| format!("{first}氧化物")));
     }
+    if b == "sulfide" || b == "selenide" {
+        let w = if b == "sulfide" { "硫化" } else { "硒化" };
+        return first.strip_suffix('膦').map(|r| format!("{r}{w}膦"));
+    }
     if !a.ends_with("yl") {
         return None;
     }

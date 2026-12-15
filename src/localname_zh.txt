@@ -35,6 +35,46 @@ heptadec | #十七&
 octadec | #十八&
 nonadec | #十九&
 icos | #二十&
+henicos | #二十一&
+docos | #二十二&
+tricos | #二十三&
+tetracos | #二十四&
+pentacos | #二十五&
+hexacos | #二十六&
+heptacos | #二十七&
+octacos | #二十八&
+nonacos | #二十九&
+triacont | #三十&
+hentriacont | #三十一&
+dotriacont | #三十二&
+tritriacont | #三十三&
+tetratriacont | #三十四&
+pentatriacont | #三十五&
+hexatriacont | #三十六&
+heptatriacont | #三十七&
+octatriacont | #三十八&
+nonatriacont | #三十九&
+tetracont | #四十&
+hentetracont | #四十一&
+dotetracont | #四十二&
+tritetracont | #四十三&
+tetratetracont | #四十四&
+pentatetracont | #四十五&
+hexatetracont | #四十六&
+heptatetracont | #四十七&
+octatetracont | #四十八&
+nonatetracont | #四十九&
+pentacont | #五十&
+henpentacont | #五十一&
+dopentacont | #五十二&
+tripentacont | #五十三&
+tetrapentacont | #五十四&
+pentapentacont | #五十五&
+hexapentacont | #五十六&
+heptapentacont | #五十七&
+octapentacont | #五十八&
+nonapentacont | #五十九&
+hexacont | #六十&
 an(e) | ~
 en(e) | !烯
 yn(e) | !炔
@@ -64,6 +104,16 @@ heptadeca | #十七&^
 octadeca | #十八&^
 nonadeca | #十九&^
 icosa | #二十&^
+henicosa | #二十一&^
+docosa | #二十二&^
+tricosa | #二十三&^
+tetracosa | #二十四&^
+pentacosa | #二十五&^
+hexacosa | #二十六&^
+heptacosa | #二十七&^
+octacosa | #二十八&^
+nonacosa | #二十九&^
+triaconta | #三十&^
 tetr | 四
 bis | 双
 tris | 三
@@ -91,7 +141,18 @@ carbaldehyde | 甲醛
 carbonitrile | 甲腈
 carboxamid(e) | 甲酰胺
 sulfonamid(e) | +磺酰胺
+sulfinamid(e) | +亚磺酰胺
 hydrazid(e) | +酰肼
+ferrocen(e) | 二茂铁
+ferrocenyl | 二茂铁基
+carbothioamid(e) | 硫代甲酰胺
+thioamid(e) | +硫酰胺
+carboximidamid(e) | 甲脒
+imidamid(e) | +脒
+carbohydrazid(e) | 甲酰肼
+benzohydrazid(e) | 苯甲酰肼
+acetohydrazid(e) | 乙酰肼
+formohydrazid(e) | 甲酰肼
 ium | +鎓
 oic | +酸
 carboxylic | 甲酸
@@ -102,6 +163,7 @@ boronic | +硼酸
 acetic | 乙酸
 formic | 甲酸
 benzoic | 苯甲酸
+carbamic | 氨基甲酸
 acetamid(e) | 乙酰胺
 formamid(e) | 甲酰胺
 benzamid(e) | 苯甲酰胺
@@ -112,6 +174,8 @@ formaldehyde | 甲醛
 benzaldehyde | 苯甲醛
 yl | +基
 ylidene | +亚基
+sulfanylidene | 硫亚基
+selanylidene | 硒亚基
 ylidyne | +次基
 oyl | +酰基
 oxy | %氧基
@@ -133,13 +197,16 @@ nitro | 硝基
 nitroso | 亚硝基
 cyano | 氰基
 azido | 叠氮基
+diazo | 重氮基
 isocyano | 异氰基
 cyanato | 氰酸基
 isocyanato | 异氰酸基
+isoselenocyanato | 异硒氰酸基
 thiocyanato | 硫氰酸基
 isothiocyanato | 异硫氰酸基
 phenyl | 苯基
 benzyl | 苄基
+benzylidene | 苄叉基
 benzoyl | 苯甲酰基
 allyl | 烯丙基
 anilino | 苯氨基
@@ -153,12 +220,18 @@ amido | +酰氨基
 carboxy | 羧基
 carbonyl | 羰基
 carbamoyl | 氨甲酰基
+carbamothioyl | 硫代氨甲酰基
+carbamimidoyl | 脒基
+carbamimidamido | 胍基
+phosphorothioyl | 硫代磷酰基
 sulfo | 磺酸基
 sulfanyl | %硫基
 selanyl | %硒基
 tellanyl | %碲基
 sulfinyl | +亚磺酰基
 sulfonyl | +磺酰基
+sulfonimidoyl | +磺酰亚胺基
+peroxy | 过氧基
 sulfamoyl | 氨磺酰基
 seleninyl | +亚硒酰基
 selenonyl | +硒酰基
@@ -167,6 +240,8 @@ telluronyl | +碲酰基
 hydrazinyl | 肼基
 diazenyl | 二氮烯基
 azanyl | 氮烷基
+azaniumyl | 铵基
+azaniumylidene | 铵亚基
 hydro | 氢
 phosphoryl | 磷酰基
 phosphanyl | 磷烷基
@@ -327,12 +402,18 @@ ammonium | 铵
 phosphin(e) | 膦
 phosphan(e) | 磷烷
 phosphonium | 鏻
+sulfanium | 锍
+iodanium | 碘鎓
+phosphanium | 鏻
 arsin(e) | 胂
 stibin(e) | 䏲
 bismin(e) | 铋烷
 bismuthan(e) | 铋烷
 boran(e) | 硼烷
 urea | 脲
+thiourea | 硫脲
+selenourea | 硒脲
+guanidin(e) | 胍
 hydrido | 氢·
 fluorido | 氟·
 chlorido | 氯·
@@ -621,6 +702,9 @@ palmitic acid | 棕榈酸
 stearic acid | 硬脂酸
 oleic acid | 油酸
 linoleic acid | 亚油酸
+arachidonic acid | 花生四烯酸
+eicosapentaenoic acid | 二十碳五烯酸
+docosahexaenoic acid | 二十二碳六烯酸
 sorbic acid | 山梨酸
 oxalic acid | 草酸
 malonic acid | 丙二酸
@@ -855,6 +939,8 @@ vanillin | 香草醛
 menthol | 薄荷醇
 menthone | 薄荷酮
 citral | 柠檬醛
+geranial | 香叶醛
+neral | 橙花醛
 geraniol | 香叶醇
 linalool | 芳樟醇
 limonene | 柠檬烯

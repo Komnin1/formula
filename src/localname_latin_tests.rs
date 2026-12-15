@@ -5,8 +5,10 @@ use super::*;
 fn parts<const L: usize>() -> back::Parts {
     let mut out = Vec::new();
     for &(en, local) in &table()["parts"] {
-        let full = local[L].to_string();
-        let less = short::<L>(local[L]);
+        // Portuguese names are read with "-h" joins undone ("carbo-hidrazida"), so are the parts.
+        let un = |t: String| if L == PT { t.replace("o-hi", "ohi") } else { t };
+        let full = un(local[L].to_string());
+        let less = un(short::<L>(local[L]));
         match en.strip_suffix("(e)") {
             Some(stem) if less != full => out.extend([(less, stem.to_string()), (full, format!("{stem}e"))]),
             _ => out.push((full, en.to_string())),
