@@ -18,14 +18,14 @@
 //! carbons take the locant before them with "a", "b"; then heteroatoms as low as possible, in
 //! the order O, S, Se, Te, N, then fusion carbons, then fusion heteroatoms (P-25.3.3).
 
-use crate::fused::{allowed, cite, named_as, normalized, own_numberings, prefix_form, read_component, ring_name};
+use crate::fused::{allowed, cite, named_any, named_as, normalized, own_numberings, prefix_form, read_component, ring_name};
 use crate::hetero::{self, locant_key, Template};
 use crate::spirofused::{keep, HETERO};
 
 const C: u8 = 6;
 
 /// Prefix forms of named two-ring systems (P-25.3.2.2.2).
-const BI_PREFIX: &[(&str, &str)] = &[
+pub(crate) const BI_PREFIX: &[(&str, &str)] = &[
     ("naphthalene", "naphtho"),
     ("quinoline", "quinolino"),
     ("isoquinoline", "isoquinolino"),
@@ -48,6 +48,9 @@ const BI_PREFIX: &[(&str, &str)] = &[
     ("1,3-benzoxazole", "[1,3]benzoxazolo"),
     ("1,2-benzoxazole", "[1,2]benzoxazolo"),
     ("1,2-benzothiazole", "[1,2]benzothiazolo"),
+    ("2,1-benzoxazole", "[2,1]benzoxazolo"),
+    ("2,1-benzothiazole", "[2,1]benzothiazolo"),
+    ("2-benzothiophene", "[2]benzothieno"),
     ("1,3-benzodioxole", "[1,3]benzodioxolo"),
     ("1-benzopyran", "[1]benzopyrano"),
     ("2-benzopyran", "[2]benzopyrano"),
@@ -63,7 +66,7 @@ const BI_PREFIX: &[(&str, &str)] = &[
 ];
 
 /// Two-ring names made of "benzo" and a monocycle; not used as a base with benzo fused on.
-fn benzo_name(name: &str) -> bool {
+pub(crate) fn benzo_name(name: &str) -> bool {
     name.contains("benz")
 }
 
@@ -166,7 +169,7 @@ fn tri(adj: &[Vec<usize>]) -> Option<Tri> {
         return None;
     }
     for r in [&t1, &mid, &t2] {
-        if !(5..=7).contains(&r.len()) {
+        if !(3..=10).contains(&r.len()) {
             return None;
         }
     }
@@ -231,9 +234,9 @@ fn numberings(els: &[u8], t: &Tri) -> Vec<(Numbering, Vec<Vec<u32>>)> {
 }
 
 /// How senior a component is as the base, larger is more senior (P-25.3.1.3).
-type Senior = (bool, i32, usize, Vec<usize>, usize, usize, Vec<usize>, std::cmp::Reverse<Vec<u32>>);
+pub(crate) type Senior = (bool, i32, usize, Vec<usize>, usize, usize, Vec<usize>, std::cmp::Reverse<Vec<u32>>);
 
-fn seniority(els: &[u8], sizes: &[usize], hetero_locs: Vec<u32>) -> Senior {
+pub(crate) fn seniority(els: &[u8], sizes: &[usize], hetero_locs: Vec<u32>) -> Senior {
     let has_n = els.contains(&7);
     let first = HETERO.iter().position(|h| els.contains(&h.0)).map(|p| -(p as i32)).unwrap_or(-100);
     let hetero = els.iter().filter(|&&e| e != C).count();
@@ -269,7 +272,7 @@ fn named_pair(atoms: &[usize], els: &[u8], adj: &[Vec<usize>]) -> Option<(&'stat
 
 /// The letter of the base bond between atoms `a` and `b` in a base numbered `order` (bond
 /// k–k+1 is letter k), and whether `a` comes first in that direction.
-fn letter(order: &[usize], a: usize, b: usize) -> Option<(usize, bool)> {
+pub(crate) fn letter(order: &[usize], a: usize, b: usize) -> Option<(usize, bool)> {
     let n = order.len();
     let (pa, pb) = (order.iter().position(|&x| x == a)?, order.iter().position(|&x| x == b)?);
     if (pa + 1) % n == pb {
@@ -283,20 +286,21 @@ fn letter(order: &[usize], a: usize, b: usize) -> Option<(usize, bool)> {
 
 /// A component's numberings as maps (`map[k]` = position of its atom k) with each atom's
 /// locant text: a monocycle by its own numbering, a named pair by its template.
-struct Part {
-    els: Vec<u8>,
-    maps: Vec<Vec<usize>>,
-    labels: Vec<String>,
-    name: Option<&'static Template>,
+#[derive(Clone)]
+pub(crate) struct Part {
+    pub els: Vec<u8>,
+    pub maps: Vec<Vec<usize>>,
+    pub labels: Vec<String>,
+    pub name: Option<&'static Template>,
 }
 
-fn mono_part(ring: &[usize], els: &[u8]) -> Part {
+pub(crate) fn mono_part(ring: &[usize], els: &[u8]) -> Part {
     let re: Vec<u8> = ring.iter().map(|&p| els[p]).collect();
     let maps = own_numberings(&re).into_iter().map(|o| o.iter().map(|&i| ring[i]).collect()).collect();
     Part { els: re, maps, labels: (1..=ring.len()).map(|k| k.to_string()).collect(), name: None }
 }
 
-fn pair_part(atoms: &[usize], els: &[u8], adj: &[Vec<usize>]) -> Option<Part> {
+pub(crate) fn pair_part(atoms: &[usize], els: &[u8], adj: &[Vec<usize>]) -> Option<Part> {
     let (t, maps) = named_pair(atoms, els, adj)?;
     Some(Part { els: t.atoms.iter().map(|a| a.0).collect(), maps, labels: t.atoms.iter().map(|a| a.1.to_string()).collect(), name: Some(t) })
 }
@@ -337,7 +341,7 @@ fn letter_char(l: usize) -> char {
     (b'a' + l as u8) as char
 }
 
-fn desc_text(l: usize, seq: &[String]) -> String {
+pub(crate) fn desc_text(l: usize, seq: &[String]) -> String {
     if seq.is_empty() { format!("[{}]", letter_char(l)) } else { format!("[{}-{}]", seq.join(","), letter_char(l)) }
 }
 
@@ -354,13 +358,14 @@ fn tri_name(els: &[u8], t: &Tri, adj: &[Vec<usize>]) -> Option<String> {
         v
     };
     let carbo = |r: &[usize]| r.iter().all(|&p| els[p] == C);
-    if [r1, r2, r3].iter().all(|r| carbo(r)) {
-        return None;
-    }
+    // All-carbon systems that the book keeps a name for — anthracene, phenanthrene, fluorene,
+    // acenaphthylene — are held as templates and never reach this point. The rest are named
+    // here, on their largest ring as an annulene ("dibenzo[a,d][7]annulene") or on a pair of
+    // rings that has a name of its own ("1H-cyclopenta[b]naphthalene").
     // Candidate base components: each ring, and each named pair of neighbouring rings.
     let mut cands: Vec<(Senior, Cand)> = Vec::new();
     for (i, r) in t.rings.iter().enumerate() {
-        if carbo(r) {
+        if carbo(r) && r.len() < 7 {
             continue;
         }
         let re: Vec<u8> = r.iter().map(|&p| els[p]).collect();
@@ -382,6 +387,24 @@ fn tri_name(els: &[u8], t: &Tri, adj: &[Vec<usize>]) -> Option<String> {
     }
     cands.sort_by(|x, y| y.0.cmp(&x.0));
     let top = cands.first()?.0.clone();
+    // A component attached to two identical components is named on both of them, the middle ring
+    // becoming the attached one (P-25.3.2.4): "benzo[1,2-b:4,5-c′]difuran". The nitrogen and
+    // heteroatom rules still choose the base, so "difuro[3,2-b:3′,4′-e]pyridine" keeps its
+    // pyridine.
+    if ring_name(&r1.iter().map(|&p| els[p]).collect::<Vec<_>>()) == ring_name(&r3.iter().map(|&p| els[p]).collect::<Vec<_>>()) && !carbo(r1) {
+        let one_of = |r: &Vec<usize>| {
+            let e: Vec<u8> = r.iter().map(|&p| els[p]).collect();
+            seniority(&e, &[r.len()], Vec::new())
+        };
+        // The end rings serve as the base only where one of them is at least as senior as the
+        // middle ring: "dipyrido[1,2-a:2′,1′-c]pyrazine" keeps the pyrazine, which holds more
+        // nitrogen than either pyridine.
+        if one_of(r1) >= one_of(r2) {
+            if let Some(n) = multi_name(els, t, adj) {
+                return Some(n);
+            }
+        }
+    }
     // Equally senior bases (two identical rings): the name with the lowest letters, then
     // locants ("pyrano[2,3-f][1]benzopyran", not "[2,3-h]").
     let mut named: Vec<(Vec<u32>, String)> = Vec::new();
@@ -398,6 +421,118 @@ fn tri_name(els: &[u8], t: &Tri, adj: &[Vec<usize>]) -> Option<String> {
 enum Cand {
     Mono(usize),
     Pair(usize),
+}
+
+/// A row named on an end ring, with the middle ring attached to it and the far ring attached to
+/// the middle (P-25.3.3.1.2): "cyclopenta[4,5]pyrrolo[2,3-c]pyridine",
+/// "furo[3′,2′:5,6]pyrido[3,4-a]carbazole". The far component's own locants come first, primed,
+/// then the locants of the middle component where it sits; a carbocyclic far component, having
+/// no locants of its own to cite, leaves them out.
+fn series_name(els: &[u8], t: &Tri, adj: &[Vec<usize>], i: usize) -> Option<String> {
+    let [r1, r2, r3] = &t.rings;
+    let [c1, c2] = t.chords;
+    let _ = adj;
+    if i == 1 {
+        return None;
+    }
+    // Only where the rings meet at carbon: a nitrogen shared by two rings takes a locant of its
+    // own, which these descriptors have no room for.
+    if [c1.0, c1.1, c2.0, c2.1].iter().any(|&p| els[p] != C) {
+        return None;
+    }
+    let (base_ring, mid_chord, far_ring, far_chord) = if i == 0 { (r1, c1, r3, c2) } else { (r3, c2, r1, c1) };
+    let base = mono_part(base_ring, els);
+    let mid = mono_part(r2, els);
+    let far = mono_part(far_ring, els);
+    let far_carbo = far.els.iter().all(|&e| e == C);
+    let mut best: Option<((usize, Vec<u32>, Vec<u32>, Vec<u32>), String)> = None;
+    for mm in &mid.maps {
+        let one = Part { els: mid.els.clone(), maps: vec![mm.clone()], labels: mid.labels.clone(), name: None };
+        let Some((l, seq)) = descriptor(&base, &one, mid_chord.0, mid_chord.1, false) else { continue };
+        let (Some(ha), Some(hb)) = (mm.iter().position(|&x| x == far_chord.0), mm.iter().position(|&x| x == far_chord.1)) else { continue };
+        // The middle component's own locants where the far ring sits, the lower cited first.
+        let ((hl, ha_atom), (hr, hb_atom)) = if locant_key(&mid.labels[ha]) <= locant_key(&mid.labels[hb]) {
+            ((mid.labels[ha].clone(), far_chord.0), (mid.labels[hb].clone(), far_chord.1))
+        } else {
+            ((mid.labels[hb].clone(), far_chord.1), (mid.labels[ha].clone(), far_chord.0))
+        };
+        // The far component's own locants, in the order its atoms meet the middle's.
+        let mut far_best: Option<(Vec<u32>, Vec<u32>, Vec<String>)> = None;
+        if far_carbo {
+            far_best = Some((Vec::new(), Vec::new(), Vec::new()));
+        } else {
+            for fm in &far.maps {
+                let (Some(pa), Some(pb)) = (fm.iter().position(|&x| x == ha_atom), fm.iter().position(|&x| x == hb_atom)) else { continue };
+                let cited = vec![far.labels[pa].clone(), far.labels[pb].clone()];
+                let keys: Vec<u32> = cited.iter().map(|x| locant_key(x)).collect();
+                let mut sorted = keys.clone();
+                sorted.sort();
+                if far_best.as_ref().is_none_or(|b: &(Vec<u32>, Vec<u32>, Vec<String>)| (&sorted, &keys) < (&b.0, &b.1)) {
+                    far_best = Some((sorted, keys, cited));
+                }
+            }
+        }
+        let (_, _, far_cited) = far_best?;
+        let host = format!("{},{}", hl, hr);
+        let inner = if far_cited.is_empty() {
+            host.clone()
+        } else {
+            format!("{}\u{2032},{}\u{2032}:{}", far_cited[0], far_cited[1], host)
+        };
+        let text = format!(
+            "{}[{}]{}{}{}",
+            prefix_form(&far.els)?,
+            inner,
+            prefix_form(&mid.els)?,
+            desc_text(l, &seq),
+            cite(&ring_name(&base.els)?)
+        );
+        let key = (
+            l,
+            seq.iter().map(|x| locant_key(x)).collect::<Vec<_>>(),
+            vec![locant_key(&hl), locant_key(&hr)],
+            far_cited.iter().map(|x| locant_key(x)).collect::<Vec<_>>(),
+        );
+        if best.as_ref().is_none_or(|b| key < b.0) {
+            best = Some((key, text));
+        }
+    }
+    best.map(|b| b.1)
+}
+
+/// A multiparent name: the two end rings are the base components and the middle ring is attached
+/// to both (P-25.3.2.4). The letters of the second base component are primed, and the attached
+/// component's own locants are cited before each letter, in the direction of that base's
+/// lettering: "benzo[1,2-b:4,5-c′]difuran", "furo[3,2-b:4,5-b′]difuran".
+fn multi_name(els: &[u8], t: &Tri, adj: &[Vec<usize>]) -> Option<String> {
+    let [r1, r2, r3] = &t.rings;
+    let [c1, c2] = t.chords;
+    let _ = adj;
+    let mid = mono_part(r2, els);
+    let (u1, u3) = (mono_part(r1, els), mono_part(r3, els));
+    let keys = |d: &(usize, Vec<String>)| (d.0, d.1.iter().map(|x| locant_key(x)).collect::<Vec<u32>>());
+    // One numbering of the attached component serves both of its bonds, so the two descriptors
+    // are worked out together: the lowest letters, then the lowest locants as they are cited.
+    let mut best: Option<((usize, usize, Vec<u32>, Vec<u32>), String)> = None;
+    for mm in &mid.maps {
+        let one = Part { els: mid.els.clone(), maps: vec![mm.clone()], labels: mid.labels.clone(), name: None };
+        let (Some(d1), Some(d3)) = (descriptor(&u1, &one, c1.0, c1.1, false), descriptor(&u3, &one, c2.0, c2.1, false)) else { continue };
+        let (first, second) = if keys(&d1) <= keys(&d3) { (&d1, &d3) } else { (&d3, &d1) };
+        let key = (first.0, second.0, keys(first).1, keys(second).1);
+        let text = format!(
+            "{}[{}-{}:{}-{}\u{2032}]di{}",
+            prefix_form(&mid.els)?,
+            first.1.join(","),
+            letter_char(first.0),
+            second.1.join(","),
+            letter_char(second.0),
+            cite(&ring_name(&u1.els)?)
+        );
+        if best.as_ref().is_none_or(|b| key < b.0) {
+            best = Some((key, text));
+        }
+    }
+    best.map(|b| b.1)
 }
 
 fn tri_name_with(els: &[u8], t: &Tri, adj: &[Vec<usize>], base: Cand) -> Option<String> {
@@ -428,13 +563,25 @@ fn tri_name_with(els: &[u8], t: &Tri, adj: &[Vec<usize>], base: Cand) -> Option<
             let (a1, a3) = (mono_part(r1, els), mono_part(r3, els));
             let (p1, p3) = (prefix_form(&a1.els)?, prefix_form(&a3.els)?);
             // The base numbering giving the lowest letters for both, then the lowest locants.
-            let mut best: Option<(Vec<usize>, Vec<u32>, String)> = None;
+            let mut best: Option<(Vec<usize>, Vec<usize>, Vec<u32>, String)> = None;
             for bo in &bp.maps {
                 let one = Part { els: bp.els.clone(), maps: vec![bo.clone()], labels: bp.labels.clone(), name: None };
                 let (Some(d1), Some(d3)) = (descriptor(&one, &a1, c1.0, c1.1, carbo(r1)), descriptor(&one, &a3, c2.0, c2.1, carbo(r3))) else { continue };
                 let mut ls = vec![d1.0, d3.0];
                 ls.sort();
-                let keys: Vec<u32> = d1.1.iter().chain(d3.1.iter()).map(|x| locant_key(x)).collect();
+                // The lower letter goes to the prefix cited first, which for unlike prefixes is
+                // the alphabetically first one ("furo[3,4-b]thieno[2,3-e]pyrazine").
+                let alpha0 = |p: &str| p.chars().filter(|c| c.is_ascii_alphabetic()).collect::<String>();
+                let cited = match alpha0(&p1).cmp(&alpha0(&p3)) {
+                    std::cmp::Ordering::Equal => ls.clone(),
+                    std::cmp::Ordering::Less => vec![d1.0, d3.0],
+                    std::cmp::Ordering::Greater => vec![d3.0, d1.0],
+                };
+                // The locants are compared in the order the components are cited, the lower
+                // letter first, not in the order the rings happen to lie in
+                // ("difuro[3,2-b:3′,4′-e]pyridine").
+                let (low, high) = if d1.0 <= d3.0 { (&d1, &d3) } else { (&d3, &d1) };
+                let keys: Vec<u32> = low.1.iter().chain(high.1.iter()).map(|x| locant_key(x)).collect();
                 let text = if p1 == p3 {
                     // Identical parts: "di" with both descriptors, the second set primed.
                     let (first, second) = if d1.0 <= d3.0 { (&d1, &d3) } else { (&d3, &d1) };
@@ -451,22 +598,27 @@ fn tri_name_with(els: &[u8], t: &Tri, adj: &[Vec<usize>], base: Cand) -> Option<
                     parts.sort();
                     format!("{}{}", parts[0].1, parts[1].1)
                 };
-                if best.as_ref().is_none_or(|b| (&ls, &keys) < (&b.0, &b.1)) {
-                    best = Some((ls, keys, text));
+                if best.as_ref().is_none_or(|b| (&ls, &cited, &keys) < (&b.0, &b.1, &b.2)) {
+                    best = Some((ls, cited, keys, text));
                 }
             }
-            let (_, _, text) = best?;
+            let (_, _, _, text) = best?;
             Some(format!("{}{}", text, cite(&ring_name(&bp.els)?)))
         }
         Cand::Mono(i) => {
             // An end ring with the named pair of the other two fused on: "naphtho[1,2-d][1,3]thiazole".
             let (pair_atoms, chord) = if i == 0 { (union(r2, r3), c1) } else { (union(r1, r2), c2) };
-            let ap = pair_part(&pair_atoms, els, adj)?;
-            let tn = ap.name?.name;
-            let pre = BI_PREFIX.iter().find(|x| x.0 == tn)?.1;
-            let bp = mono_part(&t.rings[i], els);
-            let (l, seq) = descriptor(&bp, &ap, chord.0, chord.1, false)?;
-            Some(format!("{}{}{}", pre, desc_text(l, &seq), cite(&ring_name(&bp.els)?)))
+            let named_pair = (|| {
+                let ap = pair_part(&pair_atoms, els, adj)?;
+                let tn = ap.name?.name;
+                let pre = BI_PREFIX.iter().find(|x| x.0 == tn)?.1;
+                let bp = mono_part(&t.rings[i], els);
+                let (l, seq) = descriptor(&bp, &ap, chord.0, chord.1, false)?;
+                Some(format!("{}{}{}", pre, desc_text(l, &seq), cite(&ring_name(&bp.els)?)))
+            })();
+            // Failing a name for the two of them together, the middle ring is attached to the
+            // base and the far ring to the middle (P-25.3.3.1.2).
+            named_pair.or_else(|| series_name(els, t, adj, i))
         }
     }
 }
@@ -479,7 +631,9 @@ pub fn name_system(atoms: &[usize], el: &dyn Fn(usize) -> u8, nbs: &dyn Fn(usize
     }
     let pos = |a: usize| atoms.iter().position(|&x| x == a);
     let adj: Vec<Vec<usize>> = atoms.iter().map(|&a| nbs(a).into_iter().filter_map(pos).collect()).collect();
-    let t = tri(&adj)?;
+    let Some(t) = tri(&adj) else {
+        return crate::fusedn::name_system(atoms, el, nbs);
+    };
     let all = numberings(&els, &t);
     let low = all.first()?.1.clone();
     let allowed_n: Vec<&Numbering> = all.iter().filter(|x| x.1 == low).map(|x| &x.0).collect();
@@ -506,12 +660,12 @@ pub fn name_system(atoms: &[usize], el: &dyn Fn(usize) -> u8, nbs: &dyn Fn(usize
 
 /// A component as read, with its numberings: (elements, bonds, maps from own numbering to
 /// atoms, labels). A monocycle has all its own numberings; a named pair its template's.
-struct ReadPart {
-    els: Vec<u8>,
-    bonds: Vec<(usize, usize)>,
-    numberings: Vec<Vec<usize>>,
-    labels: Vec<String>,
-    carbo: bool,
+pub(crate) struct ReadPart {
+    pub els: Vec<u8>,
+    pub bonds: Vec<(usize, usize)>,
+    pub numberings: Vec<Vec<usize>>,
+    pub labels: Vec<String>,
+    pub carbo: bool,
 }
 
 fn read_mono(name: &str, prefix: bool) -> Option<ReadPart> {
@@ -539,12 +693,12 @@ fn read_pair(name: &str, prefix: bool) -> Option<ReadPart> {
     })
 }
 
-fn read_part(name: &str, prefix: bool) -> Option<ReadPart> {
+pub(crate) fn read_part(name: &str, prefix: bool) -> Option<ReadPart> {
     read_mono(name, prefix).or_else(|| read_pair(name, prefix))
 }
 
 /// Fuse `att` onto the system (els, bonds) at system atoms (p, q) with attached atoms (x, y).
-fn fuse(els: &[u8], bonds: &[(usize, usize)], p: usize, q: usize, att: &ReadPart, x: usize, y: usize) -> Option<(Vec<u8>, Vec<(usize, usize)>)> {
+pub(crate) fn fuse(els: &[u8], bonds: &[(usize, usize)], p: usize, q: usize, att: &ReadPart, x: usize, y: usize) -> Option<(Vec<u8>, Vec<(usize, usize)>)> {
     if els[p] != att.els[x] || els[q] != att.els[y] {
         return None;
     }
@@ -573,7 +727,7 @@ fn fuse(els: &[u8], bonds: &[(usize, usize)], p: usize, q: usize, att: &ReadPart
 }
 
 /// The base bond for a letter, in each numbering of the base: (atom at k, atom at k+1).
-fn base_bonds(base: &ReadPart, letter: usize) -> Vec<(usize, usize)> {
+pub(crate) fn base_bonds(base: &ReadPart, letter: usize) -> Vec<(usize, usize)> {
     base.numberings
         .iter()
         .filter_map(|o| {
@@ -585,7 +739,7 @@ fn base_bonds(base: &ReadPart, letter: usize) -> Vec<(usize, usize)> {
 
 /// The attached atoms named by locants (x, y), in each numbering of the part; every
 /// neighbouring pair for a carbocycle given without locants.
-fn att_atoms(att: &ReadPart, locs: Option<(&str, &str)>) -> Vec<(usize, usize)> {
+pub(crate) fn att_atoms(att: &ReadPart, locs: Option<(&str, &str)>) -> Vec<(usize, usize)> {
     match locs {
         Some((a, b)) => att
             .numberings
@@ -600,11 +754,13 @@ fn att_atoms(att: &ReadPart, locs: Option<(&str, &str)>) -> Vec<(usize, usize)> 
 }
 
 /// A descriptor's contents: "4,5-b" → (b, ("4","5")); "b" → (b, none).
-fn parse_desc(d: &str) -> Option<(usize, Option<(&str, &str)>)> {
+pub(crate) fn parse_desc(d: &str) -> Option<(usize, Option<(&str, &str)>)> {
     let (locs, l) = match d.rsplit_once('-') {
         Some((x, y)) => (Some(x), y),
         None => (None, d),
     };
+    // The letter of a base component cited more than once carries a prime ("4,5-c′").
+    let l = l.trim_end_matches('\'');
     if l.len() != 1 || !l.as_bytes()[0].is_ascii_lowercase() {
         return None;
     }
@@ -627,7 +783,8 @@ fn assemble(base: &ReadPart, atts: &[(ReadPart, usize, Option<(String, String)>)
             return None;
         }
         if k == atts.len() {
-            return named_as(&els, &bonds, text);
+            // An empty text asks for the system itself, whatever Formula would name it.
+            return if text.is_empty() { named_any(&els, &bonds) } else { named_as(&els, &bonds, text) };
         }
         let (att, letter, locs) = &atts[k];
         for (p, q) in base_bonds(base, *letter) {
@@ -647,7 +804,136 @@ fn assemble(base: &ReadPart, atts: &[(ReadPart, usize, Option<(String, String)>)
 
 /// A three-ring fusion name as the system it stands for ("pyrimido(4,5-b)indole",
 /// "dibenzo(b,f)oxepine", "furo(3,2-b)thieno(2,3-e)pyridine"), read with ( ) for [ ].
+/// A multiparent name as the system it stands for: "benzo(1,2-b:4,5-c')difuran" is the middle
+/// component with one of the two base components fused at each of the bonds its locants give.
+fn construct_multi(text: &str) -> Option<&'static Template> {
+    // The descriptor bracket: the one holding two "locants-letter" parts.
+    let b = text.as_bytes();
+    let (mut found, mut i) = (None, 0);
+    while i < b.len() {
+        if b[i] == b'(' {
+            let close = i + text[i..].find(')')?;
+            let inner = &text[i + 1..close];
+            let parts: Vec<&str> = inner.split(':').collect();
+            if parts.len() == 2 && parts.iter().all(|d| parse_desc(d).is_some_and(|(_, x)| x.is_some())) {
+                if found.is_some() {
+                    return None;
+                }
+                found = Some((i, close));
+            }
+            i = close + 1;
+        } else {
+            i += 1;
+        }
+    }
+    let (open, close) = found?;
+    let unit = read_part(text[close + 1..].strip_prefix("di")?, false)?;
+    let att = read_part(&text[..open], true)?;
+    let mut parts = Vec::new();
+    for d in text[open + 1..close].split(':') {
+        let (l, locs) = parse_desc(d)?;
+        let (a, b) = locs?;
+        parts.push((l, a.to_string(), b.to_string()));
+    }
+    let [p1, p2] = &parts[..] else { return None };
+    for o in &att.numberings {
+        let at = |l: &str| att.labels.iter().position(|x| x == l).map(|k| o[k]);
+        let (Some(x1), Some(y1), Some(x2), Some(y2)) = (at(&p1.1), at(&p1.2), at(&p2.1), at(&p2.2)) else { continue };
+        for (u1a, u1b) in base_bonds(&unit, p1.0) {
+            for first in [(u1a, u1b), (u1b, u1a)] {
+                let Some((e, bo)) = fuse(&att.els, &att.bonds, x1, y1, &unit, first.0, first.1) else { continue };
+                for (u2a, u2b) in base_bonds(&unit, p2.0) {
+                    for second in [(u2a, u2b), (u2b, u2a)] {
+                        let Some((e2, b2)) = fuse(&e, &bo, x2, y2, &unit, second.0, second.1) else { continue };
+                        if let Some(t) = named_as(&e2, &b2, text).or_else(|| named_any(&e2, &b2)) {
+                            return Some(t);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+/// A name whose far component is attached to the middle one rather than to the base, as the
+/// system it stands for: "cyclopenta(4,5)pyrrolo(2,3-c)pyridine", "furo(3',2':5,6)pyrido(3,4-a)-
+/// carbazole". The first descriptor holds the far component's own locants, primed, and then the
+/// locants of the middle component where it sits.
+fn construct_series(text: &str) -> Option<&'static Template> {
+    let b = text.as_bytes();
+    let mut brackets: Vec<(usize, usize)> = Vec::new();
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'(' {
+            let close = i + text[i..].find(')')?;
+            brackets.push((i, close));
+            i = close + 1;
+        } else {
+            i += 1;
+        }
+    }
+    // The two descriptors are a neighbouring pair of brackets; the others belong to the component
+    // names themselves ("benzo[3,4]cyclohepta[1,2-d][1,2,3]triazole").
+    for k in 0..brackets.len().saturating_sub(1) {
+        let ((o1, c1), (o2, c2)) = (brackets[k], brackets[k + 1]);
+        if let Some(t) = series_at(text, o1, c1, o2, c2) {
+            return Some(t);
+        }
+    }
+    None
+}
+
+fn series_at(text: &str, o1: usize, c1: usize, o2: usize, c2: usize) -> Option<&'static Template> {
+    let (letter, Some((ml, mr))) = parse_desc(&text[o2 + 1..c2])? else { return None };
+    // The first descriptor: the far component's own locants, then the middle's.
+    let inner = &text[o1 + 1..c1];
+    let (far_locs, host) = match inner.split_once(':') {
+        Some((f, h)) => {
+            let (fa, fb) = f.split_once(',')?;
+            (Some((fa.trim_end_matches('\'').to_string(), fb.trim_end_matches('\'').to_string())), h)
+        }
+        None => (None, inner),
+    };
+    let (ha, hb) = host.split_once(',')?;
+    let far = read_part(&text[..o1], true)?;
+    let mid = read_part(&text[c1 + 1..o2], true)?;
+    let base = read_part(&text[c2 + 1..], false)?;
+    let at = |p: &ReadPart, o: &[usize], l: &str| p.labels.iter().position(|x| x == l).map(|k| o[k]);
+    for mo in &mid.numberings {
+        let (Some(x1), Some(y1)) = (at(&mid, mo, ha), at(&mid, mo, hb)) else { continue };
+        let (Some(mx), Some(my)) = (at(&mid, mo, ml), at(&mid, mo, mr)) else { continue };
+        let far_bonds: Vec<(usize, usize)> = match &far_locs {
+            Some((fa, fb)) => far
+                .numberings
+                .iter()
+                .filter_map(|fo| Some((at(&far, fo, fa)?, at(&far, fo, fb)?)))
+                .collect(),
+            None => far.bonds.iter().flat_map(|&(u, v)| [(u, v), (v, u)]).collect(),
+        };
+        for (fx, fy) in far_bonds {
+            let Some((els, bonds)) = fuse(&mid.els, &mid.bonds, x1, y1, &far, fx, fy) else { continue };
+            let joined = ReadPart { els, bonds, numberings: Vec::new(), labels: Vec::new(), carbo: false };
+            for (p, q) in base_bonds(&base, letter) {
+                for (u, v) in [(mx, my), (my, mx)] {
+                    let Some((e, bo)) = fuse(&base.els, &base.bonds, p, q, &joined, u, v) else { continue };
+                    if let Some(t) = named_as(&e, &bo, text).or_else(|| named_any(&e, &bo)) {
+                        return Some(t);
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
 pub fn construct(text: &str) -> Option<&'static Template> {
+    if let Some(t) = construct_multi(text) {
+        return Some(t);
+    }
+    if let Some(t) = construct_series(text) {
+        return Some(t);
+    }
     // The descriptors: brackets holding a letter.
     let mut descs: Vec<(usize, usize)> = Vec::new();
     let b = text.as_bytes();
@@ -699,5 +985,8 @@ pub fn construct(text: &str) -> Option<&'static Template> {
     if rings(&base) + atts.iter().map(|a| rings(&a.0)).sum::<usize>() != 3 {
         return None;
     }
-    assemble(&base, &atts, text)
+    // Every fusion bond here is fixed by the descriptor, so the name says which system it is
+    // whether or not Formula would choose that base component: a name Formula would write
+    // another way is still taken as read ("pyrano(3,2-g)(1)benzopyran").
+    assemble(&base, &atts, text).or_else(|| assemble(&base, &atts, ""))
 }

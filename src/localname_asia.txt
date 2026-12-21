@@ -120,6 +120,7 @@ tellurol | テルロール | 텔루롤
 one | on | 온
 thione | チオn | 싸이온
 al$ | aール | 알
+aminium | アミニウム | 아미늄
 amin(e) | アミn | 아민
 imin(e) | イミn | 이민
 amid(e) | アミド | 아마이드
@@ -127,6 +128,7 @@ nitrile | ニトリル | 나이트릴
 carbaldehyde | カルバルデヒド | 카브알데하이드
 carbonitrile | カルボニトリル | 카보나이트릴
 carboxamid(e) | カルボキサミド | 카복사마이드
+sulfonimidamid(e) | スルホンイミドアミド | 설폰이미드아마이드
 sulfonamid(e) | スルホンアミド | 설폰아마이드
 sulfinamid(e) | スルフィンアミド | 설핀아마이드
 hydrazid(e) | ヒドラジド | 하이드라자이드
@@ -143,7 +145,11 @@ formohydrazid(e) | ホルモヒドラジド | 포모하이드라자이드
 carbamat(e) | カルバマート | 카바메이트
 oat(e) | oアート | 오에이트
 carboxylat(e) | カルボキシラート | 카복실레이트
+methanide | メタニド | 메타나이드
+sulfonimidat(e) | スルホンイミダート | 설폰이미데이트
+dionato | ジオナト | 다이오나토
 sulfonat(e) | スルホナート | 설포네이트
+sulfinat(e) | スルフィナート | 설피네이트
 olat(e) | oラート | 올레이트
 thiolat(e) | チオラート | 싸이올레이트
 ium | iウム | 이움
@@ -152,9 +158,12 @@ dioic | 二酸 | 다이오산
 trioic | 三酸 | 트라이오산
 tetraoic | 四酸 | 테트라오산
 carboxylic | カルボン酸 | 카복실산
+sulfonimidic | スルホンイミド酸 | 설폰이미드산
 sulfonic | スルホン酸 | 설폰산
 sulfinic | スルフィン酸 | 설핀산
 phosphonic | ホスホン酸 | 포스폰산
+arsonic | アルソン酸 | 아손산
+arsinic | アルシン酸 | 아신산
 boronic | ボロン酸 | 보론산
 acetic | 酢酸 | 아세트산
 formic | ギ酸 | 폼산
@@ -242,6 +251,7 @@ diazenyl | ジアゼニル | 다이아젠일
 azanyl | アザニル | 아잔일
 hydro | ヒドロ | 하이드로
 phosphoryl | ホスホリル | 포스포릴
+phosphinoyl | ホスフィノイル | 포스피노일
 phosphanyl | ホスファニル | 포스판일
 phosphono | ホスホノ | 포스포노
 borono | ボロノ | 보로노
@@ -312,6 +322,13 @@ phenoxazin(e) | フェノキサジn | 페녹사진
 phenazin(e) | フェナジn | 페나진
 oxanthren(e) | オキサントレn | 옥산트렌
 thianthren(e) | チアントレn | 싸이안트렌
+chroman(e) | クロマn | 크로만
+isochroman(e) | イソクロマn | 아이소크로만
+thiochroman(e) | チオクロマn | 싸이오크로만
+porphyrin | ポルフィリン | 포피린
+bromol(e) | ブロモール | 브로몰
+chlorol(e) | クロロール | 클로롤
+iodol(e) | ヨードール | 아이오돌
 phenanthridin(e) | フェナントリジn | 페난트리딘
 phenanthrolin(e) | フェナントロリn | 페난트롤린
 benzo | ベンゾ | 벤조
@@ -332,6 +349,19 @@ quinolino | キノリノ | 퀴놀리노
 thiazolo | チアゾロ | 싸이아졸로
 oxazolo | オキサゾロ | 옥사졸로
 triazolo | トリアゾロ | 트라이아졸로
+pyrano | ピラノ | 피라노
+thiopyrano | チオピラノ | 싸이오피라노
+chromeno | クロメノ | 크로메노
+dioxolo | ジオキソロ | 다이옥솔로
+dioxino | ジオキシノ | 다이옥시노
+oxadiazolo | オキサジアゾロ | 옥사다이아졸로
+thiadiazolo | チアジアゾロ | 싸이아다이아졸로
+tetrazolo | テトラゾロ | 테트라졸로
+isoxazolo | イソオキサゾロ | 아이속사졸로
+isothiazolo | イソチアゾロ | 아이소싸이아졸로
+oxazino | オキサジノ | 옥사지노
+triazino | トリアジノ | 트라이아지노
+azepino | アゼピノ | 아제피노
 oxa | oキサ | 옥사
 ox | oキs | 옥ㅅ
 thia | チア | 싸이아
@@ -359,6 +389,7 @@ stann | スタンn | 스탄ㄴ
 plumba | プルンバ | 플럼바
 plumb | プルンb | 플럼ㅂ
 bora | ボラ | 보라
+boranuida | ボラヌイダ | 보라누이다
 bor | ボr | 보ㄹ
 iridin(e) | iリジn | 이리딘
 iran(e) | iラn | 이레인
@@ -401,6 +432,8 @@ phosphan(e) | ホスファn | 포스페인
 phosphonium | ホスホニウム | 포스포늄
 sulfanium | スルファニウム | 설파늄
 iodanium | ヨーダニウム | 아이오다늄
+diazonium | ジアゾニウム | 다이아조늄
+arsonium | アルソニウム | 아르소늄
 phosphanium | ホスファニウム | 포스파늄
 arsin(e) | アルシn | 아르신
 stibin(e) | スチビn | 스티빈
@@ -564,6 +597,27 @@ phosphonate | ホスホン酸 | 포스폰산
 carbonate | 炭酸 | 탄산
 oxalate | シュウ酸 | 옥살산
 borate | ホウ酸 | 붕산
+phosphinate | ホスフィン酸 | 포스핀산
+triphosphate | 三リン酸 | 삼인산
+hydrogen diphosphate | 二リン酸水素 | 이인산수소
+phosphorochloridate | クロリドリン酸 | 클로리도인산
+phosphorodichloridite | ジクロリド亜リン酸 | 다이클로리도아인산
+phosphoramidite | アミド亜リン酸 | 아마이도아인산
+phosphorodithioate | ジチオリン酸 | 다이싸이오인산
+hexafluoroantimonate | ヘキサフルオロアンチモン酸 | 헥사플루오로안티몬산
+hexafluoroarsenate | ヘキサフルオロヒ酸 | 헥사플루오로비산
+tetrahydridoaluminate | テトラヒドリドアルミン酸 | 테트라하이드리도알루민산
+tris(acetyloxy)hydridoborate | トリス(アセチルオキシ)ヒドリドホウ酸 | 트리스(아세틸옥시)하이드리도붕산
+cyanotrihydridoborate | シアノトリヒドリドホウ酸 | 사이아노트라이하이드리도붕산
+tetrahydridoborate | テトラヒドリドホウ酸 | 테트라하이드리도붕산
+(²H₄)borohydride | (²H₄)テトラヒドリドホウ酸 | (²H₄)테트라하이드리도붕산
+amide | アミド | 아마이드
+trithiocarbonate | トリチオ炭酸 | 트라이싸이오탄산
+sulfamate | スルファミン酸 | 설팜산
+chlorosulfamate | クロロスルファミン酸 | 클로로설팜산
+pertechnetate | 過テクネチウム酸 | 과테크네튬산
+perrhenate | 過レニウム酸 | 과레늄산
+trioxidophosphate(3−) | トリオキシドリン酸(3−) | 트라이옥시도인산(3−)
 tetrafluoroborate | テトラフルオロホウ酸 | 테트라플루오로붕산
 aluminate | アルミン酸 | 알루민산
 silicate | ケイ酸 | 규산
@@ -653,6 +707,8 @@ phosphoric acid | リン酸 | 인산
 phosphonic acid | ホスホン酸 | 포스폰산
 phosphorous acid | 亜リン酸 | 아인산
 phosphinic acid | ホスフィン酸 | 포스핀산
+arsonic acid | アルソン酸 | 아손산
+arsinic acid | アルシン酸 | 아신산
 diphosphoric acid | 二リン酸 | 이인산
 arsenic acid | ヒ酸 | 비소산
 arsenous acid | 亜ヒ酸 | 아비소산
@@ -673,6 +729,10 @@ iodic acid | ヨウ素酸 | 아이오딘산
 periodic acid | 過ヨウ素酸 | 과아이오딘산
 orthoperiodic acid | オルト過ヨウ素酸 | 오쏘과아이오딘산
 boric acid | ホウ酸 | 붕산
+boronic acid | ボロン酸 | 보론산
+difluoroborinic acid | ジフルオロボリン酸 | 다이플루오로보린산
+(²H₂)water | (²H₂)水 | (²H₂)물
+(²H₁)water | (²H₁)水 | (²H₁)물
 silicic acid | ケイ酸 | 규산
 selenic acid | セレン酸 | 셀레늄산
 selenous acid | 亜セレン酸 | 아셀레늄산

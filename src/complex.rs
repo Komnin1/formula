@@ -317,9 +317,17 @@ fn ligand_name(f: &Found, atoms: &[usize]) -> Option<(String, i32, bool)> {
     if !l.atoms.iter().any(|a| a.el == 6) {
         return None;
     }
-    let (mut name, numbering) = crate::iupac::structure_to_name_raw(&l)?;
+    let (mut name, mut numbering) = crate::iupac::structure_to_name_raw(&l)?;
     let anionic: Vec<usize> = donors.iter().copied().filter(|a| f.delta[a] < 0).collect();
-    if !anionic.is_empty() {
+    // A β-diketonate bound through its enolate O and its C=O: named from the diketone,
+    // "pentane-2,4-dionato" (acac), as the keto form with the H off its middle carbon.
+    let mut diketonate = false;
+    if let Some((keto_name, keto_map)) = diketonate_name(&l, &anionic.iter().map(|a| map[a]).collect::<Vec<_>>()) {
+        name = keto_name;
+        numbering = keto_map;
+        diketonate = true;
+    }
+    if !anionic.is_empty() && !diketonate {
         if anionic.iter().any(|&a| f.delta[&a] != -1 || !matches!(d.atoms[a].el, 8 | 16)) {
             return None;
         }
@@ -415,6 +423,29 @@ fn ligand_name(f: &Found, atoms: &[usize]) -> Option<(String, i32, bool)> {
     Some((format!("({})", full), charge, true))
 }
 
+/// A β-diketonate ligand: one enolate O (drawn as an enol O–H in the ligand's own drawing)
+/// on C=C–C=O. Its name is the diketone's with "-dione" → "-dionato" ("pentane-2,4-dionato"),
+/// the keto form numbered as such.
+fn diketonate_name(l: &Doc, enolate_o: &[usize]) -> Option<(String, HashMap<usize, String>)> {
+    let [o] = enolate_o[..] else { return None };
+    let c1 = *l.neighbors(o).first()?;
+    let order = |a: usize, b: usize| l.find_bond(a, b).map(|k| l.bonds[k].order);
+    if l.atoms[o].el != 8 || l.neighbors(o).len() != 1 || order(o, c1) != Some(1) {
+        return None;
+    }
+    let c2 = l.neighbors(c1).into_iter().find(|&c| l.atoms[c].el == 6 && order(c1, c) == Some(2))?;
+    let c3 = l.neighbors(c2).into_iter().find(|&c| c != c1 && l.atoms[c].el == 6 && l.neighbors(c).iter().any(|&x| l.atoms[x].el == 8 && order(c, x) == Some(2)))?;
+    let _ = c3;
+    let mut k = l.clone();
+    let b1 = k.find_bond(c1, c2)?;
+    k.bonds[b1].order = 1;
+    let b2 = k.find_bond(o, c1)?;
+    k.bonds[b2].order = 2;
+    let (name, map) = crate::iupac::structure_to_name_raw(&k)?;
+    let stem = name.strip_suffix("dione")?;
+    Some((format!("{stem}dionato"), map))
+}
+
 /// Pairs of donor atoms joined by the given bonds such that every donor is in one pair: the
 /// bonds to make double.
 fn pair_donors(l: &Doc, donors: &[usize], bonds: &[usize]) -> Option<Vec<usize>> {
@@ -469,7 +500,7 @@ pub(crate) fn host_prefix(l: &Doc, group: &[usize], attach: usize, order: u8) ->
         }
     }
     c.bonds.push(bond(0, map[&attach], order));
-    let (name, _) = crate::iupac::structure_to_name_raw(&c)?;
+    let (name, _) = crate::assembly::without(|| crate::iupac::structure_to_name_raw(&c))?;
     let p = name.strip_suffix(word)?;
     let p = p.strip_prefix(loc).unwrap_or(p);
     // The host's own C=C has no E/Z in the ligand: "[(E)-1,3-dimethyl-…ylidene]" loses it.
@@ -504,7 +535,7 @@ fn ring_prefix_with(l: &Doc, group: &[usize], attach: usize, order: u8) -> Optio
         }
     }
     c.bonds.push(bond(0, map[&attach], order));
-    let (name, _) = crate::iupac::structure_to_name_raw(&c)?;
+    let (name, _) = crate::assembly::without(|| crate::iupac::structure_to_name_raw(&c))?;
     let p = name.strip_suffix("cyclohexane")?;
     (!p.is_empty() && !p.ends_with('-')).then(|| p.to_string())
 }
@@ -1064,6 +1095,27 @@ fn add_ligand(d: &mut Doc, word: &str) -> Option<()> {
         append(d, &g);
         // The host (C(=O)OH and its CH=) goes; the metal takes the CH='s place.
         d.bonds.push(bond(0, at + map[&attach], order));
+        return Some(());
+    }
+    // β-Diketonates: "pentane-2,4-dionato", bound through both O atoms (the enolate O and the
+    // C=O), the H off the carbon between them.
+    if let Some(stem) = base.strip_suffix("dionato") {
+        let smi = crate::iupac::name_to_smiles(&format!("{stem}dione"))?;
+        let mut frag = crate::formats::parse_smiles(&smi).ok()?;
+        let order = |f: &Doc, a: usize, b: usize| f.find_bond(a, b).map(|k| f.bonds[k].order);
+        let oxo = |f: &Doc, c: usize| f.neighbors(c).into_iter().find(|&o| f.atoms[o].el == 8 && order(f, c, o) == Some(2));
+        let mid = (0..frag.atoms.len()).find(|&c| frag.atoms[c].el == 6 && frag.implicit_h(c) >= 1 && frag.neighbors(c).iter().filter(|&&x| frag.atoms[x].el == 6 && oxo(&frag, x).is_some()).count() == 2)?;
+        let ends: Vec<usize> = frag.neighbors(mid).into_iter().filter(|&x| frag.atoms[x].el == 6 && oxo(&frag, x).is_some()).collect();
+        let (c1, c3) = (ends[0], ends[1]);
+        let (o1, o3) = (oxo(&frag, c1)?, oxo(&frag, c3)?);
+        let b = frag.find_bond(c1, o1)?;
+        frag.bonds[b].order = 1;
+        let b = frag.find_bond(c1, mid)?;
+        frag.bonds[b].order = 2;
+        let at = d.atoms.len();
+        append(d, &frag);
+        d.bonds.push(bond(0, at + o1, 1));
+        d.bonds.push(bond(0, at + o3, 1));
         return Some(());
     }
     // Anionic ligands: read the acid, alcohol or thiol.

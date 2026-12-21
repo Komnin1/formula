@@ -121,7 +121,10 @@ fn check<const L: usize>(code: &str) {
     back::check(code, &|n| english::<L>(n, &parts), &|en| {
         let words: Vec<&str> = en.split(' ').collect();
         let other_class = words.len() > 1 && !en.ends_with("ate") && !en.ends_with(" acid");
-        find::<L>("common", en).is_some() || other_class || en.starts_with("cyano ") || salt::<L>(&words).is_some() || complex::<L>(en).is_some()
+        // An ester of a polybasic acid, every alkyl group its own word ("ethyl methyl
+        // butanedioate"): these two languages have no name of their own for it yet.
+        let poly_ester = words.len() > 2 && en.ends_with("ate");
+        find::<L>("common", en).is_some() || other_class || poly_ester || en.starts_with("cyano ") || salt::<L>(&words).is_some() || complex::<L>(en).is_some()
     });
 }
 

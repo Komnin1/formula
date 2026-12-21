@@ -26,9 +26,12 @@ const N: u8 = 7;
 const O: u8 = 8;
 const S: u8 = 16;
 
-/// The elements fusion names are made of here.
+/// The elements fusion names are made of here: C, N, O, S and Se, and the halogens, which are
+/// skeletal atoms only with a nonstandard bonding number ("1H-1λ³-benziodole", P-22.2.7.1).
+/// Tellurium is left out until a ring Te⁺ can be named: with it here the fusion name is the one
+/// tried, and a telluropyrylium would lose the von Baeyer name it has now.
 pub(crate) fn allowed(e: u8) -> bool {
-    matches!(e, 6 | 7 | 8 | 16 | 34)
+    matches!(e, 6 | 7 | 8 | 16 | 34 | 9 | 17 | 35 | 53)
 }
 
 /// A ring's elements in every numbering of its own that puts the heteroatoms lowest
@@ -76,7 +79,9 @@ pub(crate) fn ring_name(els: &[u8]) -> Option<String> {
         return Some(r.to_string());
     }
     if els.iter().all(|&e| e == C) {
-        return None;
+        // A carbocycle of seven atoms or more is an annulene; the smaller ones are named only as
+        // part of a system, by their retained names.
+        return (n >= 7).then(|| format!("[{}]annulene", n));
     }
     hw_name_as(els, false)
 }
@@ -85,9 +90,14 @@ pub(crate) fn ring_name(els: &[u8]) -> Option<String> {
 pub(crate) fn prefix_form(els: &[u8]) -> Option<String> {
     if els.iter().all(|&e| e == 6) {
         return match els.len() {
+            3 => Some("cyclopropa".into()),
+            4 => Some("cyclobuta".into()),
             5 => Some("cyclopenta".into()),
             6 => Some("benzo".into()),
             7 => Some("cyclohepta".into()),
+            8 => Some("cycloocta".into()),
+            9 => Some("cyclonona".into()),
+            10 => Some("cyclodeca".into()),
             _ => None,
         };
     }
@@ -226,7 +236,14 @@ fn system_name(els: &[u8], a: &[usize], b: &[usize], f: (usize, usize), best: &N
     let (ea, eb) = (ring_els(a), ring_els(b));
     let carbo = |e: &[u8]| e.iter().all(|&x| x == 6);
     if carbo(&ea) && carbo(&eb) {
-        return None;
+        // Two carbocycles with no retained name between them: the larger ring is an annulene and
+        // the smaller is the attached component, "benzo[8]annulene" (P-25.1.1). Every bond of an
+        // annulene is like every other, so the name carries no fusion descriptor.
+        let (big, small) = if ea.len() > eb.len() { (&ea, &eb) } else { (&eb, &ea) };
+        if big.len() < 7 || big.len() == small.len() || small.len() > 7 {
+            return None;
+        }
+        return Some(format!("{}[{}]annulene", prefix_form(small)?, big.len()));
     }
     // Benzene and a heteromonocycle: a benzo name with the system's own heteroatom locants,
     // cited in the order O, S, Se, Te, N: "2,1,3-benzothiadiazole", "3-benzazepine".
@@ -315,7 +332,8 @@ pub fn name_system(atoms: &[usize], el: &dyn Fn(usize) -> u8, nbs: &dyn Fn(usize
     let Some((ra, rb, f)) = split(atoms, nbs) else {
         return crate::fused3::name_system(atoms, el, nbs);
     };
-    if !(5..=7).contains(&ra.len()) || !(5..=7).contains(&rb.len()) {
+    // A ring of more than seven atoms can be the base of a fusion name as an annulene.
+    if !(5..=20).contains(&ra.len()) || !(5..=20).contains(&rb.len()) || (ra.len() > 7 && rb.len() > 7) {
         return None;
     }
     let all = numberings(&els, &ra, &rb, f);
@@ -349,8 +367,13 @@ pub(crate) fn read_component(name: &str, prefix: bool) -> Option<Vec<u8>> {
     let whole = if prefix {
         match name {
             "benzo" => return Some(vec![C; 6]),
+            "cyclopropa" => return Some(vec![C; 3]),
+            "cyclobuta" => return Some(vec![C; 4]),
             "cyclopenta" => return Some(vec![C; 5]),
             "cyclohepta" => return Some(vec![C; 7]),
+            "cycloocta" => return Some(vec![C; 8]),
+            "cyclonona" => return Some(vec![C; 9]),
+            "cyclodeca" => return Some(vec![C; 10]),
             "furo" => "furan".to_string(),
             "thieno" => "thiophene".to_string(),
             "selenopheno" => "selenophene".to_string(),
@@ -371,6 +394,12 @@ pub(crate) fn read_component(name: &str, prefix: bool) -> Option<Vec<u8>> {
         Some((l, rest)) => format!("{}-{}", l, rest),
         None => whole,
     };
+    // "[8]annulene": a mancude monocycle of that many atoms, written "[8]annuleno" when it is
+    // the attached component (P-25.1.1, P-22.1.3).
+    if let Some(num) = whole.strip_suffix("annulene") {
+        let n: usize = num.trim_end_matches('-').parse().ok()?;
+        return (7..=30).contains(&n).then(|| vec![C; n]);
+    }
     let fixed: Option<Vec<u8>> = match whole.as_str() {
         "pyrrole" => Some(vec![N, C, C, C, C]),
         "imidazole" => Some(vec![N, C, N, C, C]),
@@ -390,7 +419,7 @@ pub(crate) fn read_component(name: &str, prefix: bool) -> Option<Vec<u8>> {
         Some(e) => e,
         None => read_hw_els(&whole)?,
     };
-    (5..=7).contains(&els.len()).then_some(els)
+    (3..=10).contains(&els.len()).then_some(els)
 }
 
 /// The ring bonds of two components fused at base positions (p, p+1 round the ring) to
@@ -424,6 +453,24 @@ fn build(bels: &[u8], p: usize, q: usize, aels: &[u8], x: usize, y: usize) -> Op
 
 /// The system and name a fusion name stands for, if this namer writes it that way.
 fn construct(text: &str) -> Option<&'static Template> {
+    construct_named(text, text)
+}
+
+/// `shown` is the name the system has to carry: it stays as the name was written even where the
+/// text being parsed has the fusion letter of an annulene put back into it.
+fn construct_named(text: &str, shown: &str) -> Option<&'static Template> {
+    // "benzo[8]annulene": every bond of an annulene is like every other, so the name leaves the
+    // fusion letter out. Put it back and the name reads like any other.
+    if let Some(num) = text.strip_suffix("annulene") {
+        let has_letter = ('a'..='n').any(|l| text.contains(&format!("({})", l)) || text.contains(&format!("-{})", l)));
+        if num.ends_with(')') && !has_letter {
+            if let Some(open) = num.rfind('(') {
+                if num[open + 1..num.len() - 1].chars().all(|c| c.is_ascii_digit()) {
+                    return construct_named(&format!("{}(a){}annulene", &num[..open], &num[open..]), shown);
+                }
+            }
+        }
+    }
     // "prefix(x,y-l)base" or "prefix(l)base", read with ( ) for [ ]. The descriptor is the
     // bracket that holds a letter.
     let mut cands = Vec::new();
@@ -471,7 +518,7 @@ fn construct(text: &str) -> Option<&'static Template> {
         };
         for (x, y) in tries {
             let Some((els, bonds)) = build(&bels, p, q, &aels, x, y) else { continue };
-            if let Some(t) = named_as(&els, &bonds, text) {
+            if let Some(t) = named_as(&els, &bonds, shown) {
                 return Some(t);
             }
         }
@@ -482,8 +529,16 @@ fn construct(text: &str) -> Option<&'static Template> {
 /// The heteroatoms a ring name without locants stands for, in the order O, S, Se, N
 /// ("thiadiazole" → S, N, N), and the ring size.
 fn stem_ring(stem: &str) -> Option<(Vec<u8>, usize)> {
-    let size = if stem.ends_with("epine") {
+    // The Hantzsch-Widman endings (P-22.2.2.1): an eight-membered ring ends in "ocine" or
+    // "ocin", a nine in "onine" or "onin", a ten in "ecine" or "ecin".
+    let size = if stem.ends_with("epine") || stem.ends_with("epin") {
         7
+    } else if stem.ends_with("ocine") || stem.ends_with("ocin") {
+        8
+    } else if stem.ends_with("onine") || stem.ends_with("onin") {
+        9
+    } else if stem.ends_with("ecine") || stem.ends_with("ecin") {
+        10
     } else if stem.ends_with("ole") || ["furan", "thiophene", "selenophene"].contains(&stem) {
         5
     } else if stem.ends_with("ine") || stem.ends_with("pyran") {
@@ -492,14 +547,15 @@ fn stem_ring(stem: &str) -> Option<(Vec<u8>, usize)> {
         return None;
     };
     let mut els = Vec::new();
-    for (e, w) in [(O, "ox"), (S, "thi"), (34u8, "selen"), (N, "az")] {
+    // In the order the prefixes are cited (Table 2.4): the halogens, then O, S, Se, Te, N.
+    for (e, w) in [(9u8, "fluor"), (17u8, "chlor"), (35u8, "brom"), (53u8, "iod"), (O, "ox"), (S, "thi"), (34u8, "selen"), (52u8, "tellur"), (N, "az")] {
         let k = if stem.contains(&format!("tetr{}", w)) {
             4
         } else if stem.contains(&format!("tri{}", w)) {
             3
         } else if stem.contains(&format!("di{}", w)) {
             2
-        } else if stem.contains(w) || (e == O && (stem.contains("furan") || stem.ends_with("pyran") && !stem.contains("thiopyran"))) {
+        } else if stem.contains(w) || (e == O && (stem.contains("furan") || stem.ends_with("pyran") && !stem.contains("thiopyran") && !stem.contains("selenopyran") && !stem.contains("telluropyran"))) {
             1
         } else {
             0
@@ -539,11 +595,82 @@ pub(crate) fn named_as(els: &[u8], bonds: &[(usize, usize)], text: &str) -> Opti
     let atoms: Vec<usize> = (0..els.len()).collect();
     let nbs = |i: usize| -> Vec<usize> { bonds.iter().filter_map(|&(a, b)| if a == i { Some(b) } else if b == i { Some(a) } else { None }).collect() };
     let (t, _) = name_system(&atoms, &|i| els[i], &nbs)?;
-    (normalized(t.name) == text).then_some(t)
+    (normalized(t.name) == text || name_key(&normalized(t.name)) == name_key(text)).then_some(t)
+}
+
+/// A fusion name with the contents of its brackets put in a fixed order, so that the same system
+/// named with its locants cited the other way round, or its attachments paired with the letters
+/// the other way, compares equal: a name read is the system its descriptors describe, whether or
+/// not Formula would write the descriptors that way ("difuro(3,4-b:2',3'-e)pyridine" for
+/// "difuro(3,2-b:3',4'-e)pyridine").
+fn name_key(name: &str) -> String {
+    let mut out = String::new();
+    let b = name.as_bytes();
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] != b'(' {
+            out.push(b[i] as char);
+            i += 1;
+            continue;
+        }
+        let Some(off) = name[i..].find(')') else {
+            out.push('(');
+            i += 1;
+            continue;
+        };
+        let inner = name[i + 1..i + off].replace('\'', "");
+        let (mut letters, mut locs): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
+        for part in inner.split(':') {
+            match part.rsplit_once('-') {
+                Some((l, w)) => {
+                    letters.push(w.to_string());
+                    let mut v: Vec<&str> = l.split(',').collect();
+                    v.sort_by_key(|x| locant_key(x));
+                    locs.push(v.join(","));
+                }
+                None => letters.push(part.to_string()),
+            }
+        }
+        letters.sort();
+        locs.sort();
+        out.push_str(&format!("({}|{})", letters.join(","), locs.join(";")));
+        i += off + 1;
+    }
+    out
+}
+
+/// The template of a system built from a name, whatever name Formula itself would give it: a
+/// fusion name whose base component is not the one Formula chooses still says which system it
+/// is, every fusion bond of it being fixed by the descriptors ("dipyrido(2,3-b:2',3'-e)(1,4)-
+/// thiazine" for what Formula names "(1,4)thiazino(2,3-b:5,6-b')dipyridine").
+pub(crate) fn named_any(els: &[u8], bonds: &[(usize, usize)]) -> Option<&'static Template> {
+    let atoms: Vec<usize> = (0..els.len()).collect();
+    let nbs = |i: usize| -> Vec<usize> { bonds.iter().filter_map(|&(a, b)| if a == i { Some(b) } else if b == i { Some(a) } else { None }).collect() };
+    name_system(&atoms, &|i| els[i], &nbs).map(|(t, _)| t)
 }
 
 /// A name as the reader sees it: small letters, ( ) for [ ].
-pub(crate) fn normalized(name: &str) -> String {
+/// The name as every module compares names. Naming one structure asks for the same text over and
+/// over, so the answers are kept.
+pub fn normalized(name: &str) -> String {
+    thread_local! {
+        static MEMO: std::cell::RefCell<std::collections::HashMap<String, String>> = std::cell::RefCell::new(std::collections::HashMap::new());
+    }
+    if let Some(hit) = MEMO.with(|m| m.borrow().get(name).cloned()) {
+        return hit;
+    }
+    let got = normalized_uncached(name);
+    MEMO.with(|m| {
+        let mut m = m.borrow_mut();
+        if m.len() > 8192 {
+            m.clear();
+        }
+        m.insert(name.to_string(), got.clone());
+    });
+    got
+}
+
+fn normalized_uncached(name: &str) -> String {
     name.to_lowercase().replace(['[', '{'], "(").replace([']', '}'], ")").replace('′', "'")
 }
 
@@ -552,8 +679,26 @@ pub fn read(s: &str) -> Vec<Reading> {
     let mut out = Vec::new();
     let b = s.as_bytes();
     // Where a component name can begin (also right after a prefix: "dimethylpyrazolo…").
-    let starts = ["pyr", "fur", "thien", "imidaz", "benz", "cyclopenta", "cyclohepta", "selen", "ox", "thi", "az", "triaz", "tetraz", "di", "(", "naphth", "quin", "isoquin", "indol", "indaz", "inden", "cinnol", "phthalaz", "pterid", "azulen"];
-    let has_descriptor = ('a'..='n').any(|l| s.contains(&format!("-{})", l)) || s.contains(&format!("({})", l))) || s.contains(",b)") || s.contains(",e)") || s.contains(",f)") || s.contains(",d)");
+    let starts = [
+        "pyr", "fur", "thien", "imidaz", "benz", "cyclopenta", "cyclohepta", "selen", "ox", "thi", "az", "triaz", "tetraz", "di", "(", "naphth", "quin", "isoquin", "indol", "indaz", "inden", "cinnol", "phthalaz", "pterid", "azulen",
+        // The components of the bigger fusion names (P-25.3.2.2.2).
+        "iso", "anthra", "phenanthr", "acridin", "carbazol", "xanthen", "pyren", "fluoren", "phenazin", "phenothiazin", "phenoxazin", "pentalen", "cyclobuta", "cyclopropa", "cycloocta", "cyclonona", "indolizin", "chromen", "chrom",
+    ];
+    // Also the primed letter of a multiparent name: "benzo(1,2-b:4,5-c')difuran".
+    let mut has_descriptor = ('a'..='n').any(|l| s.contains(&format!("-{})", l)) || s.contains(&format!("({})", l)) || s.contains(&format!("-{}')", l))) || ('a'..='n').any(|l| s.contains(&format!(",{})", l)));
+    // An annulene base takes no fusion letter at all: "benzo(8)annulene".
+    has_descriptor = has_descriptor || s.contains(")annulen");
+    // A peri fusion writes its letters together: "(3,2,1-de)", "(2,1,8-mna)", "(de)".
+    if !has_descriptor {
+        let b = s.as_bytes();
+        has_descriptor = (0..b.len()).any(|i| {
+            if b[i] != b'-' && b[i] != b'(' {
+                return false;
+            }
+            let run = b[i + 1..].iter().take_while(|c| c.is_ascii_lowercase()).count();
+            (2..=4).contains(&run) && b.get(i + 1 + run) == Some(&b')')
+        });
+    }
     for st in 0..s.len() {
         if !s.is_char_boundary(st) {
             continue;
@@ -614,7 +759,7 @@ pub fn read(s: &str) -> Vec<Reading> {
                 if !full && !next.is_some_and(|c| c == '-' || "aeiouy".contains(c)) {
                     continue;
                 }
-                if let Some(t) = construct(&form).or_else(|| crate::fused3::construct(&form)) {
+                if let Some(t) = construct(&form).or_else(|| crate::fused3::construct(&form)).or_else(|| crate::fusedn::construct(&form)) {
                     out.push(Reading { template: t, start: st, end, full, doubles: Vec::new() });
                 }
             }

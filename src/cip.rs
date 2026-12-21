@@ -159,7 +159,15 @@ pub fn descriptors(d: &Doc) -> Descriptors {
         if b.order != 2 || aro.contains(&bi) {
             continue;
         }
-        let in_small_ring = rings.iter().any(|r| r.len() < 8 && r.contains(&b.a) && r.contains(&b.b));
+        // A ring of three to seven members holds its double bonds in one configuration, so no
+        // name cites it; an eight-membered ring cites the one it has, but not several
+        // ("(Z)-cyclooctene", "cycloocta-1,3,5,7-tetraene", P-91.2.2).
+        let ring_doubles = |r: &Vec<usize>| {
+            d.bonds.iter().enumerate().filter(|(i, x)| x.order == 2 && !aro.contains(i) && r.contains(&x.a) && r.contains(&x.b)).count()
+        };
+        let in_small_ring = rings
+            .iter()
+            .any(|r| (r.len() < 8 || (r.len() == 8 && ring_doubles(r) > 1)) && r.contains(&b.a) && r.contains(&b.b));
         if in_small_ring {
             continue;
         }

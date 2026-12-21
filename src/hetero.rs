@@ -208,6 +208,10 @@ pub static TEMPLATES: &[Template] = &[
     t!("2-benzofuran", &[(C, "1"), (O, "2"), (C, "3"), (C, "3a"), (C, "4"), (C, "5"), (C, "6"), (C, "7"), (C, "7a")], F56, 0),
     t!("1,2-benzoxazole", &[(O, "1"), (N, "2"), (C, "3"), (C, "3a"), (C, "4"), (C, "5"), (C, "6"), (C, "7"), (C, "7a")], F56, 0),
     t!("1,2-benzothiazole", &[(S, "1"), (N, "2"), (C, "3"), (C, "3a"), (C, "4"), (C, "5"), (C, "6"), (C, "7"), (C, "7a")], F56, 0),
+    // The isomers with the nitrogen next to the ring fusion (P-25.3.1.3).
+    t!("2,1-benzoxazole", &[(N, "1"), (O, "2"), (C, "3"), (C, "3a"), (C, "4"), (C, "5"), (C, "6"), (C, "7"), (C, "7a")], F56, 0),
+    t!("2,1-benzothiazole", &[(N, "1"), (S, "2"), (C, "3"), (C, "3a"), (C, "4"), (C, "5"), (C, "6"), (C, "7"), (C, "7a")], F56, 0),
+    t!("2-benzothiophene", &[(C, "1"), (S, "2"), (C, "3"), (C, "3a"), (C, "4"), (C, "5"), (C, "6"), (C, "7"), (C, "7a")], F56, 0),
     // Hypervalent iodine: "1-hydroxy-1λ³,2-benziodoxol-3(1H)-one" (2-iodosobenzoic acid).
     t!("1λ³,2-benziodoxole", &[(I, "1"), (O, "2"), (C, "3"), (C, "3a"), (C, "4"), (C, "5"), (C, "6"), (C, "7"), (C, "7a")], F56, 0),
     // And with N: "1-(acetyloxy)-2-methyl-1λ³,2-benziodazol-3(2H)-one".
@@ -246,7 +250,7 @@ pub static TEMPLATES: &[Template] = &[
     t!("pyrido[3,4-b]indole", &[(C, "1"), (N, "2"), (C, "3"), (C, "4"), (C, "4a"), (C, "4b"), (C, "5"), (C, "6"), (C, "7"), (C, "8"), (C, "8a"), (N, "9"), (C, "9a")], F656, 1),
     // Four rings: the steroid skeleton (numbered as steroids are) and pyrene, tetracene
     t!("cyclopenta[a]phenanthrene", STEROID, STEROID_BONDS, 1),
-    t!("pyrene", &[(C, "1"), (C, "2"), (C, "3"), (C, "3a"), (C, "4"), (C, "5"), (C, "5a"), (C, "6"), (C, "7"), (C, "8"), (C, "8a"), (C, "9"), (C, "10"), (C, "10a"), (C, "10b"), (C, "10c")], PYRENE_BONDS, 0),
+    t!("pyrene", &[(C, "1"), (C, "2"), (C, "3"), (C, "3a"), (C, "4"), (C, "5"), (C, "5a"), (C, "6"), (C, "7"), (C, "8"), (C, "8a"), (C, "9"), (C, "10"), (C, "10a"), (C, "3a¹"), (C, "5a¹")], PYRENE_BONDS, 0),
     t!("chrysene", &[(C, "1"), (C, "2"), (C, "3"), (C, "4"), (C, "4a"), (C, "4b"), (C, "5"), (C, "6"), (C, "6a"), (C, "7"), (C, "8"), (C, "9"), (C, "10"), (C, "10a"), (C, "10b"), (C, "11"), (C, "12"), (C, "12a")], CHRYSENE_BONDS, 0),
     t!("tetracene", &[(C, "1"), (C, "2"), (C, "3"), (C, "4"), (C, "4a"), (C, "5"), (C, "5a"), (C, "6"), (C, "6a"), (C, "7"), (C, "8"), (C, "9"), (C, "10"), (C, "10a"), (C, "11"), (C, "11a"), (C, "12"), (C, "12a")], TETRACENE_BONDS, 0),
     // A cyclic sulfoximine, S(VI) with S=N in the ring: "6-fluoro-1-oxo-1-(propan-2-yl)-1λ⁶,2-benzothiazine".
@@ -316,15 +320,29 @@ pub const OLDER_NAMES: &[(&str, &str)] = &[
 ];
 
 /// Sort key for a locant: "3" < "3a" < "4".
+/// Interior atoms were lettered on from the last peripheral fusion atom before the 2013
+/// recommendations — pyrene's 10b and 10c, phenalene's 9b — and take the locant of the nearest
+/// peripheral atom with a superscript now (P-25.3.3.3.1). A name written the former way is still
+/// read.
+pub fn former_locant(system: &str, label: &str) -> Option<&'static str> {
+    match (system, label) {
+        ("pyrene", "10b") => Some("3a¹"),
+        ("pyrene", "10c") => Some("5a¹"),
+        _ => None,
+    }
+}
+
 pub fn locant_key(l: &str) -> u32 {
     let digits: String = l.chars().take_while(|c| c.is_ascii_digit()).collect();
     let n: u32 = digits.parse().unwrap_or(0);
-    let letter = l.chars().find(|c| c.is_ascii_alphabetic()).map(|c| c as u32 - 'a' as u32 + 1).unwrap_or(0);
-    // Primed locants come right after the same unprimed one: 1 < 1′ < 2 (IUPAC P-14.3.5).
+    let letter = l.chars().find(|c| c.is_ascii_alphabetic()).map(|c| (c.to_ascii_lowercase() as u32).saturating_sub('a' as u32) + 1).unwrap_or(0);
+    // Primed locants come right after the same unprimed one: 1 < 1′ < 2 (IUPAC P-14.3.5), and
+    // so does an interior atom's superscript: 3a < 3a¹ < 3b (P-25.3.3.3.1).
     let primes = l.chars().map(|c| match c {
         '′' | '\'' => 1,
         '″' => 2,
         '‴' => 3,
+        '¹' | '²' | '³' => 1,
         _ => 0,
     }).sum::<u32>();
     n * 32 + letter * 4 + primes.min(3)
@@ -344,7 +362,14 @@ pub fn stem(name: &str) -> std::borrow::Cow<'_, str> {
 /// numbering (`map[t]` = the drawn atom for template atom t).
 pub fn match_system(atoms: &[usize], el: &dyn Fn(usize) -> u8, ring_nbs: &dyn Fn(usize) -> Vec<usize>, saturated: bool) -> Option<(usize, Vec<Vec<usize>>)> {
     let n = atoms.len();
-    let ring_bonds: usize = atoms.iter().map(|&a| ring_nbs(a).len()).sum::<usize>() / 2;
+    // The drawing, read once: the search below runs on these arrays rather than calling back
+    // into the drawing for every atom it tries, which is what made it slow.
+    let at = |a: usize| atoms.iter().position(|&x| x == a);
+    let els: Vec<u8> = atoms.iter().map(|&a| el(a)).collect();
+    let raw: Vec<Vec<usize>> = atoms.iter().map(|&a| ring_nbs(a)).collect();
+    let deg: Vec<usize> = raw.iter().map(|x| x.len()).collect();
+    let nbs: Vec<Vec<usize>> = raw.iter().map(|x| x.iter().filter_map(|&b| at(b)).collect()).collect();
+    let ring_bonds: usize = deg.iter().sum::<usize>() / 2;
     for (ti, t) in TEMPLATES.iter().enumerate() {
         if t.atoms.len() != n || t.bonds.len() != ring_bonds || (t.saturated && !saturated) {
             continue;
@@ -354,49 +379,91 @@ pub fn match_system(atoms: &[usize], el: &dyn Fn(usize) -> u8, ring_nbs: &dyn Fn
             tadj[a as usize].push(b as usize);
             tadj[b as usize].push(a as usize);
         }
-        let mut maps = Vec::new();
+        let mut maps: Vec<Vec<usize>> = Vec::new();
         let mut map = vec![usize::MAX; n];
-        let mut used = std::collections::HashSet::new();
-        extend(0, t, &tadj, atoms, el, ring_nbs, &mut map, &mut used, &mut maps);
+        let mut used = vec![false; n];
+        let order = walk_order(&tadj);
+        let mut left = 2_000_000u32;
+        extend(0, &order, t, &tadj, &els, &deg, &nbs, &mut map, &mut used, &mut maps, &mut left);
         if !maps.is_empty() {
-            return Some((ti, maps));
+            // Back from positions to the drawing's own atoms.
+            return Some((ti, maps.into_iter().map(|m| m.into_iter().map(|k| atoms[k]).collect()).collect()));
         }
     }
     None
 }
 
+/// The order to place a template's atoms in: each one after the first is bonded to one already
+/// placed, so every step of the search is held down by a bond instead of trying the whole system.
+fn walk_order(tadj: &[Vec<usize>]) -> Vec<usize> {
+    let mut order = Vec::with_capacity(tadj.len());
+    let mut seen = vec![false; tadj.len()];
+    for start in 0..tadj.len() {
+        if seen[start] {
+            continue;
+        }
+        seen[start] = true;
+        order.push(start);
+        let mut i = order.len() - 1;
+        while i < order.len() {
+            for &j in &tadj[order[i]] {
+                if !seen[j] {
+                    seen[j] = true;
+                    order.push(j);
+                }
+            }
+            i += 1;
+        }
+    }
+    order
+}
+
 #[allow(clippy::too_many_arguments)]
 fn extend(
-    k: usize,
+    i: usize,
+    order: &[usize],
     t: &Template,
     tadj: &[Vec<usize>],
-    atoms: &[usize],
-    el: &dyn Fn(usize) -> u8,
-    ring_nbs: &dyn Fn(usize) -> Vec<usize>,
+    els: &[u8],
+    deg: &[usize],
+    nbs: &[Vec<usize>],
     map: &mut Vec<usize>,
-    used: &mut std::collections::HashSet<usize>,
+    used: &mut Vec<bool>,
     out: &mut Vec<Vec<usize>>,
+    left: &mut u32,
 ) {
-    if out.len() >= 48 {
+    if out.len() >= 48 || *left == 0 {
         return;
     }
-    if k == t.atoms.len() {
+    if i == order.len() {
         out.push(map.clone());
         return;
     }
-    for &a in atoms {
-        if used.contains(&a) || el(a) != t.atoms[k].0 || ring_nbs(a).len() != tadj[k].len() {
+    let k = order[i];
+    // Where the template atom has a neighbour already placed, it can only be one of that atom's
+    // own neighbours in the drawing; the first atom of a walk has the whole system to try.
+    let anchor = tadj[k].iter().find(|&&j| map[j] != usize::MAX).map(|&j| map[j]);
+    let cands: &[usize] = match anchor {
+        Some(a) => &nbs[a],
+        None => &(0..els.len()).collect::<Vec<_>>()[..],
+    };
+    let cands = cands.to_vec();
+    for a in cands {
+        *left = left.saturating_sub(1);
+        if *left == 0 {
+            return;
+        }
+        if used[a] || els[a] != t.atoms[k].0 || deg[a] != tadj[k].len() {
             continue;
         }
-        // Bonds to template atoms already placed must exist in the drawing.
-        let nbs = ring_nbs(a);
-        if tadj[k].iter().any(|&j| j < k && !nbs.contains(&map[j])) {
+        // Every bond to an atom already placed must be one the template has as well.
+        if tadj[k].iter().any(|&j| map[j] != usize::MAX && !nbs[a].contains(&map[j])) {
             continue;
         }
         map[k] = a;
-        used.insert(a);
-        extend(k + 1, t, tadj, atoms, el, ring_nbs, map, used, out);
-        used.remove(&a);
+        used[a] = true;
+        extend(i + 1, order, t, tadj, els, deg, nbs, map, used, out, left);
+        used[a] = false;
         map[k] = usize::MAX;
     }
 }

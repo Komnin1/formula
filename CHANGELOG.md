@@ -13,6 +13,1110 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.112
+
+- A chain of four or more heterounits is named by skeletal replacement ("a") nomenclature, which
+  IUPAC puts before substitutive and multiplicative names (P-15.4.3, P-51.4.1.1):
+  "2,5,8,11-tetraoxadodecane", "8-thia-2,4,6-trisiladecane",
+  "3,6,9,12-tetraoxatetradecane-1,14-dioic acid", "1-amino-13-oxa-3,6,9-triazahenicosan-11-ol".
+  The prefixes stand in the element order of P-15.4.3.1 (oxa, thia, selena, tellura, aza,
+  phospha, arsa, stiba, bisma, sila, germa, stanna, plumba, bora), each with its own locants, and
+  an atom of a higher bonding number carries its λ mark with the locant
+  ("2,5,8-trioxa-11λ⁴-thiadodecane").
+- The numbering of such a chain is fixed by its heteroatoms, so no locant of the name is left out,
+  the suffix's among them: "2,5,8,11-tetrathiatridecan-13-oic acid", not "…tridecanoic acid".
+- The reader takes these names too, λ marks and all, and builds the chain they describe.
+- Peptide-like chains that run through four or more nitrogens are now named this way, as IUPAC
+  asks: "1-tert-butyl 13-methyl (3R,6S,9S,12S)-3-benzyl-…-2,5,8,11-tetraazatridecane-1,13-dioate".
+- A chain of two or three heterounits, or a run of three or more like atoms, is left to
+  substitutive nomenclature as before.
+
+## 0.0.111
+
+- The oxygen a chain heteroatom carries is named by the "one" suffix on the hydride that holds it,
+  with the λ mark its bonding number asks for, as P-64.4.1 and P-68.4.3.2 have it:
+  "phenylphosphanone" and "triphenyl-λ⁵-phosphanone" (not "phenylphosphane oxide"),
+  "methyl-λ⁵-phosphanedione", "dimethyl-λ⁵-arsanone", "dimethylsilanone". The oxide of a
+  thioketone takes the same suffix, its carbon an ylidene prefix: "propylidene-λ⁴-sulfanone"
+  (P-64.4.2).
+- Di- and polysulfoxides, polysulfones and their selenium and tellurium analogues are named on the
+  chain hydride they are built on (P-68.4.3.2): "1,2-dimethyl-1λ⁴,2λ⁴-disulfane-1,2-dione",
+  "1-ethyl-2-methyl-1λ⁶,2λ⁶-disulfane-1,1,2,2-tetrone",
+  "1,2-diethyl-1λ⁶,2λ⁴-diselane-1,1,2-trione",
+  "1,2-bis(4-oxocyclohexyl)-1λ⁶,2λ⁶-disulfane-1,1,2,2-tetrone", where Formula had no name for them
+  at all. The oxygens take the lower locants, and where they are alike the group cited first
+  alphabetically does.
+- A single sulfur, selenium or tellurium keeps the sulfoxide and sulfone names P-63.6 retains
+  ("(methanesulfinyl)methane", "(methaneseleninyl)methane"), and a hydroxy or alkoxy group on the
+  centre still makes it an oxoacid or its ester ("diethyl hydrogen phosphate"). The reader takes
+  the new names and the older class names alike ("triphenylphosphine oxide").
+
+## 0.0.110
+
+- A ring heteroatom's own doubly bonded oxygen is named by the "one" suffix on the ring, the atom
+  marked λ⁴, λ⁵ or λ⁶, as P-64.4 and P-66.1.5.2 have it: "1H-1λ⁴-thiophen-1-one" (not
+  "1-oxothiophene"), "1λ⁶-thiolane-1,1-dione", "1λ⁶,2-thiazinane-1,1-dione",
+  "3-methyl-1,2λ⁶-oxathiane-2,2-dione", "1,3,2λ⁵-dioxaphosphepan-2-one",
+  "1,3,2λ⁵-oxathiaphosphinane-2-thione". A ring sulfoxide, sulfone, sultam, sultim or phosphonate
+  ring is covered. The older names, by the class term "oxide" or by an "oxo" prefix, are still read.
+- Where a senior group takes the suffix, the oxygen stays an "oxo" prefix and the mark is written
+  with it: "3-[(2-oxo-1,3,2λ⁵-dioxaphosphinan-2-yl)oxy]propanoic acid" (P-64.4).
+- A ring whose skeletal atom has a nonstandard bonding number carries its mark when the ring is a
+  substituent prefix as well: "1λ⁴-thian-3-yl", "(1,1-dioxo-1λ⁶-thiomorpholin-4-yl)".
+- Reading: a mark inside a substituent's brackets or in another word of the name belongs to that
+  part's own numbering, and only the ring it names can place it.
+
+## 0.0.109
+
+- Rings whose heteroatoms have nonstandard bonding numbers are named and read the way P-22.2.7
+  has them: "1H-1λ⁴-thiophene", "3H-1λ⁴-thiophene", "1λ⁶-thiopyran", "1λ⁴,3-dithiole",
+  "1λ⁴,3-thiazine", "1H-1λ⁴,3λ⁴-dithiepine", "1λ⁴,5-benzodithiepine".
+  - A λ atom can carry a ring double bond that its element's standard bonding number would not
+    allow, so the indicated hydrogen of such a ring is counted with the λ atom among the atoms
+    the mancude ring pairs up: 1λ⁴-thiophene has one saturated position where thiophene has
+    none, and the λ⁶ thiopyran has a double bond at every position and needs none.
+  - In a ring the mark always carries the locant of its atom, also where the ring holds the one
+    heteroatom and the name writes no locant for it: "1λ⁴-thiane", not "λ⁴-thiane" (P-14.1.3).
+    Both forms are read.
+- A halogen can be a skeletal atom of a ring, which it is only with a nonstandard bonding
+  number: "1λ³-iodinane", "1H-1λ⁵-iodole", "1H-1λ³-chlorole", "1λ³-bromirane", and in a fusion
+  name "1H-1λ³-benziodole", "3H-3λ³,2,4-benziodadioxepine", "5H-5λ³-dibenzo[b,d]iodole", which
+  was named as a von Baeyer system before. The replacement prefixes of Table 2.4 now hold the
+  halogens, which are cited before oxygen.
+- A λ sulfur with no double bond of its own is a saturated skeletal atom, so its ring cites
+  indicated hydrogen for it: "5H-5λ⁴-thianthrene" (P-64.4).
+
+## 0.0.108
+
+- Ring assemblies are named and read: two alike ring systems joined by one single bond are the
+  parent hydride, "bi" before the component's own name, each component numbered its own way with
+  the second one primed and the junction taking the lowest locants it can (P-28.2.1) —
+  1,1′-biphenyl, 2,2′-bipyridine, 2,2′-binaphthalene, 1,1′-bi(cyclopropane), 1,1′-bipiperidine,
+  1,1′-bi(bicyclo[1.1.1]pentane). A suffix after the assembly's locants encloses the name,
+  [1,1′-biphenyl]-4,4′-diamine and ([1,1′-biphenyl]-4-yl)methanol, while prefixes leave it as it
+  is, 4-methoxy-1,1′-biphenyl. Paraquat is now 1,1′-dimethyl-4,4′-bipyridine-1,1′-diium.
+- Such a diamine's N-prefixes carry the locant of the nitrogen's own ring position, written and
+  read: N⁴-methyl[1,1′-biphenyl]-4,4′-diamine, N⁴,N⁴′-dimethyl[1,1′-binaphthalene]-2,2′-diamine.
+- Stereodescriptors are cited as the book cites them. Where the numbering is otherwise free, Z
+  comes before E and R before S at the lower locants (P-31.1.4.3.4): (2R,4S)-2,4-difluoropentane,
+  (2Z,5E)-hepta-2,5-dienedioic acid, (2Z,4S,8R,9E)-undeca-2,9-diene-4,8-diol. A single
+  descriptor on a parent with one centre or one double bond is written without its locant
+  (P-91.2): (Z)-cyclooctene, (S)-cyclobutyl(cyclopropyl)methanol, (Z)-diphenyldiazene. An
+  eight-membered ring with several double bonds takes no descriptor at all, its geometry being
+  fixed by the ring: cycloocta-1,3,5,7-tetraene.
+- Isotopic descriptors are in parentheses, as a drawn structure calls for: a drawing shows an
+  isotopically substituted compound, whose descriptor is parenthesised (P-82.2.1, P-16.5.1.7),
+  where the square brackets Formula wrote belong to labelled compounds, which stand for a mixture
+  with the unmodified compound that no drawing says (P-83, P-16.5.2.5). So (¹⁴C)methane,
+  (2-¹³C)butane, 1,1,1-trichloro(2-¹³C)ethane, (⁶⁴Cu)copper(II) chloride. The descriptor keeps
+  its parentheses at any level and counts as that level for the marks around it
+  (P-16.5.4.1.4): 4-(⁸¹Br)bromo-3-[2-(⁸¹Br)bromopropyl]hexanoic acid. A prefix is no more
+  compound for carrying one, so (²H₃)methoxy and (⁸¹Br)bromo need no enclosure of their own, and
+  a labelled prefix still sorts under the unmodified one's letter, before it (P-82.2.2.1).
+- A hydrogen label carries a count only where more than one hydrogen can sit at that position or
+  where several atoms carry the nuclide (P-82.2.1): (2-²H₁)butane and (3,4,5,6-³H₄)phenol, but
+  (3-³H)phenol, where the ring carbon holds a single hydrogen.
+- The reader takes the older square-bracket descriptors as well, and names nested one level
+  lower around them: [2-¹³C]butane, 4-[¹⁸F]fluorobenzoic acid, [⁶⁴Cu]copper(II) chloride.
+
+## 0.0.107
+
+- Russian: the anion of an alcohol is read with the "-олат" ending as well as the "-олят" one
+  Formula writes ("пропан-2-олат натрия"), both being correct.
+
+## 0.0.106
+
+- Two anionic centres in one structure are named, where only one was before: the "diide" suffix
+  is written and read with a charge on each place — propane-1,3-diide, ethane-1,2-diide,
+  (2E)-but-2-ene-1,4-diide, cyclohexa-3,5-diene-1,2-diide — and with none at all where the parent
+  has just as many places with one hydrogen each, as the book's own ethynediide has it
+  (P-72.2.2.1, P-73.1).
+- Such centres are senior to the unsaturation for the low locants (P-31.1.4.2.4), so the parent
+  is now numbered from them: cyclohexa-3,5-diene-1,2-diyl, where Formula wrote
+  "cyclohexa-1,3-diene-5,6-diyl", and (3Z,5Z,7Z)-cycloocta-3,5,7-triene-1,2-diide. This holds for
+  the free valences and the ylium centres as much as the anions.
+- A drawing with two delocalized centres — the conjugation dashed, two charges on it — is named
+  through its localized form, with the locants kept: P-76 drops them for one centre only. The
+  dashed cyclooctatetraene dianion had no name at all before.
+- A dashed drawing whose central atom bonds more than four times is named too, it taking as many
+  double bonds as carry it to the highest bonding number its dashed bonds reach: a sulfonate
+  drawn with three dashed S–O bonds and its charge spread over them is methanesulfonate, and so
+  with a sulfinate and a phosphonate.
+- A name that carries a stereo descriptor of its own reads where its locants are the name's and
+  not the plain hydride's ("(3Z,5Z,7Z)-cycloocta-3,5,7-triene-1,2-diide").
+- Russian: the alkoxides the Blue Book keeps have Russian names again — метоксид, этоксид,
+  пропоксид, бутоксид, трет-бутоксид, феноксид — the English preferred names of 0.0.105 having
+  left them without one.
+
+## 0.0.105
+
+- Salts, as P-77 names them. An acid salt of a polybasic organic acid is named substitutively,
+  the acid group that keeps its hydrogen being cited as a prefix: potassium 3-carboxypropanoate
+  and potassium 6-carboxyhexanoate, where Formula wrote "potassium hydrogen butanedioate" and
+  "potassium hydrogen heptanedioate" (P-77.3.2, P-65.6.2.3.1). So are the monosalts of the
+  polyols — potassium 2-hydroxyethan-1-olate for the monopotassium salt of ethane-1,2-diol
+  (P-77.2.2). The acid salts of the organic derivatives of the inorganic oxoacids keep the word
+  "hydrogen", that being their own preferred form: sodium hydrogen carbonate stays as it was
+  (P-65.6.2.3.2).
+- The retained names of the simple alkoxides are written as well as read, being the preferred
+  ones: sodium methoxide, sodium ethoxide, sodium propoxide, sodium butoxide, potassium
+  tert-butoxide and sodium phenoxide, where Formula wrote "sodium methanolate" and the like.
+  Isopropoxide is not among them, propan-2-olate being preferred there (P-72.2.2.2.2).
+- A substituted benzene cites the locant of a thiol, selenol or tellurol suffix, the "1" being
+  left out of a monosubstituted ring only: 4-methylbenzene-1-thiol and sodium
+  4-methylbenzene-1-thiolate, where Formula wrote "4-methylbenzenethiol" (P-14.3.4.2, P-77.2.1).
+- The traditional ways of naming a salt are read, though they are not written (P-77.1.3): the
+  unaltered name of a base before the anion's ("aniline sulfate", "bis(methanamine) sulfate"),
+  the word "salt" after the acid's own name ("butanedioic acid monopotassium salt", "acetic acid
+  sodium salt"), and "mono" written for one ("ethane-1,2-diamine monohydrochloride").
+
+## 0.0.104
+
+- Whether a radical or ionic centre is delocalized is read from the drawing. Drawn with the
+  conjugation dashed, so that the centre belongs to no one place of the ring or chain, it takes
+  its suffix with no locants at all, no indicated hydrogen and no double-bond descriptor
+  (P-76): cyclopentadienyl, cyclopentadienide, cyclopentadienylium, cycloheptatrienylium,
+  cycloheptatrienide, pentadienyl, pentadienide and, over two rings, benzo[7]annulenylium.
+  Drawn out instead, with the double bonds and the centre each in a place of their own, the
+  same compound is a localized structure and keeps the locants the sections on the radicals and
+  the ions give it: cyclopenta-2,4-dien-1-ide, cyclohepta-2,4,6-trien-1-ylium,
+  1H-benzo[7]annulen-1-ylium. The two drawings are two things to say, and Formula now says
+  each of them.
+- A name written without locants is drawn the way it means: its conjugation dashed, the centre
+  on no one place. Such names are read whatever their parent, the fused ones among them.
+- Any conjugation drawn dashed is read that way, not rings alone: a carboxylate, a carbonate or
+  a nitro group drawn with the charge spread over its oxygens is named — acetate, benzoate,
+  carbonate, nitromethane — and its formula counts the hydrogen of the localized form, where
+  dashed bonds taken for the single bonds they are drawn as would put one hydrogen too many on
+  every place. A dashed benzene ring is benzene.
+- A drawing that no localized form fits is left unnamed instead of being given the name of the
+  saturated compound its dashed bonds would otherwise be read as.
+- Two latent faults of the namer, found by the tests of this release: a name with an "N′′"
+  locant (the imidohydrazides, "N′′-ethylbenzenecarboximidohydrazide") made the numbering
+  overflow its locant key, and three tests left a texture delta of the drawing library
+  unhandled.
+
+## 0.0.103
+
+- A radical or ionic centre in an otherwise conjugated structure named with no locants at all,
+  as P-76 has it, whether the structure was drawn delocalized or drawn out: cyclopentadienyl,
+  cyclopentadienide, cyclopentadienylium, cycloheptatrienylium, cycloheptatrienide, pentadienyl
+  and pentadienide, where the names were cyclopenta-2,4-dien-1-yl, (2E)-penta-2,4-dien-1-yl and
+  so on. 0.0.104 makes the drawing decide, which is what the rule rests on.
+- Such names are read whatever their parent: benzo[7]annulenylium, indenide and the rest are
+  taken back to the ion the book draws, the fused ones among them.
+
+## 0.0.102
+
+- Zwitterions, named and read with both centres in the name (P-74). Where one parent carries
+  them, the anionic suffix follows the cationic one and takes the lower locants:
+  1,2,2,2-tetramethylhydrazin-2-ium-1-ide, 1,2,2-trimethylhydrazin-2-ium-1-ide and, in a ring,
+  1-methylpyridin-1-ium-2-ide.
+- The ylides, where the two centres lie on different parents: the anion is the parent and the
+  onium centre a prefix of its own — 2-(trimethylphosphaniumyl)propan-2-ide,
+  3-(dimethylsulfaniumyl)pentan-3-ide, 3-(dimethyloxidaniumyl)pentan-3-ide and the betaine
+  (dimethylsulfaniumyl)acetate (P-74.1.3, P-74.2.1.1). The prefixes of every onium element are
+  read as well, the older "phosphoniumyl" and "sulfoniumyl" spellings among them.
+- An anionic group on a chain that carries a cation is named beside it, as it already was on a
+  ring, and the book's own spelling of such a name is read
+  (1,1,1-trimethylhydrazin-1-ium-2-sulfonate).
+- Radical ions (P-75). The ionic centre is named first and the radical centre after it, with the
+  final "e" of the ion's name elided: methyliumyl, trimethylboranuidyl, methanaminidyl,
+  acetylazanidyl, propyloxidaniumyl, acetyl(methyl)oxidaniumyl, and with both locants written
+  where the places differ, ethan-2-id-1-yl and ethan-1-id-2-yl.
+- A cation that cannot share the radical's own parent is written as a prefix on it, the radical
+  centre being senior (P-75.4): (1-methylpyridin-1-ium-2-yl)methyl and
+  1,5-bis(3-ethyl-1,3-benzothiazol-3-ium-2-yl)penta-1,4-dien-3-yl.
+
+## 0.0.101
+
+- The anions a hydride ion makes, named and read with the "uide" suffix of P-72.3, where before
+  only the boranuide ions had one: tetramethylphosphanuide, difluoro(phenyl)sulfanuide,
+  diphenyliodanuide, methylsilanuide and methylarsanuide. The suffix says that the atom holds one
+  bond more than its element's standard number, so the drawing keeps the charge it was given.
+- The same suffix now goes on a ring's own name with no ring cation beside it:
+  1,1-dimethylborinan-1-uide, 1-phosphabicyclo[2.2.2]octan-1-uide.
+- A ring boron anion in a von Baeyer or spiro name takes that suffix as well, the preferred form
+  of P-72.4: 1-borabicyclo[3.2.0]heptan-1-uide and 2,2-dimethyl-2-boraspiro[4.5]decan-2-uide,
+  where the names were 1-boranuidabicyclo[3.2.0]heptane and
+  2,2-dimethyl-2-boranuidaspiro[4.5]decane. The "boranuida" prefix, which the book no longer
+  recognises, is still read, and so are the λ names of the book's second method
+  (tetramethyl-λ⁵-phosphanide, difluoro(phenyl)-λ⁴-sulfanide, diphenyl-λ³-iodanide).
+- A drawing that states two hydrogens more than an anion would carry is read as such an ion:
+  "[PH4-]" is the phosphanuide ion, where the count was dropped before.
+
+## 0.0.100
+
+- The onium ions of the heteroatom chains, named and read on the chain's own parent hydride
+  (P-73.1.1.2): 1,2,3-trimethyltrisulfan-2-ium, 1,1,1,2,2-pentamethylhydrazin-1-ium,
+  1,1,2,2-tetramethyldiazene-1,2-diium, 2,2-dichloro-1,1,1-trimethyldiphosphan-1-ium and
+  2-benzoyldioxidan-1-ium. The hydron adds a bond to the atom that takes it, so the chain holds
+  more groups than it would neutral, and the locants of those groups are written out, the two
+  atoms of a dioxidane no longer being alike. The book's shorter spellings, which leave out the
+  locants its own examples do not need ("pentamethylhydrazinium",
+  "tetramethyldiazene-1,2-diium"), are read as well.
+- The chains of phosphorus, arsenic and antimony are now parents in their own right, both ways:
+  1,1,2,2-tetramethyldiphosphane, which was named [(dimethylphosphanyl)(methyl)phosphanyl]methane
+  before, and diphosphane and triphosphane, which the reader did not take at all.
+- A hydron on a hydrazine is named on that parent: 1-methyl-2-phenylhydrazin-1-ium chloride,
+  where the name was methyl(phenylamino)azanium chloride.
+
+## 0.0.99
+
+- A diyl, diide or other such name whose parent must carry the free valences now comes out with
+  the right parent: 1-phenyldodecane-1,12-diyl, where the hydride on its own would be named
+  dodecylbenzene (P-41, P-71.7). The halides of the sulfinic acids and of the selenium and
+  tellurium acids are named too (benzenesulfinyl chloride, benzene-1,4-disulfinyl dichloride),
+  which the radicals benzenesulfinyl and benzene-1,4-disulfinyl are named through.
+- The ions of a single atom are named and read after their parent hydride (P-72.2.2.2, P-73.1.1):
+  phosphanide, sulfanide, azanide, oxidanide, azanediide, azanium, phosphanium, oxidanium,
+  sulfanium, oxidanylium. HO⁺ was "hydroxylium", which is no name of the book's, and PH₂⁻, PH₄⁺,
+  NH₄⁺ and H₃O⁺ had none at all. "Oxidanium" was read as HO⁺ in place of H₃O⁺.
+- An ion on the group a suffix stands for is named on that suffix (P-72.2.2.2.2, P-72.2.2.2.3,
+  P-73.2.3): methanaminide, benzenaminide, ethanaminediide, ethaniminide, benzenethiolate,
+  benzeneselenolate, phenolate, propan-2-olate, and the cations methanaminylium, acetamidylium,
+  1H-pyrrole-2-carboxamidylium. Several such groups multiply the suffix as the book does:
+  ethane-1,2-bis(aminide), benzene-1,2-bis(thiolate).
+- Ionic centres in different parts of a structure are named on the central group, as the radical
+  assemblies are (P-72.5.1, P-73.5.1): (ethane-1,2-diyl)bis(oxylium),
+  (pyridine-2,6-diyl)bis(sulfanylium), (1,4-phenylene)bis(phosphanide),
+  (1,4-phenylene)bis(phosphanium).
+- The divalent benzene group is written "1,4-phenylene" in a multiplied name, the preferred
+  prefix, and not "benzene-1,4-diyl" (P-15.3.1.2.1.1); both spellings are read.
+
+## 0.0.98
+
+- Radicals of characteristic groups are named and read (P-71.3). A radical at the oxygen of a
+  hydroxy group, an acid or a peroxide takes "oxyl" or "peroxyl" from that group's own prefix:
+  methoxyl, butoxyl, phenoxyl, butanoyloxyl, (chloroacetyl)oxyl, hexanoylperoxyl, and the
+  contraction aminoxyl, bis(chloromethyl)aminoxyl. Chalcogen analogues take the preselected
+  parent radicals, methylselanyl and tert-butyldisulfanyl among them, and HOO• is dioxidanyl.
+- A radical at the nitrogen of an amine, imine or amide is named by adding "yl" or "ylidene" to
+  that suffix (P-71.3.2): methanaminyl, benzenaminyl, formamidyl, pyridine-2-carboxamidyl,
+  propan-1-iminyl, benzenaminylidene, acetamidylidene.
+- Several radical centres are multiplied as the book does: on acyl groups by the acyl group's own
+  name (benzene-1,4-dicarbonyl), on amide and imine groups by the suffix (butanebis(amidyl),
+  benzene-1,2-bis(carboxamidyl), methanebis(iminyl)), and otherwise on the central group
+  ((ethane-1,2-diyl)bis(aminyl), (cyclopropane-1,2-diyl)dimethyl,
+  (cyclobutane-1,3-diyl)bis(peroxyl), (naphthalene-2,6-diyl)bis(disulfanyl)).
+- A radical is no longer named from its formula as though it were an inorganic compound, which
+  made •N=C=N• "carbon dinitride" in place of methanebis(iminyl).
+- A group name whose first enclosing mark closes again in the middle is no longer cut short when
+  it stands on its own, so "(chloroacetyl)oxy" keeps its marks.
+
+## 0.0.97
+
+- Fused ring systems are numbered from a drawing of the system, as the rules ask. The orientation
+  rules (P-25.3.2.3.3) are about a picture: the rings go on the hexagonal lattice, every turn of
+  the lattice is tried, and the one with the most rings in a horizontal row, then the most above
+  and to the right of it, then the fewest at the lower left, is the one numbered — clockwise from
+  the atom most counter-clockwise in the uppermost ring. Benzanthrone is now
+  7H-benzo[de]anthracen-7-one and its amine 7-oxo-7H-benzo[de]anthracen-3-yl, as the literature
+  writes them, and so are benzo[a]acridine (7,12-dihydro), benzo[c]acridine (7-substituted),
+  picene and twenty-odd others in the test set.
+- Pyrene's two inner carbons are 3a¹ and 5a¹, the locants the rules give them, in place of the
+  10b and 10c of the older practice; a name written the old way is still read.
+
+## 0.0.96
+
+- Naming is faster again, and the worst case by a long way. While weighing one name against
+  another the namer kept asking the same questions: for one structure of the test set it asked
+  the reader about the same 28 pieces of name 295,000 times, and it worked out the name of the
+  same substituent over and over. Both answers are now remembered while a structure is being
+  named. That structure went from 189 seconds to 1.8, the test suite from 17 seconds to 9, and
+  the whole corpus check is more than three times faster than it was this morning.
+
+## 0.0.95
+
+- Naming is much faster, and no structure can hold the program up any more. Matching a drawn ring
+  system to a template used to try every atom for every position of the template; it now follows
+  the bonds, works on figures read from the drawing once instead of asking it again for every
+  atom tried, and gives up after a bounded number of steps. One structure of the test set went
+  from 20.8 seconds to 1 millisecond, and the fusion-name search is bounded in the same way — by
+  steps taken, not by time, so the same drawing is always named the same way on any machine.
+- A system of six-membered carbocycles with no retained name of its own now takes a fusion name,
+  where it used to fall through to a von Baeyer name: "2,3-dihydro-1H-phenalene",
+  "7H-benzo[de]anthracen-7-one", "1,4-methanobenzo[l]phenanthrene". That search was what cost the
+  minute and a half, so it waited for the work above.
+- Phenalene, which the book retains and Formula did not know, is named and read.
+
+## 0.0.94
+
+- The carbocycles the Blue Book builds by rule rather than by a picture are now known, all of
+  them: the acenes (tetracene, pentacene, hexacene, heptacene — rings in a straight row), the
+  aphenes (tetraphene, pentaphene, hexaphene, heptaphene — two rows meeting at one ring), the
+  helicenes (hexahelicene, heptahelicene, octahelicene), heptalene and tetraphenylene. Formula
+  builds their skeletons from the rule itself, so they are right by construction rather than
+  copied in one at a time.
+- "Naphthacene" is read as well as written off: the book has replaced it with "tetracene", which
+  is what Formula now writes.
+
+## 0.0.93
+
+- An all-carbon ring system can now be named on a pair of its rings as well:
+  "1H-cyclopenta[b]naphthalene" and its family had been falling through to von Baeyer names, and
+  the book's own "cyclopenta[a]indene" and "4,7-methanocyclopenta[a]indene" could not be read.
+
+## 0.0.92
+
+- An all-carbon ring system with a ring of seven atoms or more is now named on that ring as an
+  annulene, as the Blue Book has it: "5H-dibenzo[a,d][7]annulene",
+  "10,11-dihydro-9H-dibenzo[a,c][7]annulene", "dicyclohepta[a,e][8]annulene". The retained names
+  still win where the book keeps one, so phenanthrene and fluorene are untouched.
+- A ring system with a triple bond in a ring keeps its von Baeyer name: no fusion name can
+  express one, and hydro prefixes cannot put it back.
+
+## 0.0.91
+
+- A ring of eight, nine or ten atoms can now be a component of a fusion name, not only a ring of
+  its own: "dibenzo[b,g][1,6]diazecine", "dibenzo[c,g]azonine", "dibenzo[d,g][1,3]diazocine".
+- A fusion descriptor may hold any letter: names with "[c,g]" or "[d,g]" were not even looked at
+  before, so Formula wrote them without being able to read them back.
+- A bridge prefix no longer eats into the parent's name: the "azo" of
+  "2,6-ethanoazocino[4,5-b]indol-4-one" belongs to the azocine ring, not to an azo bridge.
+
+## 0.0.90
+
+- A mancude ring of seven atoms or more is now an annulene in a fusion name, as the Blue Book has
+  it: "5H-benzo[7]annulene" for what was a bicyclic von Baeyer name, "benzo[8]annulene",
+  "1H-cyclopenta[8]annulene". A single attached component needs no fusion descriptor there, since
+  every bond of an annulene is like every other, and Formula reads such names as well as writes
+  them — "6,9-epoxy-1,4-methanobenzo[8]annulene" among them.
+- Benzo names of the bigger heterorings are read: an eight-membered ring ends in "ocine" or
+  "ocin", a nine in "onine", a ten in "ecine", so "2,5-benzodioxocine" and "2-benzazonine" are no
+  longer mistaken for six-membered rings.
+
+## 0.0.89
+
+- The double bonds of a mancude ring system are now placed the way the book draws them: as many
+  of its rings as benzenes as can be managed, and then the most delocalised arrangement, which
+  puts a double bond on the fusion bond of a naphthalene or an oxanthrene. The names
+  "1,4-epoxy-5,8-methanonaphthalene", "1,4:6,9-dimethanooxanthrene",
+  "1,4-ethano-5,8-methanoanthracene" and "1,4-(epoxymethano)-5,8-methanonaphthalene" now read as
+  the structures they stand for.
+- Two Kekulé forms of one ring system are held to be one compound in more places: the rings of a
+  bridged system are seen even where they are not among its smallest, and an atom that could
+  carry no double bond at all — a bridgehead nitrogen, a ring oxygen — no longer stops a ring
+  from counting as conjugated.
+
+## 0.0.88
+
+- Bridged fused systems are now named with hydro prefixes as well:
+  "1,2,3,4,4a,9,9a,10-octahydro-9,10-ethanoanthracene", "1,4-dihydro-1,4-ethanoanthracene",
+  "1,2,3,7,8,8a-hexahydro-4H-3a,7-methanoazulene-4,9-dione" — the Blue Book's own names.
+- Where a bicyclo[2.2.2] part let the bridge and a path of the ring change places, Formula could
+  lay the ring system over the drawing the wrong way round and write the saturation in the wrong
+  positions; the bridge is now held to the saturation the name gives it, which makes
+  "2H,7H-4a,7-ethano[1]benzopyran" come out as the book has it.
+
+## 0.0.87
+
+- A bridged fused system whose parent is drawn with some positions saturated is now named with
+  indicated hydrogen: "1H-3a,7-ethanoazulene", "1H-3a,6-epoxyazulene",
+  "2H-6,8a-methanofuro[2,3-b]oxepine" — the Blue Book's own names for them.
+- A ring atom with four skeletal bonds is no longer counted as a position that wants hydrogen,
+  so the hydrogen of a bridged system is placed where the drawing actually has it.
+- Hydro and indicated-hydrogen locants may carry the superscript of an interior atom
+  ("2a,2a¹,3,4,5,5a,6,7a-octahydro-2H-furo[2,3,4-cd][2]benzofuran"), so names Formula writes for
+  peri-fused systems read back.
+
+## 0.0.86
+
+- Peri-fused ring systems (P-25.3.1.3): a fusion name whose descriptor spans several bonds of the
+  base at once, its letters written together — "naphtho[2,1,8-def]quinoline",
+  "quinolizino[4,5,6-bc]quinazoline", "1H,5H-pyrido[3,2,1-ij]quinoline-6,8-dione",
+  "cyclopropa[de]anthracene". Formula reads these and writes them for systems it used to give a
+  von Baeyer name.
+- Bridged fused ring systems (P-25.4): a fused ring system with a bridge across it, cited by the
+  locants it spans — "1,4-epoxynaphthalene", "9,10-ethanoanthracene", "9H-9,10-ethanoacridine",
+  "1,4:6,9-dimethanooxanthrene", "1,5-methanoindole". The reader takes the bridge prefixes of
+  P-25.4.2, simple and composite, with the "epi" forms and the older ones ("epoxy", "epimino",
+  "epithio") beside the preselected names ("azano", "sulfano"); the namer picks the fused system
+  to be bridged by the book's own criteria (P-25.4.3.4.2): as many rings and skeletal atoms as
+  can be, and as many of the parent's double bonds, so that "1,4-ethanonaphthalene" is preferred
+  to "2,3-dihydro-1,4-ethenonaphthalene". Formula writes such a name only where the fused system
+  it bridges is drawn in its own mancude form; a partly saturated one keeps the von Baeyer name
+  it had, because the hydro prefixes of a bridged system are not placed right yet. The reader
+  takes both.
+- The polycyclic carbocycles whose names the book retains (P-25.1.1) are named and read:
+  perylene, coronene, ovalene, pyranthrene, rubicene, picene, pleiadene, fluoranthene,
+  triphenylene, biphenylene, pentacene, hexahelicene, trinaphthylene, octalene, s- and
+  as-indacene, acenaphthylene, aceanthrylene and acephenanthrylene.
+- Interior atoms of a fused ring system are numbered as the 2013 recommendations have it: an
+  interior carbon takes the locant of the nearest atom on the periphery with a superscript for
+  the distance (P-25.3.3.3.1, pyrene's 3a¹ rather than the 10b of CAS), and an interior
+  heteroatom carries on the number sequence (P-25.3.3.2.1).
+
+## 0.0.85
+
+- Fusion nomenclature for ring systems of four rings and more (P-25.3), where Formula used to
+  fall back on von Baeyer names. A new module works out the rings, the periphery and the
+  numbering of any catafused system — the rings sharing one bond each, every atom on the
+  periphery — and both the namer and the reader are built on it.
+- Names such as "naphtho[2,1-f]quinoline", "benzo[a]acridine" and
+  "isoindolo[2,1-b]isoquinolin-5(7H)-one" are written for the structures that carry them: the
+  most senior named component is the base, the rest are cited as attached components on its
+  lettered bonds. A name is only used when the reader gives back the same system, so anything
+  this module cannot name the book's way keeps the name it had.
+- The reader takes fusion names of systems Formula holds no table for, building the system from
+  the name's own descriptors: "naphtho[2,1-a]azulene", "quinolino[4,3-b]acridine", and the
+  names where each component sits on the one named to its right, such as
+  "10H-furo[3′,2′:5,6]pyrido[3,4-a]carbazole".
+- The numbering of a fused system follows the rules rather than a table: the walk starts in a
+  ring with one fusion bond, heteroatoms take the lowest locants, and fusion atoms carry the
+  locant before them with "a", "b". It reproduces the locants of every fused system Formula
+  knows but the seven whose numbering the book retains (purine, anthracene, acridine, xanthene,
+  thioxanthene, carbazole, cyclopenta[a]phenanthrene).
+
+## 0.0.84
+
+- The hydrazonic acids, R–C(=N–NH₂)–OH, have their own names (P-65.1.3.2.2):
+  "ethanehydrazonic acid", "methanehydrazonic acid", "benzenecarbohydrazonic acid",
+  "cyclohexanecarbohydrazonic acid". Formula used to name them as alcohols with a
+  hydrazinylidene prefix.
+- An imidic acid whose nitrogen carries a hydroxy, sulfanyl or amino group is named as one, with
+  the group cited at the N: "N-hydroxyethanimidic acid", "N-hydroxybenzenecarboximidic acid",
+  "N-sulfanylcyclopentanecarboximidic acid". A carbon group there keeps the older name, which
+  the reader can take back.
+- The reader takes all of these, the N-group's word running straight into the parent's.
+
+## 0.0.83
+
+- A ring oxygen, sulfur, selenium or tellurium that carries the hydrogen a drawing leaves on it
+  is a cation of its ring (P-73.1.1.2), named at its locant: "1,4-dioxan-1-ium",
+  "1,4-dioxane-1,4-diium", "thiolan-1-ium". Formula counted only the bonds drawn, so these ions
+  had no name at all; a ring nitrogen already worked this way.
+- The reader puts that hydrogen back. "1,4-dioxane-1,4-diium" used to read as a ring with two
+  bare charged oxygens, which is a different species; a centre that carries a group or a ring
+  double bond ("1-methylthiolan-1-ium", "pyrylium") is unchanged.
+
+## 0.0.82
+
+- A cation at a spiro atom is named as the book names it (P-73.4): the atom carries no bond
+  outside the ring system, so the parent hydride is the λ⁵ one and the name ends in "-ylium",
+  "1,3-dihydro-2λ⁵-spiro[isoindole-2,1′-pyrrolidin]-2-ylium". A ring cation with a bond outside
+  the ring still comes of adding a group, and keeps "-ium"
+  ("1-methyl-1-azabicyclo[2.2.1]heptan-1-ium").
+- An onium centre that carries a double bond to carbon is named on any element, not only
+  nitrogen (P-73.1.2.1): "ethylideneoxidanium", "ethyl(propan-2-ylidene)oxidanium",
+  "(1-hydroxyethylidene)oxidanium", "ethylidenesulfanium", "benzylideneoxidanium".
+- A protonated nitrile takes the nitrile's own name with "-ium" after it: "benzonitrilium",
+  "acetonitrilium", "cyclohexanecarbonitrilium".
+- A group name on a carbon double-bonded to the onium centre is built as the book builds it:
+  "propan-2-ylidene", not "1-methylethylidene".
+- An ion whose second charge no onium name could show — the doubly protonated acid
+  "(1-oxidaniumylethylidene)oxidanium" — is left unnamed instead of named as if it carried one.
+- The reader takes all of these.
+
+## 0.0.81
+
+- Cations a bond short of their parent are named "-ylium" wherever the group has a name
+  (P-73.2.2), not only on carbon: "methoxylium", "tert-butylperoxylium",
+  "(ethylsulfanyl)oxylium", "(ethanethioyl)oxylium", "(2-chloroacetyl)oxylium". A cation two
+  bonds short takes "bis(ylium)" on the parent hydride's own name: "ethane-1,2-bis(ylium)",
+  "propane-2,2-bis(ylium)", and those sites take the low locants.
+- A ring cation that comes of losing a hydride ion — its atom carries no bond outside the ring
+  and more bonds than its element takes — is named "-ylium" with its λ mark (P-73.3):
+  "1λ⁴-benzopyran-1-ylium", "5λ⁵-quinolizin-5-ylium", "3H-1λ⁴-thiophen-1-ylium",
+  "1H-4λ⁵-indolizin-4-ylium", "5λ⁴-phenothiazin-5-ylium". A ring cation that comes of adding a
+  proton or a further group keeps "-ium" ("1-methylpyridin-1-ium",
+  "1,3-dihydrospiro[isoindole-2,1′-pyrrolidin]-2-ium"), and so does a ring that holds an anion
+  as well ("…-6-ium-7-ide").
+- The retained names of those cations are the preferred ones (Table 7.5): "pyrylium",
+  "thiopyrylium", "selenopyrylium", "4-methyl-2,6-diphenylpyrylium".
+- A drawing can say that a charged atom carries no hydrogens, which SMILES brackets state:
+  "C[O+]" is the methoxylium ion. Formula used to read it as a diradical and name nothing.
+- The reader takes all of these.
+
+## 0.0.80
+
+- Onium ions are named from their parent hydride throughout, which is what the IUPAC preferred
+  names use (P-73.1.1): "tetramethylphosphanium" and "chlorotri(methyl)phosphanium" rather than
+  "…phosphonium", "(carboxymethyl)trimethylarsanium", and the same for antimony, bismuth,
+  selenium, tellurium and the halogens. The older "-onium" names are still read.
+- An onium ion that keeps hydrogens of its own is named too, where Formula used to give no name
+  at all: "dimethylsulfanium" (Me₂SH⁺), "methyloxidanium", "acetyloxidanium",
+  "trimethylselanium", "dimethylfluoranium", "acetyl(methyl)chloranium".
+- A quaternary ammonium ion is named from its amine, as the preferred names do (P-73.1.2.2):
+  "N,N,N-trimethylmethanaminium" for what used to be "tetramethylammonium",
+  "N,N,N-trimethylanilinium", "N,N,N-trimethylhexadecan-1-aminium". Where an anion is there to
+  give the name, nothing changes: a salt or an ester still cites the cation as a prefix
+  ("3-(trimethylazaniumyl)propyl sulfate").
+
+## 0.0.79
+
+- A ring or chain skeleton whose own atom is hypervalent now carries that atom's λ mark
+  (P-14.1.3): "λ⁴-thiane", "6λ⁵-phosphaspiro[4.5]decane", "3λ⁴-thiabicyclo[3.2.1]octane",
+  "1-oxa-4λ⁶,12λ⁴-dithiacyclotetradecane", "5-(4-methoxyphenyl)-5λ⁴-thianthrene". The mark goes
+  after the locant of the atom it belongs to, and before the name where there is only one place
+  it could mean.
+- Between two numberings of such a skeleton, the λ atoms take the low locants, and the higher
+  bonding number comes first: "2λ⁶,4λ⁴-dithiaspiro[5.5]undecane", not "2λ⁴,4λ⁶-".
+- Bonds the name already states are not marked twice: an oxide is still "1,1-dioxothiolane", and
+  a ring name that carries its own mark ("1λ³,2-benziodoxol-3(1H)-one") keeps it as it is.
+- The reader takes these names, with or without the locant, and puts back the hydrogens the
+  marks stand for.
+
+## 0.0.78
+
+- A drawing can now say how many hydrogens an atom carries where they take it past its usual
+  bonding number, and the structure keeps that count: "[SH5]" read from SMILES is a sulfur with
+  five hydrogens, not the sulfanyl group Formula used to make of it. The ordinary counts still
+  follow the bonds, as they always have.
+- Such an atom is named with its λ mark (P-14.1.3): "methyl-λ⁶-sulfane",
+  "triphenyl-λ⁵-phosphane", "4-(λ⁵-phosphanyl)benzoic acid", "3-(λ⁶-sulfanyl)propanoic acid".
+  Formula used to write "methanethiol" and "triphenylphosphane" for these — the names of other
+  compounds.
+- The reader takes the marks, on a parent hydride and on a group, and fills in the hydrogens they
+  stand for. It also gives a secondary or primary phosphane sulfide or selenide its hydrogens,
+  as it already did for the oxides.
+
+## 0.0.77
+
+- A diacid whose two acid groups carry different alcohol groups is now named with both groups as
+  words, even when another ester elsewhere in the molecule has to be a prefix:
+  "2-(acetyloxy)ethyl methyl butanedioate",
+  "2-(acetyloxy)ethyl 2-(propanoyloxy)ethyl butanedioate" (P-65.6.3.3.4.2). Formula used to give
+  up as soon as the molecule held an ester that did not belong to the acid, and turned the name
+  inside out: "methyl 4-[2-(acetyloxy)ethoxy]-4-oxobutanoate".
+- Such a name is kept only when it reads back as the same compound, so a group whose place the
+  name would not say keeps the older form.
+
+## 0.0.76
+
+- An acid group of an oxoacid that is not the principal one is now cited as a prefix built from
+  the acid's own name, with "-oyl" in place of "-ic acid" (P-67.1.4.4):
+  "(2-phosphorodichloridothioylethyl)phosphonic dibromide",
+  "(2-phosphorodibromidoylethyl)phosphonic dichloride". Formula used to name those groups
+  "(dichlorophosphoryl)" and give the whole compound a hydride name.
+- A molecule with more than one acid centre now gets an acid name: the senior centre, the one
+  with the most oxygens on it, takes the suffix and the others are cited as prefixes. Formula
+  used to give up on an acid name as soon as there were two centres.
+- The oxoacids that carry no carbon at all are named at last ("phosphorodichloridic acid",
+  "phosphoramidochloridic acid", "phosphorodichloridothioic acid"). The general namer needs a
+  carbon for its parent hydride, so those acids used to come out as a formula.
+- The reader takes the new prefixes, on their own and inside a chain or ring name.
+
+## 0.0.75
+
+- An acid group of a chalcogen acid is now written as a prefix the way the book does, the acid's
+  own name with "-oyl" for "-oic" (P-65.1.5.1, P-66.6.3): "4-(ethanethioyl)benzoic acid",
+  "4-(methaneselenoyl)cyclohexane-1-carboxylic acid", "N-(propanethioyl)acetamide",
+  "(dimethylcarbamoselenoyl)", "cyclohexanecarbothioyl", "hydrazinecarbothioyl". Formula used to
+  name these groups as substituted hydrides ("1-sulfanylideneethyl").
+- A group joined to such a carbon through a chalcogen makes it a "carbonothioyl":
+  "4-(hydroxycarbonothioyl)pyridine-2-carboxylic acid",
+  "2-[(methylsulfanyl)carbonothioyl]benzenecarboximidic acid". On an oxygen the group is
+  enclosed, as a composite prefix should be: "({[(sulfanylcarbonyl)oxy]carbonothioyl}oxy)".
+- The halides of those acids are named from the acid as well (P-65.5.1): "ethanethioyl chloride",
+  "cyclohexanecarbothioyl chloride".
+- An acyl group of a chalcogen acid on a nitrogen is cited as a prefix, as the book does
+  ("N-(ethanethioyl)ethanethioamide", "3-(carbamothioylamino)propanoic acid"), and no longer
+  contracted to an "-amido" prefix, which could not be read back.
+- The reader takes all of these.
+
+## 0.0.74
+
+- A salt's cation now carries a multiplying prefix, as the preferred IUPAC name does:
+  "disodium sulfate", "trilithium phosphate", "bis(N,N-diethylethanaminium) ethylphosphonate".
+  The everyday form without it ("sodium sulfate") is kept as the compound's other name, and the
+  reader takes both. The anion is not counted, since its number follows from the cation's charge
+  ("iron(III) chloride"), and a cation whose name already gives the charge takes no prefix
+  ("titanium(III) oxide").
+- Names in the other languages are unchanged: they write no prefix on the cation, so they are
+  built from the bare name ("сульфат натрия", "Natriumsulfat", "硫酸钠").
+- The reader takes a multiplied cation in more places than before: with a long organic anion
+  whose own name already carries a charge ("disodium 3-(4-oxidophenyl)propanoate"), and with an
+  organic cation ("bis(tetramethylammonium) hexafluorosilicate", which did not read at all).
+
+## 0.0.73
+
+- Salts of the oxoacids of elements other than carbon, phosphorus and sulfur take their anion
+  from the acid itself (P-67.1.3.1): "potassium dimethylarsinate", "sodium methylarsonate",
+  "sodium methylphosphonite". Where a carboxylic acid group is there as well it stays the senior
+  acid and names the compound.
+- The OH groups of the acids of boron and of the pnictogens in their lower state, which carry no
+  double bond ("methylphosphonous acid"), count as acid places, so their salts and the hydrogen
+  salts of boric acid are named.
+
+## 0.0.72
+
+- A halogen on an oxygen has a prefix of its own, so such structures are named at all:
+  "(fluorooxy)benzene", "1,1,1-trifluoro-2-(fluorooxy)ethane", "(chlorooxy)methane".
+- Formula now writes, and not only reads, the esters of the oxoacids of the halogens
+  (P-67.1.4.1.1): "phenyl hypofluorite", "3-oxobutyl bromate", "ethyl periodate". The ester name
+  is the preferred one, so it wins over the plain "(halogenooxy)" prefix.
+
+## 0.0.71
+
+- The reader takes the esters of the oxoacids of the halogens (P-67.1.4.1.1): "phenyl
+  hypofluorite", "3-oxobutyl bromate", "methyl hypochlorite", "ethyl periodate". The word says
+  which acid it is and how many oxygens the halogen carries. Formula does not yet write these
+  names: a group on an oxygen of a halogen has no prefix of its own, so such a structure still
+  has no name at all.
+
+## 0.0.70
+
+- Mixed anhydrides of an organic and an inorganic acid are named and read (P-65.7.1.2.1):
+  "acetic dimethylarsinic anhydride", "acetic dimethylborinic anhydride", "benzoic hypoiodous
+  anhydride". Each half is named as the acid it is, as for the anhydrides of two organic acids.
+  With an acid group of its own left over, the acyl group on the oxygen stays a substituent and
+  the compound keeps the acid's name ("(propanoyloxy)boronic acid").
+- The retained acyl names of these acids' halides, where every place carries the same group
+  (P-67.1.2.1, P-67.1.2.4.1): "phosphoryl triisocyanate", "sulfuryl diisocyanate",
+  "N-methylsulfamoyl chloride". A mixture of groups is still named on the acid, one of them as an
+  infix ("sulfurisocyanatidic fluoride").
+
+## 0.0.69
+
+- Sulfur's own oxoacids, their amides, halides and imides are named and read (P-67.1.1,
+  P-67.1.2): two double bonds on the centre make "sulfuric", one "sulfurous", and what replaced
+  an oxygen is cited as an infix — "N,N-dimethylsulfuric diamide", "N-methylsulfurimidous
+  dichloride", "pentamethylsulfurimidous diamide", "sulfurisocyanatidic fluoride",
+  "N,N,N′,N′-tetramethyl-N′′-phenylsulfurimidic diamide". A carbon group on the sulfur makes it a
+  sulfonic or sulfinic acid, which is named as a chain or ring as before.
+- The italic letters of these acids' prefixes go in alphabetical order: "B,N-dimethylboronamidic
+  acid", not "N,B-".
+- An amidic acid keeps the locants of its amide ("N,N-dimethylphosphoramidic acid"); only when
+  every acid group is an amide are they dropped ("hexamethylphosphoric triamide", P-16.3.3).
+
+## 0.0.68
+
+- The esters of the oxoacids of phosphorus, arsenic, antimony and boron are named and read
+  (P-65.6.3.2, P-67.1.4.1.1): the group on each of the acid's own chalcogens is a word of its
+  own and the ending says the class, "-ic acid" giving "-ate" and "-ous acid" "-ite" — "methyl
+  diphenylphosphinite", "methyl phenylphosphonochloridate", "dimethyl
+  N,N-dimethylphosphoramidate", "methyl bis(1-hydroxybutan-2-yl)borinate".
+- Where the centre carries more than one kind of chalcogen, each group is cited with the atom it
+  sits on, which is what the italic marks are for: "S-ethyl O-methyl phenylphosphonothioate",
+  "S-methyl dimethylarsinothioate", "O,O-diethyl Se-phenyl phosphorothioselenoate". With only one
+  kind no mark is needed ("ethyl diethylphosphinodithioate").
+- The esters, amides and hydrazides of nitrous and nitric acid are named and read
+  (P-67.1.4.1.1, P-66.1): "pentyl nitrite", "S-methyl thionitrate", "dipropylnitrous amide",
+  "(chloromethyl)(methyl)nitramide", "N′-hexylidenenitrous hydrazide". The acids themselves,
+  their salts and the nitro group as a substituent are unchanged.
+- Two structures that were named as substituted hydrides now get the ester name the book gives
+  them: "triethyl N-phenylphosphorimidate" and "O,O-diethyl Se-phenyl phosphorothioselenoate".
+
+## 0.0.67
+
+- The amidrazones of P-66.4.2 are named: a hydrazone of the amide ("ethanehydrazonamide",
+  "benzenecarbohydrazonamide"), a hydrazide of the imidic acid ("benzenecarboximidohydrazide"),
+  and both at once ("thiophene-3-carbohydrazonohydrazide"). The N marks run over the nitrogens
+  that can carry a group, the amide or hydrazide nitrogen first and the imino side last:
+  "N′′-ethyl-N-methyl-N′-phenylbenzenecarboximidohydrazide".
+- The imidoyl groups, which stand to the imidic acids as the acyl groups do to the carboxylic
+  ones, are cited as prefixes (P-66.4.1.2.2): "3-(hydrazinecarboximidoyl)benzoic acid",
+  "3-carbamohydrazonoylbenzoic acid", "4-(N′-ethyl-N,N-dimethylcarbamimidoyl)benzoic acid". On a
+  nitrogen they become the amide the group comes from: "4-ethanimidamidobenzoic acid",
+  "3-methanimidamidopropanoic acid".
+- The reader takes all of these, the ring forms among them ("pyridine-2-carboximidamido",
+  "4-(trifluoromethyl)benzene-1-carboximidoyl"), and N marks with more than one prime.
+
+## 0.0.66
+
+- Three rings in a row are named by the fusion rules in more of the cases P-25.3 covers. A ring
+  attached to two alike rings is named on both of them (P-25.3.2.4): "benzo[1,2-b:4,5-c′]difuran",
+  "furo[3,2-b:4,5-b′]difuran", "2H,10H-dipyrano[4,3-b:2′,3′-d]pyridine". A ring attached to the
+  next one, which is attached to the base, is cited with the locants of both (P-25.3.3.1.2):
+  "cyclopenta[4,5]pyrrolo[2,3-c]pyridine", "furo[3′,4′:5,6]pyrazino[2,3-c]pyridazine",
+  "benzo[3,4]cyclohepta[1,2-d][1,2,3]triazole". Systems that used to fall back to a von Baeyer
+  name now have their fusion name.
+- The base component is chosen by the heteroatoms it holds, so "dipyrido[1,2-a:2′,1′-c]pyrazine"
+  keeps its pyrazine, which holds more nitrogen than either pyridine, while two furans outrank the
+  benzene ring between them.
+- Where two unlike prefixes are attached, the lower letter goes to the one cited first:
+  "furo[3,4-b]thieno[2,3-e]pyrazine".
+- Three more fused parents are known: 2,1-benzoxazole, 2,1-benzothiazole and 2-benzothiophene,
+  with "[2,1]benzoxazolo", "[2,1]benzothiazolo" and "[2]benzothieno" as prefixes, giving names
+  such as "thieno[3,2-f][2,1]benzothiazole".
+- The reader takes a fusion name that cites another component as the base, or its locants in
+  another order, as the system its descriptors describe, so both "dipyrido[2,3-b:2′,3′-e][1,4]-
+  thiazine" and "[1,4]thiazino[2,3-b:5,6-b′]dipyridine" draw the same rings.
+
+## 0.0.65
+
+- The imines of the mononuclear hydrides of phosphorus, arsenic, silicon, sulfur and their like
+  are named on those parents (P-68.3.2.3.1, P-68.4.3): "N-methylphosphanimine",
+  "1,1-dimethyl-N-phenylsilanimine", "As,As,As-trimethyl-λ⁵-arsanimine",
+  "N-ethyl-P,P,P-triphenyl-λ⁵-phosphanimine", "S,S-diethyl-N-phenyl-λ⁴-sulfanimine",
+  "ethyl(methyl)-λ⁴-sulfanediimine", "dimethyl(phenyl)-λ⁶-sulfanetriimine". A centre with more
+  bonds than its standard number says so with λ, and its own groups then take its italic letter
+  in place of the locant 1.
+- Carbodiimides are named as the imines of methane (P-62.3.1.4): "methanediimine",
+  "dicyclohexylmethanediimine".
+- Hydroxylamine keeps its name, its two atoms taking the italic locants N and O
+  (P-68.3.1.1.1): "O-methylhydroxylamine", "O-phenylhydroxylamine",
+  "N,O-dimethylhydroxylamine", where Formula wrote "(aminooxy)methane" before.
+- Azoxy compounds are named as the oxides of their diazenes (P-68.3.1.3.3.1):
+  "diphenyldiazene oxide", "(1-chloronaphthalen-2-yl)(phenyl)diazene 2-oxide", in place of the
+  "-ONN-azoxy" prefixes of other practice, which the reader still takes.
+- Formazan keeps its name, numbered along its chain (P-68.3.1.3.5): "3,5-diphenylformazan",
+  "1,3-diphenylformazan".
+- A multiplicative name is now only given where the units hang on like atoms of the central
+  group (P-15.3.1.1), so a formazan carrying two rings is named as the substituted formazan it is.
+- The reader takes all of these names, and the forms of them that leave out a locant nothing
+  turns on.
+
+## 0.0.64
+
+- Imines are now named with the suffix "-imine" (P-66.4.1): "pentan-2-imine", "methanimine",
+  "N-methylethanimine", "thiolan-2-imine", "naphthalen-2(1H)-imine",
+  "N,1-bis(4-chlorophenyl)methanimine". Formula wrote them as "2-iminopentane" before.
+- An oxime is the imine of its ketone with the oxygen written as a group on the nitrogen
+  (P-68.3.1.1.2): "N-hydroxypentan-2-imine", "N-ethoxypropan-1-imine",
+  "N²,N³-dihydroxybutane-2,3-diimine", "N-hydroxycyclohexanimine". Imines come last in the
+  seniority order of P-41, so any other characteristic group still names the parent and leaves
+  them as "(hydroxyimino)" prefixes.
+- The reader takes the new suffix on chains and on rings, with its N-prefixes.
+- A group on a hydrazine prefix no longer carries a locant it does not need, as the
+  recommendations write them (P-68.3.1.2.2): "(phenylhydrazinylidene)",
+  "(propan-2-ylidene)hydrazinyl". With two groups on one nitrogen the locants stay
+  ("2,2-dimethylhydrazinylidene").
+
+## 0.0.63
+
+- The acid halides and the amides of those oxoacids now have their class names (P-65.6,
+  P-67.1.2.5): "phenylphosphonic dichloride", "diethylphosphinothioic chloride",
+  "diphenylphosphinous chloride", "dimethylphosphinous azide", "phosphonic diisocyanate",
+  "diphenylstibinous isocyanate", and with two kinds of halogen on the centre,
+  "phenylphosphonous bromide chloride".
+- The amides with them: "hexamethylphosphoric triamide", "N,N,P,P-tetramethylphosphinic amide",
+  "N,N′-dimethyl-P-phenylphosphonic diamide",
+  "N,N-diethyl-N′,N′-dimethyl-As-phenylarsonothioic diamide". The groups on the centre are told
+  from the groups on a nitrogen by the centre's own italic letter, and the nitrogens take N, N′
+  and N″ in the order their groups are cited; nitrogens carrying nothing but one and the same
+  group need no locants at all.
+- A halide or an amide beside an acid group of its own is cited as an infix instead, as the
+  recommendations have it: "N,N-dimethylphosphoramidic dichloride",
+  "P-ethyl-N,N-dimethylphosphonamidic chloride", "phenylphosphonochloridic acid".
+- Fixed: an acid of phosphorus, arsenic, antimony or boron whose acid groups had all been
+  replaced by halogens was given an acid's name, which claimed a hydrogen it has not got
+  ("phenylphosphonodichloridic acid" for what is "phenylphosphonic dichloride").
+- The acids of arsenic, antimony and bismuth may now carry –SH groups and nitrogens of their own,
+  which Formula refused to name at all before ("diphenylarsinothious acid").
+
+## 0.0.62
+
+- The oxoacids of phosphorus, arsenic, antimony and boron now have the names the
+  recommendations keep for them (P-67.1): "methylphosphonic acid", "diethylphosphinic acid",
+  "phenylboronic acid", "phenylstibonous acid", "diphenylarsinous acid". How many acid groups the
+  centre carries says which name — three "phosphoric", two "phosphonic", one "phosphinic" — and
+  a double bond on the centre makes it "-ic", none "-ous".
+- Their replacement forms come with them: "methylphosphonothioic acid",
+  "diethylphosphinodithioic acid", "dimethylphosphinoselenoic acid", "phenylphosphonochloridic
+  acid", "methylphosphonocyanatidic acid", "phenylphosphononitridic acid",
+  "ethylboronochloridic acid".
+- As(=O)(OH)₂, Sb(=O)(OH)₂ and B(OH)₂ are written as the prefixes "arsono", "stibono" and
+  "borono" where a senior acid takes the name: "arsonoacetic acid", "4-boronobenzoic acid",
+  "(4-arsonobutyl)phosphonic acid".
+- The reader takes all of these back, and acyl groups on the oxygens of boron and phosphorus
+  acids with them: "(propanoyloxy)boronic acid".
+
+## 0.0.61 — 2026-12-18
+
+### Name to Structure and Structure to Name
+
+- Carbonic acid with its oxygens replaced, by the functional replacement infixes (P-65.2.1):
+  "carbonochloridic acid", "carbonochloridimidic acid", "carbonoperoxoic acid",
+  "carbonodiperoxoic acid", "carbonimidic acid", "carbonimidothioic acid",
+  "carbonohydrazonic acid", "carbonotrithioic acid", "carbonazidic acid",
+  "carbonocyanidic acid", "carbonisothiocyanatidic acid", "carbamimidic acid",
+  "carbamimidothioic acid", "carbamoperoxoic acid", and the amides of these acids
+  ("carbonochloridic amide", "carbonohydrazonic diamide"). Before, each was named by prefixes
+  ("chlorooxomethanol", "imino(sulfanyl)methanol").
+- The retained names stay where the recommendations keep them: carbonic acid, carbamic acid,
+  urea, guanidine, thiourea and selenourea.
+- Where a name would not say which oxygen a lone chalcogen replaced, it is not used: the
+  recommendations write "carbonothioic O-acid" or "S-acid" for those, which Formula has not got.
+- Name to Structure reads all of the above.
+
+## 0.0.60 — 2026-12-18
+
+### Name to Structure and Structure to Name
+
+- Carbonic acid keeps its retained name, with its esters, its anions and the chains of it
+  (P-65.2.1.1, P-65.2.2, P-67.1.3.1): "carbonic acid", "dimethyl carbonate", "diethyl carbonate",
+  "ethyl methyl carbonate", "methyl phenyl carbonate", "methyl hydrogen carbonate",
+  "hydrogen carbonate", "dicarbonic acid", "tricarbonic acid", "tetracarbonic acid",
+  "dimethyl dicarbonate" and so Boc anhydride as "di-tert-butyl dicarbonate". Before, these were
+  named by prefixes ("hydroxyformic acid", "dimethoxy(oxo)methane"). A cyclic one keeps its ring
+  name, an amide nitrogen still makes a carbamate, and an acyl group on an oxygen still makes an
+  anhydride. Past four carbons the chain is named as an oxa chain, as the recommendations have it.
+- An acyl cyanide is named as an acid halide is, the C≡N group standing where the halogen would
+  (P-66.6.3): "acetyl cyanide", "heptanoyl cyanide", "3-chloropropanoyl cyanide",
+  "methanesulfonyl cyanide", "benzoyl cyanide", "cyclohexanecarbonyl cyanide",
+  "ethanedioyl dicyanide". A nitrile that is not on an acid group keeps its own suffix.
+- A multiplying prefix takes a hyphen before an italicised one: "di-tert-butyl", not "ditert-butyl".
+- Name to Structure reads all of the above.
+
+## 0.0.59 — 2026-12-18
+
+### Name to Structure and Structure to Name
+
+- An acyl group on an amine nitrogen is now named as the amide it comes from, its "-amide"
+  becoming "-amido" (P-66.1.1.4.2.1): "4-formamidobenzoic acid", "4-benzamidobenzoic acid",
+  "4-propanamidobenzoic acid", "(cyclohexanecarboxamido)acetic acid",
+  "2-(methanesulfonamido)benzoic acid". Before, only "acetamido" was written this way and
+  everything else became "(formylamino)", "(benzoylamino)" and the like. The prefixes built on a
+  parent hydride are enclosed, as the recommendations write them; the plain ones are not.
+- Name to Structure reads all of these, with their own substituents and locants
+  ("4-(2-phenylacetamido)benzoic acid", "2-benzamido-2-phenylacetic acid").
+- A carbamoyl or sulfamoyl group keeps its own name, since it already names an amide
+  ("(phenylcarbamoyl)amino", not "phenylcarbamamido").
+
+## 0.0.58 — 2026-12-18
+
+- A chain of like heteroatoms is now a parent hydride of its own, as IUPAC has it (P-68.3.1,
+  P-68.4.1), and it is senior to a chain or a ring of carbon (P-44.1.2.2). Nitrogen chains:
+  "phenylhydrazine", "1,1-dimethylhydrazine", "1,2-dimethyltetraazane", "diphenyldiazene",
+  "1,3-diphenyltriaz-1-ene". Chalcogen chains of three or more: "dimethyltrisulfane",
+  "methyltrisulfane", "dimethyltrioxidane", "methyl(phenyl)triselane". Before, the carbon was
+  the parent and the chain a prefix ("hydrazinylbenzene", "(methyltrisulfanyl)methane").
+- Two chalcogens stay a prefix where they carry nothing of their own, as the Blue Book names
+  them ("(methyldisulfanyl)methane", P-63.3.1); they become the parent when a suffix group sits
+  on the chain ("2-(2-chlorocyclohexyl)-N-methyl-N-phenyldisulfane-1-carboxamide").
+- A group whose carbon lies outside such a chain is named by its "carbo" suffix, as it is on a
+  ring: "hydrazinecarboxamide", "N,1-dimethylhydrazine-1-carboxamide", "diazenecarbonitrile",
+  "diazenecarbohydrazide", "methyl hydrazinecarboxylate", "N-phenylhydrazinecarboxamide".
+- A carbon chain does the same where it must: two acid groups fit its ends, and a third is
+  written as a "carbo" suffix (P-65.1.1, P-66.1.1). "Propane-1,2,3-tricarboxylic acid",
+  "2-hydroxypropane-1,2,3-tricarboxylic acid" (citric acid), "propane-1,2,3-tricarboxamide",
+  "ethane-1,1,2-tricarboxylic acid". Before, one group became a "carboxy" or "carbamoyl"
+  prefix ("3-carboxy-3-hydroxypentanedioic acid").
+- The parent still holds as much of the principal groups as it can, so a chain that can carry
+  them all keeps them: "butanedioic acid", not "ethane-1,2-dicarboxylic acid".
+- An amidine's nitrogens carry groups of their own (P-66.4.1.2.1.2): the imino nitrogen is
+  marked "N′" and the amino one "N". "N′-methylethanimidamide",
+  "N′-ethyl-N-methylbenzenecarboximidamide", "N′-methyl-N,N-diphenylbenzenecarboximidamide".
+  Before, such a compound was named by prefixes ("{[(Z)-ethylimino](methylamino)methyl}benzene").
+- Several hydrazides are named at once while none of them carries a group of its own:
+  "butanedihydrazide", "benzene-1,4-dicarbohydrazide", "ethane-1,1,1-tricarbohydrazide".
+- Name to Structure reads all of the above.
+
+## 0.0.57 — 2026-12-18
+
+- Esters of a polybasic acid, with every acid group esterified, are named the way IUPAC names
+  them (P-65.6.3.2.1): each alkyl group is a word of its own before the name of the acid, alike
+  ones multiplied. "Dimethyl butanedioate", "diethyl propanedioate", "ethyl methyl
+  butanedioate", "dimethyl benzene-1,4-dicarboxylate", "bis(2-ethylhexyl)
+  benzene-1,2-dicarboxylate", "dimethyl benzene-1,3-disulfonate". Before, one ester was the
+  parent and the rest were prefixes ("methyl 4-ethoxy-4-oxobutanoate").
+- When the alkyl groups differ and the acid groups are not alike, each alkyl word carries the
+  locant of its own acid group: "1-benzyl 2-tert-butyl 4-hydroxypyrrolidine-1,2-dicarboxylate",
+  "6-ethyl 1,5-dimethyl 2-azabicyclo[3.1.0]hexane-1,5,6-tricarboxylate".
+- Anhydrides of substituted acids take "bis" (P-65.7.1.2.2): "bis(chloroacetic) anhydride",
+  "bis(6-aminohexanoic) anhydride". Triflic anhydride is "bis(trifluoromethanesulfonic)
+  anhydride" by that rule, where it was "trifluoromethanesulfonic anhydride" before.
+- Anhydrides with a bridge that is not oxygen, and with thioacid halves, are named
+  (P-65.7.1.2, P-65.7.7): "propanethioic anhydride", "benzoic thioanhydride", "acetic
+  selenoanhydride", "acetic propanoic thioanhydride", "ethanethioic propanethioic
+  thioanhydride", "acetic peroxyanhydride", "acetic dithioperoxyanhydride". A diacyl peroxide
+  is now named as the peroxyanhydride it is ("benzoic peroxyanhydride" for what was "dibenzoyl
+  peroxide"); the old names still read.
+- Name to Structure reads all of the above.
+
+## 0.0.56 — 2026-12-18
+
+- Cations that are a bond short are named with "-ylium" (P-73.2), as the group of the same
+  shape with "ium" after it: "methylium", "propan-2-ylium", "triphenylmethylium",
+  "cyclohepta-2,4,6-trien-1-ylium". An onium ion with a bond too many keeps its own name
+  ("trimethylsulfanium", "tetramethylammonium").
+- Hydroperoxides take "-peroxol" and peroxy acids "-peroxoic acid" (P-63.4, P-65.1.6), instead
+  of a hydroperoxy prefix: "ethaneperoxol", "2-methylpropane-2-peroxol" (tert-butyl
+  hydroperoxide), "ethaneperoxoic acid" (peracetic acid), "benzenecarboperoxoic acid",
+  "ethane-1,2-diperoxol". An alcohol in the same molecule still outranks them (P-41), so
+  HOCH₂CH₂OOH stays "2-hydroperoxyethan-1-ol".
+- Imidic acids are named by their own suffixes (P-65.1.3.1): "ethanimidic acid",
+  "benzenecarboximidic acid", "benzene-1,2-dicarboximidic acid", "propanimidothioic acid",
+  where Formula used to write "1-iminoethan-1-ol".
+- Esters of the thio acids are named after them (P-65.6.3.3), with the sulfur cited:
+  "S-ethyl ethanethioate", "S-methyl benzenecarbothioate", "S-dodecyl 2-methylpropanethioate".
+  Before, those came out as "1-(ethylsulfanyl)-1-oxoethane".
+- Name to Structure reads all of the above, and the names of the three families keep whatever
+  stereodescriptors they carry.
+
+## 0.0.55 — 2026-12-18
+
+- Radicals are named (P-71.1): a structure with a free valence gets the name of the group of
+  the same shape — "propyl", "propan-2-yl", "benzoyl", "cyclohexyl", "naphthalen-2-yl",
+  "2-hydroxyethyl" — and two dots on one atom give an "-ylidene": "methylidene",
+  "cyclohexylidene", "diphenylmethylidene". An atom on its own is named after its hydride:
+  "oxidanyl" for HO•, "chloranyl", "azanyl", "oxidanylidene". More than one free valence
+  carries locants: "ethane-1,2-diyl", "propane-1,3-diyl", "benzene-1,3-diyl". Name to
+  Structure reads all of them, and a name that is merely a substitutive prefix ("chloro",
+  "hydroxy") is not offered as a radical's name.
+- Carbanions and the other anions of a parent hydride are named (P-72.2): "methanide",
+  "benzenide", "propan-2-ide", "dimethylphosphanide", "cyclopenta-2,4-dien-1-ide". The anion
+  centre takes the lowest locant and the parent is numbered from it, as a free valence is.
+- Fixed a crash when reading a name whose locants carry primes, such as
+  "trimethyl[2-(9,9′-spirobi[fluoren]-4′-yl)ethynyl]silane": a prime is three bytes, and the
+  spiro reader cut one in half. Such names now read, which also named 53 more structures of
+  the check sets and 11 more of the Blue Book's examples.
+
+## 0.0.54 — 2026-12-18
+
+- The hydride PH₃ and its derivatives are now named "phosphane", the preferred IUPAC name
+  (P-21.1.1, Table 21.1), where Formula wrote the older "phosphine": "triphenylphosphane",
+  "methylphosphane", "(propan-2-yl)phosphane", "triphenylphosphane oxide", "dimethylphosphane
+  sulfide", "triethylphosphane selenide", and "dichloridobis(triphenylphosphane)palladium(II)"
+  for the ligand. "PH3" typed as a formula gives "phosphane" too.
+- Name to Structure reads both spellings, so "triphenylphosphine" and "triphenylphosphane" give
+  the same drawing, as do the oxides, sulfides and selenides. Nothing that used to be read
+  stopped being read.
+- Names of the rings keep their own spelling, which the rules do not change: "phosphinine",
+  "phosphindole", "phosphinoline"; so do "phosphinic acid" and the "phosphinoyl" prefix.
+- The chalcogen analogues of the carboxylic acid are named as such (P-65.1.5.1):
+  "benzenecarbothioic S-acid" for C(=O)SH, "benzenecarbothioic O-acid" for C(=S)OH and
+  "benzenecarbodithioic acid" for C(=S)SH, with the chain forms "ethanethioic S-acid",
+  "ethanethioic O-acid", "ethanedithioic acid" and more than one group on a parent
+  ("benzene-1,4-dicarbothioic S-acid"). Before, both C(=S)OH and C(=O)SH were called a
+  methanol with a sulfanylidene prefix — one name for two different compounds. Their anions
+  follow ("benzenecarbodithioate"), and Name to Structure reads all of them.
+- Anhydrides are named after their acids (P-65.7.1): "acetic anhydride", "hexanoic
+  anhydride", "benzoic anhydride", and the mixed ones with both acids in alphanumerical order
+  ("acetic benzoic anhydride", "2-bromopropanoic methanesulfonic anhydride"). Before, only the
+  sulfonic ones had such a name and the rest came out as "1,1′-oxybis(1-oxoethane)". A cyclic
+  anhydride keeps its ring name, which is its preferred one ("2-benzofuran-1,3-dione",
+  "oxolane-2,5-dione"), and Name to Structure reads the names in use for those too
+  ("phthalic anhydride", "succinic anhydride", "maleic anhydride"). A half-ester of carbonic
+  acid is no acid of its own, so Boc anhydride keeps its ester name.
+- The suffixes that name a group through a ring nitrogen now include the thioamide, the
+  hydrazide and the amidine, as the amide already did: "piperidine-1-carbothioamide",
+  "piperidine-1-carbohydrazide", "piperidine-1-carboximidamide",
+  "N-benzylthiomorpholine-4-carbothioamide" (P-66.1.2.1, P-66.3.1, P-66.4.1), where Formula
+  wrote "1-carbamothioylpiperidine" or "hydrazinyl(piperidin-1-yl)methanone".
+
+## 0.0.53 — 2026-12-17
+
+- Names now follow the IUPAC Recommendations 2013 ("Blue Book") where Formula used an older or
+  its own convention. First change: locants are left out where the rules leave them out
+  (P-14.3.4.5, P-14.3.4.6) — "chloroacetic acid", "difluoroacetic acid", "chloroacetamide",
+  "hydroxy(phenyl)acetaldehyde", "chloropropanedioic acid". Locants stay where a different
+  compound could be meant ("2,2,3,3,3-pentafluoropropan-1-ol", "1-chloropropan-2-one").
+- Name to Structure reads both forms, so "chloroacetic acid" and "2-chloroacetic acid" give the
+  same drawing. Every name Formula gave before still reads back.
+- Multiplicative names (P-15.3): identical parent structures joined by a symmetrical central
+  group now get the name IUPAC prefers — "1,1′-oxydibenzene" (before, "phenoxybenzene"),
+  "2,2′-oxydi(ethan-1-amine)", "4,4′-sulfanediyldibenzoic acid", "2,2′,2″-nitrilotriacetic acid",
+  "1,1′-peroxydibenzene", "1,1′-methylenebis(disilane)", "4,4′-oxydi(benzene-1-sulfonic acid)".
+  Where the central atom is itself the senior parent the name is unchanged, so "ethoxyethane"
+  and "triphenylphosphine" stay as they were. Name to Structure reads these names.
+- Central groups of several atoms (P-15.3.1.2.1) and composite ones (P-15.3.1.2.2.2): a ring or
+  chain carrying the units is named as its polyvalent prefix — "(benzene-1,3,5-triyl)tris(silane)",
+  "4,4′,4″-(ethane-1,1,2-triyl)tribenzoic acid", "1,1′-(ethane-1,2-diyl)dibenzene" — and a core
+  with the same group repeated out to each unit gets the two-part central name:
+  "2,2′-[oxybis(ethane-2,1-diyloxy)]diacetic acid", "4,4′-[ethane-1,2-diylbis(oxy)]dibenzoic acid",
+  "4,4′-[(2-methylpropane-1,3-diyl)bis(oxy)]diphenol", "[oxydi(tetradecane-14,1-diyl)]bis(silane)".
+  These are the central groups of the DOTA-like chelating agents. Name to Structure reads them,
+  including names whose unit Formula cannot yet name on its own, such as
+  "[azanediylbis(methylene)]bis(phosphonic acid)".
+- The naming rules the app reads as data are now in one file (src/iupac_rules.txt), each table
+  citing its Blue Book section: multiplying prefixes, alkane stems, replacement prefixes, ring
+  assembly numerals, the seniority of parent hydrides and of compound classes (P-41).
+
+## 0.0.52 — 2026-12-17
+
+- Radioisotopes on metals and one-atom ions are now named and read back instead of being left out
+  of the name: "[⁶⁴Cu]copper(II) chloride", "[¹⁷⁷Lu]lutetium chloride", "sodium [¹³¹I]iodide",
+  "potassium [¹⁸F]fluoride", "sodium per[⁹⁹Tc]technetate", "tetraammine[⁶⁴Cu]copper(II)", in all
+  eight languages ("хлорид [⁶⁴Cu]меди(II)"). Before, the label was silently dropped.
+- More isotope labels: fully deuterated compounds and NMR solvents ("(²H₆)(methanesulfinyl)methane",
+  "(²H₄)methanol", "(²H₂)water"), ¹⁵N/¹³C in a principal group ("[¹⁵N]acetamide"), ²H on rings
+  with a principal group ("3,4-dimethoxy(6-²H₁)benzaldehyde") and on groups ("[(4-²H₁)phenyl]…").
+- Newly named: ring phosphonium ions ("1-butyl-1-methylphospholan-1-ium iodide",
+  "…-1,2-oxaphosphol-2-ium"), R₂PH₂⁺ and halogen-, amino- or oxy-substituted phosphonium ions,
+  arsonium salts, oxidanium ions, diazonium salts with S, sulfonic anhydrides
+  ("trifluoromethanesulfonic anhydride"), diacyl peroxides ("dibenzoyl peroxide"), N-hydroxy and
+  N-silyl sulfonamides, sulfoxides drawn S⁺–O⁻, sulfonamides with N=PR₃ ("N-(triphenyl-
+  λ⁵-phosphanylidene)…sulfonamide"), arylphosphonofluoridodithioates, dibutyl(oxo)stannane,
+  salts of ionic ferrocenes, and inorganic anions drawn alone ("hexafluorophosphate", "phosphate").
+- Phosphate esters with an ammonium group are named as the cation, which is senior.
+- Sulfonimidamides and sulfonimidates: "4-fluoro-N-methyl-N′-(triphenylmethyl)benzene-1-sulfonimidamide",
+  "1H-benzotriazol-1-yl N-(triphenylmethyl)quinoline-6-sulfonimidate"; N-acyl ones stay amides.
+- β-Diketonate complexes: "bis(pentane-2,4-dionato-κ²O)copper(II)" (Cu(acac)₂), also with a
+  labelled metal ("bis(pentane-2,4-dionato-κ²O)[⁶⁴Cu]copper(II)").
+- In names placed on the canvas, the donor atoms after κ are italic, as IUPAC prints them
+  (κ²*O*, κ³*N*¹,*N*⁴,*N*⁷).
+- Also newly named: carbanion salts ("potassium tricyanomethanide"), sulfite diesters, silyl
+  esters of sulfuric and phosphonic acids, silyl diazenes, N-sulfanyl sulfonimides.
+
+## 0.0.51 — 2026-12-17
+
+- Structure to Name: wrong or non-IUPAC names found by the check of new structures are fixed, and
+  the names now read back:
+  - pentavalent P, As, Sb and Bi get λ⁵: "pentaphenyl-λ⁵-phosphane", "difluorotri(phenyl)-λ⁵-bismuthane";
+  - phosphines with one carbon group: "(propan-2-yl)phosphine" (before, "2-phosphanylpropane"),
+    "(propan-2-yl)phosphine oxide"; H₂P(=O)– is "phosphinoyl", not "phosphoryl";
+  - arsonic and arsinic acids: "phenylarsonic acid" (before, "phenyl-λ⁵-arsanetriol");
+  - sulfinic acids and their salts: "sodium 4-methylbenzene-1-sulfinate";
+  - N-acyl sulfoximines and sulfilimines are named as amides: "N-[methyl(oxo)(phenyl)-λ⁶-sulfanylidene]acetamide";
+  - missing brackets added: "[cyano(sulfanylidene)methyl]", "{[(…)sulfanyl]oxy}", "[(triphenylmethyl)peroxy]";
+  - salts with two kinds of anion or cation say how many ions there are: "bis(1H-imidazol-3-ium) …".
+- Name to Structure reads ¹³C, ¹¹C, ¹⁸F and other labels: "methoxy[¹³C]methane", "[1-¹³C]acetate",
+  "2-[¹⁸F]fluoroethan-1-ol"; and a ring B⁻ ("boranuida") gets its hydrogen.
+- The new words are translated into all eight languages.
+
+## 0.0.50 — 2026-12-17
+
+- Structure to Name was checked on 39,403 structures from recent articles: 98.7 % now get a name
+  that reads back to the same structure (before, 97.9 %). Newly named: phosphoramidites and P(III)
+  chlorides, phosphonium betaines, phosphorofluoridodithioates, sulfonimidoyl fluorides, SF₄ groups,
+  sulfoximines on nitrogen, esters of N–OH compounds, acyl peroxides, N-fluoro amides, thiocarbamoyl
+  fluorides, cyclic halonium salts ("dibenzo[b,d]iodol-5-ium"), butyllithium and Grignard reagents
+  ("bromo(cyclopentylmethyl)magnesium"), salts with up to ten HCl ("hexahydrochloride") and more
+  ²H labels.
+- Acid halides now have their IUPAC names: "acetyl chloride", "butanedioyl dichloride",
+  "pyridine-2-carbonyl chloride", "4-bromobenzene-1-sulfonyl chloride" (before, "1-chloro-1-oxoethane"
+  and "(chlorocarbonyl)pyridine"-style names), in all eight languages.
+- A wrong name is fixed: "dicyanomethyl … phosphonate", which is another compound, is now
+  "bis(cyanomethyl) …".
+- Two crashes are fixed: naming a ring ²H next to a group, and reading names that contain λ⁵.
+- Name to Structure reads more published spellings: p-tolyl, tosyl, substituted benzyl and allyl,
+  vinyl, styryl, biphenyl, ChemDraw's benzo[d]… ring names, "(methylthio)", urea locants 1 and 3,
+  trivial acid names and oximes, and esters printed without the space ("methyl-4-…benzoate"). Of
+  the authors' own names of the 39,338 structures, 62 % are now read as the right structure (before,
+  46 %). "N-benzyl" on a diamine is no longer put on both nitrogens.
+- Names in the other languages: salts of organic cations, esters of phosphorus acids and the missing
+  fusion prefixes (pyrano, chromeno, dioxolo, tetrazolo …) are now translated instead of left in
+  English. No translated name of the checked structures now reads back as another compound
+  (before, five in Russian and one in German).
+
+- NMR prediction has learnt from 14,107 compounds with ¹⁹F, ³¹P or ¹⁵N data (before, 13,468). New
+  sources: CC BY 4.0 preprints from ChemRxiv, and compounds whose printed name could not be read,
+  with the structure taken from the drawing beside the data in the supporting information (used only
+  when its molecular formula equals the printed one).
+- ¹⁹F: the mean error on articles kept out of the learning falls slightly (for example 4.17 to
+  4.09 ppm); on the lefshift set it falls from 2.77 to 2.71 ppm, with 86 instead of 96 shifts more
+  than 10 ppm off.
+- ³¹P: simple phosphine oxides are kept at their known shifts (Ph₃P=O 29, MePh₂P=O 29.6,
+  Ph₂P(O)H 21.5 in CDCl₃). A long series of α-amino phosphine oxides had otherwise moved them 5 to
+  13 ppm too high. On articles kept out of the learning, the ³¹P error is about the same as before
+  (mean 5.6–6.8 ppm).
+- 7,446 articles are credited in NMR-DATA-SOURCES.txt.
+
+## 0.0.49 — 2026-12-17
+
+- In Russian, Name ↔ Structure no longer says names must be typed in English: it gives Russian examples (кофеин, 2-метилбутан, циклогексан), as Russian names have been read for a while.
+- ¹⁹F: better predictions for fluorine on rings that Formula does not treat as aromatic.
+  5-Fluorouracils and 5-fluorocytosines are now predicted near −167 ppm (before, about −115),
+  and 6-fluoroimidazo[1,2-a]pyridines and fluoro enamines near −130 (before, −100).
+- ¹⁹F: the oxygen of a fused furan ring now shields an aryl fluorine beside it
+  (7-fluorobenzofurans near −137 ppm instead of −115), and a pyridine-type nitrogen of a fused ring
+  does the same, to a smaller degree (8-fluoroquinolines, 4-fluorobenzimidazoles).
+- Checked against the 2,043 measured fragments of the lefshift set (Novartis, MIT licence), which
+  were not used for learning: the mean ¹⁹F error falls from 2.96 to 2.77 ppm, and the number of
+  shifts more than 10 ppm off falls from 106 to 96.
+
+## 0.0.48 — 2026-12-16
+
+- ¹⁹F, ³¹P and ¹⁵N predictions learn from published spectra, as ¹H and ¹³C already did: 10,719 ¹⁹F, 2,761 ³¹P and 281 ¹⁵N compounds from CC BY articles and their supporting information. On articles kept out of the learning the mean error falls from 5.9 to 3.8 ppm for ¹⁹F, from 7.8 to 6.2 ppm for ³¹P and from 25.7 to 18.9 ppm for ¹⁵N.
+- Better ¹⁹F rules: CF₂ groups by their neighbours, CHF and C–F, CF₂Br and CF₂Cl, gem-difluoroalkenes, fluorine on five-membered heteroaromatic rings, fluorosulfates, sulfamoyl and sulfonyl fluorides, SF₄, Si–F and N–F reagents.
+- Better ³¹P rules: alkynyl and vinyl groups, phosphinates, P=S with vinyl groups, P=O in five-membered rings, furyl and thienyl phosphines, and phosphoramidates (a new group name, in all languages).
+- ¹⁵N-labelled atoms get the learnt corrections too.
+- Fixed: shift ranges printed as "−120.64–120.77" were read with the wrong sign when learning, and two ¹³C values of TBS methyl groups were stored as positive.
+- The list of credited articles (NMR-DATA-SOURCES.txt) now has 7,427 articles.
+
 ## 0.0.47 — 2026-12-15
 
 - New screenshots on the project page, taken with this version.

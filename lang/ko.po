@@ -4458,6 +4458,10 @@ msgid "phosphinate"
 msgstr "포스핀산 에스터"
 
 #: nmr.rs
+msgid "phosphoramidate"
+msgstr "포스포르아미데이트"
+
+#: nmr.rs
 msgid "phosphine"
 msgstr "포스핀"
 

@@ -5,10 +5,13 @@
 
 #[macro_use]
 mod lang;
+mod rules;
+mod multiplic;
 mod access;
 mod app;
 mod arrange;
 mod arrows;
+mod assembly;
 mod bridged;
 mod cdx;
 mod clip;
@@ -23,6 +26,8 @@ mod export;
 mod formats;
 mod fused;
 mod fused3;
+mod fusedn;
+mod bridgefuse;
 mod hetero;
 mod hotkeys;
 mod icons;
@@ -36,6 +41,7 @@ mod nmr;
 mod nmrlearn;
 mod ole;
 mod props;
+mod readfix;
 mod recover;
 mod render;
 mod styles;

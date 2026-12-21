@@ -1,0 +1,1578 @@
+//! Catafused ring systems of any number of rings (IUPAC 2013, P-25.3): the rings share one bond
+//! each, no atom belongs to three of them, and every atom lies on the periphery.
+//!
+//! This module holds the two pieces the other fusion modules do for their own shapes only:
+//!
+//! - `decompose`: the periphery, the fusion bonds and the rings of such a system;
+//! - `numberings`: every peripheral numbering the rules allow, best first, fusion atoms taking
+//!   the locant before them with "a", "b" (P-25.3.3).
+//!
+//! The numbering follows P-25.3.3.1.2 as a set of criteria rather than by drawing the system:
+//! heteroatoms as low as possible, then in the order O, S, Se, Te, N…, then fusion carbons, then
+//! fusion heteroatoms, then the atoms of the ring the numbering starts in. Where those leave a
+//! tie — a carbocycle drawn in a row, say — the orientation rules would decide, and the system's
+//! own drawing is not here to ask, so `numberings` returns every tied candidate and the caller
+//! keeps the one that matches a name it already knows.
+
+use crate::hetero::Template;
+use crate::spirofused::HETERO;
+
+const C: u8 = 6;
+
+thread_local! {
+    /// Set while a name made here is being read back, to keep that reading from asking for a
+    /// name again.
+    static VERIFYING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The periphery of a catafused system: a cycle through every atom.
+pub(crate) fn periphery(adj: &[Vec<usize>]) -> Option<Vec<usize>> {
+    let n = adj.len();
+    if n == 0 {
+        return None;
+    }
+    let mut path = vec![0usize];
+    let mut used = vec![false; n];
+    used[0] = true;
+    fn go(path: &mut Vec<usize>, used: &mut Vec<bool>, adj: &[Vec<usize>], steps: &mut usize) -> bool {
+        *steps += 1;
+        if *steps > 200_000 {
+            return false;
+        }
+        let n = adj.len();
+        let last = *path.last().unwrap();
+        if path.len() == n {
+            return adj[last].contains(&path[0]);
+        }
+        for &v in &adj[last] {
+            if !used[v] {
+                used[v] = true;
+                path.push(v);
+                if go(path, used, adj, steps) {
+                    return true;
+                }
+                path.pop();
+                used[v] = false;
+            }
+        }
+        false
+    }
+    let mut steps = 0;
+    go(&mut path, &mut used, adj, &mut steps).then_some(path)
+}
+
+/// A fused ring system: its periphery in order, its fusion bonds, its rings, and the atoms
+/// inside, which a peri-fused system has and an ortho-fused one has not.
+pub struct Cata {
+    pub cyc: Vec<usize>,
+    pub chords: Vec<(usize, usize)>,
+    pub rings: Vec<Vec<usize>>,
+    pub interior: Vec<usize>,
+}
+
+impl Cata {
+    pub fn is_fusion(&self, a: usize) -> bool {
+        self.chords.iter().any(|c| c.0 == a || c.1 == a)
+    }
+}
+
+/// The rings of a fused system: a smallest set of smallest rings, found by taking the shortest
+/// cycles first and keeping those that are not the sum of the ones already taken.
+pub(crate) fn sssr(adj: &[Vec<usize>]) -> Option<Vec<Vec<usize>>> {
+    let n = adj.len();
+    let mut bonds: Vec<(usize, usize)> = Vec::new();
+    for a in 0..n {
+        for &b in &adj[a] {
+            if a < b {
+                bonds.push((a, b));
+            }
+        }
+    }
+    if bonds.len() > 120 {
+        return None;
+    }
+    let want = bonds.len() + 1 - n;
+    let bond_at = |a: usize, b: usize| bonds.iter().position(|&(x, y)| (x, y) == (a.min(b), a.max(b)));
+    // Every simple cycle up to ten atoms, shortest first, as a set of bonds.
+    let mut cycles: Vec<(usize, Vec<usize>, u128)> = Vec::new();
+    for start in 0..n {
+        let mut path = vec![start];
+        let mut seen = vec![false; n];
+        seen[start] = true;
+        fn walk(path: &mut Vec<usize>, seen: &mut Vec<bool>, adj: &[Vec<usize>], start: usize, out: &mut Vec<Vec<usize>>, steps: &mut usize) {
+            *steps += 1;
+            if *steps > 400_000 || path.len() > 10 {
+                return;
+            }
+            let last = *path.last().unwrap();
+            for &v in &adj[last] {
+                if v == start && path.len() > 2 {
+                    // Each cycle is found twice over, once each way round; keep one.
+                    if path[1] < path[path.len() - 1] {
+                        out.push(path.clone());
+                    }
+                } else if !seen[v] && v > start {
+                    seen[v] = true;
+                    path.push(v);
+                    walk(path, seen, adj, start, out, steps);
+                    path.pop();
+                    seen[v] = false;
+                }
+            }
+        }
+        let mut found = Vec::new();
+        let mut steps = 0;
+        walk(&mut path, &mut seen, adj, start, &mut found, &mut steps);
+        for ring in found {
+            let mut mask: u128 = 0;
+            for k in 0..ring.len() {
+                mask |= 1u128 << bond_at(ring[k], ring[(k + 1) % ring.len()])?;
+            }
+            cycles.push((ring.len(), ring, mask));
+        }
+    }
+    cycles.sort_by_key(|c| c.0);
+    // Keep a cycle when it is independent of those kept, by elimination over the bond sets.
+    let mut basis: Vec<u128> = Vec::new();
+    let mut rings: Vec<Vec<usize>> = Vec::new();
+    for (_, ring, mask) in cycles {
+        let mut m = mask;
+        for b in &basis {
+            if m ^ b < m {
+                m ^= b;
+            }
+        }
+        if m != 0 {
+            basis.push(m);
+            basis.sort_by(|a, b| b.cmp(a));
+            rings.push(ring);
+        }
+        if rings.len() == want {
+            break;
+        }
+    }
+    (rings.len() == want).then_some(rings)
+}
+
+/// The rings, periphery, fusion bonds and interior atoms of a fused ring system, or None where
+/// the atoms are not one: a chain, a spiro join, a bridged cage, or a system whose periphery is
+/// not a single ring of bonds.
+pub fn decompose(adj: &[Vec<usize>]) -> Option<Cata> {
+    let n = adj.len();
+    if n < 7 || adj.iter().any(|v| v.len() < 2 || v.len() > 3) {
+        return None;
+    }
+    let rings = sssr(adj)?;
+    if rings.len() < 2 || rings.iter().any(|r| !(3..=10).contains(&r.len())) {
+        return None;
+    }
+    // How many rings each bond lies in: one for a peripheral bond, two for a fusion bond.
+    let mut in_rings: std::collections::HashMap<(usize, usize), usize> = std::collections::HashMap::new();
+    for r in &rings {
+        for k in 0..r.len() {
+            let (a, b) = (r[k], r[(k + 1) % r.len()]);
+            *in_rings.entry((a.min(b), a.max(b))).or_insert(0) += 1;
+        }
+    }
+    let mut chords: Vec<(usize, usize)> = Vec::new();
+    let mut outer: Vec<(usize, usize)> = Vec::new();
+    for a in 0..n {
+        for &b in &adj[a] {
+            if a >= b {
+                continue;
+            }
+            match in_rings.get(&(a, b)) {
+                Some(1) => outer.push((a, b)),
+                Some(_) => chords.push((a, b)),
+                // A bond in no ring at all: this is not one fused system.
+                None => return None,
+            }
+        }
+    }
+    if chords.is_empty() {
+        return None;
+    }
+    // The periphery: the peripheral bonds, which must form one ring through every atom on them.
+    let mut rim: Vec<Vec<usize>> = vec![Vec::new(); n];
+    for &(a, b) in &outer {
+        rim[a].push(b);
+        rim[b].push(a);
+    }
+    let on_rim: Vec<usize> = (0..n).filter(|&a| !rim[a].is_empty()).collect();
+    if on_rim.iter().any(|&a| rim[a].len() != 2) {
+        return None;
+    }
+    let mut cyc = vec![on_rim[0]];
+    let mut prev = usize::MAX;
+    loop {
+        let last = *cyc.last()?;
+        let next = *rim[last].iter().find(|&&x| x != prev)?;
+        if next == cyc[0] {
+            break;
+        }
+        prev = last;
+        cyc.push(next);
+        if cyc.len() > n {
+            return None;
+        }
+    }
+    if cyc.len() != on_rim.len() {
+        return None;
+    }
+    let interior: Vec<usize> = (0..n).filter(|a| !cyc.contains(a)).collect();
+    Some(Cata { cyc, chords, rings, interior })
+}
+
+type Numbering = (Vec<usize>, Vec<String>);
+
+/// Every peripheral numbering the rules allow, best first, each as the atoms in order with
+/// their locants. The walk starts at a non-fusion atom whose neighbour behind it is one
+/// (P-25.3.3.1.1: the atom most counter-clockwise in its ring).
+fn adj_of(adj: &[Vec<usize>], a: usize) -> Vec<(usize, u8)> {
+    adj[a].iter().map(|&x| (x, 1u8)).collect()
+}
+
+pub fn numberings(els: &[u8], c: &Cata, adj: &[Vec<usize>]) -> Vec<(Numbering, Vec<Vec<u32>>)> {
+    // The drawing says where the numbering may start; a system whose drawing cannot be made, or
+    // whose start the periphery does not bear out, is numbered without it rather than not at all.
+    let drawn = hex_starts(c, adj);
+    let out = numberings_from(els, c, adj, drawn.as_deref());
+    if out.is_empty() && drawn.is_some() {
+        return numberings_from(els, c, adj, None);
+    }
+    out
+}
+
+fn numberings_from(els: &[u8], c: &Cata, adj: &[Vec<usize>], drawn: Option<&[(usize, bool)]>) -> Vec<(Numbering, Vec<Vec<u32>>)> {
+    let n = c.cyc.len();
+    let cyc = &c.cyc;
+    // The orientation rules put a ring with one fusion bond only at the upper right and start
+    // the numbering there, so the walk starts in such a ring, next to its fusion atom and going
+    // away from it; where there is a choice, the smaller ring comes first ("1H-indene",
+    // "azulene", "benzo[7]annulene", "1H-pyrrolo[2,3-b]pyridine" all begin in their smaller
+    // ring, whatever that does to the heteroatom locants).
+    let terminal: Vec<bool> = c
+        .rings
+        .iter()
+        .map(|r| c.chords.iter().filter(|ch| r.contains(&ch.0) && r.contains(&ch.1)).count() == 1)
+        .collect();
+    let mut out = Vec::new();
+    for i in 0..n {
+        if c.is_fusion(cyc[i]) {
+            continue;
+        }
+        for d in [1, n - 1] {
+            if let Some(ok) = drawn {
+                if !ok.contains(&(cyc[i], d == 1)) {
+                    continue;
+                }
+            }
+            let back = cyc[(i + n - d) % n];
+            if !c.is_fusion(back) {
+                continue;
+            }
+            // A ring with one fusion bond only sits at the upper right of an ortho-fused system,
+            // so the numbering starts there. Where rings share an atom as well — a peri-fused
+            // system — that is no guide: the orientation rules may put any of them at the upper
+            // right, so every ring is tried and the criteria below decide (P-25.3.3.1.2).
+            let any_terminal = c.interior.is_empty() && terminal.iter().any(|&t| t);
+            let start_ring = (0..c.rings.len()).find(|&k| (terminal[k] || !any_terminal) && c.rings[k].contains(&cyc[i]) && c.rings[k].contains(&back));
+            let Some(start_ring) = start_ring else { continue };
+            let mut order: Vec<usize> = (0..n).map(|k| cyc[(i + k * d) % n]).collect();
+            let mut labels: Vec<String> = Vec::new();
+            let (mut count, mut letter) = (0u32, 0u8);
+            for &p in &order {
+                if c.is_fusion(p) && els[p] == C {
+                    letter += 1;
+                    labels.push(format!("{}{}", count, (b'a' + letter - 1) as char));
+                } else {
+                    count += 1;
+                    letter = 0;
+                    labels.push(count.to_string());
+                }
+            }
+            // How far each interior atom is from the periphery, and which peripheral atom it
+            // reaches first: both rules below go by that.
+            let reach = |p: usize, order: &Vec<usize>, labels: &Vec<String>| -> Option<(usize, u32, String)> {
+                let mut dist = vec![usize::MAX; adj.len()];
+                dist[p] = 0;
+                let mut queue = vec![p];
+                let mut head = 0;
+                while head < queue.len() {
+                    let a = queue[head];
+                    head += 1;
+                    for &(b, _) in &adj_of(adj, a) {
+                        if dist[b] == usize::MAX {
+                            dist[b] = dist[a] + 1;
+                            queue.push(b);
+                        }
+                    }
+                }
+                let mut pick: Option<(usize, u32, String)> = None;
+                for (at, &q) in order.iter().enumerate() {
+                    if c.interior.contains(&q) {
+                        continue;
+                    }
+                    let key = (dist[q], crate::hetero::locant_key(&labels[at]));
+                    if pick.as_ref().is_none_or(|b| key < (b.0, b.1)) {
+                        pick = Some((key.0, key.1, labels[at].clone()));
+                    }
+                }
+                pick
+            };
+            // P-25.3.3.2.1: an interior heteroatom carries on the number sequence, the nearest
+            // to the lowest-numbered peripheral atom first (P-25.3.3.2.2, P-25.3.3.2.3).
+            let mut het: Vec<usize> = c.interior.iter().copied().filter(|&p| els[p] != C).collect();
+            het.sort_by_key(|&p| {
+                let r = reach(p, &order, &labels);
+                let el_rank = HETERO.iter().position(|(e, _)| *e == els[p]).unwrap_or(99);
+                (r.as_ref().map_or(usize::MAX, |x| x.0), r.as_ref().map_or(u32::MAX, |x| x.1), el_rank)
+            });
+            let mut next = labels
+                .iter()
+                .filter_map(|l| l.chars().take_while(|ch| ch.is_ascii_digit()).collect::<String>().parse::<usize>().ok())
+                .max()
+                .unwrap_or(0);
+            for p in het {
+                next += 1;
+                labels.push(next.to_string());
+                order.push(p);
+            }
+            // P-25.3.3.3.1: an interior carbon takes the locant of the nearest atom on the
+            // periphery with a superscript for the number of bonds between them — pyrene's 3a¹,
+            // not the 10b of CAS.
+            for &p in &c.interior {
+                if els[p] != C {
+                    continue;
+                }
+                let Some((d, _, host)) = reach(p, &order, &labels) else { break };
+                labels.push(format!("{}{}", host, superscript(d)));
+                order.push(p);
+            }
+            if labels.iter().collect::<std::collections::HashSet<_>>().len() != labels.len() {
+                continue;
+            }
+            if order.len() != els.len() {
+                continue;
+            }
+            let key_of = |f: &dyn Fn(usize) -> bool| -> Vec<u32> {
+                let mut v: Vec<u32> = order.iter().zip(&labels).filter(|(p, _)| f(**p)).map(|(_, l)| crate::hetero::locant_key(l)).collect();
+                v.sort();
+                v
+            };
+            let mut key = vec![key_of(&|p| els[p] != C)];
+            for h in HETERO {
+                key.push(key_of(&|p| els[p] == h.0));
+            }
+            key.push(vec![c.rings[start_ring].len() as u32 - 1]);
+            // P-25.3.3.1.2 (c) and (d): low locants to the fusion carbons, then to fusion
+            // heteroatoms rather than others of the same element.
+            key.push(key_of(&|p| c.is_fusion(p) && els[p] == C));
+            key.push(key_of(&|p| c.is_fusion(p) && els[p] != C));
+            out.push(((order, labels), key));
+        }
+    }
+    out.sort_by(|x, y| x.1.cmp(&y.1));
+    out
+}
+
+
+
+/// The ring system a fusion name stands for, as a template of its own: the name may be of a
+/// system Formula holds no template for, so one is built, numbered by `numberings` (P-25.3.3)
+/// and kept. The name is taken as read — the descriptors say which system it is, whether or not
+/// Formula would name it that way.
+fn mint(els: &[u8], bonds: &[(usize, usize)], name: &str) -> Option<&'static Template> {
+    let n = els.len();
+    if n < 9 || n > 40 || els.iter().any(|&e| !matches!(e, 6 | 7 | 8 | 15 | 16 | 34 | 52)) {
+        return None;
+    }
+    let mut adj = vec![Vec::new(); n];
+    for &(a, b) in bonds {
+        if a == b || adj[a].contains(&b) {
+            return None;
+        }
+        adj[a].push(b);
+        adj[b].push(a);
+    }
+    let c = decompose(&adj)?;
+    // Three rings and fewer have their own modules, with the names and numbering the book
+    // retains for them — but only where they are ortho-fused: a peri-fused system of three
+    // rings has no module of its own.
+    if c.rings.len() < 4 && c.interior.is_empty() {
+        return None;
+    }
+    let ((order, labels), _) = numberings(els, &c, &adj).into_iter().next()?;
+    let mut place = vec![0usize; n];
+    for (k, &a) in order.iter().enumerate() {
+        place[a] = k;
+    }
+    // The system itself, as its atoms and bonds in the numbering's order.
+    let key: String = {
+        let mut bs: Vec<(usize, usize)> = bonds.iter().map(|&(a, b)| (place[a].min(place[b]), place[a].max(place[b]))).collect();
+        bs.sort();
+        format!("{:?}|{:?}", order.iter().map(|&a| els[a]).collect::<Vec<_>>(), bs)
+    };
+    let _ = &key;
+    let labels: Vec<String> = labels.clone();
+    let mut tb: Vec<(usize, usize)> = bonds.iter().map(|&(a, b)| (place[a], place[b])).collect();
+    tb.sort();
+    crate::spirofused::keep(name.to_string(), &(0..n).map(|k| els[order[k]]).collect::<Vec<u8>>(), &labels, &tb, Vec::new(), Vec::new())
+}
+
+
+/// A ring system whose name the book retains, if this is one of them: perylene, coronene,
+/// triphenylene, fluoranthene and the rest of P-25.1.1, each numbered by the rules of P-25.3.3.
+pub fn retained_system(atoms: &[usize], el: &dyn Fn(usize) -> u8, nbs: &dyn Fn(usize) -> Vec<usize>) -> Option<(&'static Template, Vec<Vec<usize>>)> {
+    if atoms.iter().any(|&a| el(a) != C) {
+        return None;
+    }
+    for &(_, t) in retained() {
+        if t.atoms.len() != atoms.len() {
+            continue;
+        }
+        if let Some(maps) = crate::bridgefuse::maps_for(t, atoms, el, nbs) {
+            return Some((t, maps));
+        }
+    }
+    None
+}
+
+/// A number as superscript digits, for the locant of an interior atom ("3a¹").
+fn superscript(n: usize) -> String {
+    n.to_string()
+        .chars()
+        .map(|c| ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'][c as usize - '0' as usize])
+        .collect()
+}
+
+/// A chain of ortho-fused benzene rings, each sharing one bond with the one before. `turns` says
+/// where each new ring sits on the one before: 3 straight ahead, 2 or 4 turning to one side or
+/// the other (P-25.1.2.1, P-25.1.2.2, P-25.1.2.6). The chain is built as a graph, not on paper,
+/// so a helicene's rings do not run into one another.
+fn hexagon_chain(turns: &[u8]) -> (Vec<u8>, Vec<(usize, usize)>) {
+    // `ring` holds the newest ring in cyclic order, starting at the bond it shares with the one
+    // before: side k of it is (ring[k], ring[k+1]), side 0 that shared bond.
+    let mut ring: Vec<usize> = (0..6).collect();
+    let mut bonds: Vec<(usize, usize)> = (0..6).map(|i| (i, (i + 1) % 6)).collect();
+    let mut n = 6;
+    for &turn in turns {
+        let (a, b) = (ring[turn as usize % 6], ring[(turn as usize + 1) % 6]);
+        // Four new atoms close a ring onto that side: b, then the new ones, then back to a.
+        let fresh: Vec<usize> = (n..n + 4).collect();
+        n += 4;
+        bonds.push((b, fresh[0]));
+        for w in fresh.windows(2) {
+            bonds.push((w[0], w[1]));
+        }
+        bonds.push((fresh[3], a));
+        ring = vec![a, b, fresh[0], fresh[1], fresh[2], fresh[3]];
+    }
+    (vec![C; n], bonds)
+}
+
+/// Two identical rings sharing one bond: pentalene, heptalene, octalene (P-25.1.2.3).
+fn alene(size: usize) -> (Vec<u8>, Vec<(usize, usize)>) {
+    let n = 2 * size - 2;
+    let mut bonds: Vec<(usize, usize)> = (0..size).map(|i| (i, (i + 1) % size)).collect();
+    // The second ring hangs off the bond (0, 1), which the two rings share.
+    let fresh: Vec<usize> = (size..n).collect();
+    bonds.push((1, fresh[0]));
+    for w in fresh.windows(2) {
+        bonds.push((w[0], w[1]));
+    }
+    bonds.push((*fresh.last().unwrap(), 0));
+    (vec![C; n], bonds)
+}
+
+/// A ring of 2k carbons with a benzene ortho-fused to every other side: biphenylene,
+/// triphenylene, tetraphenylene, hexaphenylene (P-25.1.2.4).
+fn phenylene(k: usize) -> (Vec<u8>, Vec<(usize, usize)>) {
+    let core = 2 * k;
+    let mut bonds: Vec<(usize, usize)> = (0..core).map(|i| (i, (i + 1) % core)).collect();
+    let mut n = core;
+    for i in 0..k {
+        let (a, b) = (2 * i, 2 * i + 1);
+        let fresh: Vec<usize> = (n..n + 4).collect();
+        n += 4;
+        bonds.push((b, fresh[0]));
+        for w in fresh.windows(2) {
+            bonds.push((w[0], w[1]));
+        }
+        bonds.push((fresh[3], a));
+    }
+    (vec![C; n], bonds)
+}
+
+/// The systems the book builds by rule rather than by a picture: the acenes (n rings in a row),
+/// the aphenes (two rows of rings meeting at one of them), the helicenes (every ring turning the
+/// same way), the alenes and the phenylenes. P-25.1.2.
+fn by_rule() -> Vec<(String, (Vec<u8>, Vec<(usize, usize)>))> {
+    let mut out = Vec::new();
+    let count = ["tetra", "penta", "hexa", "hepta", "octa", "nona", "deca"];
+    for (i, pre) in count.iter().enumerate() {
+        let n = i + 4;
+        // P-25.1.2.1: four or more rings in a straight row. "tetracene" is the PIN, the book
+        // notes "naphthacene" as its former name.
+        out.push((format!("{}cene", pre), hexagon_chain(&vec![3; n - 1])));
+        // P-25.1.2.2: two rows of (n+1)/2 rings, or of n/2 and n/2+1, sharing one ring. The row
+        // nearer the start holds `arm` of them, so the chain bends at that ring and nowhere else.
+        let arm = (n + 1) / 2;
+        let turns: Vec<u8> = (0..n - 1).map(|k| if k + 1 == arm { 2 } else { 3 }).collect();
+        out.push((format!("{}phene", pre), hexagon_chain(&turns)));
+        // P-25.1.2.6: every ring turns the same way, so the chain coils.
+        if n >= 6 {
+            // Each ring sits on the far side of the shared bond from the one before, so its own
+            // way round is the other way: a turn that always goes the same way on paper is
+            // written 2, 4, 2, 4 (P-25.1.2.6).
+            let coil: Vec<u8> = (0..n - 1).map(|k| if k % 2 == 0 { 2 } else { 4 }).collect();
+            out.push((format!("{}helicene", pre), hexagon_chain(&coil)));
+        }
+    }
+    for (size, name) in [(7usize, "heptalene"), (8, "octalene")] {
+        out.push((name.to_string(), alene(size)));
+    }
+    for (k, name) in [(4usize, "tetraphenylene"), (6, "hexaphenylene")] {
+        out.push((name.to_string(), phenylene(k)));
+    }
+    out
+}
+
+/// Polycyclic carbocycles whose names the book retains (P-25.1.1) and which have no template of
+/// their own, each with its skeleton. They are numbered by the rules of P-25.3.3, which is how
+/// the book numbers them.
+const RETAINED: &[(&str, &str)] = &[
+    ("biphenylene", "C1=CC=CC=2C3=CC=CC=C3C12"),
+    ("as-indacene", "C1=CC=C2C=CC3=CC=CC3=C12"),
+    ("s-indacene", "C1=CC=C2C=C3C=CC=C3C=C12"),
+    ("acenaphthylene", "C1=CC2=CC=CC3=CC=CC1=C23"),
+    ("phenalene", "C1C=CC=2C=3C1=CC=CC=3C=CC=2"),
+    ("aceanthrylene", "C1=CC2=CC=CC3=CC4=CC=CC=C4C1=C23"),
+    ("acephenanthrylene", "C1=CC=C2C=CC3=CC4=CC=CC=C4C1=C23"),
+    ("fluoranthene", "C1=CC=C2C=CC=C3C4=CC=CC=C4C1=C23"),
+    ("triphenylene", "C1=CC=CC=2C3=CC=CC=C3C3=CC=CC=C3C12"),
+    ("pleiadene", "C1=CC=C2C=CC=C3C=C4C=CC=CC4=CC1=C23"),
+    ("picene", "C1=CC=CC2=CC=C3C4=CC=C5C=CC=CC5=C4C=CC3=C21"),
+    ("perylene", "C1=CC=C2C=CC=C3C4=CC=CC5=CC=CC(C1=C23)=C45"),
+    ("rubicene", "C1=CC=C2C3=CC=CC=C3C=3C4=CC=CC=5C6=CC=CC=C6C(=C1C23)C45"),
+    ("coronene", "C1=CC2=CC=C3C=CC4=CC=C5C=CC6=CC=C1C1=C6C5=C4C3=C21"),
+    ("ovalene", "C1=CC2=CC=C3C=CC4=CC5=CC=C6C=CC7=CC=C8C=C1C1=C2C3=C4C4=C5C6=C7C8=C14"),
+    ("pyranthrene", "C1=CC=CC=2C3=CC4=CC=C5C=C6C=CC=CC6=C6C=C7C=CC(=CC12)C3=C7C4=C56"),
+    ("trinaphthylene", "C1=CC=CC2=CC=3C4=CC5=CC=CC=C5C=C4C4=CC5=CC=CC=C5C=C4C3C=C12"),
+];
+
+/// The retained systems as templates, built once.
+pub(crate) fn retained() -> &'static Vec<(&'static str, &'static Template)> {
+    static R: std::sync::OnceLock<Vec<(&'static str, &'static Template)>> = std::sync::OnceLock::new();
+    R.get_or_init(|| {
+        let drawn: Vec<(String, (Vec<u8>, Vec<(usize, usize)>))> = RETAINED
+            .iter()
+            .filter_map(|&(name, smi)| {
+                let d = crate::formats::parse_smiles(smi).ok()?;
+                let els: Vec<u8> = d.atoms.iter().map(|a| a.el).collect();
+                let bonds: Vec<(usize, usize)> = d.bonds.iter().map(|b| (b.a, b.b)).collect();
+                Some((name.to_string(), (els, bonds)))
+            })
+            .collect();
+        drawn
+            .into_iter()
+            .chain(by_rule())
+            .filter_map(|(name, (els, bs))| {
+                let name: &'static str = Box::leak(name.into_boxed_str());
+                let mut adj = vec![Vec::new(); els.len()];
+                for &(a, b) in &bs {
+                    adj[a].push(b);
+                    adj[b].push(a);
+                }
+                let c = decompose(&adj)?;
+                let all = numberings(&els, &c, &adj);
+                let (order, labels) = &all.first()?.0;
+                let at = |p: usize| order.iter().position(|&x| x == p);
+                let mut bonds = Vec::new();
+                for (i, &p) in order.iter().enumerate() {
+                    for &q in &adj[p] {
+                        if let Some(j) = at(q) {
+                            if i < j {
+                                bonds.push((i, j));
+                            }
+                        }
+                    }
+                }
+                let t_els: Vec<u8> = order.iter().map(|&p| els[p]).collect();
+                let t = crate::spirofused::keep(name.to_string(), &t_els, labels, &bonds, Vec::new(), Vec::new())?;
+                Some((name, t))
+            })
+            .collect()
+    })
+}
+
+/// A retained carbocycle by name, for a name built on it.
+pub(crate) fn retained_named(name: &str) -> Option<&'static Template> {
+    // The reader takes a name the book has replaced: "tetracene" is the PIN, "naphthacene" the
+    // name it was given before (P-25.1.2.1).
+    let name = match name {
+        "naphthacene" => "tetracene",
+        other => other,
+    };
+    retained().iter().find(|(n, _)| *n == name).map(|(_, t)| *t)
+}
+
+/// Every retained carbocycle named in a text, as the reader meets it.
+pub fn read(s: &str) -> Vec<crate::bridged::Reading> {
+    let mut out = Vec::new();
+    for &(name, t) in retained().iter().chain(std::iter::once(&("naphthacene", retained_named("tetracene").unwrap()))) {
+        for (word, full) in [(name.to_string(), true), (name.trim_end_matches('e').to_string(), false)] {
+            let mut from = 0;
+            while let Some(i) = s[from..].find(&word) {
+                let start = from + i;
+                let end = start + word.len();
+                from = start + 1;
+                if (full && s[end..].starts_with(|c: char| c.is_ascii_alphabetic())) || s[..start].ends_with(|c: char| c.is_ascii_digit()) {
+                    continue;
+                }
+                out.push(crate::bridged::Reading { start, end, template: t, full, doubles: Vec::new(), triples: Vec::new() });
+            }
+        }
+    }
+    out
+}
+
+/// Prefix forms of ring systems of three rings and more, for a name that fuses something onto
+/// one of them (P-25.3.2.2.2).
+const BIG_PREFIX: &[(&str, &str)] = &[
+    ("anthracene", "anthra"),
+    ("phenanthrene", "phenanthro"),
+    ("acridine", "acridino"),
+    ("9H-carbazole", "carbazolo"),
+    ("carbazole", "carbazolo"),
+    ("9H-xanthene", "xantheno"),
+    ("xanthene", "xantheno"),
+    ("phenazine", "phenazino"),
+    ("10H-phenothiazine", "phenothiazino"),
+    ("phenothiazine", "phenothiazino"),
+    ("10H-phenoxazine", "phenoxazino"),
+    ("phenoxazine", "phenoxazino"),
+    ("phenanthridine", "phenanthridino"),
+    ("pyrene", "pyreno"),
+    ("9H-fluorene", "fluoreno"),
+    ("fluorene", "fluoreno"),
+    ("naphthalene", "naphtho"),
+    ("quinolizine", "quinolizino"),
+    ("pyrrolizine", "pyrrolizino"),
+    ("indolizine", "indolizino"),
+    ("quinoline", "quinolino"),
+    ("isoquinoline", "isoquinolino"),
+    ("indole", "indolo"),
+    ("1H-indole", "indolo"),
+];
+
+/// A part of a fusion name: a ring, a named system of any size, or a prefix form of one.
+fn part(name: &str, prefix: bool) -> Option<crate::fused3::ReadPart> {
+    if prefix {
+        if let Some((full, _)) = BIG_PREFIX.iter().find(|x| x.1 == name) {
+            if let Some(p) = crate::fused3::read_part(full, false) {
+                return Some(p);
+            }
+        }
+    }
+    crate::fused3::read_part(name, prefix)
+}
+
+/// One attachment in a fusion name: the component, and where it goes — on a bond of the base
+/// given by a letter, or on the locants of the component named next to its right
+/// ("naphtho[2′,1′:3,4]phenanthro[1,2-b]thiophene": the phenanthrene sits on the thiophene's
+/// bond b, the naphthalene on the phenanthrene's 3,4 bond).
+enum Where {
+    /// Bonds of the base, by their letters: one for an ortho fusion, several for a peri one.
+    Base(Vec<usize>),
+    Host(usize, String, String),
+}
+
+struct Att {
+    part: crate::fused3::ReadPart,
+    at: Where,
+    own: Vec<String>,
+}
+
+/// A descriptor's contents as an attachment: "1,2-b" and "b" go on the base, "2′,1′:3,4" on the
+/// component to the right, whose locants come after the colon. A peri fusion names every bond of
+/// the base it covers, its letters written together ("3,2,1-de", "2,1,8-mna").
+fn read_desc(d: &str, host: usize) -> Option<(Where, Vec<String>)> {
+    let strip = |x: &str| x.trim_end_matches(['\u{2032}', '\'']).to_string();
+    if let Some((own, host_locs)) = d.split_once(':') {
+        if host_locs.contains(|c: char| c.is_ascii_lowercase()) {
+            return None;
+        }
+        let (ha, hb) = host_locs.split_once(',')?;
+        let (oa, ob) = own.split_once(',')?;
+        return Some((Where::Host(host, strip(ha), strip(hb)), vec![strip(oa), strip(ob)]));
+    }
+    let (locs, letters) = match d.rsplit_once('-') {
+        Some((x, y)) => (Some(x), y),
+        None => (None, d),
+    };
+    let letters = letters.trim_end_matches(['\u{2032}', '\'']);
+    if letters.is_empty() || !letters.bytes().all(|b| b.is_ascii_lowercase()) {
+        return None;
+    }
+    let ls: Vec<usize> = letters.bytes().map(|b| (b - b'a') as usize).collect();
+    let own: Vec<String> = locs.map(|x| x.split(',').map(strip).collect()).unwrap_or_default();
+    Some((Where::Base(ls), own))
+}
+
+/// Fuse `att` onto a system along a path of its atoms, the attached component's own path landing
+/// on it atom by atom. Gives the new system and where each of the component's atoms now sits.
+fn fuse_path(els: &[u8], bonds: &[(usize, usize)], path: &[usize], att: &crate::fused3::ReadPart, att_path: &[usize]) -> Option<(Vec<u8>, Vec<(usize, usize)>, Vec<usize>)> {
+    if path.len() != att_path.len() || path.len() < 2 {
+        return None;
+    }
+    let bonded = |bs: &[(usize, usize)], a: usize, b: usize| bs.iter().any(|&(u, v)| (u, v) == (a, b) || (u, v) == (b, a));
+    for k in 0..path.len() {
+        if els[path[k]] != att.els[att_path[k]] {
+            return None;
+        }
+        if k + 1 < path.len() && (!bonded(bonds, path[k], path[k + 1]) || !bonded(&att.bonds, att_path[k], att_path[k + 1])) {
+            return None;
+        }
+    }
+    let mut map = vec![usize::MAX; att.els.len()];
+    for k in 0..path.len() {
+        if map[att_path[k]] != usize::MAX {
+            return None;
+        }
+        map[att_path[k]] = path[k];
+    }
+    let mut e = els.to_vec();
+    for (k, &el) in att.els.iter().enumerate() {
+        if map[k] == usize::MAX {
+            e.push(el);
+            map[k] = e.len() - 1;
+        }
+    }
+    let mut b = bonds.to_vec();
+    for &(u, v) in &att.bonds {
+        if !bonded(&b, map[u], map[v]) {
+            b.push((map[u], map[v]));
+        }
+    }
+    Some((e, b, map))
+}
+
+/// The paths of `len` atoms through a component whose atoms bear the cited locants in order,
+/// skipping those the component itself holds in two rings, which a fusion descriptor leaves out
+/// (P-25.3.1.3). `o` is the numbering being tried: `o[k]` is the atom with the k-th label.
+fn att_paths(att: &crate::fused3::ReadPart, o: &[usize], cited: &[String], len: usize) -> Vec<Vec<usize>> {
+    let n = att.els.len();
+    let mut adj = vec![Vec::new(); n];
+    for &(a, b) in &att.bonds {
+        adj[a].push(b);
+        adj[b].push(a);
+    }
+    let label_of = |atom: usize| o.iter().position(|&x| x == atom).map(|k| att.labels[k].clone());
+    let shared = |atom: usize| adj[atom].len() > 2 && att.els[atom] == C;
+    let mut out = Vec::new();
+    let mut path: Vec<usize> = Vec::new();
+    fn walk(path: &mut Vec<usize>, adj: &[Vec<usize>], len: usize, out: &mut Vec<Vec<usize>>) {
+        if path.len() == len {
+            out.push(path.clone());
+            return;
+        }
+        let last = *path.last().unwrap();
+        for &v in &adj[last] {
+            if !path.contains(&v) {
+                path.push(v);
+                walk(path, adj, len, out);
+                path.pop();
+            }
+        }
+    }
+    let mut all = Vec::new();
+    for start in 0..n {
+        path.clear();
+        path.push(start);
+        walk(&mut path, &adj, len, &mut all);
+    }
+    for p in all {
+        let named: Vec<String> = p.iter().filter(|&&a| !shared(a)).filter_map(|&a| label_of(a)).collect();
+        if cited.is_empty() || named == *cited {
+            out.push(p);
+        }
+    }
+    out
+}
+
+
+/// The atoms of a base component round its periphery, from the one numbered 1 towards 2, so that
+/// its sides take the letters a, b, c in that order (P-25.3.1.3).
+fn read_letters(base: &crate::fused3::ReadPart, order: &[usize]) -> Option<Vec<usize>> {
+    let n = base.els.len();
+    let mut adj = vec![Vec::new(); n];
+    for &(a, b) in &base.bonds {
+        adj[a].push(b);
+        adj[b].push(a);
+    }
+    let label_at = |l: &str| base.labels.iter().position(|x| x == l).map(|k| order[k]);
+    let (one, two) = (label_at("1")?, label_at("2")?);
+    let rim: Vec<usize> = match decompose(&adj) {
+        Some(c) => c.cyc,
+        None => periphery(&adj)?,
+    };
+    let m = rim.len();
+    let start = rim.iter().position(|&x| x == one)?;
+    let d = if rim[(start + 1) % m] == two {
+        1
+    } else if rim[(start + m - 1) % m] == two {
+        m - 1
+    } else {
+        return None;
+    };
+    Some((0..m).map(|k| rim[(start + k * d) % m]).collect())
+}
+
+/// A fusion name of four rings and more as the system it stands for, read with ( ) for [ ]:
+/// "naphtho(2,1-f)quinoline", "benzo(a)acridine", "pyrido(2,3-b)carbazole",
+/// "furo(3′,2′:5,6)pyrido(3,4-a)carbazole". The name's own descriptors fix every fusion bond,
+/// so the system is built from them and kept as a template of its own, numbered by the rules.
+pub fn construct(text: &str) -> Option<&'static Template> {
+    // The name as components and the descriptor that places each, the base last.
+    let b = text.as_bytes();
+    let mut pieces: Vec<(String, String)> = Vec::new();
+    let (mut from, mut i) = (0, 0);
+    while i < b.len() {
+        if b[i] == b'(' {
+            let close = i + text[i..].find(')')?;
+            let inner = &text[i + 1..close];
+            let descriptor = (inner.contains(':') || inner.contains(|c: char| c.is_ascii_lowercase())) && !inner.contains(';');
+            if !inner.is_empty() && descriptor && inner.split(':').all(|d| read_desc(d, 0).is_some() || d.chars().all(|c| c.is_ascii_digit() || c == ',' || c == '\u{2032}' || c == '\'')) {
+                pieces.push((text[from..i].to_string(), inner.to_string()));
+                from = close + 1;
+            }
+            i = close + 1;
+        } else {
+            i += 1;
+        }
+    }
+    let base_text = &text[from..];
+    if pieces.is_empty() || pieces.len() > 4 || base_text.is_empty() {
+        return None;
+    }
+    let base = part(base_text, false)?;
+    // Each component is placed on the base or on the component to its right, which is the next
+    // one in this list; the base counts as component 0.
+    let mut atts: Vec<Att> = Vec::new();
+    for (k, (word, inner)) in pieces.iter().enumerate().rev() {
+        let host = if k + 1 == pieces.len() { 0 } else { atts.len() };
+        let mut first = true;
+        for d in inner.split(':').collect::<Vec<_>>().chunks(2).map(|c| c.join(":")) {
+            let (at, own) = read_desc(&d, host)?;
+            let one = match word.strip_prefix("di").filter(|_| !first) {
+                Some(rest) => part(rest, true).or_else(|| part(word, true))?,
+                None => part(word, true)?,
+            };
+            atts.push(Att { part: one, at, own });
+            first = false;
+        }
+    }
+    let name = text.replace('(', "[").replace(')', "]");
+    #[allow(clippy::too_many_arguments)]
+    fn rec(els: Vec<u8>, bonds: Vec<(usize, usize)>, base: &crate::fused3::ReadPart, base_order: &[usize], atts: &[Att], maps: Vec<Vec<usize>>, k: usize, name: &str, tries: &mut usize) -> Option<&'static Template> {
+        *tries += 1;
+        if *tries > 20_000 {
+            return None;
+        }
+        if k == atts.len() {
+            return mint(&els, &bonds, name);
+        }
+        let a = &atts[k];
+        // Where on the system this component goes: one or more bonds of the base, given by
+        // their letters, or the locants of a component already placed.
+        let paths: Vec<Vec<usize>> = match &a.at {
+            Where::Base(ls) => {
+                let m = base_order.len();
+                // The letters of a peri fusion run on round the periphery, "mna" wrapping past
+                // the last side to the first.
+                if ls.iter().any(|&l| l >= m) || ls.windows(2).any(|w| (w[0] + 1) % m != w[1]) {
+                    return None;
+                }
+                vec![(0..=ls.len()).map(|i| base_order[(ls[0] + i) % m]).collect()]
+            }
+            Where::Host(h, la, lb) => {
+                let (hp, hl) = if *h == 0 { (&maps[0], &base.labels) } else { (&maps[*h], &atts[*h - 1].part.labels) };
+                let at = |l: &str| hl.iter().position(|x| x == l).map(|p| hp[p]);
+                match (at(la), at(lb)) {
+                    (Some(x), Some(y)) => vec![vec![x, y], vec![y, x]],
+                    _ => return None,
+                }
+            }
+        };
+        for path in paths {
+            let back: Vec<usize> = path.iter().rev().copied().collect();
+            for way in [&path, &back] {
+                // Each of the component's own numberings in turn: its locants say which of its
+                // atoms meet the base, and the same numbering then says where its other locants
+                // are, for a component fused onto it in its turn.
+                for o in &a.part.numberings {
+                    for ap in att_paths(&a.part, o, &a.own, way.len()) {
+                        if let Some((e, bs, map)) = fuse_path(&els, &bonds, way, &a.part, &ap) {
+                            let mut m = maps.clone();
+                            m.push((0..o.len()).map(|k| map[o[k]]).collect());
+                            if let Some(t) = rec(e, bs, base, base_order, atts, m, k + 1, name, tries) {
+                                return Some(t);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        None
+    }
+    let mut tries = 0;
+    for order in &base.numberings {
+        // The base's own numbering places its atoms; its letters follow its periphery, from the
+        // side numbered 1,2 — which is not the numbering itself where the book retains another
+        // (acridine, xanthene).
+        let mut m0 = vec![0usize; order.len()];
+        for (k, &a) in order.iter().enumerate() {
+            m0[k] = a;
+        }
+        let Some(sides) = read_letters(&base, order) else { continue };
+        if let Some(t) = rec(base.els.clone(), base.bonds.clone(), &base, &sides, &atts, vec![m0], 0, &name, &mut tries) {
+            return Some(t);
+        }
+    }
+    None
+}
+
+// ---------------------------------------------------------------------------
+// Naming
+
+/// The prefix form of a named system, for citing it as an attached component.
+fn prefix_of(name: &str) -> Option<String> {
+    let n = crate::fused::normalized(name);
+    let bare = n.trim_start_matches(|c: char| c.is_ascii_digit() || c == 'H' || c == '-');
+    for (full, pre) in BIG_PREFIX.iter().chain(crate::fused3::BI_PREFIX.iter()) {
+        if crate::fused::normalized(full) == n || *full == bare {
+            return Some(pre.to_string());
+        }
+    }
+    None
+}
+
+/// The atoms of a group of rings.
+fn group_atoms(c: &Cata, g: &[usize]) -> Vec<usize> {
+    let mut v: Vec<usize> = Vec::new();
+    for &k in g {
+        for &a in &c.rings[k] {
+            if !v.contains(&a) {
+                v.push(a);
+            }
+        }
+    }
+    v
+}
+
+/// The fusion bond two rings share, where they are neighbours.
+fn ring_bond(c: &Cata, i: usize, j: usize) -> Option<(usize, usize)> {
+    c.chords.iter().copied().find(|ch| [ch.0, ch.1].iter().all(|x| c.rings[i].contains(x) && c.rings[j].contains(x)))
+}
+
+/// Every connected group of up to `max` rings.
+fn ring_groups(c: &Cata, max: usize) -> Vec<Vec<usize>> {
+    let k = c.rings.len();
+    let mut out: Vec<Vec<usize>> = (0..k).map(|i| vec![i]).collect();
+    let mut frontier = out.clone();
+    while !frontier.is_empty() {
+        let mut next = Vec::new();
+        for g in &frontier {
+            if g.len() >= max {
+                continue;
+            }
+            for i in 0..k {
+                if g.contains(&i) || !g.iter().any(|&j| ring_bond(c, i, j).is_some()) {
+                    continue;
+                }
+                let mut v = g.clone();
+                v.push(i);
+                v.sort();
+                if !out.contains(&v) {
+                    out.push(v.clone());
+                    next.push(v);
+                }
+            }
+        }
+        frontier = next;
+    }
+    out
+}
+
+
+/// A group of rings as a named system, for use as the base component. Unlike an attached
+/// component this takes a template whose retained numbering runs across the system rather than
+/// round it (acridine, xanthene, anthracene), since the base's letters come from its periphery.
+fn template_part(atoms: &[usize], els: &[u8], adj: &[Vec<usize>]) -> Option<crate::fused3::Part> {
+    let set: Vec<usize> = atoms.to_vec();
+    let nbs = |i: usize| -> Vec<usize> { adj[i].iter().copied().filter(|x| set.contains(x)).collect() };
+    let (ti, maps) = crate::hetero::match_system(&set, &|i| els[i], &nbs, false)?;
+    let t = &crate::hetero::TEMPLATES[ti];
+    if t.name.contains('[') || t.fixed_prefix.is_some() || t.name.contains('\u{3bb}') || t.saturated {
+        return None;
+    }
+    Some(crate::fused3::Part {
+        els: t.atoms.iter().map(|a| a.0).collect(),
+        maps,
+        labels: t.atoms.iter().map(|a| a.1.to_string()).collect(),
+        name: Some(t),
+    })
+}
+
+/// The base component's peripheral bonds in lettering order: the atoms round its periphery from
+/// its locant 1 towards its locant 2 (P-25.3.1.2), as drawn atoms.
+fn base_periphery(part: &crate::fused3::Part, map: &[usize], adj: &[Vec<usize>]) -> Option<Vec<usize>> {
+    let set: Vec<usize> = map.to_vec();
+    let sub: Vec<Vec<usize>> = set.iter().map(|&a| adj[a].iter().filter_map(|x| set.iter().position(|y| y == x)).collect()).collect();
+    let cyc = periphery(&sub)?;
+    let one = part.labels.iter().position(|l| l == "1")?;
+    let two = part.labels.iter().position(|l| l == "2")?;
+    let (a1, a2) = (set.iter().position(|&x| x == map[one])?, set.iter().position(|&x| x == map[two])?);
+    let n = cyc.len();
+    let start = cyc.iter().position(|&x| x == a1)?;
+    let d = if cyc[(start + 1) % n] == a2 {
+        1
+    } else if cyc[(start + n - 1) % n] == a2 {
+        n - 1
+    } else {
+        return None;
+    };
+    Some((0..n).map(|k| set[cyc[(start + k * d) % n]]).collect())
+}
+
+/// A group of rings as a component: the part, the text it is cited by (the name itself for a
+/// base, the prefix form for an attachment), and how senior it is as the base (P-25.3.1.3).
+fn component(c: &Cata, g: &[usize], els: &[u8], adj: &[Vec<usize>], base: bool) -> Option<(crate::fused3::Part, String, crate::fused3::Senior)> {
+    // Naming a system asks about the same group of rings again and again, once for every base it
+    // tries; the answer only depends on the group, so it is worked out once.
+    thread_local! {
+        #[allow(clippy::type_complexity)]
+        static MEMO: std::cell::RefCell<std::collections::HashMap<(Vec<usize>, bool, Vec<u8>, Vec<Vec<usize>>), Option<(crate::fused3::Part, String, crate::fused3::Senior)>>> =
+            std::cell::RefCell::new(std::collections::HashMap::new());
+    }
+    // The answer depends on the group, on what the system is made of and on how it is joined up:
+    // leave the bonds out of the key and one molecule's answer is handed to another.
+    let key = (group_atoms(c, g), base, els.to_vec(), adj.to_vec());
+    if let Some(hit) = MEMO.with(|m| m.borrow().get(&key).cloned()) {
+        return hit;
+    }
+    let got = component_uncached(c, g, els, adj, base);
+    MEMO.with(|m| {
+        let mut m = m.borrow_mut();
+        if m.len() > 4096 {
+            m.clear();
+        }
+        m.insert(key, got.clone());
+    });
+    got
+}
+
+fn component_uncached(c: &Cata, g: &[usize], els: &[u8], adj: &[Vec<usize>], base: bool) -> Option<(crate::fused3::Part, String, crate::fused3::Senior)> {
+    let sizes: Vec<usize> = g.iter().map(|&k| c.rings[k].len()).collect();
+    if g.len() == 1 {
+        let ring: Vec<usize> = c.rings[g[0]].clone();
+        let re: Vec<u8> = ring.iter().map(|&p| els[p]).collect();
+        let name = crate::fused::ring_name(&re)?;
+        let text = if base { crate::fused::cite(&name) } else { crate::fused::prefix_form(&re)? };
+        let part = crate::fused3::mono_part(&ring, els);
+        let locs: Vec<u32> = part.maps.first().map(|m| (0..ring.len()).filter(|&k| els[m[k]] != 6).map(|k| crate::hetero::locant_key(&part.labels[k])).collect()).unwrap_or_default();
+        let sen = crate::fused3::seniority(&re, &sizes, locs);
+        return Some((part, text, sen));
+    }
+    let atoms = group_atoms(c, g);
+    let part = if base { template_part(&atoms, els, adj)? } else { crate::fused3::pair_part(&atoms, els, adj)? };
+    let tname = part.name?.name;
+    let text = if base { crate::fused::cite(tname) } else { prefix_of(tname)? };
+    let pe: Vec<u8> = part.els.clone();
+    let locs: Vec<u32> = part.els.iter().zip(&part.labels).filter(|(e, _)| **e != 6).map(|(_, l)| crate::hetero::locant_key(l)).collect();
+    let sen = crate::fused3::seniority(&pe, &sizes, locs);
+    Some((part, text, sen))
+}
+
+/// The locants an attached component cites where it meets the base: its atoms along the shared
+/// path, in the direction of the base's lettering and as low as its own numbering allows. An
+/// atom the component itself holds in two rings carries a letter of its own, so it is left out
+/// (P-25.3.1.3), and a carbocyclic component cites nothing.
+fn own_locants_path(att: &crate::fused3::Part, path: &[usize], group: Vec<usize>, adj: &[Vec<usize>]) -> Option<Vec<String>> {
+    if att.els.iter().all(|&e| e == C) && att.name.is_none() {
+        return Some(Vec::new());
+    }
+    // The component's own fusion carbons: those bonded to three atoms of the component.
+    let inner = |a: usize| adj[a].iter().filter(|x| group.contains(x)).count() > 2;
+    let mut best: Option<(Vec<u32>, Vec<u32>, Vec<String>)> = None;
+    for m in &att.maps {
+        let mut seq: Vec<String> = Vec::new();
+        let mut fine = true;
+        for &p in path {
+            let Some(pos) = m.iter().position(|&x| x == p) else {
+                fine = false;
+                break;
+            };
+            if inner(p) && att.els[pos] == C {
+                continue;
+            }
+            seq.push(att.labels[pos].clone());
+        }
+        if !fine {
+            continue;
+        }
+        let keys: Vec<u32> = seq.iter().map(|x| crate::hetero::locant_key(x)).collect();
+        let mut sorted = keys.clone();
+        sorted.sort();
+        if best.as_ref().is_none_or(|x| (&sorted, &keys) < (&x.0, &x.1)) {
+            best = Some((sorted, keys, seq));
+        }
+    }
+    best.map(|x| x.2)
+}
+
+/// The fusion name of a catafused system of four rings and more: the most senior named component
+/// as the base, every other ring group cited as an attached component on one of its bonds
+/// ("naphtho[2,1-f]quinoline", "pyrido[2,3-b]carbazole", "benzo[a]acridine").
+fn fusion_name(els: &[u8], adj: &[Vec<usize>], c: &Cata) -> Option<String> {
+    let nrings = c.rings.len();
+    let groups = ring_groups(c, 3.min(nrings - 1));
+    // The base: a group of rings with a name of its own, the rest falling into groups that each
+    // share one bond with it.
+    let mut best: Option<(crate::fused3::Senior, Vec<u32>, String)> = None;
+    // A system of many rings offers a great many bases and numberings to try. The search is cut
+    // off after this many, so that no one structure can hold the program up; the count is of
+    // steps taken, not of time, so the same drawing is always named the same way.
+    let mut budget = 200_000u32;
+    for bg in &groups {
+        let Some((base, base_text, sen)) = component(c, bg, els, adj, true) else { continue };
+        // The rest of the rings, in groups that hang off the base one bond each.
+        let rest: Vec<usize> = (0..nrings).filter(|k| !bg.contains(k)).collect();
+        if rest.is_empty() {
+            continue;
+        }
+        let mut parts: Vec<(Vec<usize>, Vec<(usize, usize)>)> = Vec::new();
+        let mut left = rest.clone();
+        while let Some(&start) = left.first() {
+            // The group of remaining rings this one belongs to.
+            let mut g = vec![start];
+            loop {
+                let more: Vec<usize> = left.iter().copied().filter(|&k| !g.contains(&k) && g.iter().any(|&j| ring_bond(c, k, j).is_some())).collect();
+                if more.is_empty() {
+                    break;
+                }
+                g.extend(more);
+            }
+            g.sort();
+            left.retain(|k| !g.contains(k));
+            // It meets the base at one bond where the fusion is ortho, at two or three where
+            // it is peri as well.
+            let mut bonds: Vec<(usize, usize)> = g.iter().flat_map(|&k| bg.iter().filter_map(move |&j| ring_bond(c, k, j))).collect();
+            bonds.sort();
+            bonds.dedup();
+            if bonds.is_empty() || bonds.len() > 3 || g.len() > 3 {
+                // This base leaves a group that is not one attached component; another may do.
+                parts.clear();
+                break;
+            }
+            parts.push((g, bonds));
+        }
+        if parts.is_empty() || parts.len() > 3 {
+            continue;
+        }
+        // A base that is a benzo name is not used with benzo fused onto it (P-25.3.2.2.1).
+        let atts: Vec<(crate::fused3::Part, String)> = parts
+            .iter()
+            .filter_map(|(g, _)| component(c, g, els, adj, false).map(|(p, t, _)| (p, t)))
+            .collect();
+        if atts.len() != parts.len() {
+            continue;
+        }
+        if crate::fused3::benzo_name(&base_text) && atts.iter().any(|(_, t)| t == "benzo") {
+            continue;
+        }
+        // One numbering of the base serves every attachment: the lowest letters win.
+        let mut found: Option<(Vec<u32>, String)> = None;
+        for bo in &base.maps {
+            budget = budget.saturating_sub(1);
+            if budget == 0 {
+                return best.map(|x| x.2);
+            }
+            let Some(ring_order) = base_periphery(&base, bo, adj) else { continue };
+            let mut descs: Vec<(usize, usize, Vec<String>, String)> = Vec::new();
+            let mut ok = true;
+            for (k, (g, bs)) in parts.iter().enumerate() {
+                // The letters of the shared bonds, which must run on round the base's periphery.
+                let mut ls: Vec<usize> = Vec::new();
+                for &(a, b) in bs {
+                    match crate::fused3::letter(&ring_order, a, b) {
+                        Some((l, _)) => ls.push(l),
+                        None => {
+                            ok = false;
+                            break;
+                        }
+                    }
+                }
+                if !ok {
+                    break;
+                }
+                ls.sort();
+                let m = ring_order.len();
+                // Where the run wraps past the last side, the first letter is the one the run
+                // starts at ("mna", not "amn").
+                let first = (0..ls.len())
+                    .find(|&i| ls.iter().all(|&l| (0..ls.len()).any(|j| l == (ls[i] + j) % m)) && (0..ls.len()).all(|j| ls.contains(&((ls[i] + j) % m))))
+                    .map(|i| ls[i]);
+                let Some(first) = first else {
+                    ok = false;
+                    break;
+                };
+                let path: Vec<usize> = (0..=ls.len()).map(|i| ring_order[(first + i) % m]).collect();
+                let Some(seq) = own_locants_path(&atts[k].0, &path, group_atoms(c, g), adj) else {
+                    ok = false;
+                    break;
+                };
+                descs.push((first, ls.len(), seq, atts[k].1.clone()));
+            }
+            if !ok {
+                continue;
+            }
+            // The attached components are cited in alphanumerical order (P-25.3.2.3).
+            // The attached components are cited in alphanumerical order (P-25.3.2.3).
+            descs.sort_by(|x, y| x.3.cmp(&y.3).then(x.0.cmp(&y.0)));
+            // A descriptor's letters: one side for an ortho fusion, a run of them for a peri
+            // one, written together ("de", "mna").
+            let letters = |d: &(usize, usize, Vec<String>, String)| -> String {
+                let m = ring_order.len();
+                (0..d.1).map(|i| letter_char((d.0 + i) % m)).collect()
+            };
+            let one = |d: &(usize, usize, Vec<String>, String)| -> String {
+                if d.2.is_empty() { letters(d) } else { format!("{}-{}", d.2.join(","), letters(d)) }
+            };
+            let mut text = String::new();
+            let mut k = 0;
+            while k < descs.len() {
+                let same = descs[k + 1..].iter().take_while(|d| d.3 == descs[k].3).count() + 1;
+                if same > 1 {
+                    // The same component more than once: "dibenzo[b,f]", "difuro[3,2-b:4,5-c]".
+                    let inner: Vec<String> = descs[k..k + same].iter().map(one).collect();
+                    let sep = if descs[k].2.is_empty() { "," } else { ":" };
+                    if same > 3 {
+                        ok = false;
+                        break;
+                    }
+                    text.push_str(&format!("{}{}[{}]", ["di", "tri"][same - 2], descs[k].3, inner.join(sep)));
+                } else {
+                    text.push_str(&descs[k].3);
+                    text.push_str(&format!("[{}]", one(&descs[k])));
+                }
+                k += same;
+            }
+            if !ok {
+                continue;
+            }
+            text.push_str(&base_text);
+            let key: Vec<u32> = descs.iter().flat_map(|d| std::iter::once(d.0 as u32).chain(d.2.iter().map(|x| crate::hetero::locant_key(x)))).collect();
+            if found.as_ref().is_none_or(|f| key < f.0) {
+                found = Some((key, text));
+            }
+        }
+        let Some((key, text)) = found else { continue };
+        if best.as_ref().is_none_or(|b| (&sen, &b.1) > (&b.0, &key)) {
+            best = Some((sen, key, text));
+        }
+    }
+    best.map(|b| b.2)
+}
+
+fn letter_char(l: usize) -> char {
+    (b'a' + l as u8) as char
+}
+
+/// A drawn catafused system of four rings and more under its fusion name (P-25.3), numbered by
+/// the rules. The name is checked by reading it back, so a system this module cannot name the
+/// book's way keeps the von Baeyer name it had.
+pub fn name_system(atoms: &[usize], el: &dyn Fn(usize) -> u8, nbs: &dyn Fn(usize) -> Vec<usize>) -> Option<(&'static Template, Vec<Vec<usize>>)> {
+    let els: Vec<u8> = atoms.iter().map(|&a| el(a)).collect();
+    if els.iter().any(|&e| !crate::fused::allowed(e)) {
+        return None;
+    }
+    let pos = |a: usize| atoms.iter().position(|&x| x == a);
+    let adj: Vec<Vec<usize>> = atoms.iter().map(|&a| nbs(a).into_iter().filter_map(pos).collect()).collect();
+    let c = decompose(&adj)?;
+    // Four rings and more, and the peri-fused systems of three, which have no module of their
+    // own: an atom of theirs belongs to three rings.
+    let peri = (0..els.len()).any(|a| c.rings.iter().filter(|r| r.contains(&a)).count() >= 3);
+    if !((4..=6).contains(&c.rings.len()) || (c.rings.len() == 3 && peri)) {
+        return None;
+    }
+    // A system of six-membered carbocycles mostly has a name the book retains, and those are
+    // matched as templates before this module is asked — the rule-built acenes and aphenes among
+    // them (P-25.1.2). The rest take a fusion name on one of those: "benzo[a]tetracene".
+
+    let name = fusion_name(&els, &adj, &c)?;
+    let all = numberings(&els, &c, &adj);
+    let low = all.first()?.1.clone();
+    let allowed_n: Vec<&Numbering> = all.iter().filter(|x| x.1 == low).map(|x| &x.0).collect();
+    let (order, labels) = allowed_n[0];
+    let at = |p: usize| order.iter().position(|&x| x == p);
+    let t_els: Vec<u8> = order.iter().map(|&p| els[p]).collect();
+    let mut bonds = Vec::new();
+    for (i, &p) in order.iter().enumerate() {
+        for &q in &adj[p] {
+            let j = at(q)?;
+            if i < j {
+                bonds.push((i, j));
+            }
+        }
+    }
+    // Reading a name calls the namer again, to see whether a system built from it is named the
+    // way the name says, so a name being checked here must not set that off afresh.
+    if VERIFYING.with(|v| v.get()) {
+        return None;
+    }
+    // The name must read back as this very system, through the reader as it will meet it — a
+    // name whose components the reader cannot even find is no use, so the system keeps the von
+    // Baeyer name it had.
+    let text = crate::fused::normalized(&name);
+    VERIFYING.with(|v| v.set(true));
+    let reading = crate::fused::read(&text).into_iter().find(|r| r.start == 0 && r.end == text.len() && r.full).map(|r| r.template);
+    VERIFYING.with(|v| v.set(false));
+    let back = reading?;
+    if back.atoms.len() != t_els.len() || back.atoms.iter().map(|a| a.0).ne(t_els.iter().copied()) {
+        return None;
+    }
+    let mut bb: Vec<(u8, u8)> = back.bonds.iter().map(|&(a, b)| (a.min(b), a.max(b))).collect();
+    let mut ours: Vec<(u8, u8)> = bonds.iter().map(|&(a, b)| (a.min(b) as u8, a.max(b) as u8)).collect();
+    bb.sort();
+    ours.sort();
+    if bb != ours {
+        return None;
+    }
+    let tpl = crate::spirofused::keep(name, &t_els, labels, &bonds, Vec::new(), Vec::new())?;
+    let maps = allowed_n.iter().map(|(o, _)| o.iter().map(|&p| atoms[p]).collect()).collect();
+    Some((tpl, maps))
+}
+
+/// The drawing the orientation rules ask for (P-25.3.2.5), for a system whose rings are all
+/// six-membered: where the numbering may start, and which way round.
+///
+/// The rules are about a drawing, so one is made. The rings are laid on the hexagonal lattice,
+/// then every orientation of that lattice is tried and scored as P-25.3.2.5.1 says: as many rings
+/// as possible in a horizontal row, then as many as possible above and to the right of it, then
+/// as few as possible at the lower left. The numbering then begins at the atom most counter-
+/// clockwise in the uppermost, farthest right ring and goes clockwise (P-25.3.3.1.1).
+///
+/// `None` where no such drawing can be made — a system with a ring of another size, or one the
+/// lattice cannot hold — and the caller falls back on its own reckoning.
+pub(crate) fn hex_layout(c: &Cata, adj: &[Vec<usize>]) -> Option<(Vec<(f64, f64)>, Vec<(f64, f64)>)> {
+    if c.rings.iter().any(|r| r.len() != 6) {
+        return None;
+    }
+    let n = adj.len();
+    // Lay the rings out, one unit hexagon each, starting from ring 0 and crossing shared bonds:
+    // two rings that share a bond have centres mirrored in it.
+    let mut pos: Vec<Option<(f64, f64)>> = vec![None; n];
+    let mut centre: Vec<Option<(f64, f64)>> = vec![None; c.rings.len()];
+    // The ring's atoms sit at 60° steps about its centre; the ones already placed say where the
+    // others go, and which way round the ring's own order runs.
+    let place = |pos: &mut Vec<Option<(f64, f64)>>, ring: &[usize], ctr: (f64, f64)| -> bool {
+        let step = std::f64::consts::FRAC_PI_3;
+        let ang = |p: (f64, f64)| (p.1 - ctr.1).atan2(p.0 - ctr.0);
+        let Some(i) = (0..6).find(|&k| pos[ring[k]].is_some()) else { return false };
+        let Some(j) = (0..6).find(|&k| k != i && pos[ring[k]].is_some()) else { return false };
+        let gap = ((j + 6 - i) % 6) as f64;
+        let (ai, aj) = (ang(pos[ring[i]].unwrap()), ang(pos[ring[j]].unwrap()));
+        let fits = |s: f64| {
+            let d = (aj - ai - s * step * gap).rem_euclid(2.0 * std::f64::consts::PI);
+            d < 0.01 || d > 2.0 * std::f64::consts::PI - 0.01
+        };
+        let s = if fits(1.0) {
+            1.0
+        } else if fits(-1.0) {
+            -1.0
+        } else {
+            return false;
+        };
+        for t in 0..6 {
+            let k = ring[(i + t) % 6];
+            let a = ai + s * step * t as f64;
+            let p = (ctr.0 + a.cos(), ctr.1 + a.sin());
+            match pos[k] {
+                Some(q) if (q.0 - p.0).abs() > 0.02 || (q.1 - p.1).abs() > 0.02 => return false,
+                Some(_) => {}
+                None => pos[k] = Some(p),
+            }
+        }
+        true
+    };
+    for k in 0..6 {
+        let t = std::f64::consts::FRAC_PI_6 + k as f64 * std::f64::consts::FRAC_PI_3;
+        pos[c.rings[0][k]] = Some((t.cos(), t.sin()));
+    }
+    centre[0] = Some((0.0, 0.0));
+    for _ in 0..c.rings.len() {
+        for ri in 0..c.rings.len() {
+            if centre[ri].is_some() {
+                continue;
+            }
+            // A placed ring sharing a bond with this one: its centre, mirrored in that bond.
+            let shared = c.chords.iter().find(|(a, b)| {
+                c.rings[ri].contains(a) && c.rings[ri].contains(b) && (0..c.rings.len()).any(|k| centre[k].is_some() && c.rings[k].contains(a) && c.rings[k].contains(b) && k != ri)
+            });
+            let Some(&(a, b)) = shared else { continue };
+            let from = (0..c.rings.len()).find(|&k| centre[k].is_some() && k != ri && c.rings[k].contains(&a) && c.rings[k].contains(&b))?;
+            let (pa, pb) = (pos[a]?, pos[b]?);
+            let mid = ((pa.0 + pb.0) / 2.0, (pa.1 + pb.1) / 2.0);
+            let old = centre[from]?;
+            let ctr = (2.0 * mid.0 - old.0, 2.0 * mid.1 - old.1);
+            centre[ri] = Some(ctr);
+            if !place(&mut pos, &c.rings[ri], ctr) {
+                return None;
+            }
+        }
+    }
+    if centre.iter().any(|x| x.is_none()) || pos.iter().any(|x| x.is_none()) {
+        return None;
+    }
+    let pos: Vec<(f64, f64)> = pos.into_iter().map(|p| p.unwrap()).collect();
+    let centre: Vec<(f64, f64)> = centre.into_iter().map(|p| p.unwrap()).collect();
+    // The drawing has to hold together: every bond one unit long, no two atoms in one place.
+    for a in 0..n {
+        for &b in &adj[a] {
+            if (((pos[a].0 - pos[b].0).powi(2) + (pos[a].1 - pos[b].1).powi(2)).sqrt() - 1.0).abs() > 0.02 {
+                return None;
+            }
+        }
+        for b in 0..a {
+            if (pos[a].0 - pos[b].0).abs() < 0.1 && (pos[a].1 - pos[b].1).abs() < 0.1 {
+                return None;
+            }
+        }
+    }
+    Some((pos, centre))
+}
+
+/// of the lattice: six turns, each as drawn and mirrored, scored as P-25.3.2.5.1 says.
+pub(crate) fn hex_starts(c: &Cata, adj: &[Vec<usize>]) -> Option<Vec<(usize, bool)>> {
+    let (pos, centre) = hex_layout(c, adj)?;
+    let mut best: Option<((i64, i64, i64, i64), Vec<(usize, bool)>)> = None;
+    for turn in 0..6 {
+        for flip in [false, true] {
+            let th = turn as f64 * std::f64::consts::FRAC_PI_3;
+            let xf = |p: (f64, f64)| {
+                let (x, y) = (p.0 * th.cos() - p.1 * th.sin(), p.0 * th.sin() + p.1 * th.cos());
+                if flip {
+                    (-x, y)
+                } else {
+                    (x, y)
+                }
+            };
+            let ctr: Vec<(f64, f64)> = centre.iter().map(|&p| xf(p)).collect();
+            let at: Vec<(f64, f64)> = pos.iter().map(|&p| xf(p)).collect();
+            // P-25.3.2.5.1: the horizontal row holding the most rings, then the quadrants about
+            // its centre. A ring an axis divides counts as halves, one on both axes as quarters.
+            let rows: Vec<f64> = {
+                let mut ys: Vec<f64> = Vec::new();
+                for p in &ctr {
+                    if !ys.iter().any(|y: &f64| (y - p.1).abs() < 0.1) {
+                        ys.push(p.1);
+                    }
+                }
+                ys
+            };
+            let most = rows.iter().map(|&y| ctr.iter().filter(|p| (p.1 - y).abs() < 0.1).count()).max().unwrap_or(0);
+            // Where two rows hold as many rings as each other, the axes go through the upper one:
+            // the drawing is the same either way, and this keeps one drawing from being counted
+            // twice over, once for each row.
+            // Two rows may hold as many rings as each other; the axes then go through the upper
+            // one. The book does not say which to take, and this is the reading that gives the
+            // numbering it prints for pyrene.
+            let row_y = rows
+                .iter()
+                .copied()
+                .filter(|&y| ctr.iter().filter(|p| (p.1 - y).abs() < 0.1).count() == most)
+                .fold(f64::MIN, f64::max);
+            {
+                let row: Vec<&(f64, f64)> = ctr.iter().filter(|p| (p.1 - row_y).abs() < 0.1).collect();
+                let mid_x = row.iter().map(|p| p.0).sum::<f64>() / row.len() as f64;
+                // How much of each ring lies on each side of the two axes.
+                let part = |v: f64, axis: f64| {
+                    if v > axis + 0.1 {
+                        1.0
+                    } else if v < axis - 0.1 {
+                        0.0
+                    } else {
+                        0.5
+                    }
+                };
+                let quad = |right: bool, up: bool| -> f64 {
+                    ctr.iter()
+                        .map(|p| {
+                            let x = part(p.0, mid_x);
+                            let y = part(p.1, row_y);
+                            (if right { x } else { 1.0 - x }) * (if up { y } else { 1.0 - y })
+                        })
+                        .sum()
+                };
+                let above: f64 = ctr.iter().map(|p| part(p.1, row_y)).sum();
+                let key = (
+                    -(most as i64),
+                    -(quad(true, true) * 100.0) as i64,
+                    (quad(false, false) * 100.0) as i64,
+                    -(above * 100.0) as i64,
+                );
+                if best.as_ref().is_some_and(|b| b.0 < key) {
+                    continue;
+                }
+                // The uppermost ring, the one furthest right where several are as high
+                // (P-25.3.3.1.1).
+                let top = (0..ctr.len()).fold(0, |b, k| if (ctr[k].1, ctr[k].0) > (ctr[b].1, ctr[b].0) { k } else { b });
+                // In that ring, the atom most counter-clockwise that is not a fusion atom: going
+            // counter-clockwise from the top of the ring, the last one before a fusion atom.
+            let ang = |a: usize| (at[a].1 - ctr[top].1).atan2(at[a].0 - ctr[top].0).to_degrees();
+            let r = &c.rings[top];
+            let back = |k: usize| {
+                // The ring neighbour of r[k] that lies counter-clockwise of it.
+                let (p, q) = (r[(k + 1) % r.len()], r[(k + r.len() - 1) % r.len()]);
+                let turn = |b: usize| (ang(b) - ang(r[k])).rem_euclid(360.0);
+                if turn(p) < turn(q) {
+                    p
+                } else {
+                    q
+                }
+            };
+            let start = (0..r.len())
+                .filter(|&k| !c.is_fusion(r[k]) && c.is_fusion(back(k)))
+                .max_by(|&x, &y| {
+                    let up = |k: usize| {
+                        let a = ang(r[k]);
+                        // Prefer the upper half, and within it the one furthest round.
+                        (a > 0.0, a)
+                    };
+                    up(x).partial_cmp(&up(y)).unwrap_or(std::cmp::Ordering::Equal)
+                })
+                .map(|k| r[k]);
+            let Some(start) = start else { continue };
+            // Which way round the periphery is clockwise in this drawing: the signed area.
+            let area: f64 = (0..c.cyc.len())
+                .map(|k| {
+                    let (p, q) = (at[c.cyc[k]], at[c.cyc[(k + 1) % c.cyc.len()]]);
+                    p.0 * q.1 - q.0 * p.1
+                })
+                .sum();
+            let forward = area < 0.0;
+            if best.as_ref().is_some_and(|b| b.0 == key) {
+                let b = best.as_mut().unwrap();
+                if !b.1.contains(&(start, forward)) {
+                    b.1.push((start, forward));
+                }
+            } else {
+                best = Some((key, vec![(start, forward)]));
+            }
+            }
+        }
+    }
+    best.map(|b| b.1)
+}

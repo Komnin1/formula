@@ -141,7 +141,7 @@ fn read(s: &str, words: &[(String, Vec<String>)], known: &mut HashMap<String, Ve
     let mut out: Vec<String> = Vec::new();
     let mut heads: Vec<(String, &str)> = Vec::new();
     let c = s.chars().next().unwrap();
-    if c.is_ascii() || "′″‴⁰¹²³⁴⁵⁶⁷⁸⁹".contains(c) {
+    if c.is_ascii() || "′″‴⁰¹²³⁴⁵⁶⁷⁸⁹λ".contains(c) {
         heads.push((c.to_string(), &s[c.len_utf8()..]));
     } else {
         for (zh, en) in words {

@@ -183,9 +183,80 @@ pub fn names(g: Option<&'static Grammar>, name: impl Fn() -> (Option<String>, Op
     }
 }
 
+fn labelled_element(g: &Grammar, name: &str) -> Option<String> {
+    const SUP: &str = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+    let open = name.find('[')?;
+    let close = open + name[open..].find(']')?;
+    let inner = &name[open + 1..close];
+    if !inner.starts_with(|c: char| SUP.contains(c)) || inner.contains('-') || inner.ends_with('H') {
+        return None;
+    }
+    let plain = format!("{}{}", &name[..open], &name[close + 1..]);
+    // The English word after the label, and another element's word in its place.
+    let word_end = plain[open..].find(|c: char| !c.is_ascii_lowercase()).map_or(plain.len(), |k| open + k);
+    let word = &plain[open..word_end];
+    let is_element = |w: &str| (1..=103u8).any(|z| crate::salts::element_name(z) == w);
+    // Two other words, so that a first letter shared with one of them ("cobre"/"cinc") doesn't
+    // move the label into the word.
+    let swaps: [&str; 2] = match word {
+        "fluoride" | "chloride" | "iodide" | "oxide" | "sulfide" => ["bromide", "nitride"],
+        "bromide" => ["chloride", "nitride"],
+        "zinc" => ["copper", "iron"],
+        "iron" => ["zinc", "copper"],
+        // "per[⁹⁹Tc]technetate": the anion's stem after "per".
+        w if w.ends_with("ate") && plain[..open].ends_with("per") => ["manganate", "chlorate"],
+        w if is_element(w) => ["zinc", "iron"],
+        _ => return None,
+    };
+    let a = whole(g, &plain)?;
+    let mut at = a.len();
+    for swap in swaps {
+        let other = format!("{}{}{}", &plain[..open], swap, &plain[word_end..]);
+        let Some(b) = whole(g, &other) else { continue };
+        let common = a.char_indices().zip(b.chars()).find(|((_, x), y)| x != y).map(|((k, _), _)| k).unwrap_or(a.len());
+        at = at.min(common);
+    }
+    if at >= a.len() {
+        return None;
+    }
+    Some(format!("{}[{}]{}", &a[..at], inner, &a[at..]))
+}
+
 /// A whole name in `g`, with the amine-oxide class word: "N,N-диметилметанамин-N-оксид",
 /// "N-oxyde de N,N-diméthylméthanamine".
+/// A salt whose cation carries a multiplying prefix, as a preferred English name does
+/// ("disodium sulfate"): the bare name ("sodium sulfate"), which is the form the other languages
+/// write. None when the name is not one of those.
+fn without_cation_multiplier(name: &str) -> Option<String> {
+    let (first, rest) = name.split_once(' ')?;
+    if rest.contains(' ') && !rest.starts_with("hydrogen ") && !rest.starts_with("dihydrogen ") {
+        return None;
+    }
+    for p in ["di", "tri", "tetra", "penta", "hexa"] {
+        let Some(bare) = first.strip_prefix(p) else { continue };
+        // Only a metal's or ammonium's: "dinitrogen pentaoxide" is not a salt, and its own
+        // prefix is part of the name.
+        let cation = bare == "ammonium" || (1..=95u8).any(|z| crate::salts::is_metal(z) && crate::salts::element_name(z) == bare);
+        if cation {
+            return Some(format!("{bare} {rest}"));
+        }
+    }
+    None
+}
+
 fn whole(g: &Grammar, name: &str) -> Option<String> {
+    // The other languages write no multiplying prefix on a salt's cation.
+    if let Some(bare) = without_cation_multiplier(name) {
+        if let Some(n) = whole(g, &bare) {
+            return Some(n);
+        }
+    }
+    // A labelled metal or one-atom ion ("[⁶⁴Cu]copper(II) chloride"): the name without the
+    // label, the label put before the element's word. Where that word starts is found by
+    // writing the name once more with another element in its place ("zinc(II) chloride").
+    if let Some(n) = labelled_element(g, name) {
+        return Some(n);
+    }
     if let Some(base) = name.strip_suffix(" N-oxide") {
         let b = (g.whole)(base)?;
         return Some(match g.code {

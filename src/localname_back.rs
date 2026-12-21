@@ -163,6 +163,11 @@ pub fn check(code: &str, english: &dyn Fn(&str) -> Vec<String>, skip: &dyn Fn(&s
         }
     }
     println!("{code}: {read} names read back, {} read as another structure, {} not read", wrong.len(), unread.len());
+    // All of them, for a closer look: FORMULA_LANG_OUT=dir writes <code>.txt there.
+    if let Some(dir) = std::env::var_os("FORMULA_LANG_OUT") {
+        let text: String = wrong.iter().map(|w| format!("WRONG\t{w}\n")).chain(unread.iter().map(|u| format!("UNREAD\t{u}\n"))).collect();
+        std::fs::write(std::path::Path::new(&dir).join(format!("{code}.txt")), text).unwrap();
+    }
     let some = |v: &[String]| v.iter().take(25).cloned().collect::<Vec<_>>().join("\n");
     assert!(wrong.is_empty() && unread.is_empty() && read > 1000, "{}\n{}", some(&wrong), some(&unread));
 }

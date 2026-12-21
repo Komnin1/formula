@@ -1,0 +1,451 @@
+//! Bridged fused ring systems (P-25.4): a fused ring system with one or more bridges across it,
+//! named by prefixing the bridges with the locants they span — "1,4-epoxynaphthalene",
+//! "9,10-ethanoanthracene", "1,4:6,9-dimethanooxanthrene", "9H-9,10-ethanoacridine".
+//!
+//! The reader builds the whole system as a `Template`, so substituents, suffixes and stereo are
+//! handled like any other ring system's; the namer finds a bridge whose removal leaves a ring
+//! system the fusion modules can name.
+
+use crate::hetero::Template;
+
+const C: u8 = 6;
+const N: u8 = 7;
+const O: u8 = 8;
+const SI: u8 = 14;
+const P: u8 = 15;
+const S: u8 = 16;
+const GE: u8 = 32;
+const SE: u8 = 34;
+const SN: u8 = 50;
+const TE: u8 = 52;
+
+/// The simple bridges of P-25.4.2: the prefix, the elements of the chain in the order the name
+/// implies, and whether the bridge itself is saturated. The forms without "epi" are those a
+/// composite bridge uses after its first component ("epoxysulfanooxy").
+const BRIDGES: &[(&str, &[u8], bool)] = &[
+    ("methano", &[C], true),
+    ("ethano", &[C, C], true),
+    ("propano", &[C, C, C], true),
+    ("butano", &[C, C, C, C], true),
+    ("pentano", &[C, C, C, C, C], true),
+    ("hexano", &[C, C, C, C, C, C], true),
+    ("heptano", &[C, C, C, C, C, C, C], true),
+    ("octano", &[C, C, C, C, C, C, C, C], true),
+    ("etheno", &[C, C], false),
+    ("prop(1)eno", &[C, C, C], false),
+    ("prop(2)eno", &[C, C, C], false),
+    ("but(1)eno", &[C, C, C, C], false),
+    ("but(2)eno", &[C, C, C, C], false),
+    ("but(3)eno", &[C, C, C, C], false),
+    ("buta(1,3)dieno", &[C, C, C, C], false),
+    ("epoxy", &[O], true),
+    ("oxy", &[O], true),
+    ("epidioxy", &[O, O], true),
+    ("dioxy", &[O, O], true),
+    ("epitrioxy", &[O, O, O], true),
+    ("sulfano", &[S], true),
+    ("epithio", &[S], true),
+    ("thio", &[S], true),
+    ("disulfano", &[S, S], true),
+    ("epidithio", &[S, S], true),
+    ("dithio", &[S, S], true),
+    ("selano", &[SE], true),
+    ("episeleno", &[SE], true),
+    ("tellano", &[TE], true),
+    ("epitelluro", &[TE], true),
+    ("azano", &[N], true),
+    ("epimino", &[N], true),
+    ("imino", &[N], true),
+    ("nitrilo", &[N], true),
+    ("diazano", &[N, N], true),
+    ("epidiazano", &[N, N], true),
+    ("hydrazino", &[N, N], true),
+    ("diazeno", &[N, N], false),
+    ("azo", &[N, N], false),
+    ("epitriazano", &[N, N, N], true),
+    ("phosphano", &[P], true),
+    ("epiphosphano", &[P], true),
+    ("silano", &[SI], true),
+    ("germano", &[GE], true),
+    ("stannano", &[SN], true),
+];
+
+/// A bridge read from a name: where it is attached and what it is made of.
+struct Bridge {
+    /// The locants of the fused system it spans, in the order the name cites them.
+    at: Vec<String>,
+    els: Vec<u8>,
+    saturated: bool,
+}
+
+/// The highest plain number among a system's locants: bridge atoms are numbered on from there
+/// (P-25.4.4).
+fn top_locant(labels: &[String]) -> usize {
+    labels
+        .iter()
+        .filter_map(|l| l.chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse::<usize>().ok())
+        .max()
+        .unwrap_or(0)
+}
+
+/// Put the bridges on the parent: the elements, bonds and locants of the whole system.
+/// Bridge atoms are numbered on from the fused system's highest locant, starting at the end
+/// attached to the bridgehead with the highest locant (P-25.4.4).
+fn build(parent: &Template, bridges: &[Bridge]) -> Option<(Vec<u8>, Vec<(usize, usize)>, Vec<String>, Vec<usize>)> {
+    let mut els: Vec<u8> = parent.atoms.iter().map(|a| a.0).collect();
+    let mut labels: Vec<String> = parent.atoms.iter().map(|a| a.1.to_string()).collect();
+    let mut bonds: Vec<(usize, usize)> = parent.bonds.iter().map(|&(a, b)| (a as usize, b as usize)).collect();
+    let mut fixed: Vec<usize> = Vec::new();
+    for b in bridges {
+        if b.at.len() != 2 || b.els.is_empty() {
+            return None;
+        }
+        let pos = |l: &str| labels.iter().position(|x| x == l);
+        let (mut x, mut y) = (pos(&b.at[0])?, pos(&b.at[1])?);
+        // The chain is numbered from the end on the higher-numbered bridgehead.
+        if crate::hetero::locant_key(&labels[x]) > crate::hetero::locant_key(&labels[y]) {
+            std::mem::swap(&mut x, &mut y);
+        }
+        if x == y {
+            return None;
+        }
+        let top = top_locant(&labels);
+        let mut prev = y;
+        for (k, &e) in b.els.iter().enumerate() {
+            els.push(e);
+            labels.push((top + k + 1).to_string());
+            let at = els.len() - 1;
+            if b.saturated {
+                fixed.push(at);
+            }
+            bonds.push((prev, at));
+            prev = at;
+        }
+        bonds.push((prev, x));
+    }
+    Some((els, bonds, labels, fixed))
+}
+
+/// The parent fused ring system a bridged name is built on.
+fn parent_of(name: &str) -> Option<&'static Template> {
+    let n = crate::fused::normalized(name);
+    // The name may be written as the book writes it in a bridged name, with the attached
+    // locant loose: "1-benzopyran" for "[1]benzopyran".
+    let n = if crate::fused::normalized(&crate::fused::cite(&n)) != n && parent_named(&crate::fused::normalized(&crate::fused::cite(&n))).is_some() {
+        crate::fused::normalized(&crate::fused::cite(&n))
+    } else {
+        n
+    };
+    parent_named(&n)
+}
+
+fn parent_named(n: &str) -> Option<&'static Template> {
+    if let Some(t) = crate::hetero::TEMPLATES
+        .iter()
+        .find(|t| crate::fused::normalized(t.name) == n || crate::fused::normalized(&crate::fused::cite(t.name)) == n)
+    {
+        return Some(t);
+    }
+    crate::fused::read(n).into_iter().find(|r| r.start == 0 && r.end == n.len() && r.full).map(|r| r.template)
+}
+
+/// A run of locants in front of a bridge: "9,10", or "1,4:6,9" for the same bridge twice.
+fn locant_sets(s: &str) -> Option<Vec<Vec<String>>> {
+    let sets: Vec<Vec<String>> = s.split(':').map(|g| g.split(',').map(|x| x.to_string()).collect()).collect();
+    if sets.iter().any(|g| g.len() != 2 || g.iter().any(|l| l.is_empty() || !l.starts_with(|c: char| c.is_ascii_digit()))) {
+        return None;
+    }
+    Some(sets)
+}
+
+/// The bridges a name cites in front of its parent, and where the parent's name starts.
+fn read_bridges(s: &str) -> Option<(Vec<Bridge>, usize)> {
+    let mut eaten = 0;
+    let mut out: Vec<Bridge> = Vec::new();
+    loop {
+        // After the first bridge the next one follows a hyphen: "1,4-epoxy-5,8-methano…".
+        let rest = if out.is_empty() { &s[eaten..] } else { s[eaten..].strip_prefix('-').unwrap_or(&s[eaten..]) };
+        if !rest.starts_with(|c: char| c.is_ascii_digit()) {
+            break;
+        }
+        let dash = rest.find('-')?;
+        let Some(sets) = locant_sets(&rest[..dash]) else { break };
+        let mut word = &rest[dash + 1..];
+        // "di", "tri" with the same simple bridge over several pairs of locants; "bis", "tris"
+        // and parentheses with a composite one.
+        let mut want = 1;
+        for (k, m) in [(2, "di"), (3, "tri"), (2, "bis"), (3, "tris")] {
+            if sets.len() == k && word.starts_with(m) {
+                word = &word[m.len()..];
+                want = k;
+                break;
+            }
+        }
+        if sets.len() != want {
+            break;
+        }
+        let word = word.strip_prefix('(').unwrap_or(word);
+        // One simple bridge, or a composite one written as a run of them.
+        let mut els: Vec<u8> = Vec::new();
+        let mut saturated = true;
+        let mut used = 0;
+        loop {
+            let tail = &word[used..];
+            let Some((w, e, sat)) = BRIDGES
+                .iter()
+                .filter(|(w, _, _)| tail.starts_with(w))
+                .max_by_key(|(w, _, _)| w.len())
+            else {
+                break;
+            };
+            els.extend_from_slice(e);
+            saturated &= sat;
+            used += w.len();
+            // Stop where the parent's own name begins: "azo" is a bridge, but the "azo" of
+            // "2,6-ethanoazocino[4,5-b]indol-4-one" is the start of the parent component.
+            let more = &word[used..];
+            if !more.starts_with(')') && (parent_of(more).is_some() || crate::fused::read(more).iter().any(|r| r.start == 0)) {
+                break;
+            }
+        }
+        if els.is_empty() {
+            break;
+        }
+        let after = word[used..].strip_prefix(')').unwrap_or(&word[used..]);
+        for g in &sets {
+            out.push(Bridge { at: g.clone(), els: els.clone(), saturated });
+        }
+        eaten = s.len() - after.len();
+    }
+    if out.is_empty() {
+        return None;
+    }
+    Some((out, eaten))
+}
+
+/// A bridged fused ring system from its name: "1,4-epoxynaphthalene". `shown` is the name the
+/// system is to carry, which is the name as written when it comes from the namer, and the name
+/// with its brackets turned round when it comes from a name being read.
+/// Is this the name of a bridged fused system? Its bridge is saturated where the name says so,
+/// which tells a saturated bridge apart from a path of the ring it spans.
+pub fn is_bridged(name: &str) -> bool {
+    let low = crate::fused::normalized(name);
+    read_bridges(&low).is_some_and(|(_, k)| parent_of(&low[k..]).is_some())
+}
+
+pub fn make(text: &str, shown: &str) -> Option<&'static Template> {
+    let (bridges, at) = read_bridges(text)?;
+    let parent = parent_of(&text[at..])?;
+    let (els, bonds, labels, fixed) = build(parent, &bridges)?;
+    crate::spirofused::keep(shown.to_string(), &els, &labels, &bonds, fixed, Vec::new())
+}
+
+/// A bridged fused ring system from a name as the reader meets it, with round brackets.
+pub fn construct(text: &str) -> Option<&'static Template> {
+    make(text, text)
+}
+
+/// Every bridged fused parent in a name whose brackets are written "( )".
+pub fn read(s: &str) -> Vec<crate::bridged::Reading> {
+    let mut out = Vec::new();
+    for start in 0..s.len() {
+        if !s.is_char_boundary(start) || !s[start..].starts_with(|c: char| c.is_ascii_digit()) {
+            continue;
+        }
+        if start > 0 && s[..start].ends_with(|c: char| c.is_ascii_alphanumeric()) {
+            continue;
+        }
+        let Some((bridges, at)) = read_bridges(&s[start..]) else { continue };
+        // The parent's name is the longest word after the bridges that is a ring system; the
+        // rest of the name is the suffix, so a stem ("naphthalen-2-ol") counts too.
+        let after = &s[start + at..];
+        let off = if after.starts_with('-') { 1 } else { 0 };
+        let tail = &after[off..];
+        let mut end = tail.len();
+        while end > 0 {
+            if !tail.is_char_boundary(end) {
+                end -= 1;
+                continue;
+            }
+            for (word, full) in [(tail[..end].to_string(), true), (format!("{}e", &tail[..end]), false)] {
+                let Some(parent) = parent_of(&word) else { continue };
+                let Some((els, bonds, labels, fixed)) = build(parent, &bridges) else { continue };
+                let name = format!("{}{}", &s[start..start + at], word);
+                let Some(t) = crate::spirofused::keep(crate::fused::normalized(&name), &els, &labels, &bonds, fixed, Vec::new()) else { continue };
+                out.push(crate::bridged::Reading {
+                    start,
+                    end: start + at + off + end,
+                    template: t,
+                    full,
+                    doubles: Vec::new(),
+                    triples: Vec::new(),
+                });
+                break;
+            }
+            if out.last().is_some_and(|r| r.start == start) {
+                break;
+            }
+            end -= 1;
+        }
+    }
+    out
+}
+
+/// The prefix for a bridge the namer may use: a saturated chain of one element ("methano",
+/// "epoxy", "disulfano") or the two carbons of "etheno". The longer unsaturated bridges of
+/// P-25.4.2.1.1, whose names carry the locant of their own double bond, are read but not
+/// written: the saturated name and "etheno" cover what Formula draws.
+fn bridge_word(els: &[u8], saturated: bool) -> Option<&'static str> {
+    if !saturated && !(els == [C, C]) {
+        return None;
+    }
+    BRIDGES
+        .iter()
+        .find(|(w, e, sat)| *e == els && *sat == saturated && !w.starts_with("epi") && !matches!(*w, "oxy" | "thio" | "imino" | "nitrilo" | "azo" | "dioxy" | "dithio" | "hydrazino"))
+        .map(|(w, _, _)| *w)
+}
+
+/// Name a ring system as a fused one with a bridge across it: the bridge is a chain of atoms
+/// whose removal leaves a fused ring system with a name of its own (P-25.4.3.4).
+pub fn name_system(atoms: &[usize], el: &dyn Fn(usize) -> u8, ring_nbs: &dyn Fn(usize) -> Vec<usize>, saturated_at: &dyn Fn(usize) -> bool, order: &dyn Fn(usize, usize) -> u8) -> Option<(&'static Template, Vec<Vec<usize>>)> {
+    let n = atoms.len();
+    if n < 7 || n > 40 {
+        return None;
+    }
+    let pos = |a: usize| atoms.iter().position(|&x| x == a);
+    let adj: Vec<Vec<usize>> = atoms.iter().map(|&a| ring_nbs(a).into_iter().filter_map(pos).collect()).collect();
+    let bonds: usize = adj.iter().map(|x| x.len()).sum::<usize>() / 2;
+    // A bridged fused system has at least three rings: two fused, one made by the bridge.
+    if bonds < n + 2 {
+        return None;
+    }
+    let mut best: Option<(Vec<i64>, String)> = None;
+    // Each chain of atoms between two branch points is a bridge to try.
+    for s in 0..n {
+        if adj[s].len() < 3 {
+            continue;
+        }
+        for &first in &adj[s] {
+            let mut chain = vec![first];
+            while chain.len() <= 8 {
+                let last = *chain.last().unwrap();
+                if adj[last].len() >= 3 {
+                    break;
+                }
+                let Some(&next) = adj[last].iter().find(|&&v| v != s && !chain.contains(&v)) else { break };
+                chain.push(next);
+            }
+            let &far = chain.last().unwrap();
+            if adj[far].len() < 3 || far == s || chain.len() < 2 {
+                continue;
+            }
+            // The bridge is the chain without the bridgehead at its far end.
+            let inner: Vec<usize> = chain[..chain.len() - 1].to_vec();
+            if inner.is_empty() || inner.len() > 8 {
+                continue;
+            }
+            let rest: Vec<usize> = (0..n).filter(|k| !inner.contains(k)).collect();
+            if rest.len() < 8 {
+                continue;
+            }
+            let rest_atoms: Vec<usize> = rest.iter().map(|&k| atoms[k]).collect();
+            let rest_nbs = |a: usize| ring_nbs(a).into_iter().filter(|&b| pos(b).is_some_and(|k| !inner.contains(&k))).collect::<Vec<_>>();
+            let rest_bonds: usize = rest_atoms.iter().map(|&a| rest_nbs(a).len()).sum::<usize>() / 2;
+            if rest_bonds + 1 < rest_atoms.len() + 2 {
+                continue;
+            }
+            let els: Vec<u8> = inner.iter().map(|&k| el(atoms[k])).collect();
+            let sat = inner.iter().all(|&k| saturated_at(atoms[k]));
+            // "etheno" is a double bond between the bridge's two atoms; a triple bond there is
+            // no bridge this module names.
+            if !sat && !(inner.len() == 2 && matches!(order(atoms[inner[0]], atoms[inner[1]]), 2 | 4)) {
+                continue;
+            }
+            let Some(word) = bridge_word(&els, sat) else { continue };
+            // Saturated positions of the fused system are carried by the name as indicated
+            // hydrogen and hydro prefixes (P-25.7.1.3, P-58.2.3.1): the writer places them.
+            // The fused system that is left, with the name and numbering it has of its own.
+            let all_saturated = rest_atoms.iter().all(|&a| saturated_at(a));
+            let named = crate::hetero::match_system(&rest_atoms, &|i| el(i), &rest_nbs, all_saturated)
+                .map(|(ti, maps)| (&crate::hetero::TEMPLATES[ti], maps))
+                .or_else(|| crate::fused::name_system(&rest_atoms, &|i| el(i), &rest_nbs));
+            let Some((ptpl, pmaps)) = named else { continue };
+            if ptpl.atoms.len() < 8 {
+                continue;
+            }
+            // The fused system to be bridged has as many rings and as many atoms as can be
+            // (P-25.4.3.4.2), and keeps as many of its double bonds as it can, so that a
+            // saturated bridge is preferred to a ring made saturated by "hydro" prefixes (j).
+            let rings = (rest_bonds + 1 - rest_atoms.len()) as i64;
+            let sp3 = rest_atoms.iter().filter(|&&a| saturated_at(a)).count() as i64;
+            for map in &pmaps {
+                let label = |a: usize| map.iter().position(|&x| x == a).map(|k| ptpl.atoms[k].1.to_string());
+                let (Some(la), Some(lb)) = (label(atoms[s]), label(atoms[far])) else { continue };
+                // Divalent symmetric bridges cite their locants in numerical order (P-25.4.3.2.1).
+                let (la, lb) = if crate::hetero::locant_key(&la) <= crate::hetero::locant_key(&lb) { (la, lb) } else { (lb, la) };
+                let key = vec![-rings, -(ptpl.atoms.len() as i64), sp3, crate::hetero::locant_key(&la) as i64, crate::hetero::locant_key(&lb) as i64];
+                let name = format!("{},{}-{}{}", la, lb, word, crate::fused::cite(ptpl.name));
+                if best.as_ref().is_some_and(|b| b.0 <= key) {
+                    continue;
+                }
+                best = Some((key, name));
+            }
+        }
+    }
+    let (_, name) = best.as_ref()?;
+    // The name has to read back as this very system, which `maps_for` settles: it finds how the
+    // template's atoms sit on the drawn ones, and nothing if they do not fit.
+    let t = make(&crate::fused::normalized(name), name)?;
+    let maps = maps_for(t, atoms, el, ring_nbs)?;
+    Some((t, maps))
+}
+
+/// Every way a template's atoms sit on the drawn ones, by walking the graph from each atom
+/// whose element and degree agree.
+pub(crate) fn maps_for(t: &Template, atoms: &[usize], el: &dyn Fn(usize) -> u8, ring_nbs: &dyn Fn(usize) -> Vec<usize>) -> Option<Vec<Vec<usize>>> {
+    let n = t.atoms.len();
+    if n != atoms.len() {
+        return None;
+    }
+    let pos = |a: usize| atoms.iter().position(|&x| x == a);
+    let adj: Vec<Vec<usize>> = atoms.iter().map(|&a| ring_nbs(a).into_iter().filter_map(pos).collect()).collect();
+    let mut tadj = vec![Vec::new(); n];
+    for &(a, b) in t.bonds {
+        tadj[a as usize].push(b as usize);
+        tadj[b as usize].push(a as usize);
+    }
+    let mut out: Vec<Vec<usize>> = Vec::new();
+    let mut map = vec![usize::MAX; n];
+    let mut used = vec![false; n];
+    fn walk(k: usize, n: usize, t: &Template, tadj: &[Vec<usize>], adj: &[Vec<usize>], els: &[u8], map: &mut Vec<usize>, used: &mut Vec<bool>, out: &mut Vec<Vec<usize>>) {
+        if out.len() > 8 {
+            return;
+        }
+        if k == n {
+            out.push(map.clone());
+            return;
+        }
+        for c in 0..n {
+            if used[c] || els[c] != t.atoms[k].0 || adj[c].len() != tadj[k].len() {
+                continue;
+            }
+            if tadj[k].iter().filter(|&&j| j < k).any(|&j| !adj[c].contains(&map[j])) {
+                continue;
+            }
+            if (0..k).any(|j| !tadj[k].contains(&j) && adj[c].contains(&map[j])) {
+                continue;
+            }
+            map[k] = c;
+            used[c] = true;
+            walk(k + 1, n, t, tadj, adj, els, map, used, out);
+            used[c] = false;
+            map[k] = usize::MAX;
+        }
+    }
+    let els: Vec<u8> = atoms.iter().map(|&a| el(a)).collect();
+    walk(0, n, t, &tadj, &adj, &els, &mut map, &mut used, &mut out);
+    if out.is_empty() {
+        return None;
+    }
+    Some(out.into_iter().map(|m| m.into_iter().map(|k| atoms[k]).collect()).collect())
+}

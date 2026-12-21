@@ -41,27 +41,13 @@ use crate::hetero::{self, Template, locant_key};
 /// "dispiro", "trispiro", … by the number of spiro atoms.
 const MULT: [&str; 31] = ["", "", "di", "tri", "tetra", "penta", "hexa", "hepta", "octa", "nona", "deca", "undeca", "dodeca", "trideca", "tetradeca", "pentadeca", "hexadeca", "heptadeca", "octadeca", "nonadeca", "icosa", "henicosa", "docosa", "tricosa", "tetracosa", "pentacosa", "hexacosa", "heptacosa", "octacosa", "nonacosa", "triaconta"];
 /// Identical components grouped: "bis(cyclopentane)", "tris(bicyclo[2.2.1]heptane)".
-const MULT_GROUP: [&str; 11] = ["", "", "bis", "tris", "tetrakis", "pentakis", "hexakis", "heptakis", "octakis", "nonakis", "decakis"];
+const MULT_GROUP: [&str; 21] = crate::rules::MULT_COMPLEX;
 /// A chain of identical components: "spirobi", "dispiroter", "trispiroquater" (P-24.4, with
 /// the ring assembly numerals).
-const SAME: [&str; 12] = ["", "", "bi", "ter", "quater", "quinque", "sexi", "septi", "octi", "novi", "deci", "undeci"];
+const SAME: [&str; 12] = crate::rules::ASSEMBLY_NUMERALS;
 /// Replacement prefixes in order of citation (P-22.2.2.1.3; the elements the namer takes).
-pub const HETERO: [(u8, &str); 14] = [
-    (8, "oxa"),
-    (16, "thia"),
-    (34, "selena"),
-    (52, "tellura"),
-    (7, "aza"),
-    (15, "phospha"),
-    (33, "arsa"),
-    (51, "stiba"),
-    (83, "bisma"),
-    (14, "sila"),
-    (32, "germa"),
-    (50, "stanna"),
-    (82, "plumba"),
-    (5, "bora"),
-];
+/// Replacement prefixes in decreasing seniority, P-21.2.4 and P-22.2.2.1 (src/iupac_rules.txt).
+pub const HETERO: [(u8, &str); 18] = crate::rules::REPLACEMENT_PREFIXES;
 
 /// A component: its name and atoms in numbering order.
 #[derive(Clone)]
@@ -315,7 +301,7 @@ pub fn monocycle(atoms: &[usize], el: &dyn Fn(usize) -> u8, nbs: &dyn Fn(usize) 
 pub fn read_monocycle(s: &str) -> Vec<Reading> {
     let mut out = Vec::new();
     let b = s.as_bytes();
-    let starts = ["ox", "thi", "selen", "tellur", "az", "phosph", "ars", "stib", "bism", "sil", "germ", "stann", "plumb", "bor", "di", "tri", "tetr", "pent", "hex"];
+    let starts = ["ox", "thi", "selen", "tellur", "az", "phosph", "ars", "stib", "bism", "sil", "germ", "stann", "plumb", "bor", "fluor", "chlor", "brom", "iod", "di", "tri", "tetr", "pent", "hex"];
     for st in 0..s.len() {
         if !s.is_char_boundary(st) {
             continue;
@@ -458,7 +444,7 @@ fn primed(l: &str, level: usize) -> String {
 /// Si, Ge, Sn and Pb, and N, P, As, Sb and Bi with two ring bonds (P-22.2.2.1.4).
 pub fn needs_double(el: u8, deg: usize) -> bool {
     // λ³-iodine in a ring takes a double bond in the mancude parent ("1λ³,2-benziodoxole").
-    matches!(el, 6 | 14 | 32 | 50 | 82) || (matches!(el, 7 | 15 | 33 | 51 | 83 | 53) && deg == 2)
+    (matches!(el, 6 | 14 | 32 | 50 | 82) && deg <= 3) || (matches!(el, 7 | 15 | 33 | 51 | 83 | 53) && deg == 2)
 }
 
 /// The fewest atoms that must carry indicated hydrogen so that every other atom that needs a
@@ -467,6 +453,14 @@ fn indicated_needed(els: &[u8], bonds: &[(usize, usize)], fixed: &[usize]) -> Op
     let n = els.len();
     let deg = |k: usize| bonds.iter().filter(|b| b.0 == k || b.1 == k).count();
     let wants: Vec<usize> = (0..n).filter(|&k| !fixed.contains(&k) && needs_double(els[k], deg(k))).collect();
+    indicated_for(&wants, bonds)
+}
+
+/// The fewest of `wants` that must stay saturated for the rest to pair along `bonds`. The atoms
+/// that want a double bond are given here, so a λ atom's own capacity can be counted in
+/// ("1λ⁴-thiophene" has one indicated hydrogen where thiophene has none, P-22.2.7.1).
+pub(crate) fn indicated_for(wants: &[usize], bonds: &[(usize, usize)]) -> Option<usize> {
+    let wants = wants.to_vec();
     fn pair(left: &[usize], bonds: &[(usize, usize)]) -> bool {
         let Some(&a) = left.first() else { return true };
         for &(x, y) in bonds {
@@ -1304,7 +1298,7 @@ fn read_replacement(s: &str, at: usize) -> (usize, Vec<(String, u8)>) {
             None => (body, 1),
         };
         let Some(body) = body.strip_suffix('-') else { break };
-        let from = body.rfind(|c: char| !(c.is_ascii_alphanumeric() || c == ',' || c == '\'')).map_or(0, |i| i + 1);
+        let from = body.char_indices().rev().find(|(_, c)| !(c.is_ascii_alphanumeric() || *c == ',' || *c == '\'' || matches!(c, '′' | '″' | '‴'))).map_or(0, |(i, c)| i + c.len_utf8());
         let locs: Vec<&str> = body[from..].split(',').collect();
         if locs.len() != m || locs.iter().any(|l| locant_at(l).is_none_or(|x| x.2 != l.len())) {
             break;
@@ -1399,7 +1393,9 @@ pub fn read(s: &str) -> Vec<Reading> {
         let pat = format!("{}spiro{}(", MULT[k - 1], word);
         for (at, _) in s.match_indices(&pat) {
             let Some(head) = s[..at].strip_suffix('-') else { continue };
-            let from = head.rfind(|c: char| !(c.is_ascii_alphanumeric() || c == ',' || c == '\'' || c == ':')).map_or(0, |i| i + 1);
+            // The primes of a locant belong to it; and the index after a character is its
+            // own length away, since a prime is three bytes ("4′").
+            let from = head.char_indices().rev().find(|(_, c)| !(c.is_ascii_alphanumeric() || *c == ',' || *c == '\'' || *c == ':' || matches!(c, '′' | '″' | '‴'))).map_or(0, |(i, c)| i + c.len_utf8());
             let open = at + pat.len() - 1;
             let Some(close) = close_of(s, open) else { continue };
             let Some((c, full)) = comp_and_form(&s[open + 1..close]) else { continue };

@@ -227,6 +227,11 @@ pub fn label_main_element(s: &str) -> u8 {
 }
 
 pub fn atoms_formula(doc: &Doc, atoms: &[usize]) -> (Formula, i32) {
+    // A delocalized drawing (dashed conjugation, P-76) carries the hydrogen of its localized
+    // form: dashed bonds left as single ones would count two hydrogens on every place.
+    if let Some(k) = crate::iupac::delocalized_kekule(doc) {
+        return atoms_formula(&k, atoms);
+    }
     let mut f = Formula::new();
     let mut charge = 0;
     for &i in atoms {

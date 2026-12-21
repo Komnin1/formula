@@ -4458,6 +4458,10 @@ msgid "phosphinate"
 msgstr "次膦酸酯"
 
 #: nmr.rs
+msgid "phosphoramidate"
+msgstr "氨基磷酸酯"
+
+#: nmr.rs
 msgid "phosphine"
 msgstr "膦"
 

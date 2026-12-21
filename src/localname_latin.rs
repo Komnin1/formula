@@ -113,6 +113,10 @@ fn of<const L: usize>(s: &str) -> String {
 /// The group of an ester as a word of its own: "éthyle", "etilo", "etila".
 fn group<const L: usize>(s: &str) -> Option<String> {
     let end = ["", "e", "o", "a"][L];
+    // "bis(propan-2-yl)" → "bis(propan-2-yle)".
+    if let Some(inner) = s.strip_suffix(')').filter(|i| i.ends_with("yl") || i.ends_with("il")) {
+        return Some(format!("{inner}{end})"));
+    }
     (s.ends_with("yl") || s.ends_with("il")).then(|| format!("{s}{end}"))
 }
 
@@ -155,7 +159,7 @@ fn anion<const L: usize>(words: &[&str]) -> Option<String> {
         _ => return None,
     };
     // As in Russian: "hydrogenbenzol-…" would be something else, so only with the short names.
-    let systematic = || if acid.is_empty() && word.ends_with("ate") { piece::<L>(word) } else { None };
+    let systematic = || if acid.is_empty() && (word.ends_with("ate") || word.ends_with("methanide")) { piece::<L>(word) } else { None };
     let name = find::<L>("anions", word).map(str::to_string).or_else(systematic)?;
     Some(joined::<L>(acid, &name))
 }
@@ -180,6 +184,15 @@ fn salt<const L: usize>(words: &[&str]) -> Option<String> {
         if let (Some(h), true) = (hydrate::<L>(last), rest.len() > 1) {
             let s = salt::<L>(rest)?;
             return Some(if L == DE { format!("{s}-{}", capital(&h)) } else { format!("{s} {h}") });
+        }
+    }
+    // An organic cation, one word ending in "-ium": "trifluorométhanesulfonate de
+    // 1-méthylpyridin-1-ium", "1-Methylpyridin-1-ium-tetrafluoroborat".
+    if let [c, rest @ ..] = words {
+        if c.ends_with("ium") && !rest.is_empty() && cation::<L>(c).is_none() {
+            let cat = piece::<L>(c)?;
+            let a = anion::<L>(rest)?;
+            return Some(two_classes::<L>(&[cat], &a));
         }
     }
     let k = words.iter().take_while(|w| cation::<L>(w).is_some()).count();
@@ -277,6 +290,29 @@ pub fn whole<const L: usize>(name: &str) -> Option<String> {
         return Some(format!("{} {or} {b}", whole::<L>(a)?));
     }
     let words: Vec<&str> = name.split(' ').collect();
+    // Sulfonic anhydrides and diacyl peroxides: "Trifluormethansulfonsäureanhydrid",
+    // "anhydride trifluorométhanesulfonique", "peróxido de dibenzoilo".
+    if let Some(acid) = name.strip_suffix(" anhydride") {
+        // A mixed anhydride is named in English alone for now ("acetic benzoic anhydride").
+        if acid.contains(' ') {
+            return None;
+        }
+        let a = whole::<L>(&format!("{acid} acid"))?;
+        return Some(match L {
+            DE => format!("{a}anhydrid"),
+            FR => a.replacen("acide ", "anhydride ", 1),
+            ES => a.replacen("ácido ", "anhídrido ", 1),
+            _ => a.replacen("ácido ", "anidrido ", 1),
+        });
+    }
+    if let Some(head) = name.strip_suffix(" peroxide").filter(|h| !h.contains(' ')) {
+        let g = piece::<L>(head)?;
+        return Some(if L == DE { capital(&format!("{g}peroxid")) } else { format!("{} {}", ["", "peroxyde", "peróxido", "peróxido"][L], of::<L>(&group::<L>(&g)?)) });
+    }
+    // An anion of the table on its own: "hexafluorophosphate", "hydrogen diphosphate".
+    if let Some(a) = find::<L>("anions", name) {
+        return Some(if L == DE { capital(a) } else { a.to_string() });
+    }
     let out = match words[..] {
         // An ending that belongs before "acid" doesn't stand alone.
         [w] if w.ends_with("ic") => None,
@@ -291,20 +327,65 @@ pub fn whole<const L: usize>(name: &str) -> Option<String> {
 /// Esters and other names of two organic parts: "Ethyl-3-methylbutanoat", "3-méthylbutanoate
 /// d’éthyle", "cloruro de acetilo", "óxido de trifenilfosfina".
 fn class<const L: usize>(words: &[&str]) -> Option<String> {
+    // Esters with more than one alkyl group, or with acid hydrogen left: "5-azidopentyl benzyl
+    // 2-cyanoethyl phosphate", "2-aminoethyl dihydrogen phosphate" → "dihydrogénophosphate de
+    // 2-aminoéthyle".
+    if words.len() >= 3 && words[words.len() - 1].ends_with("ate") {
+        let (last, rest) = words.split_last()?;
+        let (h, groups) = match rest.split_last() {
+            Some((&w, g)) if w == "hydrogen" || w == "dihydrogen" => (Some(w), g),
+            _ => (None, rest),
+        };
+        if !groups.is_empty() {
+            let acid = match h {
+                Some(h) => anion::<L>(&[h, last])?,
+                None => piece::<L>(last).or_else(|| find::<L>("anions", last).map(str::to_string))?,
+            };
+            let gs: Vec<String> = groups.iter().map(|g| piece::<L>(g).and_then(|p| if L == DE { Some(p) } else { group::<L>(&p) })).collect::<Option<_>>()?;
+            if L == DE {
+                // "Methyl-(2-phenylethyl)-ethenylphosphonat": each group apart, a compound one in
+                // parentheses, or the groups would read as one.
+                let simple = |g: &str| !g.contains(|c: char| c.is_ascii_digit() || "([{".contains(c)) && g.matches("yl").count() <= 1;
+                let parts: Vec<String> = gs.iter().map(|g| if simple(g) { g.clone() } else { enclose(g) }).collect();
+                return Some(format!("{}-{}", parts.join("-"), acid));
+            }
+            return Some(two_classes::<L>(&gs, &acid));
+        }
+    }
     let [a, b] = *words else { return None };
     let first = piece::<L>(a)?;
     if b.ends_with("ate") {
-        let acid = piece::<L>(b)?;
+        // "4-methoxyphenyl phosphate": the acid's word is an anion of the table.
+        let acid = piece::<L>(b).or_else(|| find::<L>("anions", b).map(str::to_string))?;
         if L != DE {
             return Some(format!("{acid} {}", of::<L>(&group::<L>(&first)?)));
         }
-        let first = if first.chars().any(|c| c.is_ascii_digit() || "([{".contains(c)) { enclose(&first) } else { first };
+        // An N group as the alcohol part ("tert-butylamino benzoate") is enclosed too: glued it
+        // would be an aminobenzoate.
+        let n_group = first.ends_with("amino");
+        // (A multiplied group, "Bis(trimethylsilyl)", is enclosed already.)
+        let multiplied = ["bis(", "tris(", "tetrakis("].iter().any(|m| first.starts_with(m)) && first.ends_with(')');
+        let first = if !multiplied && (first.chars().any(|c| c.is_ascii_digit() || "([{".contains(c)) || n_group) { enclose(&first) } else { first };
         // "Methylacetat", but "Dimethyl-benzol-1,4-dicarboxylat": glued, it would be an acid of
         // dimethylbenzene.
-        let glued = !acid.contains(|c: char| c.is_ascii_digit()) && acid.starts_with(|c: char| c.is_lowercase());
+        let glued = !n_group && !acid.contains(|c: char| c.is_ascii_digit()) && acid.starts_with(|c: char| c.is_lowercase());
         return Some(format!("{first}{}{acid}", if glued { "" } else { "-" }));
     }
-    if matches!(b, "fluoride" | "chloride" | "bromide" | "iodide" | "cyanide" | "azide" | "oxide" | "sulfide" | "selenide") && first.chars().all(|c| c.is_lowercase() || c == '-') {
+    // Acid halides with any groups: "chlorure de pyridine-2-carbonyle", "Butandioyldichlorid",
+    // "dicloruro de butanodioilo".
+    if ["oyl", "carbonyl", "sulfonyl", "acetyl", "formyl"].iter().any(|e| a.ends_with(e)) {
+        for m in ["", "di", "tri", "tetra"] {
+            if let Some(x) = b.strip_prefix(m).filter(|x| matches!(*x, "fluoride" | "chloride" | "bromide" | "iodide")) {
+                let an = find::<L>("anions", x)?;
+                let an = if m.is_empty() { an.to_string() } else { joined::<L>(multiplier::<L>(["di", "tri", "tetra"].into_iter().find(|y| *y == m)?), an) };
+                let g = if L == DE { first } else { group::<L>(&first)? };
+                return Some(two_classes::<L>(&[g], &an));
+            }
+        }
+    }
+    // Oxides and sulfides of phosphines and arsanes with any groups: "(propan-2-yl)phosphine oxide".
+    let hydride = ["phosphine", "phosphane", "arsine", "arsane", "stibine", "stibane"].iter().any(|h| a.ends_with(h));
+    if matches!(b, "fluoride" | "chloride" | "bromide" | "iodide" | "cyanide" | "azide" | "oxide" | "sulfide" | "selenide") && (first.chars().all(|c| c.is_lowercase() || c == '-') || (hydride && matches!(b, "oxide" | "sulfide" | "selenide"))) {
         let first = if matches!(b, "oxide" | "sulfide" | "selenide") { first } else { group::<L>(&first)? };
         return Some(two_classes::<L>(&[first], find::<L>("anions", b)?));
     }

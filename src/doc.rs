@@ -184,6 +184,11 @@ pub struct Atom {
     /// Data from the opened file that this app does not edit, written back on save.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub extra: Option<Box<Extra>>,
+    /// Hydrogens the drawing states, where they take the atom past its usual bonding number
+    /// (λ⁴ sulfur, λ⁵ phosphorus): "[SH2]" in a ring, written in a name as "1λ⁴". Where the
+    /// count is the usual one it is left out and the bonds say it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hydrogens: Option<u8>,
     /// Show this atom's symbol with its hydrogens (a carbon written "CH3"), the count
     /// following its bonds: CH4 → CH3 → CH2 → CH as bonds are added.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -304,7 +309,7 @@ impl Atom {
     }
 
     pub fn new(pos: Pos2, el: u8) -> Self {
-        Atom { pos, el, charge: 0, isotope: 0, radical: 0, label: None, color: None, extra: None, show: false, monomer: None, size: 1.0, charge_off: [0.0; 2], iso_off: [0.0; 2], grouped: 0, font: 1.0 }
+        Atom { pos, el, charge: 0, isotope: 0, radical: 0, label: None, color: None, extra: None, hydrogens: None, show: false, monomer: None, size: 1.0, charge_off: [0.0; 2], iso_off: [0.0; 2], grouped: 0, font: 1.0 }
     }
 
     /// A label that only names one element and its hydrogens ("CH3", "H3C", "CH2", "NH2",
@@ -934,6 +939,11 @@ impl Doc {
         }
         let used = self.bond_order_sum(i) + a.radical as i32;
         let vals = crate::elements::charged_valences(a.el, a.charge as i32);
+        // A stated count of hydrogens, kept only where it takes the atom past its usual bonding
+        // number; the usual counts follow the bonds, as they always have.
+        if let Some(h) = a.hydrogens {
+            return h as i32;
+        }
         // A bond to a metal that takes an atom past its usual valence is a donor bond (the
         // amine nitrogens of a chelator, a pyridine on copper): it adds no hydrogen to reach
         // a higher valence.

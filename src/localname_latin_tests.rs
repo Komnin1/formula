@@ -51,11 +51,31 @@ fn english<const L: usize>(name: &str, parts: &back::Parts) -> Vec<String> {
         let mut out = read(&s);
         if s.ends_with("at") {
             out.extend(back::glued_ester(&s, "yl", parts).into_iter().map(|p| p.replace("furane", "furan").replace("pyrane", "pyran")));
+            // "Methyl-(2-phenylethyl)-ethenylphosphonat": groups apart, then the acid.
+            if let Some((groups, acid)) = de_groups(&s) {
+                let gs: Option<Vec<String>> = groups.iter().map(|g| read(g).into_iter().next()).collect();
+                if let (Some(gs), Some(a)) = (gs, read(&acid).into_iter().next()) {
+                    out.push(format!("{} {}", gs.join(" "), a));
+                }
+            }
         }
         return out;
     }
     if let Some(a) = s.strip_prefix(["", "acide ", "ácido ", "ácido "][L]) {
         return read(a).into_iter().map(|p| format!("{p} acid")).collect();
+    }
+    // "phosphate de méthyle et de 2-phényléthyle" (several groups).
+    for and in [" et de ", " et d’", " y ", " e "] {
+        // The first group may be the one written "d’" ("…dicarboxylate d’éthyle et de méthyle"),
+        // so both joins are tried as the split.
+        for sep in [" de ", " d’"] {
+        if let Some((acid, groups)) = s.split_once(sep).filter(|(_, g)| g.contains(and)) {
+            let gs: Option<Vec<String>> = groups.split(and).map(|g| g.trim_start_matches("d’")).map(|g| read(&g[..g.len() - 1]).into_iter().next()).collect();
+            if let (Some(gs), Some(a)) = (gs, read(acid).into_iter().next()) {
+                return vec![format!("{} {}", gs.join(" "), a)];
+            }
+        }
+        }
     }
     if let Some((acid, group)) = s.split_once(" de ").or_else(|| s.split_once(" d’")) {
         let group = &group[..group.len() - 1];
@@ -149,4 +169,71 @@ fn prefixes_in_their_own_order() {
         let got = ["de", "fr", "es", "pt-BR"].map(|c| super::super::names(super::super::grammar(c), || crate::names::structure_names(&d)).0.unwrap_or_default());
         assert_eq!(got, local, "{smiles}");
     }
+}
+
+/// Which parts of English names have no translation: FORMULA_NAMES_IN (one English name per
+/// line), counts printed per part.
+#[test]
+#[ignore]
+fn debug_untranslated_parts() {
+    let Some(f) = std::env::var_os("FORMULA_NAMES_IN") else { return };
+    let mut count: std::collections::HashMap<String, usize> = Default::default();
+    for n in std::fs::read_to_string(f).unwrap().lines() {
+        if whole::<FR>(n).is_some() {
+            *count.entry("(whole now ok)".into()).or_default() += 1;
+            continue;
+        }
+        let mut found = false;
+        for w in n.split(|c: char| " -,()[]{}′'".contains(c) || c.is_ascii_digit()).filter(|w| w.len() > 2) {
+            if piece::<FR>(w).is_none() && piece::<FR>(&format!("{w}e")).is_none() {
+                *count.entry(w.to_string()).or_default() += 1;
+                found = true;
+            }
+        }
+        if !found {
+            *count.entry("(each part ok, whole fails)".into()).or_default() += 1;
+        }
+    }
+    let mut v: Vec<_> = count.into_iter().collect();
+    v.sort_by(|a, b| b.1.cmp(&a.1));
+    for (w, k) in v.iter().take(60) {
+        println!("{k:5} {w}");
+    }
+}
+
+#[test]
+#[ignore]
+fn debug_untranslated_list() {
+    let Some(f) = std::env::var_os("FORMULA_NAMES_IN") else { return };
+    for n in std::fs::read_to_string(f).unwrap().lines() {
+        if whole::<FR>(n).is_none() {
+            println!("LEFT {n}");
+        }
+    }
+}
+
+/// German ester groups written apart: "methyl-(2-phenylethyl)-ethenylphosphonat" →
+/// (["methyl", "2-phenylethyl"], "ethenylphosphonat").
+fn de_groups(s: &str) -> Option<(Vec<String>, String)> {
+    let mut parts: Vec<String> = Vec::new();
+    let mut depth = 0i32;
+    let mut cur = String::new();
+    for c in s.chars() {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth -= 1,
+            _ => {}
+        }
+        if c == '-' && depth == 0 && (cur.ends_with("yl") || cur.ends_with(')') || cur.ends_with(']')) {
+            parts.push(std::mem::take(&mut cur));
+        } else {
+            cur.push(c);
+        }
+    }
+    let acid = cur;
+    if parts.len() < 2 {
+        return None;
+    }
+    let unwrap = |g: &str| g.strip_prefix(['(', '[']).and_then(|x| x.strip_suffix([')', ']'])).map(str::to_string).unwrap_or_else(|| g.to_string());
+    Some((parts.iter().map(|g| unwrap(g)).collect(), acid))
 }

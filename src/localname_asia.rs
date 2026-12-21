@@ -263,6 +263,14 @@ fn salt<const L: usize>(words: &[&str]) -> Option<String> {
             return Some(format!("{}{space}{h}", salt::<L>(rest)?));
         }
     }
+    // An organic cation, one word ending in "-ium", as a metal: "テトラフルオロホウ酸 1-メチルピリジン-1-イウム".
+    if let [c, rest @ ..] = words {
+        if c.ends_with("ium") && !rest.is_empty() && cation::<L>(c).is_none() {
+            let cat = piece::<L>(c)?;
+            let (a, first) = anion::<L>(rest)?;
+            return Some(if first { format!("{a}{space}{cat}") } else { format!("{cat}{}{a}", linked::<L>(&a)) });
+        }
+    }
     let k = words.iter().take_while(|w| cation::<L>(w).is_some()).count();
     // "hydrogen" is an element, and also part of "hydrogen carbonate".
     let k = if k > 1 && words[k - 1] == "hydrogen" { k - 1 } else { k };
@@ -325,6 +333,22 @@ pub fn whole<const L: usize>(name: &str) -> Option<String> {
         });
     }
     let words: Vec<&str> = name.split(' ').collect();
+    // Sulfonic anhydrides and diacyl peroxides: "…スルホン酸無水物", "過酸化ジベンゾイル".
+    if let Some(acid) = name.strip_suffix(" anhydride") {
+        // A mixed anhydride is named in English alone for now ("acetic benzoic anhydride").
+        if acid.contains(' ') {
+            return None;
+        }
+        let a = whole::<L>(&format!("{acid} acid"))?;
+        return Some(format!("{a}{}", ["無水物", " 무수물"][L]));
+    }
+    if let Some(head) = name.strip_suffix(" peroxide").filter(|h| !h.contains(' ')) {
+        return Some(format!("{}{}", ["過酸化", "과산화 "][L], piece::<L>(head)?));
+    }
+    // An anion of the table on its own: its acid's word as an ion ("ヘキサフルオロリン酸イオン").
+    if let Some(a) = find::<L>("anions", name) {
+        return Some(format!("{a}{}", ["イオン", " 이온"][L]));
+    }
     match words[..] {
         // An ending that belongs before "acid" doesn't stand alone.
         [w] if w.ends_with("ic") => None,
@@ -357,12 +381,24 @@ fn class<const L: usize>(words: &[&str]) -> Option<String> {
     if b == "selenide" {
         return Some(format!("{first}{space}{}", ["セレニド", "셀레나이드"][L]));
     }
-    if !a.ends_with("yl") {
+    // "bis(propan-2-yl) …phosphonate" too.
+    if !a.ends_with("yl") && !a.ends_with("yl)") {
         return None;
     }
     if b.ends_with("ate") {
         return Some(format!("{}{space}{first}", acid::<L>(b)?));
     }
+    // Acid halides with two or more halide groups: "二塩化ブタンジオイル", "ベンゼン-1,4-
+    // ジカルボニル=ジクロリド", "이염화 뷰테인다이오일".
+    let acyl = ["oyl", "carbonyl", "sulfonyl"].iter().any(|e| a.ends_with(e));
+    let (k, b) = match ["di", "tri", "tetra"].iter().position(|m| acyl && b.strip_prefix(m).is_some_and(|x| matches!(x, "fluoride" | "chloride" | "bromide" | "iodide"))) {
+        Some(k) => (Some(k), &b[["di", "tri", "tetra"][k].len()..]),
+        None => (None, b),
+    };
+    let (sound, number) = match k {
+        Some(k) => (["ジ", "トリ", "テトラ"][k], [["二", "三", "四"], ["이", "삼", "사"]][L][k]),
+        None => ("", ""),
+    };
     // "塩化アセチル", but "3-メチルブタノイル=クロリド".
     let by_sound = match b {
         "fluoride" => "フルオリド",
@@ -374,9 +410,9 @@ fn class<const L: usize>(words: &[&str]) -> Option<String> {
         _ => return None,
     };
     if L == JA && first.contains(|c: char| c.is_ascii()) {
-        return Some(format!("{first}={by_sound}"));
+        return Some(format!("{first}={sound}{by_sound}"));
     }
-    Some(format!("{}{space}{first}", find::<L>("anions", b)?))
+    Some(format!("{number}{}{space}{first}", find::<L>("anions", b)?))
 }
 
 #[cfg(test)]

@@ -140,6 +140,7 @@ nitrile | +腈
 carbaldehyde | 甲醛
 carbonitrile | 甲腈
 carboxamid(e) | 甲酰胺
+sulfonimidamid(e) | +磺亚胺酰胺
 sulfonamid(e) | +磺酰胺
 sulfinamid(e) | +亚磺酰胺
 hydrazid(e) | +酰肼
@@ -156,9 +157,12 @@ formohydrazid(e) | 甲酰肼
 ium | +鎓
 oic | +酸
 carboxylic | 甲酸
+sulfonimidic | +磺亚胺酸
 sulfonic | +磺酸
 sulfinic | +亚磺酸
 phosphonic | +膦酸
+arsonic | +胂酸
+arsinic | +次胂酸
 boronic | +硼酸
 acetic | 乙酸
 formic | 甲酸
@@ -313,6 +317,10 @@ phenoxazin(e) | 吩噁嗪
 phenazin(e) | 吩嗪
 oxanthren(e) | 噁蒽
 thianthren(e) | 噻蒽
+chroman(e) | 色满
+isochroman(e) | 异色满
+thiochroman(e) | 硫色满
+porphyrin | 卟啉
 phenanthridin(e) | 菲啶
 phenanthrolin(e) | 菲咯啉
 benzo | 苯并
@@ -333,6 +341,19 @@ quinolino | 喹啉并
 thiazolo | 噻唑并
 oxazolo | 噁唑并
 triazolo | 三唑并
+pyrano | 吡喃并
+thiopyrano | 噻喃并
+chromeno | 色烯并
+dioxolo | 二氧杂环戊烯并
+dioxino | 二噁英并
+oxadiazolo | 噁二唑并
+thiadiazolo | 噻二唑并
+tetrazolo | 四唑并
+isoxazolo | 异噁唑并
+isothiazolo | 异噻唑并
+oxazino | 噁嗪并
+triazino | 三嗪并
+azepino | 氮杂䓬并
 oxa | 氧*
 ox | 氧*
 thia | 硫*
@@ -404,6 +425,8 @@ phosphan(e) | 磷烷
 phosphonium | 鏻
 sulfanium | 锍
 iodanium | 碘鎓
+diazonium | 重氮鎓
+arsonium | 鉮
 phosphanium | 鏻
 arsin(e) | 胂
 stibin(e) | 䏲
@@ -568,6 +591,27 @@ carbonate | 碳酸
 oxalate | 草酸
 borate | 硼酸
 tetrafluoroborate | 四氟硼酸
+phosphinate | 次膦酸
+triphosphate | 三磷酸
+hydrogen diphosphate | 焦磷酸氢
+phosphorochloridate | 氯磷酸
+phosphorodichloridite | 二氯亚磷酸
+phosphoramidite | 氨基亚磷酸
+phosphorodithioate | 二硫代磷酸
+hexafluoroantimonate | 六氟锑酸
+hexafluoroarsenate | 六氟砷酸
+tetrahydridoaluminate | 四氢铝酸
+tris(acetyloxy)hydridoborate | 三(乙酰氧基)氢硼酸
+cyanotrihydridoborate | 氰基三氢硼酸
+tetrahydridoborate | 四氢硼酸
+(²H₄)borohydride | (²H₄)硼氢酸
+amide | 氨基
+trithiocarbonate | 三硫代碳酸
+sulfamate | 氨基磺酸
+chlorosulfamate | 氯氨基磺酸
+pertechnetate | 高锝酸
+perrhenate | 高铼酸
+trioxidophosphate(3−) | 三氧代磷酸(3−)
 aluminate | 铝酸
 silicate | 硅酸
 hexafluorosilicate | 六氟硅酸
@@ -656,6 +700,8 @@ phosphoric acid | 磷酸
 phosphonic acid | 膦酸
 phosphorous acid | 亚磷酸
 phosphinic acid | 次膦酸
+arsonic acid | 胂酸
+arsinic acid | 次胂酸
 diphosphoric acid | 焦磷酸
 arsenic acid | 砷酸
 arsenous acid | 亚砷酸
@@ -676,6 +722,10 @@ iodic acid | 碘酸
 periodic acid | 高碘酸
 orthoperiodic acid | 原高碘酸
 boric acid | 硼酸
+boronic acid | 二羟基硼烷
+difluoroborinic acid | 二氟次硼酸
+(²H₂)water | (²H₂)水
+(²H₁)water | (²H₁)水
 silicic acid | 硅酸
 selenic acid | 硒酸
 selenous acid | 亚硒酸

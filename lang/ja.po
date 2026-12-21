@@ -4458,6 +4458,10 @@ msgid "phosphinate"
 msgstr "ホスフィン酸エステル"
 
 #: nmr.rs
+msgid "phosphoramidate"
+msgstr "ホスホロアミダート"
+
+#: nmr.rs
 msgid "phosphine"
 msgstr "ホスフィン"
 

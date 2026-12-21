@@ -17,6 +17,10 @@ pub struct Entry {
     pub solvent: String,
     pub h: String,
     pub c: String,
+    /// ¹⁹F, ³¹P and ¹⁵N lists (ppm from CFCl3, 85 % H3PO4 and liquid NH3).
+    pub f: String,
+    pub p: String,
+    pub n: String,
 }
 
 /// The compound blocks of a report ("### COMPOUND" followed by "Key: value" lines).
@@ -42,6 +46,17 @@ pub fn parse_report(text: &str) -> Vec<Entry> {
             "Solvent" => e.solvent = v,
             "1H" => e.h = v,
             "13C" => e.c = v,
+            "19F" => e.f = v,
+            "31P" => e.p = v,
+            "15N" => e.n = v,
+            // Printed on the nitromethane scale: the report adds the line on the NH3 scale. Unless
+            // the printed values are mostly positive: then they were on the NH3 scale already.
+            k if k.starts_with("15N on the liquid-NH3 scale") => {
+                let printed = parse_peaks(&e.n);
+                if printed.iter().filter(|x| x.lo < 0.0).count() * 2 > printed.len() {
+                    e.n = v;
+                }
+            }
             _ => {}
         }
     }
@@ -118,6 +133,8 @@ pub fn parse_peaks(text: &str) -> Vec<ExpPeak> {
             nums.push(v as f64);
         }
         let Some(&last) = nums.last() else { continue };
+        // A range of negative shifts printed "−120.64–120.77": the second sign is the dash.
+        let last = if nums.len() >= 2 && head.contains(['–', '-', '—']) && nums[nums.len() - 2] < 0.0 && last > 0.0 && (nums[nums.len() - 2] + last).abs() < 3.0 { -last } else { last };
         // A range "7.46–7.37": the last two numbers of the head.
         let ranged = nums.len() >= 2 && head.contains(['–', '-', '—']) && (nums[nums.len() - 2] - last).abs() < 3.0;
         let (lo, hi) = if ranged { let a = nums[nums.len() - 2]; (a.min(last), a.max(last)) } else { (last, last) };
@@ -253,6 +270,8 @@ pub struct Compound {
     exp_c: Vec<f64>,
     /// Measured ¹H shifts, proton by proton from high to low, and whether the peak is narrow.
     exp_h: Vec<(f64, bool)>,
+    /// ¹⁹F, ³¹P and ¹⁵N: predicted signals and measured shifts (one per signal, high to low).
+    x: Vec<(u8, Vec<Site>, Vec<f64>)>,
 }
 
 /// Reads a compound of the report. None when its structure can't be used.
@@ -264,7 +283,7 @@ pub fn prepare(e: &Entry) -> Option<Compound> {
     let all: Vec<usize> = (0..doc.atoms.len()).collect();
     let solvent = nmr::solvent_class(&e.solvent);
     let exchange = matches!(e.solvent.as_str(), "CD3OD" | "D2O" | "TFA-d");
-    let p = nmr::predict_with(&doc, &all, Options { db: DbChoice::None, exchange, solvent, ..Default::default() });
+    let p = nmr::predict_with(&doc, &all, Options { db: DbChoice::None, exchange, solvent, all_n: true, ..Default::default() });
     let env = nmr::atom_keys(&doc);
     let sites = |peaks: &[nmr::Peak]| -> Vec<Site> {
         (peaks.iter().filter(|x| x.frac > 0.99))
@@ -294,7 +313,23 @@ pub fn prepare(e: &Entry) -> Option<Compound> {
         8..=12 => 4.0,
         _ => 1.0,
     };
-    Some(Compound { source: e.source.clone(), id: e.id.clone(), solvent, weight, c: sites(&p.c), h: sites(&p.h), exp_c, exp_h })
+    let mut x = Vec::new();
+    // ¹⁹F/³¹P/¹⁵N lists only from the report made for them (IDs FPS-), where the reference, the
+    // scale (¹⁵N converted to liquid NH3) and the range of each value were checked; the other
+    // reports print them as found.
+    let checked = e.id.starts_with("FPS-");
+    for (nucleus, list, peaks, range) in [(19u8, &e.f, &p.f, -320.0..200.0), (31, &e.p, &p.p, -500.0..400.0), (15, &e.n, &p.n, -400.0..1000.0)] {
+        if !checked || list.is_empty() || peaks.is_empty() {
+            continue;
+        }
+        let mut v: Vec<f64> = parse_peaks(list).iter().map(|x| (x.lo + x.hi) / 2.0).filter(|s| range.contains(s)).collect();
+        v.sort_by(|a, b| b.total_cmp(a));
+        v.dedup_by(|a, b| (*a - *b).abs() < 0.02);
+        if !v.is_empty() {
+            x.push((nucleus, sites(peaks), v));
+        }
+    }
+    Some(Compound { source: e.source.clone(), id: e.id.clone(), solvent, weight, c: sites(&p.c), h: sites(&p.h), exp_c, exp_h, x })
 }
 
 /// The measurements of a compound, matched to its signals with the help of the corrections
@@ -315,6 +350,31 @@ pub fn samples(m: &Compound, db: &ShiftDb) -> Vec<Sample> {
             for (i, j) in pairs {
                 if (ps[i] - m.exp_c[j]).abs() < 60.0 {
                     out.push(sample(13, pc[i].1, ps[i], m.exp_c[j]));
+                }
+            }
+        }
+    }
+
+    // ¹⁹F, ³¹P, ¹⁵N: one measured line per set of equivalent atoms, as for ¹³C, with wider limits:
+    // the rules are rougher, and the corrections are what is to be learnt. A compound is used only
+    // when the number of lines matches the number of predicted signals (else which is which is a guess).
+    for (nucleus, sites, exp) in &m.x {
+        let (skip, med, far) = match nucleus {
+            19 => (40.0, 15.0, 80.0),
+            31 => (40.0, 15.0, 80.0),
+            _ => (60.0, 30.0, 150.0),
+        };
+        let mut pc: Vec<(f64, &Site)> = sites.iter().map(|s| (now(*nucleus, s), s)).collect();
+        pc.sort_by(|a, b| b.0.total_cmp(&a.0));
+        if pc.len() != exp.len() {
+            continue;
+        }
+        let ps: Vec<f64> = pc.iter().map(|x| x.0).collect();
+        let pairs = align_all(&ps, exp, skip);
+        if pairs.len() == ps.len() && median_error(&pairs, &ps, exp) < med {
+            for (i, j) in pairs {
+                if (ps[i] - exp[j]).abs() < far {
+                    out.push(sample(*nucleus, pc[i].1, ps[i], exp[j]));
                 }
             }
         }
@@ -365,11 +425,24 @@ pub struct Learning {
     pub least: [f64; 2],
     /// How much each shift of `known_compounds` counts.
     pub known: f64,
+    /// For ¹⁹F, ³¹P and ¹⁵N: evidence needed (as `doubt`), outlier limit and smallest correction
+    /// kept (ppm, one per nucleus).
+    pub doubt_x: [f64; 3],
+    pub outlier_x: [f64; 3],
+    pub least_x: [f64; 3],
+    /// ¹⁹F/³¹P/¹⁵N corrections start at this level of surroundings (0: the kind of group), per
+    /// nucleus: measured best on held-out articles (³¹P and ¹⁵N from the first level).
+    pub x_from: [usize; 3],
+    /// ¹⁹F/³¹P/¹⁵N: largest correction of one key (ppm). A wrongly matched series of compounds
+    /// can't then pull everything that shares its surroundings far off.
+    pub cap_x: [f64; 3],
+    /// ¹⁹F/³¹P/¹⁵N: `doubt_x` times this, per nucleus.
+    pub scale_x: [f64; 3],
 }
 
 impl Default for Learning {
     fn default() -> Self {
-        Learning { doubt: [2.0, 10.0, 50.0], outlier: [0.3, 4.0], passes: 15, articles: 2, least: [0.005, 0.05], known: 5.0 }
+        Learning { doubt: [2.0, 10.0, 50.0], outlier: [0.3, 4.0], passes: 15, articles: 2, least: [0.005, 0.05], known: 5.0, doubt_x: [2.0, 10.0, 50.0], outlier_x: [6.0, 6.0, 12.0], least_x: [0.1, 0.1, 0.2], x_from: [0, 1, 1], cap_x: [10.0, 10.0, 30.0], scale_x: [1.0, 10.0, 1.0] }
     }
 }
 
@@ -382,6 +455,16 @@ const KNOWN: &str = "well-known shifts";
 /// their weight, so that a long series of similar compounds doesn't count more than others.
 pub fn build_db(articles: &[(&str, &[Sample])], o: Learning) -> ShiftDb {
     let fit = |nucleus: u8| {
+        let xi = match nucleus {
+            19 => Some(0),
+            31 => Some(1),
+            15 => Some(2),
+            _ => None,
+        };
+        let doubt = match xi {
+            Some(i) => o.doubt_x.map(|d| d * o.scale_x[i]),
+            None => o.doubt,
+        };
         let mut index: HashMap<u64, u32> = HashMap::new();
         let mut keys: Vec<(u64, f64, u32, u32, u32)> = Vec::new(); // key, doubt, articles, last article, real articles
         let mut rows: Vec<(u32, u32)> = Vec::new(); // (correction, sample)
@@ -397,9 +480,15 @@ pub fn build_db(articles: &[(&str, &[Sample])], o: Learning) -> ShiftDb {
                 share.push(s.weight / (same[&s.keys.tree[3]] as f64).sqrt());
                 let solvent = if s.solvent != 0 { nmr::LEVELS } else { 0 };
                 for (i, k) in nmr::db_keys(nucleus, s.solvent, &s.keys).enumerate() {
+                    // ¹⁹F/³¹P/¹⁵N: no correction for the kind of group alone (level 0, and the same in
+                    // one solvent): the rules' groups are broad, and one value for all of them pulls
+                    // the subtypes the wrong way.
+                    if let Some(n) = xi.map(|x| o.x_from[x]).filter(|n| *n > 0) && (i < n || (nmr::LEVELS..nmr::LEVELS + n).contains(&i)) {
+                        continue;
+                    }
                     let kind = if i < nmr::LEVELS { 0 } else if i < nmr::LEVELS + solvent { 1 } else { 2 };
                     let j = *index.entry(k).or_insert_with(|| {
-                        keys.push((k, o.doubt[kind], 0, u32::MAX, 0));
+                        keys.push((k, doubt[kind], 0, u32::MAX, 0));
                         keys.len() as u32 - 1
                     });
                     let e = &mut keys[j as usize];
@@ -427,7 +516,7 @@ pub fn build_db(articles: &[(&str, &[Sample])], o: Learning) -> ShiftDb {
         }
         let mut value = vec![0.0; keys.len()];
         let mut weight = share.clone();
-        let far = o.outlier[(nucleus == 13) as usize];
+        let far = xi.map_or(o.outlier[(nucleus == 13) as usize], |i| o.outlier_x[i]);
         for _ in 0..o.passes {
             for j in 0..keys.len() {
                 let mine = &of[start[j]..start[j + 1]];
@@ -436,7 +525,10 @@ pub fn build_db(articles: &[(&str, &[Sample])], o: Learning) -> ShiftDb {
                     a += weight[r as usize] * left[r as usize];
                     b += weight[r as usize];
                 }
-                let step = (a - keys[j].1 * value[j]) / (b + keys[j].1);
+                let mut step = (a - keys[j].1 * value[j]) / (b + keys[j].1);
+                if let Some(i) = xi {
+                    step = (value[j] + step).clamp(-o.cap_x[i], o.cap_x[i]) - value[j];
+                }
                 value[j] += step;
                 mine.iter().for_each(|&r| left[r as usize] -= step);
             }
@@ -444,15 +536,16 @@ pub fn build_db(articles: &[(&str, &[Sample])], o: Learning) -> ShiftDb {
                 *w = s * (far / f64::abs(*l).max(far));
             }
         }
-        let least = o.least[(nucleus == 13) as usize];
+        let least = xi.map_or(o.least[(nucleus == 13) as usize], |i| o.least_x[i]);
         let kept = keys.into_iter().zip(value).filter(|(k, v)| k.2 >= o.articles && v.abs() >= least);
         kept.map(|(k, v)| (k.0, (v as f32, k.4.min(255) as u8))).collect::<Vec<_>>()
     };
     let mut db = ShiftDb::default();
     std::thread::scope(|s| {
-        let (h, c) = (s.spawn(|| fit(1)), s.spawn(|| fit(13)));
-        db.map.extend(h.join().unwrap());
-        db.map.extend(c.join().unwrap());
+        let hs: Vec<_> = [1u8, 13, 19, 31, 15].into_iter().map(|n| s.spawn(move || fit(n))).collect();
+        for h in hs {
+            db.map.extend(h.join().unwrap());
+        }
     });
     db
 }
@@ -499,6 +592,39 @@ fn known_compounds(weight: f64) -> Vec<Sample> {
             out.push(Sample { nucleus: 1, solvent: m.solvent, keys: s.keys.clone(), measured, rules: s.shift, predicted: s.shift, what: s.what.clone(), weight });
         }
     }
+    // ¹⁹F and ³¹P of simple compounds (CDCl3; from CFCl3 and 85 % H3PO4): articles seldom report
+    // them, and what is learnt from larger molecules shouldn't move them.
+    for (smiles, nucleus, measured) in [
+        ("Fc1ccccc1", 19u8, -113.1),
+        ("COc1ccc(F)cc1", 19, -124.0),
+        ("FC(F)(F)c1ccccc1", 19, -63.0),
+        ("OC(=O)C(F)(F)F", 19, -76.5),
+        ("FCCCCCC", 19, -218.0),
+        ("Cc1ccc(F)cc1", 19, -118.4),
+        ("FC1CCCCC1", 19, -172.6),
+        ("OCC(F)(F)F", 19, -77.3),
+        ("c1ccc(cc1)P(c1ccccc1)c1ccccc1", 31, -6.0),
+        ("O=P(c1ccccc1)(c1ccccc1)c1ccccc1", 31, 29.0),
+        // Diphenylphosphine oxides: a long series of α-amino ones (27–34) otherwise moves the
+        // shared correction so that simple ones come out 5–13 ppm too high.
+        ("CP(=O)(c1ccccc1)c1ccccc1", 31, 29.6),
+        ("O=P(Cc1ccccc1)(c1ccccc1)c1ccccc1", 31, 29.9),
+        ("CCCCP(=O)(c1ccccc1)c1ccccc1", 31, 32.8),
+        ("O=[PH](c1ccccc1)c1ccccc1", 31, 21.5),
+        ("CCOP(OCC)OCC", 31, 139.0),
+        ("CCOP(=O)(OCC)OCC", 31, -1.0),
+        ("CP(C)C", 31, -62.0),
+        ("C[P+](c1ccccc1)(c1ccccc1)c1ccccc1", 31, 22.0),
+    ] {
+        let Ok(doc) = formats::parse_smiles(smiles) else { continue };
+        let all: Vec<usize> = (0..doc.atoms.len()).collect();
+        let p = nmr::predict_with(&doc, &all, Options { db: DbChoice::None, ..Default::default() });
+        let env = nmr::atom_keys(&doc);
+        let peaks = if nucleus == 19 { &p.f } else { &p.p };
+        let Some(x) = peaks.first() else { continue };
+        let keys = nmr::site_keys(&env[x.atoms[0]], &x.what, 0);
+        out.push(Sample { nucleus, solvent: 1, keys, measured, rules: x.shift, predicted: x.shift, what: x.what.clone(), weight });
+    }
     for (smiles, h, c) in [("CI", 2.16, -21.0), ("CBr", 2.68, 9.6), ("CCl", 3.05, 25.6), ("CF", 4.26, 71.6), ("CO", 3.49, 50.4), ("CN", 2.45, 28.3)] {
         let Some(m) = prepare(&Entry { smiles: smiles.into(), solvent: "CDCl3".into(), ..Default::default() }) else { continue };
         for (nucleus, sites, measured) in [(1, &m.h, h), (13, &m.c, c)] {
@@ -532,6 +658,19 @@ pub fn learn(m: &[Compound], rounds: usize, o: Learning) -> ShiftDb {
 /// that close analogues don't sit on both sides. `part` 0–4 picks which fifth.
 pub fn held_out(source: &str, part: u32) -> bool {
     source.bytes().fold(0u32, |h, b| h.wrapping_mul(31).wrapping_add(b as u32)) % 5 == part
+}
+
+/// ¹⁹F/³¹P/¹⁵N predicted (rules, rules with corrections) and measured shifts of a compound, one
+/// line per nucleus, for a script that compares them: id, article, nucleus, then the lists.
+pub fn comparison_x(m: &Compound, db: &ShiftDb) -> String {
+    let mut out = String::new();
+    for (nucleus, sites, exp) in &m.x {
+        let rules: Vec<String> = sites.iter().map(|s| format!("{:.2}|{}", s.shift, s.what)).collect();
+        let with: Vec<String> = sites.iter().map(|s| format!("{:.2}", s.shift + db.lookup(*nucleus, m.solvent, &s.keys).map_or(0.0, |x| x.0))).collect();
+        let e: Vec<String> = exp.iter().map(|x| format!("{x:.2}")).collect();
+        out += &format!("{}\t{}\t{}\t{}\t{}\t{}\n", m.id, m.source, nucleus, rules.join(" ; "), with.join(" ; "), e.join(" ; "));
+    }
+    out
 }
 
 /// Predicted and measured shifts of a compound as text, for a script that compares them: id,

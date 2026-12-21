@@ -12,15 +12,15 @@ use std::sync::Mutex;
 // Chain stems up to 60 ring atoms, shared with the rest of the namer.
 use crate::iupac::STEMS;
 const RINGS: [&str; 11] = ["", "", "bi", "tri", "tetra", "penta", "hexa", "hepta", "octa", "nona", "deca"];
-const MULT: [&str; 31] = ["", "", "di", "tri", "tetra", "penta", "hexa", "hepta", "octa", "nona", "deca", "undeca", "dodeca", "trideca", "tetradeca", "pentadeca", "hexadeca", "heptadeca", "octadeca", "nonadeca", "icosa", "henicosa", "docosa", "tricosa", "tetracosa", "pentacosa", "hexacosa", "heptacosa", "octacosa", "nonacosa", "triaconta"];
+use crate::rules::MULT;
 
 /// Replacement prefixes in order of seniority (O before S before N…).
 /// Replacement prefixes, with B⁻ ("boranuida", P-31.1.4.2.4) as a stand-in element code.
 pub const BORANUIDA: u8 = 105;
-const HETERO: [(u8, &str); 16] = {
+const HETERO: [(u8, &str); 19] = {
     let h = crate::spirofused::HETERO;
-    // Iodine(III) too, written "11λ³-ioda" and cited first, as halogens are (P-31.1.4.2.4).
-    [(53, "ioda"), h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], h[8], h[9], h[10], h[11], h[12], (BORANUIDA, "boranuida"), h[13]]
+    // The halogens are cited first (P-31.1.4.2.4): "11λ³-ioda". B⁻ goes just before boron.
+    [h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], h[8], h[9], h[10], h[11], h[12], h[13], h[14], h[15], h[16], (BORANUIDA, "boranuida"), h[17]]
 };
 
 /// A von Baeyer or spiro name: `true` for templates made here.
@@ -1010,7 +1010,8 @@ fn read_at(s: &str, at: usize) -> Option<Reading> {
             }
             return None;
         };
-        let from = body.rfind(|c: char| !(c.is_ascii_digit() || c == ',')).map(|i| i + 1).unwrap_or(0);
+        // The byte after the last character that isn't a locant ("1λ⁵,3-": λ is two bytes).
+        let from = body.char_indices().rfind(|&(_, c)| !(c.is_ascii_digit() || c == ',')).map(|(i, c)| i + c.len_utf8()).unwrap_or(0);
         let locs: Vec<usize> = body[from..].split(',').map(|l| l.parse::<usize>().ok().filter(|&x| x >= 1 && x <= n)).collect::<Option<_>>()?;
         if locs.len() != m {
             return None;

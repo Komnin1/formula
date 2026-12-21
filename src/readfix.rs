@@ -1,0 +1,643 @@
+//! Spellings common in published names (ChemDraw and older usage) rewritten into the forms the
+//! name reader knows: "p-tolyl" → "(4-methylphenyl)", "4-fluorobenzyl" → "(4-fluorophenyl)methyl",
+//! "benzo[d]thiazol" → "1,3-benzothiazol", "[1,1′-biphenyl]-4-yl" → "(4-phenylphenyl)",
+//! "(methylthio)" → "(methylsulfanyl)", "1-phenyl-3-methylurea" → "N-phenyl-N′-methylurea".
+//! Used only when a name can't be read as written, so names that read already never change.
+
+/// The name in lower case, rewritten; None when nothing changed.
+pub fn rewrite(name: &str) -> Option<String> {
+    let mut s = name.to_lowercase().replace('\'', "′");
+    let before = s.clone();
+    s = ester_space(&s);
+    s = omitted_locants(&s);
+    // Word for word.
+    for (from, to) in WORDS {
+        if s.contains(from) {
+            // A replacement that starts with a locant needs a hyphen after a prefix:
+            // "2-methylindoline" → "2-methyl-2,3-dihydro-1h-indole".
+            if to.starts_with(|c: char| c.is_ascii_digit()) {
+                let mut out = String::new();
+                let mut rest = s.as_str();
+                while let Some(k) = rest.find(from) {
+                    out.push_str(&rest[..k]);
+                    if out.ends_with(|c: char| c.is_ascii_alphabetic()) {
+                        out.push('-');
+                    }
+                    out.push_str(to);
+                    rest = &rest[k + from.len()..];
+                }
+                out.push_str(rest);
+                s = out;
+            } else {
+                s = s.replace(from, to);
+            }
+        }
+    }
+    s = fusion_locants(&s);
+    s = anamido(&s);
+    // "cis-"/"trans-" at the start: the graph is the same without them.
+    for w in ["trans-", "cis-"] {
+        if let Some(r) = s.strip_prefix(w) {
+            s = r.to_string();
+        }
+    }
+    s = thio_prefixes(&s);
+    s = allyl(&s);
+    s = enclose_ring_yl(&s);
+    s = methylene(&s);
+    s = ethynyl_locant(&s);
+    s = amido_groups(&s);
+    s = oxime(&s);
+    s = substituted_benzyl(&s);
+    s = biphenyl(&s);
+    s = urea_locants(&s);
+    (s != before).then_some(s)
+}
+
+/// Locants the Blue Book leaves out of names on retained stems (P-14.3.4.5, P-14.3.4.6), put
+/// back for the reader: "chloroacetic acid" → "2-chloroacetic acid", "difluoroacetic acid" →
+/// "2,2-difluoroacetic acid". Only one simple prefix, with or without a multiplier.
+fn omitted_locants(s: &str) -> String {
+    const STEMS: [&str; 10] = ["acetic acid", "acetate", "acetamide", "acetaldehyde", "acetonitrile", "acetohydrazide", "acetyl ", "propanedioic acid", "propanediamide", "propanedinitrile"];
+    for stem in STEMS {
+        let Some(head) = s.strip_suffix(stem).or_else(|| stem.ends_with(' ').then(|| s.split_once(stem).map(|x| x.0)).flatten()) else { continue };
+        if head.is_empty() || head.contains(|c: char| c.is_ascii_digit() || c == '(' || c == '[' || c == '-' || c == ' ') {
+            continue;
+        }
+        let n = ["tetra", "tri", "di"].iter().position(|m| head.starts_with(m)).map_or(1, |k| 4 - k);
+        let locants = vec!["2"; n].join(",");
+        return format!("{}-{}{}", locants, head, &s[head.len()..]);
+    }
+    s.to_string()
+}
+
+/// Fixes applied before any reading (the name as written would read as something else):
+/// a missing space after an ester's alkyl group ("methyl-4-(…)benzoate"), and ChemDraw's
+/// "1,1-dioxido" for a ring S(=O)₂ or P=O in a name with no cation ("1,1-dioxo").
+pub fn pre(name: &str) -> String {
+    let s = ester_space(name);
+    if s.contains("ium") || s.contains(' ') && !s.ends_with("oate") && !s.ends_with("sulfonate") && !s.ends_with("carboxylate") {
+        return s;
+    }
+    let mut out = String::new();
+    let mut rest = s.as_str();
+    while let Some(k) = rest.find("oxido") {
+        let head = &rest[..k];
+        let after = &rest[k + 5..];
+        // "1,1-dioxido", "1-oxido": a locant list and a hyphen before, a ring or parent after.
+        // Only "1,1-dioxido" (one atom, two O): the app writes "oxido" for O⁻ itself.
+        let doubled = head.strip_suffix("di").and_then(|h| h.strip_suffix('-')).and_then(|h| {
+            let locs = &h[h.char_indices().rev().find(|(_, c)| !(c.is_ascii_digit() || *c == ',')).map_or(0, |(i, c)| i + c.len_utf8())..];
+            let v: Vec<&str> = locs.split(',').collect();
+            (v.len() == 2 && v[0] == v[1] && !v[0].is_empty()).then_some(head.len() - 2)
+        });
+        if let Some(cut) = doubled.filter(|_| after.starts_with(|c: char| c.is_ascii_alphabetic() || c == '-')) {
+            out.push_str(&head[..cut]);
+            out.push_str("dioxo");
+        } else {
+            out.push_str(&rest[..k + 5]);
+        }
+        rest = after;
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Plain replacements, longest first where one contains another.
+const WORDS: &[(&str, &str)] = &[
+    ("methacrylate", "2-methylprop-2-enoate"),
+    ("methacrylic acid", "2-methylprop-2-enoic acid"),
+    ("acrylate", "prop-2-enoate"),
+    ("acrylic acid", "prop-2-enoic acid"),
+    ("acrylamide", "prop-2-enamide"),
+    ("p-tolyl", "(4-methylphenyl)"),
+    ("m-tolyl", "(3-methylphenyl)"),
+    ("o-tolyl", "(2-methylphenyl)"),
+    ("p-anisyl", "(4-methoxyphenyl)"),
+    ("tosyl", "(4-methylbenzenesulfonyl)"),
+    ("mesyl", "(methanesulfonyl)"),
+    ("phenethyl", "(2-phenylethyl)"),
+    ("divinyl", "diethenyl"),
+    ("vinyl", "ethenyl"),
+    ("diallyl", "bis(prop-2-en-1-yl)"),
+    ("propargyl", "(prop-2-yn-1-yl)"),
+    ("isopentyl", "(3-methylbutyl)"),
+    ("isobutyl", "(2-methylpropyl)"),
+    ("neopentyl", "(2,2-dimethylpropyl)"),
+    ("thioxo", "sulfanylidene"),
+    ("1h-benzo[d]imidazol", "1h-benzimidazol"),
+    ("benzo[d]imidazol", "benzimidazol"),
+    ("benzo[d]thiazol", "1,3-benzothiazol"),
+    ("benzo[d]oxazol", "1,3-benzoxazol"),
+    ("benzo[d]isoxazol", "1,2-benzoxazol"),
+    ("benzo[d]isothiazol", "1,2-benzothiazol"),
+    ("benzo[d][1,3]dioxol", "1,3-benzodioxol"),
+    ("benzo[d][1,3]dioxole", "1,3-benzodioxole"),
+    ("benzo[b][1,4]dioxin", "1,4-benzodioxin"),
+    ("benzo[b][1,4]dioxepin", "1,5-benzodioxepin"),
+    ("benzo[b][1,4]oxazin", "1,4-benzoxazin"),
+    ("benzo[b][1,4]thiazin", "1,4-benzothiazin"),
+    ("benzo[c][1,2,5]oxadiazol", "2,1,3-benzoxadiazol"),
+    ("benzo[c][1,2,5]thiadiazol", "2,1,3-benzothiadiazol"),
+    ("benzo[d][1,2,3]thiadiazol", "1,2,3-benzothiadiazol"),
+    ("benzo[e][1,2,4]triazin", "1,2,4-benzotriazin"),
+    ("benzo[d][1,3]oxazin", "3,1-benzoxazin"),
+    ("benzo[b]thiophen", "1-benzothiophen"),
+    ("benzo[b]furan", "1-benzofuran"),
+    ("benzofuran", "1-benzofuran"),
+    ("1-1-benzofuran", "1-benzofuran"),
+    ("tetrahydro-2h-pyran-", "oxan-"),
+    ("tetrahydro-2h-pyran", "oxane"),
+    ("tetrahydropyran-", "oxan-"),
+    ("tetrahydrofuran-", "oxolan-"),
+    ("tetrahydrofuran", "oxolane"),
+    ("tetrahydrothiophen-", "thiolan-"),
+    ("isoindoline-1,3-dione", "1h-isoindole-1,3(2h)-dione"),
+    ("phenylethynyl", "(2-phenylethynyl)"),
+    ("((2-phenylethynyl))", "(2-phenylethynyl)"),
+    ("methylenedioxy", "methylenedioxy"),
+    ("benzamido", "benzoylamino"),
+    ("adamantan", "tricyclo[3.3.1.1³,⁷]decan"),
+    ("perfluorophenyl", "pentafluorophenyl"),
+    ("perfluoroethyl", "pentafluoroethyl"),
+    ("styryl", "(2-phenylethenyl)"),
+    ("morpholino", "(morpholin-4-yl)"),
+    ("piperidino", "(piperidin-1-yl)"),
+    ("pyrrolidino", "(pyrrolidin-1-yl)"),
+    ("sulfaneyl", "sulfanyl"),
+    ("1,3-dioxoisoindolin-2-yl", "1,3-dioxo-1,3-dihydro-2h-isoindol-2-yl"),
+    ("isoindolin-", "2,3-dihydro-1h-isoindol-"),
+    ("indolin-", "2,3-dihydro-1h-indol-"),
+    ("indoline", "2,3-dihydro-1h-indole"),
+    ("picolinamide", "pyridine-2-carboxamide"),
+    ("picolinate", "pyridine-2-carboxylate"),
+    ("hydrazono", "hydrazinylidene"),
+    ("thiophosphoryl", "phosphorothioyl"),
+    ("diethyl malonate", "diethyl propanedioate"),
+    ("dimethyl malonate", "dimethyl propanedioate"),
+    ("malonate", "propanedioate"),
+    ("malonic acid", "propanedioic acid"),
+    ("malononitrile", "propanedinitrile"),
+    ("isobutyrate", "2-methylpropanoate"),
+    ("butyrate", "butanoate"),
+    ("propionate", "propanoate"),
+    ("propiolate", "prop-2-ynoate"),
+    ("pivalate", "2,2-dimethylpropanoate"),
+    ("valerate", "pentanoate"),
+    ("acetoacetate", "3-oxobutanoate"),
+    ("anilino", "(phenylamino)"),
+    (" cinnamate", " 3-phenylprop-2-enoate"),
+    ("pivaloyl", "2,2-dimethylpropanoyl"),
+    ("palmitoyl", "hexadecanoyl"),
+    ("stearoyl", "octadecanoyl"),
+    ("myristoyl", "tetradecanoyl"),
+    ("lauroyl", "dodecanoyl"),
+    ("isobutyryl", "2-methylpropanoyl"),
+    ("butyryl", "butanoyl"),
+    ("propionyl", "propanoyl"),
+    ("valeryl", "pentanoyl"),
+    ("acetamido", "acetylamino"),
+];
+
+/// "(methylthio)", "4-(phenylthio)": the group "-ylthio" or ")thio" is "-ylsulfanyl".
+fn thio_prefixes(s: &str) -> String {
+    let mut out = String::new();
+    let mut rest = s;
+    while let Some(k) = rest.find("thio") {
+        let after = &rest[k + 4..];
+        let head = &rest[..k];
+        let next = after.chars().next();
+        let group_end = next.is_none_or(|c| !c.is_ascii_alphabetic()) || after.starts_with("phenyl") || after.starts_with("methyl");
+        if group_end && (head.ends_with("yl") || head.ends_with(')') || head.ends_with(']')) {
+            out.push_str(head);
+            out.push_str("sulfanyl");
+        } else {
+            out.push_str(&rest[..k + 4]);
+        }
+        rest = after;
+    }
+    out.push_str(rest);
+    out
+}
+
+/// "tert-butyl-4-(…)piperazine-1-carboxylate", "ethyl4-(…)benzoate": an ester written without
+/// the space after its alkyl group.
+fn ester_space(s: &str) -> String {
+    if s.contains(' ') || !(s.ends_with("oate") || s.ends_with("carboxylate") || s.ends_with("carbamate") || s.ends_with("sulfonate")) {
+        return s.to_string();
+    }
+    for alkyl in ["tert-butyl", "benzyl", "methyl", "ethyl", "propyl", "isopropyl", "butyl", "allyl", "phenyl"] {
+        if let Some(rest) = s.strip_prefix(alkyl) {
+            let rest_t = rest.strip_prefix('-').unwrap_or(rest);
+            if rest_t.starts_with(|c: char| c.is_ascii_digit() || c == '(' || c == '[') {
+                return format!("{} {}", alkyl, rest_t);
+            }
+        }
+    }
+    s.to_string()
+}
+
+/// "allyl" → "(prop-2-en-1-yl)"; "3,3-difluoroallyl" → "(3,3-difluoroprop-2-en-1-yl)".
+fn allyl(s: &str) -> String {
+    let mut s = s.to_string();
+    let mut from = 0;
+    while let Some(k) = s[from..].find("allyl").map(|k| k + from) {
+        let p = prefix_start(&s, k);
+        let ls = s[..p].strip_suffix('-').map(|h| h.char_indices().rfind(|&(_, c)| !(c.is_ascii_digit() || c == ',')).map_or(0, |(i, c)| i + c.len_utf8()));
+        let (start, inner) = match ls.filter(|&ls| p < k && ls + 1 < p) {
+            Some(ls) => (ls, format!("{}prop-2-en-1-yl", &s[ls..k])),
+            None if p == k => (k, "prop-2-en-1-yl".to_string()),
+            None => {
+                from = k + 5;
+                continue;
+            }
+        };
+        let new = format!("({inner})");
+        s = format!("{}{}{}", &s[..start], new, &s[k + 5..]);
+        from = start + new.len();
+    }
+    s
+}
+
+/// "naphthalen-2-ylamino" → "(naphthalen-2-yl)amino", "pyridin-2-ylmethyl" →
+/// "(pyridin-2-yl)methyl": a ring group with its locant inside a longer group.
+fn enclose_ring_yl(s: &str) -> String {
+    let mut s = s.to_string();
+    for next in ["amino", "ethynyl", "methyl", "oxy", "sulfanyl", "carbonyl", "sulfonyl", "ethyl"] {
+        let pat = format!("yl{next}");
+        let mut from = 0;
+        while let Some(k) = s[from..].find(&pat).map(|k| k + from) {
+            // Before "yl": "-2-", a ring word before that.
+            let head = &s[..k];
+            let ok = head.ends_with('-') && head[..head.len() - 1].ends_with(|c: char| c.is_ascii_digit()) && head[..head.len() - 1].trim_end_matches(|c: char| c.is_ascii_digit() || c == ',').ends_with('-');
+            let start = top_start(head);
+            if !ok || start >= k || s[start..k].starts_with('(') {
+                from = k + pat.len();
+                continue;
+            }
+            let new = format!("({}yl){}", &s[start..k], next);
+            s = format!("{}{}{}", &s[..start], new, &s[k + pat.len()..]);
+            from = start + new.len();
+        }
+    }
+    s
+}
+
+/// "propanamido" → "(propanoylamino)", "2-methylpropanamido" likewise.
+fn anamido(s: &str) -> String {
+    let mut s = s.to_string();
+    let mut from = 0;
+    while let Some(k) = s[from..].find("anamido").map(|k| k + from) {
+        let p = prefix_start(&s, k);
+        if p == k {
+            from = k + 7;
+            continue;
+        }
+        let new = format!("({}anoylamino)", &s[p..k]);
+        s = format!("{}{}{}", &s[..p], new, &s[k + 7..]);
+        from = p + new.len();
+    }
+    s
+}
+
+/// ChemDraw's fusion prefixes without their locants: "thiazolo[3,2-a]" → "[1,3]thiazolo[3,2-a]".
+fn fusion_locants(s: &str) -> String {
+    let mut s = s.to_string();
+    for (w, locs) in [("thiazolo[", "[1,3]"), ("oxazolo[", "[1,3]"), ("dioxolo[", "[1,3]"), ("oxadiazolo[", "[1,2,4]"), ("triazolo[", "[1,2,4]")] {
+        let mut from = 0;
+        while let Some(k) = s[from..].find(w).map(|k| k + from) {
+            let before = &s[..k];
+            if before.ends_with(']') || before.ends_with("iso") || before.ends_with("benzo") {
+                from = k + w.len();
+                continue;
+            }
+            s.insert_str(k, locs);
+            from = k + locs.len() + w.len();
+        }
+    }
+    s
+}
+
+/// "2-methylenehexan-1-ol" → "2-methylidenehexan-1-ol" (=CH₂); not "methylenebis", "methylenedioxy".
+fn methylene(s: &str) -> String {
+    let mut out = String::new();
+    let mut rest = s;
+    while let Some(k) = rest.find("methylene") {
+        let after = &rest[k + 9..];
+        out.push_str(&rest[..k]);
+        if after.starts_with("bis") || after.starts_with("dioxy") || after.starts_with("di") {
+            out.push_str("methylene");
+        } else {
+            out.push_str("methylidene");
+        }
+        rest = after;
+    }
+    out.push_str(rest);
+    out
+}
+
+/// "(bromoethynyl)" → "(2-bromoethynyl)": a group on an ethynyl without its locant.
+fn ethynyl_locant(s: &str) -> String {
+    let mut s = s.to_string();
+    let mut from = 0;
+    while let Some(k) = s[from..].find("ethynyl").map(|k| k + from) {
+        let p = prefix_start(&s, k);
+        let pre = &s[p..k];
+        let located = s[..p].ends_with('-') && s[..p.saturating_sub(1)].ends_with(|c: char| c.is_ascii_digit());
+        if p < k && !located && !matches!(pre, "di" | "tri" | "tetra" | "bis" | "tris" | "m" | "-") && !pre.ends_with('-') {
+            s.insert_str(p, "2-");
+            from = k + 2 + 7;
+        } else {
+            from = k + 7;
+        }
+    }
+    s
+}
+
+/// "(methylsulfonamido)" → "((methylsulfonyl)amino)", "(pyrazine-2-carboxamido)" →
+/// "((pyrazine-2-carbonyl)amino)": the amido group of an enclosure.
+fn amido_groups(s: &str) -> String {
+    let mut s = s.to_string();
+    for (word, acyl) in [("sulfonamido", "sulfonyl"), ("carboxamido", "carbonyl")] {
+        let mut from = 0;
+        while let Some(k) = s[from..].find(word).map(|k| k + from) {
+            let end = k + word.len();
+            let start = top_start(&s[..k]);
+            if start == 0 || start >= k || !s[end..].starts_with([')', ']']) {
+                from = end;
+                continue;
+            }
+            let new = format!("({}{})amino", &s[start..k], acyl);
+            s = format!("{}{}{}", &s[..start], new, &s[end..]);
+            from = start + new.len();
+        }
+    }
+    s
+}
+
+/// "1-phenylethan-1-one oxime" → "1-(hydroxyimino)-1-phenylethane".
+fn oxime(s: &str) -> String {
+    let Some(head) = s.strip_suffix(" oxime") else { return s.to_string() };
+    let Some(cut) = head.rfind("-one") else { return s.to_string() };
+    let before = &head[..cut];
+    let Some(dash) = before.rfind('-') else { return s.to_string() };
+    let loc = &before[dash + 1..];
+    if loc.is_empty() || !loc.chars().all(|c| c.is_ascii_digit()) || cut + 4 != head.len() {
+        return s.to_string();
+    }
+    format!("{}-(hydroxyimino)-{}e", loc, &before[..dash])
+}
+
+/// The text of a prefix that ends at `end` (exclusive) in `s`: letters, or one enclosure.
+fn prefix_start(s: &str, end: usize) -> usize {
+    let b = s.as_bytes();
+    let mut i = end;
+    if i > 0 && matches!(b[i - 1], b')' | b']') {
+        let mut depth = 0i32;
+        while i > 0 {
+            i -= 1;
+            match b[i] {
+                b')' | b']' => depth += 1,
+                b'(' | b'[' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        // Letters before it belong to it too ("bis(trifluoromethyl)").
+        while i > 0 && b[i - 1].is_ascii_lowercase() {
+            i -= 1;
+        }
+        return i;
+    }
+    while i > 0 && b[i - 1].is_ascii_lowercase() {
+        i -= 1;
+    }
+    i
+}
+
+/// "4-fluorobenzyl" → "(4-fluorophenyl)methyl"; "3,5-bis(trifluoromethyl)benzyl" likewise.
+fn substituted_benzyl(s: &str) -> String {
+    let mut s = s.to_string();
+    let mut from = 0;
+    while let Some(k) = s[from..].find("benzyl").map(|k| k + from) {
+        let p = prefix_start(&s, k);
+        let ls = s[..p].strip_suffix('-').map(|h| h.char_indices().rfind(|&(_, c)| !(c.is_ascii_digit() || c == ',')).map_or(0, |(i, c)| i + c.len_utf8()));
+        let multiplier = matches!(&s[p..k], "di" | "tri" | "tetra" | "bis" | "tris");
+        if let Some(ls) = ls.filter(|&ls| p < k && ls + 1 < p && !multiplier) {
+            let new = format!("({}phenyl)methyl", &s[ls..k]);
+            s = format!("{}{}{}", &s[..ls], new, &s[k + "benzyl".len()..]);
+            from = ls + new.len();
+        } else {
+            from = k + "benzyl".len();
+        }
+    }
+    s.replace(")methyloxy", ")methoxy")
+}
+
+/// Ring assemblies: "4′-methoxy-[1,1′-biphenyl]-4-yl" → "4-(4-methoxyphenyl)phenyl", and the
+/// parent "4-methoxy-1,1′-biphenyl" → "1-methoxy-4-phenylbenzene" style, the primed groups on
+/// the second ring.
+fn biphenyl(s: &str) -> String {
+    let mut s = s.to_string();
+    for word in ["[1,1′-biphenyl]", "1,1′-biphenyl", "biphenyl"] {
+        let Some(k) = s.find(word) else { continue };
+        // The prefixes written right before it (a run that starts at a word start or an
+        // enclosure opening).
+        let head = &s[..k];
+        let start = top_start(head);
+        let prefixes = head[start..].trim_end_matches('-');
+        let after = &s[k + word.len()..];
+        // "-4-yl", "-4-ol"…: the suffix locant on the first ring.
+        let (attach, tail) = match after.strip_prefix('-').and_then(|a| {
+            let d: String = a.chars().take_while(|c| c.is_ascii_digit()).collect();
+            (!d.is_empty() && a[d.len()..].starts_with('-')).then(|| (d.parse::<usize>().ok(), a[d.len() + 1..].to_string()))
+        }) {
+            Some((Some(n), t)) if (2..=4).contains(&n) => (Some(n), t),
+            _ => (None, after.to_string()),
+        };
+        let Some((a_list, b_list)) = split_primed(prefixes) else { return s };
+        let ring_b = format!("({}phenyl)", join_prefixes(&b_list));
+        let new = match attach {
+            Some(n) => {
+                // Renumber ring A from the attachment: k → (n − k) mod 6 + 1; the other ring at n.
+                let map = |l: usize| ((n as i32 - l as i32).rem_euclid(6) + 1) as usize;
+                let mut a: Vec<(Vec<usize>, String)> = a_list.iter().map(|(ls, g)| (ls.iter().map(|&l| map(l)).collect(), g.clone())).collect();
+                a.push((vec![map(1)], ring_b));
+                let tail_word = tail.strip_prefix("yl").map(|t| format!("phenyl{}", t)).unwrap_or_else(|| format!("benzen-1-{}", tail));
+                format!("{}{}", join_prefixes(&a), tail_word)
+            }
+            None if tail.is_empty() || tail.starts_with(' ') || tail.starts_with(')') || tail.starts_with(']') => {
+                let mut a = a_list.clone();
+                a.push((vec![1], ring_b));
+                format!("{}benzene{}", join_prefixes(&a), tail)
+            }
+            None => return s,
+        };
+        s = format!("{}{}", &s[..start], new);
+        break;
+    }
+    s
+}
+
+/// Where the run of prefixes ending at the end of `head` starts: after the last space or
+/// unmatched opening bracket.
+fn top_start(head: &str) -> usize {
+    let b = head.as_bytes();
+    let mut depth = 0i32;
+    let mut i = b.len();
+    while i > 0 {
+        match b[i - 1] {
+            b')' | b']' | b'}' => depth += 1,
+            b'(' | b'[' | b'{' => {
+                if depth == 0 {
+                    return i;
+                }
+                depth -= 1;
+            }
+            b' ' if depth == 0 => return i,
+            _ => {}
+        }
+        i -= 1;
+    }
+    0
+}
+
+/// "4′-chloro-4-methoxy" → ([(4, methoxy)], [(4, chloro)]); "4,4′-dimethoxy" is split.
+#[allow(clippy::type_complexity)]
+fn split_primed(p: &str) -> Option<(Vec<(Vec<usize>, String)>, Vec<(Vec<usize>, String)>)> {
+    let (mut a, mut b) = (Vec::new(), Vec::new());
+    if p.is_empty() {
+        return Some((a, b));
+    }
+    // Top-level parts: "locants-group" pieces joined by "-".
+    let mut parts: Vec<String> = Vec::new();
+    let mut depth = 0i32;
+    let mut cur = String::new();
+    for c in p.chars() {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth -= 1,
+            _ => {}
+        }
+        if c == '-' && depth == 0 {
+            parts.push(std::mem::take(&mut cur));
+        } else {
+            cur.push(c);
+        }
+    }
+    parts.push(cur);
+    let mut i = 0;
+    while i < parts.len() {
+        let locs = &parts[i];
+        if !locs.chars().all(|c| c.is_ascii_digit() || c == ',' || c == '′') || i + 1 >= parts.len() {
+            return None;
+        }
+        let group = &parts[i + 1];
+        let ls: Vec<&str> = locs.split(',').collect();
+        let mult = ["di", "tri", "tetra", "bis", "tris", "tetrakis"];
+        let bare = if ls.len() > 1 {
+            let m = mult.iter().find(|m| group.starts_with(**m))?;
+            let g = &group[m.len()..];
+            g.strip_prefix('(').and_then(|x| x.strip_suffix(')')).filter(|_| m.ends_with('s')).unwrap_or(g).to_string()
+        } else {
+            group.clone()
+        };
+        let (mut la, mut lb) = (Vec::new(), Vec::new());
+        for l in ls {
+            if let Some(x) = l.strip_suffix('′') {
+                lb.push(x.parse::<usize>().ok()?);
+            } else {
+                la.push(l.parse::<usize>().ok()?);
+            }
+        }
+        if !la.is_empty() {
+            a.push((la, bare.clone()));
+        }
+        if !lb.is_empty() {
+            b.push((lb, bare));
+        }
+        i += 2;
+    }
+    Some((a, b))
+}
+
+/// Groups with their locants as prefixes, in the order given: "4-methoxy-3-(4-chlorophenyl)".
+fn join_prefixes(list: &[(Vec<usize>, String)]) -> String {
+    let mut out = String::new();
+    for (ls, g) in list {
+        if !out.is_empty() {
+            out.push('-');
+        }
+        let mut ls = ls.clone();
+        ls.sort();
+        let k = ls.len();
+        let complex = g.contains(['(', '-', '[']) || g.contains(|c: char| c.is_ascii_digit());
+        let m = match (k, complex) {
+            (1, _) => String::new(),
+            (n, false) => ["", "", "di", "tri", "tetra", "penta"][n.min(5)].to_string(),
+            (n, true) => ["", "", "bis", "tris", "tetrakis", "pentakis"][n.min(5)].to_string(),
+        };
+        let g = if k > 1 && complex && !g.starts_with('(') { format!("({})", g) } else { g.clone() };
+        out.push_str(&format!("{}-{}{}", ls.iter().map(|l| l.to_string()).collect::<Vec<_>>().join(","), m, g));
+    }
+    if !out.is_empty() && !out.ends_with(')') && !out.ends_with(']') {
+        // "4-methoxy" + "phenyl": no hyphen needed.
+    }
+    out
+}
+
+/// ChemDraw numbers urea nitrogens 1 and 3: "1-(4-chlorophenyl)-3-methylurea" →
+/// "N-(4-chlorophenyl)-N′-methylurea".
+fn urea_locants(s: &str) -> String {
+    let Some(head) = s.strip_suffix("urea").or_else(|| s.strip_suffix("thiourea")) else { return s.to_string() };
+    let word = &s[head.len()..];
+    let start = top_start(head);
+    let mut out = String::new();
+    let mut depth = 0i32;
+    let b: Vec<char> = head[start..].chars().collect();
+    let mut i = 0;
+    let mut at_part_start = true;
+    while i < b.len() {
+        let c = b[i];
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth -= 1,
+            _ => {}
+        }
+        if depth == 0 && at_part_start && c.is_ascii_digit() {
+            // A locant list at the top level: "1", "1,3", "1,1".
+            let mut j = i;
+            let mut list = String::new();
+            while j < b.len() && (b[j].is_ascii_digit() || b[j] == ',') {
+                list.push(b[j]);
+                j += 1;
+            }
+            if j < b.len() && b[j] == '-' && list.split(',').all(|l| l == "1" || l == "3") {
+                out.push_str(&list.split(',').map(|l| if l == "1" { "N" } else { "N′" }).collect::<Vec<_>>().join(","));
+                i = j;
+                at_part_start = false;
+                continue;
+            }
+        }
+        at_part_start = depth == 0 && c == '-';
+        out.push(c);
+        i += 1;
+    }
+    format!("{}{}{}", &head[..start], out, word)
+}
+
+#[cfg(test)]
+mod t {
+    use super::rewrite;
+    #[test]
+    fn rewrites() {
+        assert_eq!(rewrite("1-(4-fluorobenzyl)piperidine").unwrap(), "1-((4-fluorophenyl)methyl)piperidine");
+        assert_eq!(rewrite("1-(4-chlorophenyl)-3-methylurea").unwrap(), "N-(4-chlorophenyl)-N′-methylurea");
+        assert_eq!(rewrite("2-(methylthio)pyridine").unwrap(), "2-(methylsulfanyl)pyridine");
+        assert!(rewrite("2-methylthiophene").is_none());
+    }
+}

@@ -1029,7 +1029,7 @@ msgstr "Не удалось прочитать SMILES: {}"
 
 #: app.rs
 msgid "Couldn't read that name: it isn't in the built-in list of known compounds and isn't a systematic name Formula can read (chains, single rings, benzene and common groups). Try the systematic name or SMILES."
-msgstr "Не удалось прочитать название: его нет во встроенном списке известных соединений, и это не систематическое название, понятное Formula (цепи, отдельные кольца, бензол и распространённые группы). Названия вводятся на английском языке. Попробуйте систематическое название или SMILES."
+msgstr "Не удалось прочитать название: его нет во встроенном списке известных соединений, и это не систематическое название, понятное Formula (цепи, отдельные кольца, бензол и распространённые группы). Название можно ввести по-русски или по-английски. Попробуйте систематическое название или SMILES."
 
 #: app.rs
 msgid "Counter-clockwise"
@@ -3637,7 +3637,7 @@ msgstr "Верхний индекс; в редактируемом тексте 
 
 #: app/panels.rs
 msgid "Systematic name worked out from the structure by the IUPAC rules; no online service is used."
-msgstr "Систематическое название, выведенное из структуры по правилам IUPAC (на английском языке); интернет не используется."
+msgstr "Систематическое название, выведенное из структуры по правилам IUPAC; интернет не используется."
 
 #: arrange.rs
 msgid "T/B Centers"
@@ -3897,7 +3897,7 @@ msgstr "Твист"
 
 #: app.rs
 msgid "Type a name (e.g. caffeine, 2-methylbutane, cyclohexane) or SMILES."
-msgstr "Введите название на английском языке (например, caffeine, 2-methylbutane, cyclohexane) или SMILES."
+msgstr "Введите название по-русски или по-английски (например, кофеин, 2-метилбутан, циклогексан) или SMILES."
 
 #: app/menus.rs
 msgid "Click an atom with the Text tool and type a nickname. Some also have a hot key: press it over an atom. Click a nickname below to add it to the drawing."
@@ -4477,7 +4477,7 @@ msgstr "нет данных"
 
 #: app.rs
 msgid "name"
-msgstr "название на английском"
+msgstr "название"
 
 #: xml.rs
 msgid "no XML element found"
@@ -4530,6 +4530,10 @@ msgstr "фосфат"
 #: nmr.rs
 msgid "phosphinate"
 msgstr "фосфинат"
+
+#: nmr.rs
+msgid "phosphoramidate"
+msgstr "фосфорамидат"
 
 #: nmr.rs
 msgid "phosphine"

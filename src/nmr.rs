@@ -84,6 +84,8 @@ struct Mol {
     db: Option<std::sync::Arc<ShiftDb>>,
     /// The solvent, as in `solvent_class`.
     solvent: u8,
+    /// ¹⁵N signals of every nitrogen, not only labelled ones (for learning from spectra at natural abundance).
+    all_n: bool,
 }
 
 impl Mol {
@@ -230,7 +232,7 @@ impl Mol {
             .collect();
         let pos = d.atoms.iter().map(|a| a.pos).collect();
         let charge = d.atoms.iter().map(|a| a.charge).collect();
-        let mut m = Mol { el, h, iso, dn, charge, pos, adj, arom, arom_bond, rings, arings, owner, class: vec![0; n], alive, exchange: false, enrich: 1.0, db: None, solvent: 0 };
+        let mut m = Mol { el, h, iso, dn, charge, pos, adj, arom, arom_bond, rings, arings, owner, class: vec![0; n], alive, exchange: false, enrich: 1.0, db: None, solvent: 0, all_n: false };
         m.class = m.symmetry();
         m
     }
@@ -1692,7 +1694,22 @@ impl Mol {
                         _ => -103.0,
                     }
                 } else if r.len() == 5 {
-                    -125.0
+                    // Five-membered heteroaryl rings (CC BY spectra): next to the ring O or S about
+                    // −131, next to N about −146; further away, with one N about −159 (fluoropyrroles),
+                    // with two (4-fluoropyrazoles) about −180.
+                    let next = het.iter().filter(|y| self.ring_dist(&r, x, **y) == 1).map(|y| self.el[*y]).collect::<Vec<_>>();
+                    let n_n = het.iter().filter(|y| self.el[**y] == 7).count();
+                    if next.iter().any(|e| matches!(e, 8 | 16)) {
+                        -131.0
+                    } else if !next.is_empty() {
+                        -146.0
+                    } else if n_n >= 2 {
+                        -180.0
+                    } else if n_n == 1 {
+                        -159.0
+                    } else {
+                        -125.0
+                    }
                 } else {
                     -113.1
                 };
@@ -1703,6 +1720,18 @@ impl Mol {
                         continue;
                     }
                     for y in self.nbrs(q) {
+                        // The heteroatom of a fused ring: a furan-type O shields ortho and para
+                        // F (7-fluorobenzofurans about −137, 5-fluoro about −120), a pyridine-type N
+                        // ortho (8-fluoroquinolines, 4-fluorobenzimidazoles) about −127 to −134
+                        // (CC BY spectra and the Enamine set of lefshift).
+                        if fused.contains(&y) && !r.contains(&y) {
+                            if self.el[y] == 8 {
+                                s += [-22.0, 0.0, -6.0][d - 1];
+                            } else if self.el[y] == 7 && self.arom[y] && self.adj[y].len() == 2 && self.h[y] == 0 {
+                                s += [-14.0, 0.0, 0.0][d - 1];
+                            }
+                            continue;
+                        }
                         if fused.contains(&y) || self.el[y] <= 1 {
                             continue;
                         }
@@ -1712,7 +1741,35 @@ impl Mol {
                 (s, "ArF")
             }
             6 if self.carbonyl(x) => (if self.nbrs(x).any(|y| self.arom[y]) { 18.0 } else { 45.0 }, "C(O)F"),
-            6 if self.adj[x].iter().any(|(_, o)| *o >= 2) => (-100.0, "=CF"),
+            // Vinyl fluorine; a gem-difluoroalkene R2C=CF2 about −88 (CC BY spectra).
+            // With N on the other alkene carbon (enamides, and rings that are not aromatic here, such as
+            // imidazo[1,2-a]pyridines) about −130; with a C=O or C=N beside the F carbon as well
+            // (5-fluorouracils and 5-fluorocytosines, enaminones) about −167.
+            6 if self.adj[x].iter().any(|(_, o)| *o >= 2) => {
+                let s = if self.nbrs(x).filter(|y| self.el[*y] == 9).count() >= 2 {
+                    -88.0
+                } else {
+                    let other = self.adj[x].iter().find(|(y, o)| *o == 2 && self.el[*y] == 6).map(|(y, _)| *y);
+                    // Only an N that gives its lone pair to the alkene: not one of an amide, imide or
+                    // sulfonamide, an imine N or an azole N (vinyl tetrazoles and enamides stay near
+                    // −100), unless the N is in the F carbon's own ring (a bridgehead N).
+                    let same_ring = |z: usize| self.rings.iter().any(|r| r.contains(&x) && r.contains(&z));
+                    let donor = |c: usize, z: usize| {
+                        self.el[z] == 7
+                            && self.adj[z].iter().all(|(_, o)| *o == 1)
+                            && (!self.arom[z] || same_ring(z))
+                            && (same_ring(z) || !self.nbrs(z).any(|w| w != c && self.adj[w].iter().any(|(v, o)| *o == 2 && matches!(self.el[*v], 8 | 16))))
+                    };
+                    let beta_n = other.is_some_and(|c| self.nbrs(c).any(|z| z != x && donor(c, z)));
+                    let acyl = self.nbrs(x).any(|y| Some(y) != other && self.el[y] == 6 && self.adj[y].iter().any(|(z, o)| *o == 2 && matches!(self.el[*z], 7 | 8)));
+                    match (beta_n, acyl) {
+                        (true, true) => -167.0,
+                        (true, false) => -130.0,
+                        _ => -100.0,
+                    }
+                };
+                (s, "=CF")
+            }
             6 => {
                 let nf = self.nbrs(x).filter(|y| self.el[*y] == 9).count();
                 let others: Vec<usize> = self.nbrs(x).filter(|y| self.el[*y] != 9).collect();
@@ -1738,23 +1795,47 @@ impl Mol {
                         (s, "CF3")
                     }
                     2 => {
-                        let s = if self.h[x] > 0 {
+                        let hal = |z: u8| others.iter().any(|y| self.el[*y] == z);
+                        // CF2 by its two other neighbours (medians of the CC BY spectra): Br −55 (next
+                        // to C=O −61), Cl −65, two O −50, O −73 (with an aryl −65, with a vinyl −69),
+                        // aryl −97, C=O −105, allylic −83, two alkyls −98.
+                        let ar_ = others.iter().any(|y| self.arom[*y]);
+                        let co_ = others.iter().any(|y| self.carbonyl(*y));
+                        let vinyl_ = others.iter().any(|y| self.el[*y] == 6 && !self.arom[*y] && !self.carbonyl(*y) && self.adj[*y].iter().any(|(_, o)| *o >= 2));
+                        let n_o = others.iter().filter(|y| self.el[**y] == 8).count();
+                        let s = if self.h[x] == 0 && hal(35) {
+                            if co_ { -61.0 } else { -55.0 }
+                        } else if self.h[x] == 0 && hal(17) {
+                            -65.0
+                        } else if self.h[x] > 0 {
                             match others.first() {
+                                // H–CF2–CF2–: about −137.
+                                Some(&y) if perfluoro(y) => -137.0,
                                 Some(&y) if self.arom[y] => -110.0,
                                 Some(&y) if self.el[y] == 8 => -82.0,
                                 Some(&y) if self.carbonyl(y) => -127.0,
                                 _ => -120.0,
                             }
+                        } else if n_o >= 2 {
+                            -50.0
                         } else if !others.is_empty() && others.iter().all(|y| perfluoro(*y)) {
                             -123.0
+                        } else if n_o == 1 && others.iter().any(|y| perfluoro(*y)) {
+                            // Perfluoroalkyl ethers R–O–CF2–CF2–: about −87.
+                            -87.0
                         } else if others.iter().any(|y| perfluoro(*y)) {
                             -115.0
-                        } else if others.iter().any(|y| self.arom[*y]) {
-                            -90.0
-                        } else if others.iter().any(|y| self.carbonyl(*y)) {
+                        } else if n_o == 1 {
+                            if ar_ { -65.0 } else if vinyl_ { -69.0 } else { -73.0 }
+                        } else if others.iter().any(|y| self.el[*y] == 7) {
+                            // R–CF2–N about −70.
+                            -70.0
+                        } else if ar_ {
+                            -97.0
+                        } else if co_ {
                             -105.0
-                        } else if others.iter().any(|y| self.el[*y] == 8) {
-                            -80.0
+                        } else if vinyl_ {
+                            -83.0
                         } else {
                             -98.0
                         };
@@ -1762,17 +1843,37 @@ impl Mol {
                     }
                     _ => {
                         let ar = others.iter().any(|y| self.arom[*y]);
+                        // Bromine or chlorine on the same carbon: BrCHF about −148, C(Br)F about −100.
+                        let br = others.iter().any(|y| matches!(self.el[*y], 17 | 35));
+                        // CHF and C–F by what else the carbon carries (medians of the CC BY spectra):
+                        // next to C=O −188 (in a ring −199), benzylic −173, allylic −175, next to O
+                        // −147, between two carbons −182 (in a ring −192); C–F with three carbons −150,
+                        // with an aryl −143, with N −134.
+                        let ring = self.rings.iter().any(|r| r.contains(&x));
+                        let co = others.iter().any(|y| self.carbonyl(*y));
+                        let ox = others.iter().any(|y| self.el[*y] == 8);
+                        let nx = others.iter().any(|y| self.el[*y] == 7);
+                        let vinyl = others.iter().any(|y| self.el[*y] == 6 && !self.arom[*y] && !self.carbonyl(*y) && self.adj[*y].iter().any(|(_, o)| *o >= 2));
                         match self.h[x] {
                             3.. => (-272.0, "CH3F"),
                             2 => (if ar { -207.0 } else { -218.0 }, "CH2F"),
-                            1 => (if ar { -168.0 } else { -178.0 }, "CHF"),
-                            _ => (-138.0, "CF"),
+                            1 if br => (-148.0, "CHF"),
+                            1 if ox => (-147.0, "CHF"),
+                            1 if co => (if ring { -199.0 } else if ar { -182.0 } else { -188.0 }, "CHF"),
+                            1 if ar => (-173.0, "CHF"),
+                            1 if vinyl => (-175.0, "CHF"),
+                            1 => (if ring { -192.0 } else { -182.0 }, "CHF"),
+                            _ if br => (-100.0, "CF"),
+                            _ if ar => (-143.0, "CF"),
+                            _ if nx => (-134.0, "CF"),
+                            _ => (-150.0, "CF"),
                         }
                     }
                 }
             }
             5 => (-152.0, "BF"),
-            14 => (-130.0, "SiF"),
+            // R3Si–F about −170; SiF2 and SiF3 groups further downfield.
+            14 => (if self.nbrs(x).filter(|y| self.el[*y] == 9).count() >= 2 { -140.0 } else { -170.0 }, "SiF"),
             15 => {
                 match self.nbrs(x).filter(|y| self.el[*y] == 9).count() {
                     6.. => (-72.0, "PF6⁻"),
@@ -1787,13 +1888,40 @@ impl Mol {
                     (57.0, "SF6")
                 } else if nf >= 5 {
                     (75.0, "SF5")
+                } else if nf == 4 {
+                    // trans-Ar–SF4–R: about +85 (CC BY spectra).
+                    (85.0, "SF4")
                 } else if self.nbrs(x).any(|y| self.arom[y]) {
                     (66.0, "SO2F")
+                } else if self.nbrs(x).any(|y| self.el[y] == 8 && self.nbrs(y).count() >= 2) {
+                    // Fluorosulfate R–OSO2F, about +38 (CC BY spectra).
+                    (38.0, "OSO2F")
+                } else if self.nbrs(x).any(|y| self.el[y] == 7) {
+                    // Sulfamoyl fluoride R2N–SO2F, about +41.
+                    (41.0, "NSO2F")
+                } else if self.nbrs(x).any(|y| self.el[y] == 6 && self.adj[y].iter().any(|(_, o)| *o >= 2)) {
+                    (61.0, "SO2F")
                 } else {
-                    (52.0, "SO2F")
+                    (58.0, "SO2F")
                 }
             }
-            7 => (40.0, "NF"),
+            7 => {
+                // N–F reagents: N-fluoropyridinium and Selectfluor about +48, NFSI −38,
+                // N-fluorosulfonamides about −35, N-fluoroamides about −70.
+                let sulfonyl = self.nbrs(x).filter(|y| self.el[*y] == 16 && self.adj[*y].iter().filter(|(z, o)| *o == 2 && self.el[*z] == 8).count() >= 2).count();
+                let s = if self.charge[x] > 0 {
+                    48.0
+                } else if sulfonyl >= 2 {
+                    -38.0
+                } else if sulfonyl == 1 {
+                    -35.0
+                } else if self.nbrs(x).any(|y| self.carbonyl(y)) {
+                    -70.0
+                } else {
+                    40.0
+                };
+                (s, "NF")
+            }
             _ => (-150.0, "F"),
         }
     }
@@ -1844,6 +1972,10 @@ impl Mol {
         let mut peaks: Vec<(u64, Peak)> = Vec::new();
         for a in (0..self.el.len()).filter(|&a| self.alive[a] && self.el[a] == 9) {
             let (shift, what) = self.f_shift(a);
+            let (shift, learned) = match self.db_shift(19, a, what, 0) {
+                Some((c, n)) => (shift + c, n),
+                None => (shift, 0),
+            };
             let key = self.class[a];
             if let Some((_, p)) = peaks.iter_mut().find(|(k, p)| *k == key && (p.shift - shift).abs() < 0.05) {
                 p.count += 1;
@@ -1854,7 +1986,7 @@ impl Mol {
             }
             let groups = self.f_couplings(a);
             let mult = mult_name(&groups);
-            peaks.push((key, Peak { shift, atoms: vec![self.owner[a]], count: 1, mult, j: groups.iter().map(|g| g.1).collect(), pattern: groups, what: what.into(), frac: 1.0, learned: 0 }));
+            peaks.push((key, Peak { shift, atoms: vec![self.owner[a]], count: 1, mult, j: groups.iter().map(|g| g.1).collect(), pattern: groups, what: what.into(), frac: 1.0, learned }));
         }
         let mut out: Vec<Peak> = peaks.into_iter().map(|x| x.1).collect();
         out.sort_by(|a, b| b.shift.partial_cmp(&a.shift).unwrap());
@@ -1898,7 +2030,19 @@ impl Mol {
         // Carbon groups: (Grim σ for P(III), oxide increment, phosphonium increment).
         let cgroup = |y: usize| -> (f64, f64, f64) {
             if self.arom[y] {
+                // 2-Furyl and 2-thienyl: P(2-furyl)3 −77, P(2-thienyl)3 −46.
+                if self.nbrs(y).any(|z| self.arom[z] && self.el[z] == 8) {
+                    return (-5.0, -2.3, -0.5);
+                }
+                if self.nbrs(y).any(|z| self.arom[z] && self.el[z] == 16) {
+                    return (5.3, -2.3, -0.5);
+                }
                 return (18.6, -2.3, -0.5);
+            }
+            // Alkynyl (P–C≡C): far upfield of other carbons (Ph2P(O)C≡CR about +5, fitted to the
+            // CC BY spectra of the 19F/31P/15N report).
+            if self.adj[y].iter().any(|(_, o)| *o >= 3) {
+                return (-8.0, -27.0, -12.0);
             }
             if self.adj[y].iter().any(|(_, o)| *o >= 2) {
                 return (14.0, -4.0, -5.0);
@@ -1947,6 +2091,10 @@ impl Mol {
             PKind::Ester => {
                 let s = if n_o >= 3 {
                     -6.0 * o_aryl as f64 - 11.0 * o_p as f64
+                } else if n_n >= 1 && n_o + n_n >= 3 {
+                    // Phosphoramidates (RO)2P(O)NR2 about +8, aryl ProTides about +3.5;
+                    // phosphorodiamidates about +15 (CC BY spectra).
+                    return ((if n_n >= 2 { 15.0 } else { 8.0 }) - 4.5 * o_aryl as f64, txt!("phosphoramidate"));
                 } else if nh > 0 {
                     7.0
                 } else if n_hal > 0 {
@@ -1954,6 +2102,7 @@ impl Mol {
                 } else {
                     // Phosphonate: by the carbon on phosphorus.
                     let base = match carbons.first() {
+                        Some(&y) if self.adj[y].iter().any(|(_, o)| *o >= 3) => -6.0,
                         Some(&y) if self.arom[y] => 19.0,
                         Some(&y) if self.adj[y].iter().any(|(_, o)| *o >= 2) => 17.0,
                         Some(&y) if self.nbrs(y).any(|z| z != p && self.carbonyl(z)) => 20.0,
@@ -1974,9 +2123,20 @@ impl Mol {
                 } else if nh > 0 {
                     21.0
                 } else if n_o == 1 {
-                    50.0 - 9.0 * carbons.iter().filter(|y| self.arom[**y]).count() as f64
+                    // Phosphinates: alkyl2 about 53, aryl about 41, diaryl 32, alkynyl 16 (CC BY spectra).
+                    let alkynyl = carbons.iter().filter(|y| self.adj[**y].iter().any(|(_, o)| *o >= 3)).count();
+                    let vinyl = carbons.iter().filter(|y| !self.arom[**y] && self.adj[**y].iter().any(|(_, o)| *o == 2)).count();
+                    50.0 - 9.0 * carbons.iter().filter(|y| self.arom[**y]).count() as f64 - 12.0 * vinyl as f64 - 34.0 * alkynyl as f64
                 } else {
                     36.0 + carbons.iter().map(|y| cgroup(*y).1).sum::<f64>()
+                };
+                // P=O in a five-membered ring: phospholane oxides about +20, phosphole and
+                // benzophosphole oxides about +10 downfield of open-chain ones (CC BY spectra).
+                let ring5 = self.rings.iter().find(|r| r.len() == 5 && r.contains(&p));
+                let s = s + match ring5 {
+                    Some(r) if r.iter().any(|y| *y != p && (self.arom[*y] || self.adj[*y].iter().any(|(z, o)| *o == 2 && self.el[*z] == 6))) => 10.0,
+                    Some(_) => 20.0,
+                    None => 0.0,
                 };
                 (s, if n_o == 1 { txt!("phosphinate") } else { txt!("phosphine oxide") })
             }
@@ -1985,7 +2145,8 @@ impl Mol {
                     3.. => 68.0,
                     2 => 95.0,
                     1 => 80.0,
-                    _ => 34.0 + carbons.iter().map(|y| if self.arom[*y] { 3.0 } else { 6.0 }).sum::<f64>().min(30.0),
+                    // Vinyl on P=S moves it upfield (Ph2P(S)CH=CR2 about +30).
+                    _ => 34.0 + carbons.iter().map(|y| if self.arom[*y] { 3.0 } else if self.adj[*y].iter().any(|(_, o)| *o >= 3) { -20.0 } else if self.adj[*y].iter().any(|(_, o)| *o == 2) { -10.0 } else { 6.0 }).sum::<f64>().min(30.0),
                 };
                 (s, "P=S")
             }
@@ -1996,6 +2157,11 @@ impl Mol {
         let mut peaks: Vec<(u64, Peak)> = Vec::new();
         for a in (0..self.el.len()).filter(|&a| self.alive[a] && self.el[a] == 15) {
             let (shift, what) = self.p_shift(a);
+            // The aza-ylide value comes from the person's own spectra.
+            let (shift, learned) = match self.db_shift(31, a, what, 0).filter(|_| what != txt!("aza-ylide P=N")) {
+                Some((c, n)) => (shift + c, n),
+                None => (shift, 0),
+            };
             let key = self.class[a];
             if let Some((_, p)) = peaks.iter_mut().find(|(k, p)| *k == key && (p.shift - shift).abs() < 0.05) {
                 p.count += 1;
@@ -2015,7 +2181,7 @@ impl Mol {
                 groups.push((pp, 20.0));
             }
             let mult = mult_name(&groups);
-            peaks.push((key, Peak { shift, atoms: vec![self.owner[a]], count: 1, mult, j: groups.iter().map(|g| g.1).collect(), pattern: groups, what: what.into(), frac: 1.0, learned: 0 }));
+            peaks.push((key, Peak { shift, atoms: vec![self.owner[a]], count: 1, mult, j: groups.iter().map(|g| g.1).collect(), pattern: groups, what: what.into(), frac: 1.0, learned }));
         }
         let mut out: Vec<Peak> = peaks.into_iter().map(|x| x.1).collect();
         out.sort_by(|a, b| b.shift.partial_cmp(&a.shift).unwrap());
@@ -2212,8 +2378,14 @@ impl Mol {
     /// ¹⁵N{¹H} peaks of the ¹⁵N-labelled nitrogens, split by ³¹P, ¹³C and ¹⁵N neighbours.
     fn n_peaks(&self) -> Vec<Peak> {
         let mut peaks: Vec<(u64, Peak)> = Vec::new();
-        for a in (0..self.el.len()).filter(|&a| self.alive[a] && self.el[a] == 7 && self.iso[a] == 15) {
+        for a in (0..self.el.len()).filter(|&a| self.alive[a] && self.el[a] == 7 && (self.iso[a] == 15 || self.all_n)) {
             let (shift, what) = self.n_shift(a);
+            // Groups whose values come from the person's own spectra keep them.
+            let own = [txt!("azide Nα"), txt!("azide Nβ"), txt!("azide Nγ"), txt!("triazene N2"), txt!("triazene N3"), "P=N", txt!("N on phosphorane"), txt!("primary amide"), txt!("secondary amide"), txt!("arylamine N")];
+            let (shift, learned) = match self.db_shift_x(15, a, what).filter(|_| !own.contains(&what)) {
+                Some((c, n)) => (shift + c, n),
+                None => (shift, 0),
+            };
             let key = self.class[a];
             if let Some((_, p)) = peaks.iter_mut().find(|(k, p)| *k == key && (p.shift - shift).abs() < 0.05) {
                 p.count += 1;
@@ -2244,7 +2416,7 @@ impl Mol {
             }
             groups.sort_by(|x, y| y.1.partial_cmp(&x.1).unwrap());
             let mult = mult_name(&groups);
-            peaks.push((key, Peak { shift, atoms: vec![self.owner[a]], count: 1, mult, j: groups.iter().map(|g| g.1).collect(), pattern: groups, what: what.into(), frac: 1.0, learned: 0 }));
+            peaks.push((key, Peak { shift, atoms: vec![self.owner[a]], count: 1, mult, j: groups.iter().map(|g| g.1).collect(), pattern: groups, what: what.into(), frac: 1.0, learned }));
         }
         let mut out: Vec<Peak> = peaks.into_iter().map(|x| x.1).collect();
         out.sort_by(|a, b| b.shift.partial_cmp(&a.shift).unwrap());
@@ -2305,6 +2477,8 @@ pub struct Options {
     /// Measured shifts to use where an atom's surroundings are known: the built-in database
     /// (default), none (rules only), or another one.
     pub db: DbChoice,
+    /// ¹⁵N signals of every nitrogen, not only ¹⁵N-labelled ones.
+    pub all_n: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -2317,7 +2491,7 @@ pub enum DbChoice {
 
 impl Default for Options {
     fn default() -> Self {
-        Options { exchange: false, solvent: 1, enrich: 1.0, db: DbChoice::Builtin }
+        Options { exchange: false, solvent: 1, enrich: 1.0, db: DbChoice::Builtin, all_n: false }
     }
 }
 
@@ -2328,6 +2502,7 @@ pub fn predict_with(doc: &Doc, atoms: &[usize], o: Options) -> Prediction {
     m.exchange = o.exchange;
     m.enrich = o.enrich;
     m.solvent = o.solvent;
+    m.all_n = o.all_n;
     m.db = match o.db {
         DbChoice::Builtin => ShiftDb::builtin(),
         DbChoice::None => None,
@@ -2383,7 +2558,10 @@ pub fn solvent_class(name: &str) -> u8 {
 pub fn db_keys(nucleus: u8, solvent: u8, k: &EnvKeys) -> impl Iterator<Item = u64> + '_ {
     let mix = move |key: u64, solvent: u8, kind: usize| (key ^ (nucleus as u64 | (solvent as u64) << 8 | (kind as u64) << 16)).wrapping_mul(0x9E3779B97F4A7C15) >> 16;
     let tree = move |s: u8| k.tree.iter().enumerate().map(move |(level, x)| mix(*x, s, level));
-    tree(0).chain(tree(solvent).filter(move |_| solvent != 0)).chain(k.paths.iter().map(move |x| mix(*x, 0, 100)))
+    // ¹⁹F, ³¹P, ¹⁵N: a path's effect depends on the kind of group it starts from (a phenyl on a
+    // phosphine oxide isn't one on a phosphine), so their path keys carry it.
+    let own = if matches!(nucleus, 1 | 13) { 0 } else { k.tree[0] };
+    tree(0).chain(tree(solvent).filter(move |_| solvent != 0)).chain(k.paths.iter().map(move |x| mix(*x ^ own, 0, 100)))
 }
 
 /// The keys for one signal of an atom: the kind of group as level 0, and `which` of its two
@@ -2525,6 +2703,13 @@ impl Mol {
             self.env_paths(path, &t, out);
             path.pop();
         }
+    }
+
+    /// The learnt correction for a ¹⁵N signal: the nitrogen itself is labelled (or measured at
+    /// natural abundance), so unlike `db_shift` its own isotope doesn't stop it.
+    fn db_shift_x(&self, nucleus: u8, a: usize, what: &str) -> Option<(f64, u16)> {
+        let db = self.db.as_ref()?;
+        db.lookup(nucleus, self.solvent, &site_keys(&self.env_keys(a), what, 0)).map(|(s, n)| (s, n as u16))
     }
 
     /// The learnt correction for a signal of atom `a`, if the database knows its surroundings.

@@ -4469,6 +4469,10 @@ msgid "phosphinate"
 msgstr "Phosphinat"
 
 #: nmr.rs
+msgid "phosphoramidate"
+msgstr "Phosphoramidat"
+
+#: nmr.rs
 msgid "phosphine"
 msgstr "Phosphin"
 

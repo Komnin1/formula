@@ -124,6 +124,7 @@ nitrile | nitril | nitrile | nitrilo | nitrila
 carbaldehyde | carbaldehyd | carbaldéhyde | carbaldehído | carbaldeído
 carbonitrile | carbonitril | carbonitrile | carbonitrilo | carbonitrila
 carboxamid(e) | carboxamid | carboxamide | carboxamida | carboxamida
+sulfonimidamid(e) | sulfonimidamid | sulfonimidamide | sulfonimidamida | sulfonimidamida
 sulfonamid(e) | sulfonamid | sulfonamide | sulfonamida | sulfonamida
 sulfinamid(e) | sulfinamid | sulfinamide | sulfinamida | sulfinamida
 hydrazid(e) | hydrazid | hydrazide | hidrazida | hidrazida
@@ -140,16 +141,23 @@ formohydrazid(e) | formohydrazid | formohydrazide | formohidrazida | formo-hidra
 carbamat(e) | carbamat | carbamate | carbamato | carbamato
 oat(e) | oat | oate | oato | oato
 carboxylat(e) | carboxylat | carboxylate | carboxilato | carboxilato
+methanide | methanid | méthanure | metanuro | metaneto
+sulfonimidat(e) | sulfonimidat | sulfonimidate | sulfonimidato | sulfonimidato
+dionato | dionato | dionato | dionato | dionato
 sulfonat(e) | sulfonat | sulfonate | sulfonato | sulfonato
+sulfinat(e) | sulfinat | sulfinate | sulfinato | sulfinato
 phosphonat(e) | phosphonat | phosphonate | fosfonato | fosfonato
 olat(e) | olat | olate | olato | olato
 thiolat(e) | thiolat | thiolate | tiolato | tiolato
 ium | ium | ium | io | io
 oic | säure | oïque | oico | oico
 carboxylic | carbonsäure | carboxylique | carboxílico | carboxílico
+sulfonimidic | sulfonimidsäure | sulfonimidique | sulfonimídico | sulfonimídico
 sulfonic | sulfonsäure | sulfonique | sulfónico | sulfônico
 sulfinic | sulfinsäure | sulfinique | sulfínico | sulfínico
 phosphonic | phosphonsäure | phosphonique | fosfónico | fosfônico
+arsonic | arsonsäure | arsonique | arsónico | arsônico
+arsinic | arsinsäure | arsinique | arsínico | arsínico
 boronic | boronsäure | boronique | borónico | borônico
 acetic | essigsäure | acétique | acético | acético
 formic | ameisensäure | formique | fórmico | fórmico
@@ -237,8 +245,10 @@ diazenyl | diazenyl | diazényl | diazenil | diazenil
 azanyl | azanyl | azanyl | azanil | azanil
 hydro | hydro | hydro | hidro | hidro
 phosphoryl | phosphoryl | phosphoryl | fosforil | fosforil
+phosphinoyl | phosphinoyl | phosphinoyl | fosfinoil | fosfinoil
 phosphanyl | phosphanyl | phosphanyl | fosfanil | fosfanil
 phosphono | phosphono | phosphono | fosfono | fosfono
+phosphonato | phosphonato | phosphonato | fosfonato | fosfonato
 borono | borono | borono | borono | borono
 arsanyl | arsanyl | arsanyl | arsanil | arsanil
 stibanyl | stibanyl | stibanyl | estibanil | estibanil
@@ -306,6 +316,13 @@ phenoxazin(e) | phenoxazin | phénoxazine | fenoxazina | fenoxazina
 phenazin(e) | phenazin | phénazine | fenazina | fenazina
 oxanthren(e) | oxanthren | oxanthrène | oxantreno | oxantreno
 thianthren(e) | thianthren | thianthrène | tiantreno | tiantreno
+chroman(e) | chroman | chromane | cromano | cromano
+isochroman(e) | isochroman | isochromane | isocromano | isocromano
+thiochroman(e) | thiochroman | thiochromane | tiocromano | tiocromano
+porphyrin | porphyrin | porphyrine | porfirina | porfirina
+bromol(e) | bromol | bromole | bromol | bromol
+chlorol(e) | chlorol | chlorole | clorol | clorol
+iodol(e) | iodol | iodole | yodol | iodol
 phenanthridin(e) | phenanthridin | phénanthridine | fenantridina | fenantridina
 phenanthrolin(e) | phenanthrolin | phénanthroline | fenantrolina | fenantrolina
 benzo | benzo | benzo | benzo | benzo
@@ -326,6 +343,19 @@ quinolino | chinolino | quinolino | quinolino | quinolino
 thiazolo | thiazolo | thiazolo | tiazolo | tiazolo
 oxazolo | oxazolo | oxazolo | oxazolo | oxazolo
 triazolo | triazolo | triazolo | triazolo | triazolo
+pyrano | pyrano | pyrano | pirano | pirano
+thiopyrano | thiopyrano | thiopyrano | tiopirano | tiopirano
+chromeno | chromeno | chroméno | cromeno | cromeno
+dioxolo | dioxolo | dioxolo | dioxolo | dioxolo
+dioxino | dioxino | dioxino | dioxino | dioxino
+oxadiazolo | oxadiazolo | oxadiazolo | oxadiazolo | oxadiazolo
+thiadiazolo | thiadiazolo | thiadiazolo | tiadiazolo | tiadiazolo
+tetrazolo | tetrazolo | tétrazolo | tetrazolo | tetrazolo
+isoxazolo | isoxazolo | isoxazolo | isoxazolo | isoxazolo
+isothiazolo | isothiazolo | isothiazolo | isotiazolo | isotiazolo
+oxazino | oxazino | oxazino | oxazino | oxazino
+triazino | triazino | triazino | triazino | triazino
+azepino | azepino | azépino | azepino | azepino
 oxa | oxa | oxa | oxa | oxa
 ox | ox | ox | ox | ox
 thia | thia | thia | tia | tia
@@ -353,6 +383,7 @@ stann | stann | stann | estann | estan
 plumba | plumba | plumba | plumba | plumba
 plumb | plumb | plumb | plumb | plumb
 bora | bora | bora | bora | bora
+boranuida | boranuida | boranuida | boranuida | boranuida
 bor | bor | bor | bor | bor
 iridin(e) | iridin | iridine | iridina | iridina
 iran(e) | iran | irane | irano | irano
@@ -383,6 +414,8 @@ phosphan(e) | phosphan | phosphane | fosfano | fosfano
 phosphonium | phosphonium | phosphonium | fosfonio | fosfônio
 sulfanium | sulfanium | sulfanium | sulfanio | sulfânio
 iodanium | iodanium | iodanium | yodanio | iodânio
+diazonium | diazonium | diazonium | diazonio | diazônio
+arsonium | arsonium | arsonium | arsonio | arsônio
 phosphanium | phosphanium | phosphanium | fosfanio | fosfânio
 arsin(e) | arsin | arsine | arsina | arsina
 stibin(e) | stibin | stibine | estibina | estibina
@@ -592,6 +625,27 @@ phosphonate | phosphonat | phosphonate | fosfonato | fosfonato
 carbonate | carbonat | carbonate | carbonato | carbonato
 oxalate | oxalat | oxalate | oxalato | oxalato
 borate | borat | borate | borato | borato
+phosphinate | phosphinat | phosphinate | fosfinato | fosfinato
+triphosphate | triphosphat | triphosphate | trifosfato | trifosfato
+hydrogen diphosphate | hydrogendiphosphat | hydrogénodiphosphate | hidrogenodifosfato | hidrogenodifosfato
+phosphorochloridate | phosphorochloridat | phosphorochloridate | fosforocloridato | fosforocloridato
+phosphorodichloridite | phosphorodichloridit | phosphorodichloridite | fosforodicloridito | fosforodicloridito
+phosphoramidite | phosphoramidit | phosphoramidite | fosforamidito | fosforamidito
+phosphorodithioate | phosphorodithioat | phosphorodithioate | fosforoditioato | fosforoditioato
+hexafluoroantimonate | hexafluoroantimonat | hexafluoroantimonate | hexafluoroantimoniato | hexafluoroantimoniato
+hexafluoroarsenate | hexafluoroarsenat | hexafluoroarséniate | hexafluoroarseniato | hexafluoroarseniato
+tetrahydridoaluminate | tetrahydridoaluminat | tétrahydridoaluminate | tetrahidruroaluminato | tetra-hidretoaluminato
+tris(acetyloxy)hydridoborate | tris(acetyloxy)hydridoborat | tris(acétyloxy)hydridoborate | tris(acetiloxi)hidruroborato | tris(acetiloxi)hidretoborato
+cyanotrihydridoborate | cyanotrihydridoborat | cyanotrihydridoborate | cianotrihidruroborato | cianotri-hidretoborato
+tetrahydridoborate | tetrahydridoborat | tétrahydridoborate | tetrahidruroborato | tetra-hidretoborato
+(²H₄)borohydride | (²H₄)borhydrid | (²H₄)borohydrure | (²H₄)borohidruro | (²H₄)boro-hidreto
+amide | amid | amidure | amiduro | amideto
+trithiocarbonate | trithiocarbonat | trithiocarbonate | tritiocarbonato | tritiocarbonato
+sulfamate | sulfamat | sulfamate | sulfamato | sulfamato
+chlorosulfamate | chlorsulfamat | chlorosulfamate | clorosulfamato | clorossulfamato
+pertechnetate | pertechnetat | pertechnétate | pertecnetato | pertecnetato
+perrhenate | perrhenat | perrhénate | perrenato | perrenato
+trioxidophosphate(3−) | trioxidophosphat(3−) | trioxidophosphate(3−) | trioxidofosfato(3−) | trioxidofosfato(3−)
 tetrafluoroborate | tetrafluoroborat | tétrafluoroborate | tetrafluoroborato | tetrafluoroborato
 aluminate | aluminat | aluminate | aluminato | aluminato
 silicate | silicat | silicate | silicato | silicato
@@ -681,6 +735,8 @@ phosphoric acid | Phosphorsäure | acide phosphorique | ácido fosfórico | áci
 phosphonic acid | Phosphonsäure | acide phosphonique | ácido fosfónico | ácido fosfônico
 phosphorous acid | Phosphorige Säure | acide phosphoreux | ácido fosforoso | ácido fosforoso
 phosphinic acid | Phosphinsäure | acide phosphinique | ácido fosfínico | ácido fosfínico
+arsonic acid | Arsonsäure | acide arsonique | ácido arsónico | ácido arsônico
+arsinic acid | Arsinsäure | acide arsinique | ácido arsínico | ácido arsínico
 diphosphoric acid | Diphosphorsäure | acide diphosphorique | ácido difosfórico | ácido difosfórico
 arsenic acid | Arsensäure | acide arsénique | ácido arsénico | ácido arsênico
 arsenous acid | Arsenige Säure | acide arsénieux | ácido arsenioso | ácido arsenioso
@@ -701,6 +757,10 @@ iodic acid | Iodsäure | acide iodique | ácido yódico | ácido iódico
 periodic acid | Periodsäure | acide périodique | ácido peryódico | ácido periódico
 orthoperiodic acid | Orthoperiodsäure | acide orthopériodique | ácido ortoperyódico | ácido ortoperiódico
 boric acid | Borsäure | acide borique | ácido bórico | ácido bórico
+boronic acid | Boronsäure | acide boronique | ácido borónico | ácido borônico
+difluoroborinic acid | Difluorborinsäure | acide difluoroborinique | ácido difluoroborínico | ácido difluoroborínico
+(²H₂)water | (²H₂)Wasser | (²H₂)eau | (²H₂)agua | (²H₂)água
+(²H₁)water | (²H₁)Wasser | (²H₁)eau | (²H₁)agua | (²H₁)água
 silicic acid | Kieselsäure | acide silicique | ácido silícico | ácido silícico
 selenic acid | Selensäure | acide sélénique | ácido selénico | ácido selênico
 selenous acid | Selenige Säure | acide sélénieux | ácido selenioso | ácido selenioso

@@ -200,6 +200,35 @@ pub fn parse_smiles_oriented(s: &str, orient: &dyn Fn(&mut Doc)) -> Result<Doc, 
     for (k, h) in explicit_h.iter().enumerate() {
         if let Some(h) = h {
             let imp = d.implicit_h(k);
+            // More hydrogens than the bonds leave room for, on an atom that has a higher
+            // bonding number of its own: the count is kept, and a name says it with a λ mark
+            // ("[SH2]" in a ring is a λ⁴ sulfur). Nitrogen, oxygen and the ions are left out —
+            // a stated count on those is usually the writer's shorthand, and the bonds say it.
+            let el = d.atoms[k].el;
+            let used = d.bond_order_sum(k) + d.atoms[k].radical as i32;
+            if imp < *h
+                && d.atoms[k].label.is_none()
+                && (1..=8).contains(h)
+                && d.atoms[k].charge == 0
+                && matches!(el, 14 | 15 | 16 | 32 | 33 | 34 | 50 | 51 | 52 | 82 | 83 | 17 | 35 | 53)
+                && elements::valences(el).contains(&(used + *h))
+            {
+                d.atoms[k].hydrogens = Some(*h as u8);
+            }
+            // An anion written with two hydrogens more than its own count has taken a hydride
+            // ion: "[PH4-]" is the phosphanuide ion and "[SiH5-]" the silanuide ion (P-72.3).
+            // The stated count is kept, so the bonds say it.
+            if *h == imp + 2 && d.atoms[k].charge == -1 && d.atoms[k].radical == 0 && d.atoms[k].label.is_none() && (0..=6).contains(h) {
+                d.atoms[k].hydrogens = Some(*h as u8);
+                continue;
+            }
+            // A cation written with two hydrogens fewer than its onium count is a centre short
+            // of a bond, not a radical: "C[O+]" is the methoxylium ion, named "-ylium"
+            // (P-73.2). The stated count is kept, so the bonds say it.
+            if imp - *h == 2 && d.atoms[k].charge == 1 && d.atoms[k].radical == 0 && d.atoms[k].label.is_none() && (0..=6).contains(h) {
+                d.atoms[k].hydrogens = Some(*h as u8);
+                continue;
+            }
             if imp > *h && d.atoms[k].label.is_none() {
                 let diff = imp - h;
                 if d.atoms[k].el == elements::C || d.atoms[k].el == elements::N || d.atoms[k].el == elements::O || (diff == 1 && !elements::valences(d.atoms[k].el).is_empty()) {
@@ -568,6 +597,11 @@ pub fn expand_atom(d: &mut Doc, i: usize) -> bool {
 }
 
 pub fn write_smiles(d0: &Doc) -> String {
+    // A delocalized drawing is written in its localized form: SMILES has no way to say that the
+    // centre belongs to no one place of the ring or chain (P-76).
+    if let Some(k) = crate::iupac::delocalized_kekule(d0) {
+        return write_smiles(&k);
+    }
     let d = plain_atoms(d0);
     let adj = d.adjacency();
     let mut parts = Vec::new();
@@ -662,7 +696,7 @@ fn atom_smiles(d: &Doc, i: usize) -> String {
     }
     let sym = elements::symbol(a.el);
     let organic = matches!(a.el, 5 | 6 | 7 | 8 | 9 | 15 | 16 | 17 | 35 | 53);
-    if organic && a.charge == 0 && a.isotope == 0 && a.radical == 0 {
+    if organic && a.charge == 0 && a.isotope == 0 && a.radical == 0 && a.hydrogens.is_none() {
         return sym.to_string();
     }
     let h = d.implicit_h(i);

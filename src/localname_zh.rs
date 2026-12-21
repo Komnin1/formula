@@ -363,6 +363,14 @@ fn salt(words: &[&str]) -> Option<String> {
             return Some(format!("{n}水合{}", salt(rest)?));
         }
     }
+    // An organic cation, one word ending in "-ium": "四氟硼酸1-甲基吡啶-1-鎓".
+    if let [c, rest @ ..] = words {
+        if c.ends_with("ium") && !rest.is_empty() && cation(c).is_none() {
+            let cat = piece(c)?;
+            let a = anion(rest)?;
+            return Some(format!("{a}{cat}"));
+        }
+    }
     let k = words.iter().take_while(|w| cation(w).is_some()).count();
     // "hydrogen" is an element, and also part of "hydrogen carbonate".
     let k = if k > 1 && words[k - 1] == "hydrogen" { k - 1 } else { k };
@@ -441,6 +449,23 @@ pub fn whole(name: &str) -> Option<String> {
         return Some(format!("{a}或其异构体之一(分子式为{formula}的烷烃有{count}种)"));
     }
     let words: Vec<&str> = name.split(' ').collect();
+    // Sulfonic anhydrides and diacyl peroxides: "三氟甲磺酸酐", "过氧化二苯甲酰".
+    if let Some(acid) = name.strip_suffix(" anhydride") {
+        // A mixed anhydride is named in English alone for now ("acetic benzoic anhydride").
+        if acid.contains(' ') {
+            return None;
+        }
+        return Some(format!("{}酐", whole(&format!("{acid} acid"))?));
+    }
+    if let Some(head) = name.strip_suffix(" peroxide").filter(|h| !h.contains(' ')) {
+        let g = piece(head)?;
+        return Some(format!("过氧化{}", g.strip_suffix('基').unwrap_or(&g)));
+    }
+    // An anion of the table on its own: "六氟磷酸根".
+    if let Some(a) = find("anions", name) {
+        // (A one-atom anion's salt word "溴化" stands alone as "溴离子".)
+        return Some(if a.ends_with('酸') { format!("{a}根") } else if let Some(h) = a.strip_suffix('化') { format!("{h}离子") } else { a.to_string() });
+    }
     match words[..] {
         // An ending that belongs before "acid" doesn't stand alone.
         [w] if w.ends_with("ic") => None,
@@ -475,6 +500,15 @@ fn class(words: &[&str]) -> Option<String> {
         let whole_group = group.ends_with(|c: char| c == '-' || c == '酰' || NUMBERS.contains(c));
         return Some(format!("{}{}酯", acid(b)?, if whole_group { first.as_str() } else { group }));
     }
+    // Acid halides: "丁二酰氯", "吡啶-2-甲酰氯", "苯-1,4-二甲酰氯" (one halogen word, whatever the
+    // number of groups; "-carbonyl" of an acid halide is 甲酰).
+    let acyl = ["oyl", "carbonyl", "sulfonyl"].iter().any(|e| a.ends_with(e));
+    let b = match ["di", "tri", "tetra"].iter().find_map(|m| b.strip_prefix(m)) {
+        Some(x) if acyl && matches!(x, "fluoride" | "chloride" | "bromide" | "iodide") => x,
+        _ => b,
+    };
+    let carbonyl = if a.ends_with("carbonyl") { group.strip_suffix("羰").map(|r| format!("{r}甲酰")) } else { None };
+    let group = carbonyl.as_deref().unwrap_or(group);
     let x = match b {
         "fluoride" => "氟",
         "chloride" => "氯",
