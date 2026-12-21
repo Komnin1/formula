@@ -4264,27 +4264,36 @@ fn imines_and_oximes_take_the_imine_suffix() {
     let cases = [
         ("CC(=N)CCC", "pentan-2-imine"),
         ("C=N", "methanimine"),
-        ("CC=NC", "N-methylethanimine"),
-        ("CC(=NC)CCC", "N-methylpentan-2-imine"),
-        ("ClC1=CC=C(C=C1)N=CC1=CC=C(C=C1)Cl", "N,1-bis(4-chlorophenyl)methanimine"),
+        // A drawn C=N has a configuration, cited with the locant of its carbon (P-93.5.1.4.2).
+        ("CC=NC", "(E)-N-methylethanimine"),
+        ("CC(=NC)CCC", "(2Z)-N-methylpentan-2-imine"),
+        ("ClC1=CC=C(C=C1)N=CC1=CC=C(C=C1)Cl", "(1E)-N,1-bis(4-chlorophenyl)methanimine"),
         // The oximes and their ethers.
-        ("ON=C(C)CCC", "N-hydroxypentan-2-imine"),
-        ("C(C)ON=CCC", "N-ethoxypropan-1-imine"),
-        ("ON=C(C)C(C)=NO", "N\u{b2},N\u{b3}-dihydroxybutane-2,3-diimine"),
-        ("ON=C(CC)[N+](=O)[O-]", "N-hydroxy-1-nitropropan-1-imine"),
+        ("ON=C(C)CCC", "(2E)-N-hydroxypentan-2-imine"),
+        ("C(C)ON=CCC", "(1E)-N-ethoxypropan-1-imine"),
+        ("ON=C(C)C(C)=NO", "(2Z,3E)-N\u{b2},N\u{b3}-dihydroxybutane-2,3-diimine"),
+        // The book's own examples, their configuration drawn.
+        ("C/C=N/O", "(E)-N-hydroxyethanimine"),
+        ("C/C=N\\O", "(Z)-N-hydroxyethanimine"),
+        ("O/N=C1/CCCCC1C", "(1Z)-N-hydroxy-2-methylcyclohexan-1-imine"),
+        ("ON=C(CC)[N+](=O)[O-]", "(1E)-N-hydroxy-1-nitropropan-1-imine"),
         // On a ring, with the added hydrogen a ketone would take.
         ("ON=C1CCCCC1", "N-hydroxycyclohexanimine"),
         ("S1C(CCC1)=N", "thiolan-2-imine"),
         ("C1C(C=CC2=CC=CC=C12)=N", "naphthalen-2(1H)-imine"),
-        ("CN=C1C=CC(C2=CC=CC=C12)=NC", "N\u{b9},N\u{2074}-dimethylnaphthalene-1,4-diimine"),
+        ("CN=C1C=CC(C2=CC=CC=C12)=NC", "(1E,4Z)-N\u{b9},N\u{2074}-dimethylnaphthalene-1,4-diimine"),
         // A senior group keeps the imine as a prefix.
         ("C/C(=N\\O)/C(O)=O", "2-[(E)-hydroxyimino]propanoic acid"),
     ];
     for (smi, want) in cases {
         assert_eq!(name(smi), want, "{smi}");
-        let back = crate::iupac::name_to_smiles(want).unwrap_or_else(|| panic!("{want} does not read back"));
-        assert_eq!(name(&back), want, "{want} read back as {back}");
+        // Read with its configuration, the name comes back letter for letter.
+        let back = names::name_to_structure(want).unwrap_or_else(|| panic!("{want} does not read back"));
+        assert_eq!(names::structure_names(&back).0.unwrap_or_default(), want, "{want} read back");
     }
+    // The book's "(Z)-N-hydroxy(4-chlorophenyl)(phenyl)methanimine" is read as it stands.
+    let d = formats::expand_labels(&names::name_to_structure("(Z)-N-hydroxy(4-chlorophenyl)(phenyl)methanimine").unwrap());
+    assert_eq!(crate::cip::descriptors(&d).bonds.values().copied().collect::<Vec<_>>(), vec!['Z']);
 }
 
 /// A group on a hydrazine prefix needs no locant when it can sit on only one of the two

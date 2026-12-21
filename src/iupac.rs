@@ -14463,7 +14463,23 @@ impl<'a> Namer<'a> {
             };
             parent.text = ion?;
         }
-        let stereo = self.stereo_prefix(&nb.atoms, &nb.labels, nb.sys.is_none() || nb.sys.is_some_and(|s| matches!(m.systems[s].kind, SysKind::Carbo { aromatic: false, .. })));
+        // The double bond from a parent atom to the nitrogen of its suffix has a configuration of
+        // its own, cited with the locant of that atom: "(2E,3Z)-N²,N³-dihydroxypentane-2,3-diimine"
+        // (P-93.5.1.4.2).
+        let suffix_bonds: Vec<(u32, String)> = nb
+            .principal
+            .iter()
+            .filter_map(|&(_, gi)| {
+                // The imine suffix alone: an amidine's or an imidic acid's nitrogens change places
+                // too readily for their names to state one form.
+                let g = self.groups.get(gi).filter(|g| g.kind == Fg::Imine)?;
+                let k = nb.atoms.iter().position(|&a| a == g.c)?;
+                let n = g.atoms.iter().copied().find(|&x| !nb.atoms.contains(&x) && m.el[x] == 7 && m.adj[g.c].iter().any(|y| y.0 == x && y.1 == 2))?;
+                let c = self.desc.bond(g.c, n)?;
+                Some((locant_key(&nb.labels[k]), format!("{}{}", nb.labels[k], c)))
+            })
+            .collect();
+        let stereo = self.stereo_prefix(&nb.atoms, &nb.labels, nb.sys.is_none() || nb.sys.is_some_and(|s| matches!(m.systems[s].kind, SysKind::Carbo { aromatic: false, .. })), suffix_bonds);
         let labels = self.parent_nuclides(&nb);
         if !labels.is_empty() && parent.text.starts_with(|c: char| c.is_ascii_digit()) {
             // "1H-indole" and the like: where the label goes isn't settled here.
@@ -14548,8 +14564,8 @@ impl<'a> Namer<'a> {
 
     /// "(2S)-", "(2R,3E)-": the descriptors of these atoms (and the double bonds between
     /// neighbours in the list, when `chain`), each with its locant, as IUPAC names cite them.
-    fn stereo_prefix(&self, atoms: &[usize], labels: &[String], chain: bool) -> String {
-        let mut items: Vec<(u32, String)> = Vec::new();
+    fn stereo_prefix(&self, atoms: &[usize], labels: &[String], chain: bool, more: Vec<(u32, String)>) -> String {
+        let mut items: Vec<(u32, String)> = more;
         for (k, &a) in atoms.iter().enumerate() {
             if let Some(c) = self.desc.centres.get(&a) {
                 items.push((locant_key(&labels[k]), format!("{}{}", labels[k], c)));
@@ -16316,7 +16332,7 @@ impl<'a> Namer<'a> {
 
     /// Put a group's own stereodescriptors inside its parentheses: "((S)-1-hydroxyethyl)".
     fn with_stereo(&self, name: String, atoms: &[usize], labels: &[String], chain: bool) -> String {
-        let st = self.stereo_prefix(atoms, labels, chain);
+        let st = self.stereo_prefix(atoms, labels, chain, Vec::new());
         if st.is_empty() {
             return name;
         }

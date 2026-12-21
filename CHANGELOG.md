@@ -13,6 +13,20 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.115
+
+- The double bond of an imine suffix carries its configuration in the name, cited with the locant
+  of its carbon (P-93.5.1.4.2): "(E)-N-hydroxyethanimine", "(2Z)-N-methoxybutan-2-imine",
+  "(2E,3Z)-N²,N³-dihydroxypentane-2,3-diimine", "(1Z)-N-hydroxy-2-methylcyclohexan-1-imine".
+  Before, an oxime, an oxime ether or an imine named with the suffix lost its E or Z, though the
+  same group written as a prefix ("[(E)-hydroxyimino]") kept it.
+- Name to Structure reads these back with the configuration drawn, the book's locant-free
+  "(Z)-N-hydroxy(4-chlorophenyl)(phenyl)methanimine" among them.
+- Amidines, imidic acids and their like are left without a descriptor, as before: their
+  nitrogens change places too readily for a name to state one form.
+- On the 9,326 check-set rows that carry descriptors, 7,897 now read back with the same
+  descriptors (7,834 in 0.0.114) and 305 in conflict with the drawing (368).
+
 ## 0.0.114
 
 - Name to Structure draws the descriptors of a name's substituent prefixes as well as its
