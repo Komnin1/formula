@@ -13,6 +13,26 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.113
+
+- Name to Structure draws the configuration a name states (P-91), where it used to read the
+  constitution and drop the letters: "(2S)-2-aminopropanoic acid" now comes back with its centre
+  wedged, and "(Z)-but-2-ene" as the cis isomer rather than the zigzag the layout draws.
+- A descriptor with a locant is matched through the numbering of that very structure; one without
+  a locant — "(S)-", "(Z)-", and the older "cis-" and "trans-" — belongs to the only centre or
+  double bond there is. "(RS)" and its like still draw nothing, since they name a mixture.
+- A centre is drawn by wedging or hashing one of its bonds, a double bond by laying it out cis or
+  trans; the descriptor is computed back from the drawing, and a mark that does not give the
+  letter the name asked for is not kept.
+- The marked structure is named again, and the marks are kept only where that name states the same
+  letters on the same locants, so a name numbered the other way round is read without its
+  configuration rather than with the wrong one.
+- Measured on the 39,204 named rows of the check set, of which 9,326 carry descriptors: 5,275 now
+  read back with the same descriptors (3,323 before), 2,407 lose them (4,393), and 1,114 come back
+  in conflict with the drawing (1,350).
+- Still left: a descriptor inside a substituent prefix ("(2S)-2-[(2S)-2-aminopropanamido]propanoic
+  acid" has one in its amide), which each prefix numbers on its own.
+
 ## 0.0.112
 
 - A chain of four or more heterounits is named by skeletal replacement ("a") nomenclature, which

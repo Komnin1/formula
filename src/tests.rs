@@ -3879,6 +3879,50 @@ fn chain_heterones_take_the_one_suffix() {
     assert_eq!(read("diethyl-1\u{3bb}\u{2076},2\u{3bb}\u{2074}-diselane-1,1,2-trione").as_deref(), Some("1,2-diethyl-1\u{3bb}\u{2076},2\u{3bb}\u{2074}-diselane-1,1,2-trione"));
 }
 
+/// A name's stereodescriptors are drawn onto the structure it is read as (P-91): the wedge or the
+/// cis/trans layout is chosen so that the drawing has the configuration the name states.
+#[test]
+fn a_name_is_read_with_the_configuration_it_states() {
+    let letters = |name: &str| -> Vec<char> {
+        let d = formats::expand_labels(&names::name_to_structure(name).unwrap_or_else(|| panic!("{name} doesn't read")));
+        let c = crate::cip::descriptors(&d);
+        let mut v: Vec<char> = c.centres.values().copied().chain(c.bonds.values().copied()).collect();
+        v.sort_unstable();
+        v
+    };
+    for (name, want) in [
+        ("(2S)-2-aminopropanoic acid", vec!['S']),
+        ("(2R)-2-aminopropanoic acid", vec!['R']),
+        // A descriptor with no locant belongs to the only centre or double bond there is.
+        ("(S)-2-aminopropanoic acid", vec!['S']),
+        ("(2R,3S)-2,3-dihydroxybutanedioic acid", vec!['R', 'S']),
+        ("(2S,3R)-2-amino-3-hydroxybutanoic acid", vec!['R', 'S']),
+        // Rings, including a bridged one.
+        ("(1R,2S)-2-methylcyclohexan-1-ol", vec!['R', 'S']),
+        ("(1S,4R)-bicyclo[2.2.1]heptan-2-one", vec!['R', 'S']),
+        // A replacement chain carries its centres like any other parent.
+        ("(6S)-6-methyl-2,5,8,11-tetraoxadodecane", vec!['S']),
+        // Double bonds, with the locant, without it, and in the older words.
+        ("(2Z)-pent-2-ene", vec!['Z']),
+        ("(Z)-but-2-ene", vec!['Z']),
+        ("(E)-but-2-ene", vec!['E']),
+        ("cis-but-2-ene", vec!['Z']),
+        ("trans-but-2-ene", vec!['E']),
+        ("(2Z,4Z)-hexa-2,4-diene", vec!['Z', 'Z']),
+        ("(2E,4E)-hexa-2,4-diene", vec!['E', 'E']),
+    ] {
+        assert_eq!(letters(name), want, "{name}");
+    }
+    // "(RS)" says the compound is a mixture of both, so nothing is drawn.
+    assert!(letters("(RS)-2-aminopropanoic acid").is_empty());
+    // The structure itself is unchanged: the name still reads as the same compound.
+    for name in ["(2S)-2-aminopropanoic acid", "(1R,2S)-2-methylcyclohexan-1-ol", "(Z)-but-2-ene"] {
+        let d = names::name_to_structure(name).unwrap();
+        let plain = names::name_to_structure(&name[name.find('-').unwrap() + 1..]).unwrap();
+        assert!(names::same_structure(&formats::expand_labels(&d), &formats::expand_labels(&plain)), "{name}");
+    }
+}
+
 /// A chain of four or more heterounits is named by skeletal replacement ("a") nomenclature,
 /// which comes before substitutive and multiplicative names (P-15.4.3, P-51.4.1.1). Its
 /// numbering is fixed by the heteroatoms, so no locant of such a name is left out.
@@ -5627,6 +5671,59 @@ fn clean_up_hides_carbon_labels() {
     m.atoms[0].show = true;
     chem::hide_carbon_labels(&mut m, &[0]);
     assert!(m.atoms[0].show);
+}
+
+/// Whether the configuration survives a name: for each row of a check run's output
+/// (FORMULA_STEREO_CHECK=out.tsv) whose status is "ok", the descriptors of the drawn structure
+/// are counted and compared with those of the structure read back from Formula's name. The
+/// comparison is by letter and count, not atom by atom, so it is a gauge and not a proof.
+/// Not part of the usual tests.
+#[test]
+#[ignore]
+fn check_configuration_reads_back() {
+    let Ok(path) = std::env::var("FORMULA_STEREO_CHECK") else { return };
+    let text = std::fs::read_to_string(&path).expect("the check output");
+    let letters = |d: &crate::doc::Doc| -> Vec<char> {
+        let c = crate::cip::descriptors(d);
+        let mut v: Vec<char> = c.centres.values().copied().chain(c.bonds.values().copied()).collect();
+        v.sort_unstable();
+        v
+    };
+    let (mut flat, mut same, mut fewer, mut conflict, mut lost) = (0, 0, 0, 0, 0);
+    for line in text.lines() {
+        let f: Vec<&str> = line.split('\t').collect();
+        if f.len() < 5 || f[0] != "ok" {
+            continue;
+        }
+        let Ok(d) = formats::parse_smiles(f[3]) else { continue };
+        let d = formats::expand_labels(&d);
+        let want = letters(&d);
+        if want.is_empty() {
+            flat += 1;
+            continue;
+        }
+        let got = names::name_to_structure(f[4]).map(|b| letters(&formats::expand_labels(&b))).unwrap_or_default();
+        // Fewer: everything the name gave back is in the drawing's own letters, but not all of
+        // them — the configuration is incomplete, not contradicted.
+        let mut rest = want.clone();
+        let subset = got.iter().all(|c| match rest.iter().position(|x| x == c) {
+            Some(k) => {
+                rest.remove(k);
+                true
+            }
+            None => false,
+        });
+        if got == want {
+            same += 1;
+        } else if got.is_empty() {
+            lost += 1;
+        } else if subset {
+            fewer += 1;
+        } else {
+            conflict += 1;
+        }
+    }
+    println!("stereo: {} rows without descriptors, {same} same, {fewer} fewer, {conflict} conflicting, {lost} lost", flat);
 }
 
 /// Names every structure of a table (SMILES, printed name, source) and reads the names back:

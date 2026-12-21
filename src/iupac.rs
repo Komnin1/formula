@@ -17,6 +17,7 @@
 
 use crate::chem;
 use crate::doc::Doc;
+use crate::doc::Stereo;
 use crate::formats;
 use std::collections::HashSet;
 
@@ -346,6 +347,212 @@ fn lambda_digits(s: &str) -> String {
     s
 }
 
+/// The stereodescriptors a name states for its own parent, with their locants as written:
+/// "(2R,3S)-2,3-dihydroxybutanedioic acid" gives [("2", 'R'), ("3", 'S')], and
+/// "1-tert-butyl 13-methyl (3R,6S)-…" the descriptors of its third word. Only the first word that
+/// carries numbered descriptors is read: any others belong to a substituent's own numbering.
+pub(crate) fn parent_descriptors(name: &str) -> Vec<(String, char)> {
+    // The older words for the same thing, which name no locant (P-93.5.1.4.2.3).
+    for (w, letter) in [("cis-", 'Z'), ("trans-", 'E')] {
+        if name.to_lowercase().starts_with(w) {
+            return vec![(String::new(), letter)];
+        }
+    }
+    for w in name.split(' ') {
+        let Some(rest) = w.strip_prefix(['(', '[']) else { continue };
+        let Some(end) = rest.find([')', ']']) else { continue };
+        if !rest[end + 1..].starts_with('-') {
+            continue;
+        }
+        let items: Vec<&str> = rest[..end].split(',').map(str::trim).collect();
+        let mut out = Vec::new();
+        for it in &items {
+            // The locant stands before the letter: "2R", "4aS", "1′R", "11bS".
+            let cut = it.rfind(|c: char| c.is_ascii_uppercase()).filter(|&k| k + 1 == it.len());
+            let (loc, letter) = match cut {
+                Some(k) => (&it[..k], it.as_bytes()[k] as char),
+                None => break,
+            };
+            // "RS" and the like say the compound is a mixture, not which way it is drawn.
+            if items.len() == 1 && matches!(*it, "RS" | "SR" | "EZ" | "ZE") {
+                break;
+            }
+            // A descriptor with no locant ("(S)-", "(Z)-") belongs to the only centre or double
+            // bond the structure has, which `draw_descriptors` looks for.
+            if !matches!(letter, 'R' | 'S' | 'E' | 'Z') || !(loc.is_empty() || loc.starts_with(|c: char| c.is_ascii_digit())) {
+                break;
+            }
+            out.push((loc.replace('′', "'"), letter));
+        }
+        if out.len() == items.len() && !out.is_empty() {
+            return out;
+        }
+    }
+    Vec::new()
+}
+
+/// Draw the configuration a name states (P-91): each centre gets a wedge drawn so that its
+/// descriptor is the letter the name gives it, and each double bond is laid out cis or trans to
+/// match. The locants are read through the numbering the namer gives this very structure, and the
+/// marks are kept only where naming the marked structure states the same letters again; anything
+/// else is left as it was drawn, which is how Formula read these names before.
+pub(crate) fn apply_descriptors(d: &Doc, want: &[(String, char)]) -> Doc {
+    if want.is_empty() || d.atoms.len() > 300 || NAME_DEPTH.with(|c| c.get()) > 0 || DRAWING_STEREO.with(|c| c.get()) {
+        return d.clone();
+    }
+    DRAWING_STEREO.with(|c| c.set(true));
+    let out = draw_descriptors(d, want);
+    DRAWING_STEREO.with(|c| c.set(false));
+    out
+}
+
+fn draw_descriptors(d: &Doc, want: &[(String, char)]) -> Doc {
+    let Some((_, map)) = structure_to_name_raw(d) else {
+        return d.clone();
+    };
+    let mut out = d.clone();
+    let mut touched = false;
+    for (loc, letter) in want {
+        let atom = match loc.is_empty() {
+            false => match map.iter().find(|(_, l)| l.as_str() == loc.as_str()) {
+                Some((&a, _)) => a,
+                None => continue,
+            },
+            // No locant: the one centre or double bond of the structure, if there is just one.
+            true => {
+                let fits: Vec<usize> = match letter {
+                    'R' | 'S' => (0..out.atoms.len())
+                        .filter(|&a| {
+                            let mut t = out.clone();
+                            draw_centre(&mut t, a, 'R') || draw_centre(&mut t, a, 'S')
+                        })
+                        .collect(),
+                    // Either end of the double bond will do, so the bonds are counted, not the atoms.
+                    _ => (0..out.bonds.len())
+                        .filter(|&bi| out.bonds[bi].order == 2)
+                        .filter(|&bi| {
+                            let mut t = out.clone();
+                            draw_double_bond(&mut t, out.bonds[bi].a, 'E') || draw_double_bond(&mut t, out.bonds[bi].a, 'Z')
+                        })
+                        .map(|bi| out.bonds[bi].a)
+                        .collect(),
+                };
+                match fits.len() {
+                    1 => fits[0],
+                    _ => continue,
+                }
+            }
+        };
+        let done = match letter {
+            'R' | 'S' => draw_centre(&mut out, atom, *letter),
+            _ => draw_double_bond(&mut out, atom, *letter),
+        };
+        touched |= done;
+    }
+    if !touched {
+        return d.clone();
+    }
+    // The marked drawing must name itself with the letters the name gave, or it is not kept: a
+    // descriptor with a locant must come back on that locant, and one without a locant must be
+    // the only descriptor of its kind.
+    let Some(got) = structure_to_name(&out).map(|n| parent_descriptors(&n)) else {
+        return d.clone();
+    };
+    let kind = |c: char| matches!(c, 'E' | 'Z');
+    let ok = want.iter().all(|(loc, letter)| match loc.is_empty() {
+        false => got.contains(&(loc.clone(), *letter)),
+        true => {
+            let same: Vec<char> = got.iter().filter(|g| kind(g.1) == kind(*letter)).map(|g| g.1).collect();
+            same == vec![*letter]
+        }
+    });
+    match ok {
+        true => out,
+        false => d.clone(),
+    }
+}
+
+/// Wedge or hash one bond of a stereocentre so that its descriptor is `letter`.
+fn draw_centre(d: &mut Doc, atom: usize, letter: char) -> bool {
+    let ring_bonds = crate::chem::ring_bonds(d, &crate::chem::sssr(d));
+    let sizes: Vec<usize> = (0..d.atoms.len()).map(|i| d.neighbors(i).len()).collect();
+    // The narrow end of the bond is the centre; a bond outside the rings and to the smallest
+    // neighbour is the one a chemist would draw, as the SMILES reader picks it too.
+    let mut cand: Vec<usize> = (0..d.bonds.len())
+        .filter(|&bi| {
+            let b = &d.bonds[bi];
+            b.order == 1 && matches!(b.stereo, Stereo::None) && (b.a == atom || b.b == atom)
+        })
+        .collect();
+    cand.sort_by_key(|&bi| {
+        let other = if d.bonds[bi].a == atom { d.bonds[bi].b } else { d.bonds[bi].a };
+        (ring_bonds.contains(&bi), sizes[other], other)
+    });
+    for bi in cand {
+        if d.bonds[bi].b == atom {
+            let a = d.bonds[bi].a;
+            d.bonds[bi].a = atom;
+            d.bonds[bi].b = a;
+        }
+        for mark in [Stereo::Wedge, Stereo::Hash] {
+            d.bonds[bi].stereo = mark;
+            if crate::cip::descriptors(d).centres.get(&atom) == Some(&letter) {
+                return true;
+            }
+        }
+        d.bonds[bi].stereo = Stereo::None;
+    }
+    false
+}
+
+/// Lay out a double bond cis or trans so that its descriptor is `letter`.
+fn draw_double_bond(d: &mut Doc, atom: usize, letter: char) -> bool {
+    let ring_bonds = crate::chem::ring_bonds(d, &crate::chem::sssr(d));
+    let Some(bi) = (0..d.bonds.len()).find(|&bi| d.bonds[bi].order == 2 && !ring_bonds.contains(&bi) && (d.bonds[bi].a == atom || d.bonds[bi].b == atom)) else {
+        return false;
+    };
+    let (a, b) = (d.bonds[bi].a, d.bonds[bi].b);
+    if crate::cip::descriptors(d).bond(a, b) == Some(letter) {
+        return true;
+    }
+    mirror_side(d, a, b);
+    if crate::cip::descriptors(d).bond(a, b) == Some(letter) {
+        return true;
+    }
+    mirror_side(d, a, b);
+    false
+}
+
+/// Mirror everything reached from `b` without passing `a` across the a–b line, which turns a cis
+/// double bond into a trans one and back.
+fn mirror_side(d: &mut Doc, a: usize, b: usize) {
+    let mut side = vec![b];
+    let mut k = 0;
+    while k < side.len() {
+        for v in d.neighbors(side[k]) {
+            if v != a && !side.contains(&v) {
+                side.push(v);
+            }
+        }
+        k += 1;
+    }
+    if side.contains(&a) {
+        return;
+    }
+    let (pa, pb) = (d.atoms[a].pos, d.atoms[b].pos);
+    let axis = pb - pa;
+    let len2 = axis.length_sq();
+    if len2 < 1e-6 {
+        return;
+    }
+    for &u in &side {
+        let p = d.atoms[u].pos - pa;
+        let t = (p.x * axis.x + p.y * axis.y) / len2;
+        let foot = axis * t;
+        d.atoms[u].pos = pa + (foot * 2.0 - p);
+    }
+}
+
 /// Lower-case, single spaces, plain hyphens, without stereodescriptors such as "(2e)-" or "(s)-".
 fn normalize(name: &str) -> String {
     let mut s: String = name
@@ -434,6 +641,10 @@ thread_local! {
     /// Set while a skeleton read without its λ marks is being named to find its locants: the
     /// names that naming reads are not read through the λ path, which would come back here.
     static LAM_NAMING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// Set while the configuration a name states is being drawn, so that the naming this does
+    /// (for the numbering, and to check the marks) does not come back here through the names the
+    /// namer itself reads.
+    static DRAWING_STEREO: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     /// Set while a molecule is being named again without the skeletal replacement chains, after
     /// no name could be built on one of them (P-51.4.1.1 asks for them, but a name must come out).
     static NO_REPL: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };

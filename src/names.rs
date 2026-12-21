@@ -152,6 +152,13 @@ pub fn all_names() -> impl Iterator<Item = &'static (&'static str, &'static str)
 /// Make a structure from a name: the built-in list first, then a systematic (IUPAC) name,
 /// then simple alkanes and SMILES. Returns None when the name can't be read.
 pub fn name_to_structure(name: &str) -> Option<Doc> {
+    let d = name_to_structure_plain(name)?;
+    // The configuration the name states, drawn onto what it describes (P-91).
+    let want = crate::iupac::parent_descriptors(name);
+    Some(crate::iupac::apply_descriptors(&d, &want))
+}
+
+fn name_to_structure_plain(name: &str) -> Option<Doc> {
     // A labelled metal or one-atom ion, in any language: "хлорид [⁶⁴Cu]меди(II)".
     if name.contains(['[', '(']) && name.chars().any(|c| "⁰¹²³⁴⁵⁶⁷⁸⁹".contains(c)) && !name.contains("²H") && !name.contains("³H") {
         if let Some(d) = labelled_ion_structure(name) {
