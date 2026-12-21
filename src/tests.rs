@@ -3910,9 +3910,19 @@ fn a_name_is_read_with_the_configuration_it_states() {
         ("trans-but-2-ene", vec!['E']),
         ("(2Z,4Z)-hexa-2,4-diene", vec!['Z', 'Z']),
         ("(2E,4E)-hexa-2,4-diene", vec!['E', 'E']),
+        // A substituent prefix's own descriptors, which its own numbering states.
+        ("(2S)-2-[(2S)-2-aminopropanamido]propanoic acid", vec!['S', 'S']),
+        ("(2S)-2-[(2R)-2-aminopropanamido]propanoic acid", vec!['R', 'S']),
+        ("(2R)-2-[(2S)-2-aminopropanamido]propanoic acid", vec!['R', 'S']),
+        ("(2S)-2-[(2R)-2-aminopropanamido]-3-[(2S)-oxiran-2-yl]propanoic acid", vec!['R', 'S', 'S']),
     ] {
         assert_eq!(letters(name), want, "{name}");
     }
+    // The two diastereomers of a dipeptide are drawn differently, which is the whole point.
+    let one = names::name_to_structure("(2S)-2-[(2S)-2-aminopropanamido]propanoic acid").unwrap();
+    let two = names::name_to_structure("(2S)-2-[(2R)-2-aminopropanamido]propanoic acid").unwrap();
+    let marks = |d: &crate::doc::Doc| crate::cip::descriptors(d).centres.values().filter(|&&c| c == 'R').count();
+    assert_eq!((marks(&formats::expand_labels(&one)), marks(&formats::expand_labels(&two))), (0, 1));
     // "(RS)" says the compound is a mixture of both, so nothing is drawn.
     assert!(letters("(RS)-2-aminopropanoic acid").is_empty());
     // The structure itself is unchanged: the name still reads as the same compound.
@@ -5721,6 +5731,9 @@ fn check_configuration_reads_back() {
             fewer += 1;
         } else {
             conflict += 1;
+            if std::env::var("FORMULA_STEREO_SHOW").is_ok() && conflict <= 20 {
+                println!("conflict\t{}\t{}\t{:?} -> {:?}", f[3], f[4], want, got);
+            }
         }
     }
     println!("stereo: {} rows without descriptors, {same} same, {fewer} fewer, {conflict} conflicting, {lost} lost", flat);

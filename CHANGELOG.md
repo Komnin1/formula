@@ -13,6 +13,24 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.114
+
+- Name to Structure draws the descriptors of a name's substituent prefixes as well as its
+  parent's: "(2S)-2-[(2R)-2-aminopropanamido]propanoic acid" comes back with S on the parent and
+  R in the amide, and its diastereomer the other way round. 0.0.113 drew the parent's alone.
+- A prefix is numbered on its own, so no numbering of the parent reaches its atoms. Formula finds
+  them by naming: where the name of the unmarked structure is the name given, descriptors apart,
+  each descriptor stands in the same place in both, so marking one centre or double bond and
+  naming the structure again shows which descriptor of the name that site is.
+- The marks are kept only if the marked structure names itself with the same descriptors in the
+  same places; otherwise the parent's descriptors stand as in 0.0.113.
+- A prefix descriptor without a locant is taken too: "chloro[(Z)-hydroxyimino]methyl".
+- Measured on the 9,326 rows of the check set that carry descriptors: 7,834 now read back with
+  the same descriptors (5,275 in 0.0.113, 3,323 before it), 1,023 lose them all (2,407; 4,393),
+  101 come back with fewer (530; 260) and 368 in conflict with the drawing (1,114; 1,350).
+- Names without prefix descriptors read as fast as before; one with them costs a naming for each
+  centre still to be placed.
+
 ## 0.0.113
 
 - Name to Structure draws the configuration a name states (P-91), where it used to read the

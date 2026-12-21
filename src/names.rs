@@ -154,8 +154,7 @@ pub fn all_names() -> impl Iterator<Item = &'static (&'static str, &'static str)
 pub fn name_to_structure(name: &str) -> Option<Doc> {
     let d = name_to_structure_plain(name)?;
     // The configuration the name states, drawn onto what it describes (P-91).
-    let want = crate::iupac::parent_descriptors(name);
-    Some(crate::iupac::apply_descriptors(&d, &want))
+    Some(crate::iupac::apply_name_descriptors(&d, name))
 }
 
 fn name_to_structure_plain(name: &str) -> Option<Doc> {

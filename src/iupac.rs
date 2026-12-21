@@ -347,6 +347,165 @@ fn lambda_digits(s: &str) -> String {
     s
 }
 
+/// Every stereodescriptor of a name, in the order it is written, letters only: the parent's and
+/// those of its substituent prefixes alike. "(2S)-2-[(2R)-2-aminopropanamido]propanoic acid"
+/// gives ['S', 'R'].
+pub(crate) fn descriptor_letters(name: &str) -> Vec<char> {
+    scan_descriptors(name).0.into_iter().map(|x| x.1).collect()
+}
+
+/// The name with every stereodescriptor taken out, so that two names can be compared by what they
+/// say about the constitution alone.
+pub(crate) fn without_descriptors(name: &str) -> String {
+    scan_descriptors(name).1
+}
+
+/// The descriptors of a name, each with the place it stands in the name read without them, and
+/// that name itself. A descriptor group is a parenthesis holding nothing but descriptor items
+/// ("(2S)", "(1R,2E)", "(S)"), or one of the older words ("cis-", "trans-"), followed by a hyphen.
+/// The place is counted in letters and digits alone, so that two names which say the same thing
+/// about the constitution give their descriptors the same places, whatever marks they are
+/// written with: "[(2r)-2-aminopropanamido]" and "(2-aminopropanamido)" count alike.
+fn scan_descriptors(name: &str) -> (Vec<(usize, char)>, String) {
+    let lower = name.to_lowercase();
+    let b = lower.as_bytes();
+    let (mut letters, mut out, mut i) = (Vec::new(), String::new(), 0);
+    // The place of the next descriptor: the letters and digits written so far.
+    let mut place = 0usize;
+    let word_start = |k: usize| k == 0 || matches!(b[k - 1], b' ' | b'(' | b'[' | b'{' | b'-' | b',');
+    while i < lower.len() {
+        if !lower.is_char_boundary(i) {
+            i += 1;
+            continue;
+        }
+        if word_start(i) {
+            if let Some((w, letter)) = [("cis-", 'Z'), ("trans-", 'E')].iter().find(|(w, _)| lower[i..].starts_with(w)) {
+                letters.push((place, *letter));
+                i += w.len();
+                continue;
+            }
+        }
+        if b[i] == b'(' {
+            if let Some(end) = lower[i + 1..].find(')').map(|k| i + 1 + k) {
+                let inner = &name[i + 1..end];
+                let items: Vec<&str> = inner.split(',').map(str::trim).collect();
+                let found: Vec<char> = items
+                    .iter()
+                    .map_while(|it| {
+                        let t = it.trim_end_matches('*');
+                        let k = t.rfind(|c: char| c.is_ascii_uppercase()).filter(|&k| k + 1 == t.len())?;
+                        let (loc, letter) = (&t[..k], t.as_bytes()[k] as char);
+                        let plain = loc.chars().all(|c| c.is_ascii_digit() || matches!(c, '\'' | '′' | '″' | 'a'..='h'));
+                        (matches!(letter, 'R' | 'S' | 'E' | 'Z') && plain && !matches!(t, "RS" | "SR")).then_some(letter)
+                    })
+                    .collect();
+                // The whole parenthesis must be descriptors, and a hyphen must follow it.
+                if found.len() == items.len() && !found.is_empty() && lower[end + 1..].starts_with('-') {
+                    letters.extend(found.into_iter().map(|c| (place, c)));
+                    i = end + 2;
+                    continue;
+                }
+            }
+        }
+        let c = name[i..].chars().next().unwrap_or(' ');
+        if c.is_alphanumeric() {
+            place += 1;
+        }
+        out.push(c);
+        i += c.len_utf8();
+    }
+    (letters, out)
+}
+
+/// Draw the configuration a name states, its prefixes' descriptors among them. The name of the
+/// unmarked structure must be the name given, descriptors apart; then each descriptor of the name
+/// stands in the same place as one of that name's, so marking one site at a time and naming the
+/// structure again says which site each descriptor belongs to — the prefixes' included, which no
+/// numbering of the parent could reach. Nothing is kept unless the marked structure names itself
+/// with the same descriptors, in the same order.
+fn draw_by_renaming(d: &Doc, name: &str) -> Option<Doc> {
+    let want = scan_descriptors(name).0;
+    // The names must say the same thing about the constitution, letters and digits alone.
+    let bare = |n: &str| normalize(&without_descriptors(n)).chars().filter(|c| c.is_alphanumeric()).collect::<String>();
+    let n0 = structure_to_name(d)?;
+    if want.is_empty() || bare(&n0) != bare(name) {
+        return None;
+    }
+    let base = scan_descriptors(&n0).0;
+    // What is still to be drawn: the descriptors of the name that the structure does not state
+    // yet, or states with another letter. The parent's own are usually drawn already.
+    let mut open: Vec<(usize, char)> = want.iter().filter(|x| !base.contains(x)).copied().collect();
+    if open.is_empty() {
+        return (base == want).then(|| d.clone());
+    }
+    let centres_open = open.iter().any(|x| matches!(x.1, 'R' | 'S'));
+    let bonds_open = open.iter().any(|x| matches!(x.1, 'E' | 'Z'));
+    // Every place a mark could still stand: a centre to wedge, or a double bond to lay out. Each
+    // costs a naming to place, so only the kinds the name still asks for are looked at.
+    let ring_bonds = crate::chem::ring_bonds(d, &crate::chem::sssr(d));
+    let drawn = crate::cip::descriptors(d);
+    let mut sites: Vec<(usize, bool)> = Vec::new();
+    if centres_open {
+        for a in 0..d.atoms.len() {
+            let around: Vec<&crate::doc::Bond> = d.bonds.iter().filter(|b| b.a == a || b.b == a).collect();
+            if drawn.centres.contains_key(&a) || around.len() < 3 || around.iter().any(|b| b.order != 1) {
+                continue;
+            }
+            let mut t = d.clone();
+            if draw_centre(&mut t, a, 'R') || draw_centre(&mut t, a, 'S') {
+                sites.push((a, true));
+            }
+        }
+    }
+    if bonds_open {
+        for bi in 0..d.bonds.len() {
+            if d.bonds[bi].order == 2 && !ring_bonds.contains(&bi) && drawn.bond(d.bonds[bi].a, d.bonds[bi].b).is_some() {
+                sites.push((d.bonds[bi].a, false));
+            }
+        }
+    }
+    if sites.is_empty() || sites.len() > 12 {
+        return None;
+    }
+    // Which descriptor of the name each site stands for: marking the site writes a descriptor in
+    // the name, or changes the letter of one, and its place in the name says which it is.
+    let mut out = d.clone();
+    for &(a, centre) in &sites {
+        if open.is_empty() {
+            break;
+        }
+        let mut t = d.clone();
+        let marked = match centre {
+            true => draw_centre(&mut t, a, 'R') || draw_centre(&mut t, a, 'S'),
+            // A double bond always has a letter, so it is turned over to see which one moves.
+            false => match drawn.bond(a, d.bonds.iter().find(|b| b.order == 2 && b.a == a).map_or(a, |b| b.b)) {
+                Some('E') => draw_double_bond(&mut t, a, 'Z'),
+                Some('Z') => draw_double_bond(&mut t, a, 'E'),
+                _ => false,
+            },
+        };
+        if !marked {
+            continue;
+        }
+        let Some(n) = structure_to_name(&t) else { continue };
+        let Some(&(place, _)) = scan_descriptors(&n).0.iter().find(|x| !base.contains(x)) else {
+            continue;
+        };
+        let Some(k) = open.iter().position(|x| x.0 == place) else { continue };
+        let letter = open.remove(k).1;
+        match centre {
+            true if matches!(letter, 'R' | 'S') => draw_centre(&mut out, a, letter),
+            false if matches!(letter, 'E' | 'Z') => draw_double_bond(&mut out, a, letter),
+            _ => false,
+        };
+    }
+    // The marked structure must say what the name said, in the same places.
+    match structure_to_name(&out).map(|n| scan_descriptors(&n).0) {
+        Some(got) if got == want => Some(out),
+        _ => None,
+    }
+}
+
 /// The stereodescriptors a name states for its own parent, with their locants as written:
 /// "(2R,3S)-2,3-dihydroxybutanedioic acid" gives [("2", 'R'), ("3", 'S')], and
 /// "1-tert-butyl 13-methyl (3R,6S)-…" the descriptors of its third word. Only the first word that
@@ -404,6 +563,26 @@ pub(crate) fn apply_descriptors(d: &Doc, want: &[(String, char)]) -> Doc {
     let out = draw_descriptors(d, want);
     DRAWING_STEREO.with(|c| c.set(false));
     out
+}
+
+/// Draw the configuration the whole name states, prefixes and all; the parent's own descriptors
+/// are drawn on their own where that cannot be done.
+pub(crate) fn apply_name_descriptors(d: &Doc, name: &str) -> Doc {
+    if d.atoms.len() > 300 || NAME_DEPTH.with(|c| c.get()) > 0 || DRAWING_STEREO.with(|c| c.get()) {
+        return d.clone();
+    }
+    // The parent's own descriptors first, through its numbering: that is cheap, and for most
+    // names it is all there is.
+    let parent = parent_descriptors(name);
+    let first = apply_descriptors(d, &parent);
+    if scan_descriptors(name).0.len() <= parent.len() {
+        return first;
+    }
+    // Then those of the prefixes, which only naming the structure again can place.
+    DRAWING_STEREO.with(|c| c.set(true));
+    let out = draw_by_renaming(&first, name);
+    DRAWING_STEREO.with(|c| c.set(false));
+    out.unwrap_or(first)
 }
 
 fn draw_descriptors(d: &Doc, want: &[(String, char)]) -> Doc {
