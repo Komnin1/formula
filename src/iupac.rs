@@ -3237,6 +3237,7 @@ const GROUPS: &[(&str, &str)] = &[
     ("butoxy", "OCCCC"),
     ("tert-butoxy", "OC(C)(C)C"),
     ("phenoxy", "Oc1ccccc1"),
+    ("anilino", "Nc1ccccc1"),
     ("benzyloxy", "OCc1ccccc1"),
     ("acetoxy", "OC(C)=O"),
     ("acetyloxy", "OC(C)=O"),
@@ -3915,6 +3916,18 @@ fn group_word(w: &str, depth: usize) -> Option<String> {
     if let Some(head) = w.strip_suffix("sulfamoyl").filter(|h| !h.is_empty()) {
         if let Some(g) = group_word(&format!("{}amino", head), depth + 1) {
             return Some(format!("S(=O)(=O){}", g));
+        }
+    }
+    // "N-methylanilino": a group on the nitrogen as well.
+    if let Some(g) = w.strip_prefix("n-").and_then(|r| r.strip_suffix("anilino")).filter(|g| !g.is_empty()) {
+        if let Some(x) = substituent_whole(g, depth + 1) {
+            return Some(format!("N({})c%91ccccc%91", x));
+        }
+    }
+    // "anilino", "2,6-dichloroanilino": the phenyl group, with what it carries, on NH.
+    if let Some(head) = w.strip_suffix("anilino") {
+        if let Some(g) = group_word(&format!("{head}phenyl"), depth + 1) {
+            return Some(format!("N({})", g));
         }
     }
     // An amino group with several groups on it: "ethyl(methyl)amino",
@@ -9688,6 +9701,12 @@ fn carbamates(name: &str) -> String {
                 return format!("{}{}", before, carb);
             }
         }
+        // "anilino" is phenyl on that nitrogen: "phenylcarbamic acid".
+        if let Some(before) = head.strip_suffix("anilino") {
+            if before.is_empty() || before.ends_with(' ') {
+                return format!("{}phenyl{}", before, carb);
+            }
+        }
         let Some(h) = head.strip_suffix(')') else { continue };
         // The "(" that the last ")" closes.
         let mut level = 0;
@@ -9712,6 +9731,12 @@ fn carbamates(name: &str) -> String {
             if !x.is_empty() && !x.ends_with('-') {
                 return format!("{}{}{}", before, x, carb);
             }
+        }
+        if let Some(x) = inner.strip_suffix("anilino").filter(|x| !x.is_empty()) {
+            return match x.strip_prefix("N-") {
+                Some(other) => format!("{}{}(phenyl){}", before, other, carb),
+                None => format!("{}({}phenyl){}", before, x, carb),
+            };
         }
     }
     name.to_string()
@@ -17095,6 +17120,24 @@ impl<'a> Namer<'a> {
                 if names.len() == 1 && names[0] == "carbamimidoyl" {
                     return Some("carbamimidamido".into());
                 }
+                // C₆H₅–NH– is "anilino", and so with groups on its ring: "3-anilinobenzoic acid",
+                // "(4-chloroanilino)" (P-62.2.1.1.1).
+                if let [one] = &names[..] {
+                    let r = strip_paren(one);
+                    if r == "phenyl" {
+                        return Some("anilino".into());
+                    }
+                    if let Some(head) = r.strip_suffix("phenyl").filter(|h| h.ends_with(|c: char| c.is_ascii_lowercase() || c == ')') && h.starts_with(|c: char| c.is_ascii_digit())) {
+                        return Some(format!("({}anilino)", head));
+                    }
+                }
+                // With one hydrocarbon group on the nitrogen: "(N-methylanilino)".
+                if let [x, y] = &names[..] {
+                    let other = if x == "phenyl" { y } else { x };
+                    if (x == "phenyl") != (y == "phenyl") && hydrocarbyl_word(other) {
+                        return Some(format!("(N-{}anilino)", other));
+                    }
+                }
                 return Some(group_on(&names, "amino"));
             }
             16 => {
@@ -17939,7 +17982,7 @@ impl<'a> Namer<'a> {
                     return Some("carbamoyl".into());
                 }
                 // On an N: "(methylcarbamoyl)", "(phenylcarbamoyl)", not "(methylaminocarbonyl)".
-                if let Some(head) = strip_paren(r).strip_suffix("amino").filter(|h| !h.is_empty() && !h.ends_with('-')) {
+                if let Some(head) = amino_head(strip_paren(r)).filter(|h| !h.is_empty() && !h.ends_with('-')) {
                     return Some(format!("({}carbamoyl)", head));
                 }
                 // A ring named "…-3-yl": its carboxylic acid's acyl group, "(pyridine-3-carbonyl)",
@@ -18010,7 +18053,7 @@ impl<'a> Namer<'a> {
                 if let Some(head) = inner.strip_suffix("hydrazin-1-yl").or_else(|| inner.strip_suffix("hydrazinyl")).filter(|h| !h.is_empty()) {
                     return Some(format!("({}hydrazine-1-{})", head, carbo));
                 }
-                if let Some(head) = inner.strip_suffix("amino").filter(|h| !h.is_empty() && !h.ends_with('-')) {
+                if let Some(head) = amino_head(inner).filter(|h| !h.is_empty() && !h.ends_with('-')) {
                     return Some(format!("({}carbamo{})", head, oyl));
                 }
                 // A ring on the carbon: "(pyridine-3-carbothioyl)", "cyclohexanecarbothioyl".
@@ -19094,7 +19137,12 @@ fn group_on(names: &[String], word: &str) -> String {
             s = format!("({})", s);
         }
         for g in &grouped[1..] {
-            s.push_str(&format!("({})", strip_paren(&one(g))));
+            if g.1 > 1 && hydrocarbyl_word(&g.0) {
+                // "tert-butoxytri(phenyl)", "methyldi(phenyl)".
+                s.push_str(&format!("{}({})", MULT[g.1.min(30)], g.0));
+            } else {
+                s.push_str(&format!("({})", strip_paren(&one(g))));
+            }
         }
         s
     };
@@ -19167,7 +19215,7 @@ fn is_compound_prefix(name: &str) -> bool {
     if simple.contains(&name) {
         return false;
     }
-    ["amino", "azaniumyl", "aminooxy", "sulfanyl", "sulfinyl", "sulfonyl", "carbamoyl", "carbonyl", "yloxy", "oyloxy", "phosphoryl", "phosphinoyl", "phosphanyl", "phosphorothioyl", "phosphinothioyl", "diazenyl", "silyl", "germyl", "stannyl", "plumbyl", "arsanyl", "stibanyl", "bismuthanyl", "selanyl", "tellanyl"].iter().any(|e| name.ends_with(e))
+    ["amino", "azaniumyl", "aminooxy", "anilinooxy", "sulfanyl", "sulfinyl", "sulfonyl", "carbamoyl", "carbonyl", "yloxy", "oyloxy", "phosphoryl", "phosphinoyl", "phosphanyl", "phosphorothioyl", "phosphinothioyl", "diazenyl", "silyl", "germyl", "stannyl", "plumbyl", "arsanyl", "stibanyl", "bismuthanyl", "selanyl", "tellanyl"].iter().any(|e| name.ends_with(e))
 }
 
 /// A group name that needs parentheses when used inside another name ("2-chloroethyl",
@@ -19269,6 +19317,21 @@ fn acyl_prefix(r: &str, word: &str) -> String {
 }
 
 /// Prefixes that would read as a chain of like atoms after "di", "tri": "sulfanyl".
+/// What stands on the nitrogen of an amino group's name: "methyl" of "methylamino", "phenyl" of
+/// "anilino", "(4-chlorophenyl)" of "4-chloroanilino".
+fn amino_head(group: &str) -> Option<String> {
+    match group.strip_suffix("anilino") {
+        Some("") => Some("phenyl".into()),
+        Some(h) => Some(format!("({}phenyl)", h)),
+        None => group.strip_suffix("amino").map(str::to_string),
+    }
+}
+
+/// A plain hydrocarbon group's name, one word: "methyl", "phenyl", "cyclohexyl".
+fn hydrocarbyl_word(name: &str) -> bool {
+    name.len() > 3 && name.ends_with("yl") && name.chars().all(|c| c.is_ascii_lowercase()) && !chalcogen_word(name) && !is_compound_prefix(name)
+}
+
 thread_local! {
     static UNSUBSTITUTED: std::cell::RefCell<std::collections::HashMap<String, bool>> = std::cell::RefCell::new(std::collections::HashMap::new());
 }
@@ -19450,7 +19513,7 @@ fn assemble_list_with(prefixes: &[(String, String)], omit_locants: bool, wrap_mu
         }
     }
     groups.sort_by(|a, b| alpha_cmp(&a.0, &b.0));
-    let parts: Vec<String> = groups
+    let both: Vec<(String, Option<String>)> = groups
         .into_iter()
         .map(|(name, mut locs)| {
             // Compound prefixes go in parentheses: "(diethylamino)", "(methylsulfanyl)".
@@ -19477,12 +19540,16 @@ fn assemble_list_with(prefixes: &[(String, String)], omit_locants: bool, wrap_mu
                 format!("{}{}{}", MULT.get(k).copied().unwrap_or(""), hy, name)
             };
             if omit_locants && locs.iter().all(|l| !is_n_loc(l)) {
-                multiplied
+                // After another prefix a multiplied hydrocarbon group is written "di(methyl)",
+                // "tri(phenyl)": "hydroxydi(phenyl)acetic acid", "chlorotri(methyl)phosphanium".
+                let after = (k > 1 && hydrocarbyl_word(&name)).then(|| format!("{}({})", MULT.get(k).copied().unwrap_or(""), name));
+                (multiplied, after)
             } else {
-                format!("{}-{}", locs.join(","), multiplied)
+                (format!("{}-{}", locs.join(","), multiplied), None)
             }
         })
         .collect();
+    let parts: Vec<String> = both.iter().map(|x| x.0.clone()).collect();
     // Without locants the prefixes run together ("trifluorosulfomethane"). A group that
     // follows one able to carry it goes in parentheses, so the two can't be read as one:
     // "cyclohexyl(phenyl)methoxy", not "cyclohexylphenylmethoxy".
@@ -19495,6 +19562,10 @@ fn assemble_list_with(prefixes: &[(String, String)], omit_locants: bool, wrap_mu
             if k > 0 && (located(p) || located(&parts[k - 1])) {
                 out.push('-');
                 out.push_str(p);
+                continue;
+            }
+            if let (true, Some(after)) = (k > 0, &both[k].1) {
+                out.push_str(after);
                 continue;
             }
             // A multiplied group can't join the one before ("(…phenyl)triphenylphosphonium").

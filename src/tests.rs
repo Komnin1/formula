@@ -3008,7 +3008,7 @@ fn names_for_the_person_s_naming_test_file() {
     let mut want = vec![
         "(4-amino-3-fluorophenyl)(piperazin-1-yl)methanone",
         "(4S)-2-(6-hydroxy-1,3-benzothiazol-2-yl)-4,5-dihydro-1,3-thiazole-4-carboxylic acid",
-        "(4-{(2E)-3-[2-(diphenylphosphinoyl)benzoyl]triaz-2-en-1-yl}phenyl)triphenylphosphanium",
+        "(4-{(2E)-3-[2-(diphenylphosphinoyl)benzoyl]triaz-2-en-1-yl}phenyl)tri(phenyl)phosphanium",
         "6,7-dihydroxy-2-(4-methoxyphenyl)-2H-1-benzopyran-3(4H)-one",
         "5,5-difluoro-1,3,7,9-tetramethyl-10-phenyl-5H-4λ⁴,5λ⁴-dipyrrolo[1,2-c:2′,1′-f][1,3,2]diazaborinine",
         "8-benzyl-2-[(furan-2-yl)methyl]-6-phenylimidazo[1,2-a]pyrazin-3(7H)-one",
@@ -4643,6 +4643,35 @@ fn unsubstituted_groups_take_di_and_tri() {
     assert_eq!(names::structure_names(&back).0.unwrap_or_default(), "1,4-di(propan-2-yl)cyclohexane");
 }
 
+/// "anilino" for C₆H₅–NH–, and "di(methyl)", "tri(phenyl)" after another prefix.
+#[test]
+fn anilino_and_multiplied_groups_after_a_prefix() {
+    let name = |smi: &str| names::structure_names(&formats::parse_smiles(smi).unwrap()).0.unwrap_or_default();
+    for (smi, want) in [
+        ("N(C1=CC=CC=C1)C=1C=C(C(=O)O)C=CC1", "3-anilinobenzoic acid"),
+        ("N(C1=CC=CC=C1)C(C(=O)O)=O", "anilino(oxo)acetic acid"),
+        ("N(C1=CC=CC=C1)C(CCCC(=O)O)=O", "5-anilino-5-oxopentanoic acid"),
+        ("OC(=O)CC(Nc1ccccc1)Nc1ccccc1", "3,3-dianilinopropanoic acid"),
+        ("Clc1ccc(NCC(O)=O)cc1", "(4-chloroanilino)acetic acid"),
+        ("CN(C1=CC=CC=C1)C=1C=C(C=CC1)O", "3-(N-methylanilino)phenol"),
+        ("OC(=O)CONc1ccccc1", "(anilinooxy)acetic acid"),
+        ("O=C(Nc1ccccc1)c1ccc(C(O)=O)cc1", "4-(phenylcarbamoyl)benzoic acid"),
+        ("OC(C(=O)O)(C1=CC=CC=C1)C1=CC=CC=C1", "hydroxydi(phenyl)acetic acid"),
+        ("CC(C)(C)P(C)C", "tert-butyldi(methyl)phosphane"),
+        ("C[P+](C)(C)Cl", "chlorotri(methyl)phosphanium"),
+        ("C[S+](C)C(=O)c1ccccc1", "benzoyldi(methyl)sulfanium"),
+        ("ClC(F)(F)C", "1-chloro-1,1-difluoroethane"),
+    ] {
+        assert_eq!(name(smi), want, "{}", smi);
+        let back = names::name_to_structure(want).unwrap_or_else(|| panic!("{} unread", want));
+        assert_eq!(names::structure_names(&back).0.unwrap_or_default(), want, "back from {}", want);
+    }
+    for (old, want) in [("3-(phenylamino)benzoic acid", "3-anilinobenzoic acid"), ("hydroxy(diphenyl)acetic acid", "hydroxydi(phenyl)acetic acid")] {
+        let back = names::name_to_structure(old).unwrap();
+        assert_eq!(names::structure_names(&back).0.unwrap_or_default(), want);
+    }
+}
+
 /// Nitrogen, phosphorus and arsenic compounds of P-68.3: N-hydroxy, N-alkoxy and N-sulfanyl
 /// amines, thiosemicarbazides on hydrazine, the thiones and selones of chain heteroatoms,
 /// groups on the phosphinic form, and the hydrazinyl group's own locant.
@@ -6258,7 +6287,7 @@ fn names_of_azides_and_diamines() {
         ("CNCCNc1ccccc1", "N¹-methyl-N²-phenylethane-1,2-diamine"),
         ("CNc1ccc(NC)cc1", "N¹,N⁴-dimethylbenzene-1,4-diamine"),
         ("CN(C)c1ccccc1", "N,N-dimethylaniline"),
-        ("NCCCNCCCCNCCCNc1c(F)c(F)c(N=[N+]=[N-])c(F)c1F", "N¹-(3-aminopropyl)-N⁴-{3-[(4-azido-2,3,5,6-tetrafluorophenyl)amino]propyl}butane-1,4-diamine"),
+        ("NCCCNCCCCNCCCNc1c(F)c(F)c(N=[N+]=[N-])c(F)c1F", "N¹-(3-aminopropyl)-N⁴-[3-(4-azido-2,3,5,6-tetrafluoroanilino)propyl]butane-1,4-diamine"),
     ] {
         assert_eq!(name(smi), want, "{smi}");
     }
@@ -7089,7 +7118,7 @@ fn names_added_in_the_second_round() {
         ("COC=1C=C(C=O)C(=CC1OC)[2H]", "3,4-dimethoxy(6-²H)benzaldehyde"),
         ("[I-].C(CCC)[P+]1(CCCC1)C", "1-butyl-1-methylphospholan-1-ium iodide"),
         ("CC[PH2+]CC", "diethylphosphanium"),
-        ("[I-].C[As+](C)(C)CC(O)=O", "(carboxymethyl)trimethylarsanium iodide"),
+        ("[I-].C[As+](C)(C)CC(O)=O", "(carboxymethyl)tri(methyl)arsanium iodide"),
         ("S(=O)(=O)(C(F)(F)F)OS(=O)(=O)C(F)(F)F", "bis(trifluoromethanesulfonic) anhydride"),
         ("O=C(OOC(=O)c1ccccc1)c1ccccc1", "benzoic peroxyanhydride"),
         ("F[P-](F)(F)(F)(F)F", "hexafluorophosphate"),

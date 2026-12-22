@@ -13,6 +13,15 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.131
+
+- C₆H₅–NH– is "anilino": "3-anilinobenzoic acid", "anilino(oxo)acetic acid",
+  "3,3-dianilinopropanoic acid", "(4-chloroanilino)acetic acid", "3-(N-methylanilino)phenol".
+  "(Phenylamino)" is still read; "(phenylcarbamoyl)" and "phenylcarbamic acid" stay as they are.
+- After another prefix, a multiplied hydrocarbon group is written "di(methyl)", "tri(phenyl)":
+  "hydroxydi(phenyl)acetic acid", "tert-butyldi(methyl)phosphane", "chlorotri(methyl)phosphanium",
+  "benzoyldi(methyl)sulfanium", "(4-methylphenyl)tri(phenyl)phosphanium".
+
 ## 0.0.130
 
 - A group with no substituents of its own is multiplied with "di", "tri" and "tetra", in
