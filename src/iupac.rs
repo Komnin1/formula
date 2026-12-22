@@ -455,7 +455,8 @@ fn draw_by_renaming(d: &Doc, name: &str) -> Option<Doc> {
     // Every place a mark could still stand: a centre to wedge, or a double bond to lay out. Each
     // costs a naming to place, so only the kinds the name still asks for are looked at.
     let ring_bonds = crate::chem::ring_bonds(d, &crate::chem::sssr(d));
-    let drawn = descs(d);
+    // (All the drawing's double bonds, the N=N ones the name leaves without a descriptor too.)
+    let drawn = crate::cip::descriptors(d);
     let mut sites: Vec<(usize, bool)> = Vec::new();
     if centres_open {
         for a in 0..d.atoms.len() {
@@ -491,6 +492,7 @@ fn draw_by_renaming(d: &Doc, name: &str) -> Option<Doc> {
             unplaced.push(a);
         }
         let mut t = d.clone();
+        let tried = if drawn.bond(a, d.bonds.iter().find(|b| b.order == 2 && b.a == a).map_or(a, |b| b.b)) == Some('E') { 'Z' } else { 'E' };
         let marked = match centre {
             true => draw_centre(&mut t, a, 'R') || draw_centre(&mut t, a, 'S'),
             // A double bond always has a letter, so it is turned over to see which one moves.
@@ -504,15 +506,20 @@ fn draw_by_renaming(d: &Doc, name: &str) -> Option<Doc> {
             continue;
         }
         let Some(n) = name_with_salts(&t) else { continue };
-        let Some(&(place, _)) = scan_descriptors(&n).0.iter().find(|x| !base.contains(x)) else {
+        let Some(&(place, named)) = scan_descriptors(&n).0.iter().find(|x| !base.contains(x)) else {
             continue;
         };
         let Some(k) = open.iter().position(|x| x.0 == place) else { continue };
         let letter = open.remove(k).1;
         unplaced.retain(|&u| u != a);
+        // A name may state a double bond by other groups than the drawing's own senior ones
+        // (an azoxy compound is named on its diazene), so the letter drawn is the one that
+        // makes the name say what is wanted.
+        let other = |c: char| if c == 'E' { 'Z' } else { 'E' };
+        let to_draw = if !centre && matches!(named, 'E' | 'Z') && named != tried { other(letter) } else { letter };
         match centre {
             true if matches!(letter, 'R' | 'S') => draw_centre(&mut out, a, letter),
-            false if matches!(letter, 'E' | 'Z') => draw_double_bond(&mut out, a, letter),
+            false if matches!(letter, 'E' | 'Z') => draw_double_bond(&mut out, a, to_draw),
             _ => false,
         };
     }
@@ -741,16 +748,16 @@ fn draw_double_bond(d: &mut Doc, atom: usize, letter: char) -> bool {
     // A bond drawn as unspecified gets its configuration from the layout once the wavy bond goes.
     let kept = d.clone();
     crate::cip::define_double_bond(d, a, b);
-    if descs(d).bond(a, b) == Some(letter) {
+    if crate::cip::descriptors(d).bond(a, b) == Some(letter) {
         return true;
     }
     // A ring holds its double bond the way it is drawn; it is not turned over.
-    if in_ring || !matches!(descs(d).bond(a, b), Some('E' | 'Z')) {
+    if in_ring || !matches!(crate::cip::descriptors(d).bond(a, b), Some('E' | 'Z')) {
         *d = kept;
         return false;
     }
     mirror_side(d, a, b);
-    if descs(d).bond(a, b) == Some(letter) {
+    if crate::cip::descriptors(d).bond(a, b) == Some(letter) {
         return true;
     }
     *d = kept;
@@ -7839,7 +7846,12 @@ fn descs(d: &Doc) -> crate::cip::Descriptors {
     let given = PART_DESCRIPTORS.with(|p| {
         p.borrow().iter().rev().find(|(pos, _)| (d.atoms.len() == pos.len() || d.atoms.len() == pos.len() + 1) && pos.iter().zip(&d.atoms).all(|(p, a)| *p == a.pos)).map(|x| crate::cip::Descriptors { centres: x.1.centres.clone(), bonds: x.1.bonds.clone() })
     });
-    given.unwrap_or_else(|| crate::cip::descriptors(d))
+    let mut out = given.unwrap_or_else(|| crate::cip::descriptors(d));
+    // An N=N bond whose configuration the drawing leaves open is named without a descriptor,
+    // as the Blue Book writes its azo compounds and triazenes ("diphenyldiazene",
+    // "1,3-diphenyltriaz-1-ene", P-68.3.1.3); a stated one keeps its E or Z.
+    out.bonds.retain(|&(a, b), c| *c != crate::cip::UNDEFINED || !(d.atoms.get(a).is_some_and(|x| x.el == 7) && d.atoms.get(b).is_some_and(|x| x.el == 7)));
+    out
 }
 
 /// Name a part of `whole` with the whole's descriptors. `kept` are the whole's atoms the part
@@ -12880,7 +12892,8 @@ fn read_diazene_oxide(name: &str) -> Option<String> {
     let (body, loc) = ["1-oxide", "2-oxide", "oxide"]
         .iter()
         .find_map(|w| name.strip_suffix(w).map(|b| (b.trim_end(), w.as_bytes()[0])))?;
-    if !body.ends_with("diazene") {
+    // A name with descriptors is read without them first and they are drawn afterwards.
+    if !body.ends_with("diazene") || without_descriptors(body) != body {
         return None;
     }
     let smi = name_to_smiles(body)?;
@@ -17649,7 +17662,7 @@ impl<'a> Namer<'a> {
             let r = self.sub_name(n2, x, &bl)?;
             let ez = self.desc.bond(b, n2).map(|c| format!("({})-", c)).unwrap_or_default();
             // "[(E)-(2,3-dichlorophenyl)diazenyl]": the group's locants stay with it.
-            let r = if r.starts_with('(') && !ez.is_empty() { r } else if ez.is_empty() { strip_paren(&r).to_string() } else { paren_if_complex(&r) };
+            let r = if r.starts_with('(') && !ez.is_empty() { r } else if ez.is_empty() { paren_if_complex(strip_paren(&r)) } else { paren_if_complex(&r) };
             return Some(format!("({}{}diazenyl)", ez, r));
         }
         if o12 == 1 && m.adj[b].iter().all(|x| x.1 == 1) {

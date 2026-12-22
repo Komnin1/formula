@@ -13,6 +13,16 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.129
+
+- An N=N double bond whose configuration the drawing leaves open is named without a descriptor,
+  as the Blue Book writes its azo compounds and triazenes: "diphenyldiazene",
+  "4-(phenyldiazenyl)phenol", "1,3-diphenyltriaz-1-ene", "diphenyldiazene oxide". A stated one
+  keeps its letter, "(E)-diphenyldiazene", and "(Ξ)-diphenyldiazene" is still read. C=N bonds
+  are unchanged: "(2Ξ)-N-hydroxybutan-2-imine".
+- Corrected: "(E)-diphenyldiazene oxide" and "(Z)-diphenyldiazene oxide" are now drawn with
+  the configuration the name states.
+
 ## 0.0.128
 
 Nitrogen, phosphorus and arsenic compounds by the Blue Book's P-68.3.
