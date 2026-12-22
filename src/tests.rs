@@ -4616,6 +4616,33 @@ fn class_names_carry_descriptors() {
     }
 }
 
+/// A group with no substituents of its own is multiplied with "di", "tri", in parentheses where
+/// it has locants; a substituted one takes "bis", "tris" (P-16.3).
+#[test]
+fn unsubstituted_groups_take_di_and_tri() {
+    let name = |smi: &str| names::structure_names(&formats::parse_smiles(smi).unwrap()).0.unwrap_or_default();
+    for (smi, want) in [
+        ("CC(C)C1CCC(C(C)C)CC1", "1,4-di(propan-2-yl)cyclohexane"),
+        ("CCC(C)N(C(C)CC)C(C)(O)CC", "2-[di(butan-2-yl)amino]butan-2-ol"),
+        ("S=C(n1ccnc1)n1ccnc1", "di(1H-imidazol-1-yl)methanethione"),
+        ("OC(c1ccco1)C(=O)c1ccco1", "1,2-di(furan-2-yl)-2-hydroxyethan-1-one"),
+        ("CC(C)P(C(C)C)C(C)C", "tri(propan-2-yl)phosphane"),
+        ("CC(C)OC(=O)N=NC(=O)OC(C)C", "di(propan-2-yl) diazenedicarboxylate"),
+        ("O=C(N(C(=O)C1CCCCC1)C(=O)C1CCCCC1)C1CCCCC1", "N,N-di(cyclohexanecarbonyl)cyclohexanecarboxamide"),
+        ("CCC(C)OC(=O)CCC(=O)OC(C)CC", "di(butan-2-yl) butanedioate"),
+        ("CC[C@H](C)OC(=O)CCC(=O)O[C@@H](C)CC", "bis[(2S)-butan-2-yl] butanedioate"),
+        ("ClCCC1CCC(CCCl)CC1", "1,4-bis(2-chloroethyl)cyclohexane"),
+        ("CC(C)(C)CC1CCC(CC(C)(C)C)CC1", "1,4-bis(2,2-dimethylpropyl)cyclohexane"),
+    ] {
+        assert_eq!(name(smi), want, "{}", smi);
+        let back = names::name_to_structure(want).unwrap_or_else(|| panic!("{} unread", want));
+        assert_eq!(names::structure_names(&back).0.unwrap_or_default(), want, "back from {}", want);
+    }
+    // The older form is read.
+    let back = names::name_to_structure("1,4-bis(propan-2-yl)cyclohexane").unwrap();
+    assert_eq!(names::structure_names(&back).0.unwrap_or_default(), "1,4-di(propan-2-yl)cyclohexane");
+}
+
 /// Nitrogen, phosphorus and arsenic compounds of P-68.3: N-hydroxy, N-alkoxy and N-sulfanyl
 /// amines, thiosemicarbazides on hydrazine, the thiones and selones of chain heteroatoms,
 /// groups on the phosphinic form, and the hydrazinyl group's own locant.

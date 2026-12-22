@@ -13,6 +13,15 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.130
+
+- A group with no substituents of its own is multiplied with "di", "tri" and "tetra", in
+  parentheses where it carries locants, as the Blue Book writes it: "1,4-di(propan-2-yl)cyclohexane",
+  "tri(propan-2-yl)phosphane", "di(naphthalen-2-yl)", "di(1H-imidazol-1-yl)methanethione",
+  "di(propan-2-yl) diazenedicarboxylate", "N,N-di(cyclohexanecarbonyl)cyclohexanecarboxamide".
+  A substituted group keeps "bis" and "tris": "1,4-bis(2-chloroethyl)cyclohexane",
+  "bis[(2S)-butan-2-yl] butanedioate". "Bis(propan-2-yl)" is still read.
+
 ## 0.0.129
 
 - An N=N double bond whose configuration the drawing leaves open is named without a descriptor,

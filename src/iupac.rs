@@ -438,7 +438,8 @@ fn name_with_salts(d: &Doc) -> Option<String> {
 fn draw_by_renaming(d: &Doc, name: &str) -> Option<Doc> {
     let want = scan_descriptors(name).0;
     // The names must say the same thing about the constitution, letters and digits alone.
-    let bare = |n: &str| normalize(&without_descriptors(n)).chars().filter(|c| c.is_alphanumeric()).collect::<String>();
+    // (A unit that gains a descriptor is multiplied with "bis" where it had "di".)
+    let bare = |n: &str| normalize(&without_descriptors(n)).chars().filter(|c| c.is_alphanumeric()).collect::<String>().replace("tetrakis", "tetra").replace("tris", "tri").replace("bis", "di");
     let n0 = name_with_salts(d)?;
     if want.is_empty() || bare(&n0) != bare(name) {
         return None;
@@ -8816,7 +8817,7 @@ fn assembly_ester_name(d: &Doc) -> Option<String> {
             match (n, simple) {
                 (1, _) => k.clone(),
                 (n, true) => format!("{}{k}", ["", "", "di", "tri", "tetra"][n]),
-                (n, false) => format!("{}{}", ["", "", "bis", "tris", "tetrakis"][n], enclosed(k)),
+                (n, false) => format!("{}{}", mult_enclosed(n, k), enclosed(k)),
             }
         })
         .collect();
@@ -12656,7 +12657,7 @@ fn ester_words(mut alkyls: Vec<String>) -> Vec<String> {
         words.push(match k {
             1 => a.clone(),
             // "bis(diphenylmethyl)": a group that starts with a multiplier is enclosed.
-            _ if is_complex(a) || a.contains('(') || MULT.iter().any(|m| m.len() > 1 && a.starts_with(m)) || substituted_alkyl(a) => format!("{}({})", MULT_COMPLEX[k], a),
+            _ if is_complex(a) || a.contains('(') || MULT.iter().any(|m| m.len() > 1 && a.starts_with(m)) || substituted_alkyl(a) => format!("{}({})", mult_enclosed(k, a), a),
             // A hyphen before an italicised prefix: "di-tert-butyl dicarbonate" (P-16.3.3).
             _ if a.starts_with("tert-") || a.starts_with("sec-") => format!("{}-{}", MULT[k], a),
             _ => format!("{}{}", MULT[k], a),
@@ -15096,7 +15097,7 @@ fn phosphorous_amide_halide_ester(m: &Mol, namer: &Namer, p: usize) -> Option<St
         .map(|(g, locs)| {
             let k = locs.len();
             let complex = is_complex(g) || is_compound_prefix(g) || substituted_alkyl(g);
-            let mult = if k == 1 { String::new() } else if complex { MULT_COMPLEX[k].to_string() } else { MULT[k].to_string() };
+            let mult = if k == 1 { String::new() } else if complex { mult_enclosed(k, g).to_string() } else { MULT[k].to_string() };
             let g = if k > 1 && complex { format!("({})", g) } else { g.clone() };
             format!("{}-{}{}", locs.join(","), mult, g)
         })
@@ -15134,7 +15135,7 @@ fn mononuclear(names: &[String]) -> String {
     for (i, (name, k)) in groups.iter().enumerate() {
         let bare = strip_paren(name).to_string();
         let complex = bare != *name || is_complex(&bare) || is_compound_prefix(&bare) || (*k > 1 && chalcogen_word(&bare));
-        let mult = if *k == 1 { "" } else if complex { MULT_COMPLEX.get(*k).copied().unwrap_or("") } else { MULT.get(*k).copied().unwrap_or("") };
+        let mult = if *k == 1 { "" } else if complex { mult_enclosed(*k, &bare) } else { MULT.get(*k).copied().unwrap_or("") };
         // "di-tert-butyl": a hyphen before an italic prefix (not before a bracket).
         let italic = !mult.is_empty() && !complex && i == 0 && (bare.starts_with("tert-") || bare.starts_with("sec-"));
         let mult = if italic { format!("{}-", mult) } else { mult.to_string() };
@@ -19061,7 +19062,7 @@ fn group_on(names: &[String], word: &str) -> String {
             n0.clone()
         } else if is_complex(n0) || MULT.iter().any(|m| m.len() > 1 && strip_paren(n0).starts_with(m)) {
             // "bis(diphenylphosphanyl)": a group that starts with a multiplier is enclosed.
-            format!("{}({})", MULT_COMPLEX[names.len().min(20)], strip_paren(n0))
+            format!("{}({})", mult_enclosed(names.len().min(20), n0), strip_paren(n0))
         } else {
             // "di-tert-butyl": a hyphen before an italic prefix.
             let hy = if n0.starts_with("tert-") || n0.starts_with("sec-") { "-" } else { "" };
@@ -19082,7 +19083,7 @@ fn group_on(names: &[String], word: &str) -> String {
             if *k == 1 {
                 x.clone()
             } else if is_complex(x) {
-                format!("{}({})", MULT_COMPLEX[(*k).min(20)], strip_paren(x))
+                format!("{}({})", mult_enclosed((*k).min(20), x), strip_paren(x))
             } else {
                 format!("{}{}", MULT[(*k).min(30)], x)
             }
@@ -19268,6 +19269,70 @@ fn acyl_prefix(r: &str, word: &str) -> String {
 }
 
 /// Prefixes that would read as a chain of like atoms after "di", "tri": "sulfanyl".
+thread_local! {
+    static UNSUBSTITUTED: std::cell::RefCell<std::collections::HashMap<String, bool>> = std::cell::RefCell::new(std::collections::HashMap::new());
+}
+
+/// The multiplier before a group that is written in parentheses: "di", "tri" for a group with
+/// no substituents of its own, whose locants are only those of its free valence, its double
+/// bonds and its ring ("di(propan-2-yl)", "di(naphthalen-2-yl)", "tri(pyridin-2-yl)"), and
+/// "bis", "tris" for a substituted one ("bis(2-chloroethyl)"), P-16.3.
+fn mult_enclosed(k: usize, name: &str) -> &'static str {
+    if unsubstituted_group(name) { MULT.get(k).copied().unwrap_or("") } else { MULT_COMPLEX.get(k).copied().unwrap_or("") }
+}
+
+fn unsubstituted_group(name: &str) -> bool {
+    let bare = strip_paren(name);
+    if bare.contains(['(', '[', '{', ' ', '\u{3bb}', '\u{2032}'])
+        || !(bare.contains(|c: char| c.is_ascii_digit()) || (bare.ends_with("carbonyl") && bare != "carbonyl"))
+        || bare.contains("hydro")
+        || bare.starts_with("tert-")
+        || bare.starts_with("sec-")
+        || chalcogen_word(bare)
+    {
+        return false;
+    }
+    if let Some(hit) = UNSUBSTITUTED.with(|c| c.borrow().get(bare).copied()) {
+        return hit;
+    }
+    let found = (|| {
+        // An acyl group of a ring's carboxylic acid is as simple as the ring is
+        // ("di(cyclohexanecarbonyl)", "di(furan-2-carbonyl)").
+        let smi = match bare.strip_suffix("carbonyl") {
+            Some(ring) => {
+                let ring = ring.strip_suffix('-').and_then(|r| r.rsplit_once('-')).filter(|x| x.1.chars().all(|c| c.is_ascii_digit())).map_or(ring, |x| x.0);
+                if ring.len() < 4 || ring.contains('-') && !ring.contains(|c: char| c.is_ascii_digit()) {
+                    return Some(false);
+                }
+                name_to_smiles(&normalize(ring))?
+            }
+            None => substituent_whole(&normalize(bare), 0)?,
+        };
+        let smi = smi.trim_start_matches(['=', '#']);
+        let d = formats::parse_smiles(smi).ok()?;
+        if d.atoms.is_empty() || d.atoms.iter().any(|a| a.charge != 0 || a.isotope != 0 || a.radical != 0 || a.label.is_some()) {
+            return Some(false);
+        }
+        let rings = crate::chem::sssr(&d);
+        if rings.is_empty() {
+            // An unbranched carbon chain, with or without multiple bonds.
+            return Some(d.atoms.iter().all(|a| a.el == 6) && (0..d.atoms.len()).all(|i| d.neighbors(i).len() <= 2));
+        }
+        // One ring system and nothing on it.
+        let ring_bonds = crate::chem::ring_bonds(&d, &rings);
+        Some(ring_bonds.len() == d.bonds.len())
+    })()
+    .unwrap_or(false);
+    UNSUBSTITUTED.with(|c| {
+        let mut c = c.borrow_mut();
+        if c.len() > 20_000 {
+            c.clear();
+        }
+        c.insert(bare.to_string(), found);
+    });
+    found
+}
+
 fn chalcogen_word(name: &str) -> bool {
     // Also a group whose own name opens with a multiplying syllable: "bis(diazenyl)".
     matches!(name, "sulfanyl" | "selanyl" | "tellanyl" | "diazenyl")
@@ -19405,7 +19470,7 @@ fn assemble_list_with(prefixes: &[(String, String)], omit_locants: bool, wrap_mu
                 name.clone()
             } else if is_complex(&name) || chalcogen_word(&name) {
                 // "bis(sulfanyl)", not "disulfanyl" (that is –S–SH).
-                format!("{}({})", MULT_COMPLEX.get(k).copied().unwrap_or(""), strip_paren(&name))
+                format!("{}({})", mult_enclosed(k, &name), strip_paren(&name))
             } else {
                 // "di-tert-butyl": a hyphen before an italic prefix.
                 let hy = if k > 1 && (name.starts_with("tert-") || name.starts_with("sec-")) { "-" } else { "" };
@@ -19434,7 +19499,7 @@ fn assemble_list_with(prefixes: &[(String, String)], omit_locants: bool, wrap_mu
             }
             // A multiplied group can't join the one before ("(…phenyl)triphenylphosphonium").
             // "bis(…)" is enclosed already; "diphenyl" is wrapped only on carbon.
-            let multiplied = MULT_COMPLEX.iter().any(|m| m.len() > 1 && p.starts_with(m) && p[m.len()..].starts_with('(')) || (!wrap_multiplied && MULT.iter().any(|m| m.len() > 1 && p.starts_with(m)));
+            let multiplied = MULT_COMPLEX.iter().chain(MULT.iter()).any(|m| m.len() > 1 && p.starts_with(m) && p[m.len()..].starts_with('(')) || (!wrap_multiplied && MULT.iter().any(|m| m.len() > 1 && p.starts_with(m)));
             // "cyano(sulfanylidene)methyl": "cyanosulfanyl…" would read as an NC–S– group.
             let chalcogen_after = ["sulfanyl", "selanyl", "tellanyl"].iter().any(|w| p.starts_with(w));
             let prev_open = k > 0 && !multiplied && (!ends.iter().any(|e| parts[k - 1].ends_with(e)) || chalcogen_after);
