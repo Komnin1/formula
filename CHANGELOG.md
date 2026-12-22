@@ -13,6 +13,12 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.119
+
+- The wavy bond of a double bond of unspecified configuration goes on the smaller group where
+  either end would do: on the methyl of but-2-enoic acid, not on the bond to its carboxyl group,
+  and on the methyl of prop-1-enylbenzene, not on the bond to the ring. Names are unchanged.
+
 ## 0.0.118
 
 - SMILES that leaves the program states the configuration of its stereocentres too, with "@"

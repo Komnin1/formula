@@ -322,7 +322,25 @@ pub fn mark_undefined(d: &mut Doc, which: &[usize]) {
             };
             let (na, fa) = free(d, a);
             let (nb, fb) = free(d, b);
-            let pick: Vec<usize> = if na == 1 && !fa.is_empty() {
+            // The size of what hangs on a bond, seen from the double-bond atom: where either end
+            // would do, the wavy bond goes on the smaller group, a methyl before a carboxyl.
+            let size = |d: &Doc, k: usize, end: usize| -> usize {
+                let first = if d.bonds[k].a == end { d.bonds[k].b } else { d.bonds[k].a };
+                let mut seen = vec![end, first];
+                let mut i = 1;
+                while i < seen.len() && seen.len() < 60 {
+                    for v in d.neighbors(seen[i]) {
+                        if !seen.contains(&v) {
+                            seen.push(v);
+                        }
+                    }
+                    i += 1;
+                }
+                seen.len()
+            };
+            let pick: Vec<usize> = if na == 1 && nb == 1 && !fa.is_empty() && !fb.is_empty() {
+                if size(d, fb[0], b) < size(d, fa[0], a) { fb } else { fa }
+            } else if na == 1 && !fa.is_empty() {
                 fa
             } else if nb == 1 && !fb.is_empty() {
                 fb

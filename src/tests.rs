@@ -4333,6 +4333,13 @@ fn an_unstated_double_bond_is_of_unspecified_configuration() {
     let d = smi("C[C@H](O)C=CC");
     let w = d.bonds.iter().find(|b| b.stereo == Stereo::Wavy).unwrap();
     assert!(d.neighbors(w.a).len() == 1 || d.neighbors(w.b).len() == 1);
+    // Where either end would do, the wavy bond is on the smaller group: the methyl, not the
+    // carboxyl or the phenyl.
+    for s in ["OC(=O)C=CC", "CC=CC(O)=O", "c1ccccc1C=CC", "CC=Cc1ccccc1", "CCCCC=CC"] {
+        let d = smi(s);
+        let w = d.bonds.iter().find(|b| b.stereo == Stereo::Wavy).unwrap_or_else(|| panic!("no wavy bond in {s}"));
+        assert!(d.neighbors(w.a).len() == 1 || d.neighbors(w.b).len() == 1, "{s}");
+    }
     // Drawn in one line it is the same compound with the same name.
     let mut line = smi("C/C=C/C");
     for (i, a) in line.atoms.iter_mut().enumerate() {
