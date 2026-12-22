@@ -13,6 +13,18 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.118
+
+- SMILES that leaves the program states the configuration of its stereocentres too, with "@"
+  and "@@": L-alanine goes out as "C[C@H](N)C(=O)O"-style SMILES and comes back (2S). Before,
+  the wedges were lost on the way out.
+- Which of the two marks a centre gets is settled by reading: the mark written is the one that
+  Formula's own SMILES reader turns back into the letter the drawing has, and a centre that the
+  reader could not give its letter back goes out without a mark rather than with a wrong one.
+- A centre without a wedge, and the SMILES used inside the program, are written as before.
+- Of the 7,862 check-set structures that state a configuration, 7,855 read back from their
+  written SMILES with the same letters, centres and double bonds together.
+
 ## 0.0.117
 
 - SMILES that leaves the program (Copy As SMILES, the SMILES of the Analysis window, a saved

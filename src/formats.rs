@@ -616,7 +616,7 @@ pub fn expand_atom(d: &mut Doc, i: usize) -> bool {
 }
 
 pub fn write_smiles(d0: &Doc) -> String {
-    write_smiles_with(d0, false)
+    write_smiles_with(d0, false, &HashMap::new()).0
 }
 
 /// SMILES that states, with "/" and "\\", the configuration of each double bond the drawing
@@ -624,7 +624,51 @@ pub fn write_smiles(d0: &Doc) -> String {
 /// means. This is the SMILES that leaves the program; the plain one is for its own workings, where
 /// a structure put together from parts has no layout to speak of.
 pub fn write_smiles_stereo(d0: &Doc) -> String {
-    write_smiles_with(d0, true)
+    let none = HashMap::new();
+    let (plain, order) = write_smiles_with(d0, true, &none);
+    // The centres: "@" or "@@" is whichever of the two reads back with the letter the drawing
+    // has, so the writer cannot disagree with the reader about what the marks mean. Each centre's
+    // mark stands on its own, so one trial with "@" everywhere settles them all.
+    let shown = match crate::iupac::delocalized_kekule(d0) {
+        Some(k) => plain_atoms(&k),
+        None => plain_atoms(d0),
+    };
+    let want = crate::cip::descriptors(&shown).centres;
+    if want.is_empty() {
+        return plain;
+    }
+    let read = |text: &str| -> Option<HashMap<usize, char>> {
+        let got = crate::cip::descriptors(&parse_smiles(text).ok()?).centres;
+        // Atoms are read in the order they are written.
+        Some(order.iter().enumerate().filter_map(|(k, &a)| got.get(&k).map(|&c| (a, c))).collect())
+    };
+    let mut marks: HashMap<usize, &'static str> = want.keys().map(|&a| (a, "@")).collect();
+    let Some(got) = read(&write_smiles_with(d0, true, &marks).0) else { return plain };
+    for (&a, &letter) in &want {
+        match got.get(&a) {
+            Some(&c) if c == letter => {}
+            Some(_) => {
+                marks.insert(a, "@@");
+            }
+            // The reader makes nothing of a mark here, so none is written.
+            None => {
+                marks.remove(&a);
+            }
+        }
+    }
+    // What goes out is what was checked: a centre that still reads otherwise loses its mark.
+    for _ in 0..2 {
+        let text = write_smiles_with(d0, true, &marks).0;
+        let Some(got) = read(&text) else { return plain };
+        let wrong: Vec<usize> = marks.keys().copied().filter(|a| got.get(a) != want.get(a)).collect();
+        if wrong.is_empty() {
+            return text;
+        }
+        for a in wrong {
+            marks.remove(&a);
+        }
+    }
+    plain
 }
 
 /// The "/" and "\\" of the single bonds next to the double bonds that are E or Z, by bond. `parent`
@@ -686,12 +730,15 @@ fn direction_marks(d: &Doc, parent: &[Option<usize>], mine: &[bool]) -> Option<H
     Some(sign.into_iter().map(|(k, s)| (k, if s > 0 { '/' } else { '\\' })).collect())
 }
 
-fn write_smiles_with(d0: &Doc, stereo: bool) -> String {
+/// The SMILES and the atoms in the order they are written. `chir` gives the "@" or "@@" of the
+/// atoms that are to carry one.
+fn write_smiles_with(d0: &Doc, stereo: bool, chir: &HashMap<usize, &'static str>) -> (String, Vec<usize>) {
     // A delocalized drawing is written in its localized form: SMILES has no way to say that the
     // centre belongs to no one place of the ring or chain (P-76).
     if let Some(k) = crate::iupac::delocalized_kekule(d0) {
-        return write_smiles_with(&k, stereo);
+        return write_smiles_with(&k, stereo, chir);
     }
+    let mut order: Vec<usize> = Vec::new();
     let d = plain_atoms(d0);
     let adj = d.adjacency();
     let mut parts = Vec::new();
@@ -751,9 +798,12 @@ fn write_smiles_with(d0: &Doc, stereo: bool) -> String {
             used: &mut Vec<bool>,
             out: &mut String,
             marks: &HashMap<usize, char>,
+            chir: &HashMap<usize, &'static str>,
+            order: &mut Vec<usize>,
         ) {
             done[u] = true;
-            out.push_str(&atom_smiles(d, u));
+            order.push(u);
+            out.push_str(&atom_smiles(d, u, chir.get(&u).copied().unwrap_or("")));
             // Ring closures.
             for &(_, b) in &adj[u] {
                 if tree[b] || Some(b) == from_bond {
@@ -781,23 +831,23 @@ fn write_smiles_with(d0: &Doc, stereo: bool) -> String {
                     out.push(*m);
                 }
                 out.push_str(bond_sym(d.bonds[*b].order));
-                write(*v, Some(*b), d, adj, tree, done, open, used, out, marks);
+                write(*v, Some(*b), d, adj, tree, done, open, used, out, marks, chir, order);
                 if !last {
                     out.push(')');
                 }
             }
         }
-        write(start, None, &d, &adj, &tree_bond, &mut done, &mut open, &mut used_digits, &mut out, &marks);
+        write(start, None, &d, &adj, &tree_bond, &mut done, &mut open, &mut used_digits, &mut out, &marks, chir, &mut order);
         parts.push(out);
     }
-    parts.join(".")
+    (parts.join("."), order)
 }
 
 fn ring_label(d: u32) -> String {
     if d < 10 { d.to_string() } else { format!("%{}", d) }
 }
 
-fn atom_smiles(d: &Doc, i: usize) -> String {
+fn atom_smiles(d: &Doc, i: usize, chir: &str) -> String {
     let a = &d.atoms[i];
     if let Some(l) = &a.label {
         let _ = l;
@@ -808,7 +858,7 @@ fn atom_smiles(d: &Doc, i: usize) -> String {
     }
     let sym = elements::symbol(a.el);
     let organic = matches!(a.el, 5 | 6 | 7 | 8 | 9 | 15 | 16 | 17 | 35 | 53);
-    if organic && a.charge == 0 && a.isotope == 0 && a.radical == 0 && a.hydrogens.is_none() {
+    if organic && a.charge == 0 && a.isotope == 0 && a.radical == 0 && a.hydrogens.is_none() && chir.is_empty() {
         return sym.to_string();
     }
     let h = d.implicit_h(i);
@@ -817,6 +867,7 @@ fn atom_smiles(d: &Doc, i: usize) -> String {
         s.push_str(&a.isotope.to_string());
     }
     s.push_str(sym);
+    s.push_str(chir);
     if h == 1 {
         s.push('H');
     } else if h > 1 {

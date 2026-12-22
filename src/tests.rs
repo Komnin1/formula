@@ -4402,8 +4402,30 @@ fn smiles_is_written_with_the_configuration_of_its_double_bonds() {
     assert_eq!(formats::write_smiles_stereo(&formats::parse_smiles("C/C=C\\C").unwrap()), "C/C=C\\C");
     // The plain SMILES of the program's own workings stays without marks.
     assert_eq!(formats::write_smiles(&formats::parse_smiles("C/C=C/C").unwrap()), "CC=CC");
-    // (The centres are not written yet: "@" marks are another matter.)
-    assert_eq!(formats::write_smiles_stereo(&formats::parse_smiles("C[C@H](O)/C=C/C").unwrap()), "CC(O)/C=C/C");
+    // The centres go out with their "@" marks, and come back with the same letters.
+    for s in [
+        "C[C@H](O)/C=C/C",
+        "C[C@@H](O)/C=C/C",
+        "N[C@@H](C)C(O)=O",
+        "N[C@H](C)C(O)=O",
+        "C[C@H](N)C(=O)N[C@@H](C)C(O)=O",
+        "O[C@H]1CC[C@@H](C)CC1Cl",
+        "C[C@@](F)(Cl)Br",
+        "OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O",
+        "C[C@H](O)C(=O)[O-].[Na+]",
+        "C[S@](=O)c1ccccc1",
+        "CC[C@H](C)[C@H](N)C(O)=O",
+    ] {
+        let d = formats::parse_smiles(s).unwrap();
+        let want = crate::cip::descriptors(&formats::expand_labels(&d));
+        let out = formats::write_smiles_stereo(&d);
+        let back = formats::parse_smiles(&out).unwrap_or_else(|e| panic!("{s} written as {out}: {e}"));
+        assert_eq!(name(&back), name(&d), "{s} written as {out}");
+        assert_eq!(out.matches('@').count() > 0, !want.centres.is_empty(), "{s} written as {out}");
+    }
+    // No centre, no mark; and the plain SMILES has none either way.
+    assert_eq!(formats::write_smiles_stereo(&formats::parse_smiles("CC(O)CC").unwrap()), "CC(O)CC");
+    assert!(!formats::write_smiles(&formats::parse_smiles("N[C@@H](C)C(O)=O").unwrap()).contains('@'));
     // A name's configuration goes out with it.
     let d = names::name_to_structure("(2Z)-but-2-enoic acid").unwrap();
     let back = formats::parse_smiles(&formats::write_smiles_stereo(&d)).unwrap();
@@ -4411,15 +4433,16 @@ fn smiles_is_written_with_the_configuration_of_its_double_bonds() {
 }
 
 /// A gauge, not a test: FORMULA_SMILES_ROUND_TRIP names a check run's output, and each of its
-/// structures is written as SMILES with "/" marks and read again; the letters of the double
-/// bonds must come back as they were.
+/// structures is written as SMILES with "/" and "@" marks and read again; the letters of the
+/// double bonds and of the centres must come back as they were.
 #[test]
 #[ignore]
-fn check_smiles_round_trip_of_double_bonds() {
+fn check_smiles_round_trip_of_configuration() {
     let Some(file) = std::env::var_os("FORMULA_SMILES_ROUND_TRIP") else { return };
     let text = std::fs::read_to_string(file).unwrap();
     let letters = |d: &crate::doc::Doc| {
-        let mut v: Vec<char> = crate::cip::descriptors(d).bonds.values().copied().collect();
+        let desc = crate::cip::descriptors(d);
+        let mut v: Vec<char> = desc.bonds.values().chain(desc.centres.values()).copied().collect();
         v.sort();
         v
     };
@@ -4429,7 +4452,7 @@ fn check_smiles_round_trip_of_double_bonds() {
         let Ok(d) = formats::parse_smiles(smi) else { continue };
         let want = letters(&d);
         all += 1;
-        if !want.iter().any(|c| matches!(c, 'E' | 'Z')) {
+        if !want.iter().any(|c| matches!(c, 'E' | 'Z' | 'R' | 'S')) {
             continue;
         }
         stated += 1;
@@ -4445,7 +4468,7 @@ fn check_smiles_round_trip_of_double_bonds() {
             Err(_) => unread += 1,
         }
     }
-    println!("round trip: {all} structures, {stated} with E or Z, {same} the same, {} other, {unread} unread", stated - same - unread);
+    println!("round trip: {all} structures, {stated} with a stated configuration, {same} the same, {} other, {unread} unread", stated - same - unread);
 }
 
 /// A group on a hydrazine prefix needs no locant when it can sit on only one of the two
