@@ -3331,12 +3331,12 @@ fn heteromonocycles_follow_iupac_2013() {
         ("C1CCCCCCCCCCN1C", "1-methylazacyclododecane"),
         ("OC(=O)C1CCCCCCCCCCO1", "oxacyclododecane-2-carboxylic acid"),
         // Their double bonds as "ene" endings (P-22.2.4, P-31.1.4.2.4)
-        ("O1C=CC=CC=CC=CC=C1", "1-oxacycloundeca-2,4,6,8,10-pentaene"),
-        ("N1=CC=CC=CC=CC=CC=CC=C1", "1-azacyclotetradeca-1,3,5,7,9,11,13-heptaene"),
-        ("O1C=CCCCCCCCCC1", "1-oxacyclododec-2-ene"),
+        ("O1C=CC=CC=CC=CC=C1", "(2Z,4Z,6Z,8Z,10Z)-1-oxacycloundeca-2,4,6,8,10-pentaene"),
+        ("N1=CC=CC=CC=CC=CC=CC=C1", "(1Z,3Z,5Z,7Z,9Z,11Z,13Z)-1-azacyclotetradeca-1,3,5,7,9,11,13-heptaene"),
+        ("O1C=CCCCCCCCCC1", "(2Z)-1-oxacyclododec-2-ene"),
         ("OCC1OCC=CCCCCCCC1", "(1-oxacyclododec-10-en-2-yl)methanol"),
         // Lowercase (aromatic) SMILES for a large ring still gives its double bonds
-        ("n1ccccccccccccc1", "1-azacyclotetradeca-1,3,5,7,9,11,13-heptaene"),
+        ("n1ccccccccccccc1", "(1Z,3Z,5Z,7Z,9Z,11Z,13Z)-1-azacyclotetradeca-1,3,5,7,9,11,13-heptaene"),
         // Se, Te, As, Si, Ge (P-22.2.2.1.3 order; Si and Ge take double bonds like carbon)
         ("[Se]1CCCCC1", "selenane"),
         ("C1C[Se]CC[Se]1", "1,4-diselenane"),
@@ -3673,14 +3673,14 @@ fn imidic_acids_whose_nitrogen_carries_a_group() {
     // P-65.1.3.1 and P-65.1.3.2.2: the imidic acid's nitrogen may carry a group, cited with an
     // N-locant; an amino group on it makes the acid a hydrazonic acid.
     for (smiles, name) in [
-        ("CC(=N)O", "ethanimidic acid"),
-        ("CC(=NO)O", "N-hydroxyethanimidic acid"),
-        ("C1=CC=CC=C1C(=NO)O", "N-hydroxybenzenecarboximidic acid"),
-        ("C1CCCC1C(=NS)O", "N-sulfanylcyclopentanecarboximidic acid"),
-        ("CC(=NN)O", "ethanehydrazonic acid"),
-        ("C(=NN)O", "methanehydrazonic acid"),
-        ("C1=CC=CC=C1C(=NN)O", "benzenecarbohydrazonic acid"),
-        ("C1CCCCC1C(=NN)O", "cyclohexanecarbohydrazonic acid"),
+        ("CC(=N)O", "(\u{39e})-ethanimidic acid"),
+        ("CC(=NO)O", "(\u{39e})-N-hydroxyethanimidic acid"),
+        ("C1=CC=CC=C1C(=NO)O", "(\u{39e})-N-hydroxybenzenecarboximidic acid"),
+        ("C1CCCC1C(=NS)O", "(\u{39e})-N-sulfanylcyclopentanecarboximidic acid"),
+        ("CC(=NN)O", "(\u{39e})-ethanehydrazonic acid"),
+        ("C(=NN)O", "(\u{39e})-methanehydrazonic acid"),
+        ("C1=CC=CC=C1C(=NN)O", "(\u{39e})-benzenecarbohydrazonic acid"),
+        ("C1CCCCC1C(=NN)O", "(\u{39e})-cyclohexanecarbohydrazonic acid"),
     ] {
         let d = formats::expand_labels(&formats::parse_smiles(smiles).unwrap());
         assert_eq!(names::structure_names(&d).0.as_deref(), Some(name), "{smiles}");
@@ -4152,19 +4152,19 @@ fn esters_of_the_oxoacids() {
 fn amidines_amidrazones_and_their_prefixes() {
     let name = |smi: &str| names::structure_names(&formats::parse_smiles(smi).unwrap()).0.unwrap_or_default();
     let cases = [
-        ("NC(=N)c1ccccc1", "benzenecarboximidamide"),
+        ("NC(=N)c1ccccc1", "(\u{39e})-benzenecarboximidamide"),
         // The hydrazone of the amide (P-66.4.2): "-hydrazonamide".
-        ("CC(N)=NN", "ethanehydrazonamide"),
-        ("CC(=NN)NC", "N-methylethanehydrazonamide"),
-        ("CC(=NN(C)C)N", "N\u{2032},N\u{2032}-dimethylethanehydrazonamide"),
-        ("NC(=NN)c1ccccc1", "benzenecarbohydrazonamide"),
+        ("CC(N)=NN", "(\u{39e})-ethanehydrazonamide"),
+        ("CC(=NN)NC", "(\u{39e})-N-methylethanehydrazonamide"),
+        ("CC(=NN(C)C)N", "(\u{39e})-N\u{2032},N\u{2032}-dimethylethanehydrazonamide"),
+        ("NC(=NN)c1ccccc1", "(\u{39e})-benzenecarbohydrazonamide"),
         // The hydrazide of the imidic acid: "-imidohydrazide", with the imino nitrogen last.
-        ("NNC(=N)c1ccccc1", "benzenecarboximidohydrazide"),
-        ("NNC(=NCC)c1ccccc1", "N\u{2032}\u{2032}-ethylbenzenecarboximidohydrazide"),
-        ("CCN=C(c1ccccc1)N(C)Nc1ccccc1", "N\u{2032}\u{2032}-ethyl-N-methyl-N\u{2032}-phenylbenzenecarboximidohydrazide"),
+        ("NNC(=N)c1ccccc1", "(\u{39e})-benzenecarboximidohydrazide"),
+        ("NNC(=NCC)c1ccccc1", "(\u{39e})-N\u{2032}\u{2032}-ethylbenzenecarboximidohydrazide"),
+        ("CCN=C(c1ccccc1)N(C)Nc1ccccc1", "(\u{39e})-N\u{2032}\u{2032}-ethyl-N-methyl-N\u{2032}-phenylbenzenecarboximidohydrazide"),
         // Both of them: "-hydrazonohydrazide".
-        ("NNC(=NN)c1ccsc1", "thiophene-3-carbohydrazonohydrazide"),
-        ("CNNC(=NNC)c1cccs1", "N\u{2032},N\u{2032}\u{2032}-dimethylthiophene-2-carbohydrazonohydrazide"),
+        ("NNC(=NN)c1ccsc1", "(\u{39e})-thiophene-3-carbohydrazonohydrazide"),
+        ("CNNC(=NNC)c1cccs1", "(\u{39e})-N\u{2032},N\u{2032}\u{2032}-dimethylthiophene-2-carbohydrazonohydrazide"),
         // As prefixes on a senior parent (P-66.4.1.2.2): the imidoyl groups, and the acyl
         // group on a nitrogen written as the amide it comes from.
         ("OC(=O)c1cccc(c1)C(=N)NN", "3-(hydrazinecarboximidoyl)benzoic acid"),
@@ -4263,7 +4263,7 @@ fn carbonic_acid_and_its_esters() {
 fn imines_and_oximes_take_the_imine_suffix() {
     let name = |smi: &str| names::structure_names(&formats::parse_smiles(smi).unwrap()).0.unwrap_or_default();
     let cases = [
-        ("CC(=N)CCC", "pentan-2-imine"),
+        ("CC(=N)CCC", "(2\u{39e})-pentan-2-imine"),
         ("C=N", "methanimine"),
         // A drawn C=N has a configuration, cited with the locant of its carbon (P-93.5.1.4.2).
         ("CC=NC", "(\u{39e})-N-methylethanimine"),
@@ -4280,8 +4280,8 @@ fn imines_and_oximes_take_the_imine_suffix() {
         ("ON=C(CC)[N+](=O)[O-]", "(1\u{39e})-N-hydroxy-1-nitropropan-1-imine"),
         // On a ring, with the added hydrogen a ketone would take.
         ("ON=C1CCCCC1", "N-hydroxycyclohexanimine"),
-        ("S1C(CCC1)=N", "thiolan-2-imine"),
-        ("C1C(C=CC2=CC=CC=C12)=N", "naphthalen-2(1H)-imine"),
+        ("S1C(CCC1)=N", "(2\u{39e})-thiolan-2-imine"),
+        ("C1C(C=CC2=CC=CC=C12)=N", "(2\u{39e})-naphthalen-2(1H)-imine"),
         ("CN=C1C=CC(C2=CC=CC=C12)=NC", "(1\u{39e},4\u{39e})-N\u{b9},N\u{2074}-dimethylnaphthalene-1,4-diimine"),
         // A senior group keeps the imine as a prefix.
         ("C/C(=N\\O)/C(O)=O", "2-[(E)-hydroxyimino]propanoic acid"),
@@ -4535,8 +4535,8 @@ fn salts_and_esters_of_p_65_6() {
         ("CC(=O)OCCOC(=O)CC", "2-(acetyloxy)ethyl propanoate"),
         ("CC(=O)OCC(O)COC(C)=O", "3-(acetyloxy)-2-hydroxypropyl acetate"),
         ("CC(=O)Oc1ccc(OC(C)=O)c(Br)c1", "4-(acetyloxy)-3-bromophenyl acetate"),
-        ("CC(=N)OC", "methyl ethanimidate"),
-        ("N=C(SC)c1ccccc1", "methyl benzenecarboximidothioate"),
+        ("CC(=N)OC", "methyl (\u{39e})-ethanimidate"),
+        ("N=C(SC)c1ccccc1", "methyl (\u{39e})-benzenecarboximidothioate"),
         ("CCC(=S)OCC", "O-ethyl propanethioate"),
         ("CCC(=S)OC(C)C", "O-(propan-2-yl) propanethioate"),
         ("CCC(=S)SC", "methyl propane(dithioate)"),
@@ -4591,8 +4591,8 @@ fn class_names_carry_descriptors() {
         ("CC(=O)OC[C@H](C)OC(C)=O", "(2S)-propane-1,2-diyl diacetate"),
         ("CC(=O)OC/C=C/COC(C)=O", "(2E)-but-2-ene-1,4-diyl diacetate"),
         ("C[C@H](Cl)C(=O)OCCOC(=O)[C@H](C)Cl", "ethane-1,2-diyl bis[(2S)-2-chloropropanoate]"),
-        ("CC[C@H](C)OC(C)=N", "(2S)-butan-2-yl ethanimidate"),
-        ("C/C=C\\COC(C)=N", "(2Z)-but-2-en-1-yl ethanimidate"),
+        ("CC[C@H](C)OC(C)=N", "(2S)-butan-2-yl (\u{39e})-ethanimidate"),
+        ("C/C=C\\COC(C)=N", "(2Z)-but-2-en-1-yl (\u{39e})-ethanimidate"),
         ("CC[C@H](C)OC(=S)CC", "O-[(2S)-butan-2-yl] propanethioate"),
         ("CC[C@H](C)SC#N", "(2S)-butan-2-yl thiocyanate"),
         ("S=C(Oc1ccc(/N=N/c2ccccc2)cc1)c1ccccc1", "O-{4-[(E)-phenyldiazenyl]phenyl} benzenecarbothioate"),
@@ -4731,8 +4731,8 @@ fn fused_numbering_by_orientation() {
 fn amidines_of_p_66_4() {
     let name = |smi: &str| names::structure_names(&formats::parse_smiles(smi).unwrap()).0.unwrap_or_default();
     for (smi, want) in [
-        ("ON=C(C)NC", "N′-hydroxy-N-methylethanimidamide"),
-        ("C(C)ON=C(N)C=1NC=CN1", "N′-ethoxy-1H-imidazole-2-carboximidamide"),
+        ("ON=C(C)NC", "(\u{39e})-N′-hydroxy-N-methylethanimidamide"),
+        ("C(C)ON=C(N)C=1NC=CN1", "(\u{39e})-N′-ethoxy-1H-imidazole-2-carboximidamide"),
         ("N(N)C(NN)=N", "hydrazinecarboximidohydrazide"),
         ("N(N)C(NN)=NN", "hydrazinecarbohydrazonohydrazide"),
         ("C(N)(=N)NC(=O)N", "N-carbamimidoylurea"),
@@ -4748,17 +4748,17 @@ fn amidines_of_p_66_4() {
         ("C(C)(NNCC(=O)OC)=N", "methyl (ethanimidohydrazido)acetate"),
         ("C1(=CC=CC=C1)C(NNC1=CC=C(C(=O)O)C=C1)=N", "4-(benzenecarboximidohydrazido)benzoic acid"),
         ("C(C)(NCCC(=O)O)=NN", "3-(ethanehydrazonamido)propanoic acid"),
-        ("C(C)(=N)NC(C)=N", "N-ethanimidoylethanimidamide"),
+        ("C(C)(=N)NC(C)=N", "(\u{39e})-N-ethanimidoylethanimidamide"),
         ("CC(=O)NC(C)=O", "N-acetylacetamide"),
         ("O=C(O)CC(=O)NC(=O)CC(O)=O", "3,3′-azanediylbis(3-oxopropanoic acid)"),
-        ("N(N)C(C(N)=NN)=N", "2-hydrazinyl-2-iminoethanehydrazonamide"),
-        ("NNC(=N)CC(N)=N", "3-hydrazinyl-3-iminopropanimidamide"),
+        ("N(N)C(C(N)=NN)=N", "(1\u{39e})-2-hydrazinyl-2-[(\u{39e})-imino]ethanehydrazonamide"),
+        ("NNC(=N)CC(N)=N", "(1\u{39e})-3-hydrazinyl-3-[(\u{39e})-imino]propanimidamide"),
         ("NNC(=S)C(=O)NN", "2-hydrazinyl-2-sulfanylideneacetohydrazide"),
         ("ClCC(N)=O", "2-chloroacetamide"),
         ("ClCC(O)=O", "chloroacetic acid"),
-        ("N#Cc1ccc(C(N)=N)cc1", "4-cyanobenzene-1-carboximidamide"),
+        ("N#Cc1ccc(C(N)=N)cc1", "(\u{39e})-4-cyanobenzene-1-carboximidamide"),
         ("SC(=O)c1ccc(Cl)cc1", "4-chlorobenzene-1-carbothioic S-acid"),
-        ("NC(=N)c1ccccc1", "benzenecarboximidamide"),
+        ("NC(=N)c1ccccc1", "(\u{39e})-benzenecarboximidamide"),
     ] {
         assert_eq!(name(smi), want, "{}", smi);
         let back = names::name_to_structure(want).unwrap_or_else(|| panic!("{} unread", want));
@@ -4828,7 +4828,7 @@ fn nitrogen_and_phosphorus_of_p_68_3() {
         ("[SbH2]c1ccc([AsH2])cc1", "(4-stibanylphenyl)arsane"),
         ("NC(=O)NNCCC(O)=O", "3-(2-carbamoylhydrazin-1-yl)propanoic acid"),
         ("N=Nc1ccc(C(O)=O)cc1N=N", "3,4-bis(diazenyl)benzoic acid"),
-        ("N=NNc1ccc(C(O)=O)cc1", "4-(triaz-2-en-1-yl)benzoic acid"),
+        ("N=NNc1ccc(C(O)=O)cc1", "4-[(2\u{39e})-triaz-2-en-1-yl]benzoic acid"),
     ] {
         assert_eq!(name(smi), want, "{}", smi);
         let back = crate::iupac::name_to_structure(want).unwrap_or_else(|| panic!("{} unread", want));
@@ -4892,11 +4892,11 @@ fn amides_of_p_66_1() {
         // The cyano group stays a prefix on an amide, and the nitrile a suffix on a ring.
         ("CC(=O)NC#N", "N-cyanoacetamide"),
         ("N#CN1CCCC1", "pyrrolidine-1-carbonitrile"),
-        ("N=C(OCC)Nc1ccccc1", "ethyl N-phenylcarbamimidate"),
-        ("N=C(OCC)N(c1ccccc1)c1ccccc1", "ethyl N,N-diphenylcarbamimidate"),
-        ("CNC(=N)SCC", "ethyl N-methylcarbamimidothioate"),
-        ("CN(C)C(=N)SCC", "ethyl N,N-dimethylcarbamimidothioate"),
-        ("NC(=N)OCC", "ethyl carbamimidate"),
+        ("N=C(OCC)Nc1ccccc1", "ethyl (\u{39e})-N-phenylcarbamimidate"),
+        ("N=C(OCC)N(c1ccccc1)c1ccccc1", "ethyl (\u{39e})-N,N-diphenylcarbamimidate"),
+        ("CNC(=N)SCC", "ethyl (\u{39e})-N-methylcarbamimidothioate"),
+        ("CN(C)C(=N)SCC", "ethyl (\u{39e})-N,N-dimethylcarbamimidothioate"),
+        ("NC(=N)OCC", "ethyl (\u{39e})-carbamimidate"),
         ("NC(=O)C(=O)c1ncccc1C(O)=O", "2-oxamoylpyridine-3-carboxylic acid"),
         ("CCC(=O)N(C)c1ccccc1S(O)(=O)=O", "2-(N-methylpropanamido)benzene-1-sulfonic acid"),
         ("CC(=O)N(C)c1ccc(C(O)=O)cc1", "4-(N-methylacetamido)benzoic acid"),
@@ -4935,7 +4935,7 @@ fn acid_halides_and_pseudohalides() {
         ("NC(=O)C(=O)Br", "oxamoyl bromide"),
         ("O=C(Br)CCC(=O)Cl", "butanedioyl bromide chloride"),
         ("S=C=NC(=O)CCC(=O)[N+]#[C-]", "butanedioyl isocyanide isothiocyanate"),
-        ("C1CCCCC1C(=N)Cl", "cyclohexanecarboximidoyl chloride"),
+        ("C1CCCCC1C(=N)Cl", "(\u{39e})-cyclohexanecarboximidoyl chloride"),
         ("ClC(Cl)=O", "carbonyl dichloride"),
         ("ClC(Br)=O", "carbonyl bromide chloride"),
         ("ClC(Cl)=S", "carbonothioyl dichloride"),
@@ -5260,13 +5260,13 @@ fn acyl_cyanides_are_named_as_pseudohalides() {
 fn amidines_name_the_groups_on_both_nitrogens() {
     let name = |smi: &str| names::structure_names(&formats::parse_smiles(smi).unwrap()).0.unwrap_or_default();
     let cases = [
-        ("CC(N)=N", "ethanimidamide"),
-        ("CC(=N)NC", "N-methylethanimidamide"),
-        ("CC(=NC)N", "N′-methylethanimidamide"),
-        ("c1ccccc1C(N)=N", "benzenecarboximidamide"),
-        ("C(C)N=C(NC)C1=CC=CC=C1", "N′-ethyl-N-methylbenzenecarboximidamide"),
-        ("CN=C(N(C1=CC=CC=C1)C1=CC=CC=C1)C1=CC=CC=C1", "N′-methyl-N,N-diphenylbenzenecarboximidamide"),
-        ("C1CC(CC1)C(=NC)N", "N′-methylcyclopentanecarboximidamide"),
+        ("CC(N)=N", "(\u{39e})-ethanimidamide"),
+        ("CC(=N)NC", "(\u{39e})-N-methylethanimidamide"),
+        ("CC(=NC)N", "(\u{39e})-N′-methylethanimidamide"),
+        ("c1ccccc1C(N)=N", "(\u{39e})-benzenecarboximidamide"),
+        ("C(C)N=C(NC)C1=CC=CC=C1", "(\u{39e})-N′-ethyl-N-methylbenzenecarboximidamide"),
+        ("CN=C(N(C1=CC=CC=C1)C1=CC=CC=C1)C1=CC=CC=C1", "(\u{39e})-N′-methyl-N,N-diphenylbenzenecarboximidamide"),
+        ("C1CC(CC1)C(=NC)N", "(\u{39e})-N′-methylcyclopentanecarboximidamide"),
     ];
     for (smi, want) in cases {
         assert_eq!(name(smi), want, "{smi}");
@@ -5304,7 +5304,7 @@ fn chains_of_like_heteroatoms_are_parents() {
         ("NNC(N)=O", "hydrazinecarboxamide"),
         ("NNC(=O)OC", "methyl hydrazinecarboxylate"),
         ("CNC(=O)N(N)C", "N,1-dimethylhydrazine-1-carboxamide"),
-        ("N=NC#N", "diazenecarbonitrile"),
+        ("N=NC#N", "(\u{39e})-diazenecarbonitrile"),
         ("c1ccccc1NC(=O)NN", "N-phenylhydrazinecarboxamide"),
         // the suffix names the group's own nitrogens, so a hydrazide keeps the carbon parent
         ("NNC=O", "formohydrazide"),
@@ -6770,7 +6770,7 @@ fn names_of_published_compound_classes() {
         ("CC(=CCOP(=O)(OC1=CC=CC=C1)N[C@@H](C)C(=O)OC)C", "methyl (2S)-2-({[(3-methylbut-2-en-1-yl)oxy](phenoxy)phosphoryl}amino)propanoate"),
         ("OP(O)(O)=O", "phosphoric acid"),
         ("CCCCCCCCCCCCCCCCCCCCCC(=O)O", "docosanoic acid"),
-        ("O=C1CCCCCCCCCCCCCCC=CCCC=CCCO1", "1-oxacyclotetracosa-17,21-dien-2-one"),
+        ("O=C1CCCCCCCCCCCCCCC=CCCC=CCCO1", "(17Z,21Z)-1-oxacyclotetracosa-17,21-dien-2-one"),
         ("C1N2CCOCCN(CCCCCCCCCCCCCCCCCCCC1)CCOCC2", "26,31-dioxa-1,23-diazabicyclo[21.5.5]tritriacontane"),
         ("C1CC2CCCN2C11c2ccccc2-c2nc3ccccc3nc21", "1′,2′,5′,6′,7′,7′a-hexahydrospiro[indeno[1,2-b]quinoxaline-11,3′-pyrrolizine]"),
         // 0.0.31.
@@ -6955,6 +6955,45 @@ fn names_of_published_compound_classes() {
         }
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// A descriptor is left out only where a double bond cannot have two configurations
+/// (P-91.2.2): a nitrogen's undrawn hydrogen and its lone pair differ (P-93.4.2.1.3), a
+/// cumulene with an odd number of double bonds is planar (P-93.4.2.3), and the large rings of
+/// spiro and von Baeyer systems are cited with the system's other ring double bonds
+/// (P-93.5.2.3, P-93.5.3.3).
+#[test]
+fn descriptors_where_two_configurations_are_possible() {
+    for (smi, want) in [
+        ("CC=N", "(\u{39e})-ethanimine"),
+        ("CC(C)=N", "propan-2-imine"),
+        ("C=N", "methanimine"),
+        ("CN=N", "(\u{39e})-methyldiazene"),
+        ("CC(N)=N", "(\u{39e})-ethanimidamide"),
+        ("c1ccccc1C(N)=NO", "(\u{39e})-N\u{2032}-hydroxybenzenecarboximidamide"),
+        ("CC(=N)C(O)=O", "2-[(\u{39e})-imino]propanoic acid"),
+        ("CC(=N)OC", "methyl (\u{39e})-ethanimidate"),
+        // Two lone pairs, or a lone pair and an odd electron, are not two different ligands.
+        ("CC=[N-]", "ethaniminide"),
+        ("CC=C=C=CC", "(2\u{39e})-hexa-2,3,4-triene"),
+        ("CC=C=CC", "penta-2,3-diene"),
+        ("CC=C=C=C", "penta-1,2,3-triene"),
+        ("C/C=C/C=C=C=CC", "(2\u{39e},6E)-octa-2,3,4,6-tetraene"),
+        ("C1=CCC2(C1)CCC=CCCC2", "(2Z,8Z)-spiro[4.7]dodeca-2,8-diene"),
+        ("C1=CCC2(CC1)CCCCC2", "spiro[5.5]undec-2-ene"),
+        ("C1CC2CCC1C=CCCCCCCC2", "(2Z)-bicyclo[9.2.2]pentadec-2-ene"),
+        ("C1=CC2CCCC(C1)CCC2", "bicyclo[3.3.3]undec-2-ene"),
+        ("C1=CC2CCC1CC2", "bicyclo[2.2.2]oct-2-ene"),
+    ] {
+        let d = formats::parse_smiles(smi).unwrap();
+        assert_eq!(names::structure_names(&d).0.unwrap_or_default(), want, "{}", smi);
+        let back = names::name_to_structure(want).unwrap_or_else(|| panic!("{} unread", want));
+        assert_eq!(names::structure_names(&back).0.unwrap_or_default(), want, "back from {}", want);
+    }
+    for name in ["(2Z)-hexa-2,3,4-triene", "(2E)-hexa-2,3,4-triene", "(2E,6E)-octa-2,3,4,6-tetraene", "(2Z,6E)-octa-2,3,4,6-tetraene"] {
+        let back = names::name_to_structure(name).unwrap_or_else(|| panic!("{} unread", name));
+        assert_eq!(names::structure_names(&back).0.unwrap_or_default(), name);
+    }
 }
 
 /// SMILES "/" and "\\" set how a double bond is drawn, so its name has the written E or Z.
@@ -7294,7 +7333,7 @@ fn thio_acids_and_suffixes_on_a_ring_nitrogen() {
         ("[S-]C(=S)c1ccccc1", "benzenecarbodithioate"),
         ("S=C(N)N1CCCCC1", "piperidine-1-carbothioamide"),
         ("O=C(NN)N1CCCCC1", "piperidine-1-carbohydrazide"),
-        ("N=C(N)N1CCCCC1", "piperidine-1-carboximidamide"),
+        ("N=C(N)N1CCCCC1", "(\u{39e})-piperidine-1-carboximidamide"),
         ("S=C(NCc1ccccc1)N1CCSCC1", "N-benzylthiomorpholine-4-carbothioamide"),
         // Not these: the carbon carries no amide nitrogen of its own.
         ("FC(=S)N1CCCCC1", "fluoro(piperidin-1-yl)methanethione"),
@@ -7514,15 +7553,15 @@ fn peroxides_are_named_by_their_own_suffixes() {
 #[test]
 fn imidic_acids_are_named_by_their_own_suffixes() {
     for (smiles, name) in [
-        ("C(C)(O)=N", "ethanimidic acid"),
-        ("C(CC)(O)=N", "propanimidic acid"),
-        ("C(O)=N", "methanimidic acid"),
-        ("C1(=CC=CC=C1)C(O)=N", "benzenecarboximidic acid"),
-        ("C1(CCCCC1)C(O)=N", "cyclohexanecarboximidic acid"),
+        ("C(C)(O)=N", "(\u{39e})-ethanimidic acid"),
+        ("C(CC)(O)=N", "(\u{39e})-propanimidic acid"),
+        ("C(O)=N", "(\u{39e})-methanimidic acid"),
+        ("C1(=CC=CC=C1)C(O)=N", "(\u{39e})-benzenecarboximidic acid"),
+        ("C1(CCCCC1)C(O)=N", "(\u{39e})-cyclohexanecarboximidic acid"),
         ("C=1(C(=CC=CC1)C(O)=N)C(O)=N", "benzene-1,2-dicarboximidic acid"),
-        ("C(CC)(=N)S", "propanimidothioic acid"),
+        ("C(CC)(=N)S", "(\u{39e})-propanimidothioic acid"),
         // Unchanged by the new suffixes.
-        ("CC(N)=N", "ethanimidamide"),
+        ("CC(N)=N", "(\u{39e})-ethanimidamide"),
         ("CC(=O)O", "acetic acid"),
     ] {
         let d = formats::expand_labels(&formats::parse_smiles(smiles).unwrap());

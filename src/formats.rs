@@ -853,6 +853,10 @@ fn direction_marks(d: &Doc, parent: &[Option<usize>], mine: &[bool]) -> Option<H
         if !mine[b.a] || b.order != 2 || !matches!(desc.bond(b.a, b.b), Some('E' | 'Z')) {
             continue;
         }
+        // (A cumulene's configuration is not written: its marks would stand at the far end.)
+        if [b.a, b.b].iter().any(|&e| d.bonds.iter().filter(|x| x.order == 2 && (x.a == e || x.b == e)).count() > 1) {
+            continue;
+        }
         let (pa, pb) = (d.atoms[b.a].pos, d.atoms[b.b].pos);
         let axis = pb - pa;
         let cross = |p: egui::Pos2| axis.x * (p.y - pa.y) - axis.y * (p.x - pa.x);

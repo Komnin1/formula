@@ -198,6 +198,7 @@ pub fn descriptors(d: &Doc) -> Descriptors {
     // Double bonds outside small rings.
     let aro = chem::aromatic_bonds(d);
     let rings = chem::sssr(d);
+    let (mut small, mut cited): (Vec<usize>, Vec<usize>) = (Vec::new(), Vec::new());
     for (bi, b) in d.bonds.iter().enumerate() {
         if b.order != 2 || aro.contains(&bi) {
             continue;
@@ -212,13 +213,111 @@ pub fn descriptors(d: &Doc) -> Descriptors {
             .iter()
             .any(|r| (r.len() < 8 || (r.len() == 8 && ring_doubles(r) > 1)) && r.contains(&b.a) && r.contains(&b.b));
         if in_small_ring {
+            small.push(bi);
+            continue;
+        }
+        // A bridged system up to bicyclo[3.3.3]undecane holds its double bonds as a small ring
+        // does (P-93.5.2.3).
+        let shares = |r: &Vec<usize>, q: &Vec<usize>| r.iter().filter(|a| q.contains(a)).count();
+        let tight = rings.iter().filter(|r| r.contains(&b.a) && r.contains(&b.b)).all(|r| {
+            let mut sys: Vec<usize> = r.clone();
+            let mut bridged = false;
+            for q in rings.iter().filter(|q| *q != r && shares(r, q) >= 2) {
+                bridged = true;
+                sys.extend(q.iter().filter(|a| !r.contains(a)));
+            }
+            sys.sort();
+            sys.dedup();
+            bridged && sys.len() <= 11
+        });
+        if tight && rings.iter().any(|r| r.contains(&b.a) && r.contains(&b.b)) {
             continue;
         }
         if let Some(desc) = bond_descriptor(d, &g, b.a, b.b) {
             out.bonds.insert((b.a.min(b.b), b.a.max(b.b)), desc);
+            if rings.iter().any(|r| r.contains(&b.a) && r.contains(&b.b)) {
+                cited.push(bi);
+            }
+        }
+    }
+    // A cumulene with an odd number of double bonds is planar and has E and Z forms like one
+    // double bond (P-93.4.2.3). The descriptor is kept at the end bond whose end atom comes first.
+    let doubles = |a: usize| g.adj[a].iter().filter(|n| n.1 == 2).map(|n| n.0).collect::<Vec<usize>>();
+    let in_ring = |a: usize| rings.iter().any(|r| r.contains(&a));
+    for c0 in 0..d.atoms.len() {
+        if doubles(c0).len() != 1 || doubles(doubles(c0)[0]).len() != 2 {
+            continue;
+        }
+        let mut path = vec![c0, doubles(c0)[0]];
+        while doubles(path[path.len() - 1]).len() == 2 && path.len() <= d.atoms.len() {
+            let (last, prev) = (path[path.len() - 1], path[path.len() - 2]);
+            let Some(&next) = doubles(last).iter().find(|&&n| n != prev) else { break };
+            path.push(next);
+        }
+        let cn = path[path.len() - 1];
+        if path.len() % 2 != 0 || path.len() < 4 || doubles(cn).len() != 1 || cn < c0 || path.iter().any(|&a| in_ring(a) || d.atoms[a].el != 6) {
+            continue;
+        }
+        if let Some(desc) = ends_descriptor(d, &g, c0, path[1], cn, path[path.len() - 2]) {
+            out.bonds.insert((c0.min(path[1]), c0.max(path[1])), desc);
+        }
+    }
+    // Where one ring of a spiro or bridged system needs its double bond cited, the system's
+    // other ring double bonds are cited too, the small rings' with them ("(2Z,6Z)-spiro[4.7]
+    // dodeca-2,6-diene", P-93.5.3.3; "(1S,4E,12R,13Z)-bicyclo[10.2.2]hexadeca-4,13-diene",
+    // P-93.5.2.3). A small ring holds its ring atoms cis, whatever the drawing looks like.
+    if !cited.is_empty() && !small.is_empty() {
+        // Ring systems: rings joined through shared atoms.
+        let mut sys_of: Vec<usize> = (0..rings.len()).collect();
+        loop {
+            let mut changed = false;
+            for i in 0..rings.len() {
+                for j in 0..i {
+                    if sys_of[i] != sys_of[j] && rings[i].iter().any(|a| rings[j].contains(a)) {
+                        let (from, to) = (sys_of[i].max(sys_of[j]), sys_of[i].min(sys_of[j]));
+                        for x in sys_of.iter_mut().filter(|x| **x == from) {
+                            *x = to;
+                        }
+                        changed = true;
+                    }
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+        let sys_of_bond = |bi: usize| (0..rings.len()).find(|&k| rings[k].contains(&d.bonds[bi].a) && rings[k].contains(&d.bonds[bi].b)).map(|k| sys_of[k]);
+        let aromatic_sys = |sy: usize| aro.iter().any(|&bi| sys_of_bond(bi) == Some(sy));
+        for &bi in &small {
+            let Some(sy) = sys_of_bond(bi) else { continue };
+            if aromatic_sys(sy) || !cited.iter().any(|&c| sys_of_bond(c) == Some(sy)) {
+                continue;
+            }
+            let (x, y) = (d.bonds[bi].a, d.bonds[bi].b);
+            if [x, y].iter().any(|&e| g.adj[e].iter().filter(|n| n.1 >= 2).count() > 1) {
+                continue;
+            }
+            let Some(r) = rings.iter().filter(|r| r.contains(&x) && r.contains(&y)).min_by_key(|r| r.len()) else { continue };
+            let (Some(tx), Some(ty)) = (top_group(&g, x, y), top_group(&g, y, x)) else { continue };
+            let desc = if r.contains(&tx) == r.contains(&ty) { 'Z' } else { 'E' };
+            out.bonds.insert((x.min(y), x.max(y)), desc);
         }
     }
     out
+}
+
+/// The higher-priority group on one end of a double bond, where the end has two that differ.
+fn top_group(g: &Graph, end: usize, other: usize) -> Option<usize> {
+    let subs: Vec<usize> = g.adj[end].iter().map(|n| n.0).filter(|&n| n != other).collect();
+    match (subs.len(), g.h[end]) {
+        (1, _) => Some(subs[0]),
+        (2, 0) => match g.compare(end, Some(subs[0]), Some(subs[1])) {
+            Ordering::Greater => Some(subs[0]),
+            Ordering::Less => Some(subs[1]),
+            Ordering::Equal => None,
+        },
+        _ => None,
+    }
 }
 
 fn centre_descriptor(d: &Doc, g: &Graph, c: usize, z_of: &HashMap<(usize, usize), f32>) -> Option<char> {
@@ -265,6 +364,13 @@ fn centre_descriptor(d: &Doc, g: &Graph, c: usize, z_of: &HashMap<(usize, usize)
 }
 
 fn bond_descriptor(d: &Doc, g: &Graph, x: usize, y: usize) -> Option<char> {
+    ends_descriptor(d, g, x, y, y, x)
+}
+
+/// E, Z or undefined for the two ends `x` and `y` of a planar unit: a double bond (then `xn` is
+/// `y` and `yn` is `x`), or a cumulene with an odd number of double bonds, where `xn` and `yn`
+/// are the ends' neighbours in the chain (P-93.4.2.3).
+fn ends_descriptor(d: &Doc, g: &Graph, x: usize, xn: usize, y: usize, yn: usize) -> Option<char> {
     // The higher-priority group on each end.
     let top = |end: usize, other: usize| -> Option<usize> {
         let subs: Vec<usize> = g.adj[end].iter().map(|n| n.0).filter(|&n| n != other).collect();
@@ -278,17 +384,27 @@ fn bond_descriptor(d: &Doc, g: &Graph, x: usize, y: usize) -> Option<char> {
             _ => None,
         }
     };
-    let tx = top(x, y)?;
-    let ty = top(y, x)?;
+    // A nitrogen whose only other ligands are a hydrogen that is not drawn and its lone pair
+    // still has two configurations (the pair counts as atomic number 0, P-93.4.2.1.3), but the
+    // drawing does not say which: the bond is of unspecified configuration.
+    let bare_nh = |end: usize| g.adj[end].len() == 1 && g.h[end] == 1 && matches!(d.atoms[end].el, 7 | 15 | 33) && d.atoms[end].charge == 0;
+    if (bare_nh(x) && (bare_nh(y) || top(y, yn).is_some())) || (bare_nh(y) && top(x, xn).is_some()) {
+        if xn == y && [x, y].iter().any(|&e| g.adj[e].iter().filter(|n| n.1 >= 2).count() > 1) {
+            return None;
+        }
+        return Some(UNDEFINED);
+    }
+    let tx = top(x, xn)?;
+    let ty = top(y, yn)?;
     // A cumulated double bond has no E or Z of its own, however it is drawn: an azide, an
     // isocyanate, an allene (whose configuration, where it has one, is axial).
-    if [x, y].iter().any(|&e| g.adj[e].iter().filter(|n| n.1 >= 2).count() > 1) {
+    if xn == y && [x, y].iter().any(|&e| g.adj[e].iter().filter(|n| n.1 >= 2).count() > 1) {
         return None;
     }
     // A wavy bond next to the double bond says its configuration is not specified (ST-4.4 of the
     // IUPAC recommendations on the graphical representation of configuration).
     let wavy = d.bonds.iter().any(|b| {
-        b.stereo == Stereo::Wavy && b.order == 1 && [x, y].iter().any(|&e| (b.a == e || b.b == e) && !(b.a == x && b.b == y) && !(b.a == y && b.b == x))
+        b.stereo == Stereo::Wavy && b.order == 1 && [x, y].iter().any(|&e| (b.a == e || b.b == e) && !(b.a == x && b.b == xn) && !(b.a == xn && b.b == x) && !(b.a == y && b.b == yn) && !(b.a == yn && b.b == y))
     });
     if wavy {
         return Some(UNDEFINED);
@@ -340,9 +456,14 @@ pub fn mark_undefined(d: &mut Doc, which: &[usize]) {
             if descriptors(d).bond(a, b) == Some(UNDEFINED) {
                 continue;
             }
+            // (A cumulene's substituents are at its two end atoms.)
+            let (a, b) = cumulene_ends(d, a, b);
+            let inner = |d: &Doc, x: usize| d.bonds.iter().filter(|y| y.order == 2 && (y.a == x || y.b == x)).count() > 1;
             // The single plain bonds at one end that a wavy line may be drawn on.
             let free = |d: &Doc, end: usize| -> (usize, Vec<usize>) {
-                let all: Vec<usize> = (0..d.bonds.len()).filter(|&k| k != bi && (d.bonds[k].a == end || d.bonds[k].b == end)).collect();
+                let all: Vec<usize> = (0..d.bonds.len())
+                    .filter(|&k| k != bi && (d.bonds[k].a == end || d.bonds[k].b == end) && !(d.bonds[k].order == 2 && (inner(d, d.bonds[k].a) || inner(d, d.bonds[k].b))))
+                    .collect();
                 let ok = all
                     .iter()
                     .copied()
@@ -395,10 +516,35 @@ pub fn mark_undefined(d: &mut Doc, which: &[usize]) {
     }
 }
 
+/// The two end atoms of the run of cumulated double bonds that the bond between `a` and `b` is
+/// part of; `a` and `b` themselves for a double bond on its own.
+fn cumulene_ends(d: &Doc, a: usize, b: usize) -> (usize, usize) {
+    let walk = |mut prev: usize, mut at: usize| {
+        for _ in 0..d.atoms.len() {
+            let next = d.bonds.iter().filter(|x| x.order == 2 && (x.a == at || x.b == at)).map(|x| x.other(at)).find(|&n| n != prev);
+            match next {
+                Some(n) => (prev, at) = (at, n),
+                None => break,
+            }
+        }
+        at
+    };
+    (walk(b, a), walk(a, b))
+}
+
 /// Take away what makes the double bond between `a` and `b` of unspecified configuration, so that
 /// its layout states E or Z; the other double bonds that the same wavy bonds spoke for are marked
 /// again.
 pub fn define_double_bond(d: &mut Doc, a: usize, b: usize) {
+    let (ea, eb) = cumulene_ends(d, a, b);
+    if (ea, eb) != (a, b) {
+        for x in d.bonds.iter_mut() {
+            if x.stereo == Stereo::Wavy && x.order == 1 && [ea, eb].iter().any(|&e| x.a == e || x.b == e) {
+                x.stereo = Stereo::None;
+            }
+        }
+        return;
+    }
     let this = |x: &crate::doc::Bond| x.a.min(x.b) == a.min(b) && x.a.max(x.b) == a.max(b);
     if !d.bonds.iter().any(|x| x.stereo == Stereo::Wavy && x.order == 1 && [a, b].iter().any(|&e| x.a == e || x.b == e)) {
         return;

@@ -385,6 +385,34 @@ fn scan_descriptors(name: &str) -> (Vec<(usize, char)>, String) {
                 continue;
             }
         }
+        // A group with a compound locant stands in square brackets: "[1(15)Z]-", "[1(44)E,2S]-"
+        // (P-93.5.2.3). It is read as the same group without the second locants.
+        if b[i] == b'[' {
+            if let Some(end) = lower[i + 1..].find(']').map(|k| i + 1 + k) {
+                let inner = &name[i + 1..end];
+                if inner.contains('(') && lower[end + 1..].starts_with('-') {
+                    let mut plain = String::new();
+                    let mut depth = 0;
+                    let mut digits_only = true;
+                    for c in inner.chars() {
+                        match c {
+                            '(' => depth += 1,
+                            ')' => depth -= 1,
+                            _ if depth > 0 => digits_only &= c.is_ascii_digit() || matches!(c, '\'' | '\u{2032}'),
+                            _ => plain.push(c),
+                        }
+                    }
+                    if digits_only && depth == 0 {
+                        let (found, rest) = scan_descriptors(&format!("({})-x", plain));
+                        if rest == "x" {
+                            letters.extend(found.into_iter().map(|(_, c)| (place, c)));
+                            i = end + 2;
+                            continue;
+                        }
+                    }
+                }
+            }
+        }
         if b[i] == b'(' {
             if let Some(end) = lower[i + 1..].find(')').map(|k| i + 1 + k) {
                 let inner = &name[i + 1..end];
@@ -474,7 +502,10 @@ fn draw_by_renaming(d: &Doc, name: &str) -> Option<Doc> {
     if bonds_open {
         for bi in 0..d.bonds.len() {
             if d.bonds[bi].order == 2 && !ring_bonds.contains(&bi) && drawn.bond(d.bonds[bi].a, d.bonds[bi].b).is_some() {
-                sites.push((d.bonds[bi].a, false));
+                // (A cumulene is turned over at its end atom, which has one double bond.)
+                let (a, b) = (d.bonds[bi].a, d.bonds[bi].b);
+                let inner = d.bonds.iter().filter(|x| x.order == 2 && (x.a == a || x.b == a)).count() > 1;
+                sites.push((if inner { b } else { a }, false));
             }
         }
     }
@@ -8069,6 +8100,16 @@ fn name_part(whole: &Doc, part: &Doc, kept: &[usize]) -> Option<String> {
     name
 }
 
+/// Name `parent`, which is `d` with hydrogens put on an ion's or a radical's atom, with the
+/// descriptors of `d` itself: the hydrogen that was put there gives the atom no configuration
+/// the ion or radical has ("ethaniminide" has two lone pairs on its nitrogen).
+fn name_any_as(d: &Doc, parent: &Doc) -> Option<String> {
+    PART_DESCRIPTORS.with(|p| p.borrow_mut().push((parent.atoms.iter().map(|a| a.pos).collect(), crate::cip::descriptors(d))));
+    let name = structure_to_name_any(parent);
+    PART_DESCRIPTORS.with(|p| p.borrow_mut().pop());
+    name
+}
+
 /// A group's name inside the next enclosing marks: ( ), then [ ], then { }.
 fn enclosed(name: &str) -> String {
     if !name.contains('(') {
@@ -8886,7 +8927,9 @@ fn carbamimidate_name(d: &Doc) -> Option<String> {
     }
     prefixes.sort_by(|p, q| alpha_cmp(&p.1, &q.1).then(p.0.cmp(&q.0)));
     let word = if d.atoms[y].el == 16 { "carbamimidothioate" } else { "carbamimidate" };
-    let cand = format!("{alkyl} {}{word}", assemble_list(&prefixes, false));
+    // The C=N bond's own configuration stands before the acid's word.
+    let ez = descs(d).bond(c, x).map(|l| format!("({})-", l)).unwrap_or_default();
+    let cand = format!("{alkyl} {ez}{}{word}", assemble_list(&prefixes, false));
     let cited = cited_descriptors(&cand);
     checked_class_name(d, cand, cited)
 }
@@ -11536,7 +11579,7 @@ fn suffix_ylium_name(d: &Doc) -> Option<String> {
     let mut parent = d.clone();
     parent.atoms[i].charge = 0;
     parent.atoms[i].hydrogens = Some(d.implicit_h(i).max(0) as u8 + 1);
-    let name = structure_to_name_any(&parent)?;
+    let name = name_any_as(d, &parent)?;
     let name = match name.strip_suffix("aniline") {
         Some(head) => format!("{head}benzenamine"),
         None => name,
@@ -11567,7 +11610,7 @@ fn multi_suffix_ylium_name(d: &Doc) -> Option<String> {
         parent.atoms[i].charge = 0;
         parent.atoms[i].hydrogens = Some(d.implicit_h(i).max(0) as u8 + 1);
     }
-    let name = structure_to_name_any(&parent)?;
+    let name = name_any_as(d, &parent)?;
     let mult = crate::rules::MULT.get(k).copied()?;
     let bis = crate::rules::MULT_COMPLEX.get(k).copied()?;
     for &(word, ionic) in YLIUM_SUFFIXES {
@@ -11682,7 +11725,7 @@ fn suffix_anion_name(d: &Doc) -> Option<String> {
     let mut parent = d.clone();
     parent.atoms[i].charge = 0;
     parent.atoms[i].hydrogens = Some(d.implicit_h(i).max(0) as u8 + (-charge) as u8);
-    let name = structure_to_name_any(&parent)?;
+    let name = name_any_as(d, &parent)?;
     let name = match name.strip_suffix("aniline") {
         Some(head) => format!("{head}benzenamine"),
         None => name,
@@ -11715,7 +11758,7 @@ fn multi_suffix_anion_name(d: &Doc) -> Option<String> {
         parent.atoms[i].charge = 0;
         parent.atoms[i].hydrogens = Some(d.implicit_h(i).max(0) as u8 + 1);
     }
-    let name = structure_to_name_any(&parent)?;
+    let name = name_any_as(d, &parent)?;
     let mult = crate::rules::MULT.get(k).copied()?;
     let bis = crate::rules::MULT_COMPLEX.get(k).copied()?;
     for &(word, ionic, _) in ANION_SUFFIXES {
@@ -12129,7 +12172,7 @@ fn suffix_radical_name(d: &Doc) -> Option<String> {
     let mut parent = d.clone();
     parent.atoms[r].radical = 0;
     parent.atoms[r].hydrogens = Some(d.implicit_h(r).max(0) as u8 + dots);
-    let name = structure_to_name_any(&parent)?;
+    let name = name_any_as(d, &parent)?;
     let name = match name.strip_suffix("aniline") {
         Some(head) => format!("{head}benzenamine"),
         None => name,
@@ -12192,7 +12235,7 @@ fn multi_suffix_radical_name(d: &Doc) -> Option<String> {
         parent.atoms[i].radical = 0;
         parent.atoms[i].hydrogens = Some(d.implicit_h(i).max(0) as u8 + dots);
     }
-    let name = structure_to_name_any(&parent)?;
+    let name = name_any_as(d, &parent)?;
     let mult = crate::rules::MULT.get(k).copied()?;
     let bis = crate::rules::MULT_COMPLEX.get(k).copied()?;
     for word in ["amide", "imine"] {
@@ -16241,11 +16284,12 @@ impl<'a> Namer<'a> {
                 // An amidoxime's oxygen holds its nitrogen in place, so a configuration that is
                 // drawn is cited ("(Z)-N′-hydroxybenzenecarboximidamide"); an undefined one is not.
                 let oxime = |g: &Group| g.kind == Fg::Amidine && m.adj[g.atoms[0]].iter().any(|y| m.el[y.0] == 8);
-                let g = self.groups.get(gi).filter(|g| g.kind == Fg::Imine || oxime(g))?;
+                let _ = oxime;
+                let g = self.groups.get(gi).filter(|g| matches!(g.kind, Fg::Imine | Fg::Amidine | Fg::Imidic | Fg::ImidoThioic | Fg::Hydrazonic))?;
                 let n = g.atoms.iter().copied().find(|&x| !nb.atoms.contains(&x) && m.el[x] == 7 && m.adj[g.c].iter().any(|y| y.0 == x && y.1 == 2))?;
                 let c = self.desc.bond(g.c, n)?;
-                if g.kind == Fg::Amidine {
-                    if c == crate::cip::UNDEFINED || nb.principal.len() != 1 {
+                if g.kind != Fg::Imine {
+                    if nb.principal.len() != 1 && !nb.atoms.contains(&g.c) {
                         return None;
                     }
                     // The group's carbon may stand outside the parent, with no locant of its own.
@@ -16258,6 +16302,33 @@ impl<'a> Namer<'a> {
                 Some((locant_key(&nb.labels[k]), format!("{}{}", nb.labels[k], c)))
             })
             .collect();
+        let mut suffix_bonds = suffix_bonds;
+        // The ring double bonds of a spiro or von Baeyer system and of a ring with heteroatoms,
+        // where they have a configuration to state (P-93.5.2.3, P-93.5.3.3), and the bond that
+        // closes a carbon ring. One whose locants are not consecutive has a compound locant.
+        if let Some(si) = nb.sys {
+            let carbo = matches!(m.systems[si].kind, SysKind::Carbo { aromatic: false, .. });
+            let listed = match &m.systems[si].kind {
+                SysKind::Tpl { tpl, .. } => tpl.name.contains("cyclo[") || tpl.name.contains("spiro[") || tpl.bonds.len() == tpl.atoms.len(),
+                _ => carbo,
+            };
+            // (Not a system with a benzene ring in it: fused systems cite none, P-91.2.2.)
+            let benzo = nb.atoms.iter().any(|&a| m.adj[a].iter().any(|y| m.aro.contains(&(a.min(y.0), a.max(y.0)))));
+            if listed && !benzo {
+                for i in 0..nb.atoms.len() {
+                    for j in i + 1..nb.atoms.len() {
+                        if carbo && j == i + 1 {
+                            continue;
+                        }
+                        if let Some(c) = self.desc.bond(nb.atoms[i], nb.atoms[j]) {
+                            let next = nb.labels[i].parse::<u32>().ok().zip(nb.labels[j].parse::<u32>().ok()).is_some_and(|(a, b)| b == a + 1);
+                            let loc = if next { nb.labels[i].clone() } else { format!("{}({})", nb.labels[i], nb.labels[j]) };
+                            suffix_bonds.push((locant_key(&nb.labels[i]), format!("{}{}", loc, c)));
+                        }
+                    }
+                }
+            }
+        }
         let stereo = self.stereo_prefix(&nb.atoms, &nb.labels, nb.sys.is_none() || nb.sys.is_some_and(|s| matches!(m.systems[s].kind, SysKind::Carbo { aromatic: false, .. })), suffix_bonds);
         let labels = self.parent_nuclides(&nb);
         if !labels.is_empty() && parent.text.starts_with(|c: char| c.is_ascii_digit()) {
@@ -16353,7 +16424,13 @@ impl<'a> Namer<'a> {
                 let next = if k + 1 < atoms.len() { Some(k + 1) } else { None };
                 if let Some(j) = next {
                     if let Some(c) = self.desc.bond(a, atoms[j]) {
-                        items.push((locant_key(&labels[k]), format!("{}{}", labels[k], c)));
+                        // A cumulene's descriptor has the locant of the atom the run of double
+                        // bonds starts at: "(2Z)-hexa-2,3,4-triene" (P-93.4.2.3).
+                        let mut s = k;
+                        while s > 0 && self.m.order(atoms[s - 1], atoms[s]) == 2 {
+                            s -= 1;
+                        }
+                        items.push((locant_key(&labels[s]), format!("{}{}", labels[s], c)));
                     }
                 }
             }
@@ -17457,7 +17534,7 @@ impl<'a> Namer<'a> {
                         None => inner,
                     };
                     return match others.as_slice() {
-                        [] => Some("imino".into()),
+                        [] => Some(ez("imino".into())),
                         [x] if m.order(b, *x) == 1 && m.is_nitro(*x) => Some(ez("(nitroimino)".into())),
                         [x] if m.order(b, *x) == 1 && m.el[*x] == 7 && m.sys_of[*x].is_none() && m.chg[*x] == 0 => {
                             let mut subs = Vec::new();
@@ -18403,7 +18480,8 @@ impl<'a> Namer<'a> {
             if subs.iter().any(|s| s.1 == "sulfanylidene") {
                 return Some("carbamothioyl".into());
             }
-            if subs.iter().any(|s| s.1 == "imino") {
+            // (The two nitrogens of the group change places, so no one form is stated.)
+            if subs.iter().any(|s| s.1 == "imino" || s.1 == "((\u{39e})-imino)") {
                 return Some("carbamimidoyl".into());
             }
         }

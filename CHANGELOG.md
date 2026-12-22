@@ -13,6 +13,31 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.137
+
+A stereodescriptor is now left out only where a double bond cannot have two configurations
+(Blue Book P-91.2.2). Four cases that Formula used to leave without one:
+
+- A nitrogen that carries only a hydrogen besides its double bond: the hydrogen and the lone pair
+  differ (P-93.4.2.1.3), so the bond is of open configuration unless the hydrogen is drawn.
+  "(Ξ)-ethanimine", "(2Ξ)-butan-2-imine", "(Ξ)-methyldiazene", "2-[(Ξ)-imino]propanoic acid".
+  "propan-2-imine" and "methanimine" have none, and neither have the anion "ethaniminide" and the
+  radical "propan-1-iminyl".
+- Amidines, amidoximes, imidic and hydrazonic acids and their esters and halides:
+  "(Ξ)-ethanimidamide", "(Ξ)-N′-hydroxybenzenecarboximidamide", "methyl (Ξ)-ethanimidate",
+  "(Ξ)-cyclohexanecarboximidoyl chloride". A drawn configuration is cited as E or Z.
+- Cumulenes with an odd number of double bonds (P-93.4.2.3): "(2Z)-hexa-2,3,4-triene",
+  "(2E,6E)-octa-2,3,4,6-tetraene", read and drawn too. The descriptor has the locant of the atom
+  the double bonds start at. Carbon chains only.
+- Rings of eight and more members in spiro and von Baeyer systems and in rings with heteroatoms
+  (P-93.5.2.3, P-93.5.3.3): "(2Z,8Z)-spiro[4.7]dodeca-2,8-diene", "(2Z)-bicyclo[9.2.2]pentadec-2-ene",
+  "(6Z)-1-oxacycloundec-6-ene". Where one ring bond is cited, the system's other ring double bonds
+  are cited with it. Systems up to bicyclo[3.3.3]undecane have none.
+
+Not changed: "carbamimidoyl", "carbamimidamido" and the "-imidamido" prefixes, guanidines and
+formazans are still written without a descriptor, and SMILES export does not write the
+configuration of a cumulene.
+
 ## 0.0.136
 
 - An N=N double bond whose configuration the drawing leaves open takes the capital xi again,
