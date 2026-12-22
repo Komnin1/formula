@@ -442,7 +442,7 @@ fn without_stereo(name: &str) -> String {
             && inner.split(',').all(|t| {
                 let t = t.trim().trim_start_matches(|ch: char| ch.is_ascii_digit() || ch == '′' || ch == '\'');
                 let t = if t.len() == 2 && t.starts_with(|ch: char| ('a'..='h').contains(&ch.to_ascii_lowercase())) { &t[1..] } else { t };
-                matches!(t.to_ascii_uppercase().as_str(), "R" | "S" | "E" | "Z")
+                matches!(t.to_ascii_uppercase().as_str(), "R" | "S" | "E" | "Z" | "\u{39e}" | "\u{3be}")
             });
         out.push_str(&rest[..o]);
         rest = if stereo { &rest[c + 2..] } else {

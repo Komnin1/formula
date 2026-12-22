@@ -241,7 +241,26 @@ pub fn parse_smiles_oriented(s: &str, orient: &dyn Fn(&mut Doc)) -> Result<Doc, 
     orient(&mut d);
     set_double_bond_geometry(&mut d, &dirs);
     assign_wedges(&mut d, &chir, &slots);
+    mark_unstated_double_bonds(&mut d, &dirs);
     Ok(d)
+}
+
+/// A double bond that could be E or Z and has no "/" or "\" on both sides is of
+/// unspecified configuration, and is drawn so, with a wavy bond: the layout had to put it one way
+/// or the other, and that is not something the SMILES said.
+fn mark_unstated_double_bonds(d: &mut Doc, dirs: &[(usize, usize, i8)]) {
+    if !d.bonds.iter().any(|b| b.order == 2) {
+        return;
+    }
+    let stated = |c: usize, other: usize| {
+        d.neighbors(c).into_iter().filter(|&x| x != other).any(|x| dirs.iter().any(|&(p, q, _)| (p, q) == (x, c) || (p, q) == (c, x)))
+    };
+    let open: Vec<usize> = (0..d.bonds.len())
+        .filter(|&bi| d.bonds[bi].order == 2 && !(stated(d.bonds[bi].a, d.bonds[bi].b) && stated(d.bonds[bi].b, d.bonds[bi].a)))
+        .collect();
+    if !open.is_empty() {
+        crate::cip::mark_undefined(d, &open);
+    }
 }
 
 /// Draw each double bond marked with "/" and "\" cis or trans as written: where the layout

@@ -393,6 +393,10 @@ fn scan_descriptors(name: &str) -> (Vec<(usize, char)>, String) {
                     .iter()
                     .map_while(|it| {
                         let t = it.trim_end_matches('*');
+                        // A capital xi: the configuration is not specified, which states nothing.
+                        if let Some(loc) = t.strip_suffix(['\u{39e}', '\u{3be}']) {
+                            return loc.chars().all(|c| c.is_ascii_digit() || matches!(c, '\'' | '\u{2032}' | '\u{2033}' | 'a'..='h')).then_some('\u{39e}');
+                        }
                         let k = t.rfind(|c: char| c.is_ascii_uppercase()).filter(|&k| k + 1 == t.len())?;
                         let (loc, letter) = (&t[..k], t.as_bytes()[k] as char);
                         let plain = loc.chars().all(|c| c.is_ascii_digit() || matches!(c, '\'' | '′' | '″' | 'a'..='h'));
@@ -401,7 +405,7 @@ fn scan_descriptors(name: &str) -> (Vec<(usize, char)>, String) {
                     .collect();
                 // The whole parenthesis must be descriptors, and a hyphen must follow it.
                 if found.len() == items.len() && !found.is_empty() && lower[end + 1..].starts_with('-') {
-                    letters.extend(found.into_iter().map(|c| (place, c)));
+                    letters.extend(found.into_iter().filter(|&c| c != '\u{39e}').map(|c| (place, c)));
                     i = end + 2;
                     continue;
                 }
@@ -423,11 +427,19 @@ fn scan_descriptors(name: &str) -> (Vec<(usize, char)>, String) {
 /// structure again says which site each descriptor belongs to — the prefixes' included, which no
 /// numbering of the parent could reach. Nothing is kept unless the marked structure names itself
 /// with the same descriptors, in the same order.
+/// The name of a structure, a salt's or a mixture's included, which are named a level above.
+fn name_with_salts(d: &Doc) -> Option<String> {
+    structure_to_name(d).or_else(|| match d.fragments().len() > 1 {
+        true => crate::names::structure_names(d).0,
+        false => None,
+    })
+}
+
 fn draw_by_renaming(d: &Doc, name: &str) -> Option<Doc> {
     let want = scan_descriptors(name).0;
     // The names must say the same thing about the constitution, letters and digits alone.
     let bare = |n: &str| normalize(&without_descriptors(n)).chars().filter(|c| c.is_alphanumeric()).collect::<String>();
-    let n0 = structure_to_name(d)?;
+    let n0 = name_with_salts(d)?;
     if want.is_empty() || bare(&n0) != bare(name) {
         return None;
     }
@@ -480,14 +492,14 @@ fn draw_by_renaming(d: &Doc, name: &str) -> Option<Doc> {
             // A double bond always has a letter, so it is turned over to see which one moves.
             false => match drawn.bond(a, d.bonds.iter().find(|b| b.order == 2 && b.a == a).map_or(a, |b| b.b)) {
                 Some('E') => draw_double_bond(&mut t, a, 'Z'),
-                Some('Z') => draw_double_bond(&mut t, a, 'E'),
+                Some('Z') | Some(crate::cip::UNDEFINED) => draw_double_bond(&mut t, a, 'E'),
                 _ => false,
             },
         };
         if !marked {
             continue;
         }
-        let Some(n) = structure_to_name(&t) else { continue };
+        let Some(n) = name_with_salts(&t) else { continue };
         let Some(&(place, _)) = scan_descriptors(&n).0.iter().find(|x| !base.contains(x)) else {
             continue;
         };
@@ -500,7 +512,7 @@ fn draw_by_renaming(d: &Doc, name: &str) -> Option<Doc> {
         };
     }
     // The marked structure must say what the name said, in the same places.
-    match structure_to_name(&out).map(|n| scan_descriptors(&n).0) {
+    match name_with_salts(&out).map(|n| scan_descriptors(&n).0) {
         Some(got) if got == want => Some(out),
         _ => None,
     }
@@ -525,7 +537,13 @@ pub(crate) fn parent_descriptors(name: &str) -> Vec<(String, char)> {
         }
         let items: Vec<&str> = rest[..end].split(',').map(str::trim).collect();
         let mut out = Vec::new();
+        let mut unspecified = 0;
         for it in &items {
+            // A xi: not specified, so there is nothing to draw.
+            if it.ends_with(['\u{39e}', '\u{3be}']) {
+                unspecified += 1;
+                continue;
+            }
             // The locant stands before the letter: "2R", "4aS", "1′R", "11bS".
             let cut = it.rfind(|c: char| c.is_ascii_uppercase()).filter(|&k| k + 1 == it.len());
             let (loc, letter) = match cut {
@@ -543,7 +561,7 @@ pub(crate) fn parent_descriptors(name: &str) -> Vec<(String, char)> {
             }
             out.push((loc.replace('′', "'"), letter));
         }
-        if out.len() == items.len() && !out.is_empty() {
+        if out.len() + unspecified == items.len() && !out.is_empty() {
             return out;
         }
     }
@@ -575,7 +593,13 @@ pub(crate) fn apply_name_descriptors(d: &Doc, name: &str) -> Doc {
     // names it is all there is.
     let parent = parent_descriptors(name);
     let first = apply_descriptors(d, &parent);
-    if scan_descriptors(name).0.len() <= parent.len() {
+    let want = scan_descriptors(name).0;
+    if want.is_empty() {
+        return first;
+    }
+    // Where that drew all the name states, it is done. It does not where a descriptor stands in
+    // another word than the parent's, as in an ester's ("(4Z)-hex-4-en-1-yl benzoate").
+    if want.len() <= parent.len() && name_with_salts(&first).is_some_and(|n| scan_descriptors(&n).0 == want) {
         return first;
     }
     // Then those of the prefixes, which only naming the structure again can place.
@@ -687,18 +711,27 @@ fn draw_centre(d: &mut Doc, atom: usize, letter: char) -> bool {
 /// Lay out a double bond cis or trans so that its descriptor is `letter`.
 fn draw_double_bond(d: &mut Doc, atom: usize, letter: char) -> bool {
     let ring_bonds = crate::chem::ring_bonds(d, &crate::chem::sssr(d));
-    let Some(bi) = (0..d.bonds.len()).find(|&bi| d.bonds[bi].order == 2 && !ring_bonds.contains(&bi) && (d.bonds[bi].a == atom || d.bonds[bi].b == atom)) else {
+    let Some(bi) = (0..d.bonds.len()).find(|&bi| d.bonds[bi].order == 2 && (d.bonds[bi].a == atom || d.bonds[bi].b == atom)) else {
         return false;
     };
+    let in_ring = ring_bonds.contains(&bi);
     let (a, b) = (d.bonds[bi].a, d.bonds[bi].b);
+    // A bond drawn as unspecified gets its configuration from the layout once the wavy bond goes.
+    let kept = d.clone();
+    crate::cip::define_double_bond(d, a, b);
     if crate::cip::descriptors(d).bond(a, b) == Some(letter) {
         return true;
+    }
+    // A ring holds its double bond the way it is drawn; it is not turned over.
+    if in_ring || !matches!(crate::cip::descriptors(d).bond(a, b), Some('E' | 'Z')) {
+        *d = kept;
+        return false;
     }
     mirror_side(d, a, b);
     if crate::cip::descriptors(d).bond(a, b) == Some(letter) {
         return true;
     }
-    mirror_side(d, a, b);
+    *d = kept;
     false
 }
 
@@ -849,7 +882,46 @@ fn low_ends_with_peroxy(name: &str) -> bool {
     low.ends_with("peroxoic acid") || low.ends_with("peroxol")
 }
 
+/// The name without the descriptors that say a configuration is not specified: "(2\u{39e})-but-2-ene"
+/// is "but-2-ene" and "(2E,4\u{39e})-hexa-2,4-diene" is "(2E)-hexa-2,4-diene" (P-91.2.1.2.1). None where
+/// the name has none.
+pub(crate) fn without_unspecified(name: &str) -> Option<String> {
+    if !name.contains(['\u{39e}', '\u{3be}']) {
+        return None;
+    }
+    let mut out = String::new();
+    let mut rest = name;
+    let mut changed = false;
+    while let Some(open) = rest.find('(') {
+        out.push_str(&rest[..open]);
+        let Some(close) = rest[open..].find(')').map(|k| open + k) else { break };
+        let items: Vec<&str> = rest[open + 1..close].split(',').collect();
+        let xi = |it: &&str| {
+            it.trim().strip_suffix(['\u{39e}', '\u{3be}']).is_some_and(|l| l.chars().all(|c| c.is_ascii_digit() || matches!(c, '\'' | '\u{2032}' | '\u{2033}' | 'a'..='h')))
+        };
+        if items.iter().any(xi) && rest[close + 1..].starts_with('-') {
+            let kept: Vec<&str> = items.iter().filter(|it| !xi(it)).copied().collect();
+            changed = true;
+            match kept.is_empty() {
+                true => rest = &rest[close + 2..],
+                false => {
+                    out.push_str(&format!("({})", kept.join(",")));
+                    rest = &rest[close + 1..];
+                }
+            }
+        } else {
+            out.push('(');
+            rest = &rest[open + 1..];
+        }
+    }
+    out.push_str(rest);
+    changed.then_some(out)
+}
+
 pub fn name_to_smiles(name: &str) -> Option<String> {
+    if let Some(plain) = without_unspecified(name) {
+        return name_to_smiles(&plain);
+    }
     if name.contains("ol-5-ium") {
         if let Some(smi) = read_halolium(name) {
             return Some(smi);
@@ -6598,7 +6670,9 @@ fn read_nuclides(name: &str) -> Option<String> {
             let after = &rest[i + 1..];
             let Some(j) = after.find(')') else { break };
             let inner = &after[..j];
-            let stereo = !inner.is_empty() && inner.split(',').all(|t| t.ends_with(['r', 's', 'e', 'z']) && t[..t.len() - 1].chars().all(|c| c.is_ascii_digit() || c == '′' || c.is_ascii_lowercase()) && t.len() <= 5);
+            let stereo = !inner.is_empty() && inner.split(',').all(|t| {
+                t.strip_suffix(['r', 's', 'e', 'z', '\u{3be}']).is_some_and(|l| l.chars().all(|c| c.is_ascii_digit() || c == '′' || c.is_ascii_lowercase())) && t.chars().count() <= 5
+            });
             if stereo && after[j + 1..].starts_with('-') {
                 out.push_str(&rest[..i]);
                 rest = &after[j + 2..];
@@ -8473,7 +8547,7 @@ fn bare_stereo(stereo: &str, rest: &str) -> String {
     let Some(inner) = stereo.strip_prefix('(').and_then(|x| x.strip_suffix(")-")) else { return stereo.to_string() };
     let mut cs = inner.chars().rev();
     match (cs.next(), cs.all(|c| c.is_ascii_digit() || c == '′')) {
-        (Some(d), true) if matches!(d, 'R' | 'S' | 'E' | 'Z') && inner.chars().count() > 1 => format!("({})-", d),
+        (Some(d), true) if matches!(d, 'R' | 'S' | 'E' | 'Z' | '\u{39e}') && inner.chars().count() > 1 => format!("({})-", d),
         _ => stereo.to_string(),
     }
 }
@@ -9683,7 +9757,7 @@ pub(crate) fn delocalized_name(d: &Doc, name: &str) -> Option<String> {
     // A stereodescriptor of the double bonds says nothing once they are not located.
     if let Some(rest) = out.strip_prefix('(') {
         if let Some((inside, after)) = rest.split_once(")-") {
-            if !inside.is_empty() && inside.chars().all(|c| c.is_ascii_digit() || matches!(c, 'E' | 'Z' | ',' | '*')) {
+            if !inside.is_empty() && inside.chars().all(|c| c.is_ascii_digit() || matches!(c, 'E' | 'Z' | '\u{39e}' | ',' | '*')) {
                 out = after.to_string();
             }
         }
@@ -9697,7 +9771,8 @@ pub(crate) fn delocalized_name(d: &Doc, name: &str) -> Option<String> {
     let back = formats::parse_smiles(&read_delocalized(&out)?).ok()?;
     let back = formats::expand_labels(&back);
     let dots = |x: &Doc| x.atoms.iter().filter(|a| a.radical != 0).count();
-    (dots(&back) == dots(d) && structure_to_name(&back).as_deref() == Some(name)).then_some(out)
+    // (Descriptors apart: the structure read back states no configuration, P-76.)
+    (dots(&back) == dots(d) && structure_to_name(&back).map(|n| without_descriptors(&n)) == Some(without_descriptors(name))).then_some(out)
 }
 
 /// A radical or ionic centre in an otherwise conjugated structure: its suffix is cited without
@@ -17891,7 +17966,7 @@ fn alpha_key(name: &str) -> String {
         };
         let t = t.trim_start_matches(|c: char| c == '(' || c == ')' || c.is_ascii_digit() || c == ',' || c == '-');
         // Stereodescriptors such as "(S)-", "(2R,3E)-".
-        let t = t.trim_start_matches(|c: char| matches!(c, 'R' | 'S' | 'E' | 'Z'));
+        let t = t.trim_start_matches(|c: char| matches!(c, 'R' | 'S' | 'E' | 'Z' | '\u{39e}'));
         let t = ["tert-", "sec-", "terc-", "трет-", "втор-"].iter().find_map(|p| t.strip_prefix(p)).unwrap_or(t);
         // Indicated hydrogen ("1H-indol-3-yl" sorts under "i").
         let t = t.strip_prefix("H-").unwrap_or(t);

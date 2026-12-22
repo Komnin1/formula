@@ -158,6 +158,9 @@ pub fn name_to_structure(name: &str) -> Option<Doc> {
 }
 
 fn name_to_structure_plain(name: &str) -> Option<Doc> {
+    if let Some(plain) = crate::iupac::without_unspecified(name) {
+        return name_to_structure_plain(&plain);
+    }
     // A labelled metal or one-atom ion, in any language: "хлорид [⁶⁴Cu]меди(II)".
     if name.contains(['[', '(']) && name.chars().any(|c| "⁰¹²³⁴⁵⁶⁷⁸⁹".contains(c)) && !name.contains("²H") && !name.contains("³H") {
         if let Some(d) = labelled_ion_structure(name) {
@@ -280,7 +283,7 @@ fn ez_of(name: &str) -> Vec<String> {
         let stereo = |t: &str| {
             let t = t.trim_start_matches(|c: char| c.is_ascii_digit() || c == '′' || c == '\'');
             let t = if t.len() == 2 && t.starts_with(|c: char| ('a'..='h').contains(&c)) { &t[1..] } else { t };
-            matches!(t, "E" | "Z" | "R" | "S")
+            matches!(t, "E" | "Z" | "R" | "S" | "\u{39e}")
         };
         if items.iter().all(|t| stereo(t)) {
             out.extend(items.iter().filter(|t| t.ends_with('E') || t.ends_with('Z')).map(|t| t.to_string()));
@@ -1249,7 +1252,7 @@ pub fn italic_positions(name: &str) -> Vec<usize> {
                         // "4aR": the letter of the locant.
                         let it = if it.len() > 1 && it.starts_with(|x: char| x.is_ascii_lowercase()) && it[1..].starts_with(|x: char| x.is_ascii_uppercase()) { &it[1..] } else { it };
                         let it = it.trim_start_matches(['′', '\'']);
-                        matches!(it, "R" | "S" | "E" | "Z" | "RS" | "SR" | "r" | "s" | "M" | "P")
+                        matches!(it, "R" | "S" | "E" | "Z" | "RS" | "SR" | "r" | "s" | "M" | "P" | "\u{39e}" | "\u{3be}")
                     })
                     && c.get(k + 1 + len + 1).is_none_or(|x| matches!(x, '-' | ' ' | ')' | ']'));
                 if ok {

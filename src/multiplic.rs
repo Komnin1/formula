@@ -1278,7 +1278,10 @@ fn centre_from_prefix(central: &str, k: usize) -> Option<(Doc, Vec<usize>)> {
         None => p.to_string(),
     };
     let wanted = canon(central);
-    let same = |pick: &[usize]| centre_prefix(&parent, &all, pick).is_some_and(|p| canon(&p).eq_ignore_ascii_case(&wanted));
+    // (A configuration that the marked centre leaves unspecified is no part of the prefix.)
+    let same = |pick: &[usize]| {
+        centre_prefix(&parent, &all, pick).is_some_and(|p| canon(&crate::iupac::without_unspecified(&p).unwrap_or(p)).eq_ignore_ascii_case(&wanted))
+    };
     // The parent's own numbering usually answers it outright; only then is every choice of
     // atoms tried, which costs a naming each.
     let numbering = crate::iupac::with_unit_locants(|| crate::iupac::structure_to_name_raw(&parent)).map(|x| x.1).unwrap_or_default();

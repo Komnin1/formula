@@ -13,6 +13,34 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.116
+
+- A double bond that could be E or Z and is not said to be either is of unspecified
+  configuration, in the drawing and in the name alike.
+- In a drawing it is shown the way the IUPAC recommendations on drawing configuration have it
+  (ST-4.4): a wavy bond next to the double bond, or the double bond and its two substituents drawn
+  in one line. Both give the same name.
+- In a name it is the capital xi of P-91.2.1.2.1: "(2Ξ)-but-2-ene", "(2E,4Ξ)-hexa-2,4-diene",
+  "(Ξ)-N-hydroxyethanimine", "(1Ξ)-1-chlorocyclododec-1-ene".
+- A SMILES with no "/" or "\" on a double bond that needs them states nothing about it, so the
+  bond is drawn with a wavy bond instead of the E or Z the layout happened to give. The wavy bond
+  goes on the end with one substituent, on both substituents of an end with two, and not on a
+  bond that leads to a stereocentre or to a double bond whose configuration is stated.
+- Name to Structure does the same for a name that leaves out a descriptor it needs: "but-2-ene"
+  is drawn with a wavy bond, "(2E)-but-2-ene" as E. The xi is read as well.
+- Nothing changes where no descriptor is needed: ethene, a double bond with two like groups on
+  one end, a cumulated double bond, a double bond in a ring of seven members or fewer.
+- Retained names that are one isomer by definition keep it: fumaric acid, maleic acid.
+- Name to Structure now draws the descriptors of a salt and of an ester's alcohol word, which
+  it used to leave to the layout: "sodium (2E)-but-2-enoate", "(4Z)-hex-4-en-1-yl benzoate".
+- A cumulated double bond (an azide, an isocyanate, an allene) is never given E or Z, however it
+  happens to be drawn.
+- On the check set's rows that carry descriptors, 8,176 read back with the same descriptors
+  (7,897 in 0.0.115), 211 in conflict with the drawing (305) and 744 with none (1,023).
+- Not done: reading the "either" mark of a double bond from a molfile or a ChemDraw file,
+  writing "/" marks into SMILES, the E and Z of a sulfine (C=S=O), and one descriptor that
+  stands for two like groups ("bis[(9Z)-octadec-9-en-1-yl]").
+
 ## 0.0.115
 
 - The double bond of an imine suffix carries its configuration in the name, cited with the locant

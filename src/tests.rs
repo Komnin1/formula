@@ -621,7 +621,7 @@ fn two_centres_are_named_as_p73_has_them() {
         ("[CH2-]C[CH2-]", "propane-1,3-diide"),
         ("[CH2-][CH2-]", "ethane-1,2-diide"),
         ("[C-]#[C-]", "ethynediide"),
-        ("[CH2-]C=C[CH2-]", "(2E)-but-2-ene-1,4-diide"),
+        ("[CH2-]C=C[CH2-]", "(2\u{39e})-but-2-ene-1,4-diide"),
         ("[CH-]1[CH-]C=CC=C1", "cyclohexa-3,5-diene-1,2-diide"),
         ("[CH-]1[CH-]C=CC=CC=C1", "cycloocta-3,5,7-triene-1,2-diide"),
         ("[CH2-2]", "methanediide"),
@@ -2806,14 +2806,14 @@ fn structures_get_systematic_names() {
         ("CC(C)c1ccc(C)cc1", "1-methyl-4-(propan-2-yl)benzene"),
         ("CCC(=O)CC(C)C", "5-methylhexan-3-one"),
         ("OCC(O)CCl", "3-chloropropane-1,2-diol"),
-        ("CC=CC=CC=O", "(2E,4E)-hexa-2,4-dienal"),
+        ("CC=CC=CC=O", "(2\u{39e},4\u{39e})-hexa-2,4-dienal"),
         ("OC(=O)C1CCCCC1", "cyclohexanecarboxylic acid"),
         ("COC(=O)c1ccc(N)cc1", "methyl 4-aminobenzoate"),
         ("CC(=O)NC", "N-methylacetamide"),
         ("CN(C)c1ccccc1", "N,N-dimethylaniline"),
         ("CNC(=O)c1ccccc1", "N-methylbenzamide"),
         ("CCN(CC)CC(=O)Nc1c(C)cccc1C", "lidocaine"),
-        ("CCCCCC=CC(=O)NCc1ccccc1", "(2E)-N-benzyloct-2-enamide"),
+        ("CCCCCC=CC(=O)NCc1ccccc1", "(2\u{39e})-N-benzyloct-2-enamide"),
         ("CSCCC(O)=O", "3-(methylsulfanyl)propanoic acid"),
         ("OC(=O)CCC(=O)NC", "4-(methylamino)-4-oxobutanoic acid"),
     ];
@@ -4265,23 +4265,23 @@ fn imines_and_oximes_take_the_imine_suffix() {
         ("CC(=N)CCC", "pentan-2-imine"),
         ("C=N", "methanimine"),
         // A drawn C=N has a configuration, cited with the locant of its carbon (P-93.5.1.4.2).
-        ("CC=NC", "(E)-N-methylethanimine"),
-        ("CC(=NC)CCC", "(2Z)-N-methylpentan-2-imine"),
-        ("ClC1=CC=C(C=C1)N=CC1=CC=C(C=C1)Cl", "(1E)-N,1-bis(4-chlorophenyl)methanimine"),
+        ("CC=NC", "(\u{39e})-N-methylethanimine"),
+        ("CC(=NC)CCC", "(2\u{39e})-N-methylpentan-2-imine"),
+        ("ClC1=CC=C(C=C1)N=CC1=CC=C(C=C1)Cl", "(1\u{39e})-N,1-bis(4-chlorophenyl)methanimine"),
         // The oximes and their ethers.
-        ("ON=C(C)CCC", "(2E)-N-hydroxypentan-2-imine"),
-        ("C(C)ON=CCC", "(1E)-N-ethoxypropan-1-imine"),
-        ("ON=C(C)C(C)=NO", "(2Z,3E)-N\u{b2},N\u{b3}-dihydroxybutane-2,3-diimine"),
+        ("ON=C(C)CCC", "(2\u{39e})-N-hydroxypentan-2-imine"),
+        ("C(C)ON=CCC", "(1\u{39e})-N-ethoxypropan-1-imine"),
+        ("ON=C(C)C(C)=NO", "(2\u{39e},3\u{39e})-N\u{b2},N\u{b3}-dihydroxybutane-2,3-diimine"),
         // The book's own examples, their configuration drawn.
         ("C/C=N/O", "(E)-N-hydroxyethanimine"),
         ("C/C=N\\O", "(Z)-N-hydroxyethanimine"),
         ("O/N=C1/CCCCC1C", "(1Z)-N-hydroxy-2-methylcyclohexan-1-imine"),
-        ("ON=C(CC)[N+](=O)[O-]", "(1E)-N-hydroxy-1-nitropropan-1-imine"),
+        ("ON=C(CC)[N+](=O)[O-]", "(1\u{39e})-N-hydroxy-1-nitropropan-1-imine"),
         // On a ring, with the added hydrogen a ketone would take.
         ("ON=C1CCCCC1", "N-hydroxycyclohexanimine"),
         ("S1C(CCC1)=N", "thiolan-2-imine"),
         ("C1C(C=CC2=CC=CC=C12)=N", "naphthalen-2(1H)-imine"),
-        ("CN=C1C=CC(C2=CC=CC=C12)=NC", "(1E,4Z)-N\u{b9},N\u{2074}-dimethylnaphthalene-1,4-diimine"),
+        ("CN=C1C=CC(C2=CC=CC=C12)=NC", "(1\u{39e},4\u{39e})-N\u{b9},N\u{2074}-dimethylnaphthalene-1,4-diimine"),
         // A senior group keeps the imine as a prefix.
         ("C/C(=N\\O)/C(O)=O", "2-[(E)-hydroxyimino]propanoic acid"),
     ];
@@ -4296,6 +4296,72 @@ fn imines_and_oximes_take_the_imine_suffix() {
     assert_eq!(crate::cip::descriptors(&d).bonds.values().copied().collect::<Vec<_>>(), vec!['Z']);
 }
 
+/// A double bond that could be E or Z and is not said to be either is of unspecified
+/// configuration (P-91.2.1.2.1): the drawing shows it with a wavy bond or in one line (ST-4.4 of
+/// the IUPAC recommendations on drawing configuration), and the name with a capital xi.
+#[test]
+fn an_unstated_double_bond_is_of_unspecified_configuration() {
+    use crate::doc::Stereo;
+    let name = |d: &crate::doc::Doc| names::structure_names(d).0.unwrap_or_default();
+    let smi = |s: &str| formats::parse_smiles(s).unwrap();
+    let wavy = |d: &crate::doc::Doc| d.bonds.iter().filter(|b| b.stereo == Stereo::Wavy).count();
+    // A SMILES with no "/" marks states nothing, and is drawn so.
+    for (s, want, waves) in [
+        ("CC=CC", "(2\u{39e})-but-2-ene", 1),
+        ("C/C=C/C", "(2E)-but-2-ene", 0),
+        ("C/C=C\\C", "(2Z)-but-2-ene", 0),
+        // No descriptor is needed, so there is nothing to leave unspecified.
+        ("C=C", "ethene", 0),
+        ("CC=C(C)C", "2-methylbut-2-ene", 0),
+        ("CC=C=CC", "penta-2,3-diene", 0),
+        ("C1CCCCC=C1", "cycloheptene", 0),
+        // One bond stated, the other not: the wavy bond is kept away from the stated one.
+        ("C/C=C/C=CC", "(2E,4\u{39e})-hexa-2,4-diene", 1),
+        ("CC=CC=CC", "(2\u{39e},4\u{39e})-hexa-2,4-diene", 2),
+        // Both substituents of an end that has two.
+        ("CC(Cl)=C(C)Br", "(2\u{39e})-2-bromo-3-chlorobut-2-ene", 2),
+        // Not on the bond to a stereocentre.
+        ("C[C@H](O)C=CC", "(2S,3\u{39e})-pent-3-en-2-ol", 1),
+        ("CC=NO", "(\u{39e})-N-hydroxyethanimine", 1),
+        ("c1ccccc1N=Nc1ccccc1", "(\u{39e})-diphenyldiazene", 1),
+    ] {
+        let d = smi(s);
+        assert_eq!(name(&d), want, "{s}");
+        assert_eq!(wavy(&d), waves, "wavy bonds of {s}");
+    }
+    // The wavy bond of the stereocentre case is on the methyl end, not at the centre.
+    let d = smi("C[C@H](O)C=CC");
+    let w = d.bonds.iter().find(|b| b.stereo == Stereo::Wavy).unwrap();
+    assert!(d.neighbors(w.a).len() == 1 || d.neighbors(w.b).len() == 1);
+    // Drawn in one line it is the same compound with the same name.
+    let mut line = smi("C/C=C/C");
+    for (i, a) in line.atoms.iter_mut().enumerate() {
+        a.pos = egui::pos2(100.0 + 30.0 * i as f32, 100.0);
+    }
+    assert_eq!(name(&line), "(2\u{39e})-but-2-ene");
+    // A name reads the same way: the descriptor it needs and does not give is unspecified, the
+    // xi says so in words, and a stated letter is drawn.
+    for (n, want) in [
+        ("but-2-ene", "(2\u{39e})-but-2-ene"),
+        ("(2\u{39e})-but-2-ene", "(2\u{39e})-but-2-ene"),
+        ("(2E)-but-2-ene", "(2E)-but-2-ene"),
+        ("(2Z)-but-2-ene", "(2Z)-but-2-ene"),
+        ("(2E)-hexa-2,4-diene", "(2E,4\u{39e})-hexa-2,4-diene"),
+        ("(2E,4\u{39e})-hexa-2,4-diene", "(2E,4\u{39e})-hexa-2,4-diene"),
+        ("(1\u{39e})-1-chlorocyclododec-1-ene", "(1\u{39e})-1-chlorocyclododec-1-ene"),
+        ("1-(hydroxyimino)propan-2-one", "1-[(\u{39e})-hydroxyimino]propan-2-one"),
+        ("1-[(E)-hydroxyimino]propan-2-one", "1-[(E)-hydroxyimino]propan-2-one"),
+        // A retained name that is one isomer by definition stays that isomer.
+        ("fumaric acid", "(2E)-but-2-enedioic acid"),
+        ("maleic acid", "(2Z)-but-2-enedioic acid"),
+    ] {
+        let d = names::name_to_structure(n).unwrap_or_else(|| panic!("{n} is not read"));
+        assert_eq!(name(&formats::expand_labels(&d)), want, "{n}");
+    }
+    assert_eq!(wavy(&names::name_to_structure("(2E)-but-2-ene").unwrap()), 0);
+    assert_eq!(wavy(&names::name_to_structure("but-2-ene").unwrap()), 1);
+}
+
 /// A group on a hydrazine prefix needs no locant when it can sit on only one of the two
 /// nitrogens (P-68.3.1.2.2); with two groups on one nitrogen the locants come back.
 #[test]
@@ -4305,7 +4371,7 @@ fn hydrazone_prefixes_leave_out_the_locant_they_do_not_need() {
         ("C1(=CC=CC=C1)NN=C1CCC(CC1)C(=O)O", "4-(phenylhydrazinylidene)cyclohexane-1-carboxylic acid"),
         ("CC(C)=NNC1=C(C(=O)O)C=CC=C1", "2-[(propan-2-ylidene)hydrazinyl]benzoic acid"),
         ("CC(C)=NN=C1CCC(CC1)C(=O)O", "4-[(propan-2-ylidene)hydrazinylidene]cyclohexane-1-carboxylic acid"),
-        ("CN(N=CC1=CC=CC=N1)C", "2-{[(E)-2,2-dimethylhydrazinylidene]methyl}pyridine"),
+        ("CN(N=CC1=CC=CC=N1)C", "2-{[(\u{39e})-2,2-dimethylhydrazinylidene]methyl}pyridine"),
     ];
     for (smi, want) in cases {
         assert_eq!(name(smi), want, "{smi}");
@@ -4342,8 +4408,8 @@ fn the_imines_and_other_parents_of_nitrogen() {
         ("C1(=CC=CC=C1)ON", "O-phenylhydroxylamine"),
         ("CONC", "N,O-dimethylhydroxylamine"),
         // Azoxy compounds are the oxides of diazenes (P-68.3.1.3.3.1).
-        ("C1(=CC=CC=C1)N=[N+](C1=CC=CC=C1)[O-]", "(Z)-diphenyldiazene oxide"),
-        ("ClC1=C(C=CC2=CC=CC=C12)N=[N+](C1=CC=CC=C1)[O-]", "(1Z)-(1-chloronaphthalen-2-yl)(phenyl)diazene 2-oxide"),
+        ("C1(=CC=CC=C1)N=[N+](C1=CC=CC=C1)[O-]", "(\u{39e})-diphenyldiazene oxide"),
+        ("ClC1=C(C=CC2=CC=CC=C12)N=[N+](C1=CC=CC=C1)[O-]", "(1\u{39e})-(1-chloronaphthalen-2-yl)(phenyl)diazene 2-oxide"),
         // Formazan, numbered along its chain (P-68.3.1.3.5).
         ("N=NC=NN", "formazan"),
         ("C1(=CC=CC=C1)C(N=N)=NNC1=CC=CC=C1", "3,5-diphenylformazan"),
@@ -4548,9 +4614,9 @@ fn chains_of_like_heteroatoms_are_parents() {
         ("CN(N)C", "1,1-dimethylhydrazine"),
         ("c1ccccc1NN", "phenylhydrazine"),
         ("CNNNN", "1-methyltetraazane"),
-        ("c1ccccc1N=Nc1ccccc1", "(E)-diphenyldiazene"),
-        ("C(=C)N=NC", "(E)-ethenyl(methyl)diazene"),
-        ("c1ccccc1N=NNc1ccccc1", "(1E)-1,3-diphenyltriaz-1-ene"),
+        ("c1ccccc1N=Nc1ccccc1", "(\u{39e})-diphenyldiazene"),
+        ("C(=C)N=NC", "(\u{39e})-ethenyl(methyl)diazene"),
+        ("c1ccccc1N=NNc1ccccc1", "(1\u{39e})-1,3-diphenyltriaz-1-ene"),
         // the group's carbon sits outside the chain, as it does outside a ring
         ("NNC(N)=O", "hydrazinecarboxamide"),
         ("NNC(=O)OC", "methyl hydrazinecarboxylate"),
@@ -6195,7 +6261,7 @@ fn names_of_published_compound_classes() {
         let d = formats::parse_smiles(smi).unwrap();
         let got = names::structure_names(&d).0.unwrap_or_default();
         // E/Z descriptors come from the drawing; the rest must match.
-        let plain = |n: &str| n.replace("(E)-", "").replace("(Z)-", "").replace("[(E)-", "[").replace("[(Z)-", "[");
+        let plain = |n: &str| n.replace("(E)-", "").replace("(Z)-", "").replace("(\u{39e})-", "").replace("[(E)-", "[").replace("[(Z)-", "[");
         if plain(&got).replace("[benzylidene]", "benzylidene").replace("[hydroxyimino]", "(hydroxyimino)") != want {
             bad.push(format!("{smi}: {got} (want {want})"));
             continue;
@@ -6501,7 +6567,7 @@ fn names_added_in_the_second_round() {
         ("O=C(OOC(=O)c1ccccc1)c1ccccc1", "benzoic peroxyanhydride"),
         ("F[P-](F)(F)(F)(F)F", "hexafluorophosphate"),
         ("ONS(=O)(=O)c1ccc(C)cc1", "N-hydroxy-4-methylbenzene-1-sulfonamide"),
-        ("CC(C)(C)[S+]([O-])N=Cc1ccccc1", "N-[(E)-benzylidene]-2-methylpropane-2-sulfinamide"),
+        ("CC(C)(C)[S+]([O-])N=Cc1ccccc1", "N-[(\u{39e})-benzylidene]-2-methylpropane-2-sulfinamide"),
         ("CCOS(=O)OCC", "diethyl sulfite"),
         ("C[Si](C)(C)OS(=O)(=O)O[Si](C)(C)C", "bis(trimethylsilyl) sulfate"),
         ("N#C[C-](C#N)C#N.[K+]", "potassium tricyanomethanide"),

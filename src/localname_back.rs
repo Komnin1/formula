@@ -155,7 +155,8 @@ pub fn check(code: &str, english: &dyn Fn(&str) -> Vec<String>, skip: &dyn Fn(&s
             continue;
         }
         let Some(local) = super::names(g, || crate::names::structure_names(&d)).0 else { continue };
-        let tries = english(&local);
+        // A descriptor that says the configuration is not specified states nothing to read back.
+        let tries = english(&crate::iupac::without_unspecified(&local).unwrap_or_else(|| local.clone()));
         match tries.iter().find_map(|t| same(&d, t)) {
             _ if tries.iter().any(|t| same(&d, t) == Some(true)) => read += 1,
             Some(_) => wrong.push(format!("{s}: {en} = {local}; read {:?}", tries.first())),

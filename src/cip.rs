@@ -10,7 +10,11 @@ use crate::doc::{Doc, Stereo};
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 
-/// R/S for atoms and E/Z for double bonds (keyed by the smaller atom index first).
+/// The letter of a double bond that could be E or Z and is drawn as neither (P-91.2.1.2.1).
+pub const UNDEFINED: char = '\u{39e}';
+
+/// R/S for atoms and E/Z for double bonds (keyed by the smaller atom index first); a double bond
+/// drawn with unspecified configuration has `UNDEFINED`.
 #[derive(Default, Debug, Clone)]
 pub struct Descriptors {
     pub centres: HashMap<usize, char>,
@@ -237,6 +241,19 @@ fn bond_descriptor(d: &Doc, g: &Graph, x: usize, y: usize) -> Option<char> {
     };
     let tx = top(x, y)?;
     let ty = top(y, x)?;
+    // A cumulated double bond has no E or Z of its own, however it is drawn: an azide, an
+    // isocyanate, an allene (whose configuration, where it has one, is axial).
+    if [x, y].iter().any(|&e| g.adj[e].iter().filter(|n| n.1 >= 2).count() > 1) {
+        return None;
+    }
+    // A wavy bond next to the double bond says its configuration is not specified (ST-4.4 of the
+    // IUPAC recommendations on the graphical representation of configuration).
+    let wavy = d.bonds.iter().any(|b| {
+        b.stereo == Stereo::Wavy && b.order == 1 && [x, y].iter().any(|&e| (b.a == e || b.b == e) && !(b.a == x && b.b == y) && !(b.a == y && b.b == x))
+    });
+    if wavy {
+        return Some(UNDEFINED);
+    }
     // An end whose other group is the same as the top one has no E/Z.
     let px = d.atoms[x].pos;
     let py = d.atoms[y].pos;
@@ -247,9 +264,97 @@ fn bond_descriptor(d: &Doc, g: &Graph, x: usize, y: usize) -> Option<char> {
     };
     let sx = side(d.atoms[tx].pos, px);
     let sy = side(d.atoms[ty].pos, py);
-    if sx.abs() < 1e-3 || sy.abs() < 1e-3 {
+    // So does drawing the bond and its substituents in one line. The sine of the angle is what
+    // counts, not the length of the bonds. A cumulated double bond is in line by nature.
+    // (A substituent with no place of its own, set down on its atom, says nothing either way.)
+    if (d.atoms[tx].pos - px).length() < 1e-3 || (d.atoms[ty].pos - py).length() < 1e-3 {
         return None;
+    }
+    let sine = |s: f32, p: egui::Pos2, from: egui::Pos2| s.abs() / (axis.length() * (p - from).length()).max(1e-6);
+    if sine(sx, d.atoms[tx].pos, px) < 0.1 || sine(sy, d.atoms[ty].pos, py) < 0.1 {
+        let one_each = g.adj[x].len() == 2 && g.adj[y].len() == 2;
+        return one_each.then_some(UNDEFINED);
     }
     let _ = HashSet::<usize>::new();
     Some(if (sx > 0.0) == (sy > 0.0) { 'Z' } else { 'E' })
+}
+
+/// The double bonds of the drawing that have a configuration to state, E, Z or undefined.
+fn stereo_double_bonds(d: &Doc) -> Vec<usize> {
+    let desc = descriptors(d);
+    (0..d.bonds.len()).filter(|&bi| d.bonds[bi].order == 2 && desc.bond(d.bonds[bi].a, d.bonds[bi].b).is_some()).collect()
+}
+
+/// Draw the double bonds `which` (indices of bonds) as of unspecified configuration, each with a
+/// wavy bond to a substituent (ST-4.4): on the end that has one substituent where it can be, on
+/// both substituents of an end that has two, and never on a bond that leads to a stereocentre or
+/// to another double bond whose configuration is stated. A bond with no such place is left as it
+/// is drawn. Bonds that have no configuration to state are passed over.
+pub fn mark_undefined(d: &mut Doc, which: &[usize]) {
+    let stereo = stereo_double_bonds(d);
+    let todo: Vec<usize> = which.iter().copied().filter(|bi| stereo.contains(bi)).collect();
+    // In a ring the wavy bond goes on a substituent of the ring, not on the ring itself.
+    let ring_bonds = chem::ring_bonds(d, &chem::sssr(d));
+    for pass in 0..2 {
+        for &bi in &todo {
+            let (a, b) = (d.bonds[bi].a, d.bonds[bi].b);
+            if descriptors(d).bond(a, b) == Some(UNDEFINED) {
+                continue;
+            }
+            // The single plain bonds at one end that a wavy line may be drawn on.
+            let free = |d: &Doc, end: usize| -> (usize, Vec<usize>) {
+                let all: Vec<usize> = (0..d.bonds.len()).filter(|&k| k != bi && (d.bonds[k].a == end || d.bonds[k].b == end)).collect();
+                let ok = all
+                    .iter()
+                    .copied()
+                    .filter(|&k| {
+                        let s = if d.bonds[k].a == end { d.bonds[k].b } else { d.bonds[k].a };
+                        d.bonds[k].order == 1
+                            && d.bonds[k].stereo == Stereo::None
+                            && !(ring_bonds.contains(&bi) && ring_bonds.contains(&k))
+                            && !d.bonds.iter().any(|x| (x.a == s || x.b == s) && matches!(x.stereo, Stereo::Wedge | Stereo::Hash))
+                            && !d.bonds.iter().enumerate().any(|(j, x)| {
+                                (x.a == s || x.b == s) && stereo.contains(&j) && j != bi && !(pass == 1 && todo.contains(&j))
+                            })
+                    })
+                    .collect();
+                (all.len(), ok)
+            };
+            let (na, fa) = free(d, a);
+            let (nb, fb) = free(d, b);
+            let pick: Vec<usize> = if na == 1 && !fa.is_empty() {
+                fa
+            } else if nb == 1 && !fb.is_empty() {
+                fb
+            } else if !fa.is_empty() {
+                fa
+            } else {
+                fb
+            };
+            for k in pick {
+                d.bonds[k].stereo = Stereo::Wavy;
+            }
+        }
+    }
+}
+
+/// Take away what makes the double bond between `a` and `b` of unspecified configuration, so that
+/// its layout states E or Z; the other double bonds that the same wavy bonds spoke for are marked
+/// again.
+pub fn define_double_bond(d: &mut Doc, a: usize, b: usize) {
+    let this = |x: &crate::doc::Bond| x.a.min(x.b) == a.min(b) && x.a.max(x.b) == a.max(b);
+    if !d.bonds.iter().any(|x| x.stereo == Stereo::Wavy && x.order == 1 && [a, b].iter().any(|&e| x.a == e || x.b == e)) {
+        return;
+    }
+    let desc = descriptors(d);
+    let before: Vec<usize> =
+        (0..d.bonds.len()).filter(|&bi| d.bonds[bi].order == 2 && !this(&d.bonds[bi]) && desc.bond(d.bonds[bi].a, d.bonds[bi].b) == Some(UNDEFINED)).collect();
+    for x in d.bonds.iter_mut() {
+        if x.stereo == Stereo::Wavy && x.order == 1 && [a, b].iter().any(|&e| x.a == e || x.b == e) {
+            x.stereo = Stereo::None;
+        }
+    }
+    if !before.is_empty() {
+        mark_undefined(d, &before);
+    }
 }
