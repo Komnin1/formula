@@ -13,6 +13,29 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.128
+
+Nitrogen, phosphorus and arsenic compounds by the Blue Book's P-68.3.
+
+- A hydroxy, alkoxy or sulfanyl group on an amine's nitrogen is a prefix on the amine:
+  "N-hydroxymethanamine", "N-methoxymethanamine", "N-ethoxyaniline", "N-sulfanylmethanamine".
+  Hydroxylamine stays the parent for groups on the oxygen alone ("O-methylhydroxylamine"). The
+  older names ("N,O-dimethylhydroxylamine") are still read.
+- Thiosemicarbazides are named on the hydrazine: "hydrazinecarbothioamide",
+  "N-phenylhydrazinecarbothioamide", "2-(propan-2-ylidene)hydrazine-1-carbothioamide".
+- A sulfur or selenium doubly bonded to phosphorus, arsenic, silicon and their neighbours takes
+  the suffix, as oxygen already did: "phenylarsanethione", "triphenyl-λ⁵-phosphanethione",
+  "trimethyl-λ⁵-phosphaneselone", "dimethylsilanethione". "Triphenylphosphane sulfide" and
+  "triphenylphosphine sulfide" are still read.
+- A phosphorus group with carbon groups only stands on the phosphinic form:
+  "(dimethylphosphinoyl)", "(diphenylphosphinoyl)", "(dimethylphosphinothioyl)". With a hydroxy
+  or alkoxy group it stays "(dimethoxyphosphoryl)". "(Diphenylphosphoryl)" is still read.
+- A substituted hydrazinyl group cites its own locant: "(2-phenylhydrazin-1-yl)",
+  "3-(2-carbamoylhydrazin-1-yl)propanoic acid".
+- "pentamethoxy-λ⁵-phosphane"; "3,4-bis(diazenyl)benzoic acid"; "4-(triaz-2-en-1-yl)benzoic acid".
+- Corrected: "(4-stibanylphenyl)arsane" and "stibanylacetic acid" no longer carry a λ¹ mark, and
+  "(di-tert-butylphosphanyl)" has its hyphen.
+
 ## 0.0.127
 
 Amides by the Blue Book's P-66.1.

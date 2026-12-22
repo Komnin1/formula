@@ -3008,7 +3008,7 @@ fn names_for_the_person_s_naming_test_file() {
     let mut want = vec![
         "(4-amino-3-fluorophenyl)(piperazin-1-yl)methanone",
         "(4S)-2-(6-hydroxy-1,3-benzothiazol-2-yl)-4,5-dihydro-1,3-thiazole-4-carboxylic acid",
-        "(4-{(2E)-3-[2-(diphenylphosphoryl)benzoyl]triaz-2-en-1-yl}phenyl)triphenylphosphanium",
+        "(4-{(2E)-3-[2-(diphenylphosphinoyl)benzoyl]triaz-2-en-1-yl}phenyl)triphenylphosphanium",
         "6,7-dihydroxy-2-(4-methoxyphenyl)-2H-1-benzopyran-3(4H)-one",
         "5,5-difluoro-1,3,7,9-tetramethyl-10-phenyl-5H-4λ⁴,5λ⁴-dipyrrolo[1,2-c:2′,1′-f][1,3,2]diazaborinine",
         "8-benzyl-2-[(furan-2-yl)methyl]-6-phenylimidazo[1,2-a]pyrazin-3(7H)-one",
@@ -4616,6 +4616,53 @@ fn class_names_carry_descriptors() {
     }
 }
 
+/// Nitrogen, phosphorus and arsenic compounds of P-68.3: N-hydroxy, N-alkoxy and N-sulfanyl
+/// amines, thiosemicarbazides on hydrazine, the thiones and selones of chain heteroatoms,
+/// groups on the phosphinic form, and the hydrazinyl group's own locant.
+#[test]
+fn nitrogen_and_phosphorus_of_p_68_3() {
+    let name = |smi: &str| names::structure_names(&formats::parse_smiles(smi).unwrap()).0.unwrap_or_default();
+    for (smi, want) in [
+        ("ONC", "N-hydroxymethanamine"),
+        ("ON(C)C", "N-hydroxy-N-methylmethanamine"),
+        ("CONC", "N-methoxymethanamine"),
+        ("C(C)ONC1=CC=CC=C1", "N-ethoxyaniline"),
+        ("SNC", "N-sulfanylmethanamine"),
+        ("NOC", "O-methylhydroxylamine"),
+        ("ONCC(O)=O", "(hydroxyamino)acetic acid"),
+        ("NNC(N)=S", "hydrazinecarbothioamide"),
+        ("NNC(=S)Nc1ccccc1", "N-phenylhydrazinecarbothioamide"),
+        ("CC(C)=NNC(N)=S", "2-(propan-2-ylidene)hydrazine-1-carbothioamide"),
+        ("c1ccccc1[As]=S", "phenylarsanethione"),
+        ("CP(C)(C)=S", "trimethyl-λ⁵-phosphanethione"),
+        ("CP(C)(C)=[Se]", "trimethyl-λ⁵-phosphaneselone"),
+        ("C[Si](C)=S", "dimethylsilanethione"),
+        ("COP(OC)(OC)(OC)OC", "pentamethoxy-λ⁵-phosphane"),
+        ("CP(C)(=S)c1ccc(C(O)=O)cc1", "4-(dimethylphosphinothioyl)benzoic acid"),
+        ("CP(C)(=O)CCO", "2-(dimethylphosphinoyl)ethan-1-ol"),
+        ("COP(=O)(OC)CC(O)=O", "(dimethoxyphosphoryl)acetic acid"),
+        ("CC(C)(C)P(=O)(CO)C(C)(C)C", "(di-tert-butylphosphinoyl)methanol"),
+        ("[SbH2]c1ccc([AsH2])cc1", "(4-stibanylphenyl)arsane"),
+        ("NC(=O)NNCCC(O)=O", "3-(2-carbamoylhydrazin-1-yl)propanoic acid"),
+        ("N=Nc1ccc(C(O)=O)cc1N=N", "3,4-bis(diazenyl)benzoic acid"),
+        ("N=NNc1ccc(C(O)=O)cc1", "4-(triaz-2-en-1-yl)benzoic acid"),
+    ] {
+        assert_eq!(name(smi), want, "{}", smi);
+        let back = crate::iupac::name_to_structure(want).unwrap_or_else(|| panic!("{} unread", want));
+        assert!(names::same_structure(&back, &formats::parse_smiles(smi).unwrap()), "{}", want);
+    }
+    // The older names still read.
+    for (old, smi) in [
+        ("N,O-dimethylhydroxylamine", "CONC"),
+        ("triphenylphosphane sulfide", "S=P(c1ccccc1)(c1ccccc1)c1ccccc1"),
+        ("4-(2-phenylhydrazinyl)phenol", "Oc1ccc(NNc2ccccc2)cc1"),
+        ("2-(dimethylphosphoryl)ethan-1-ol", "CP(C)(=O)CCO"),
+    ] {
+        let back = crate::iupac::name_to_structure(old).unwrap_or_else(|| panic!("{} unread", old));
+        assert!(names::same_structure(&back, &formats::parse_smiles(smi).unwrap()), "{}", old);
+    }
+}
+
 /// Amides of P-66.1: open-chain imides as N-acyl amides, acyl ureas, cyanamide, esters of
 /// carbamimidic acid, the prefixes "oxamoyl" and "N-methyl…amido".
 #[test]
@@ -4842,7 +4889,7 @@ fn the_imines_and_other_parents_of_nitrogen() {
         // Hydroxylamine keeps its name, its two atoms taking the locants N and O (P-68.3.1.1.1).
         ("CON", "O-methylhydroxylamine"),
         ("C1(=CC=CC=C1)ON", "O-phenylhydroxylamine"),
-        ("CONC", "N,O-dimethylhydroxylamine"),
+        ("CONC", "N-methoxymethanamine"),
         // Azoxy compounds are the oxides of diazenes (P-68.3.1.3.3.1).
         ("C1(=CC=CC=C1)N=[N+](C1=CC=CC=C1)[O-]", "(\u{39e})-diphenyldiazene oxide"),
         ("ClC1=C(C=CC2=CC=CC=C12)N=[N+](C1=CC=CC=C1)[O-]", "(1\u{39e})-(1-chloronaphthalen-2-yl)(phenyl)diazene 2-oxide"),
@@ -6512,7 +6559,7 @@ fn names_of_published_compound_classes() {
         ("CCOP(=O)(Cc1ccccc1)OCC", "diethyl benzylphosphonate"),
         ("NCCP(=O)(O)O", "(2-aminoethyl)phosphonic acid"),
         ("OP(=O)(O)CC(=O)O", "phosphonoacetic acid"),
-        ("C(C)P(CC)(CC)=[Se]", "triethylphosphane selenide"),
+        ("C(C)P(CC)(CC)=[Se]", "triethyl-λ⁵-phosphaneselone"),
         // 0.0.28.
         ("C[N+](C)([O-])Cc1ccccc1", "N,N-dimethyl-1-phenylmethanamine N-oxide"),
         ("OC=1C=C(C[N+](C)(C)[O-])C=CC1", "3-[(dimethylamino)methyl]phenol N-oxide"),
