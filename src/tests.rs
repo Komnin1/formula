@@ -4643,6 +4643,51 @@ fn unsubstituted_groups_take_di_and_tri() {
     assert_eq!(names::structure_names(&back).0.unwrap_or_default(), "1,4-di(propan-2-yl)cyclohexane");
 }
 
+/// Amidines and their relatives (P-66.4): amidoximes, the sulfur amidines, the hydrazide
+/// prefixes, amidines of two kinds on one parent, and the locants an amide's name keeps.
+#[test]
+fn amidines_of_p_66_4() {
+    let name = |smi: &str| names::structure_names(&formats::parse_smiles(smi).unwrap()).0.unwrap_or_default();
+    for (smi, want) in [
+        ("ON=C(C)NC", "N′-hydroxy-N-methylethanimidamide"),
+        ("C(C)ON=C(N)C=1NC=CN1", "N′-ethoxy-1H-imidazole-2-carboximidamide"),
+        ("N(N)C(NN)=N", "hydrazinecarboximidohydrazide"),
+        ("N(N)C(NN)=NN", "hydrazinecarbohydrazonohydrazide"),
+        ("C(N)(=N)NC(=O)N", "N-carbamimidoylurea"),
+        ("CS(N)=N", "methanesulfinimidamide"),
+        ("c1ccccc1S(N)=NN", "benzenesulfinohydrazonamide"),
+        ("CCS(N)(=N)=N", "ethanesulfonodiimidamide"),
+        ("NS(=N)CCC(=O)O", "3-(S-aminosulfinimidoyl)propanoic acid"),
+        ("C(C)S(NC1=C(C(=O)O)C=CC=C1)(=N)=N", "2-(ethanesulfonodiimidamido)benzoic acid"),
+        ("C1(=CC=CC=C1)S(NC1=CC=C(C(=O)O)C=C1)=NN", "4-(benzenesulfinohydrazonamido)benzoic acid"),
+        ("C(C)(=O)NNC1=CC=C(C(=O)O)C=C1", "4-acetohydrazidobenzoic acid"),
+        ("C(=O)NNCCC(=O)O", "3-formohydrazidopropanoic acid"),
+        ("N(N)C(=O)NNCC(=O)O", "(hydrazinecarbohydrazido)acetic acid"),
+        ("C(C)(NNCC(=O)OC)=N", "methyl (ethanimidohydrazido)acetate"),
+        ("C1(=CC=CC=C1)C(NNC1=CC=C(C(=O)O)C=C1)=N", "4-(benzenecarboximidohydrazido)benzoic acid"),
+        ("C(C)(NCCC(=O)O)=NN", "3-(ethanehydrazonamido)propanoic acid"),
+        ("C(C)(=N)NC(C)=N", "N-ethanimidoylethanimidamide"),
+        ("CC(=O)NC(C)=O", "N-acetylacetamide"),
+        ("O=C(O)CC(=O)NC(=O)CC(O)=O", "3,3′-azanediylbis(3-oxopropanoic acid)"),
+        ("N(N)C(C(N)=NN)=N", "2-hydrazinyl-2-iminoethanehydrazonamide"),
+        ("NNC(=N)CC(N)=N", "3-hydrazinyl-3-iminopropanimidamide"),
+        ("NNC(=S)C(=O)NN", "2-hydrazinyl-2-sulfanylideneacetohydrazide"),
+        ("ClCC(N)=O", "2-chloroacetamide"),
+        ("ClCC(O)=O", "chloroacetic acid"),
+        ("N#Cc1ccc(C(N)=N)cc1", "4-cyanobenzene-1-carboximidamide"),
+        ("SC(=O)c1ccc(Cl)cc1", "4-chlorobenzene-1-carbothioic S-acid"),
+        ("NC(=N)c1ccccc1", "benzenecarboximidamide"),
+    ] {
+        assert_eq!(name(smi), want, "{}", smi);
+        let back = names::name_to_structure(want).unwrap_or_else(|| panic!("{} unread", want));
+        assert_eq!(names::structure_names(&back).0.unwrap_or_default(), want, "back from {}", want);
+    }
+    for (old, want) in [("4-(2-acetylhydrazin-1-yl)benzoic acid", "4-acetohydrazidobenzoic acid"), ("chloroacetamide", "2-chloroacetamide"), ("4-chlorobenzenecarbothioamide", "4-chlorobenzene-1-carbothioamide")] {
+        let back = names::name_to_structure(old).unwrap();
+        assert_eq!(names::structure_names(&back).0.unwrap_or_default(), want);
+    }
+}
+
 /// "anilino" for C₆H₅–NH–, and "di(methyl)", "tri(phenyl)" after another prefix.
 #[test]
 fn anilino_and_multiplied_groups_after_a_prefix() {

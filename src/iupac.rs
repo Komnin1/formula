@@ -1055,6 +1055,11 @@ pub fn name_to_smiles(name: &str) -> Option<String> {
             return Some(smi);
         }
     }
+    if name.ends_with("amide") && name.contains("sulf") {
+        if let Some(smi) = read_sulfur_imidamide(name) {
+            return Some(smi);
+        }
+    }
     if low_ends_with_peroxy(name) {
         if let Some(smi) = read_peroxy(name) {
             return Some(smi);
@@ -2246,7 +2251,7 @@ fn substituent_whole(word: &str, depth: usize) -> Option<String> {
     if let Some((sk, root)) = compound(word, true, None, depth + 1) {
         return Some(sk.smiles(root, depth + 1));
     }
-    read_acylamino(word, depth + 1)
+    read_acylamino(word, depth + 1).or_else(|| read_acylhydrazido(word, depth + 1))
 }
 
 /// An acyl group on an amine nitrogen is written as the amide it comes from, its "-amide"
@@ -2255,6 +2260,57 @@ fn substituent_whole(word: &str, depth: usize) -> Option<String> {
 fn read_acylamino(word: &str, depth: usize) -> Option<String> {
     let acyl = acyl_of_amido(word)?;
     Some(format!("N{}", substituent_whole(&acyl, depth)?))
+}
+
+/// The acyl group of a hydrazide's prefix, R–CO–NH–NH– (P-66.3.2.3): "acetyl" of
+/// "acetohydrazido", "hydrazinecarbonyl" of "hydrazinecarbohydrazido", "ethanimidoyl" of
+/// "ethanimidohydrazido".
+fn acyl_of_hydrazido(word: &str) -> Option<String> {
+    let b = word.strip_suffix("hydrazido").filter(|b| !b.is_empty())?;
+    match b {
+        "aceto" => return Some("acetyl".into()),
+        "formo" => return Some("formyl".into()),
+        "benzo" => return Some("benzoyl".into()),
+        _ => {}
+    }
+    for (from, to) in [("carbo", "carbonyl"), ("imido", "imidoyl"), ("sulfono", "sulfonyl")] {
+        if let Some(h) = b.strip_suffix(from) {
+            return (!h.is_empty()).then(|| format!("{h}{to}"));
+        }
+    }
+    // "propanehydrazido" from "propanoyl".
+    let h = b.strip_suffix('e').filter(|h| h.ends_with(|c: char| c.is_ascii_lowercase()))?;
+    Some(format!("{h}oyl"))
+}
+
+/// The other way about: the prefix an acyl group makes with hydrazine. None where the group has
+/// no such name, or the word would not be read as the same group.
+fn acylhydrazido_word(acyl: &str) -> Option<String> {
+    let word = match acyl {
+        "acetyl" => "acetohydrazido".to_string(),
+        "formyl" => "formohydrazido".to_string(),
+        "benzoyl" => "benzohydrazido".to_string(),
+        _ => {
+            if let Some(h) = acyl.strip_suffix("carbonyl") {
+                format!("{h}carbohydrazido")
+            } else if let Some(h) = acyl.strip_suffix("imidoyl") {
+                format!("{h}imidohydrazido")
+            } else if let Some(h) = acyl.strip_suffix("sulfonyl") {
+                format!("{h}sulfonohydrazido")
+            } else if let Some(h) = acyl.strip_suffix("oyl").filter(|h| !h.ends_with("carbam") && !h.ends_with("sulfam") && !h.ends_with("oxam") && !h.ends_with("hydrazon") && !["thi", "selen", "tellur"].iter().any(|w| h.ends_with(w))) {
+                format!("{h}ehydrazido")
+            } else {
+                return None;
+            }
+        }
+    };
+    (!acyl.contains(['(', '[', ' ']) && acyl_of_hydrazido(&word).as_deref() == Some(acyl)).then_some(word)
+}
+
+/// Reads such a prefix: the two nitrogens, then the acyl group.
+fn read_acylhydrazido(word: &str, depth: usize) -> Option<String> {
+    let acyl = acyl_of_hydrazido(word)?;
+    Some(format!("NN{}", substituent_whole(&acyl, depth)?))
 }
 
 /// The acyl group an "-amido" prefix is built from, and the other way about.
@@ -3229,6 +3285,8 @@ const GROUPS: &[(&str, &str)] = &[
     ("sulfo", "S(=O)(=O)O"),
     ("sulfonato", "S(=O)(=O)[O-]"),
     ("sulfamoyl", "S(N)(=O)=O"),
+    ("s-aminosulfinimidoyl", "S(N)(=N)"),
+    ("s-aminosulfonimidoyl", "S(N)(=N)(=O)"),
     ("hydrazinyl", "NN"),
     ("methoxy", "OC"),
     ("ethoxy", "OCC"),
@@ -3416,6 +3474,16 @@ fn one_group(c: &mut Cur, depth: usize) -> Option<String> {
                     return Some(format!("N{}", g));
                 }
             }
+            // "acetohydrazido", "ethanimidohydrazido": the same with hydrazine (P-66.3.2.3).
+            for k in (1..=r.len()).rev() {
+                if !r.is_char_boundary(k) || !r[..k].ends_with("hydrazido") {
+                    continue;
+                }
+                if let Some(g) = acyl_of_hydrazido(&r[..k]).and_then(|a| acyl_group(&a, depth + 1).or_else(|| group_word(&a, depth + 1))) {
+                    c.i += k;
+                    return Some(format!("NN{}", g));
+                }
+            }
             c.i = start;
             return None;
         };
@@ -3477,7 +3545,11 @@ fn one_group(c: &mut Cur, depth: usize) -> Option<String> {
 }
 
 /// Acid-derived prefixes of S, Se and Te with their SMILES heads.
-const ACYL_WORDS: [(&str, &str); 8] = [
+const ACYL_WORDS: [(&str, &str); 12] = [
+    ("sulfonodihydrazonoyl", "S(=NN)(=NN)"),
+    ("sulfonohydrazonoyl", "S(=O)(=NN)"),
+    ("sulfinohydrazonoyl", "S(=NN)"),
+    ("sulfonodiimidoyl", "S(=N)(=N)"),
     ("sulfonimidoyl", "S(=O)(=N)"),
     ("sulfinimidoyl", "S(=N)"),
     ("sulfinyl", "S(=O)"),
@@ -3712,6 +3784,11 @@ fn group_word(w: &str, depth: usize) -> Option<String> {
     if let Some(acyl) = acyl_of_amido(&w) {
         if let Some(g) = acyl_group(&acyl, depth + 1).or_else(|| group_word(&acyl, depth + 1)).or_else(|| substituent_whole(&acyl, depth + 1)) {
             return Some(format!("N{}", g));
+        }
+    }
+    if let Some(acyl) = acyl_of_hydrazido(&w) {
+        if let Some(g) = acyl_group(&acyl, depth + 1).or_else(|| group_word(&acyl, depth + 1)).or_else(|| substituent_whole(&acyl, depth + 1)) {
+            return Some(format!("NN{}", g));
         }
     }
     // Acyl groups with prefixes: "2,2-dichloroacetyl" (= ethanoyl), "4-methylbenzoyl".
@@ -6403,6 +6480,12 @@ fn find_groups(m: &Mol) -> Option<Vec<Group>> {
                                     && m.sys_of[y.0].is_none()
                                     && (m.deg(y.0) == 1
                                         || (m.deg(y.0) == 2 && m.adj[y.0].iter().all(|z| z.0 == i || m.is_c(z.0)))
+                                        // An amidoxime or its ether, the oxygen on the imino
+                                        // nitrogen: "N′-hydroxy-N-methylethanimidamide" (P-66.4.4).
+                                        || (m.deg(y.0) == 2
+                                            && m.adj[y.0].iter().all(|z| {
+                                                z.0 == i || (m.el[z.0] == 8 && m.chg[z.0] == 0 && m.iso[z.0] == 0 && m.sys_of[z.0].is_none() && m.adj[z.0].iter().all(|w| w.0 == y.0 || (w.1 == 1 && m.is_c(w.0) && m.double_o(w.0).is_none())))
+                                            }))
                                         || (m.deg(y.0) == 2 && hydrazone_n(y.0)))
                             })
                             .map(|y| y.0);
@@ -6432,6 +6515,28 @@ fn find_groups(m: &Mol) -> Option<Vec<Group>> {
                                 atoms.extend(m.adj[xn].iter().filter(|y| y.0 != i && m.el[y.0] == 7).map(|y| y.0));
                                 atoms.extend(far.iter().copied());
                                 out.push(Group { kind: Fg::Amidine, c: i, atoms, extra: Some(nn) });
+                            }
+                        }
+                        // Two hydrazine nitrogens on the carbon: one hydrazine carries the group
+                        // of the other, "hydrazinecarboximidohydrazide",
+                        // "hydrazinecarbohydrazonohydrazide" (P-66.4.2.2, P-66.4.3.3).
+                        if let (Some(xn), true, None) = (imine, ns == 3 && m.deg(i) == 3 && ring_ns == 0, m.sys_of[i]) {
+                            let arms: Vec<usize> = m.adj[i].iter().filter(|y| y.1 == 1 && m.el[y.0] == 7).map(|y| y.0).collect();
+                            let plain_n = |y: usize| m.el[y] == 7 && m.chg[y] == 0 && m.sys_of[y].is_none() && m.iso[y] == 0;
+                            let far_of = |n: usize| -> Option<usize> {
+                                let f: Vec<usize> = m.adj[n].iter().filter(|y| y.0 != i).map(|y| y.0).collect();
+                                match f[..] {
+                                    [x] if plain_n(x) && m.deg(x) == 1 && m.order(n, x) == 1 => Some(x),
+                                    _ => None,
+                                }
+                            };
+                            if let [a, b] = arms[..] {
+                                if let (true, Some(fa), Some(_)) = (plain_n(a) && plain_n(b) && !out.iter().any(|g| g.c == i), far_of(a), far_of(b)) {
+                                    let mut atoms = vec![xn, a];
+                                    atoms.extend(m.adj[xn].iter().filter(|y| y.0 != i && m.el[y.0] == 7).map(|y| y.0));
+                                    atoms.push(fa);
+                                    out.push(Group { kind: Fg::Amidine, c: i, atoms, extra: Some(a) });
+                                }
                             }
                         }
                     }
@@ -8990,6 +9095,91 @@ fn sulfonimidic_name(d: &Doc) -> Option<String> {
     None
 }
 
+/// The amides of sulfinimidic, sulfonodiimidic and the sulfur hydrazonic acids (P-66.4.1.1,
+/// P-66.4.2.1): the suffix word, the amide it is written from, how many of that amide's =O are
+/// nitrogen, and whether each such nitrogen carries NH₂.
+const SULFUR_IMIDAMIDES: &[(&str, &str, usize, bool)] = &[
+    ("sulfinimidamide", "sulfinamide", 1, false),
+    ("sulfinohydrazonamide", "sulfinamide", 1, true),
+    ("sulfonodiimidamide", "sulfonamide", 2, false),
+    ("sulfonodihydrazonamide", "sulfonamide", 2, true),
+    ("sulfonohydrazonamide", "sulfonamide", 1, true),
+];
+
+/// R–S(=NH)–N, R–S(=NH)₂–N and the forms with =N–NH₂: "methanesulfinimidamide",
+/// "ethanesulfonodiimidamide", "benzenesulfinohydrazonamide". Named from the amide with O in
+/// place of each such nitrogen.
+fn sulfur_imidamide_name(d: &Doc) -> Option<String> {
+    if d.fragments().len() != 1 || d.atoms.iter().any(|a| a.charge != 0 || a.isotope != 0) {
+        return None;
+    }
+    let order = |a: usize, b: usize| d.find_bond(a, b).map(|k| d.bonds[k].order);
+    let centres: Vec<usize> = (0..d.atoms.len())
+        .filter(|&i| d.atoms[i].el == 16 && d.neighbors(i).iter().any(|&x| d.atoms[x].el == 7 && order(i, x) == Some(2)))
+        .collect();
+    let [sx] = centres[..] else { return None };
+    let nb = d.neighbors(sx);
+    let imines: Vec<usize> = nb.iter().copied().filter(|&x| d.atoms[x].el == 7 && order(sx, x) == Some(2)).collect();
+    let oxo = nb.iter().filter(|&&x| d.atoms[x].el == 8 && order(sx, x) == Some(2) && d.neighbors(x).len() == 1).count();
+    let singles: Vec<usize> = nb.iter().copied().filter(|&x| order(sx, x) == Some(1)).collect();
+    if singles.len() != 2 || imines.len() + oxo + 2 != nb.len() || !singles.iter().any(|&x| d.atoms[x].el == 6) || !singles.iter().any(|&x| d.atoms[x].el == 7) {
+        return None;
+    }
+    // Each =N bare, or each with NH₂ on it.
+    let amino = |n: usize| -> Option<Option<usize>> {
+        match d.neighbors(n).into_iter().filter(|&x| x != sx).collect::<Vec<_>>()[..] {
+            [] => Some(None),
+            [x] if d.atoms[x].el == 7 && d.neighbors(x).len() == 1 && order(n, x) == Some(1) => Some(Some(x)),
+            _ => None,
+        }
+    };
+    let tails: Vec<Option<usize>> = imines.iter().map(|&n| amino(n)).collect::<Option<_>>()?;
+    let hydrazono = tails[0].is_some();
+    if tails.iter().any(|t| t.is_some() != hydrazono) {
+        return None;
+    }
+    let &(word, from, _, _) = SULFUR_IMIDAMIDES.iter().find(|&&(_, from, k, h)| k == imines.len() && h == hydrazono && (from == "sulfinamide") == (oxo == 0 && k == 1) && (from == "sulfonamide") == (oxo + k == 2))?;
+    let mut cut = d.clone();
+    for &n in &imines {
+        cut.atoms[n].el = 8;
+    }
+    cut.remove_atoms(&tails.iter().flatten().copied().collect());
+    let base = structure_to_name(&cut)?;
+    if base.matches(from).count() != 1 {
+        return None;
+    }
+    let cand = format!("{}{}", base.strip_suffix(from)?, word);
+    let back = name_to_structure(&cand)?;
+    crate::names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(d)).then_some(cand)
+}
+
+/// The reverse of `sulfur_imidamide_name`.
+fn read_sulfur_imidamide(name: &str) -> Option<String> {
+    let &(word, from, count, hydrazono) = SULFUR_IMIDAMIDES.iter().find(|t| name.ends_with(t.0))?;
+    let smi = name_to_smiles(&format!("{}{}", name.strip_suffix(word)?, from))?;
+    let mut d = formats::parse_smiles(&smi).ok()?;
+    let terminal_o = |d: &Doc, s: usize| -> Vec<usize> {
+        d.neighbors(s).into_iter().filter(|&o| d.atoms[o].el == 8 && d.neighbors(o).len() == 1 && d.find_bond(s, o).is_some_and(|k| d.bonds[k].order == 2)).collect()
+    };
+    // The suffix's own sulfur is the one with a nitrogen and the right number of =O.
+    let want = if from == "sulfinamide" { 1 } else { 2 };
+    let centres: Vec<usize> = (0..d.atoms.len())
+        .filter(|&i| d.atoms[i].el == 16 && terminal_o(&d, i).len() == want && d.neighbors(i).iter().any(|&x| d.atoms[x].el == 7))
+        .collect();
+    let [sx] = centres[..] else { return None };
+    for o in terminal_o(&d, sx).into_iter().take(count) {
+        d.atoms[o].el = 7;
+        if hydrazono {
+            let mut a = d.atoms[o].clone();
+            a.pos.x += 1.0;
+            d.atoms.push(a);
+            let n = d.atoms.len() - 1;
+            d.add_bond(o, n, 1, Default::default())?;
+        }
+    }
+    Some(formats::write_smiles(&d))
+}
+
 /// The reverse of `sulfonimidic_name`.
 fn read_sulfonimidic(name: &str) -> Option<String> {
     let ester = name.ends_with("sulfonimidate");
@@ -9625,6 +9815,9 @@ pub fn structure_to_name(d: &Doc) -> Option<String> {
     if let Some(n) = sulfonimidic_name(d) {
         return Some(n);
     }
+    if let Some(n) = sulfur_imidamide_name(d) {
+        return Some(n);
+    }
     // S⁺–O⁻ drawn charge-separated (a sulfoxide, sulfinamide): named as S=O.
     if let Some(u) = neutral_sulfoxide(d) {
         if let Some(n) = structure_to_name(&u) {
@@ -10101,7 +10294,8 @@ fn thioic_acid_name(d: &Doc) -> Option<String> {
     let cand = if let Some(h) = name.strip_suffix("acetic acid") {
         format!("{}ethanethioic S-acid", h)
     } else if let Some(h) = name.strip_suffix("benzoic acid") {
-        format!("{}benzenecarbothioic S-acid", h)
+        // Substituted, the ring cites the suffix's locant (P-31.1.4.3.4).
+        format!("{}benzene{}carbothioic S-acid", h, if h.is_empty() { "" } else { "-1-" })
     } else if let Some(h) = name.strip_suffix("formic acid") {
         format!("{}methanethioic S-acid", h)
     } else if let Some(h) = name.strip_suffix("carboxylic acid") {
@@ -15519,6 +15713,18 @@ impl<'a> Namer<'a> {
     /// salt: "potassium 3-carboxypropanoate", not "potassium hydrogen butanedioate"
     /// (P-65.6.2.3.1 method (1), P-77.3.2).
     fn suffix_group(&self, g: &Group) -> bool {
+        // Amidines of different kinds take no suffix between them: the senior kind is named by
+        // the suffix and the others by prefixes, "2-hydrazinyl-2-iminoethanehydrazonamide"
+        // (P-66.4.2.1). The amides come before the hydrazides, the imidic acid's before the
+        // hydrazonic acid's (P-41).
+        if g.kind == Fg::Amidine && self.principal == Some(Fg::Amidine) {
+            let rank = |g: &Group| {
+                let on = |p: usize| g.atoms.iter().skip(2).any(|&a| self.m.adj[p].iter().any(|y| y.0 == a));
+                2 * usize::from(on(g.atoms[1])) + usize::from(on(g.atoms[0]))
+            };
+            let best = self.groups.iter().filter(|x| x.kind == Fg::Amidine).map(rank).min();
+            return Some(rank(g)) == best;
+        }
         Some(g.kind) == self.principal && (!self.anion_suffix() || acid_anion(self.m, g))
     }
 
@@ -15749,7 +15955,7 @@ impl<'a> Namer<'a> {
         let principal_on = |p: &Parent| {
             let set: HashSet<usize> = p.atoms.iter().copied().collect();
             (0..self.groups.len())
-                .filter(|&gi| Some(self.groups[gi].kind) == principal && (!is_ester(self.groups[gi].kind) || self.ester_cited(gi)) && set.contains(&self.groups[gi].c))
+                .filter(|&gi| Some(self.groups[gi].kind) == principal && (self.groups[gi].kind != Fg::Amidine || self.suffix_group(&self.groups[gi])) && (!is_ester(self.groups[gi].kind) || self.ester_cited(gi)) && set.contains(&self.groups[gi].c))
                 .count()
         };
         if principal.is_some() && parents.iter().map(principal_on).max().unwrap_or(0) > nb.principal.len() {
@@ -15810,10 +16016,23 @@ impl<'a> Namer<'a> {
             .filter_map(|&(_, gi)| {
                 // The imine suffix alone: an amidine's or an imidic acid's nitrogens change places
                 // too readily for their names to state one form.
-                let g = self.groups.get(gi).filter(|g| g.kind == Fg::Imine)?;
-                let k = nb.atoms.iter().position(|&a| a == g.c)?;
+                // An amidoxime's oxygen holds its nitrogen in place, so a configuration that is
+                // drawn is cited ("(Z)-N′-hydroxybenzenecarboximidamide"); an undefined one is not.
+                let oxime = |g: &Group| g.kind == Fg::Amidine && m.adj[g.atoms[0]].iter().any(|y| m.el[y.0] == 8);
+                let g = self.groups.get(gi).filter(|g| g.kind == Fg::Imine || oxime(g))?;
                 let n = g.atoms.iter().copied().find(|&x| !nb.atoms.contains(&x) && m.el[x] == 7 && m.adj[g.c].iter().any(|y| y.0 == x && y.1 == 2))?;
                 let c = self.desc.bond(g.c, n)?;
+                if g.kind == Fg::Amidine {
+                    if c == crate::cip::UNDEFINED || nb.principal.len() != 1 {
+                        return None;
+                    }
+                    // The group's carbon may stand outside the parent, with no locant of its own.
+                    return Some(match nb.atoms.iter().position(|&a| a == g.c) {
+                        Some(k) => (locant_key(&nb.labels[k]), format!("{}{}", nb.labels[k], c)),
+                        None => (0, c.to_string()),
+                    });
+                }
+                let k = nb.atoms.iter().position(|&a| a == g.c)?;
                 Some((locant_key(&nb.labels[k]), format!("{}{}", nb.labels[k], c)))
             })
             .collect();
@@ -16423,7 +16642,8 @@ impl<'a> Namer<'a> {
             // One simple group needs no locant ("methylurea"); a compound one is written with
             // it ("N-(butan-2-yl)selenourea", "N-(propan-2-ylidene)urea").
             let g = paren_if_complex(&prefixes[0].1);
-            return Some(if g.starts_with(['(', '[', '{']) { format!("N-{g}{word}") } else { format!("{g}{word}") });
+            // (and so is an acyl-like one, "N-carbamimidoylurea", P-66.4.1.2.1.3)
+            return Some(if g.starts_with(['(', '[', '{']) || g.ends_with("oyl") { format!("N-{g}{word}") } else { format!("{g}{word}") });
         }
         Some(format!("{}{}", assemble_list(&prefixes, false), word))
     }
@@ -17060,8 +17280,10 @@ impl<'a> Namer<'a> {
                 }
                 // Carbon groups, and sulfonyl groups ("(methanesulfonyl)amino",
                 // "[(4-methylbenzene-1-sulfonyl)amino]").
+                // Their =O may be =NH or =N–NH₂: "(ethanesulfonodiimidamido)",
+                // "(benzenesulfinohydrazonamido)" (P-66.4.1.3.5, P-66.4.2.3.5).
                 let sulfonyl = |x: usize| {
-                    let oxo = m.adj[x].iter().filter(|y| m.el[y.0] == 8 && y.1 == 2).count();
+                    let oxo = m.adj[x].iter().filter(|y| y.1 == 2 && (m.el[y.0] == 8 || (m.el[y.0] == 7 && m.chg[y.0] == 0 && m.sys_of[y.0].is_none() && (m.deg(y.0) == 1 || amino_tail(m, y.0, x))))).count();
                     m.el[x] == 16 && m.chg[x] == 0 && m.sys_of[x].is_none() && ((oxo == 2 && m.deg(x) == 4) || (oxo == 1 && m.deg(x) == 3))
                 };
                 // Also one OH or OR: "(hydroxyamino)", "[methoxy(methyl)amino]".
@@ -17098,7 +17320,7 @@ impl<'a> Namer<'a> {
                         // The book encloses the prefixes built on a parent hydride
                         // ("2-(methanesulfonamido)benzoic acid") and leaves the plain ones bare
                         // ("4-formamidobenzoic acid", "7,14,21,28-tetraacetamido…").
-                        let compound_word = ["carboxamido", "sulfonamido", "sulfinamido"].iter().any(|e| w.ends_with(e));
+                        let compound_word = ["carboxamido", "sulfonamido", "sulfinamido", "hydrazonamido"].iter().any(|e| w.ends_with(e)) || w.contains("sulfon") || w.contains("sulfin");
                         return Some(if compound_word { format!("({})", w) } else { paren_if_complex(&w) });
                     }
                 }
@@ -17181,8 +17403,18 @@ impl<'a> Namer<'a> {
                 // R–S(=NX)–: "[N-(trifluoroacetyl)methanesulfinimidoyl]".
                 if m.chg[b] == 0 && ob == 1 && oth.len() == 2 {
                     let imino: Vec<usize> = oth.iter().filter(|x| m.el[x.0] == 7 && x.1 == 2 && m.chg[x.0] == 0 && m.sys_of[x.0].is_none() && m.deg(x.0) <= 2).map(|x| x.0).collect();
+                    // H₂N–S(=NH)–: "(S-aminosulfinimidoyl)" (P-66.4.1.3.4).
+                    if let ([n], Some(_)) = (&imino[..], oth.iter().find(|x| x.1 == 1 && m.el[x.0] == 7 && m.deg(x.0) == 1 && m.chg[x.0] == 0)) {
+                        if m.deg(*n) == 1 {
+                            return Some("(S-aminosulfinimidoyl)".into());
+                        }
+                    }
                     if let ([n], Some(&(c, 1))) = (&imino[..], oth.iter().find(|x| m.is_c(x.0))) {
                         let r = self.sub_name(b, c, &bl)?;
+                        // =N–NH₂: "(benzenesulfinohydrazonoyl)" (P-66.4.2.3.5).
+                        if amino_tail(m, *n, b) {
+                            return Some(acyl_prefix(&r, "sulfinohydrazonoyl"));
+                        }
                         let acyl = acyl_prefix(&r, "sulfinimidoyl");
                         let Some(&(x, 1)) = m.adj[*n].iter().find(|y| y.0 != b) else { return Some(acyl) };
                         let mut bl2 = bl.clone();
@@ -17195,6 +17427,26 @@ impl<'a> Namer<'a> {
                 if m.chg[b] == 0 && oth.len() == 3 {
                     let oxo = oth.iter().filter(|x| m.el[x.0] == 8 && x.1 == 2 && m.deg(x.0) == 1).count();
                     let imino: Vec<usize> = oth.iter().filter(|x| m.el[x.0] == 7 && x.1 == 2 && m.chg[x.0] == 0 && m.sys_of[x.0].is_none() && m.deg(x.0) <= 2).map(|x| x.0).collect();
+                    // H₂N–S(=O)(=NH)–: "(S-aminosulfonimidoyl)".
+                    if let (1, [n], Some(_)) = (oxo, &imino[..], oth.iter().find(|x| x.1 == 1 && m.el[x.0] == 7 && m.deg(x.0) == 1 && m.chg[x.0] == 0)) {
+                        if m.deg(*n) == 1 {
+                            return Some("(S-aminosulfonimidoyl)".into());
+                        }
+                    }
+                    // R–S(=NH)₂–, and the forms with =N–NH₂: "(ethanesulfonodiimidoyl)",
+                    // "(ethanesulfonohydrazonoyl)" (P-66.4.1.3.5, P-66.4.2.3.5).
+                    if let Some(&(c, 1)) = oth.iter().find(|x| x.1 == 1 && m.is_c(x.0)) {
+                        let word = match (oxo, &imino[..]) {
+                            (0, [p, q]) if m.deg(*p) == 1 && m.deg(*q) == 1 => Some("sulfonodiimidoyl"),
+                            (0, [p, q]) if amino_tail(m, *p, b) && amino_tail(m, *q, b) => Some("sulfonodihydrazonoyl"),
+                            (1, [p]) if amino_tail(m, *p, b) => Some("sulfonohydrazonoyl"),
+                            _ => None,
+                        };
+                        if let Some(word) = word {
+                            let r = self.sub_name(b, c, &bl)?;
+                            return Some(acyl_prefix(&r, word));
+                        }
+                    }
                     // Sulfonimidoyl halides: "(fluorosulfonimidoyl)", "[N-(2,2-dimethylpropanoyl)fluorosulfonimidoyl]".
                     if let (1, [n], Some(h)) = (oxo, &imino[..], oth.iter().find(|x| x.1 == 1 && matches!(m.el[x.0], 9 | 17) && m.deg(x.0) == 1).map(|x| if m.el[x.0] == 9 { "fluoro" } else { "chloro" })) {
                         let Some(&(x, 1)) = m.adj[*n].iter().find(|y| y.0 != b) else { return Some(format!("({}sulfonimidoyl)", h)) };
@@ -17744,6 +17996,15 @@ impl<'a> Namer<'a> {
             if subs.is_empty() && far.len() == 1 && far.iter().all(|f| strip_paren(f).ends_with("ylidene")) {
                 return Some(format!("({}hydrazinyl)", mononuclear(&far)));
             }
+            // An acyl group alone on the far nitrogen: the hydrazide's own prefix,
+            // "acetohydrazido", "(hydrazinecarbohydrazido)", "(ethanimidohydrazido)"
+            // (P-66.3.2.3, P-66.4.2.3.6). Only on a carbon that is no acyl carbon itself.
+            if subs.is_empty() && far.len() == 1 && m.is_c(a) && m.adj[a].iter().all(|y| y.1 == 1 || m.is_c(y.0)) {
+                if let Some(w) = acylhydrazido_word(strip_paren(&far[0])) {
+                    let retained = ["acetohydrazido", "formohydrazido", "benzohydrazido"].contains(&w.as_str());
+                    return Some(if retained { w } else { format!("({})", w) });
+                }
+            }
             for f in far {
                 subs.push(("2".to_string(), f));
             }
@@ -17917,6 +18178,9 @@ impl<'a> Namer<'a> {
         if m.el[a] == 7 && ob == 1 && at == 1 && doubles.is_empty() && triples.is_empty() {
             fn bare(t: &str) -> &str {
                 let t = t.trim_start_matches(['(', '[', '{']).trim_end_matches([')', ']', '}']);
+                // The nitrogens of such a group change places too readily for one form to be
+                // stated: "3-(ethanehydrazonamido)propanoic acid" (P-66.4.2.3.5).
+                let t = ["E)-", "Z)-", "Ξ)-"].iter().find_map(|p| t.strip_prefix(p)).unwrap_or(t);
                 strip_stereo(t).trim_start_matches(['(', '[', '{']).trim_end_matches([')', ']', '}'])
             }
             let imino = subs.iter().position(|s| s.0 == "1" && matches!(bare(&s.1), "imino" | "hydrazinylidene"));
@@ -18453,6 +18717,7 @@ impl<'a> Namer<'a> {
             let lone = count + nb.prefixes.len() <= 1;
             let unit_locants = UNIT_LOCANTS.with(|x| x.get());
             let lone_c = count + nb.prefixes.iter().filter(|p| !is_n_loc(&p.0)).count() <= 1 && !unit_locants;
+            let carbo = |word: &str| if lone_c { format!("benzene{word}") } else { format!("benzene-{plocs}-{word}") };
             let text = match (kind, count) {
                 (None, _) => "benzene".to_string(),
                 (Some(k), 1) => match k {
@@ -18467,17 +18732,19 @@ impl<'a> Namer<'a> {
                     Fg::Nitrile => "benzonitrile".into(),
                     Fg::Amide => "benzamide".into(),
                     Fg::Hydrazide => "benzohydrazide".into(),
-                    Fg::ThioicS => "benzenecarbothioic S-acid".into(),
-                    Fg::ThioicO => "benzenecarbothioic O-acid".into(),
-                    Fg::Dithioic => "benzenecarbodithioic acid".into(),
-                    Fg::Peroxoic => "benzenecarboperoxoic acid".into(),
-                    Fg::Imidic => "benzenecarboximidic acid".into(),
-                    Fg::Hydrazonic => "benzenecarbohydrazonic acid".into(),
-                    Fg::ThioEster => "benzenecarbothioate".into(),
-                    Fg::ImidoThioic => "benzenecarboximidothioic acid".into(),
+                    // With anything else on the ring the suffix has its locant:
+                    // "2-(thiocarboxy)benzene-1-carbothioic S-acid" (P-31.1.4.3.4).
+                    Fg::ThioicS => carbo("carbothioic S-acid"),
+                    Fg::ThioicO => carbo("carbothioic O-acid"),
+                    Fg::Dithioic => carbo("carbodithioic acid"),
+                    Fg::Peroxoic => carbo("carboperoxoic acid"),
+                    Fg::Imidic => carbo("carboximidic acid"),
+                    Fg::Hydrazonic => carbo("carbohydrazonic acid"),
+                    Fg::ThioEster => carbo("carbothioate"),
+                    Fg::ImidoThioic => carbo("carboximidothioic acid"),
                     Fg::Peroxol => "benzene-1-peroxol".into(),
-                    Fg::Thioamide => "benzenecarbothioamide".into(),
-                    Fg::Amidine => format!("benzene{}", amid(true)?),
+                    Fg::Thioamide => carbo("carbothioamide"),
+                    Fg::Amidine => carbo(amid(true)?),
                     Fg::Sulfonamide if lone_c => "benzenesulfonamide".into(),
                     Fg::Sulfinamide if lone_c => "benzenesulfinamide".into(),
                     Fg::Sulfinamide => format!("benzene-{}-sulfinamide", plocs),
@@ -18777,6 +19044,12 @@ impl Namer<'_> {
     fn locants_needless(&self, nb: &Numbered) -> bool {
         let m = self.m;
         if nb.prefixes.is_empty() || nb.prefixes.iter().any(|p| is_n_loc(&p.0)) || nb.labels.iter().any(|l| l.contains(['H', 'h'])) {
+            return false;
+        }
+        // An amide's nitrogen is a place of its own, so a group on the chain is told from one
+        // on it: "2-hydrazinyl-2-iminoethanehydrazonamide", "2-hydrazinyl-2-sulfanylideneacetohydrazide"
+        // (P-66.4.2.1, P-66.3.1.2.1).
+        if nb.principal.iter().any(|x| matches!(self.groups[x.1].kind, Fg::Amide | Fg::Hydrazide | Fg::Thioamide | Fg::Amidine)) {
             return false;
         }
         let formyl: HashSet<usize> = nb.principal.iter().filter(|x| self.groups[x.1].kind == Fg::Aldehyde).map(|x| nb.atoms[x.0]).collect();
@@ -19317,6 +19590,11 @@ fn acyl_prefix(r: &str, word: &str) -> String {
 }
 
 /// Prefixes that would read as a chain of like atoms after "di", "tri": "sulfanyl".
+/// An imine nitrogen on `s` whose one other neighbour is NH₂: the =N–NH₂ of a hydrazonic acid.
+fn amino_tail(m: &Mol, n: usize, s: usize) -> bool {
+    m.deg(n) == 2 && m.adj[n].iter().all(|y| y.0 == s || (y.1 == 1 && m.el[y.0] == 7 && m.deg(y.0) == 1 && m.chg[y.0] == 0 && m.sys_of[y.0].is_none()))
+}
+
 /// What stands on the nitrogen of an amino group's name: "methyl" of "methylamino", "phenyl" of
 /// "anilino", "(4-chlorophenyl)" of "4-chloroanilino".
 fn amino_head(group: &str) -> Option<String> {

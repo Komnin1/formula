@@ -258,6 +258,29 @@ fn make(d: &Doc, centre: &[usize], central: &str, nb: &[usize], parts: &[Vec<usi
     let c = centre[0];
     let valences = nb.len();
     let _ = valences;
+    // A nitrogen between acyl or imidoyl carbons is an amide's or an amidine's own nitrogen, and
+    // the name is that amide's: "N-acetylacetamide", "N-ethanimidoylethanimidamide"
+    // (P-66.1.2.1, P-66.4.1.6).
+    if centre.len() == 1 && d.atoms[c].el == 7 {
+        // Unless the units are acids, which are senior to the amide:
+        // "3,3′-azanediylbis(3-oxopropanoic acid)".
+        let double = |x: usize| -> Vec<usize> {
+            d.neighbors(x).into_iter().filter(|&y| y != c && matches!(d.atoms[y].el, 7 | 8 | 16 | 34 | 52) && d.find_bond(x, y).is_some_and(|k| d.bonds[k].order == 2)).collect()
+        };
+        let plain_acyl = nb.iter().any(|&x| {
+            let gone = double(x);
+            !gone.is_empty()
+                && parts.iter().filter(|part| part.contains(&x)).all(|part| {
+                    let sel = crate::doc::Selection { atoms: part.iter().copied().filter(|a| !gone.contains(a)).collect(), ..Default::default() };
+                    // Only an acid outranks the amide (P-41).
+                    let u = d.extract(&sel);
+                    !(crate::iupac::has_principal_group(&u) && crate::iupac::structure_to_name(&u).is_some_and(|n| n.contains("acid")))
+                })
+        });
+        if plain_acyl {
+            return None;
+        }
+    }
     // The centre must be a substituent group, not the senior parent (P-41, P-44.1.2). An ether
     // or sulfide oxygen or sulfur and a methylene carbon are groups; a phosphane, silane or
     // amine nitrogen is a parent hydride, and then the units are named as its substituents

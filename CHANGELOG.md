@@ -13,6 +13,25 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.132
+
+- Amidines and their relatives (Blue Book P-66.4):
+  - amidoximes and their ethers are named as amidines, "N′-hydroxy-N-methylethanimidamide",
+    with a drawn configuration cited, "(Z)-N′-hydroxybenzenecarboximidamide";
+  - the sulfur amidines, "methanesulfinimidamide", "ethanesulfonodiimidamide",
+    "benzenesulfinohydrazonamide", and their prefixes, "(S-aminosulfinimidoyl)",
+    "(ethanesulfonodiimidamido)";
+  - the hydrazide prefixes, "4-acetohydrazidobenzoic acid", "(hydrazinecarbohydrazido)acetic
+    acid", "methyl (ethanimidohydrazido)acetate", and "3-(ethanehydrazonamido)propanoic acid";
+  - "hydrazinecarboximidohydrazide", "N-carbamimidoylurea", "N-ethanimidoylethanimidamide";
+  - amidines of two kinds on one parent: the senior one takes the suffix,
+    "2-hydrazinyl-2-iminoethanehydrazonamide".
+- "N-acetylacetamide" and "N,N-diacetylacetamide" in place of a multiplicative name.
+- An amide, hydrazide, thioamide or amidine name keeps the locant of a group on its chain:
+  "2-chloroacetamide" ("chloroacetic acid" stays as it is).
+- A substituted benzene ring cites the locant of a "carbo…" suffix:
+  "4-chlorobenzene-1-carbothioamide", "4-cyanobenzene-1-carboximidamide".
+
 ## 0.0.131
 
 - C₆H₅–NH– is "anilino": "3-anilinobenzoic acid", "anilino(oxo)acetic acid",
