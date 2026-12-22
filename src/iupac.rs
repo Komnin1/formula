@@ -455,7 +455,7 @@ fn draw_by_renaming(d: &Doc, name: &str) -> Option<Doc> {
     // Every place a mark could still stand: a centre to wedge, or a double bond to lay out. Each
     // costs a naming to place, so only the kinds the name still asks for are looked at.
     let ring_bonds = crate::chem::ring_bonds(d, &crate::chem::sssr(d));
-    let drawn = crate::cip::descriptors(d);
+    let drawn = descs(d);
     let mut sites: Vec<(usize, bool)> = Vec::new();
     if centres_open {
         for a in 0..d.atoms.len() {
@@ -482,9 +482,13 @@ fn draw_by_renaming(d: &Doc, name: &str) -> Option<Doc> {
     // Which descriptor of the name each site stands for: marking the site writes a descriptor in
     // the name, or changes the letter of one, and its place in the name says which it is.
     let mut out = d.clone();
+    let mut unplaced: Vec<usize> = Vec::new();
     for &(a, centre) in &sites {
         if open.is_empty() {
             break;
+        }
+        if centre {
+            unplaced.push(a);
         }
         let mut t = d.clone();
         let marked = match centre {
@@ -505,6 +509,7 @@ fn draw_by_renaming(d: &Doc, name: &str) -> Option<Doc> {
         };
         let Some(k) = open.iter().position(|x| x.0 == place) else { continue };
         let letter = open.remove(k).1;
+        unplaced.retain(|&u| u != a);
         match centre {
             true if matches!(letter, 'R' | 'S') => draw_centre(&mut out, a, letter),
             false if matches!(letter, 'E' | 'Z') => draw_double_bond(&mut out, a, letter),
@@ -512,10 +517,27 @@ fn draw_by_renaming(d: &Doc, name: &str) -> Option<Doc> {
         };
     }
     // The marked structure must say what the name said, in the same places.
-    match name_with_salts(&out).map(|n| scan_descriptors(&n).0) {
-        Some(got) if got == want => Some(out),
-        _ => None,
+    if let Some(got) = name_with_salts(&out).map(|n| scan_descriptors(&n).0) {
+        if got == want {
+            return Some(out);
+        }
     }
+    // The centres of a unit the name multiplies ("bis[(2S)-2-chloropropanoate]") show in the
+    // name only when all the units are drawn alike, so a centre marked alone found no place:
+    // those are tried together.
+    if unplaced.len() < 2 || unplaced.len() > 4 || !["is[(", "is{[(", "is{(", "is((", "di[(", "ri[("].iter().any(|m| name.contains(m)) {
+        return None;
+    }
+    for code in 0..(1u32 << unplaced.len()) {
+        let mut t = out.clone();
+        if !unplaced.iter().enumerate().all(|(k, &a)| draw_centre(&mut t, a, if code >> k & 1 == 0 { 'R' } else { 'S' })) {
+            continue;
+        }
+        if name_with_salts(&t).map(|n| scan_descriptors(&n).0).is_some_and(|got| got == want) {
+            return Some(t);
+        }
+    }
+    None
 }
 
 /// The stereodescriptors a name states for its own parent, with their locants as written:
@@ -699,7 +721,7 @@ fn draw_centre(d: &mut Doc, atom: usize, letter: char) -> bool {
         }
         for mark in [Stereo::Wedge, Stereo::Hash] {
             d.bonds[bi].stereo = mark;
-            if crate::cip::descriptors(d).centres.get(&atom) == Some(&letter) {
+            if descs(d).centres.get(&atom) == Some(&letter) {
                 return true;
             }
         }
@@ -719,16 +741,16 @@ fn draw_double_bond(d: &mut Doc, atom: usize, letter: char) -> bool {
     // A bond drawn as unspecified gets its configuration from the layout once the wavy bond goes.
     let kept = d.clone();
     crate::cip::define_double_bond(d, a, b);
-    if crate::cip::descriptors(d).bond(a, b) == Some(letter) {
+    if descs(d).bond(a, b) == Some(letter) {
         return true;
     }
     // A ring holds its double bond the way it is drawn; it is not turned over.
-    if in_ring || !matches!(crate::cip::descriptors(d).bond(a, b), Some('E' | 'Z')) {
+    if in_ring || !matches!(descs(d).bond(a, b), Some('E' | 'Z')) {
         *d = kept;
         return false;
     }
     mirror_side(d, a, b);
-    if crate::cip::descriptors(d).bond(a, b) == Some(letter) {
+    if descs(d).bond(a, b) == Some(letter) {
         return true;
     }
     *d = kept;
@@ -7757,8 +7779,100 @@ fn acid_of_acyl(head: &str) -> Option<String> {
 /// (an acid and its groups, named apart) do not carry descriptors yet, so such a structure is
 /// left to the names that do.
 fn has_configuration(d: &Doc) -> bool {
-    let x = crate::cip::descriptors(d);
+    let x = descs(d);
     !x.centres.is_empty() || !x.bonds.is_empty()
+}
+
+thread_local! {
+    /// The descriptors of a whole structure for a part of it that is being named apart: the
+    /// positions of the part's atoms, and the whole's descriptors on the part's numbers.
+    static PART_DESCRIPTORS: std::cell::RefCell<Vec<(Vec<egui::Pos2>, crate::cip::Descriptors)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The descriptors of a drawing. A part cut from a structure (an ester's acid, its alkyl group)
+/// gets those of the whole: its own could differ, the cut having changed what its centres see.
+fn descs(d: &Doc) -> crate::cip::Descriptors {
+    let given = PART_DESCRIPTORS.with(|p| {
+        p.borrow().iter().rev().find(|(pos, _)| (d.atoms.len() == pos.len() || d.atoms.len() == pos.len() + 1) && pos.iter().zip(&d.atoms).all(|(p, a)| *p == a.pos)).map(|x| crate::cip::Descriptors { centres: x.1.centres.clone(), bonds: x.1.bonds.clone() })
+    });
+    given.unwrap_or_else(|| crate::cip::descriptors(d))
+}
+
+/// Name a part of `whole` with the whole's descriptors. `kept` are the whole's atoms the part
+/// is made of, in the part's order.
+fn name_part(whole: &Doc, part: &Doc, kept: &[usize]) -> Option<String> {
+    let all = descs(whole);
+    let at = |a: usize| kept.iter().position(|&k| k == a);
+    let mine = crate::cip::Descriptors {
+        centres: all.centres.iter().filter_map(|(&a, &c)| Some((at(a)?, c))).collect(),
+        bonds: all.bonds.iter().filter_map(|(&(a, b), &c)| { let (a, b) = (at(a)?, at(b)?); Some(((a.min(b), a.max(b)), c)) }).collect(),
+    };
+    // The part is known again by where its atoms stand, so it is moved to a place of its own:
+    // a structure read from a name can be laid out just as the part was drawn.
+    let mut part = part.clone();
+    let shift = PART_DESCRIPTORS.with(|p| egui::vec2(4096.0 + 64.0 * p.borrow().len() as f32, 8192.0));
+    for a in &mut part.atoms {
+        a.pos += shift;
+    }
+    let part = &part;
+    PART_DESCRIPTORS.with(|p| p.borrow_mut().push((part.atoms.iter().take(kept.len()).map(|a| a.pos).collect(), mine)));
+    let name = structure_to_name(part);
+    PART_DESCRIPTORS.with(|p| p.borrow_mut().pop());
+    name
+}
+
+/// A group's name inside the next enclosing marks: ( ), then [ ], then { }.
+fn enclosed(name: &str) -> String {
+    if !name.contains('(') {
+        format!("({name})")
+    } else if !name.contains('[') {
+        format!("[{name}]")
+    } else if !name.contains('{') {
+        format!("{{{name}}}")
+    } else {
+        format!("({name})")
+    }
+}
+
+/// A name's leading descriptors and the rest: "(2R,3R)-" and "butane-2,3-diyl".
+fn split_descriptors(name: &str) -> (&str, &str) {
+    if let Some(end) = name.strip_prefix('(').and_then(|r| r.find(")-")) {
+        let inner = &name[1..end + 1];
+        if is_descriptor_list(inner) {
+            return name.split_at(end + 3);
+        }
+    }
+    ("", name)
+}
+
+fn is_descriptor_list(inner: &str) -> bool {
+    inner.chars().any(|c| "RSEZrsΞ".contains(c)) && inner.chars().all(|c| c.is_ascii_digit() || "RSEZrsΞ,′abN".contains(c))
+}
+
+/// How many descriptors a name cites.
+fn cited_descriptors(name: &str) -> usize {
+    let mut n = 0;
+    let mut rest = name;
+    while let Some(i) = rest.find('(') {
+        rest = &rest[i + 1..];
+        if let Some(j) = rest.find(')') {
+            if is_descriptor_list(&rest[..j]) {
+                n += rest[..j].split(',').count();
+            }
+        }
+    }
+    n
+}
+
+/// A class name made from parts is kept when it says the constitution again on reading and
+/// cites every descriptor the drawing has.
+fn checked_class_name(d: &Doc, cand: String, cited: usize) -> Option<String> {
+    if cited != descs(d).count() {
+        return None;
+    }
+    let back = name_to_structure(&without_descriptors(&cand))?;
+    let same = crate::names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(d));
+    same.then_some(cand)
 }
 
 /// The classes an acid halide or pseudohalide is named by (P-65.5, table 6.3), each with the
@@ -7906,9 +8020,6 @@ fn acyl_centres(d: &Doc) -> Vec<AcylCentre> {
 /// Only when no acid, ester or anhydride is there to be senior, and only when every acid group
 /// is such a halide; anything else is left to the older routines and to substitutive names.
 fn acyl_class_name(d: &Doc) -> Option<String> {
-    if has_configuration(d) {
-        return None;
-    }
     if d.fragments().len() != 1 || d.atoms.iter().any(|a| a.isotope != 0) {
         return None;
     }
@@ -7945,10 +8056,7 @@ fn acyl_class_name(d: &Doc) -> Option<String> {
             return None;
         }
     }
-    let finish = |cand: String| -> Option<String> {
-        let back = name_to_structure(&cand)?;
-        crate::names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(d)).then_some(cand)
-    };
+    let finish = |cand: String| { let n = cited_descriptors(&cand); checked_class_name(d, cand, n) };
     // Carbonic acid's own halides: both of its OH groups replaced, nothing else on the carbon.
     if let [c] = &centres[..] {
         let whole = 1 + c.double.len() + c.groups.iter().map(|g| g.1.len()).sum::<usize>();
@@ -7989,7 +8097,8 @@ fn acyl_class_name(d: &Doc) -> Option<String> {
         classes.push(*k);
     }
     s.remove_atoms(&gone.iter().copied().collect());
-    let name = structure_to_name(&s)?;
+    let kept: Vec<usize> = (0..d.atoms.len()).filter(|i| !gone.contains(i)).collect();
+    let name = name_part(d, &s, &kept)?;
     let base = ["O-", "S-", "Se-", "Te-"].iter().find_map(|m| name.strip_suffix(&format!(" {m}acid"))).or_else(|| name.strip_suffix(" acid"))?;
     let (stem, n) = acyl_stem(base)?;
     if n != centres.len() {
@@ -8011,9 +8120,6 @@ const CYANATES: [(&str, u8, &str); 4] = [("cyanate", 8, "N#CO"), ("thiocyanate",
 /// (P-65.6.3.3.7.2): "propan-2-yl thiocyanate", "phenyl cyanate". With anything else in the
 /// compound the group stays a prefix.
 fn cyanate_ester_name(d: &Doc) -> Option<String> {
-    if has_configuration(d) {
-        return None;
-    }
     if d.fragments().len() != 1 || d.atoms.iter().any(|a| a.charge != 0 || a.isotope != 0 || a.radical != 0) || UNIT_LOCANTS.with(|x| x.get()) {
         return None;
     }
@@ -8036,10 +8142,9 @@ fn cyanate_ester_name(d: &Doc) -> Option<String> {
     let (_, side) = sides_of(d, y, r)?;
     let mut g = d.extract(&crate::doc::Selection { atoms: side.iter().copied().collect(), ..Default::default() });
     g.atoms[side.iter().filter(|&&i| i < r).count()].radical = 1;
-    let alkyl = structure_to_name(&g).filter(|g| g.ends_with("yl") && !g.contains(' '))?;
+    let alkyl = name_part(d, &g, &side).filter(|g| g.ends_with("yl") && !g.contains(' '))?;
     let cand = format!("{alkyl} {}", CYANATES.iter().find(|x| x.1 == d.atoms[y].el)?.0);
-    let back = name_to_structure(&cand)?;
-    crate::names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(d)).then_some(cand)
+    checked_class_name(d, cand, cited_descriptors(&alkyl))
 }
 
 /// A name of the older functional class kind, a group and then a halide or pseudohalide class:
@@ -8190,9 +8295,6 @@ fn ester_links(d: &Doc) -> Vec<(usize, usize, usize)> {
 /// "propane-1,2,3-triyl triacetate", "propane-1,3-diyl bis(chloroacetate)", "1,4-phenylene
 /// diacetate", "ethane-1,1-diyl dibutanoate".
 fn polyol_ester_name(d: &Doc) -> Option<String> {
-    if has_configuration(d) {
-        return None;
-    }
     if d.fragments().len() != 1 || d.atoms.len() > 120 || d.atoms.iter().any(|a| a.charge != 0 || a.isotope != 0 || a.radical != 0) || UNIT_LOCANTS.with(|x| x.get()) {
         return None;
     }
@@ -8235,6 +8337,11 @@ fn polyol_ester_name(d: &Doc) -> Option<String> {
     if links.iter().any(|l| core.contains(&l.0)) {
         return None;
     }
+    // A hydrocarbon or halo hydrocarbon group only (asked first: naming the parts is the costly
+    // step, and the acetates of a sugar come here too).
+    if core.iter().any(|&i| !matches!(d.atoms[i].el, 6 | 9 | 17 | 35 | 53)) {
+        return None;
+    }
     let part = |f: &Vec<usize>| d.extract(&crate::doc::Selection { atoms: f.iter().copied().collect(), ..Default::default() });
     // One acid, the same in every group, and a plain one: nothing in it that is an acid or an
     // ester itself.
@@ -8243,7 +8350,7 @@ fn polyol_ester_name(d: &Doc) -> Option<String> {
         if links.iter().filter(|l| f.contains(&l.0)).count() != 1 {
             return None;
         }
-        let n = structure_to_name(&part(f))?;
+        let n = name_part(d, &part(f), f)?;
         if acid.as_ref().is_some_and(|a| *a != n) {
             return None;
         }
@@ -8262,7 +8369,23 @@ fn polyol_ester_name(d: &Doc) -> Option<String> {
         let i = place(x);
         group.atoms[i].radical += 1;
     }
-    let mut word = structure_to_name(&group)?;
+    let whole_word = name_part(d, &group, core)?;
+    let (cited, word) = split_descriptors(&whole_word);
+    let mut cited = cited.to_string();
+    // A group with several free valences is named without its centres' descriptors; they are
+    // those of the alcohol, where its name numbers the atoms the same way ("butane-2,3-diol").
+    let inside = { let x = descs(d); x.centres.keys().filter(|a| core.contains(a)).count() + x.bonds.keys().filter(|b| core.contains(&b.0) && core.contains(&b.1)).count() };
+    if cited_descriptors(&cited) < inside {
+        let mut with_o: Vec<usize> = core.iter().copied().chain(links.iter().map(|l| l.1)).collect();
+        with_o.sort();
+        let alcohol = name_part(d, &part(&with_o), &with_o)?;
+        let (c2, rest) = split_descriptors(&alcohol);
+        if word.strip_suffix("yl").map(|w| format!("{w}ol")).as_deref() != Some(rest) {
+            return None;
+        }
+        cited = c2.to_string();
+    }
+    let mut word = word.to_string();
     // The forms a name uses for such a group as a prefix: "1,4-phenylene", "methylene",
     // "ethane-1,1-diyl".
     if let Some(locs) = word.strip_prefix("benzene-").and_then(|r| r.strip_suffix("-diyl")) {
@@ -8288,9 +8411,8 @@ fn polyol_ester_name(d: &Doc) -> Option<String> {
     if !(word.ends_with("yl") || word.ends_with("ylene")) || word.contains("ylidene") || word.contains(' ') {
         return None;
     }
-    let cand = format!("{word} {}", crate::salts::multiplied_anion(&ate, k));
-    let back = name_to_structure(&cand)?;
-    crate::names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(d)).then_some(cand)
+    let cand = format!("{cited}{word} {}", crate::salts::multiplied_anion(&ate, k));
+    checked_class_name(d, cand, k * cited_descriptors(&acid) + cited_descriptors(&cited))
 }
 
 /// The reverse of `polyol_ester_name`.
@@ -8369,9 +8491,6 @@ fn sides_of(d: &Doc, a: usize, b: usize) -> Option<(Vec<usize>, Vec<usize>)> {
 /// propanehydrazonate", "methyl benzenecarboximidothioate", "O-ethyl propanethioate", "methyl
 /// propane(dithioate)". One such group, and no acid or ester besides.
 fn replaced_ester_name(d: &Doc) -> Option<String> {
-    if has_configuration(d) {
-        return None;
-    }
     if d.fragments().len() != 1 || d.atoms.len() > 120 || d.atoms.iter().any(|a| a.charge != 0 || a.isotope != 0 || a.radical != 0) || UNIT_LOCANTS.with(|x| x.get()) {
         return None;
     }
@@ -8404,15 +8523,15 @@ fn replaced_ester_name(d: &Doc) -> Option<String> {
     }
     let (acid_side, group_side) = sides_of(d, y, r)?;
     let part = |f: &Vec<usize>| d.extract(&crate::doc::Selection { atoms: f.iter().copied().collect(), ..Default::default() });
-    let acid = structure_to_name(&part(&acid_side))?;
+    let acid = name_part(d, &part(&acid_side), &acid_side)?;
     let mut group = part(&group_side);
     let at = group_side.iter().filter(|&&i| i < r).count();
     group.atoms[at].radical = 1;
-    let alkyl = structure_to_name(&group).filter(|g| g.ends_with("yl") && !g.contains(' '))?;
+    let alkyl = name_part(d, &group, &group_side).filter(|g| g.ends_with("yl") && !g.contains(' '))?;
     let cand = if let Some(base) = acid.strip_suffix("ic O-acid") {
         // After the letter a group with locants of its own is enclosed: "O-(propan-2-yl)".
         if alkyl.contains(|ch: char| ch == '-' || ch.is_ascii_digit()) {
-            format!("O-({alkyl}) {base}ate")
+            format!("O-{} {base}ate", enclosed(&alkyl))
         } else {
             format!("O-{alkyl} {base}ate")
         }
@@ -8423,8 +8542,7 @@ fn replaced_ester_name(d: &Doc) -> Option<String> {
     } else {
         return None;
     };
-    let back = name_to_structure(&cand)?;
-    crate::names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(d)).then_some(cand)
+    checked_class_name(d, cand, cited_descriptors(&acid) + cited_descriptors(&alkyl))
 }
 
 /// The reverse of `replaced_ester_name`.
@@ -8442,6 +8560,7 @@ fn read_replaced_ester(name: &str) -> Option<String> {
     } else {
         return None;
     };
+    let alkyl = alkyl.strip_prefix('[').and_then(|a| a.strip_suffix(']')).or_else(|| alkyl.strip_prefix('{').and_then(|a| a.strip_suffix('}'))).unwrap_or(alkyl);
     let alkyl = strip_paren(alkyl);
     if alkyl.is_empty() || !alkyl.ends_with("yl") {
         return None;
@@ -8473,9 +8592,6 @@ fn read_replaced_ester(name: &str) -> Option<String> {
 /// Esters of an acid with a multiplicative name (P-65.6.3.2.3, P-15.3): "dimethyl
 /// 3,3′-oxydibenzoate", "ethyl methyl 3,3′-oxydibenzoate". Every acid group an ester.
 fn assembly_ester_name(d: &Doc) -> Option<String> {
-    if has_configuration(d) {
-        return None;
-    }
     if d.fragments().len() != 1 || d.atoms.len() > 150 || d.atoms.iter().any(|a| a.charge != 0 || a.isotope != 0 || a.radical != 0) || UNIT_LOCANTS.with(|x| x.get()) {
         return None;
     }
@@ -8494,17 +8610,18 @@ fn assembly_ester_name(d: &Doc) -> Option<String> {
         }
         let mut g = part(&side);
         g.atoms[side.iter().filter(|&&i| i < x).count()].radical = 1;
-        alkyls.push(structure_to_name(&g).filter(|g| g.ends_with("yl") && !g.contains(' '))?);
+        alkyls.push(name_part(d, &g, &side).filter(|g| g.ends_with("yl") && !g.contains(' '))?);
         gone.extend(side);
     }
     let mut acid = d.clone();
     acid.remove_atoms(&gone);
-    let name = structure_to_name(&acid)?;
+    let kept: Vec<usize> = (0..d.atoms.len()).filter(|i| !gone.contains(i)).collect();
+    let name = name_part(d, &acid, &kept)?;
     // Every acid group in the suffix: with one of them a "carboxy" prefix the name would
     // call that one a free acid.
     let stem = name.strip_suffix("ic acid").filter(|s| s.contains('′') && !s.contains(' ') && !s.contains("carboxy"))?;
     let mut kinds = alkyls.clone();
-    kinds.sort();
+    kinds.sort_by_key(|k| (split_descriptors(k).1.to_string(), k.clone()));
     kinds.dedup();
     let words: Vec<String> = kinds
         .iter()
@@ -8514,13 +8631,12 @@ fn assembly_ester_name(d: &Doc) -> Option<String> {
             match (n, simple) {
                 (1, _) => k.clone(),
                 (n, true) => format!("{}{k}", ["", "", "di", "tri", "tetra"][n]),
-                (n, false) => format!("{}({k})", ["", "", "bis", "tris", "tetrakis"][n]),
+                (n, false) => format!("{}{}", ["", "", "bis", "tris", "tetrakis"][n], enclosed(k)),
             }
         })
         .collect();
     let cand = format!("{} {stem}ate", words.join(" "));
-    let back = name_to_structure(&cand)?;
-    crate::names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(d)).then_some(cand)
+    checked_class_name(d, cand, cited_descriptors(&name) + alkyls.iter().map(|a| cited_descriptors(a)).sum::<usize>())
 }
 
 /// The reverse of `assembly_ester_name`: the groups go on the acid groups in the order the
@@ -8539,7 +8655,7 @@ fn read_assembly_ester(name: &str) -> Option<String> {
         }
         let (n, inner) = [("bis", 2usize), ("tris", 3), ("tetrakis", 4)]
             .iter()
-            .find_map(|(p, n)| w.strip_prefix(p).filter(|r| r.starts_with('(') && r.ends_with(')')).map(|r| (*n, &r[1..r.len() - 1])))
+            .find_map(|(p, n)| w.strip_prefix(p).filter(|r| (r.starts_with('(') && r.ends_with(')')) || (r.starts_with('[') && r.ends_with(']'))).map(|r| (*n, &r[1..r.len() - 1])))
             .or_else(|| [("di", 2usize), ("tri", 3), ("tetra", 4)].iter().find_map(|(p, n)| w.strip_prefix(p).map(|r| (*n, r))))?;
         let g = one(inner)?;
         groups.extend(std::iter::repeat_n(g, n));
@@ -10086,7 +10202,7 @@ pub fn inorganic_oxoacid_name(d: &Doc) -> Option<String> {
     }
     let m = Mol::new(d)?;
     let groups = find_groups(&m)?;
-    let desc = crate::cip::descriptors(d);
+    let desc = descs(d);
     let subs = std::cell::RefCell::new(std::collections::HashMap::new());
     let namer = Namer { subs: &subs, m: &m, groups: &groups, principal: None, desc: &desc, doc: d, main_ester: None, ester_set: None, all_esters: false, ium: None };
     let name = oxoacid_name(&m, &namer, d)?;
@@ -10105,7 +10221,7 @@ fn wants_replacement(d: &Doc) -> bool {
     }
     let Some(groups) = find_groups(&m) else { return false };
     let principal = groups.iter().map(|g| g.kind).max();
-    let desc = crate::cip::descriptors(d);
+    let desc = descs(d);
     let subs = std::cell::RefCell::new(std::collections::HashMap::new());
     let namer = Namer { subs: &subs, m: &m, groups: &groups, principal, desc: &desc, doc: d, main_ester: None, ester_set: None, all_esters: false, ium: None };
     // Every chain of carbon and heteroatoms, as the parent machinery builds them.
@@ -11757,7 +11873,7 @@ fn ylium_name(d: &Doc) -> Option<String> {
         h.add_bond(dummy, c, 1, Default::default())?;
         let m = Mol::new(&h)?;
         let groups = find_groups(&m)?;
-        let desc = crate::cip::descriptors(&h);
+        let desc = descs(&h);
         let subs = std::cell::RefCell::new(std::collections::HashMap::new());
         let namer = Namer { subs: &subs, m: &m, groups: &groups, principal: None, desc: &desc, doc: &h, main_ester: None, ester_set: None, all_esters: false, ium: None };
         let name = namer.sub_name(dummy, c, &HashSet::new())?;
@@ -11836,7 +11952,7 @@ fn radical_name(d: &Doc) -> Option<String> {
     h.add_bond(dummy, r, order, Default::default())?;
     let m = Mol::new(&h)?;
     let groups = find_groups(&m)?;
-    let desc = crate::cip::descriptors(&h);
+    let desc = descs(&h);
     let subs = std::cell::RefCell::new(std::collections::HashMap::new());
     let namer = Namer { subs: &subs, m: &m, groups: &groups, principal: None, desc: &desc, doc: &h, main_ester: None, ester_set: None, all_esters: false, ium: None };
     let name = namer.sub_name(dummy, r, &HashSet::new())?;
@@ -11919,7 +12035,7 @@ fn structure_to_name_core_inner(d: &Doc) -> Option<String> {
         _ => 1,
     };
     let principal = groups.iter().filter(|g| anion(g)).map(|g| g.kind).max_by_key(|&k| anion_rank(k)).or_else(|| groups.iter().map(|g| g.kind).max());
-    let desc = crate::cip::descriptors(d);
+    let desc = descs(d);
     // Ring cations: N⁺ in a named ring system ("1-methylpyridin-1-ium", "1H-imidazol-3-ium").
     let ium_atoms: Vec<usize> = (0..m.el.len()).filter(|&i| ring_cation(&m, i)).collect();
     let mut ium_systems: Vec<usize> = ium_atoms.iter().filter_map(|&i| m.sys_of[i]).collect::<HashSet<_>>().into_iter().collect();

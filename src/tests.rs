@@ -4553,8 +4553,6 @@ fn salts_and_esters_of_p_65_6() {
         let back = crate::names::name_to_structure(want).unwrap_or_else(|| panic!("{want} does not read"));
         assert!(crate::names::same_structure(&back, &formats::parse_smiles(smi).unwrap()), "{want} reads as another structure");
     }
-    // With a configuration to cite the name is the one by prefixes, which carries it.
-    assert!(name("CC(=O)O[C@@H](C)[C@@H](C)OC(C)=O").starts_with("(2"), "{}", name("CC(=O)O[C@@H](C)[C@@H](C)OC(C)=O"));
     // Older spellings and the forms without a count are read as well.
     for (old, smi) in [
         ("calcium acetate", "CC(=O)[O-].CC(=O)[O-].[Ca+2]"),
@@ -4567,6 +4565,54 @@ fn salts_and_esters_of_p_65_6() {
     ] {
         let back = crate::names::name_to_structure(old).unwrap_or_else(|| panic!("{old} does not read"));
         assert!(crate::names::same_structure(&back, &formats::parse_smiles(smi).unwrap()), "{old}");
+    }
+}
+
+/// The class names made from parts (acid halides, esters of diols, of the replaced acids, of
+/// multiplicative acids, thiocyanates) cite the configuration of the whole structure, and reading
+/// the name draws it again.
+#[test]
+fn class_names_carry_descriptors() {
+    let name = |smi: &str| names::structure_names(&formats::parse_smiles(smi).unwrap()).0.unwrap_or_default();
+    let letters = |d: &crate::doc::Doc| {
+        let c = crate::cip::descriptors(&formats::expand_labels(d));
+        let mut v: Vec<char> = c.centres.values().chain(c.bonds.values()).copied().collect();
+        v.sort();
+        v
+    };
+    for (smi, want) in [
+        ("C[C@H](Cl)C(Cl)=O", "(2S)-2-chloropropanoyl chloride"),
+        ("C[C@@H](Cl)C(Cl)=O", "(2R)-2-chloropropanoyl chloride"),
+        ("C/C=C/C(Cl)=O", "(2E)-but-2-enoyl chloride"),
+        ("ClC(=O)/C=C/C(Cl)=O", "(2E)-but-2-enedioyl dichloride"),
+        ("CC(=O)O[C@@H](C)[C@@H](C)OC(C)=O", "(2R,3S)-butane-2,3-diyl diacetate"),
+        ("CC(=O)O[C@@H](C)[C@H](C)OC(C)=O", "(2S,3S)-butane-2,3-diyl diacetate"),
+        ("CC(=O)O[C@H]1CCCC[C@@H]1OC(C)=O", "(1S,2S)-cyclohexane-1,2-diyl diacetate"),
+        ("CC(=O)OC[C@H](C)OC(C)=O", "(2S)-propane-1,2-diyl diacetate"),
+        ("CC(=O)OC/C=C/COC(C)=O", "(2E)-but-2-ene-1,4-diyl diacetate"),
+        ("C[C@H](Cl)C(=O)OCCOC(=O)[C@H](C)Cl", "ethane-1,2-diyl bis[(2S)-2-chloropropanoate]"),
+        ("CC[C@H](C)OC(C)=N", "(2S)-butan-2-yl ethanimidate"),
+        ("C/C=C\\COC(C)=N", "(2Z)-but-2-en-1-yl ethanimidate"),
+        ("CC[C@H](C)OC(=S)CC", "O-[(2S)-butan-2-yl] propanethioate"),
+        ("CC[C@H](C)SC#N", "(2S)-butan-2-yl thiocyanate"),
+        ("S=C(Oc1ccc(/N=N/c2ccccc2)cc1)c1ccccc1", "O-{4-[(E)-phenyldiazenyl]phenyl} benzenecarbothioate"),
+        ("CC[C@H](C)OC(=O)c1cccc(Oc2cccc(C(=O)O[C@@H](C)CC)c2)c1", "bis[(2S)-butan-2-yl] 3,3′-oxydibenzoate"),
+        // Unlike acids on a diol: by prefixes, each with its own descriptor.
+        ("C[C@H](Cl)C(=O)OCCOC(=O)[C@@H](C)Cl", "2-{[(2R)-2-chloropropanoyl]oxy}ethyl (2S)-2-chloropropanoate"),
+        // An imidoyl halide with a group on the nitrogen keeps the name that cites its bond.
+        ("Cl/C(c1ccccc1)=N\\O", "{chloro[(Z)-hydroxyimino]methyl}benzene"),
+    ] {
+        let d = formats::parse_smiles(smi).unwrap();
+        assert_eq!(name(smi), want, "{smi}");
+        let back = crate::names::name_to_structure(want).unwrap_or_else(|| panic!("{want} does not read"));
+        assert!(crate::names::same_structure(&back, &d), "{want} reads as another structure");
+        assert_eq!(letters(&back), letters(&d), "{want} is drawn with another configuration");
+        assert_eq!(names::structure_names(&back).0.as_deref(), Some(want), "{want} read and named again");
+    }
+    // The descriptors of units a name multiplies are drawn on reading, in older names too.
+    for n in ["bis[(2S)-butan-2-yl] butanedioate", "calcium bis[(2S)-2-hydroxypropanoate]"] {
+        let back = crate::names::name_to_structure(n).unwrap();
+        assert_eq!(letters(&back), vec!['S', 'S'], "{n}");
     }
 }
 

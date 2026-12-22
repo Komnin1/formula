@@ -13,6 +13,26 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.126
+
+The class names of 0.0.124 and 0.0.125 now carry their stereodescriptors.
+
+- Acid halides and pseudohalides, esters of diols, of imidic and thio acids, of acids with
+  multiplicative names, and thiocyanates are named by class when the structure has a
+  configuration too: "(2S)-2-chloropropanoyl chloride", "(2E)-but-2-enedioyl dichloride",
+  "(2R,3S)-butane-2,3-diyl diacetate", "(1S,2S)-cyclohexane-1,2-diyl diacetate", "ethane-1,2-diyl
+  bis[(2S)-2-chloropropanoate]", "(2S)-butan-2-yl ethanimidate", "O-[(2S)-butan-2-yl]
+  propanethioate", "(2S)-butan-2-yl thiocyanate", "bis[(2S)-butan-2-yl] 3,3′-oxydibenzoate".
+  The letters are those of the whole compound, not of the acid or the group taken alone.
+- Reading a name draws the configuration of units the name multiplies: "bis[(2S)-butan-2-yl]
+  butanedioate" and "calcium bis[(2S)-2-hydroxypropanoate]" were read without it before.
+- A name that does not read with its descriptors in place is read without them, and the
+  descriptors are drawn afterwards.
+- Naming is faster for structures with many stereocentres and several ester groups (acetylated
+  sugars): a check added in 0.0.125 worked out the configuration again at every step.
+- An imidoyl halide or imidate with a group on its nitrogen still keeps the name by prefixes,
+  which cites the bond's E or Z.
+
 ## 0.0.125
 
 Salts and esters by the Blue Book's P-65.6.

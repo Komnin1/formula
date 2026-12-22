@@ -152,7 +152,12 @@ pub fn all_names() -> impl Iterator<Item = &'static (&'static str, &'static str)
 /// Make a structure from a name: the built-in list first, then a systematic (IUPAC) name,
 /// then simple alkanes and SMILES. Returns None when the name can't be read.
 pub fn name_to_structure(name: &str) -> Option<Doc> {
-    let d = name_to_structure_plain(name)?;
+    // Where a name does not read with its descriptors in place, it is read without them; they
+    // are drawn afterwards all the same.
+    let d = name_to_structure_plain(name).or_else(|| {
+        let bare = crate::iupac::without_descriptors(name);
+        (bare != name).then(|| name_to_structure_plain(&bare)).flatten()
+    })?;
     // The configuration the name states, drawn onto what it describes (P-91).
     Some(crate::iupac::apply_name_descriptors(&d, name))
 }
