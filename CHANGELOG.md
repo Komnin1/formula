@@ -13,6 +13,20 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.120
+
+- R, S, E and Z no longer depend on the order in which the atoms of a structure happen to be
+  stored. Where two groups differ only far from the centre or the double bond (a methylphenyl
+  against a methoxyphenyl group, say), the atoms of each sphere are now compared in the order
+  the sequence rules give them. One compound written as SMILES in different ways could get
+  different letters before; a few double bonds with two like groups on one end also got a
+  descriptor they do not need.
+- A SMILES that states E or Z for a double bond is drawn with that configuration even where
+  the layout, making room, had pulled a substituent into line with the bond; such a bond used
+  to come out as unspecified.
+- Of 7,888 published structures with a stated configuration, 7,887 now come back the same
+  after being written as SMILES and read again (7,855 of 7,862 before).
+
 ## 0.0.119
 
 - The wavy bond of a double bond of unspecified configuration goes on the smaller group where

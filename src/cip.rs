@@ -44,6 +44,10 @@ struct Node {
     dup: bool,
     /// The path from the centre, ending with this atom.
     path: Vec<usize>,
+    /// Its rank among the atoms of its sphere: what stands on the way to it from the centre,
+    /// sphere by sphere, so that the atoms of a sphere are looked at in the order the hierarchy
+    /// gives them and not in the order they happen to be stored.
+    key: Vec<u8>,
 }
 
 impl Graph {
@@ -67,7 +71,7 @@ impl Graph {
         let a = node.atom;
         let parent = if node.path.len() >= 2 { Some(node.path[node.path.len() - 2]) } else { None };
         let mut out = Vec::new();
-        let dup = |x: usize| Node { atom: x, z: self.z[x], dup: true, path: Vec::new() };
+        let dup = |x: usize| Node { atom: x, z: self.z[x], dup: true, path: Vec::new(), key: Vec::new() };
         for &(nb, ord) in &self.adj[a] {
             if Some(nb) == parent {
                 // The other half of a multiple bond to the parent.
@@ -81,14 +85,14 @@ impl Graph {
             } else {
                 let mut p = node.path.clone();
                 p.push(nb);
-                out.push(Node { atom: nb, z: self.z[nb], dup: false, path: p });
+                out.push(Node { atom: nb, z: self.z[nb], dup: false, path: p, key: Vec::new() });
             }
             for _ in 1..ord {
                 out.push(dup(nb));
             }
         }
         for _ in 0..self.h[a] {
-            out.push(Node { atom: usize::MAX, z: 1, dup: false, path: Vec::new() });
+            out.push(Node { atom: usize::MAX, z: 1, dup: false, path: Vec::new(), key: Vec::new() });
         }
         out.sort_by(|x, y| y.z.cmp(&x.z));
         out
@@ -98,8 +102,8 @@ impl Graph {
     /// `None` for a branch means an implicit hydrogen.
     fn compare(&self, centre: usize, a: Option<usize>, b: Option<usize>) -> Ordering {
         let root = |x: Option<usize>| match x {
-            Some(x) => Node { atom: x, z: self.z[x], dup: false, path: vec![centre, x] },
-            None => Node { atom: usize::MAX, z: 1, dup: false, path: Vec::new() },
+            Some(x) => Node { atom: x, z: self.z[x], dup: false, path: vec![centre, x], key: Vec::new() },
+            None => Node { atom: usize::MAX, z: 1, dup: false, path: Vec::new(), key: Vec::new() },
         };
         let (ra, rb) = (root(a), root(b));
         if ra.z != rb.z {
@@ -123,8 +127,28 @@ impl Graph {
                     }
                 }
             }
-            la = ca.into_iter().flatten().collect();
-            lb = cb.into_iter().flatten().collect();
+            // The next sphere, in rank order: the atoms on a higher-ranked atom first, and of two
+            // atoms that ranked alike so far, the one with the higher set of its own first.
+            let next = |parents: &[Node], groups: Vec<Vec<Node>>| -> Vec<Node> {
+                let mut out: Vec<Node> = Vec::new();
+                for (p, group) in parents.iter().zip(groups) {
+                    let mut set: Vec<u8> = group.iter().map(|n| n.z).collect();
+                    set.resize(set.len().max(6), 0);
+                    for mut n in group {
+                        n.key = p.key.clone();
+                        n.key.extend_from_slice(&set);
+                        n.key.push(n.z);
+                        // A duplicate atom has nothing on it, which the next sphere shows; here it
+                        // only must not change places with a real one from run to run.
+                        n.key.push(u8::from(!n.dup));
+                        out.push(n);
+                    }
+                }
+                out.sort_by(|x, y| y.key.cmp(&x.key));
+                out
+            };
+            la = next(&la, ca);
+            lb = next(&lb, cb);
             if la.is_empty() && lb.is_empty() || la.len() > 4000 || lb.len() > 4000 {
                 break;
             }

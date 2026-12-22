@@ -283,6 +283,37 @@ fn set_double_bond_geometry(d: &mut Doc, dirs: &[(usize, usize, i8)]) {
         let (Some((x, sx)), Some((y, sy))) = (pick(a, b), pick(b, a)) else { continue };
         // Equal sides: cis; opposite: trans.
         let want_cis = sx == sy;
+        // Where the layout, making room, has pulled a substituent into line with the double bond,
+        // it is bent back to the usual angle first: in line, the bond would show no configuration
+        // at all, and the SMILES states one.
+        for (c, other, sub) in [(a, b, x), (b, a, y)] {
+            let (pc, po, ps) = (d.atoms[c].pos, d.atoms[other].pos, d.atoms[sub].pos);
+            let (v, w) = (po - pc, ps - pc);
+            let angle = (v.x * w.y - v.y * w.x).atan2(v.x * w.x + v.y * w.y);
+            if angle.abs().to_degrees() <= 150.0 {
+                continue;
+            }
+            let mut branch = vec![sub];
+            let mut k = 0;
+            while k < branch.len() {
+                for n in d.neighbors(branch[k]) {
+                    if n != c && !branch.contains(&n) {
+                        branch.push(n);
+                    }
+                }
+                k += 1;
+            }
+            // Part of a ring with the double-bond atom: it cannot be turned on its own.
+            if branch.contains(&other) || d.neighbors(c).iter().any(|n| *n != sub && branch.contains(n)) {
+                continue;
+            }
+            let turn = 120f32.to_radians().copysign(angle) - angle;
+            let (sin, cos) = turn.sin_cos();
+            for &u in &branch {
+                let p = d.atoms[u].pos - pc;
+                d.atoms[u].pos = pc + egui::vec2(p.x * cos - p.y * sin, p.x * sin + p.y * cos);
+            }
+        }
         let (pa, pb) = (d.atoms[a].pos, d.atoms[b].pos);
         let axis = pb - pa;
         let cross = |p: egui::Pos2| axis.x * (p.y - pa.y) - axis.y * (p.x - pa.x);

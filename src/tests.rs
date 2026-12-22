@@ -4478,6 +4478,29 @@ fn check_smiles_round_trip_of_configuration() {
     println!("round trip: {all} structures, {stated} with a stated configuration, {same} the same, {} other, {unread} unread", stated - same - unread);
 }
 
+/// The letter of a double bond or a centre does not depend on the order its atoms are written
+/// in: the atoms of each sphere are ranked by what leads to them, not by where they are stored.
+#[test]
+fn descriptors_do_not_depend_on_the_order_of_the_atoms() {
+    let name = |s: &str| names::structure_names(&formats::parse_smiles(s).unwrap()).0.unwrap_or_default();
+    // One compound, three ways of writing it: the methoxyphenyl group outranks the methylphenyl
+    // one five bonds out, and it is cis to the methoxy group.
+    let same = [
+        "CC1=CC=C(/C(=C(/OC)CC)C2=CC=C(C=C2)OC)C=C1",
+        "CC1=CC=C(C=C1)/C(=C(/OC)CC)C2=CC=C(C=C2)OC",
+        "C(\\C1=CC=C(C=C1)C)(/C1=CC=C(C=C1)OC)=C(/OC)CC",
+    ];
+    let first = name(same[0]);
+    assert_eq!(first, "1-[(1Z)-2-methoxy-1-(4-methoxyphenyl)but-1-en-1-yl]-4-methylbenzene");
+    for s in same {
+        assert_eq!(name(s), first, "{s}");
+    }
+    // A substituent that the layout pulled into line with a stated double bond is bent back, so
+    // the bond keeps the configuration its SMILES gives it.
+    let d = formats::parse_smiles("CCOP(=O)(OCC)C(C(=O)OC(C)(C)C)(CN1C=NC(=C1)/C=C/C(=O)NC)F").unwrap();
+    assert_eq!(crate::cip::descriptors(&d).bonds.values().copied().collect::<Vec<_>>(), vec!['E']);
+}
+
 /// A group on a hydrazine prefix needs no locant when it can sit on only one of the two
 /// nitrogens (P-68.3.1.2.2); with two groups on one nitrogen the locants come back.
 #[test]
