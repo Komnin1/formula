@@ -13,6 +13,22 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.117
+
+- SMILES that leaves the program (Copy As SMILES, the SMILES of the Analysis window, a saved
+  .smi file) states the configuration of its double bonds with "/" and "\": a drawn
+  (2E)-but-2-ene goes out as "C/C=C/C" and comes back as it was. Before, it went out as "CC=CC"
+  and, since 0.0.116, came back with a wavy bond.
+- A double bond drawn as unspecified is written without marks, which is what their absence means.
+- Where the marks could not say what the drawing shows - an unspecified double bond between two
+  stated ones in a conjugated chain, whose shared single bonds would make it look stated - the
+  SMILES is written without marks rather than with a false statement.
+- Of the 3,358 check-set structures with an E or Z double bond, 3,352 read back from their written
+  SMILES with the same letters. The six others are the reader's doing: a crowded layout that puts
+  the double bond and its substituents in one line, or a double bond outside a ring that cannot be
+  turned over.
+- Not done: the "@" marks of stereocentres are still not written.
+
 ## 0.0.116
 
 - A double bond that could be E or Z and is not said to be either is of unspecified

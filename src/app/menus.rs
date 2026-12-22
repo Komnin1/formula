@@ -765,7 +765,7 @@ impl App {
                 // Worked out only when an item is chosen (the Mac menu bar is written down often).
                 let part = |a: &App| if a.sel.is_empty() { a.doc.clone() } else { a.doc.extract(&a.sel) };
                 if m.button(&"SMILES") {
-                    ctx.copy_text(formats::write_smiles(&part(self)));
+                    ctx.copy_text(formats::write_smiles_stereo(&part(self)));
                     self.status(tr("Copied SMILES"));
                 }
                 if m.button(&tr("Molfile")) {

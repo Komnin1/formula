@@ -4362,6 +4362,92 @@ fn an_unstated_double_bond_is_of_unspecified_configuration() {
     assert_eq!(wavy(&names::name_to_structure("but-2-ene").unwrap()), 1);
 }
 
+/// The SMILES that leaves the program states the E and Z the drawing shows, and nothing for a
+/// double bond drawn as unspecified; read again, it is the same compound with the same name.
+#[test]
+fn smiles_is_written_with_the_configuration_of_its_double_bonds() {
+    let name = |d: &crate::doc::Doc| names::structure_names(d).0.unwrap_or_default();
+    for s in [
+        "C/C=C/C",
+        "C/C=C\\C",
+        "CC=CC",
+        "C=C",
+        "CC=C(C)C",
+        "C/C=C/C=C/C",
+        "C/C=C/C=C\\C",
+        "C/C=C/C=CC",
+        "C/C=C/C=C/C=C/C",
+        "Cl/C=C/Cl",
+        "OC(=O)/C=C/C(O)=O",
+        "OC(=O)/C=C\\C(O)=O",
+        "C/C=N/O",
+        "C/C=N\\O",
+        "c1ccccc1/N=N/c1ccccc1",
+        "C/C(Cl)=C(/C)Br",
+        "C/C(Cl)=C(\\C)Br",
+        "CC/C=C/CC(=O)OC/C=C\\C",
+        "C/C=C/C.C/C=C\\C",
+        "O=C1CCCC/C1=C/c1ccccc1",
+        "C1CC/C=C/CCCCCCC1",
+    ] {
+        let d = formats::parse_smiles(s).unwrap();
+        let out = formats::write_smiles_stereo(&d);
+        let back = formats::parse_smiles(&out).unwrap_or_else(|e| panic!("{s} written as {out}: {e}"));
+        assert_eq!(name(&back), name(&d), "{s} written as {out}");
+        // What is not E or Z is written without marks.
+        let stated = crate::cip::descriptors(&d).bonds.values().any(|c| matches!(c, 'E' | 'Z'));
+        assert_eq!(out.contains(['/', '\\']), stated, "{s} written as {out}");
+    }
+    assert_eq!(formats::write_smiles_stereo(&formats::parse_smiles("C/C=C/C").unwrap()), "C/C=C/C");
+    assert_eq!(formats::write_smiles_stereo(&formats::parse_smiles("C/C=C\\C").unwrap()), "C/C=C\\C");
+    // The plain SMILES of the program's own workings stays without marks.
+    assert_eq!(formats::write_smiles(&formats::parse_smiles("C/C=C/C").unwrap()), "CC=CC");
+    // (The centres are not written yet: "@" marks are another matter.)
+    assert_eq!(formats::write_smiles_stereo(&formats::parse_smiles("C[C@H](O)/C=C/C").unwrap()), "CC(O)/C=C/C");
+    // A name's configuration goes out with it.
+    let d = names::name_to_structure("(2Z)-but-2-enoic acid").unwrap();
+    let back = formats::parse_smiles(&formats::write_smiles_stereo(&d)).unwrap();
+    assert_eq!(name(&back), "(2Z)-but-2-enoic acid");
+}
+
+/// A gauge, not a test: FORMULA_SMILES_ROUND_TRIP names a check run's output, and each of its
+/// structures is written as SMILES with "/" marks and read again; the letters of the double
+/// bonds must come back as they were.
+#[test]
+#[ignore]
+fn check_smiles_round_trip_of_double_bonds() {
+    let Some(file) = std::env::var_os("FORMULA_SMILES_ROUND_TRIP") else { return };
+    let text = std::fs::read_to_string(file).unwrap();
+    let letters = |d: &crate::doc::Doc| {
+        let mut v: Vec<char> = crate::cip::descriptors(d).bonds.values().copied().collect();
+        v.sort();
+        v
+    };
+    let (mut all, mut stated, mut same, mut unread, mut shown) = (0, 0, 0, 0, 0);
+    for line in text.lines() {
+        let Some(smi) = line.split('\t').nth(3) else { continue };
+        let Ok(d) = formats::parse_smiles(smi) else { continue };
+        let want = letters(&d);
+        all += 1;
+        if !want.iter().any(|c| matches!(c, 'E' | 'Z')) {
+            continue;
+        }
+        stated += 1;
+        let out = formats::write_smiles_stereo(&d);
+        match formats::parse_smiles(&out) {
+            Ok(b) if letters(&b) == want => same += 1,
+            Ok(b) => {
+                if shown < 20 {
+                    println!("differs\t{smi}\t{out}\t{want:?} -> {:?}", letters(&b));
+                    shown += 1;
+                }
+            }
+            Err(_) => unread += 1,
+        }
+    }
+    println!("round trip: {all} structures, {stated} with E or Z, {same} the same, {} other, {unread} unread", stated - same - unread);
+}
+
 /// A group on a hydrazine prefix needs no locant when it can sit on only one of the two
 /// nitrogens (P-68.3.1.2.2); with two groups on one nitrogen the locants come back.
 #[test]

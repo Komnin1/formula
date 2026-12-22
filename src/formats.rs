@@ -616,10 +616,81 @@ pub fn expand_atom(d: &mut Doc, i: usize) -> bool {
 }
 
 pub fn write_smiles(d0: &Doc) -> String {
+    write_smiles_with(d0, false)
+}
+
+/// SMILES that states, with "/" and "\\", the configuration of each double bond the drawing
+/// shows as E or Z. A double bond drawn as unspecified gets no marks, which is what their absence
+/// means. This is the SMILES that leaves the program; the plain one is for its own workings, where
+/// a structure put together from parts has no layout to speak of.
+pub fn write_smiles_stereo(d0: &Doc) -> String {
+    write_smiles_with(d0, true)
+}
+
+/// The "/" and "\\" of the single bonds next to the double bonds that are E or Z, by bond. `parent`
+/// is the atom each atom is written after. None where the marks cannot say what the drawing shows.
+fn direction_marks(d: &Doc, parent: &[Option<usize>], mine: &[bool]) -> Option<HashMap<usize, char>> {
+    let desc = crate::cip::descriptors(d);
+    let mut sign: HashMap<usize, i8> = HashMap::new();
+    // The single bonds at one end that a mark can stand on: those written in the chain itself.
+    let subs = |end: usize, other: usize| -> Vec<(usize, usize)> {
+        (0..d.bonds.len())
+            .filter_map(|k| {
+                let b = &d.bonds[k];
+                let x = if b.a == end { b.b } else if b.b == end { b.a } else { return None };
+                (x != other && b.order == 1 && (parent[x] == Some(end) || parent[end] == Some(x))).then_some((x, k))
+            })
+            .collect()
+    };
+    // The side of x as seen from its double-bond atom c, for a mark of sign s on their bond: the
+    // rule the reader uses ("x/c" is +, "c/x" is -).
+    let side = |c: usize, x: usize, s: i8| if parent[c] == Some(x) { s } else { -s };
+    for (bi, b) in d.bonds.iter().enumerate() {
+        let _ = bi;
+        if !mine[b.a] || b.order != 2 || !matches!(desc.bond(b.a, b.b), Some('E' | 'Z')) {
+            continue;
+        }
+        let (pa, pb) = (d.atoms[b.a].pos, d.atoms[b.b].pos);
+        let axis = pb - pa;
+        let cross = |p: egui::Pos2| axis.x * (p.y - pa.y) - axis.y * (p.x - pa.x);
+        let (xs, ys) = (subs(b.a, b.b), subs(b.b, b.a));
+        // A substituent whose bond is marked already comes first: its mark is not ours to choose.
+        let first = |v: &Vec<(usize, usize)>| v.iter().copied().find(|x| sign.contains_key(&x.1)).or(v.first().copied());
+        let (Some((x, kx)), Some((y, ky))) = (first(&xs), first(&ys)) else { return None };
+        let (cx, cy) = (cross(d.atoms[x].pos), cross(d.atoms[y].pos));
+        if cx.abs() < 1e-3 || cy.abs() < 1e-3 {
+            return None;
+        }
+        let cis = (cx > 0.0) == (cy > 0.0);
+        let sx = *sign.entry(kx).or_insert(1);
+        let want_y_side = if cis { side(b.a, x, sx) } else { -side(b.a, x, sx) };
+        // side(b, y, s) = want  =>  s = want where y is written first, -want otherwise.
+        let sy = if parent[b.b] == Some(y) { want_y_side } else { -want_y_side };
+        match sign.get(&ky) {
+            Some(&have) if have != sy => return None,
+            _ => {
+                sign.insert(ky, sy);
+            }
+        }
+    }
+    // A double bond that is not E or Z must not look stated: marks on both of its sides would
+    // make it so, as they can in a run of conjugated bonds.
+    for b in &d.bonds {
+        if mine[b.a] && b.order == 2 && desc.bond(b.a, b.b) == Some(crate::cip::UNDEFINED) {
+            let marked = |end: usize, other: usize| subs(end, other).iter().any(|x| sign.contains_key(&x.1));
+            if marked(b.a, b.b) && marked(b.b, b.a) {
+                return None;
+            }
+        }
+    }
+    Some(sign.into_iter().map(|(k, s)| (k, if s > 0 { '/' } else { '\\' })).collect())
+}
+
+fn write_smiles_with(d0: &Doc, stereo: bool) -> String {
     // A delocalized drawing is written in its localized form: SMILES has no way to say that the
     // centre belongs to no one place of the ring or chain (P-76).
     if let Some(k) = crate::iupac::delocalized_kekule(d0) {
-        return write_smiles(&k);
+        return write_smiles_with(&k, stereo);
     }
     let d = plain_atoms(d0);
     let adj = d.adjacency();
@@ -639,6 +710,24 @@ pub fn write_smiles(d0: &Doc) -> String {
             }
         }
         dfs(start, &adj, &mut visited, &mut tree_bond);
+        // The atom each atom is written after, for the direction of the "/" marks.
+        let mut marks: HashMap<usize, char> = HashMap::new();
+        if stereo && d.bonds.iter().any(|b| b.order == 2) {
+            let mut parent: Vec<Option<usize>> = vec![None; d.atoms.len()];
+            let mut seen = vec![false; d.atoms.len()];
+            let mut stack = vec![start];
+            seen[start] = true;
+            while let Some(u) = stack.pop() {
+                for &(v, b) in &adj[u] {
+                    if tree_bond[b] && !seen[v] {
+                        seen[v] = true;
+                        parent[v] = Some(u);
+                        stack.push(v);
+                    }
+                }
+            }
+            marks = direction_marks(&d, &parent, &seen).unwrap_or_default();
+        }
         let mut out = String::new();
         let mut open: HashMap<usize, u32> = HashMap::new();
         let mut used_digits: Vec<bool> = vec![false; 100];
@@ -661,6 +750,7 @@ pub fn write_smiles(d0: &Doc) -> String {
             open: &mut HashMap<usize, u32>,
             used: &mut Vec<bool>,
             out: &mut String,
+            marks: &HashMap<usize, char>,
         ) {
             done[u] = true;
             out.push_str(&atom_smiles(d, u));
@@ -687,14 +777,17 @@ pub fn write_smiles(d0: &Doc) -> String {
                 if !last {
                     out.push('(');
                 }
+                if let Some(m) = marks.get(b) {
+                    out.push(*m);
+                }
                 out.push_str(bond_sym(d.bonds[*b].order));
-                write(*v, Some(*b), d, adj, tree, done, open, used, out);
+                write(*v, Some(*b), d, adj, tree, done, open, used, out, marks);
                 if !last {
                     out.push(')');
                 }
             }
         }
-        write(start, None, &d, &adj, &tree_bond, &mut done, &mut open, &mut used_digits, &mut out);
+        write(start, None, &d, &adj, &tree_bond, &mut done, &mut open, &mut used_digits, &mut out, &marks);
         parts.push(out);
     }
     parts.join(".")

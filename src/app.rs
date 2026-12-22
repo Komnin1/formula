@@ -1084,13 +1084,13 @@ impl App {
                 Ok(()) if cut => msg = tr("Cut as a picture with the structure inside: paste it into Word or PowerPoint, or copy it back from there to edit it here").to_string(),
                 Ok(()) => msg = tr("Copied as a picture with the structure inside: paste it into Word or PowerPoint, or copy it back from there to edit it here").to_string(),
                 Err(e) => {
-                    ctx.copy_text(formats::write_smiles(&part));
+                    ctx.copy_text(formats::write_smiles_stereo(&part));
                     msg = trf!("Couldn't put a picture on the clipboard ({}); copied SMILES text instead", e);
                 }
             }
             self.clipboard = Some((part, cdxml));
         } else {
-            let smi = formats::write_smiles(&part);
+            let smi = formats::write_smiles_stereo(&part);
             ctx.copy_text(smi.clone());
             self.clipboard = Some((part, smi));
             msg = if cut { tr("Cut (as a drawing, and as SMILES text for other apps)") } else { tr("Copied (as a drawing, and as SMILES text for other apps)") }.to_string();
@@ -1946,7 +1946,7 @@ impl App {
         } else {
             None
         };
-        self.analysis = Analysis { key, lines, total_formula: parts.join(" · "), warnings, smiles: if sub.atoms.is_empty() { String::new() } else { formats::write_smiles(&sub) }, chem, salt };
+        self.analysis = Analysis { key, lines, total_formula: parts.join(" · "), warnings, smiles: if sub.atoms.is_empty() { String::new() } else { formats::write_smiles_stereo(&sub) }, chem, salt };
     }
 }
 
@@ -1975,7 +1975,7 @@ pub fn write_doc_file(doc: &Doc, p: &std::path::Path) -> Result<(), String> {
         "sdf" | "sd" => formats::write_sdf(doc).into_bytes(),
         "rxn" => formats::write_rxn_v2000(doc).into_bytes(),
         "cml" => formats::write_cml(doc).into_bytes(),
-        "smi" | "smiles" => format!("{}\n", formats::write_smiles(doc)).into_bytes(),
+        "smi" | "smiles" => format!("{}\n", formats::write_smiles_stereo(doc)).into_bytes(),
         "fasta" | "fa" | "fas" | "faa" | "fna" | "ffn" => crate::sequence::doc_to_fasta(doc)?.into_bytes(),
         other => return Err(trf!("can't write .{} files from the command line", other)),
     };
