@@ -13,6 +13,14 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.136
+
+- An N=N double bond whose configuration the drawing leaves open takes the capital xi again,
+  as every double bond that can have two configurations does (Blue Book P-91.2.1.2.1,
+  P-93.4.2.1.3): "(Ξ)-diphenyldiazene", "4-[(Ξ)-phenyldiazenyl]phenol",
+  "(1Ξ)-1,3-diphenyltriaz-1-ene", "(Ξ)-diphenyldiazene oxide". This takes back the change of
+  0.0.129. A name written without a descriptor is still read, as a bond of open configuration.
+
 ## 0.0.135
 
 - Fused ring systems with a ring that is not six-membered are numbered from their drawing, as

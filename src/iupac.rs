@@ -8041,12 +8041,9 @@ fn descs(d: &Doc) -> crate::cip::Descriptors {
     let given = PART_DESCRIPTORS.with(|p| {
         p.borrow().iter().rev().find(|(pos, _)| (d.atoms.len() == pos.len() || d.atoms.len() == pos.len() + 1) && pos.iter().zip(&d.atoms).all(|(p, a)| *p == a.pos)).map(|x| crate::cip::Descriptors { centres: x.1.centres.clone(), bonds: x.1.bonds.clone() })
     });
-    let mut out = given.unwrap_or_else(|| crate::cip::descriptors(d));
-    // An N=N bond whose configuration the drawing leaves open is named without a descriptor,
-    // as the Blue Book writes its azo compounds and triazenes ("diphenyldiazene",
-    // "1,3-diphenyltriaz-1-ene", P-68.3.1.3); a stated one keeps its E or Z.
-    out.bonds.retain(|&(a, b), c| *c != crate::cip::UNDEFINED || !(d.atoms.get(a).is_some_and(|x| x.el == 7) && d.atoms.get(b).is_some_and(|x| x.el == 7)));
-    out
+    // Every double bond that can have two configurations takes a descriptor, an N=N one too
+    // (P-93.4.2.1.3); one the drawing leaves open takes the capital xi (P-91.2.1.2.1).
+    given.unwrap_or_else(|| crate::cip::descriptors(d))
 }
 
 /// Name a part of `whole` with the whole's descriptors. `kept` are the whole's atoms the part

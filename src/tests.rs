@@ -4324,7 +4324,7 @@ fn an_unstated_double_bond_is_of_unspecified_configuration() {
         // Not on the bond to a stereocentre.
         ("C[C@H](O)C=CC", "(2S,3\u{39e})-pent-3-en-2-ol", 1),
         ("CC=NO", "(\u{39e})-N-hydroxyethanimine", 1),
-        ("c1ccccc1N=Nc1ccccc1", "diphenyldiazene", 1),
+        ("c1ccccc1N=Nc1ccccc1", "(\u{39e})-diphenyldiazene", 1),
     ] {
         let d = smi(s);
         assert_eq!(name(&d), want, "{s}");
@@ -4627,7 +4627,7 @@ fn unsubstituted_groups_take_di_and_tri() {
         ("S=C(n1ccnc1)n1ccnc1", "di(1H-imidazol-1-yl)methanethione"),
         ("OC(c1ccco1)C(=O)c1ccco1", "1,2-di(furan-2-yl)-2-hydroxyethan-1-one"),
         ("CC(C)P(C(C)C)C(C)C", "tri(propan-2-yl)phosphane"),
-        ("CC(C)OC(=O)N=NC(=O)OC(C)C", "di(propan-2-yl) diazenedicarboxylate"),
+        ("CC(C)OC(=O)N=NC(=O)OC(C)C", "di(propan-2-yl) (\u{39e})-diazenedicarboxylate"),
         ("O=C(N(C(=O)C1CCCCC1)C(=O)C1CCCCC1)C1CCCCC1", "N,N-di(cyclohexanecarbonyl)cyclohexanecarboxamide"),
         ("CCC(C)OC(=O)CCC(=O)OC(C)CC", "di(butan-2-yl) butanedioate"),
         ("CC[C@H](C)OC(=O)CCC(=O)O[C@@H](C)CC", "bis[(2S)-butan-2-yl] butanedioate"),
@@ -4834,13 +4834,13 @@ fn nitrogen_and_phosphorus_of_p_68_3() {
         let back = crate::iupac::name_to_structure(want).unwrap_or_else(|| panic!("{} unread", want));
         assert!(names::same_structure(&back, &formats::parse_smiles(smi).unwrap()), "{}", want);
     }
-    // An N=N bond left open takes no descriptor; a stated one keeps its letter, and the
-    // undefined mark is still read.
+    // An N=N bond left open takes the capital xi, as any double bond does (P-91.2.1.2.1,
+    // P-93.4.2.1.3); a stated one has its letter, and a name without either reads as open.
     for (smi, want) in [
-        ("c1ccccc1N=Nc1ccccc1", "diphenyldiazene"),
+        ("c1ccccc1N=Nc1ccccc1", "(\u{39e})-diphenyldiazene"),
         ("c1ccccc1/N=N/c1ccccc1", "(E)-diphenyldiazene"),
         ("c1ccccc1/N=N\\c1ccccc1", "(Z)-diphenyldiazene"),
-        ("Oc1ccc(N=Nc2ccccc2)cc1", "4-(phenyldiazenyl)phenol"),
+        ("Oc1ccc(N=Nc2ccccc2)cc1", "4-[(\u{39e})-phenyldiazenyl]phenol"),
         ("Oc1ccc(/N=N/c2ccccc2)cc1", "4-[(E)-phenyldiazenyl]phenol"),
         ("c1ccccc1/N=[N+](\\[O-])c1ccccc1", "(E)-diphenyldiazene oxide"),
         ("ON=C(C)CC", "(2\u{39e})-N-hydroxybutan-2-imine"),
@@ -4849,8 +4849,8 @@ fn nitrogen_and_phosphorus_of_p_68_3() {
         let back = names::name_to_structure(want).unwrap_or_else(|| panic!("{} unread", want));
         assert_eq!(names::structure_names(&back).0.unwrap_or_default(), want, "back from {}", want);
     }
-    let back = names::name_to_structure("(\u{39e})-diphenyldiazene").unwrap();
-    assert_eq!(names::structure_names(&back).0.unwrap_or_default(), "diphenyldiazene");
+    let back = names::name_to_structure("diphenyldiazene").unwrap();
+    assert_eq!(names::structure_names(&back).0.unwrap_or_default(), "(\u{39e})-diphenyldiazene");
     // The older names still read.
     for (old, smi) in [
         ("N,O-dimethylhydroxylamine", "CONC"),
@@ -5091,8 +5091,8 @@ fn the_imines_and_other_parents_of_nitrogen() {
         ("C1(=CC=CC=C1)ON", "O-phenylhydroxylamine"),
         ("CONC", "N-methoxymethanamine"),
         // Azoxy compounds are the oxides of diazenes (P-68.3.1.3.3.1).
-        ("C1(=CC=CC=C1)N=[N+](C1=CC=CC=C1)[O-]", "diphenyldiazene oxide"),
-        ("ClC1=C(C=CC2=CC=CC=C12)N=[N+](C1=CC=CC=C1)[O-]", "(1-chloronaphthalen-2-yl)(phenyl)diazene 2-oxide"),
+        ("C1(=CC=CC=C1)N=[N+](C1=CC=CC=C1)[O-]", "(\u{39e})-diphenyldiazene oxide"),
+        ("ClC1=C(C=CC2=CC=CC=C12)N=[N+](C1=CC=CC=C1)[O-]", "(1\u{39e})-(1-chloronaphthalen-2-yl)(phenyl)diazene 2-oxide"),
         // Formazan, numbered along its chain (P-68.3.1.3.5).
         ("N=NC=NN", "formazan"),
         ("C1(=CC=CC=C1)C(N=N)=NNC1=CC=CC=C1", "3,5-diphenylformazan"),
@@ -5297,9 +5297,9 @@ fn chains_of_like_heteroatoms_are_parents() {
         ("CN(N)C", "1,1-dimethylhydrazine"),
         ("c1ccccc1NN", "phenylhydrazine"),
         ("CNNNN", "1-methyltetraazane"),
-        ("c1ccccc1N=Nc1ccccc1", "diphenyldiazene"),
-        ("C(=C)N=NC", "ethenyl(methyl)diazene"),
-        ("c1ccccc1N=NNc1ccccc1", "1,3-diphenyltriaz-1-ene"),
+        ("c1ccccc1N=Nc1ccccc1", "(\u{39e})-diphenyldiazene"),
+        ("C(=C)N=NC", "(\u{39e})-ethenyl(methyl)diazene"),
+        ("c1ccccc1N=NNc1ccccc1", "(1\u{39e})-1,3-diphenyltriaz-1-ene"),
         // the group's carbon sits outside the chain, as it does outside a ring
         ("NNC(N)=O", "hydrazinecarboxamide"),
         ("NNC(=O)OC", "methyl hydrazinecarboxylate"),
