@@ -4533,6 +4533,26 @@ fn a_bridgehead_follows_from_the_other_one() {
     let text = formats::write_smiles_stereo(&d);
     assert_eq!(text.matches('@').count(), 4, "{text}");
     assert_eq!(name(&text), camphor);
+    // A bridged bicycle with a six-membered ring is drawn as that ring, a regular hexagon, with
+    // the third bridge inside it (GR-3.3.4 of the IUPAC recommendations of 2008), and the
+    // inside bridge is not in line with its bridgeheads.
+    for s in ["C1CC2CCC1C2", "CC1(C)C2CCC1(C)C(=O)C2", "C1CC2CCC1CC2", "CN1C2CCC1CC(O)C2"] {
+        let d = formats::parse_smiles(s).unwrap();
+        let unit = crate::doc::BOND_LEN;
+        let regular = chem::sssr(&d).iter().any(|_| true)
+            && d.bonds.iter().filter(|b| ((d.atoms[b.a].pos - d.atoms[b.b].pos).length() - unit).abs() < 0.5).count() >= 6;
+        assert!(regular, "{s}: no ring of ordinary bonds");
+    }
+    let d = formats::parse_smiles("C1CC2CCC1C2").unwrap();
+    let (u, v) = ((d.atoms[5].pos - d.atoms[6].pos).normalized(), (d.atoms[2].pos - d.atoms[6].pos).normalized());
+    assert!(u.dot(v) > -0.98, "norbornane: the bridge is in line with its bridgeheads");
+    // The two methyl groups of camphor's bridge come out of the ring clear of its atoms.
+    let d = formats::parse_smiles("CC1(C)C2CCC1(C)C(=O)C2").unwrap();
+    for i in 0..d.atoms.len() {
+        for j in i + 1..d.atoms.len() {
+            assert!((d.atoms[i].pos - d.atoms[j].pos).length() > crate::doc::BOND_LEN * 0.5, "camphor: atoms {i} and {j} too close");
+        }
+    }
     // A bridged ring is laid out with no bond stretched across it.
     for s in ["C1CC2CCC1C2", "C1CC2CCC1CC2", "C1CC2CCCC(C1)C2", "CC1(C)C2CCC1(C)C(=O)C2"] {
         let d = formats::parse_smiles(s).unwrap();

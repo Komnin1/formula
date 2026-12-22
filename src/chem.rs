@@ -590,6 +590,10 @@ pub fn layout(doc: &mut Doc) {
     let adj = doc.adjacency();
     let mut placed = vec![false; n];
     let mut ring_done = vec![false; rings.len()];
+    let units = bicycles(doc, &rings);
+    // One-atom bridges drawn inside a ring with two groups on them: the groups go out side by
+    // side through the far edge of the ring, closer together than elsewhere.
+    let mut narrow: std::collections::HashSet<usize> = std::collections::HashSet::new();
     let mut x_offset = 0.0f32;
     for comp in doc.fragments() {
         let start = comp
@@ -599,7 +603,19 @@ pub fn layout(doc: &mut Doc) {
             .unwrap_or(comp[0]);
         // Place the starting point (a whole ring if it is in one).
         let mut queue: VecDeque<usize> = VecDeque::new();
-        if let Some(ri) = rings.iter().position(|r| r.contains(&start)) {
+        if let Some((unit, k)) = units.iter().find_map(|u| u.choice(None).map(|k| (u, k))).filter(|(u, _)| u.atoms().contains(&start)) {
+            let (base, inside) = unit.drawing(k);
+            place_polygon(doc, &base, None, &mut placed, pos2(x_offset, 0.0));
+            place_bridges(doc, &inside, &mut placed, unit.crowded(k));
+            if unit.crowded(k) {
+                narrow.insert(unit.bridges[k][0]);
+            }
+            ring_done[unit.rings.0] = true;
+            ring_done[unit.rings.1] = true;
+            for a in unit.atoms() {
+                queue.push_back(a);
+            }
+        } else if let Some(ri) = rings.iter().position(|r| r.contains(&start)) {
             place_polygon(doc, &rings[ri], None, &mut placed, pos2(x_offset, 0.0));
             ring_done[ri] = true;
             for &a in &rings[ri] {
@@ -616,6 +632,25 @@ pub fn layout(doc: &mut Doc) {
             for (ri, r) in rings.iter().enumerate() {
                 if ring_done[ri] || !r.contains(&u) {
                     continue;
+                }
+                // A bridged bicycle reached through one atom only is drawn whole: its base ring
+                // as a regular polygon and the remaining bridge inside it.
+                if let Some(unit) = units.iter().find(|x| x.rings.0 == ri || x.rings.1 == ri) {
+                    let fresh = unit.atoms().iter().filter(|&&a| placed[a]).count() == 1 && !ring_done[unit.rings.0] && !ring_done[unit.rings.1];
+                    if let Some(k) = unit.choice(Some(u)).filter(|_| fresh) {
+                        let (base, inside) = unit.drawing(k);
+                        place_ring_from(doc, &base, &mut placed);
+                        place_bridges(doc, &inside, &mut placed, unit.crowded(k));
+                        if unit.crowded(k) {
+                            narrow.insert(unit.bridges[k][0]);
+                        }
+                        ring_done[unit.rings.0] = true;
+                        ring_done[unit.rings.1] = true;
+                        for a in unit.atoms() {
+                            queue.push_back(a);
+                        }
+                        continue;
+                    }
                 }
                 ring_done[ri] = true;
                 place_ring_from(doc, r, &mut placed);
@@ -634,7 +669,13 @@ pub fn layout(doc: &mut Doc) {
                 .filter(|x| placed[x.0])
                 .map(|x| (doc.atoms[x.0].pos - p).normalized())
                 .collect();
-            let dirs = spread_dirs(doc, u, &pdirs, todo.len(), &mut flip);
+            let dirs = if narrow.contains(&u) && pdirs.len() == 2 && todo.len() == 2 {
+                let sum = pdirs[0] + pdirs[1];
+                let out = if sum.length() > 1e-3 { -sum.normalized() } else { rot(pdirs[0], std::f32::consts::FRAC_PI_2) };
+                vec![rot(out, 25f32.to_radians()), rot(out, -25f32.to_radians())]
+            } else {
+                spread_dirs(doc, u, &pdirs, todo.len(), &mut flip)
+            };
             for (k, v) in todo.iter().enumerate() {
                 doc.atoms[*v].pos = p + dirs[k] * BOND_LEN;
                 placed[*v] = true;
@@ -708,6 +749,109 @@ fn spread_dirs(doc: &Doc, u: usize, pdirs: &[Vec2], k: usize, flip: &mut HashMap
         .collect()
 }
 
+/// Two rings with a chain of three or more atoms in common: a bridged bicycle, three bridges
+/// between two bridgeheads.
+struct Bicycle {
+    /// The two rings, as numbered in the ring list.
+    rings: (usize, usize),
+    heads: (usize, usize),
+    /// The three bridges, each from the first bridgehead to the second, with what hangs on them.
+    bridges: [Vec<usize>; 3],
+    loads: [usize; 3],
+}
+
+impl Bicycle {
+    fn atoms(&self) -> Vec<usize> {
+        let mut v = vec![self.heads.0, self.heads.1];
+        for b in &self.bridges {
+            v.extend(b);
+        }
+        v
+    }
+
+    /// Which bridge is drawn inside the ring the other two make (ring drawings, GR-3.3.4 of
+    /// the IUPAC recommendations of 2008): the choice that leaves a six-membered ring whole
+    /// comes first, then the bridge that carries least, then the shortest one. `through` is an
+    /// atom already drawn, which has to be on the outer ring.
+    fn choice(&self, through: Option<usize>) -> Option<usize> {
+        (0..3)
+            .filter(|&k| through.is_none_or(|a| !self.bridges[k].contains(&a)))
+            .min_by_key(|&k| {
+                let ring: usize = 2 + (0..3).filter(|&j| j != k).map(|j| self.bridges[j].len()).sum::<usize>();
+                (ring != 6, self.loads[k], self.bridges[k].len(), ring)
+            })
+    }
+
+    /// A one-atom bridge with two groups on it, which needs more room inside the ring.
+    fn crowded(&self, k: usize) -> bool {
+        self.bridges[k].len() == 1 && self.loads[k] >= 2
+    }
+
+    /// The outer ring in order, and the ring whose remaining atoms are the inside bridge.
+    fn drawing(&self, k: usize) -> (Vec<usize>, Vec<usize>) {
+        // The inside bridge is bent towards the second of the two outer bridges: the one that
+        // carries less, so that what hangs on the inside bridge comes out where there is room.
+        let mut others: Vec<usize> = (0..3).filter(|&j| j != k).collect();
+        others.sort_by_key(|&j| std::cmp::Reverse(self.loads[j]));
+        let mut base = vec![self.heads.0];
+        base.extend(&self.bridges[others[0]]);
+        base.push(self.heads.1);
+        base.extend(self.bridges[others[1]].iter().rev());
+        let mut inside = vec![self.heads.0];
+        inside.extend(&self.bridges[k]);
+        inside.push(self.heads.1);
+        inside.extend(self.bridges[others[0]].iter().rev());
+        (base, inside)
+    }
+}
+
+fn bicycles(doc: &Doc, rings: &[Vec<usize>]) -> Vec<Bicycle> {
+    let mut found: Vec<Bicycle> = Vec::new();
+    let mut times = vec![0usize; rings.len()];
+    for i in 0..rings.len() {
+        for j in i + 1..rings.len() {
+            let n = rings[i].len();
+            let shared = |a: usize| rings[j].contains(&a);
+            let count = rings[i].iter().filter(|&&a| shared(a)).count();
+            if count < 3 || count >= n || count >= rings[j].len() {
+                continue;
+            }
+            // The shared atoms have to be one run of the ring.
+            let Some(first) = (0..n).find(|&k| shared(rings[i][k]) && !shared(rings[i][(k + n - 1) % n])) else { continue };
+            let run: Vec<usize> = (0..count).map(|k| rings[i][(first + k) % n]).collect();
+            if !run.iter().all(|&a| shared(a)) {
+                continue;
+            }
+            let (p, q) = (run[0], run[count - 1]);
+            let middle: Vec<usize> = run[1..count - 1].to_vec();
+            // The rest of each ring, from the first bridgehead to the second.
+            let mut own_i: Vec<usize> = (count..n).map(|k| rings[i][(first + k) % n]).collect();
+            own_i.reverse();
+            let m = rings[j].len();
+            let Some(at) = rings[j].iter().position(|&a| a == p) else { continue };
+            let step = if run.contains(&rings[j][(at + 1) % m]) { m - 1 } else { 1 };
+            let mut own_j = Vec::new();
+            let mut k = (at + step) % m;
+            while rings[j][k] != q && own_j.len() <= m {
+                own_j.push(rings[j][k]);
+                k = (k + step) % m;
+            }
+            if own_j.len() != m - count || own_i.is_empty() || own_j.is_empty() || doc.find_bond(p, q).is_some() {
+                continue;
+            }
+            let all: Vec<usize> = [vec![p, q], middle.clone(), own_i.clone(), own_j.clone()].concat();
+            let load = |b: &Vec<usize>| -> usize { b.iter().map(|&a| doc.neighbors(a).iter().filter(|x| !all.contains(x)).count()).sum() };
+            let loads = [load(&middle), load(&own_i), load(&own_j)];
+            times[i] += 1;
+            times[j] += 1;
+            found.push(Bicycle { rings: (i, j), heads: (p, q), bridges: [middle, own_i, own_j], loads });
+        }
+    }
+    // A ring that belongs to two such pairs is part of something larger; the general layout has it.
+    found.retain(|u| times[u.rings.0] == 1 && times[u.rings.1] == 1);
+    found
+}
+
 fn place_polygon(doc: &mut Doc, ring: &[usize], _: Option<()>, placed: &mut [bool], center: Pos2) {
     use std::f32::consts::{PI, TAU};
     let n = ring.len();
@@ -761,7 +905,7 @@ fn place_ring_from(doc: &mut Doc, ring: &[usize], placed: &mut [bool]) {
             placed[atom] && (doc.atoms[atom].pos - (c + vec2(ang.cos(), ang.sin()) * r)).length() > BOND_LEN * 0.2
         });
         if bridged {
-            place_bridges(doc, ring, placed);
+            place_bridges(doc, ring, placed, false);
             return;
         }
         // Walk backwards from a so that ring order is respected.
@@ -808,7 +952,7 @@ fn place_ring_from(doc: &mut Doc, ring: &[usize], placed: &mut [bool]) {
 /// two placed atoms and goes on an arc of ordinary bonds from one to the other, on the side
 /// where it keeps clear of what is already drawn, or on a flatter line where neither side is
 /// free (the third bridge of bicyclo[2.2.2]octane).
-fn place_bridges(doc: &mut Doc, ring: &[usize], placed: &mut [bool]) {
+fn place_bridges(doc: &mut Doc, ring: &[usize], placed: &mut [bool], roomy: bool) {
     let n = ring.len();
     let Some(first) = (0..n).find(|&k| placed[ring[k]] && !placed[ring[(k + 1) % n]]) else { return };
     let mut k = first;
@@ -860,7 +1004,10 @@ fn place_bridges(doc: &mut Doc, ring: &[usize], placed: &mut [bool]) {
                 }
                 least
             };
-            let tries = [arc.clone(), mirror(&arc), flat.clone(), mirror(&flat)];
+            // A bridge that would lie straight along the chord is bent aside: three atoms in a
+            // line with a bond between the outer two cannot be read.
+            let bent: Vec<Vec2> = (1..=m).map(|j| along * (dist * j as f32 / seg) + nrm * (BOND_LEN * if roomy { 0.5 } else { 0.36 })).collect();
+            let tries = if want >= seg - 0.02 { [bent.clone(), mirror(&bent), flat.clone(), mirror(&flat)] } else { [arc.clone(), mirror(&arc), flat.clone(), mirror(&flat)] };
             let pick = tries
                 .iter()
                 .find(|v| clear(v) >= BOND_LEN * 0.52)

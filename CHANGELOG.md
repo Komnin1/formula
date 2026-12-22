@@ -13,6 +13,17 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.122
+
+- Bridged ring systems read from SMILES or made from a name are drawn the way the IUPAC
+  recommendations on structure diagrams (2008, GR-3.3.4) prefer. A six-membered ring stays a
+  regular hexagon and the remaining bridge is drawn inside it: norbornane and camphor as a
+  hexagon with the one-carbon bridge inside, bicyclo[2.2.2]octane as a hexagon with the third
+  bridge inside. Where there is a choice, the bridge that carries no substituents goes inside.
+- A bridge is never drawn in one line with its two bridgeheads, and the two methyl groups of
+  a bridge such as camphor's come out of the ring side by side, clear of its atoms.
+- Names and configuration are unchanged by this.
+
 ## 0.0.121
 
 - The two bridgeheads of a small bridged ring system both get their R or S. In camphor or a
