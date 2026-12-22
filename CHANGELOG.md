@@ -13,6 +13,24 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.127
+
+Amides by the Blue Book's P-66.1.
+
+- An open-chain imide is the N-acyl derivative of its senior amide: "N-acetylbenzamide",
+  "N-formylformamide", "N-acetyl-N-cyclopentylacetamide", "N-(furan-2-carbonyl)furan-2-carboxamide".
+  The amide of a ring's acid comes before a chain's, then the larger one.
+- An acyl or sulfonyl urea is named on the amide or sulfonamide, which is senior:
+  "N-carbamoylbenzamide", "N-carbamoylbenzenesulfonamide", "N-(butylcarbamoyl)-4-methylbenzene-1-
+  sulfonamide". The older forms ("benzoylurea") are still read.
+- A urea with one compound group is written with its locant: "N-(butan-2-yl)selenourea",
+  "N-(propan-2-ylidene)urea"; "methylurea" and "phenylurea" stay as they are.
+- Cyanamide: "cyanamide", "diethylcyanamide", "(propan-2-yl)cyanamide".
+- Esters of carbamimidic and carbamimidothioic acid: "ethyl N-phenylcarbamimidate", "ethyl
+  N,N-dimethylcarbamimidothioate".
+- Prefixes: "oxamoyl" ("2-oxamoylpyridine-3-carboxylic acid") and the amido prefix with a group
+  on its nitrogen ("2-(N-methylpropanamido)benzene-1-sulfonic acid").
+
 ## 0.0.126
 
 The class names of 0.0.124 and 0.0.125 now carry their stereodescriptors.

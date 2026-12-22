@@ -4616,6 +4616,60 @@ fn class_names_carry_descriptors() {
     }
 }
 
+/// Amides of P-66.1: open-chain imides as N-acyl amides, acyl ureas, cyanamide, esters of
+/// carbamimidic acid, the prefixes "oxamoyl" and "N-methyl…amido".
+#[test]
+fn amides_of_p_66_1() {
+    let name = |smi: &str| names::structure_names(&formats::parse_smiles(smi).unwrap()).0.unwrap_or_default();
+    for (smi, want) in [
+        ("O=CNC=O", "N-formylformamide"),
+        ("CC(=O)NC(=O)c1ccccc1", "N-acetylbenzamide"),
+        ("O=C(c1ccccc1)NC(C)=O", "N-acetylbenzamide"),
+        ("CC(=O)NC(=O)CC", "N-acetylpropanamide"),
+        ("CC(=O)N(C(=O)c1ccccc1)C(=O)CCCl", "N-acetyl-N-(3-chloropropanoyl)benzamide"),
+        ("CC(=O)N(C(C)=O)C1CCCC1", "N-acetyl-N-cyclopentylacetamide"),
+        ("O=C(NC(=O)c1ccco1)c1ccco1", "N-(furan-2-carbonyl)furan-2-carboxamide"),
+        ("NC(=O)NC(=O)c1ccccc1", "N-carbamoylbenzamide"),
+        ("O=C(c1ccccc1)NC(N)=O", "N-carbamoylbenzamide"),
+        ("NC(=O)NC(=O)Cc1ccccc1", "N-carbamoyl-2-phenylacetamide"),
+        ("NC(=O)NS(=O)(=O)c1ccccc1", "N-carbamoylbenzenesulfonamide"),
+        ("CCCCNC(=O)NS(=O)(=O)c1ccc(C)cc1", "N-(butylcarbamoyl)-4-methylbenzene-1-sulfonamide"),
+        // Ureas: a compound group is written with its locant, a simple one without.
+        ("CNC(N)=O", "methylurea"),
+        ("CC(C)=NC(N)=O", "N-(propan-2-ylidene)urea"),
+        ("CCC(C)NC(N)=[Se]", "N-(butan-2-yl)selenourea"),
+        ("N#CN", "cyanamide"),
+        ("CCN(CC)C#N", "diethylcyanamide"),
+        ("CC(C)NC#N", "(propan-2-yl)cyanamide"),
+        ("CCN(C)C#N", "ethyl(methyl)cyanamide"),
+        // The cyano group stays a prefix on an amide, and the nitrile a suffix on a ring.
+        ("CC(=O)NC#N", "N-cyanoacetamide"),
+        ("N#CN1CCCC1", "pyrrolidine-1-carbonitrile"),
+        ("N=C(OCC)Nc1ccccc1", "ethyl N-phenylcarbamimidate"),
+        ("N=C(OCC)N(c1ccccc1)c1ccccc1", "ethyl N,N-diphenylcarbamimidate"),
+        ("CNC(=N)SCC", "ethyl N-methylcarbamimidothioate"),
+        ("CN(C)C(=N)SCC", "ethyl N,N-dimethylcarbamimidothioate"),
+        ("NC(=N)OCC", "ethyl carbamimidate"),
+        ("NC(=O)C(=O)c1ncccc1C(O)=O", "2-oxamoylpyridine-3-carboxylic acid"),
+        ("CCC(=O)N(C)c1ccccc1S(O)(=O)=O", "2-(N-methylpropanamido)benzene-1-sulfonic acid"),
+        ("CC(=O)N(C)c1ccc(C(O)=O)cc1", "4-(N-methylacetamido)benzoic acid"),
+        // An acyl group on a carbamate's nitrogen is named as before.
+        ("CC(=O)Nc1ccc(C(O)=O)cc1", "4-acetamidobenzoic acid"),
+    ] {
+        assert_eq!(name(smi), want, "{smi}");
+        let back = crate::names::name_to_structure(want).unwrap_or_else(|| panic!("{want} does not read"));
+        assert!(crate::names::same_structure(&back, &formats::parse_smiles(smi).unwrap()), "{want} reads as another structure");
+    }
+    // The imino nitrogen is N′.
+    let back = crate::names::name_to_structure("ethyl N′-methyl-N,N-diphenylcarbamimidate").unwrap();
+    assert!(crate::names::same_structure(&back, &formats::parse_smiles("CN=C(OCC)N(c1ccccc1)c1ccccc1").unwrap()));
+    // The older names are still read.
+    for (old, smi) in [("benzoylurea", "NC(=O)NC(=O)c1ccccc1"), ("(butan-2-yl)selenourea", "CCC(C)NC(N)=[Se]"), ("(diethylamino)methanenitrile", "CCN(CC)C#N")] {
+        let back = crate::names::name_to_structure(old).unwrap_or_else(|| panic!("{old} does not read"));
+        assert!(crate::names::same_structure(&back, &formats::parse_smiles(smi).unwrap()), "{old}");
+    }
+}
+
 /// Acid halides and pseudohalides (P-65.5): the acyl group and then the classes, in alphabetical
 /// order; the names are read back, and so are the older names of a group and a class.
 #[test]
