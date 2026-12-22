@@ -13,6 +13,12 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.123
+
+- The drawing of bridged rings of 0.0.122 now applies to every structure of an input that
+  holds several (a salt, a mixture, several SMILES joined by dots). In 0.0.122 only the first
+  bridged structure got it, and the others could come out distorted.
+
 ## 0.0.122
 
 - Bridged ring systems read from SMILES or made from a name are drawn the way the IUPAC

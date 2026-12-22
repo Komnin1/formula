@@ -603,7 +603,7 @@ pub fn layout(doc: &mut Doc) {
             .unwrap_or(comp[0]);
         // Place the starting point (a whole ring if it is in one).
         let mut queue: VecDeque<usize> = VecDeque::new();
-        if let Some((unit, k)) = units.iter().find_map(|u| u.choice(None).map(|k| (u, k))).filter(|(u, _)| u.atoms().contains(&start)) {
+        if let Some((unit, k)) = units.iter().find(|u| u.atoms().contains(&start)).and_then(|u| u.choice(None).map(|k| (u, k))) {
             let (base, inside) = unit.drawing(k);
             place_polygon(doc, &base, None, &mut placed, pos2(x_offset, 0.0));
             place_bridges(doc, &inside, &mut placed, unit.crowded(k));

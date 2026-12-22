@@ -4546,6 +4546,18 @@ fn a_bridgehead_follows_from_the_other_one() {
     let d = formats::parse_smiles("C1CC2CCC1C2").unwrap();
     let (u, v) = ((d.atoms[5].pos - d.atoms[6].pos).normalized(), (d.atoms[2].pos - d.atoms[6].pos).normalized());
     assert!(u.dot(v) > -0.98, "norbornane: the bridge is in line with its bridgeheads");
+    // Every structure of several gets this drawing, not only the first: each has its six
+    // ring bonds of ordinary length and no two atoms on top of each other.
+    let d = formats::parse_smiles("CC1(C)C2CCC1(C)C(=O)C2.OC1CC2CCC1C2.CC1CC2CCC1C(C)C2=O").unwrap();
+    for part in d.fragments() {
+        let even = d.bonds.iter().filter(|b| part.contains(&b.a) && ((d.atoms[b.a].pos - d.atoms[b.b].pos).length() - crate::doc::BOND_LEN).abs() < 0.5).count();
+        assert!(even >= 6, "a structure of several without its hexagon");
+        for (x, &i) in part.iter().enumerate() {
+            for &j in &part[x + 1..] {
+                assert!((d.atoms[i].pos - d.atoms[j].pos).length() > crate::doc::BOND_LEN * 0.5, "atoms {i} and {j} too close");
+            }
+        }
+    }
     // The two methyl groups of camphor's bridge come out of the ring clear of its atoms.
     let d = formats::parse_smiles("CC1(C)C2CCC1(C)C(=O)C2").unwrap();
     for i in 0..d.atoms.len() {
