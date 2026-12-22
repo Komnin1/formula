@@ -372,6 +372,10 @@ fn organic_anion(s: &str) -> Option<Anion> {
     if let Some(stem) = s.strip_suffix("ate") {
         acids.push((format!("{}ic acid", stem), false));
     }
+    // A thio suffix set off in parentheses: "propane(dithioate)" from "propane(dithioic acid)".
+    if let Some(stem) = s.strip_suffix("ate)") {
+        acids.push((format!("{}ic acid)", stem), false));
+    }
     if let Some(stem) = s.strip_suffix("ite") {
         acids.push((format!("{}ous acid", stem), false));
     }
@@ -656,7 +660,21 @@ pub fn name_smiles(name: &str) -> Option<String> {
     for basey in [false, !IN_BASE.with(|f| f.get())] {
         for i in 1..words.len() {
             let Some(cats) = words[..i].iter().map(|w| cation_word_or_base(w, basey)).collect::<Option<Vec<_>>>() else { break };
-            let Some(an) = anion_words(&words[i..].join(" "), &owords[i..owords.len().min(words.len())].join(" ")) else { continue };
+            // A counted anion on one metal: "calcium diacetate". Tried when the words do not
+            // read as they stand.
+            let counted = || -> Option<String> {
+                let mut smi = (!basey).then(|| multiplied_anion_salt(&cats, &owords[i..owords.len().min(words.len())].join(" "))).flatten()?;
+                for _ in 0..water {
+                    smi.push_str(".O");
+                }
+                Some(smi)
+            };
+            let Some(an) = anion_words(&words[i..].join(" "), &owords[i..owords.len().min(words.len())].join(" ")) else {
+                if let Some(smi) = counted() {
+                    return Some(smi);
+                }
+                continue;
+            };
             // A base's name stands before a halide or an oxoanion, never before a word that is
             // also the class word of a neutral compound: "phosphine oxide" and "dimethyl
             // sulfide" are no salts of a base.
@@ -671,6 +689,9 @@ pub fn name_smiles(name: &str) -> Option<String> {
                 for _ in 0..water {
                     smi.push_str(".O");
                 }
+                return Some(smi);
+            }
+            if let Some(smi) = counted() {
                 return Some(smi);
             }
         }
@@ -899,6 +920,7 @@ fn structure_name_with(d: &Doc, multiply: bool) -> Option<String> {
     let mut total = 0;
     // A cation with carbon (an "-ium" ion): then the numbers of mixed ions are written.
     let mut organic_cation = false;
+    let mut organic_anions = true;
     for f in &frags {
         let q: i32 = f.iter().map(|&i| d.atoms[i].charge as i32).sum();
         total += q;
@@ -914,7 +936,13 @@ fn structure_name_with(d: &Doc, multiply: bool) -> Option<String> {
             organic_cation |= p.atoms.iter().any(|a| a.el == elements::C);
             cations.push(name_cation(&p, q)?);
         } else {
-            anions.push(name_anion(&p, -q)?);
+            // The anion of an organic acid: a carbon with hydrogen on it or with another
+            // carbon beside it (not cyanide, carbonate or oxalate).
+            organic_anions &= (0..p.atoms.len()).any(|i| p.atoms[i].el == elements::C && (p.implicit_h(i) > 0 || p.neighbors(i).iter().any(|&j| p.atoms[j].el == elements::C)));
+            let n = name_anion(&p, -q)?;
+            // Acids only: alkoxides and oxalate keep the plain form.
+            organic_anions &= n.ends_with("ate") && !n.ends_with("olate") && n != "oxalate";
+            anions.push(n);
         }
     }
     if cations.is_empty() || anions.is_empty() || total != 0 {
@@ -974,12 +1002,111 @@ fn structure_name_with(d: &Doc, multiply: bool) -> Option<String> {
             None => v.join(" "),
         }
     };
-    let mut name = format!("{} {}", multiplied(cations), distinct(anions));
+    // Several anions of one organic acid on a metal: their number is written on the anion,
+    // and the metal then needs no charge number (P-65.6.2.1: "calcium diacetate", "antimony
+    // tris(3-carboxypropanoate)").
+    let mut name = if multiply && !UNCOUNTED_ANIONS.with(|c| c.get()) && !organic_cation && organic_anions && anions.len() > 1 && kinds(&anions) == 1 && kinds(&cations) == 1 {
+        let bare: Vec<String> = cations.iter().map(|c| c.rsplit_once('(').filter(|(_, r)| roman_value(&r.trim_end_matches(')').to_lowercase()).is_some()).map_or(c.clone(), |(b, _)| b.to_string())).collect();
+        format!("{} {}", multiplied(bare), multiplied_anion(&anions[0], anions.len()))
+    } else {
+        format!("{} {}", multiplied(cations), distinct(anions))
+    };
     if water > 0 {
         let h = HYDRATES.iter().find(|h| h.1 == water && h.0 != "hydrate").map(|h| h.0)?;
         name = format!("{} {}", name, h);
     }
     Some(name)
+}
+
+thread_local! {
+    /// Set while a name is made for another language: those keep the anion uncounted
+    /// ("ацетат кальция") until their own forms are settled.
+    static UNCOUNTED_ANIONS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Runs `f` with the anions of salts left uncounted.
+pub(crate) fn with_uncounted_anions<T>(f: impl FnOnce() -> T) -> T {
+    struct Back(bool);
+    impl Drop for Back {
+        fn drop(&mut self) {
+            UNCOUNTED_ANIONS.with(|c| c.set(self.0));
+        }
+    }
+    let _back = Back(UNCOUNTED_ANIONS.with(|c| c.replace(true)));
+    f()
+}
+
+/// An anion's name with its number: "diacetate", "tribenzoate" for a name with nothing in
+/// front of its parent, "bis(chloroacetate)", "tris(3-carboxypropanoate)" for any other.
+pub(crate) fn multiplied_anion(name: &str, n: usize) -> String {
+    let stem = name.strip_suffix("carboxylate").unwrap_or(name);
+    let plain = name.chars().all(|c| c.is_ascii_lowercase())
+        && !stem.contains("yl")
+        && !name.ends_with("carboxylate")
+        && !name.ends_with("sulfonate")
+        && !["chloro", "bromo", "fluoro", "iodo", "hydroxy", "amino", "nitro", "oxo", "cyano", "sulfanyl", "cyclo", "di", "tri", "tetra"].iter().any(|w| stem.contains(w));
+    let (simple, complex) = (["", "", "di", "tri", "tetra", "penta", "hexa"], ["", "", "bis", "tris", "tetrakis", "pentakis", "hexakis"]);
+    match (plain, simple.get(n), complex.get(n)) {
+        (true, Some(w), _) => format!("{w}{name}"),
+        (false, _, Some(w)) => crate::iupac::nest_enclosures(&format!("{w}({name})")),
+        _ => name.to_string(),
+    }
+}
+
+/// A counted anion word taken apart: "diacetate" gives (2, "acetate"), "bis(chloroacetate)"
+/// (2, "chloroacetate").
+pub(crate) fn counted_anion(words: &str) -> Option<(u32, &str)> {
+    [("bis", 2u32), ("tris", 3), ("tetrakis", 4), ("pentakis", 5), ("hexakis", 6)]
+        .iter()
+        .find_map(|(p, n)| {
+            let r = words.strip_prefix(p)?;
+            [('(', ')'), ('[', ']'), ('{', '}')].iter().find_map(|&(a, b)| r.strip_prefix(a).and_then(|r| r.strip_suffix(b))).map(|r| (*n, r))
+        })
+        .or_else(|| [("di", 2u32), ("tri", 3), ("tetra", 4), ("penta", 5), ("hexa", 6)].iter().find_map(|(p, n)| words.strip_prefix(p).filter(|r| !r.starts_with('(')).map(|r| (*n, r))))
+}
+
+/// The reverse of `multiplied_anion`, for one metal: "calcium diacetate", "germanium
+/// tetraacetate", "antimony tris(3-carboxypropanoate)". The number of anions gives the metal
+/// its charge.
+fn multiplied_anion_salt(cats: &[CatWord], words: &str) -> Option<String> {
+    let &[c] = cats else { return None };
+    let Cat::Element(z) = c.cat else { return None };
+    let (k, inner) = counted_anion(words)?;
+    let an = anion_words(&inner.to_lowercase(), inner)?;
+    let aq = match &an {
+        Anion::Organic(_, sites, keep) => (sites.len() as u32).checked_sub(*keep).filter(|q| *q > 0)?,
+        // "acetate" and its like stand in the table of anions.
+        Anion::Ion(smi, q) if smi.contains('C') => *q as u32,
+        _ => return None,
+    };
+    let x = c.count.unwrap_or(1);
+    if (k * aq) % x != 0 {
+        return None;
+    }
+    let q = (k * aq / x) as i32;
+    if c.q.is_some_and(|given| given != q) || !cation_like(z) {
+        return None;
+    }
+    // (Any charge the count gives: the name states it, as "rhodium diacetate" does.)
+    if q > 8 {
+        return None;
+    }
+    // The numbers are all given, so the ions are written out as they are counted.
+    let asmi = match &an {
+        Anion::Organic(d, sites, keep) => {
+            let mut d = d.clone();
+            for &i in sites.iter().take(sites.len() - *keep as usize) {
+                d.atoms[i].charge = -1;
+            }
+            formats::write_smiles(&d)
+        }
+        Anion::Ion(smi, _) => smi.to_string(),
+        Anion::Atomic(..) => return None,
+    };
+    let (csmi, _) = cation_smiles(c.cat, q);
+    let mut parts: Vec<String> = vec![csmi; x as usize];
+    parts.extend(std::iter::repeat_n(asmi, k as usize));
+    Some(parts.join("."))
 }
 
 fn name_cation(p: &Doc, q: i32) -> Option<String> {
@@ -1073,7 +1200,10 @@ fn name_anion(p: &Doc, q: i32) -> Option<String> {
         return None;
     }
     let (iupac, trivial) = crate::names::structure_names(&acid);
-    let pick = [iupac.as_deref(), trivial.as_deref()].into_iter().flatten().find(|n| n.ends_with(" acid")).map(str::to_string);
+    // A thio suffix set off in parentheses, "propane(dithioic acid)", is read here without the
+    // closing one, which goes back on the anion: "propane(dithioate)".
+    let set_off = iupac.as_deref().is_some_and(|n| n.ends_with("ic acid)"));
+    let pick = [iupac.as_deref().map(|n| if set_off { &n[..n.len() - 1] } else { n }), trivial.as_deref()].into_iter().flatten().find(|n| n.ends_with(" acid")).map(str::to_string);
     // The charge must sit on the group the name turns into "-ate": a sulfonate's O on S, a
     // carboxylate's or phenolate's O on C ("sodium 4-sulfophenolate" is the phenol's salt).
     let on = match pick.as_deref() {
@@ -1110,7 +1240,7 @@ fn name_anion(p: &Doc, q: i32) -> Option<String> {
         if a == "tartaric acid" {
             "tartrate".to_string()
         } else if let Some(s) = a.strip_suffix("ic acid") {
-            format!("{}ate", s)
+            format!("{}ate{}", s, if set_off { ")" } else { "" })
         } else if let Some(s) = a.strip_suffix("ous acid") {
             format!("{}ite", s)
         } else {

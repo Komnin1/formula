@@ -13,6 +13,35 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.125
+
+Salts and esters by the Blue Book's P-65.6.
+
+- A metal salt with several anions of one organic acid says how many: "calcium diacetate",
+  "copper diacetate", "germanium tetraacetate", "antimony tris(3-carboxypropanoate)", "calcium
+  bis(trifluoroacetate)". The metal then carries no charge number. The form without a count
+  ("calcium acetate", "copper(II) acetate") is still read, and is offered as the usual name.
+  Inorganic anions, alkoxides and oxalates are named as before, and so are names in the other
+  languages.
+- The thio suffixes of a chain are set off as the book has them: "hexane(dithioic acid)",
+  "hexanebis(dithioic acid)", "butanebis(thioic O-acid)", "sodium propane(dithioate)". The
+  older spellings ("hexanedithioic acid") are read as well.
+- Esters of a diol or polyol with one acid are named from the group of the alcohol:
+  "ethane-1,2-diyl diacetate", "propane-1,2,3-triyl triacetate", "propane-1,3-diyl
+  bis(chloroacetate)", "ethane-1,1-diyl dibutanoate", "1,4-phenylene diacetate", "methylene
+  diacetate".
+- Esters of imidic, imidothioic, thioic and dithioic acids: "methyl ethanimidate", "methyl
+  benzenecarboximidothioate", "O-ethyl propanethioate", "methyl propane(dithioate)".
+- Esters of an acid with a multiplicative name: "dimethyl 3,3′-oxydibenzoate", "ethyl methyl
+  3,3′-oxydibenzoate".
+- Esters on silicon, germanium, tin and lead, and on a ring boron or phosphorus: "trimethylsilyl
+  acetate", "borinan-1-yl acetate", "phosphinan-1-yl benzoate".
+- Thiocyanates, cyanates and selenocyanates of a hydrocarbon group: "propan-2-yl thiocyanate",
+  "phenyl cyanate".
+- All of these names are read back. Where a structure has a configuration to cite (R/S, E/Z),
+  the new ester names are not used yet and the name by prefixes, which carries the
+  descriptors, is kept.
+
 ## 0.0.124
 
 - Acid halides and pseudohalides are named the way the Blue Book prefers (P-65.5): the acyl

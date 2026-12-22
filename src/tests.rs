@@ -4502,6 +4502,74 @@ fn descriptors_do_not_depend_on_the_order_of_the_atoms() {
     assert_eq!(crate::cip::descriptors(&d).bonds.values().copied().collect::<Vec<_>>(), vec!['E']);
 }
 
+/// Salts and esters of P-65.6: counted anions, thio suffixes set off, esters of diols, of the
+/// replaced acids, of acids with multiplicative names, of silyl groups, and thiocyanates.
+#[test]
+fn salts_and_esters_of_p_65_6() {
+    let name = |smi: &str| names::structure_names(&formats::parse_smiles(smi).unwrap()).0.unwrap_or_default();
+    for (smi, want) in [
+        ("CC(=O)[O-].CC(=O)[O-].[Ca+2]", "calcium diacetate"),
+        ("CC(=O)[O-].CC(=O)[O-].CC(=O)[O-].CC(=O)[O-].[Ge+4]", "germanium tetraacetate"),
+        ("OC(=O)CCC(=O)[O-].OC(=O)CCC(=O)[O-].OC(=O)CCC(=O)[O-].[Sb+3]", "antimony tris(3-carboxypropanoate)"),
+        ("CC(=O)[O-].CC(=O)[O-].[Cu+2]", "copper diacetate"),
+        ("CC(=O)[O-].CC(=O)[O-].[Rh+2]", "rhodium diacetate"),
+        ("[O-]C(=O)C(F)(F)F.[O-]C(=O)C(F)(F)F.[Ca+2]", "calcium bis(trifluoroacetate)"),
+        ("CC(=O)[O-].CC(=O)[O-].[Ca+2].O", "calcium diacetate monohydrate"),
+        // Inorganic anions, alkoxides and single anions are as they were.
+        ("[Cl-].[Cl-].[Ca+2]", "calcium chloride"),
+        ("C[O-].C[O-].[Mg+2]", "magnesium methoxide"),
+        ("CC(=O)[O-].[Na+]", "sodium acetate"),
+        ("[Na+].[Na+].[O-]C(=O)CCC([O-])=O", "disodium butanedioate"),
+        ("CCC(=S)[S-].[Na+]", "sodium propane(dithioate)"),
+        ("CCCCCC(=S)S", "hexane(dithioic acid)"),
+        ("SC(=S)CCCCC(=S)S", "hexanebis(dithioic acid)"),
+        ("OC(=S)CCC(O)=S", "butanebis(thioic O-acid)"),
+        ("SC(=S)c1ccccc1", "benzenecarbodithioic acid"),
+        ("CC(=O)OCCOC(C)=O", "ethane-1,2-diyl diacetate"),
+        ("CC(=O)OCC(COC(C)=O)OC(C)=O", "propane-1,2,3-triyl triacetate"),
+        ("ClCC(=O)OCCCOC(=O)CCl", "propane-1,3-diyl bis(chloroacetate)"),
+        ("CCCC(=O)OC(C)OC(=O)CCC", "ethane-1,1-diyl dibutanoate"),
+        ("CC(=O)Oc1ccc(OC(C)=O)cc1", "1,4-phenylene diacetate"),
+        ("CC(=O)OCOC(C)=O", "methylene diacetate"),
+        // Two acids, or a group on the alcohol's part: by prefixes as before.
+        ("CC(=O)OCCOC(=O)CC", "2-(acetyloxy)ethyl propanoate"),
+        ("CC(=O)OCC(O)COC(C)=O", "3-(acetyloxy)-2-hydroxypropyl acetate"),
+        ("CC(=O)Oc1ccc(OC(C)=O)c(Br)c1", "4-(acetyloxy)-3-bromophenyl acetate"),
+        ("CC(=N)OC", "methyl ethanimidate"),
+        ("N=C(SC)c1ccccc1", "methyl benzenecarboximidothioate"),
+        ("CCC(=S)OCC", "O-ethyl propanethioate"),
+        ("CCC(=S)OC(C)C", "O-(propan-2-yl) propanethioate"),
+        ("CCC(=S)SC", "methyl propane(dithioate)"),
+        ("CC(=O)SC", "S-methyl ethanethioate"),
+        ("COC(=O)c1cccc(Oc2cccc(C(=O)OC)c2)c1", "dimethyl 3,3′-oxydibenzoate"),
+        ("CCOC(=O)c1cccc(Oc2cccc(C(=O)OC)c2)c1", "ethyl methyl 3,3′-oxydibenzoate"),
+        ("CC(=O)O[Si](C)(C)C", "trimethylsilyl acetate"),
+        ("CC(=O)OB1CCCCC1", "borinan-1-yl acetate"),
+        ("O=C(OP1CCCCC1)c1ccccc1", "phosphinan-1-yl benzoate"),
+        ("CC(C)SC#N", "propan-2-yl thiocyanate"),
+        ("N#COc1ccccc1", "phenyl cyanate"),
+    ] {
+        assert_eq!(name(smi), want, "{smi}");
+        let back = crate::names::name_to_structure(want).unwrap_or_else(|| panic!("{want} does not read"));
+        assert!(crate::names::same_structure(&back, &formats::parse_smiles(smi).unwrap()), "{want} reads as another structure");
+    }
+    // With a configuration to cite the name is the one by prefixes, which carries it.
+    assert!(name("CC(=O)O[C@@H](C)[C@@H](C)OC(C)=O").starts_with("(2"), "{}", name("CC(=O)O[C@@H](C)[C@@H](C)OC(C)=O"));
+    // Older spellings and the forms without a count are read as well.
+    for (old, smi) in [
+        ("calcium acetate", "CC(=O)[O-].CC(=O)[O-].[Ca+2]"),
+        ("copper(II) acetate", "CC(=O)[O-].CC(=O)[O-].[Cu+2]"),
+        ("hexanedithioic acid", "CCCCCC(=S)S"),
+        ("hexane(dithioic) acid", "CCCCCC(=S)S"),
+        ("sodium propanedithioate", "CCC(=S)[S-].[Na+]"),
+        ("butanebis(thioic acid)", "OC(=S)CCC(O)=S"),
+        ("methyl thiocyanate", "CSC#N"),
+    ] {
+        let back = crate::names::name_to_structure(old).unwrap_or_else(|| panic!("{old} does not read"));
+        assert!(crate::names::same_structure(&back, &formats::parse_smiles(smi).unwrap()), "{old}");
+    }
+}
+
 /// Acid halides and pseudohalides (P-65.5): the acyl group and then the classes, in alphabetical
 /// order; the names are read back, and so are the older names of a group and a class.
 #[test]
@@ -6873,7 +6941,7 @@ fn thio_acids_and_suffixes_on_a_ring_nitrogen() {
         ("SC(=S)c1ccccc1", "benzenecarbodithioic acid"),
         ("CC(=O)S", "ethanethioic S-acid"),
         ("CC(=S)O", "ethanethioic O-acid"),
-        ("CC(=S)S", "ethanedithioic acid"),
+        ("CC(=S)S", "ethane(dithioic acid)"),
         ("SC(=S)C1CCCCC1", "cyclohexanecarbodithioic acid"),
         ("SC(=O)c1ccc(cc1)C(=O)S", "benzene-1,4-dicarbothioic S-acid"),
         ("[S-]C(=S)c1ccccc1", "benzenecarbodithioate"),

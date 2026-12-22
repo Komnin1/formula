@@ -150,6 +150,9 @@ pub fn spelling(prefix: &str) -> String {
 /// the systematic one can't be written in `g`. `name` works the two names out.
 pub fn names(g: Option<&'static Grammar>, name: impl Fn() -> (Option<String>, Option<String>)) -> (Option<String>, Option<String>) {
     let Some(g) = g else { return name() };
+    // The English form with counted anions ("calcium diacetate") has no settled form in the
+    // other languages yet.
+    let name = || crate::salts::with_uncounted_anions(&name);
     // A mixture "A—B (1/1)": each part in the language.
     let (en_i, en_u) = name();
     if let Some((body, ratio)) = en_i.as_deref().and_then(|n| n.rsplit_once(" (")).filter(|(b, _)| b.contains('—')) {
