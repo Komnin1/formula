@@ -752,6 +752,18 @@ fn place_ring_from(doc: &mut Doc, ring: &[usize], placed: &mut [bool]) {
         let a0 = (pa - c).y.atan2((pa - c).x);
         let a1 = (pb - c).y.atan2((pb - c).x);
         let s = if crate::doc::norm_angle(a1 - a0) < PI { 1.0 } else { -1.0 };
+        // A bridged ring: some of its atoms already lie where no regular polygon on this edge
+        // would have them. The polygon would then stretch a bond across the ring; the atoms
+        // still to be placed go on an arc between the two placed atoms they join instead.
+        let bridged = (0..n).any(|j| {
+            let atom = ring[(k + n - j) % n];
+            let ang = a0 - s * TAU * j as f32 / n as f32;
+            placed[atom] && (doc.atoms[atom].pos - (c + vec2(ang.cos(), ang.sin()) * r)).length() > BOND_LEN * 0.2
+        });
+        if bridged {
+            place_bridges(doc, ring, placed);
+            return;
+        }
         // Walk backwards from a so that ring order is respected.
         for j in 0..n {
             let idx = (k + n - j) % n;
@@ -788,6 +800,91 @@ fn place_ring_from(doc: &mut Doc, ring: &[usize], placed: &mut [bool]) {
             let ang = a0 + TAU * j as f32 / n as f32;
             doc.atoms[atom].pos = c + vec2(ang.cos(), ang.sin()) * r;
             placed[atom] = true;
+        }
+    }
+}
+
+/// The atoms of a bridged ring that are not placed yet: each run of them is a bridge between
+/// two placed atoms and goes on an arc of ordinary bonds from one to the other, on the side
+/// where it keeps clear of what is already drawn, or on a flatter line where neither side is
+/// free (the third bridge of bicyclo[2.2.2]octane).
+fn place_bridges(doc: &mut Doc, ring: &[usize], placed: &mut [bool]) {
+    let n = ring.len();
+    let Some(first) = (0..n).find(|&k| placed[ring[k]] && !placed[ring[(k + 1) % n]]) else { return };
+    let mut k = first;
+    loop {
+        // The run k+1 .. k+m of unplaced atoms, between ring[k] and ring[k+m+1].
+        let mut m = 0;
+        while !placed[ring[(k + m + 1) % n]] {
+            m += 1;
+        }
+        if m > 0 {
+            let (pa, pb) = (doc.atoms[ring[k]].pos, doc.atoms[ring[(k + m + 1) % n]].pos);
+            let chord = pb - pa;
+            let dist = chord.length().max(1e-3);
+            let along = chord / dist;
+            let nrm = rot(along, std::f32::consts::PI / 2.0);
+            // The arc of m + 1 bonds over the chord: the angle each bond subtends, by bisection.
+            let want = dist / BOND_LEN;
+            let seg = (m + 1) as f32;
+            let arc: Vec<Vec2> = if want >= seg {
+                (1..=m).map(|j| along * (dist * j as f32 / seg)).collect()
+            } else {
+                let (mut lo, mut hi) = (1e-4f32, std::f32::consts::TAU / seg);
+                for _ in 0..40 {
+                    let mid = (lo + hi) / 2.0;
+                    if (seg * mid / 2.0).sin() / (mid / 2.0).sin() > want { lo = mid } else { hi = mid }
+                }
+                let theta = (lo + hi) / 2.0;
+                let rad = BOND_LEN / (2.0 * (theta / 2.0).sin());
+                // Centre below the chord, the arc above it.
+                let half = seg * theta / 2.0;
+                let centre = along * (dist / 2.0) - nrm * (rad * half.cos());
+                (1..=m)
+                    .map(|j| {
+                        let a = half - theta * j as f32;
+                        centre + along * (-rad * a.sin()) + nrm * (rad * a.cos())
+                    })
+                    .collect()
+            };
+            let flat: Vec<Vec2> = (1..=m).map(|j| along * (dist * j as f32 / seg) + nrm * (BOND_LEN * 0.33)).collect();
+            let mirror = |v: &Vec<Vec2>| -> Vec<Vec2> { v.iter().map(|p| *p - nrm * (2.0 * p.dot(nrm))).collect() };
+            let clear = |v: &Vec<Vec2>| -> f32 {
+                let mut least = f32::MAX;
+                for p in v {
+                    for (i, a) in doc.atoms.iter().enumerate() {
+                        if placed[i] && i != ring[k] && i != ring[(k + m + 1) % n] {
+                            least = least.min((a.pos - (pa + *p)).length());
+                        }
+                    }
+                }
+                least
+            };
+            let tries = [arc.clone(), mirror(&arc), flat.clone(), mirror(&flat)];
+            let pick = tries
+                .iter()
+                .find(|v| clear(v) >= BOND_LEN * 0.52)
+                .or_else(|| tries.iter().max_by(|x, y| clear(x).partial_cmp(&clear(y)).unwrap_or(std::cmp::Ordering::Equal)))
+                .cloned()
+                .unwrap_or(arc);
+            for (j, p) in pick.iter().enumerate() {
+                let atom = ring[(k + j + 1) % n];
+                doc.atoms[atom].pos = pa + *p;
+                placed[atom] = true;
+            }
+        }
+        k = (k + m + 1) % n;
+        if k == first || (0..n).all(|j| placed[ring[j]]) {
+            break;
+        }
+        // On to the next placed atom followed by an unplaced one.
+        let mut guard = 0;
+        while !(placed[ring[k]] && !placed[ring[(k + 1) % n]]) && guard < n {
+            k = (k + 1) % n;
+            guard += 1;
+        }
+        if guard == n {
+            break;
         }
     }
 }

@@ -112,8 +112,23 @@ impl Graph {
         let mut la = vec![ra];
         let mut lb = vec![rb];
         for _ in 0..20 {
-            let ca: Vec<Vec<Node>> = la.iter().map(|n| self.children(n)).collect();
-            let cb: Vec<Vec<Node>> = lb.iter().map(|n| self.children(n)).collect();
+            // Each atom of the sphere with the set of atoms on it, the sets in order: by the rank
+            // of the atom they are on and, among atoms that rank alike so far, the higher set
+            // first - the ester carbon's (O,O,O) before a ring carbon's (C,C,H).
+            let with_sets = |nodes: Vec<Node>| -> (Vec<Node>, Vec<Vec<Node>>) {
+                let mut both: Vec<(Node, Vec<Node>)> = nodes.into_iter().map(|n| { let c = self.children(&n); (n, c) }).collect();
+                both.sort_by(|x, y| {
+                    y.0.key.cmp(&x.0.key).then_with(|| {
+                        let (zx, zy): (Vec<u8>, Vec<u8>) = (x.1.iter().map(|n| n.z).collect(), y.1.iter().map(|n| n.z).collect());
+                        zy.cmp(&zx)
+                    })
+                });
+                both.into_iter().unzip()
+            };
+            let (la_sorted, ca) = with_sets(std::mem::take(&mut la));
+            let (lb_sorted, cb) = with_sets(std::mem::take(&mut lb));
+            la = la_sorted;
+            lb = lb_sorted;
             let k = ca.len().max(cb.len());
             for i in 0..k {
                 let za: Vec<u8> = ca.get(i).map(|v| v.iter().map(|n| n.z).collect()).unwrap_or_default();
@@ -227,10 +242,10 @@ fn centre_descriptor(d: &Doc, g: &Graph, c: usize, z_of: &HashMap<(usize, usize)
         items.push((Some(n), vec));
     }
     if h == 1 {
-        // The hydrogen points away from the other three.
-        let l = (sx * sx + sy * sy).sqrt();
-        let (hx, hy) = if l > 1e-3 { (-sx / l, -sy / l) } else { (0.0, 0.0) };
-        items.push((None, [hx * 0.5, hy * 0.5, if sz.abs() > 1e-3 { -sz.signum() } else { 0.0 }]));
+        // The hydrogen points away from the other three: opposite their sum, in the plane and
+        // out of it alike, so that the sense of the three drawn bonds alone decides and a wedge
+        // drawn between two plain bonds reads as surely as one drawn apart from them.
+        items.push((None, [-sx, -sy, -sz]));
     }
     // Highest priority first; all four must differ.
     items.sort_by(|x, y| g.compare(c, y.0, x.0));

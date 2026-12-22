@@ -115,7 +115,8 @@ fn fusion_components_of_eight_to_ten_atoms() {
 fn fusion_names_whose_parent_starts_like_a_bridge() {
     // "azo" is a bridge prefix, but the "azo" of "azocino[4,5-b]indole" belongs to the parent.
     let smi = "CC1(C2NC(C[C@H](C3=C1NC1=CC=CC=C31)CC2)=O)C";
-    let name = "(6R)-1,1-dimethyl-1,2,3,5,6,11-hexahydro-4H-2,6-ethanoazocino[4,5-b]indol-4-one";
+    // The SMILES marks one bridgehead; the ring fixes the other, and the name cites both.
+    let name = "(2R,6R)-1,1-dimethyl-1,2,3,5,6,11-hexahydro-4H-2,6-ethanoazocino[4,5-b]indol-4-one";
     let want = crate::formats::expand_labels(&crate::formats::parse_smiles(smi).unwrap());
     assert_eq!(crate::names::structure_names(&want).0.as_deref(), Some(name));
     let got = crate::names::name_to_structure(name).unwrap_or_else(|| panic!("{name} does not read"));
@@ -4499,6 +4500,47 @@ fn descriptors_do_not_depend_on_the_order_of_the_atoms() {
     // the bond keeps the configuration its SMILES gives it.
     let d = formats::parse_smiles("CCOP(=O)(OCC)C(C(=O)OC(C)(C)C)(CN1C=NC(=C1)/C=C/C(=O)NC)F").unwrap();
     assert_eq!(crate::cip::descriptors(&d).bonds.values().copied().collect::<Vec<_>>(), vec!['E']);
+}
+
+/// The bridgeheads of a small bridged bicycle: both get their letter, whether the SMILES marks
+/// both or only one of them, since the ring fixes the second.
+#[test]
+fn a_bridgehead_follows_from_the_other_one() {
+    let name = |s: &str| names::structure_names(&formats::parse_smiles(s).unwrap()).0.unwrap_or_default();
+    let camphor = "(1R,4R)-1,7,7-trimethylbicyclo[2.2.1]heptan-2-one";
+    for s in ["CC1(C)[C@@H]2CC[C@@]1(C)C(=O)C2", "CC1(C)[C@@H]2CCC1(C)C(=O)C2", "CC1(C)C2CC[C@@]1(C)C(=O)C2"] {
+        assert_eq!(name(s), camphor, "{s}");
+    }
+    for s in ["CC1(C)[C@H]2CC[C@]1(C)C(=O)C2", "CC1(C)[C@H]2CCC1(C)C(=O)C2", "CC1(C)C2CC[C@]1(C)C(=O)C2"] {
+        assert_eq!(name(s), "(1S,4S)-1,7,7-trimethylbicyclo[2.2.1]heptan-2-one", "{s}");
+    }
+    for s in ["O[C@@H]1C[C@@H]2CC[C@H]1C2", "O[C@@H]1C[C@@H]2CCC1C2", "O[C@@H]1CC2CC[C@H]1C2"] {
+        assert_eq!(name(s), "(1S,2R,4R)-bicyclo[2.2.1]heptan-2-ol", "{s}");
+    }
+    // Two branches alike in their first sphere are told apart by the sets of atoms on them,
+    // the higher set first: here the ester carbon decides both bridgeheads.
+    assert_eq!(
+        name("COC(=O)[C@H]1[C@H]2[C@@H]3N(C4=CC=CC(=C4[C@@H]3[C@@H]([C@H]1C(=O)OC)C2)N2CCOCC2)C"),
+        "dimethyl (1S,2S,3R,4S,4aS,9aS)-9-methyl-5-(morpholin-4-yl)-2,3,4,4a,9,9a-hexahydro-1H-1,4-methanocarbazole-2,3-dicarboxylate"
+    );
+    // Nothing is implied where the bridgehead is no centre, or where the rings are fused, not
+    // bridged, and the second centre is free.
+    assert_eq!(name("C1C[C@H]2CCC1C2"), "bicyclo[2.2.1]heptane");
+    let d = formats::parse_smiles("O[C@@H]1CCC[C@@H]2CCCCC12").unwrap();
+    assert_eq!(crate::cip::descriptors(&d).centres.len(), 2);
+    // What is written out carries both marks and reads back the same.
+    let d = formats::parse_smiles("CC1(C)C2CC[C@@]1(C)C(=O)C2").unwrap();
+    let text = formats::write_smiles_stereo(&d);
+    assert_eq!(text.matches('@').count(), 4, "{text}");
+    assert_eq!(name(&text), camphor);
+    // A bridged ring is laid out with no bond stretched across it.
+    for s in ["C1CC2CCC1C2", "C1CC2CCC1CC2", "C1CC2CCCC(C1)C2", "CC1(C)C2CCC1(C)C(=O)C2"] {
+        let d = formats::parse_smiles(s).unwrap();
+        for b in &d.bonds {
+            let len = (d.atoms[b.a].pos - d.atoms[b.b].pos).length();
+            assert!(len < crate::doc::BOND_LEN * 1.4 && len > crate::doc::BOND_LEN * 0.5, "{s}: a bond of {len}");
+        }
+    }
 }
 
 /// A group on a hydrazine prefix needs no locant when it can sit on only one of the two

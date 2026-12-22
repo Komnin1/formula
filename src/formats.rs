@@ -240,7 +240,20 @@ pub fn parse_smiles_oriented(s: &str, orient: &dyn Fn(&mut Doc)) -> Result<Doc, 
     chem::layout(&mut d);
     orient(&mut d);
     set_double_bond_geometry(&mut d, &dirs);
+    let implied = imply_bridgeheads(&d, &mut chir, &mut slots);
     assign_wedges(&mut d, &chir, &slots);
+    if !implied.is_empty() {
+        // A wedge only where it tells something: an implied bridgehead that is no centre keeps
+        // its plain bonds.
+        let centres = crate::cip::descriptors(&d).centres;
+        for c in implied {
+            if !centres.contains_key(&c) {
+                for b in d.bonds.iter_mut().filter(|b| b.a == c && matches!(b.stereo, Stereo::Wedge | Stereo::Hash)) {
+                    b.stereo = Stereo::None;
+                }
+            }
+        }
+    }
     mark_unstated_double_bonds(&mut d, &dirs);
     Ok(d)
 }
@@ -353,6 +366,121 @@ fn set_double_bond_geometry(d: &mut Doc, dirs: &[(usize, usize, i8)]) {
 /// Draw each @ / @@ centre with one wedged or hashed bond. The bond goes to an outside
 /// substituent (not a ring bond, preferably a small end group) and is wedged or hashed so the
 /// drawing has the handedness written in the SMILES.
+/// The two bridgeheads of a small bridged bicycle are not independent: the ring fixes one once
+/// the other is given. A SMILES that marks only one of them therefore states both, and the
+/// unmarked one gets the mark that follows. Returns the atoms so marked.
+fn imply_bridgeheads(d: &Doc, chir: &mut [u8], slots: &mut [Vec<Slot>]) -> Vec<usize> {
+    let n = d.atoms.len();
+    let stated: Vec<u8> = chir.to_vec();
+    let mut out = Vec::new();
+    // The three bridges from `a` to `b`: for each, the neighbour of `a` and of `b` on it and its
+    // length in atoms. None unless the two are joined by exactly three separate bridges.
+    let bridges = |a: usize, b: usize| -> Option<Vec<(usize, usize, usize)>> {
+        let mut comp = vec![usize::MAX; n];
+        let mut found = Vec::new();
+        for start in d.neighbors(a) {
+            if start == b {
+                return None;
+            }
+            if comp[start] != usize::MAX {
+                return None; // two neighbours of `a` on one bridge
+            }
+            let id = start;
+            let mut dist = vec![usize::MAX; n];
+            let mut queue = vec![start];
+            comp[start] = id;
+            dist[start] = 1;
+            let mut k = 0;
+            let mut end: Option<(usize, usize)> = None;
+            let mut ends = 0;
+            while k < queue.len() {
+                let u = queue[k];
+                k += 1;
+                for v in d.neighbors(u) {
+                    if v == b {
+                        ends += 1;
+                        if end.is_none() {
+                            end = Some((u, dist[u]));
+                        }
+                    } else if v != a && comp[v] == usize::MAX {
+                        comp[v] = id;
+                        dist[v] = dist[u] + 1;
+                        queue.push(v);
+                    }
+                }
+            }
+            match (end, ends) {
+                (Some((last, len)), 1) => found.push((start, last, len)),
+                (None, _) => {}
+                _ => return None,
+            }
+        }
+        (found.len() == 3).then_some(found)
+    };
+    let flip = |c: u8| if c == 1 { 2 } else { 1 };
+    // Is the order `have` an odd rearrangement of `want`?
+    let odd = |have: &[Slot], want: &[Slot]| -> Option<bool> {
+        let mut p: Vec<usize> = Vec::new();
+        for h in have {
+            p.push(want.iter().position(|w| w == h)?);
+        }
+        let mut swaps = 0;
+        for i in 0..p.len() {
+            while p[i] != i {
+                let j = p[i];
+                p.swap(i, j);
+                swaps += 1;
+            }
+        }
+        Some(swaps % 2 == 1)
+    };
+    for b in 0..n {
+        if stated.get(b).copied().unwrap_or(0) != 0 || d.neighbors(b).len() < 3 {
+            continue;
+        }
+        if d.bonds.iter().any(|x| (x.a == b || x.b == b) && x.order != 1) {
+            continue;
+        }
+        let mut mine: Vec<Slot> = slots[b].clone();
+        if mine.iter().any(|x| matches!(x, Slot::Ring(_))) {
+            continue;
+        }
+        if mine.len() == 3 && d.implicit_h(b) == 1 {
+            mine.insert(0, Slot::H);
+        }
+        if mine.len() != 4 {
+            continue;
+        }
+        for a in 0..n {
+            if stated.get(a).copied().unwrap_or(0) == 0 || slots[a].len() != 4 || d.neighbors(a).len() < 3 {
+                continue;
+            }
+            let Some(mut br) = bridges(a, b) else { continue };
+            // Only where the ring is small enough to leave no choice.
+            br.sort_by_key(|x| x.2);
+            if br[1].2 + br[2].2 + 2 > 8 {
+                continue;
+            }
+            let on_a: Vec<usize> = br.iter().map(|x| x.0).collect();
+            let on_b: Vec<usize> = br.iter().map(|x| x.1).collect();
+            let rest = |sl: &[Slot], on: &[usize]| sl.iter().find(|x| !matches!(x, Slot::Atom(j) if on.contains(j))).cloned();
+            let (Some(xa), Some(xb)) = (rest(&slots[a], &on_a), rest(&mine, &on_b)) else { continue };
+            let want_a: Vec<Slot> = std::iter::once(xa).chain(on_a.iter().map(|&j| Slot::Atom(j))).collect();
+            let want_b: Vec<Slot> = std::iter::once(xb).chain(on_b.iter().map(|&j| Slot::Atom(j))).collect();
+            let (Some(odd_a), Some(odd_b)) = (odd(&slots[a], &want_a), odd(&mine, &want_b)) else { continue };
+            // Seen from outside along the axis, the bridges run one way round at one end and the
+            // other way round at the other.
+            let canon_a = if odd_a { flip(stated[a]) } else { stated[a] };
+            let canon_b = flip(canon_a);
+            chir[b] = if odd_b { flip(canon_b) } else { canon_b };
+            slots[b] = mine.clone();
+            out.push(b);
+            break;
+        }
+    }
+    out
+}
+
 fn assign_wedges(d: &mut Doc, chir: &[u8], slots: &[Vec<Slot>]) {
     let ring_bonds = chem::ring_bonds(d, &chem::sssr(d));
     for c in 0..d.atoms.len() {

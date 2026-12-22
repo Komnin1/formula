@@ -13,6 +13,23 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.121
+
+- The two bridgeheads of a small bridged ring system both get their R or S. In camphor or a
+  norbornane the ring fixes one bridgehead once the other is given, so a SMILES that marks only
+  one of them now gives the same structure and the same name as one that marks both:
+  "(1R,4R)-1,7,7-trimethylbicyclo[2.2.1]heptan-2-one".
+- Bridged rings from SMILES are drawn properly: the last bridge goes on an arc between its two
+  bridgeheads, the one-atom bridge of a norbornane inside the six-membered ring. Before, one
+  bond was stretched across the ring, and a wedge at that bridgehead could not be read.
+- R and S are right where two branches look alike at first and differ in the atoms further
+  out: the sets of atoms on them are compared highest first. About 270 names of published
+  compounds changed to the letters their authors give.
+- A wedge drawn between two plain bonds at an atom with a hydrogen that is not drawn is read
+  as surely as a wedge drawn apart from them.
+- Every one of 7,888 published structures with a stated configuration now comes back the same
+  after being written as SMILES and read again.
+
 ## 0.0.120
 
 - R, S, E and Z no longer depend on the order in which the atoms of a structure happen to be
