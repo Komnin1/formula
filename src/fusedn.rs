@@ -236,14 +236,20 @@ pub fn numberings(els: &[u8], c: &Cata, adj: &[Vec<usize>]) -> Vec<(Numbering, V
     // The drawing says where the numbering may start; a system whose drawing cannot be made, or
     // whose start the periphery does not bear out, is numbered without it rather than not at all.
     let drawn = hex_starts(c, adj);
-    let out = numberings_from(els, c, adj, drawn.as_deref());
+    // A system with a ring of another size is drawn in the permitted shapes instead; its start
+    // may then lie in any ring, and the size of that ring is no criterion.
+    let (drawn, shaped) = match drawn {
+        Some(d) => (Some(d), false),
+        None => (shape_starts(c), true),
+    };
+    let out = numberings_from(els, c, adj, drawn.as_deref(), shaped && drawn.is_some());
     if out.is_empty() && drawn.is_some() {
-        return numberings_from(els, c, adj, None);
+        return numberings_from(els, c, adj, None, false);
     }
     out
 }
 
-fn numberings_from(els: &[u8], c: &Cata, adj: &[Vec<usize>], drawn: Option<&[(usize, bool)]>) -> Vec<(Numbering, Vec<Vec<u32>>)> {
+fn numberings_from(els: &[u8], c: &Cata, adj: &[Vec<usize>], drawn: Option<&[(usize, bool)]>, shaped: bool) -> Vec<(Numbering, Vec<Vec<u32>>)> {
     let n = c.cyc.len();
     let cyc = &c.cyc;
     // The orientation rules put a ring with one fusion bond only at the upper right and start
@@ -276,7 +282,7 @@ fn numberings_from(els: &[u8], c: &Cata, adj: &[Vec<usize>], drawn: Option<&[(us
             // system — that is no guide: the orientation rules may put any of them at the upper
             // right, so every ring is tried and the criteria below decide (P-25.3.3.1.2).
             let any_terminal = c.interior.is_empty() && terminal.iter().any(|&t| t);
-            let start_ring = (0..c.rings.len()).find(|&k| (terminal[k] || !any_terminal) && c.rings[k].contains(&cyc[i]) && c.rings[k].contains(&back));
+            let start_ring = (0..c.rings.len()).find(|&k| (terminal[k] || !any_terminal || shaped) && c.rings[k].contains(&cyc[i]) && c.rings[k].contains(&back));
             let Some(start_ring) = start_ring else { continue };
             let mut order: Vec<usize> = (0..n).map(|k| cyc[(i + k * d) % n]).collect();
             let mut labels: Vec<String> = Vec::new();
@@ -364,7 +370,7 @@ fn numberings_from(els: &[u8], c: &Cata, adj: &[Vec<usize>], drawn: Option<&[(us
             for h in HETERO {
                 key.push(key_of(&|p| els[p] == h.0));
             }
-            key.push(vec![c.rings[start_ring].len() as u32 - 1]);
+            key.push(vec![if shaped { 0 } else { c.rings[start_ring].len() as u32 - 1 }]);
             // P-25.3.3.1.2 (c) and (d): low locants to the fusion carbons, then to fusion
             // heteroatoms rather than others of the same element.
             key.push(key_of(&|p| c.is_fusion(p) && els[p] == C));
@@ -1861,4 +1867,246 @@ pub(crate) fn hex_starts(c: &Cata, adj: &[Vec<usize>]) -> Option<Vec<(usize, boo
         }
     }
     best.map(|b| b.1)
+}
+
+/// The eight ways a ring bond may face in the drawings of P-25.3.2.3.1: east, north-east, north,
+/// north-west, west, south-west, south, south-east. A ring across a bond that faces one way has
+/// that bond facing the opposite way, four places on.
+const FACE_ANGLE: [i32; 8] = [0, 60, 90, 120, 180, 240, 270, 300];
+/// Where the ring across such a bond sits; a ring in the same row is two units along.
+const FACE_STEP: [(i32, i32); 8] = [(2, 0), (1, 1), (0, 1), (-1, 1), (-2, 0), (-1, -1), (0, -1), (1, -1)];
+
+/// The permitted shapes of a ring of each size, each as the way its bonds face, in order going
+/// counter-clockwise; with `distorted`, a five-membered ring may also be a hexagon less one side.
+fn ring_shapes(size: usize, distorted: bool) -> Vec<Vec<usize>> {
+    match size {
+        3 => vec![vec![4, 7, 1], vec![0, 3, 5]],
+        4 => vec![vec![0, 2, 4, 6]],
+        5 => {
+            let mut v = vec![vec![0, 1, 3, 4, 6], vec![0, 2, 4, 5, 7]];
+            if distorted {
+                let hex = [0, 1, 3, 4, 5, 7];
+                for skip in 0..6 {
+                    v.push((0..6).filter(|&k| k != skip).map(|k| hex[k]).collect());
+                }
+            }
+            v
+        }
+        6 => vec![vec![0, 1, 3, 4, 5, 7]],
+        7 => vec![vec![0, 1, 2, 3, 4, 5, 7], vec![0, 1, 3, 4, 5, 6, 7]],
+        8 => vec![vec![0, 1, 2, 3, 4, 5, 6, 7]],
+        _ => Vec::new(),
+    }
+}
+
+/// Where the numbering of a fused system may start, and which way round, for a system with a
+/// ring that is not six-membered (P-25.3.2.3.3 and P-25.3.3.1.1).
+///
+/// Every ring is given one of its permitted shapes so that rings sharing a bond face each other
+/// across it. Each such drawing, as it stands and mirrored, is scored: the most rings in a
+/// horizontal row, then the most in the upper right quadrant, the fewest in the lower left, the
+/// most above the row. The numbering begins in the uppermost ring, the one furthest right, at
+/// its non-fusion atom most counter-clockwise, and goes clockwise.
+///
+/// `None` where the permitted shapes give no drawing; the caller then reckons without one.
+pub(crate) fn shape_starts(c: &Cata) -> Option<Vec<(usize, bool)>> {
+    let nr = c.rings.len();
+    if nr > 12 || c.rings.iter().all(|r| r.len() == 6) {
+        return None;
+    }
+    // Every ring's atoms in the same sense, so that "counter-clockwise" means one thing: two
+    // rings sharing a bond run through it in opposite directions.
+    let mut rings: Vec<Vec<usize>> = c.rings.clone();
+    let shared = |x: &[usize], y: &[usize]| -> Option<(usize, usize)> {
+        (0..x.len()).find_map(|k| {
+            let (a, b) = (x[k], x[(k + 1) % x.len()]);
+            (0..y.len()).find(|&j| (y[j] == a && y[(j + 1) % y.len()] == b) || (y[j] == b && y[(j + 1) % y.len()] == a)).map(|j| (k, j))
+        })
+    };
+    let mut done = vec![false; nr];
+    done[0] = true;
+    let mut order = vec![0usize];
+    let mut head = 0;
+    while head < order.len() {
+        let a = order[head];
+        head += 1;
+        for b in 0..nr {
+            if done[b] {
+                continue;
+            }
+            let Some((k, j)) = shared(&rings[a], &rings[b]) else { continue };
+            let (p, lb) = (rings[a][k], rings[b].len());
+            // Ring a goes p → q through the bond, so ring b must go q → p.
+            if rings[b][j] == p {
+                rings[b].reverse();
+                let _ = lb;
+            }
+            done[b] = true;
+            order.push(b);
+        }
+    }
+    if order.len() != nr {
+        return None;
+    }
+    // The rings that meet at each bond of each ring.
+    let across: Vec<Vec<Option<usize>>> = (0..nr)
+        .map(|a| {
+            (0..rings[a].len())
+                .map(|k| {
+                    let (p, q) = (rings[a][k], rings[a][(k + 1) % rings[a].len()]);
+                    (0..nr).find(|&b| b != a && (0..rings[b].len()).any(|j| rings[b][j] == q && rings[b][(j + 1) % rings[b].len()] == p))
+                })
+                .collect()
+        })
+        .collect();
+    // A bond shared the wrong way round means the rings could not all be turned alike.
+    for a in 0..nr {
+        for k in 0..rings[a].len() {
+            let (p, q) = (rings[a][k], rings[a][(k + 1) % rings[a].len()]);
+            let fused = c.chords.iter().any(|ch| (ch.0 == p && ch.1 == q) || (ch.0 == q && ch.1 == p));
+            if fused != across[a][k].is_some() {
+                return None;
+            }
+        }
+    }
+    let bond_at = |a: usize, b: usize| -> Option<usize> { (0..rings[a].len()).find(|&k| across[a][k] == Some(b)) };
+    for distorted in [false, true] {
+        // Every drawing: for each ring, how its bonds face, and where it sits.
+        let mut found: Vec<(Vec<Vec<usize>>, Vec<(i32, i32)>)> = Vec::new();
+        let mut face: Vec<Vec<usize>> = vec![Vec::new(); nr];
+        let mut pos: Vec<(i32, i32)> = vec![(0, 0); nr];
+        fn go(
+            at: usize,
+            order: &[usize],
+            rings: &[Vec<usize>],
+            across: &[Vec<Option<usize>>],
+            distorted: bool,
+            face: &mut Vec<Vec<usize>>,
+            pos: &mut Vec<(i32, i32)>,
+            found: &mut Vec<(Vec<Vec<usize>>, Vec<(i32, i32)>)>,
+        ) {
+            if found.len() >= 4000 {
+                return;
+            }
+            if at == order.len() {
+                found.push((face.clone(), pos.clone()));
+                return;
+            }
+            let b = order[at];
+            let len = rings[b].len();
+            for shape in ring_shapes(len, distorted) {
+                'turn: for off in 0..len {
+                    let f: Vec<usize> = (0..len).map(|k| shape[(k + off) % len]).collect();
+                    let mut place: Option<(i32, i32)> = if at == 0 { Some((0, 0)) } else { None };
+                    for k in 0..len {
+                        let Some(a) = across[b][k] else { continue };
+                        if face[a].is_empty() {
+                            continue;
+                        }
+                        let Some(ka) = (0..rings[a].len()).find(|&j| across[a][j] == Some(b)) else { continue 'turn };
+                        if face[a][ka] != (f[k] + 4) % 8 {
+                            continue 'turn;
+                        }
+                        let st = FACE_STEP[face[a][ka]];
+                        let p = (pos[a].0 + st.0, pos[a].1 + st.1);
+                        if place.is_some_and(|q| q != p) {
+                            continue 'turn;
+                        }
+                        place = Some(p);
+                    }
+                    let Some(p) = place else { continue };
+                    if order[..at].iter().any(|&a| pos[a] == p) {
+                        continue;
+                    }
+                    face[b] = f;
+                    pos[b] = p;
+                    go(at + 1, order, rings, across, distorted, face, pos, found);
+                    face[b] = Vec::new();
+                }
+            }
+        }
+        go(0, &order, &rings, &across, distorted, &mut face, &mut pos, &mut found);
+        if found.is_empty() {
+            continue;
+        }
+        let mut best: Option<((i32, i32, i32, i32), Vec<(usize, bool)>)> = None;
+        for (face, pos) in &found {
+            // The rows: rings joined east to west through vertical bonds.
+            let east = |a: usize| -> Option<usize> { (0..face[a].len()).find(|&k| face[a][k] == 0).and_then(|k| across[a][k]) };
+            let west = |a: usize| -> Option<usize> { (0..face[a].len()).find(|&k| face[a][k] == 4).and_then(|k| across[a][k]) };
+            let mut rows: Vec<Vec<usize>> = Vec::new();
+            for a in 0..nr {
+                if west(a).is_some() {
+                    continue;
+                }
+                let mut row = vec![a];
+                while let Some(n) = east(*row.last().unwrap()) {
+                    if row.contains(&n) {
+                        break;
+                    }
+                    row.push(n);
+                }
+                rows.push(row);
+            }
+            let most = rows.iter().map(|r| r.len()).max().unwrap_or(0);
+            for row in rows.iter().filter(|r| r.len() == most) {
+                // Twice the coordinates, so that the middle of a row is a whole number.
+                let cx: i32 = row.iter().map(|&a| pos[a].0).sum::<i32>() * 2 / most as i32;
+                let cy: i32 = pos[row[0]].1 * 2;
+                for (fx, fy) in [(1, 1), (-1, 1), (1, -1), (-1, -1)] {
+                    let at: Vec<(i32, i32)> = pos.iter().map(|p| ((p.0 * 2 - cx) * fx, (p.1 * 2 - cy) * fy)).collect();
+                    // Quarters of a ring on each side of the two axes.
+                    let part = |v: i32| if v > 0 { 2 } else if v < 0 { 0 } else { 1 };
+                    let upper_right: i32 = at.iter().map(|p| part(p.0) * part(p.1)).sum();
+                    let lower_left: i32 = at.iter().map(|p| (2 - part(p.0)) * (2 - part(p.1))).sum();
+                    let above: i32 = at.iter().map(|p| part(p.1)).sum();
+                    let key = (-(most as i32), -upper_right, lower_left, -above);
+                    if best.as_ref().is_some_and(|b| b.0 < key) {
+                        continue;
+                    }
+                    let top = (0..nr).fold(0, |b, k| if (at[k].1, at[k].0) > (at[b].1, at[b].0) { k } else { b });
+                    let r = &rings[top];
+                    let len = r.len();
+                    let turned = |k: usize| -> i32 {
+                        let mut a = FACE_ANGLE[face[top][k]];
+                        if fx < 0 {
+                            a = 180 - a;
+                        }
+                        if fy < 0 {
+                            a = -a;
+                        }
+                        (a - 90).rem_euclid(360)
+                    };
+                    // Going counter-clockwise from the top of the ring, the first fusion bond met.
+                    let Some(k) = (0..len).filter(|&k| across[top][k].is_some()).min_by_key(|&k| turned(k)) else { continue };
+                    // The ring's own order runs counter-clockwise unless the drawing was mirrored
+                    // once; the start is the atom clockwise of that bond, the next one on is where
+                    // the numbering goes.
+                    let (start, next) = if fx * fy > 0 { (r[(k + len - 1) % len], r[(k + len - 2) % len]) } else { (r[(k + 2) % len], r[(k + 3) % len]) };
+                    if c.is_fusion(start) {
+                        continue;
+                    }
+                    let n = c.cyc.len();
+                    let Some(i) = c.cyc.iter().position(|&x| x == start) else { continue };
+                    let forward = c.cyc[(i + 1) % n] == next;
+                    if !forward && c.cyc[(i + n - 1) % n] != next {
+                        continue;
+                    }
+                    if best.as_ref().is_some_and(|b| b.0 == key) {
+                        let b = best.as_mut().unwrap();
+                        if !b.1.contains(&(start, forward)) {
+                            b.1.push((start, forward));
+                        }
+                    } else {
+                        best = Some((key, vec![(start, forward)]));
+                    }
+                }
+            }
+        }
+        let _ = bond_at;
+        if let Some(b) = best {
+            return Some(b.1);
+        }
+    }
+    None
 }

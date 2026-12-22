@@ -4707,6 +4707,24 @@ fn fusion_prefixes_of_higher_order() {
     }
 }
 
+/// A fused system with a ring that is not six-membered is numbered from its drawing in the
+/// permitted shapes (P-25.3.2.3, P-25.3.3.1.1): the row of rings and the quadrants come before
+/// the heteroatom locants.
+#[test]
+fn fused_numbering_by_orientation() {
+    for (smiles, name) in [
+        ("C1=COC=2C1=C1CC3=NC=CC=C3C1=CC2", "10H-furo[3′,2′:4,5]indeno[2,1-b]pyridine"),
+        ("FC1=CC=C2C3=C(C(=C4C(=C3NC2=C1)C=CC=C4)C4=CC=CC=C4)C4=CC=CC=C4", "9-fluoro-5,6-diphenyl-11H-benzo[a]carbazole"),
+        ("O=C1N(CCC1)C1CC2N(C=3C=CC=CC13)C(C=1C=CC=CC12)=O", "5-(2-oxopyrrolidin-1-yl)-6,6a-dihydroisoindolo[2,1-a]quinolin-11(5H)-one"),
+        ("C1=CC(=C2C=CC3=CC=CC3=C12)C=1C=NC=C(C1)C1=CC=C2C=C3C=CC=C3C=C12", "3-(as-indacen-3-yl)-5-(s-indacen-1-yl)pyridine"),
+    ] {
+        let d = formats::parse_smiles(smiles).unwrap();
+        assert_eq!(crate::iupac::structure_to_name(&d).as_deref(), Some(name), "{smiles}");
+        let back = crate::names::name_to_structure(name).unwrap_or_else(|| panic!("{name} not read"));
+        assert!(crate::names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(&d)), "{name}");
+    }
+}
+
 /// Amidines and their relatives (P-66.4): amidoximes, the sulfur amidines, the hydrazide
 /// prefixes, amidines of two kinds on one parent, and the locants an amide's name keeps.
 #[test]

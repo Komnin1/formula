@@ -13,6 +13,20 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.135
+
+- Fused ring systems with a ring that is not six-membered are numbered from their drawing, as
+  the Blue Book asks (P-25.3.2.3, P-25.3.3.1.1). Formula used to choose the direction of
+  numbering by the lowest heteroatom locants alone; the orientation of the drawing comes
+  first. Each ring takes one of the permitted shapes, the drawing with the most rings in a
+  horizontal row is taken, then the one with the most rings at the upper right, and the
+  numbering starts in the uppermost ring, the one furthest right. Systems of four rings and
+  more with five-, seven- or eight-membered rings are affected: "11H-benzo[a]carbazole" was
+  "5H-benzo[a]carbazole", "10H-furo[3′,2′:4,5]indeno[2,1-b]pyridine" was "4H-…",
+  "6,6a-dihydroisoindolo[2,1-a]quinolin-11(5H)-one" was "…-6(10bH)-one", "as-indacen-3-yl" was
+  "as-indacen-1-yl". The reader numbers such systems the same way, so a name with locants
+  written by the rules now gives the structure it was written for.
+
 ## 0.0.134
 
 - Chains of unlike chalcogen atoms (Blue Book P-68.4.2):
