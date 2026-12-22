@@ -13,6 +13,24 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.124
+
+- Acid halides and pseudohalides are named the way the Blue Book prefers (P-65.5): the acyl
+  group and then the class words in alphabetical order. Azides, isocyanates, isothiocyanates
+  and isocyanides of acids now get such names ("acetyl isocyanate", "benzoyl azide",
+  "methanesulfonyl isocyanate"), and so do halides of two kinds ("butanedioyl bromide
+  chloride"), the halides of imidic acids ("cyclohexanecarboximidoyl chloride") and of carbonic
+  acid and its relatives ("carbonyl dichloride", "carbonyl bromide chloride", "carbonothioyl
+  dichloride", "carbonocyanidoyl chloride", "carbamoyl isocyanate", "carbamoyl cyanide",
+  "carbonimidoyl dicyanide").
+- The retained acyl names are used in them: "formyl bromide", "oxalyl dichloride", "oxalyl
+  dicyanide", "oxamoyl bromide".
+- All of these names are read back. The reader also takes the older names of a group and a
+  class: "methyl isocyanate", "benzyl cyanide", "ethyl chloride", "phenyl isothiocyanate",
+  "tert-butyl isocyanide", "allyl bromide".
+- Methyl isocyanate and methyl isothiocyanate are named "isocyanatomethane" and
+  "isothiocyanatomethane" (they were "(methylimino)(oxo)methane" and the like).
+
 ## 0.0.123
 
 - The drawing of bridged rings of 0.0.122 now applies to every structure of an input that

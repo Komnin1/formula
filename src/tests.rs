@@ -4502,6 +4502,61 @@ fn descriptors_do_not_depend_on_the_order_of_the_atoms() {
     assert_eq!(crate::cip::descriptors(&d).bonds.values().copied().collect::<Vec<_>>(), vec!['E']);
 }
 
+/// Acid halides and pseudohalides (P-65.5): the acyl group and then the classes, in alphabetical
+/// order; the names are read back, and so are the older names of a group and a class.
+#[test]
+fn acid_halides_and_pseudohalides() {
+    let name = |smi: &str| crate::iupac::structure_to_name(&formats::parse_smiles(smi).unwrap()).unwrap_or_default();
+    for (smi, want) in [
+        ("CC(=O)Cl", "acetyl chloride"),
+        ("CC(=O)N=C=O", "acetyl isocyanate"),
+        ("CC(=O)N=[N+]=[N-]", "acetyl azide"),
+        ("CC(=O)[N+]#[C-]", "acetyl isocyanide"),
+        ("c1ccccc1C(=O)N=[N+]=[N-]", "benzoyl azide"),
+        ("BrC=O", "formyl bromide"),
+        ("ClC(=O)C(=O)Cl", "oxalyl dichloride"),
+        ("S=C=NC(=O)C(=O)N=C=S", "oxalyl diisothiocyanate"),
+        ("N#CC(=O)C(=O)C#N", "oxalyl dicyanide"),
+        ("NC(=O)C(=O)Br", "oxamoyl bromide"),
+        ("O=C(Br)CCC(=O)Cl", "butanedioyl bromide chloride"),
+        ("S=C=NC(=O)CCC(=O)[N+]#[C-]", "butanedioyl isocyanide isothiocyanate"),
+        ("C1CCCCC1C(=N)Cl", "cyclohexanecarboximidoyl chloride"),
+        ("ClC(Cl)=O", "carbonyl dichloride"),
+        ("ClC(Br)=O", "carbonyl bromide chloride"),
+        ("ClC(Cl)=S", "carbonothioyl dichloride"),
+        ("ClC(=O)C#N", "carbonocyanidoyl chloride"),
+        ("NC(=O)N=C=O", "carbamoyl isocyanate"),
+        ("NC(=O)C#N", "carbamoyl cyanide"),
+        ("N#CC(=N)C#N", "carbonimidoyl dicyanide"),
+        ("N#CC(=NN)C#N", "carbonohydrazonoyl dicyanide"),
+        ("CS(=O)(=O)N=C=O", "methanesulfonyl isocyanate"),
+        // The halide of carbamic acid is an amide, and a senior group keeps the halide a prefix.
+        ("NC(=O)Cl", "carbonochloridic amide"),
+        ("OC(=O)CC(=O)Cl", "3-chloro-3-oxopropanoic acid"),
+        // The carbon of an isocyanate is no parent beside another one.
+        ("CN=C=O", "isocyanatomethane"),
+        ("CN=C=S", "isothiocyanatomethane"),
+    ] {
+        assert_eq!(name(smi), want, "{smi}");
+        let back = crate::names::name_to_structure(want).unwrap_or_else(|| panic!("{want} does not read"));
+        assert!(crate::names::same_structure(&back, &formats::parse_smiles(smi).unwrap()), "{want} reads as another structure");
+    }
+    for (old, smi) in [
+        ("methyl isocyanate", "CN=C=O"),
+        ("phenyl isothiocyanate", "S=C=Nc1ccccc1"),
+        ("benzyl cyanide", "N#CCc1ccccc1"),
+        ("ethyl chloride", "CCCl"),
+        ("tert-butyl isocyanide", "CC(C)(C)[N+]#[C-]"),
+        ("allyl bromide", "C=CCBr"),
+        ("methyl azide", "CN=[N+]=[N-]"),
+    ] {
+        let back = crate::names::name_to_structure(old).unwrap_or_else(|| panic!("{old} does not read"));
+        assert!(crate::names::same_structure(&back, &formats::parse_smiles(smi).unwrap()), "{old}");
+    }
+    // A salt is still a salt.
+    assert_eq!(names::structure_names(&formats::parse_smiles("[Na+].[Cl-]").unwrap()).0.unwrap_or_default(), "sodium chloride");
+}
+
 /// The bridgeheads of a small bridged bicycle: both get their letter, whether the SMILES marks
 /// both or only one of them, since the ring fixes the second.
 #[test]
@@ -4770,7 +4825,7 @@ fn acyl_cyanides_are_named_as_pseudohalides() {
         ("CS(=O)(=O)C#N", "methanesulfonyl cyanide"),
         ("c1ccccc1C(=O)C#N", "benzoyl cyanide"),
         ("C1CCCCC1C(=O)C#N", "cyclohexanecarbonyl cyanide"),
-        ("N#CC(=O)C(=O)C#N", "ethanedioyl dicyanide"),
+        ("N#CC(=O)C(=O)C#N", "oxalyl dicyanide"),
         // A nitrile that is not on an acid group keeps its own suffix, and an acid group is
         // senior to the pseudohalide.
         ("CC#N", "acetonitrile"),

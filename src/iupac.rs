@@ -1017,6 +1017,11 @@ pub fn name_to_smiles(name: &str) -> Option<String> {
             return Some(smi);
         }
     }
+    if ACYL_CLASSES.iter().any(|c| name.ends_with(c.0)) && name.contains(' ') {
+        if let Some(smi) = read_acyl_class(name) {
+            return Some(smi);
+        }
+    }
     if ACYL_HALIDES.iter().any(|h| name.ends_with(h.1)) {
         if let Some(smi) = read_acyl_halide(name) {
             return Some(smi);
@@ -1178,7 +1183,8 @@ pub fn name_to_smiles(name: &str) -> Option<String> {
     let smi = match smi {
         Some(s) => s,
         None if outer => {
-            return read_radical(name)
+            return read_alkyl_class(name)
+                .or_else(|| read_radical(name))
                 .or_else(|| read_atom_ion(name))
                 .or_else(|| read_suffix_radical(name))
                 .or_else(|| read_suffix_anion(name))
@@ -7702,6 +7708,366 @@ fn acid_of_acyl(head: &str) -> Option<String> {
     }
 }
 
+/// The classes an acid halide or pseudohalide is named by (P-65.5, table 6.3), each with the
+/// infix it has inside an acid's name ("carbonocyanidoyl").
+const ACYL_CLASSES: [(&str, &str); 11] = [
+    ("fluoride", "fluorid"),
+    ("chloride", "chlorid"),
+    ("bromide", "bromid"),
+    ("iodide", "iodid"),
+    ("azide", "azid"),
+    ("cyanide", "cyanid"),
+    ("isocyanide", "isocyanid"),
+    ("isocyanate", "isocyanatid"),
+    ("isothiocyanate", "isothiocyanatid"),
+    ("isoselenocyanate", "isoselenocyanatid"),
+    ("isotellurocyanate", "isotellurocyanatid"),
+];
+
+/// The halogen or pseudohalogen group that starts at `x`, a neighbour of the acid atom `y`:
+/// its class (an index into `ACYL_CLASSES`) and its atoms, `x` first.
+fn acyl_class_group(d: &Doc, x: usize, y: usize) -> Option<(usize, Vec<usize>)> {
+    let order = |a: usize, b: usize| d.find_bond(a, b).map(|k| d.bonds[k].order);
+    if order(x, y) != Some(1) || d.atoms[x].isotope != 0 {
+        return None;
+    }
+    let a = &d.atoms[x];
+    let nb: Vec<usize> = d.neighbors(x).into_iter().filter(|&z| z != y).collect();
+    let end = |z: usize| d.neighbors(z).len() == 1;
+    match (a.el, a.charge, &nb[..]) {
+        (9, 0, []) => Some((0, vec![x])),
+        (17, 0, []) => Some((1, vec![x])),
+        (35, 0, []) => Some((2, vec![x])),
+        (53, 0, []) => Some((3, vec![x])),
+        (6, 0, &[n]) if d.atoms[n].el == 7 && d.atoms[n].charge == 0 && order(x, n) == Some(3) && end(n) => Some((5, vec![x, n])),
+        (7, 1, &[c]) if d.atoms[c].el == 6 && d.atoms[c].charge == -1 && order(x, c) == Some(3) && end(c) => Some((6, vec![x, c])),
+        (7, 0, &[m]) if order(x, m) == Some(2) => {
+            let far: Vec<usize> = d.neighbors(m).into_iter().filter(|&z| z != x).collect();
+            let &[t] = &far[..] else { return None };
+            if order(m, t) != Some(2) || !end(t) {
+                return None;
+            }
+            match (d.atoms[m].el, d.atoms[m].charge, d.atoms[t].el, d.atoms[t].charge) {
+                (7, 1, 7, -1) => Some((4, vec![x, m, t])),
+                (6, 0, 8, 0) => Some((7, vec![x, m, t])),
+                (6, 0, 16, 0) => Some((8, vec![x, m, t])),
+                (6, 0, 34, 0) => Some((9, vec![x, m, t])),
+                (6, 0, 52, 0) => Some((10, vec![x, m, t])),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
+/// Turn the hydroxy oxygen `o` into the group of class `k`.
+fn put_acyl_class(d: &mut Doc, o: usize, k: usize) -> Option<()> {
+    let at = |d: &Doc, n: f32| d.atoms[o].pos + egui::vec2(crate::doc::BOND_LEN * n, 0.0);
+    let none = crate::doc::Stereo::None;
+    match k {
+        0..=3 => d.atoms[o].el = [9, 17, 35, 53][k],
+        4 => {
+            d.atoms[o].el = 7;
+            let (p1, p2) = (at(d, 1.0), at(d, 2.0));
+            let m = d.add_atom(p1, 7);
+            let t = d.add_atom(p2, 7);
+            d.atoms[m].charge = 1;
+            d.atoms[t].charge = -1;
+            d.add_bond(o, m, 2, none)?;
+            d.add_bond(m, t, 2, none)?;
+        }
+        5 => {
+            d.atoms[o].el = 6;
+            let p1 = at(d, 1.0);
+            let n = d.add_atom(p1, 7);
+            d.add_bond(o, n, 3, none)?;
+        }
+        6 => {
+            d.atoms[o].el = 7;
+            d.atoms[o].charge = 1;
+            let p1 = at(d, 1.0);
+            let c = d.add_atom(p1, 6);
+            d.atoms[c].charge = -1;
+            d.add_bond(o, c, 3, none)?;
+        }
+        7..=10 => {
+            d.atoms[o].el = 7;
+            let (p1, p2) = (at(d, 1.0), at(d, 2.0));
+            let m = d.add_atom(p1, 6);
+            let t = d.add_atom(p2, [8, 16, 34, 52][k - 7]);
+            d.add_bond(o, m, 2, none)?;
+            d.add_bond(m, t, 2, none)?;
+        }
+        _ => return None,
+    }
+    Some(())
+}
+
+/// The class words of a name, in alphabetical order, each with its multiplier: "bromide
+/// chloride", "dichloride", "isocyanide isothiocyanate".
+fn acyl_class_words(classes: &[usize]) -> String {
+    let mut kinds: Vec<usize> = classes.to_vec();
+    kinds.sort_by_key(|&k| ACYL_CLASSES[k].0);
+    kinds.dedup();
+    kinds
+        .iter()
+        .map(|&k| {
+            let n = classes.iter().filter(|&&c| c == k).count();
+            format!("{}{}", ["", "", "di", "tri", "tetra", "penta", "hexa"].get(n).copied().unwrap_or(""), ACYL_CLASSES[k].0)
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// The acid groups of a structure that carry a halogen or pseudohalogen where the acid has its
+/// OH: for each, the acid atom, what is double-bonded to it, the groups, and its other
+/// neighbours.
+struct AcylCentre {
+    y: usize,
+    double: Vec<usize>,
+    groups: Vec<(usize, Vec<usize>)>,
+    rest: Vec<usize>,
+}
+
+fn acyl_centres(d: &Doc) -> Vec<AcylCentre> {
+    let order = |a: usize, b: usize| d.find_bond(a, b).map(|k| d.bonds[k].order);
+    (0..d.atoms.len())
+        .filter(|&y| matches!(d.atoms[y].el, 6 | 16 | 34 | 52) && d.atoms[y].charge == 0)
+        .filter_map(|y| {
+            let nb = d.neighbors(y);
+            let double: Vec<usize> = nb.iter().copied().filter(|&z| order(y, z) == Some(2) && matches!(d.atoms[z].el, 7 | 8 | 16 | 34 | 52)).collect();
+            let groups: Vec<(usize, Vec<usize>)> = nb.iter().filter(|z| !double.contains(z)).filter_map(|&z| acyl_class_group(d, z, y)).collect();
+            if double.is_empty() || groups.is_empty() {
+                return None;
+            }
+            let rest: Vec<usize> = nb.iter().copied().filter(|z| !double.contains(z) && !groups.iter().any(|g| g.1[0] == *z)).collect();
+            Some(AcylCentre { y, double, groups, rest })
+        })
+        .collect()
+}
+
+/// Acid halides and pseudohalides (P-65.5.1 to P-65.5.3.1): the name of the acyl group and
+/// then the classes as separate words in alphabetical order. "acetyl isocyanate", "benzoyl
+/// azide", "butanedioyl bromide chloride", "oxalyl dichloride", "formyl bromide", "carbonyl
+/// dichloride", "carbonocyanidoyl chloride", "carbamoyl isocyanate", "ethanimidoyl chloride".
+/// Only when no acid, ester or anhydride is there to be senior, and only when every acid group
+/// is such a halide; anything else is left to the older routines and to substitutive names.
+fn acyl_class_name(d: &Doc) -> Option<String> {
+    if d.fragments().len() != 1 || d.atoms.iter().any(|a| a.isotope != 0) {
+        return None;
+    }
+    // A unit of a multiplicative name is marked with a halogen or an azido group to find its
+    // locants, and is wanted by its substitutive name.
+    if UNIT_LOCANTS.with(|x| x.get()) {
+        return None;
+    }
+    let centres = acyl_centres(d);
+    if centres.is_empty() {
+        return None;
+    }
+    // An imidoyl group whose nitrogen carries a group has a configuration to cite
+    // ("{chloro[(Z)-hydroxyimino]methyl}benzene"); the substitutive name keeps it.
+    if centres.iter().any(|c| c.rest.len() == 1 && c.double.iter().any(|&n| d.atoms[n].el == 7 && d.neighbors(n).len() == 2)) {
+        return None;
+    }
+    // The acids of sulfur, selenium and tellurium that hang from no carbon are named as the
+    // inorganic acids are ("sulfuramidimidic bromide").
+    if centres.iter().any(|c| d.atoms[c.y].el != 6 && !c.rest.iter().any(|&r| d.atoms[r].el == 6)) {
+        return None;
+    }
+    let in_group: Vec<usize> = centres.iter().flat_map(|c| c.groups.iter().flat_map(|g| g.1.clone())).collect();
+    if (0..d.atoms.len()).any(|i| d.atoms[i].charge != 0 && !in_group.contains(&i)) {
+        return None;
+    }
+    let order = |a: usize, b: usize| d.find_bond(a, b).map(|k| d.bonds[k].order);
+    // An acid, ester, anhydride or thio acid is senior, and the halide is then a prefix.
+    for (y, a) in d.atoms.iter().enumerate() {
+        let nb = d.neighbors(y);
+        let single_os = nb.iter().any(|&z| matches!(d.atoms[z].el, 8 | 16) && order(y, z) == Some(1));
+        let double_os = nb.iter().any(|&z| matches!(d.atoms[z].el, 8 | 16) && order(y, z) == Some(2) && !in_group.contains(&y));
+        if (matches!(a.el, 6 | 15 | 16 | 33 | 34) && single_os && double_os) || (a.el == 5 && single_os) {
+            return None;
+        }
+    }
+    let finish = |cand: String| -> Option<String> {
+        let back = name_to_structure(&cand)?;
+        crate::names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(d)).then_some(cand)
+    };
+    // Carbonic acid's own halides: both of its OH groups replaced, nothing else on the carbon.
+    if let [c] = &centres[..] {
+        let whole = 1 + c.double.len() + c.groups.iter().map(|g| g.1.len()).sum::<usize>();
+        let top = c.double[0];
+        let imino_tail: Vec<usize> = d.neighbors(top).into_iter().filter(|&z| z != c.y).collect();
+        let stem = match (d.atoms[top].el, &imino_tail[..]) {
+            (8, []) => Some(("carbonyl", "oyl")),
+            (16, []) => Some(("carbonothioyl", "othioyl")),
+            (34, []) => Some(("carbonoselenoyl", "oselenoyl")),
+            (52, []) => Some(("carbonotelluroyl", "otelluroyl")),
+            (7, []) => Some(("carbonimidoyl", "imidoyl")),
+            (7, &[n]) if d.atoms[n].el == 7 && d.neighbors(n).len() == 1 && order(top, n) == Some(1) => Some(("carbonohydrazonoyl", "ohydrazonoyl")),
+            _ => None,
+        };
+        if d.atoms[c.y].el == 6 && c.double.len() == 1 && c.groups.len() == 2 && c.rest.is_empty() && whole + imino_tail.len() == d.atoms.len() {
+            let (stem, tail) = stem?;
+            let ks: Vec<usize> = c.groups.iter().map(|g| g.0).collect();
+            let halides = ks.iter().filter(|&&k| k < 4).count();
+            if halides == 1 {
+                // A halogen and a pseudohalogen: the pseudohalogen goes into the acid's name.
+                let (hal, pseudo) = if ks[0] < 4 { (ks[0], ks[1]) } else { (ks[1], ks[0]) };
+                let infix = ACYL_CLASSES[pseudo].1;
+                let front = if infix.starts_with(['a', 'i']) { "carbon" } else { "carbono" };
+                return finish(format!("{front}{infix}{tail} {}", ACYL_CLASSES[hal].0));
+            }
+            return finish(format!("{stem} {}", acyl_class_words(&ks)));
+        }
+    }
+    // The acid: an OH where each group was.
+    let mut s = d.clone();
+    let mut classes: Vec<usize> = Vec::new();
+    let mut gone: Vec<usize> = Vec::new();
+    for c in &centres {
+        let [(k, atoms)] = &c.groups[..] else { return None };
+        s.atoms[atoms[0]].el = 8;
+        s.atoms[atoms[0]].charge = 0;
+        gone.extend(&atoms[1..]);
+        classes.push(*k);
+    }
+    s.remove_atoms(&gone.iter().copied().collect());
+    let name = structure_to_name(&s)?;
+    let base = ["O-", "S-", "Se-", "Te-"].iter().find_map(|m| name.strip_suffix(&format!(" {m}acid"))).or_else(|| name.strip_suffix(" acid"))?;
+    let (stem, n) = acyl_stem(base)?;
+    if n != centres.len() {
+        return None;
+    }
+    // Carbamic acid gives "carbamoyl" with a pseudohalogen only; its halides are named as
+    // amides of the halogen acid ("carbonochloridic amide").
+    if stem.ends_with("carbamoyl") && classes.iter().any(|&k| k < 4) {
+        return None;
+    }
+    finish(format!("{stem} {}", acyl_class_words(&classes)))
+}
+
+/// A name of the older functional class kind, a group and then a halide or pseudohalide class:
+/// "methyl isocyanate", "benzyl cyanide", "ethyl bromide", "phenyl isothiocyanate". Read only;
+/// such compounds are named substitutively.
+fn read_alkyl_class(name: &str) -> Option<String> {
+    let (head, tail) = name.split_once(' ')?;
+    let k = ACYL_CLASSES.iter().position(|c| c.0 == tail)?;
+    if !head.ends_with("yl") {
+        return None;
+    }
+    let group = substituent_whole(strip_paren(head), 0)?;
+    let front = ["F", "Cl", "Br", "I", "[N-]=[N+]=N", "N#C", "[C-]#[N+]", "O=C=N", "S=C=N", "[Se]=C=N", "[Te]=C=N"][k];
+    let smi = format!("{front}{group}");
+    formats::parse_smiles(&smi).ok().map(|d| formats::write_smiles(&d))
+}
+
+/// The acyl group of an acid's name without its " acid", and how many acid groups the name
+/// expresses: "butanedioic" gives ("butanedioyl", 2).
+fn acyl_stem(base: &str) -> Option<(String, usize)> {
+    let count = |before: &str| [("tetra", 4), ("tri", 3), ("di", 2)].iter().find(|m| before.ends_with(m.0)).map_or(1, |m| m.1);
+    if base == "ethanedioic" || base == "oxalic" {
+        return Some(("oxalyl".to_string(), 2));
+    }
+    if base == "amino(oxo)acetic" || base == "oxamic" {
+        return Some(("oxamoyl".to_string(), 1));
+    }
+    if let Some(b) = base.strip_suffix("carbamic") {
+        return Some((format!("{b}carbamoyl"), 1));
+    }
+    if let Some(b) = base.strip_suffix("carboxylic") {
+        Some((format!("{b}carbonyl"), count(b)))
+    } else if let Some(b) = base.strip_suffix("sulfonic") {
+        Some((format!("{b}sulfonyl"), count(b)))
+    } else if let Some((b, word)) = CHALC_ACIDS.iter().find_map(|w| base.strip_suffix(w).map(|b| (b, *w))) {
+        Some((format!("{b}{}yl", w_stem(word)), count(b)))
+    } else if let Some(b) = base.strip_suffix("imidic") {
+        Some((format!("{b}imidoyl"), count(b.strip_suffix("carbox").unwrap_or(b))))
+    } else if let Some(b) = base.strip_suffix("oic") {
+        Some((format!("{b}oyl"), count(b)))
+    } else if base.ends_with("acetic") || base.ends_with("formic") {
+        Some((format!("{}yl", &base[..base.len() - 2]), 1))
+    } else {
+        None
+    }
+}
+
+/// The reverse of `acyl_class_name`.
+fn read_acyl_class(name: &str) -> Option<String> {
+    // The class words at the end, each with its multiplier.
+    let mut words: Vec<&str> = name.split(' ').collect();
+    let mut classes: Vec<usize> = Vec::new();
+    while words.len() > 1 {
+        let w = words[words.len() - 1];
+        let Some((k, n)) = ACYL_CLASSES.iter().enumerate().find_map(|(k, c)| {
+            let m = w.strip_suffix(c.0)?;
+            ["", "di", "tri", "tetra", "penta", "hexa"].iter().position(|x| *x == m).map(|i| (k, i + 1))
+        }) else {
+            break;
+        };
+        // "di" is 2 and so on; the bare word is 1.
+        for _ in 0..n {
+            classes.insert(0, k);
+        }
+        words.pop();
+    }
+    if classes.is_empty() || words.len() != 1 {
+        return None;
+    }
+    let head = words[0];
+    let group = |k: usize| -> &'static str {
+        ["F", "Cl", "Br", "I", "N=[N+]=[N-]", "C#N", "[N+]#[C-]", "N=C=O", "N=C=S", "N=C=[Se]", "N=C=[Te]"][k]
+    };
+    // Carbonic acid's own: "carbonyl dichloride", "carbonimidoyl dicyanide".
+    let carbonic = [("carbonyl", "=O"), ("carbonothioyl", "=S"), ("carbonoselenoyl", "=[Se]"), ("carbonotelluroyl", "=[Te]"), ("carbonimidoyl", "=N"), ("carbonohydrazonoyl", "=NN")];
+    if let Some(c) = carbonic.iter().find(|c| c.0 == head) {
+        let [a, b] = classes[..] else { return None };
+        return Some(format!("C({})({})({})", c.1, group(a), group(b)));
+    }
+    // "carbonocyanidoyl chloride", "carbonazidoyl fluoride".
+    for (tail, dbl) in [("othioyl", "=S"), ("oyl", "=O")] {
+        let Some(front) = head.strip_suffix(tail) else { continue };
+        let Some(infix) = front.strip_prefix("carbono").or_else(|| front.strip_prefix("carbon")) else { continue };
+        let Some(pseudo) = ACYL_CLASSES.iter().position(|c| c.1 == infix).filter(|&k| k >= 4) else { continue };
+        let [hal] = classes[..] else { return None };
+        return (hal < 4).then(|| format!("C({dbl})({})({})", group(pseudo), group(hal)));
+    }
+    let acid = if head == "oxalyl" {
+        "ethanedioic acid".to_string()
+    } else if head == "oxamoyl" {
+        "amino(oxo)acetic acid".to_string()
+    } else if let Some(b) = head.strip_suffix("carbamoyl") {
+        format!("{b}carbamic acid")
+    } else if let Some(b) = head.strip_suffix("imidoyl") {
+        format!("{b}imidic acid")
+    } else {
+        acid_of_acyl(head)?
+    };
+    let smi = name_to_smiles(&acid).or_else(|| {
+        let a = acid.strip_suffix(" acid")?;
+        ["thioic", "selenoic", "telluroic"].iter().any(|w| a.ends_with(w)).then(|| name_to_smiles(&format!("{a} O-acid")))?
+    })?;
+    let mut d = formats::parse_smiles(&smi).ok()?;
+    let order = |d: &Doc, a: usize, b: usize| d.find_bond(a, b).map(|k| d.bonds[k].order);
+    // The OH atoms of the acid groups.
+    let os: Vec<usize> = (0..d.atoms.len())
+        .filter(|&o| d.atoms[o].el == 8 && d.atoms[o].charge == 0 && d.neighbors(o).len() == 1)
+        .filter(|&o| {
+            let y = d.neighbors(o)[0];
+            order(&d, o, y) == Some(1)
+                && matches!(d.atoms[y].el, 6 | 16 | 34 | 52)
+                && d.neighbors(y).iter().any(|&z| order(&d, y, z) == Some(2) && matches!(d.atoms[z].el, 7 | 8 | 16 | 34 | 52))
+        })
+        .collect();
+    if os.len() != classes.len() {
+        return None;
+    }
+    for (&o, &k) in os.iter().zip(&classes) {
+        put_acyl_class(&mut d, o, k)?;
+    }
+    Some(formats::write_smiles(&d))
+}
+
 /// Sulfonimidamides and sulfonimidates, R–S(=O)(=N–R′)–NR″₂ and –OR″ (P-66.1.1.4.5):
 /// named from the sulfonamide or sulfonate with O for the =N–R′, its suffix then
 /// "sulfonimidamide" / "sulfonimidate" and the group on the imine N cited as N′ (amides) or N
@@ -8414,6 +8780,9 @@ pub fn structure_to_name(d: &Doc) -> Option<String> {
         return Some(n);
     }
     if let Some(n) = organometal_name(d) {
+        return Some(n);
+    }
+    if let Some(n) = acyl_class_name(d) {
         return Some(n);
     }
     if let Some(n) = acyl_halide_name(d) {
@@ -14454,6 +14823,14 @@ impl<'a> Namer<'a> {
                 if terminal_inside {
                     continue;
                 }
+                // The carbon of an isocyanate or isothiocyanate group is a parent only when
+                // nothing else is: "isocyanatomethane", not "(methylimino)(oxo)methane".
+                let cumulated = p.sys.is_none() && p.atoms.len() == 1 && m.is_c(p.atoms[0]) && {
+                    let adj = &m.adj[p.atoms[0]];
+                    adj.len() == 2
+                        && adj.iter().any(|y| y.1 == 2 && m.el[y.0] == 7 && m.adj[y.0].len() == 2)
+                        && adj.iter().any(|y| y.1 == 2 && matches!(m.el[y.0], 8 | 16 | 34 | 52) && m.adj[y.0].len() == 1)
+                };
                 // A chain of two chalcogens is a parent only when it carries the principal
                 // group ("methyldioxidanethiol"); with substituents alone the compound is
                 // named as a sulfide or peroxide is, by prefixes ("(methyldisulfanyl)methane",
@@ -14468,7 +14845,7 @@ impl<'a> Namer<'a> {
                 // A chain that skeletal replacement must name comes before any substitutive
                 // parent, once the seniority of the parent itself is settled (P-51.4.1.1).
                 let repl = usize::from(p.sys.is_none() && p.atoms.iter().any(|&a| !m.is_c(a)) && p.atoms.iter().any(|&a| m.is_c(a)) && self.replacement_units(&p.atoms).is_some());
-                let score = (nb.principal.len(), ring_seniority(m, p), repl, inside, nb.atoms.len(), nb.doubles.len() + nb.triples.len(), nb.prefixes.len());
+                let score = (2 * nb.principal.len() + usize::from(!cumulated), ring_seniority(m, p), repl, inside, nb.atoms.len(), nb.doubles.len() + nb.triples.len(), nb.prefixes.len());
                 let key = (nb.key(), iso_key(&nb), self.stereo_key(&nb));
                 let better = match &best {
                     None => true,
