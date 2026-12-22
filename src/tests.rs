@@ -4643,6 +4643,32 @@ fn unsubstituted_groups_take_di_and_tri() {
     assert_eq!(names::structure_names(&back).0.unwrap_or_default(), "1,4-di(propan-2-yl)cyclohexane");
 }
 
+/// Fusion names with prefixes of the second and third order (P-25.3.4): a component fused onto
+/// an attached component cites primed locants, a carbocycle there cites its host's alone, and a
+/// benzo heterocycle with something on its benzene ring is no base component.
+#[test]
+fn fusion_prefixes_of_higher_order() {
+    for (smiles, name) in [
+        ("O1C=NC2=C1C1=C(C=3C=CC=CC32)CC=C1", "8H-cyclopenta[3,4]naphtho[1,2-d][1,3]oxazole"),
+        ("C1=C2C=CC=CC2=C2C3=C(C4=C(SC=C4)C2=C1)C=CC1=CC=CC=C13", "naphtho[2′,1′:3,4]phenanthro[1,2-b]thiophene"),
+        ("N1=CC=C2C=C3C(N=C4C=CC=CC4=C3)=CC=C21", "pyrrolo[3′,2′:4,5]cyclohepta[1,2-b]quinoline"),
+        ("C=1OC=C2C1C=C1C(=C3C(=C2)C=CC=C3)C=CC=C1", "dibenzo[4,5:6,7]cycloocta[1,2-c]furan"),
+        ("O1C=CC2=C1N=CC=1C2=CC=C2C3=CC=CC=C3NC12", "10H-furo[3′,2′:5,6]pyrido[3,4-a]carbazole"),
+        ("C1=NN=C2C1=C1C(=NC=3C=CC=CC13)C=CO2", "pyrazolo[4′,3′:6,7]oxepino[4,5-b]indole"),
+        ("O1C=CC=C2C=C3C(C=COC=C3)=CC=C21", "pyrano[3′,2′:4,5]cyclohepta[1,2-d]oxepine"),
+        ("N1=CN=C2N=C3C(N=C21)=NC2=C3OC=C2", "furo[2′,3′:4,5]pyrrolo[2,3-b]imidazo[4,5-e]pyrazine"),
+        ("O1C=CC2=C1OC1=CC=3C(N=C12)=COC3", "furo[3,4-b]furo[3′,2′:4,5]furo[2,3-e]pyridine"),
+        ("O1C=CC=C2C1=C1C(=C3N=NC=C3O1)C=CS2", "pyrano[2′′,3′′:6′,7′]thiepino[4′,5′:4,5]furo[3,2-c]pyrazole"),
+        ("C1=CC=CC=2N1C=1C(=NC=3C(=CC4=NC5=CC=CC=C5N=C4C3)N1)N2", "pyrido[1′′,2′′:1′,2′]imidazo[4′,5′:5,6]pyrazino[2,3-b]phenazine"),
+        ("N1=NC=CC=2C1=NC=1C(N2)=COC1", "furo[3′,4′:5,6]pyrazino[2,3-c]pyridazine"),
+    ] {
+        let d = formats::parse_smiles(smiles).unwrap();
+        assert_eq!(crate::iupac::structure_to_name(&d).as_deref(), Some(name), "{smiles}");
+        let back = crate::names::name_to_structure(name).unwrap_or_else(|| panic!("{name} not read"));
+        assert!(crate::names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(&d)), "{name}");
+    }
+}
+
 /// Amidines and their relatives (P-66.4): amidoximes, the sulfur amidines, the hydrazide
 /// prefixes, amidines of two kinds on one parent, and the locants an amide's name keeps.
 #[test]

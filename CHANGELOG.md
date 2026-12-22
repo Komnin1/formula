@@ -13,6 +13,21 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.133
+
+- Fusion names with prefixes of the second and third order (Blue Book P-25.3.4): a component
+  fused onto an attached component is cited with primed locants,
+  "pyrazolo[4′,3′:6,7]oxepino[4,5-b]indole",
+  "pyrano[2′′,3′′:6′,7′]thiepino[4′,5′:4,5]furo[3,2-c]pyrazole". Such systems had von Baeyer
+  names before.
+- A carbocycle fused onto an attached component cites that component's locants alone, and
+  two of a kind are cited together: "8H-cyclopenta[3,4]naphtho[1,2-d][1,3]oxazole",
+  "dibenzo[4,5:6,7]cycloocta[1,2-c]furan". The reader takes these forms too.
+- A benzo heterocycle is not the base component where a further ring is fused onto its benzene
+  ring: "naphtho[2′,1′:3,4]phenanthro[1,2-b]thiophene".
+- A component that can be attached in more than one way is tried each way, and the name with
+  the lowest locants is kept.
+
 ## 0.0.132
 
 - Amidines and their relatives (Blue Book P-66.4):
