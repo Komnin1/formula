@@ -13,6 +13,26 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.134
+
+- Chains of unlike chalcogen atoms (Blue Book P-68.4.2):
+  - a chalcogen atom with hydrogen at the end of a chain of other chalcogens is the suffix of
+    that chain: "methyldisulfanol", "methyldioxidanethiol", "methyltrisulfaneselenol",
+    "methyldisulfaneperoxol", "[(methylsulfanyl)oxy]sulfanol". "CH₃–S–S–S–OH" was
+    "hydroxy(methyl)trisulfane" before;
+  - "dimethyldithioxane", "methyl(phenyl)dithioxane", "dimethyldiselenoxane" for S–O–S and its
+    selenium and tellurium analogues;
+  - prefixes that run through unlike atoms: "[(methylperoxy)sulfanyl]methane",
+    "[(methoxysulfanyl)selanyl]benzene", "(methoxyselanyl)benzene";
+  - an acyl group on a chain of chalcogens is named as a ketone:
+    "1-(acetyltetrasulfanyl)propan-1-one", "1-[(methylsulfanyl)peroxy]propan-1-one",
+    "phenyl(tetrasulfanyl)methanone" (was "benzoyltetrasulfane").
+- R–S–SH and its selenium and tellurium analogues are suffixes (P-63.4.2.1):
+  "ethanedithioperoxol", "benzenediselenoperoxol", "benzene-1,4-bis(dithioperoxol)", in place
+  of "(disulfanyl)ethane". The reader takes them.
+- "CH₃–O–S–CH₃" is "(methoxysulfanyl)methane" (alphanumerical order decides between the two
+  equal parents), where it was "[(methylsulfanyl)oxy]methane".
+
 ## 0.0.133
 
 - Fusion names with prefixes of the second and third order (Blue Book P-25.3.4): a component

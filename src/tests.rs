@@ -4643,6 +4643,44 @@ fn unsubstituted_groups_take_di_and_tri() {
     assert_eq!(names::structure_names(&back).0.unwrap_or_default(), "1,4-di(propan-2-yl)cyclohexane");
 }
 
+/// Chains of chalcogen atoms (P-68.4.2, P-63.4.2): a chalcogen with hydrogen at the end of a
+/// chain of others is the chain's suffix, R–S–SH is a dithioperoxol, S–O–S is dithioxane, and
+/// an acyl group on such a chain is a pseudoketone.
+#[test]
+fn chains_of_unlike_chalcogens() {
+    for (smiles, name) in [
+        ("COOS", "methyldioxidanethiol"),
+        ("COOOS", "methyltrioxidanethiol"),
+        ("CSSO", "methyldisulfanol"),
+        ("C[Te][Te][Te][Te]S", "methyltetratellanethiol"),
+        ("CSSS[SeH]", "methyltrisulfaneselenol"),
+        ("CSSOO", "methyldisulfaneperoxol"),
+        ("COOSS", "methyldioxidanedithioperoxol"),
+        ("COS[Se][SeH]", "methoxysulfanediselenoperoxol"),
+        ("CSOSO", "[(methylsulfanyl)oxy]sulfanol"),
+        ("CCSS", "ethanedithioperoxol"),
+        ("C1(=CC=CC=C1)[Se][SeH]", "benzenediselenoperoxol"),
+        ("SSc1ccc(SS)cc1", "benzene-1,4-bis(dithioperoxol)"),
+        ("CSOSC", "dimethyldithioxane"),
+        ("CSOSC1=CC=CC=C1", "methyl(phenyl)dithioxane"),
+        ("CCSOS", "ethyldithioxane"),
+        ("C[Se]O[Se]C", "dimethyldiselenoxane"),
+        ("CO[Se]C", "(methoxyselanyl)methane"),
+        ("COS[Se]C1=CC=CC=C1", "[(methoxysulfanyl)selanyl]benzene"),
+        ("CSO[Se]C(CC)=O", "1-{[(methylsulfanyl)oxy]selanyl}propan-1-one"),
+        ("CSOOC(CC)=O", "1-[(methylsulfanyl)peroxy]propan-1-one"),
+        ("C(C)(=O)SOOC(CC)=O", "1-[(acetylsulfanyl)peroxy]propan-1-one"),
+        ("C(C)(=O)OOSC(C)=O", "1-[(acetylperoxy)sulfanyl]ethan-1-one"),
+        ("C(C)(=O)SSSSC(CC)=O", "1-(acetyltetrasulfanyl)propan-1-one"),
+        ("C1(=CC=CC=C1)C(=O)SSSS", "phenyl(tetrasulfanyl)methanone"),
+    ] {
+        let d = formats::parse_smiles(smiles).unwrap();
+        assert_eq!(crate::iupac::structure_to_name(&d).as_deref(), Some(name), "{smiles}");
+        let back = crate::names::name_to_structure(name).unwrap_or_else(|| panic!("{name} not read"));
+        assert!(crate::names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(&d)), "{name}");
+    }
+}
+
 /// Fusion names with prefixes of the second and third order (P-25.3.4): a component fused onto
 /// an attached component cites primed locants, a carbocycle there cites its host's alone, and a
 /// benzo heterocycle with something on its benzene ring is no base component.
@@ -6807,7 +6845,7 @@ fn names_of_published_compound_classes() {
         ("N(=[N+]=[N-])C=1C(=[N+](ON1)[O-])C1=N[N-]C=N1", "3-(4-azido-2-oxido-1,2,5-oxadiazol-2-ium-3-yl)-1H-1,2,4-triazol-1-ide"),
         ("CCOC(=O)C=2C=[N+]3N(C=4C(=NC=CN4)[N-]3)C2", "4-(ethoxycarbonyl)-2,6,7,9,12-pentaazatricyclo[6.4.0.0²,⁶]dodeca-1(12),3,5,8,10-pentaen-6-ium-7-ide"),
         ("CC(=O)OI1N(C)C(=O)c2ccccc21", "1-(acetyloxy)-2-methyl-1,2-dihydro-1λ³,2-benziodazol-3-one"),
-        ("COSC", "[(methylsulfanyl)oxy]methane"),
+        ("COSC", "(methoxysulfanyl)methane"),
         ("CCOSSOCC", "[(ethoxydisulfanyl)oxy]ethane"),
         ("OC(=O)c1ccc(N=[Se]=O)cc1", "4-(seleninylamino)benzoic acid"),
         ("O=S=Nc1ccccc1", "(sulfinylamino)benzene"),
