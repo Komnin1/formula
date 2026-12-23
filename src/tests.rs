@@ -7131,6 +7131,40 @@ fn chalcogen_analogues_of_aldehydes() {
     }
 }
 
+/// C=Se and C=Te between two carbons take "selone" and "tellone" (P-64.6), below the thione; a
+/// senior group turns them into the "selanylidene" and "tellanylidene" prefixes.
+#[test]
+fn selones_and_tellones() {
+    for (smi, want) in [
+        ("CCC(CCC)=[Se]", "hexane-3-selone"),
+        ("CC(=[Te])C", "propane-2-tellone"),
+        ("[Se]=C1CCCCC1", "cyclohexaneselone"),
+        ("CC(=[Se])CC(C)=[Se]", "pentane-2,4-diselone"),
+        ("CC(=[Se])c1ccccc1", "1-phenylethane-1-selone"),
+        ("[Se]=C1NCCN1", "imidazolidine-2-selone"),
+        ("[Te]=C1NCCN1", "imidazolidine-2-tellone"),
+        ("[Se]=C1NC=CC=C1", "pyridine-2(1H)-selone"),
+        ("CC(=[Se])CO", "1-hydroxypropane-2-selone"),
+        // Junior to the ketone, the thione and the aldehydes.
+        ("CC(=O)CC(C)=[Se]", "4-selanylidenepentan-2-one"),
+        ("CC(=S)CC(C)=[Se]", "4-selanylidenepentane-2-thione"),
+        ("CC(=[Se])CC=S", "3-selanylidenebutanethial"),
+        // On a chain of chalcogens, a pseudoketone (P-68.4.2.4).
+        ("CSO[Se]C(CC)=[Se]", "1-{[(methylsulfanyl)oxy]selanyl}propane-1-selone"),
+        ("CC(=S)SSC", "1-(methyldisulfanyl)ethane-1-thione"),
+        // Unchanged.
+        ("NC(N)=[Se]", "selenourea"),
+        ("CC(=S)SC", "methyl ethane(dithioate)"),
+    ] {
+        let d = formats::parse_smiles(smi).unwrap();
+        assert_eq!(names::structure_names(&d).0.unwrap_or_default(), want, "{}", smi);
+        let back = names::name_to_structure(want).unwrap_or_else(|| panic!("{} unread", want));
+        assert_eq!(names::structure_names(&back).0.unwrap_or_default(), want, "back from {}", want);
+    }
+    let d = names::name_to_structure("4-selenoxopentan-2-one").unwrap();
+    assert_eq!(names::structure_names(&d).0.unwrap_or_default(), "4-selanylidenepentan-2-one");
+}
+
 /// A sulfine, R₂C=S=O, is bent at its sulfur, so its C=S bond has two configurations: E, Z, or
 /// the capital xi where the drawing or the name states none.
 #[test]

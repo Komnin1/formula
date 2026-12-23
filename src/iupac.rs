@@ -66,6 +66,8 @@ enum Suf {
     Chalcoyl(u8),
     /// A chalcogen analogue of an aldehyde: "ethanethial", "hexaneselenal" (P-66.6.3).
     Chalcal(u8),
+    /// "hexane-3-selone", "propane-2-tellone" (P-64.6).
+    Chalcone(u8),
     /// The same on a ring: "benzenecarbothialdehyde".
     Carbochalc(u8),
     // On a ring atom, the group's carbon outside the ring.
@@ -3162,6 +3164,8 @@ fn parse_tail(t: &str, ring: bool, yl: bool) -> Option<Tail> {
             ("sulfinic acid", Suf::SulfinicAcid),
             ("sulfonate", Suf::Sulfonate),
             ("thione", Suf::Thione),
+            ("selone", Suf::Chalcone(34)),
+            ("tellone", Suf::Chalcone(52)),
             ("carboxylate", Suf::Carboxylate),
             ("oic acid", Suf::Acid),
             ("oate", Suf::Oate),
@@ -4515,6 +4519,7 @@ fn build(k: usize, ring: bool, t: &Tail, prefs: &Prefixes, ester: Option<&str>, 
                 Suf::Carbonitrile => b.push("C#N".into()),
                 Suf::Carboxamide => b.push(format!("C(=O){}", n_group_at(&n_prefs, (*m > 1).then_some(lstr.as_str())))),
                 Suf::Thione => b.push("=S".into()),
+                Suf::Chalcone(el) => b.push(if *el == 34 { "=[Se]" } else { "=[Te]" }.into()),
                 Suf::Thioamide => {
                     b.push("=S".into());
                     b.push(n_group_at(&n_prefs, (*m > 1).then_some(lstr.as_str())));
@@ -4750,7 +4755,7 @@ impl GSkel {
 }
 
 /// Ring suffixes after a named ring system.
-const RING_WORDS: &[&str] = &["carboxylic acid", "carbaldehyde", "carbothialdehyde", "carboselenaldehyde", "carbotelluraldehyde", "carbonitrile", "carbohydrazide", "carbothioamide", "carbohydrazonohydrazide", "carboximidohydrazide", "carbohydrazonamide", "carboximidamide", "sulfonamide", "sulfinamide", "sulfonic acid", "sulfinic acid", "thione", "sulfonate", "sulfinate", "carboxamide", "carboxylate", "aminium", "amine", "imine", "thiol", "selenol", "tellurol", "one", "ol", "yl", "ium", "uide"];
+const RING_WORDS: &[&str] = &["carboxylic acid", "carbaldehyde", "carbothialdehyde", "carboselenaldehyde", "carbotelluraldehyde", "carbonitrile", "carbohydrazide", "carbothioamide", "carbohydrazonohydrazide", "carboximidohydrazide", "carbohydrazonamide", "carboximidamide", "sulfonamide", "sulfinamide", "sulfonic acid", "sulfinic acid", "thione", "selone", "tellone", "sulfonate", "sulfinate", "carboxamide", "carboxylate", "aminium", "amine", "imine", "thiol", "selenol", "tellurol", "one", "ol", "yl", "ium", "uide"];
 
 /// Locants that may carry a letter ("3a", "8a").
 fn ring_locants(s: &str) -> Option<Vec<String>> {
@@ -5167,6 +5172,10 @@ fn template_parse(t: &Template, full: bool, pre: &str, post: &str, yl: bool, est
                     sat[k] = true;
                     "=S".to_string()
                 }
+                "selone" | "tellone" => {
+                    sat[k] = true;
+                    if *w == "selone" { "=[Se]" } else { "=[Te]" }.to_string()
+                }
                 "carboxylate" => format!("C(=O)O{}", ester?),
                 "amine" => n_group(&n_prefs),
                 "imine" => {
@@ -5524,6 +5533,9 @@ enum Fg {
     Selenol,
     Thiol,
     Alcohol,
+    /// C=Te, C=Se: "-tellone", "-selone" (P-64.6), below the thione.
+    Tellone,
+    Selone,
     /// C=S: "-thione".
     Thione,
     Ketone,
@@ -6766,6 +6778,26 @@ fn find_groups(m: &Mol) -> Option<Vec<Group>> {
                             _ => Fg::Tellural,
                         };
                         out.push(Group { kind, c: i, atoms: vec![x], extra: None });
+                    } else if let Some(x) = chalc.filter(|&x| {
+                        // C=Se, C=Te between two carbons, in a chain or a ring: "hexane-3-selone" (P-64.6).
+                        let ring = m.sys_of[i];
+                        m.el[x] != 16 && dbl_o.is_none() && m.chg[i] == 0 && m.deg(i) == 3
+                            && if ring.is_none() { carbons == 2 } else { m.aro.iter().all(|&(p, q)| p != i && q != i) && m.adj[i].iter().all(|y| y.0 == x || m.sys_of[y.0] == ring) }
+                    }) {
+                        out.push(Group { kind: if m.el[x] == 34 { Fg::Selone } else { Fg::Tellone }, c: i, atoms: vec![x], extra: None });
+                    } else if let Some(x) = chalc.filter(|_| {
+                        // The same acyl group on a chain of chalcogens, a pseudoketone:
+                        // "1-{[(methylsulfanyl)oxy]selanyl}propane-1-selone" (P-68.4.2.4).
+                        let link = |a: usize| chalcogen(m.el[a]) && m.chg[a] == 0 && m.sys_of[a].is_none() && m.deg(a) == 2 && m.adj[a].iter().all(|y| y.1 == 1);
+                        dbl_o.is_none() && m.chg[i] == 0 && m.sys_of[i].is_none() && carbons == 1 && m.deg(i) == 3
+                            && m.adj[i].iter().any(|y| y.1 == 1 && link(y.0) && m.adj[y.0].iter().any(|z| z.0 != i && link(z.0) && (m.el[y.0] != 8 || m.el[z.0] != 8)))
+                    }) {
+                        let kind = match m.el[x] {
+                            16 => Fg::Thione,
+                            34 => Fg::Selone,
+                            _ => Fg::Tellone,
+                        };
+                        out.push(Group { kind, c: i, atoms: vec![x], extra: None });
                     } else if let Some(sx) = dbl_s {
                         let ring = m.sys_of[i];
                         let ns: Vec<usize> = m.adj[i].iter().filter(|x| m.el[x.0] == 7).map(|x| x.0).collect();
@@ -6906,7 +6938,7 @@ fn find_groups(m: &Mol) -> Option<Vec<Group>> {
             34 | 52 => {
                 // C=Se of a selenourea, named by urea_name.
                 // C=Se elsewhere is the prefix "selanylidene".
-                let seleno_urea = (m.el[i] == 34 || (m.el[i] == 52 && m.is_c(m.adj[i][0].0) && m.sys_of[m.adj[i][0].0].is_none() && m.deg(m.adj[i][0].0) <= 2 && m.adj[m.adj[i][0].0].iter().all(|y| y.0 == i || m.is_c(y.0)))) && m.deg(i) == 1 && m.adj[i][0].1 == 2 && m.chg[i] == 0 && (m.is_c(m.adj[i][0].0) || matches!(m.el[m.adj[i][0].0], 15 | 33));
+                let seleno_urea = (m.el[i] == 34 || (m.el[i] == 52 && m.is_c(m.adj[i][0].0) && m.adj[m.adj[i][0].0].iter().all(|y| y.0 == i || m.is_c(y.0) || m.sys_of[y.0].is_some()))) && m.deg(i) == 1 && m.adj[i][0].1 == 2 && m.chg[i] == 0 && (m.is_c(m.adj[i][0].0) || matches!(m.el[m.adj[i][0].0], 15 | 33));
                 if seleno_urea {
                     continue;
                 }
@@ -13973,7 +14005,7 @@ fn hetero_one_name_of(m: &Mol, namer: &Namer, d: &Doc, chal: u8) -> Option<Strin
     // Only where the oxygen is the one suffix the name has to give: another characteristic
     // group names the parent instead, whether it is senior to a ketone or not
     // ("1-amino-3-phosphinoylpropan-2-ol", "diethyl hydrogen phosphate").
-    if namer.groups.iter().any(|g| !matches!(g.kind, Fg::Ketone | Fg::Thione)) {
+    if namer.groups.iter().any(|g| !matches!(g.kind, Fg::Ketone | Fg::Thione | Fg::Selone | Fg::Tellone)) {
         return None;
     }
     let core_oxo: usize = core.iter().map(|&p| oxo(p)).sum();
@@ -13982,7 +14014,7 @@ fn hetero_one_name_of(m: &Mol, namer: &Namer, d: &Doc, chal: u8) -> Option<Strin
     let others = namer
         .groups
         .iter()
-        .filter(|g| matches!(g.kind, Fg::Ketone | Fg::Thione) && !core.contains(&g.c) && !g.atoms.iter().any(|a| core.contains(a)))
+        .filter(|g| matches!(g.kind, Fg::Ketone | Fg::Thione | Fg::Selone | Fg::Tellone) && !core.contains(&g.c) && !g.atoms.iter().any(|a| core.contains(a)))
         .count();
     if core_oxo == 0 || core_oxo <= others {
         return None;
@@ -17017,7 +17049,7 @@ impl<'a> Namer<'a> {
         // Named ring systems: indicated, added and "hydro" hydrogen.
         let (mut indicated, mut added, mut hydro) = (Vec::new(), None, Vec::new());
         if let Some(t) = tpl {
-            let ketones: Vec<usize> = principal.iter().filter(|x| matches!(self.groups[x.1].kind, Fg::Ketone | Fg::Thione | Fg::Imine)).map(|x| x.0).collect();
+            let ketones: Vec<usize> = principal.iter().filter(|x| matches!(self.groups[x.1].kind, Fg::Ketone | Fg::Thione | Fg::Selone | Fg::Tellone | Fg::Imine)).map(|x| x.0).collect();
             let (i, a, h) = self.ring_hydrogen(t, &atoms, &ketones)?;
             indicated = i;
             added = a;
@@ -19308,6 +19340,8 @@ impl<'a> Namer<'a> {
             Fg::Ester => Some("carboxylate"),
             Fg::Ketone => Some("one"),
             Fg::Thione => Some("thione"),
+            Fg::Selone => Some("selone"),
+            Fg::Tellone => Some("tellone"),
             Fg::Thioamide => Some("carbothioamide"),
             Fg::Amidine => amid(true),
             Fg::Sulfonamide => Some("sulfonamide"),
@@ -19319,7 +19353,7 @@ impl<'a> Namer<'a> {
         // Named ring systems.
         if let Some(t) = nb.sys.and_then(|s| m.template(s)) {
             // Retained names for a fully saturated ring fused to benzene: "chroman-3-one".
-            let ketones: Vec<usize> = nb.principal.iter().filter(|x| matches!(self.groups[x.1].kind, Fg::Ketone | Fg::Thione | Fg::Imine)).map(|x| x.0).collect();
+            let ketones: Vec<usize> = nb.principal.iter().filter(|x| matches!(self.groups[x.1].kind, Fg::Ketone | Fg::Thione | Fg::Selone | Fg::Tellone | Fg::Imine)).map(|x| x.0).collect();
             let saturated: Vec<usize> = nb.indicated.iter().chain(nb.hydro.iter()).chain(nb.added.iter()).chain(ketones.iter()).copied().collect();
             if let Some(nm) = saturated_name(t, &saturated, &nb.labels).filter(|_| WRITE_SATURATED_NAMES) {
                 let Some(kind) = kind else {
@@ -19472,7 +19506,7 @@ impl<'a> Namer<'a> {
                     Fg::SulfonicAcid => format!("benzene-{}-sulfonic acid", plocs),
                     Fg::SulfinicAcid if lone_c => "benzenesulfinic acid".into(),
                     Fg::SulfinicAcid => format!("benzene-{}-sulfinic acid", plocs),
-                    Fg::Thione => return None,
+                    Fg::Thione | Fg::Selone | Fg::Tellone => return None,
                     // Substituted, the ring cites the suffix's locant as well: the "1" is left
                     // out of a monosubstituted ring only (P-14.3.4.2), which is why the book
                     // writes "4-methylbenzene-1-thiol" (P-77.2.1).
@@ -19489,7 +19523,7 @@ impl<'a> Namer<'a> {
                     // Several esters of one benzene acid are named together
                     // ("dimethyl benzene-1,4-dicarboxylate"); the thio esters' own "S-"
                     // marks are not written that way yet.
-                    if matches!(k, Fg::ThioEster | Fg::Ketone | Fg::Thione | Fg::Imine) {
+                    if matches!(k, Fg::ThioEster | Fg::Ketone | Fg::Thione | Fg::Selone | Fg::Tellone | Fg::Imine) {
                         return None;
                     }
                     format!("benzene-{}-{}{}", plocs, MULT[c], ring_word(k)?)
@@ -20596,13 +20630,15 @@ mod p41 {
     fn group_order_follows_p41() {
         let classes = crate::rules::CLASS_SENIORITY;
         let class = |name: &str| classes.iter().position(|c| *c == name).expect(name) + 1;
-        let groups: [(Fg, usize); 34] = [
+        let groups: [(Fg, usize); 36] = [
             (Fg::Amine, class("amines")),
             (Fg::Peroxol, class("hydroperoxides")),
             (Fg::Tellurol, class("hydroxy compounds")),
             (Fg::Selenol, class("hydroxy compounds")),
             (Fg::Thiol, class("hydroxy compounds")),
             (Fg::Alcohol, class("hydroxy compounds")),
+            (Fg::Tellone, class("ketones, pseudoketones and heterones")),
+            (Fg::Selone, class("ketones, pseudoketones and heterones")),
             (Fg::Thione, class("ketones, pseudoketones and heterones")),
             (Fg::Ketone, class("ketones, pseudoketones and heterones")),
             (Fg::Tellural, class("aldehydes")),

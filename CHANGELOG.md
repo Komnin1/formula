@@ -13,6 +13,17 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.144
+
+- Selenium and tellurium analogues of ketones are named by their suffixes (IUPAC P-64.6):
+  "hexane-3-selone", "propane-2-tellone", "cyclohexaneselone", "imidazolidine-2-selone".
+  Before, selenium was written as a prefix ("3-selanylidenehexane") and the tellurium
+  compounds had no name.
+- They rank below the thione: "4-selanylidenepentane-2-thione", "4-selanylidenepentan-2-one".
+- A C=S or C=Se on a chain of chalcogens is named as a pseudoketone (P-68.4.2.4):
+  "1-(methyldisulfanyl)ethane-1-thione", "1-{[(methylsulfanyl)oxy]selanyl}propane-1-selone".
+- "selone" and "tellone" names are read.
+
 ## 0.0.143
 
 Drawings follow the IUPAC recommendations of 2008 on structure diagrams ("Graphical
