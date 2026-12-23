@@ -594,8 +594,9 @@ pub fn layout(doc: &mut Doc) {
     // One-atom bridges drawn inside a ring with two groups on them: the groups go out side by
     // side through the far edge of the ring, closer together than elsewhere.
     let mut narrow: std::collections::HashSet<usize> = std::collections::HashSet::new();
-    let mut x_offset = 0.0f32;
-    for comp in doc.fragments() {
+    let x_offset = 0.0f32;
+    let comps = doc.fragments();
+    for comp in &comps {
         let start = comp
             .iter()
             .copied()
@@ -616,7 +617,15 @@ pub fn layout(doc: &mut Doc) {
                 queue.push_back(a);
             }
         } else if let Some(ri) = rings.iter().position(|r| r.contains(&start)) {
-            place_polygon(doc, &rings[ri], None, &mut placed, pos2(x_offset, 0.0));
+            match ring_shape(doc, &rings[ri], &rings) {
+                Some(shape) => {
+                    for (k, &a) in rings[ri].iter().enumerate() {
+                        doc.atoms[a].pos = pos2(x_offset, 0.0) + shape[k] * BOND_LEN;
+                        placed[a] = true;
+                    }
+                }
+                None => place_polygon(doc, &rings[ri], Some(()), &mut placed, pos2(x_offset, 0.0)),
+            }
             ring_done[ri] = true;
             for &a in &rings[ri] {
                 queue.push_back(a);
@@ -653,7 +662,9 @@ pub fn layout(doc: &mut Doc) {
                     }
                 }
                 ring_done[ri] = true;
-                place_ring_from(doc, r, &mut placed);
+                if !place_large_ring_from(doc, r, &rings, &mut placed) {
+                    place_ring_from(doc, r, &mut placed);
+                }
                 for &a in r {
                     queue.push_back(a);
                 }
@@ -664,48 +675,58 @@ pub fn layout(doc: &mut Doc) {
                 continue;
             }
             let p = doc.atoms[u].pos;
-            let pdirs: Vec<Vec2> = adj[u]
-                .iter()
-                .filter(|x| placed[x.0])
-                .map(|x| (doc.atoms[x.0].pos - p).normalized())
-                .collect();
+            let near: Vec<usize> = adj[u].iter().map(|x| x.0).filter(|v| placed[*v]).collect();
+            let pdirs: Vec<Vec2> = near.iter().map(|&x| (doc.atoms[x].pos - p).normalized()).collect();
             let dirs = if narrow.contains(&u) && pdirs.len() == 2 && todo.len() == 2 {
                 let sum = pdirs[0] + pdirs[1];
                 let out = if sum.length() > 1e-3 { -sum.normalized() } else { rot(pdirs[0], std::f32::consts::FRAC_PI_2) };
                 vec![rot(out, 25f32.to_radians()), rot(out, -25f32.to_radians())]
             } else {
-                spread_dirs(doc, u, &pdirs, todo.len(), &mut flip)
+                spread_dirs(doc, u, &near, &pdirs, &todo, &flip, &rings)
             };
             for (k, v) in todo.iter().enumerate() {
                 doc.atoms[*v].pos = p + dirs[k] * BOND_LEN;
                 placed[*v] = true;
                 // Remember zig-zag parity.
                 let f = *flip.get(&u).unwrap_or(&false);
-                flip.insert(*v, !f);
+                let mut next = !f;
+                // A chain next to a close neighbour (60° or less away) bends away from it.
+                let close = pdirs.iter().chain(dirs.iter().enumerate().filter(|(j, _)| *j != k).map(|(_, d)| d)).filter(|d| d.dot(dirs[k]) > 0.49).max_by(|x, y| x.dot(dirs[k]).partial_cmp(&y.dot(dirs[k])).unwrap_or(std::cmp::Ordering::Equal));
+                if let Some(c) = close {
+                    let bend = |fl: bool| rot(-dirs[k], if fl { 120f32 } else { -120f32 }.to_radians());
+                    if (bend(true).dot(*c) - bend(false).dot(*c)).abs() > 0.1 {
+                        next = bend(true).dot(*c) < bend(false).dot(*c);
+                    }
+                }
+                flip.insert(*v, next);
                 queue.push_back(*v);
             }
         }
-        let comp_bounds = comp.iter().fold(egui::Rect::NOTHING, |mut r, &i| {
-            r.extend_with(doc.atoms[i].pos);
-            r
-        });
-        // Shift the component so it sits right of the previous one.
-        let dx = x_offset - comp_bounds.min.x;
-        for &i in &comp {
-            doc.atoms[i].pos.x += dx;
+        orient(doc, comp, &rings);
+        // Ethane, ethene and ethyne: one bond with nothing at its ends would be a stray
+        // line, so both carbons are written out (IUPAC 2008, GR-2.1.2).
+        if comp.len() == 2 && comp.iter().all(|&i| doc.atoms[i].el == crate::elements::C && doc.atoms[i].label.is_none() && doc.atoms[i].monomer.is_none()) {
+            for &i in comp {
+                doc.atoms[i].show = true;
+            }
         }
-        x_offset += comp_bounds.width() + BOND_LEN * 2.0;
     }
+    arrange_parts(doc, &comps);
     let all: Vec<usize> = (0..n).collect();
     if has_overlaps(doc, &all) {
         relax(doc, &all, 300, false);
     }
 }
 
-fn spread_dirs(doc: &Doc, u: usize, pdirs: &[Vec2], k: usize, flip: &mut HashMap<usize, bool>) -> Vec<Vec2> {
+fn spread_dirs(doc: &Doc, u: usize, near: &[usize], pdirs: &[Vec2], todo: &[usize], flip: &HashMap<usize, bool>, rings: &[Vec<usize>]) -> Vec<Vec2> {
     use std::f32::consts::{PI, TAU};
+    let k = todo.len();
     let linear = doc.bonds.iter().filter(|b| (b.a == u || b.b == u) && b.order == 3).count() > 0
         || doc.bonds.iter().filter(|b| (b.a == u || b.b == u) && b.order == 2).count() >= 2;
+    let f = *flip.get(&u).unwrap_or(&false);
+    if near.len() + k == 4 && near.len() <= 1 {
+        return four_bonds(doc, u, near, pdirs, todo, f);
+    }
     if pdirs.is_empty() {
         // Two neighbours: the usual 120° zig-zag angle, not a straight line (which hides the
         // atom, as in the CH2 of cysteine's side chain).
@@ -721,23 +742,35 @@ fn spread_dirs(doc: &Doc, u: usize, pdirs: &[Vec2], k: usize, flip: &mut HashMap
             if linear {
                 return vec![-d];
             }
-            let f = *flip.get(&u).unwrap_or(&false);
             let ang = if f { 120f32 } else { -120f32 };
             return vec![rot(d, ang.to_radians())];
         }
         if k == 2 {
-            return vec![rot(d, 120f32.to_radians()), rot(d, -120f32.to_radians())];
+            // The larger of the two branches carries the zig-zag on, so that a chain runs
+            // straight through its branch points.
+            let ang = if f { 120f32 } else { -120f32 }.to_radians();
+            let (on, aside) = (rot(d, ang), rot(d, -ang));
+            return if branch_size(doc, u, todo[1]) > branch_size(doc, u, todo[0]) { vec![aside, on] } else { vec![on, aside] };
         }
         return (1..=k).map(|j| rot(d, TAU * j as f32 / (k + 1) as f32)).collect();
     }
-    let mut angs: Vec<f32> = pdirs.iter().map(|d| crate::doc::norm_angle(d.y.atan2(d.x))).collect();
-    angs.sort_by(|a, b| a.partial_cmp(b).unwrap());
-    let mut best = (0.0, 0.0);
+    if pdirs.len() == 2 && k == 2 {
+        if let Some(v) = ring_pair(doc, u, near, pdirs, todo, rings) {
+            return v;
+        }
+    }
+    let mut angs: Vec<(f32, usize)> = pdirs.iter().zip(near).map(|(d, &a)| (crate::doc::norm_angle(d.y.atan2(d.x)), a)).collect();
+    angs.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
+    // The widest gap between the bonds already drawn; of equal gaps, one outside the rings
+    // (a group on a ring-fusion atom goes outside the ring system, IUPAC 2008, GR-4.2.2).
+    let mut best = (0.0, 0.0, true);
     for j in 0..angs.len() {
-        let a = angs[j];
-        let b = if j + 1 < angs.len() { angs[j + 1] } else { angs[0] + TAU };
-        if b - a > best.1 - best.0 {
-            best = (a, b);
+        let (a, x) = angs[j];
+        let (b, y) = if j + 1 < angs.len() { angs[j + 1] } else { (angs[0].0 + TAU, angs[0].1) };
+        let inside = angs.len() > 2 && rings.iter().any(|r| r.contains(&u) && r.contains(&x) && r.contains(&y));
+        let (gap, was) = (b - a, best.1 - best.0);
+        if gap > was + 0.02 || ((gap - was).abs() <= 0.02 && best.2 && !inside) {
+            best = (a, b, inside);
         }
     }
     let gap = best.1 - best.0;
@@ -747,6 +780,643 @@ fn spread_dirs(doc: &Doc, u: usize, pdirs: &[Vec2], k: usize, flip: &mut HashMap
             vec2(a.cos(), a.sin())
         })
         .collect()
+}
+
+/// How many atoms hang on `v` when it is reached from `u` (counted up to 40).
+fn branch_size(doc: &Doc, u: usize, v: usize) -> usize {
+    let mut seen = vec![u, v];
+    let mut k = 1;
+    while k < seen.len() && seen.len() < 41 {
+        for n in doc.neighbors(seen[k]) {
+            if !seen.contains(&n) {
+                seen.push(n);
+            }
+        }
+        k += 1;
+    }
+    seen.len() - 1
+}
+
+/// The four bonds of a chain atom (IUPAC 2008, GR-4.1.3). `near` is the neighbour already
+/// drawn (none for the first atom of a drawing), `todo` the others; the directions returned
+/// are those of `todo`.
+///
+/// - Two double bonds (a sulfonyl group): a cross, the double bonds opposite each other.
+/// - Two end atoms and two that go on: the chain keeps its 120° zig-zag and the end atoms
+///   stand 60° apart on its other side.
+/// - Three like end atoms (CF3, tert-butyl): one straight on from the chain, the others 60°
+///   to its sides. Three unlike ones: as the case before, a carbon (or the odd one out)
+///   taking the place of the chain.
+/// - One end atom: it stands between two of the others, 60° from each, upright where it can.
+/// - Otherwise (four end atoms, none, three double bonds): a cross.
+fn four_bonds(doc: &Doc, u: usize, near: &[usize], pdirs: &[Vec2], todo: &[usize], f: bool) -> Vec<Vec2> {
+    let all: Vec<usize> = near.iter().chain(todo).copied().collect();
+    let order = |x: usize| doc.find_bond(u, x).map(|b| doc.bonds[b].order).unwrap_or(1);
+    let dbl: Vec<usize> = (0..4).filter(|&i| order(all[i]) == 2).collect();
+    let ends: Vec<usize> = (0..4).filter(|&i| doc.degree(all[i]) == 1).collect();
+    let rest: Vec<usize> = (0..4).filter(|i| !ends.contains(i)).collect();
+    // Plans: an angle (degrees, y down) for each of the four, the neighbour that carries the
+    // chain on from the first, and the end atom to stand upright.
+    let mut plans: Vec<[f32; 4]> = Vec::new();
+    let mut partner = None;
+    let mut upright = None;
+    let alike = |i: usize, j: usize| {
+        let (a, b) = (&doc.atoms[all[i]], &doc.atoms[all[j]]);
+        a.el == b.el && a.label == b.label && a.charge == b.charge && a.isotope == b.isotope && order(all[i]) == order(all[j])
+    };
+    if dbl.len() == 2 {
+        let single: Vec<usize> = (0..4).filter(|i| !dbl.contains(i)).collect();
+        let mut plan = [0.0; 4];
+        plan[dbl[0]] = -90.0;
+        plan[dbl[1]] = 90.0;
+        plan[single[0]] = 180.0;
+        plan[single[1]] = 0.0;
+        plans.push(plan);
+    } else if ends.len() == 4 && (0..4).all(|i| (i + 1..4).all(|j| !alike(i, j))) {
+        // Four unlike end atoms make a stereocentre, which is not drawn as a cross on the
+        // axes (it would read as a Fischer projection).
+        plans.push([150.0, 30.0, -120.0, -60.0]);
+    } else if dbl.len() > 2 || ends.len() == 4 || ends.is_empty() {
+        plans.push([180.0, -90.0, 0.0, 90.0]);
+    } else if ends.len() == 3 && alike(ends[0], ends[1]) && alike(ends[1], ends[2]) {
+        let mut plan = [0.0; 4];
+        plan[rest[0]] = 90.0;
+        plan[ends[0]] = -90.0;
+        plan[ends[1]] = -150.0;
+        plan[ends[2]] = -30.0;
+        plans.push(plan);
+    } else if ends.len() >= 2 {
+        let (chain, pair): (Vec<usize>, Vec<usize>) = if ends.len() == 2 {
+            (rest.clone(), ends.clone())
+        } else {
+            let carbons: Vec<usize> = ends.iter().copied().filter(|&i| doc.atoms[all[i]].el == crate::elements::C && doc.atoms[all[i]].label.is_none()).collect();
+            let odd = (0..3).find(|&j| alike(ends[(j + 1) % 3], ends[(j + 2) % 3])).map(|j| ends[j]);
+            let m = if carbons.len() == 1 { carbons[0] } else { odd.unwrap_or(ends[0]) };
+            (vec![rest[0], m], ends.iter().copied().filter(|&i| i != m).collect())
+        };
+        let mut plan = [0.0; 4];
+        plan[chain[0]] = 150.0;
+        plan[chain[1]] = 30.0;
+        plan[pair[0]] = -120.0;
+        plan[pair[1]] = -60.0;
+        plans.push(plan);
+        if !near.is_empty() && chain.contains(&0) {
+            partner = chain.iter().copied().find(|&i| i != 0);
+        }
+    } else {
+        upright = Some(ends[0]);
+        for turn in 0..3 {
+            let mut plan = [0.0; 4];
+            plan[ends[0]] = -90.0;
+            for (j, slot) in [-30.0, -150.0, 90.0].into_iter().enumerate() {
+                plan[rest[(j + turn) % 3]] = slot;
+            }
+            plans.push(plan);
+        }
+    }
+    let dir = |deg: f32| vec2(deg.to_radians().cos(), deg.to_radians().sin());
+    if near.is_empty() {
+        return (0..4).map(|i| dir(plans[0][i])).collect();
+    }
+    // Turned (and, if it serves, mirrored) so that the first of the four lies where it was drawn.
+    let pd = pdirs[0];
+    let at = pd.y.atan2(pd.x).to_degrees();
+    let want = rot(pd, if f { 120f32 } else { -120f32 }.to_radians());
+    let mut best: Option<(f32, Vec<Vec2>)> = None;
+    for plan in &plans {
+        for s in [1.0f32, -1.0] {
+            let dirs: Vec<Vec2> = (0..4).map(|i| dir(at + s * (plan[i] - plan[0]))).collect();
+            let mut score = 0.0;
+            if let Some(q) = partner {
+                score += dirs[q].dot(want);
+            }
+            if let Some(q) = upright {
+                score += if dirs[q].x.abs() < 0.02 { 2.0 } else if dirs[q].y.abs() < 0.02 { 1.0 } else { 0.0 };
+            }
+            if best.as_ref().is_none_or(|b| score > b.0 + 1e-3) {
+                best = Some((score, dirs));
+            }
+        }
+    }
+    best.map(|b| b.1[1..].to_vec()).unwrap_or_default()
+}
+
+/// Two groups on one ring atom (IUPAC 2008, GR-4.2.3): 60° apart about the line straight out
+/// of the ring. On a six-membered ring a group of several atoms next to one of a single atom
+/// goes straight out and the small one beside it, upright or level where that can be had,
+/// else to the right, else upwards. Two groups that both branch at once, and groups on a
+/// four-membered ring, share the outer angle evenly (`None`).
+fn ring_pair(doc: &Doc, u: usize, near: &[usize], pdirs: &[Vec2], todo: &[usize], rings: &[Vec<usize>]) -> Option<Vec<Vec2>> {
+    let n = rings.iter().filter(|r| r.contains(&u) && r.contains(&near[0]) && r.contains(&near[1])).map(|r| r.len()).min()?;
+    let sum = pdirs[0] + pdirs[1];
+    if sum.length() < 0.2 {
+        return None;
+    }
+    let out = -sum.normalized();
+    let branchy = |x: usize| doc.degree(x) >= 3;
+    if n == 4 || (branchy(todo[0]) && branchy(todo[1])) {
+        return None;
+    }
+    let small = |x: usize| doc.degree(x) == 1;
+    if n == 6 && small(todo[0]) != small(todo[1]) {
+        let (c0, c1) = (rot(out, 60f32.to_radians()), rot(out, -60f32.to_radians()));
+        let axis = |v: Vec2| v.x.abs() < 0.02 || v.y.abs() < 0.02;
+        let pick = if axis(c0) != axis(c1) {
+            if axis(c0) { c0 } else { c1 }
+        } else if (c0.x - c1.x).abs() > 0.02 {
+            if c0.x > c1.x { c0 } else { c1 }
+        } else if c0.y < c1.y {
+            c0
+        } else {
+            c1
+        };
+        return Some(if small(todo[0]) { vec![pick, out] } else { vec![out, pick] });
+    }
+    Some(vec![rot(out, 30f32.to_radians()), rot(out, -30f32.to_radians())])
+}
+
+// ---------------------------------------------------------------------------
+// Rings of nine and more atoms (IUPAC 2008, GR-3.3.2)
+
+/// Whether `ring` shares no atom with another ring.
+fn stands_alone(ring: &[usize], rings: &[Vec<usize>]) -> bool {
+    rings.iter().all(|r| (r.len() == ring.len() && r.iter().all(|a| ring.contains(a))) || !r.iter().any(|a| ring.contains(a)))
+}
+
+/// The outline for a ring of `n` atoms that stands alone: the outer edge of a row of fused
+/// rings, as the recommendations draw large rings, so that the bonds keep the angles of
+/// ordinary rings. Hexagons make up the row; a five- or seven-membered ring at an end takes
+/// up the sizes a row of hexagons cannot give. Twelve atoms are the edge of three hexagons
+/// about one atom and eighteen that of six about a seventh. Returns the corners, one bond
+/// long apart, and for each whether it points inward.
+fn large_ring_outline(n: usize) -> Option<Vec<(Vec2, bool)>> {
+    if !(9..=30).contains(&n) {
+        return None;
+    }
+    let mut turns: Vec<f32> = Vec::new();
+    if n == 12 {
+        for _ in 0..3 {
+            turns.extend([60.0, 60.0, 60.0, -60.0]);
+        }
+    } else if n == 18 {
+        for _ in 0..6 {
+            turns.extend([60.0, 60.0, -60.0]);
+        }
+    } else {
+        let (k, first, last) = match n % 4 {
+            2 => ((n - 2) / 4, 6, 6),
+            0 => (n / 4, 5, 5),
+            1 => ((n - 1) / 4, 6, 5),
+            _ => ((n - 3) / 4, 7, 6),
+        };
+        let mut sizes = vec![6usize; k];
+        sizes[0] = first;
+        sizes[k - 1] = last;
+        let ext = |s: usize| 360.0 / s as f32;
+        let joint = |j: usize| ext(sizes[j]) + ext(sizes[j + 1]) - 180.0;
+        turns.extend(std::iter::repeat_n(ext(sizes[0]), sizes[0] - 2));
+        for j in 0..k - 1 {
+            turns.push(joint(j));
+            if j + 1 < k - 1 {
+                turns.push(60.0);
+            }
+        }
+        turns.extend(std::iter::repeat_n(ext(sizes[k - 1]), sizes[k - 1] - 2));
+        for j in (0..k - 1).rev() {
+            turns.push(joint(j));
+            if j > 0 {
+                turns.push(60.0);
+            }
+        }
+    }
+    if turns.len() != n {
+        return None;
+    }
+    let mut pts: Vec<Vec2> = Vec::with_capacity(n);
+    let (mut p, mut heading) = (Vec2::ZERO, 0.0f32);
+    for &turn in &turns {
+        pts.push(p);
+        heading += turn;
+        p += vec2(heading.to_radians().cos(), heading.to_radians().sin());
+    }
+    if p.length() > 0.02 {
+        return None;
+    }
+    let c = pts.iter().fold(Vec2::ZERO, |s, v| s + *v) / n as f32;
+    // The long way of the outline lies level.
+    let (mut sxx, mut syy, mut sxy) = (0.0, 0.0, 0.0);
+    for v in &pts {
+        let d = *v - c;
+        sxx += d.x * d.x;
+        syy += d.y * d.y;
+        sxy += d.x * d.y;
+    }
+    let tilt = if (sxx - syy).abs() + sxy.abs() < 0.05 { 0.0 } else { 0.5 * (2.0 * sxy).atan2(sxx - syy) };
+    Some(pts.iter().zip(&turns).map(|(v, &turn)| (rot(*v - c, -tilt), turn < 0.0)).collect())
+}
+
+/// A ring with a triple bond or cumulated double bonds in it: those atoms lie in a straight
+/// line, a chord of the circle the other atoms stand on.
+fn chord_ring(straight: &[bool]) -> Option<Vec<Vec2>> {
+    use std::f32::consts::TAU;
+    let n = straight.len();
+    let corners: Vec<usize> = (0..n).filter(|&i| !straight[i]).collect();
+    if corners.len() < 3 {
+        return None;
+    }
+    let m = corners.len();
+    let lens: Vec<f32> = (0..m).map(|j| ((corners[(j + 1) % m] + n - corners[j]) % n) as f32).map(|l| if l == 0.0 { n as f32 } else { l }).collect();
+    let longest = lens.iter().copied().fold(0.0, f32::max);
+    let total = |r: f32| lens.iter().map(|l| 2.0 * (l / (2.0 * r)).min(1.0).asin()).sum::<f32>();
+    let mut lo = longest / 2.0;
+    if total(lo) < TAU {
+        return None;
+    }
+    let mut hi = lo * 2.0;
+    while total(hi) > TAU {
+        hi *= 2.0;
+    }
+    for _ in 0..50 {
+        let mid = (lo + hi) / 2.0;
+        if total(mid) > TAU { lo = mid } else { hi = mid }
+    }
+    let r = (lo + hi) / 2.0;
+    let mut pts = vec![Vec2::ZERO; n];
+    let mut ang = 0.0f32;
+    let mut at: Vec<Vec2> = Vec::with_capacity(m);
+    for l in &lens {
+        at.push(vec2(ang.cos(), ang.sin()) * r);
+        ang += 2.0 * (l / (2.0 * r)).min(1.0).asin();
+    }
+    for j in 0..m {
+        let (a, b) = (at[j], at[(j + 1) % m]);
+        let steps = lens[j] as usize;
+        for s in 0..steps {
+            pts[(corners[j] + s) % n] = a + (b - a) * (s as f32 / steps as f32);
+        }
+    }
+    let c = pts.iter().fold(Vec2::ZERO, |s, v| s + *v) / n as f32;
+    Some(pts.iter().map(|v| *v - c).collect())
+}
+
+/// The drawing of a ring that stands alone and is not a plain polygon: one of nine and more
+/// atoms, or one of eight and more with a triple bond in it. Positions in bond lengths about
+/// the middle, in the order of `ring`. The outline is laid on the ring so that every double
+/// bond is cis in it (the polygon it replaces drew them so; "/" and "\" marks are applied
+/// afterwards), groups stand on corners that point outward, and heteroatoms without groups on
+/// those that point inward.
+fn ring_shape(doc: &Doc, ring: &[usize], rings: &[Vec<usize>]) -> Option<Vec<Vec2>> {
+    let n = ring.len();
+    if n < 8 || !stands_alone(ring, rings) {
+        return None;
+    }
+    let order = |i: usize| doc.find_bond(ring[i], ring[(i + 1) % n]).map(|b| doc.bonds[b].order).unwrap_or(1);
+    let straight: Vec<bool> = (0..n)
+        .map(|i| {
+            let a = ring[i];
+            let bonds = doc.bonds.iter().filter(|b| b.a == a || b.b == a);
+            bonds.clone().any(|b| b.order == 3) || bonds.filter(|b| b.order == 2).count() >= 2
+        })
+        .collect();
+    if straight.iter().any(|s| *s) {
+        return chord_ring(&straight);
+    }
+    let outline = large_ring_outline(n)?;
+    let mut best: Option<(i32, Vec<Vec2>)> = None;
+    for back in [false, true] {
+        for shift in 0..n {
+            let slot = |i: usize| if back { (shift + n - i) % n } else { (shift + i) % n };
+            if (0..n).any(|i| order(i) == 2 && outline[slot(i)].1 != outline[slot((i + 1) % n)].1) {
+                continue;
+            }
+            let mut score = 0;
+            for i in 0..n {
+                let (a, inward) = (ring[i], outline[slot(i)].1);
+                let grouped = doc.degree(a) > 2;
+                if inward && grouped {
+                    score -= 10;
+                }
+                if inward && !grouped && doc.atoms[a].el != crate::elements::C {
+                    score += 2;
+                }
+            }
+            if best.as_ref().is_none_or(|b| score > b.0) {
+                best = Some((score, (0..n).map(|i| outline[slot(i)].0).collect()));
+            }
+        }
+    }
+    best.map(|b| b.1)
+}
+
+/// A large ring reached through one atom already drawn: its outline is turned so that the
+/// atom's corner points back at what it is attached to. False where the ring is to be drawn
+/// as before.
+fn place_large_ring_from(doc: &mut Doc, ring: &[usize], rings: &[Vec<usize>], placed: &mut [bool]) -> bool {
+    let n = ring.len();
+    let have: Vec<usize> = (0..n).filter(|&k| placed[ring[k]]).collect();
+    if have.len() != 1 {
+        return false;
+    }
+    let Some(shape) = ring_shape(doc, ring, rings) else { return false };
+    let k = have[0];
+    let p = doc.atoms[ring[k]].pos;
+    let others: Vec<Vec2> = doc.neighbors(ring[k]).into_iter().filter(|x| placed[*x]).map(|x| (doc.atoms[x].pos - p).normalized()).collect();
+    let back = others.iter().fold(Vec2::ZERO, |s, d| s + *d);
+    if back.length() < 1e-3 {
+        return false;
+    }
+    let (prev, next) = (shape[(k + n - 1) % n], shape[(k + 1) % n]);
+    let out = shape[k] - (prev + next) * 0.5;
+    // A corner that points inward has its free side inside the ring: not a place to attach by.
+    let cross = |a: Vec2, b: Vec2| a.x * b.y - a.y * b.x;
+    let area: f32 = (0..n).map(|i| cross(shape[i], shape[(i + 1) % n])).sum();
+    if out.length() < 1e-3 || cross(shape[k] - prev, next - shape[k]) * area < 0.0 {
+        return false;
+    }
+    let turn = back.y.atan2(back.x) - out.y.atan2(out.x);
+    for (j, &a) in ring.iter().enumerate() {
+        if !placed[a] {
+            doc.atoms[a].pos = p + rot(shape[j] - shape[k], turn) * BOND_LEN;
+            placed[a] = true;
+        }
+    }
+    true
+}
+
+// ---------------------------------------------------------------------------
+// Which way up a drawing is, and where its parts go
+
+/// Turn (and, where no wedge forbids it, mirror) a finished part of the drawing into the
+/// orientation the IUPAC recommendations of 2008 ask for, by steps of 30° so that bonds keep
+/// their usual angles. In order of weight: six-membered rings stand on a corner with upright
+/// bonds at the sides, other small rings on a level bond (GR-3.4.2); a fused or large ring
+/// system lies level, its rings out of the row to the upper right, then the whole structure
+/// lies level (GR-3.1.1, GR-3.2.1, GR-3.4.3); bonds level
+/// or upright where nothing else decides; a doubly bonded end atom on a branch points up
+/// (GR-3.2.2); heteroatoms of chains to the right and the ring system to the lower left,
+/// ring heteroatoms to the right of a fused system and at the foot of a single ring
+/// (GR-3.1.2, GR-3.1.3, GR-3.4.2); a ring's double bonds to the left and top (GR-3.5.1).
+fn orient(doc: &mut Doc, comp: &[usize], rings: &[Vec<usize>]) {
+    use crate::elements::C;
+    if comp.len() < 2 {
+        return;
+    }
+    let inside: HashSet<usize> = comp.iter().copied().collect();
+    let mine: Vec<&Vec<usize>> = rings.iter().filter(|r| inside.contains(&r[0])).collect();
+    // Ring systems: rings that share atoms, directly or through others.
+    let mut group: Vec<usize> = (0..mine.len()).collect();
+    loop {
+        let mut changed = false;
+        for i in 0..mine.len() {
+            for j in i + 1..mine.len() {
+                if group[i] != group[j] && mine[i].iter().any(|a| mine[j].contains(a)) {
+                    let (from, to) = (group[i].max(group[j]), group[i].min(group[j]));
+                    group.iter_mut().filter(|g| **g == from).for_each(|g| *g = to);
+                    changed = true;
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    let system = |g: usize| -> (Vec<&Vec<usize>>, Vec<usize>) {
+        let rs: Vec<&Vec<usize>> = (0..mine.len()).filter(|&i| group[i] == g).map(|i| mine[i]).collect();
+        let mut atoms: Vec<usize> = rs.iter().flat_map(|r| r.iter().copied()).collect();
+        atoms.sort_unstable();
+        atoms.dedup();
+        (rs, atoms)
+    };
+    let mut labels: Vec<usize> = group.clone();
+    labels.sort_unstable();
+    labels.dedup();
+    let systems: Vec<(Vec<&Vec<usize>>, Vec<usize>)> = labels.into_iter().map(system).collect();
+    let rank = |s: &(Vec<&Vec<usize>>, Vec<usize>)| (s.0.len(), s.1.len());
+    let (sys_rings, sys_atoms) = systems.iter().max_by_key(|s| rank(s)).cloned().unwrap_or_default();
+    // Two ring systems of the same rank (biphenyl): neither leads, the whole structure does.
+    let leads = systems.iter().filter(|s| rank(s) == (sys_rings.len(), sys_atoms.len())).count() == 1;
+    let ring_atoms: HashSet<usize> = mine.iter().flat_map(|r| r.iter().copied()).collect();
+    let governs = !sys_atoms.is_empty() && sys_atoms.len() * 2 >= comp.len();
+    // A bridged system was drawn the way it reads best: it is only turned over.
+    let rigid = (0..sys_rings.len()).any(|i| (i + 1..sys_rings.len()).any(|j| sys_rings[i].iter().filter(|a| sys_rings[j].contains(a)).count() > 2));
+    let may_mirror = !doc.bonds.iter().any(|b| inside.contains(&b.a) && matches!(b.stereo, crate::doc::Stereo::Wedge | crate::doc::Stereo::Hash));
+    let c = centroid(doc, comp).to_vec2();
+    let pts: Vec<Vec2> = doc.atoms.iter().map(|a| a.pos.to_vec2() - c).collect();
+    let l = BOND_LEN;
+    let tenths = |v: f32| (v / l * 10.0).round() as i32;
+    // Turns of 30°; a single ring of another size than six that leads the drawing can also
+    // be turned by the steps of its own shape, to bring any of its atoms to the foot.
+    let mut turns: Vec<f32> = (0..12).map(|k| k as f32 * 30.0).collect();
+    let off_grid = |a: &f32| (a / 30.0 - (a / 30.0).round()).abs() > 1e-2;
+    if rigid {
+        turns = vec![0.0, 180.0];
+    } else if governs && sys_rings.len() == 1 && sys_rings[0].len() <= 8 && sys_rings[0].len() != 6 {
+        let n = sys_rings[0].len();
+        turns.extend((1..2 * n).map(|k| k as f32 * 180.0 / n as f32).filter(off_grid));
+    } else if governs && sys_rings.len() > 1 {
+        // A fused system whose long way no turn of 30° brings level (fluorene): the turns
+        // that do, either way round.
+        let m = sys_atoms.iter().fold(Vec2::ZERO, |s, &i| s + pts[i]) / sys_atoms.len() as f32;
+        let (mut sxx, mut syy, mut sxy) = (0.0, 0.0, 0.0);
+        for &i in &sys_atoms {
+            let d = pts[i] - m;
+            sxx += d.x * d.x;
+            syy += d.y * d.y;
+            sxy += d.x * d.y;
+        }
+        if (sxx - syy).abs() + sxy.abs() > 0.05 * l * l {
+            let tilt = (0.5 * (2.0 * sxy).atan2(sxx - syy)).to_degrees();
+            let extra: Vec<f32> = (0..4).flat_map(|k| [-tilt + k as f32 * 90.0, tilt + k as f32 * 90.0]).map(|a| a.rem_euclid(360.0)).filter(off_grid).collect();
+            turns.extend(extra);
+        }
+    }
+    let mut best: Option<([i32; 9], bool, f32)> = None;
+    for mirror in [false, true] {
+        if mirror && !may_mirror {
+            continue;
+        }
+        for &turn in &turns {
+            let p = |i: usize| {
+                let v = if mirror { vec2(-pts[i].x, pts[i].y) } else { pts[i] };
+                rot(v, turn.to_radians())
+            };
+            let spread = |atoms: &[usize]| {
+                let (mut x0, mut x1, mut y0, mut y1) = (f32::MAX, f32::MIN, f32::MAX, f32::MIN);
+                for &i in atoms {
+                    let v = p(i);
+                    x0 = x0.min(v.x);
+                    x1 = x1.max(v.x);
+                    y0 = y0.min(v.y);
+                    y1 = y1.max(v.y);
+                }
+                (x1 - x0) - (y1 - y0)
+            };
+            let mean = |atoms: &[usize]| atoms.iter().fold(Vec2::ZERO, |s, &i| s + p(i)) / atoms.len().max(1) as f32;
+            let has = |r: &[usize], upright: bool| {
+                (0..r.len()).any(|j| {
+                    let d = p(r[(j + 1) % r.len()]) - p(r[j]);
+                    (if upright { d.x } else { d.y }).abs() < 0.03 * d.length()
+                })
+            };
+            let hexes: Vec<&&Vec<usize>> = sys_rings.iter().filter(|r| r.len() == 6).collect();
+            let stand = if !leads {
+                0
+            } else if !hexes.is_empty() {
+                hexes.iter().all(|r| has(r, true)) as i32
+            } else if governs && sys_rings.len() == 1 && sys_rings[0].len() <= 8 {
+                has(sys_rings[0], false) as i32
+            } else {
+                0
+            };
+            // A fused system lies level by the middles of its rings (its rows of rings), a
+            // large ring by its atoms.
+            let level = if governs && sys_rings.len() > 1 {
+                let mids: Vec<Vec2> = sys_rings.iter().map(|r| mean(r)).collect();
+                let (xs, ys) = (mids.iter().map(|m| m.x), mids.iter().map(|m| m.y));
+                let width = xs.clone().fold(f32::MIN, f32::max) - xs.fold(f32::MAX, f32::min);
+                let height = ys.clone().fold(f32::MIN, f32::max) - ys.fold(f32::MAX, f32::min);
+                tenths(width - height)
+            } else if governs && !sys_rings.is_empty() && sys_rings[0].len() >= 9 {
+                tenths(spread(&sys_atoms))
+            } else {
+                0
+            };
+            // In a fused system the rings out of the row go to the upper right.
+            let rise = if governs && sys_rings.len() > 1 {
+                let m = mean(&sys_atoms);
+                tenths(sys_atoms.iter().map(|&i| (p(i).x - m.x) * (m.y - p(i).y)).sum::<f32>() / (sys_atoms.len() as f32 * l))
+            } else {
+                0
+            };
+            // ... and the row itself to the lower left: the ring that stands out of it is the
+            // one furthest right and up.
+            let lean = if governs && sys_rings.len() > 2 {
+                let mids: Vec<Vec2> = sys_rings.iter().map(|r| mean(r)).collect();
+                let m = mids.iter().fold(Vec2::ZERO, |s, v| s + *v) / mids.len() as f32;
+                let cube = |v: f32| v * v * v;
+                tenths(mids.iter().map(|v| cube((v.x - m.x) / l) + cube((m.y - v.y) / l)).sum::<f32>() * l / mids.len() as f32)
+            } else {
+                0
+            };
+            let whole = tenths(spread(comp));
+            let square = doc
+                .bonds
+                .iter()
+                .filter(|b| inside.contains(&b.a))
+                .filter(|b| {
+                    let d = p(b.b) - p(b.a);
+                    d.x.abs() < 0.03 * d.length() || d.y.abs() < 0.03 * d.length()
+                })
+                .count() as i32;
+            let mut ups = 0;
+            for b in doc.bonds.iter().filter(|b| b.order == 2 && inside.contains(&b.a)) {
+                for (end, root) in [(b.a, b.b), (b.b, b.a)] {
+                    if doc.atoms[end].el != C && doc.degree(end) == 1 && doc.degree(root) >= 3 && !ring_atoms.contains(&root) {
+                        let d = p(end) - p(root);
+                        ups += if d.y < -0.2 * l { 1 } else if d.y > 0.2 * l { -1 } else { 0 };
+                    }
+                }
+            }
+            let hetero = |i: usize| doc.atoms[i].el != C && doc.atoms[i].el != 1;
+            let chain_hetero: Vec<usize> = comp.iter().copied().filter(|&i| hetero(i) && !ring_atoms.contains(&i)).collect();
+            let mut sides = if chain_hetero.is_empty() { 0.0 } else { mean(&chain_hetero).x };
+            let mut doubles = 0.0;
+            if !sys_atoms.is_empty() {
+                let rc = mean(&sys_atoms);
+                sides += -rc.x + 0.5 * rc.y;
+                let ring_hetero: Vec<usize> = sys_atoms.iter().copied().filter(|&i| hetero(i)).collect();
+                if !ring_hetero.is_empty() {
+                    let d = mean(&ring_hetero) - rc;
+                    sides += if sys_rings.len() == 1 { 0.3 * d.x + d.y } else { d.x + 0.3 * d.y };
+                }
+                // Smaller rings to the right of larger ones.
+                let least = sys_rings.iter().map(|r| r.len()).min().unwrap_or(0);
+                if sys_rings.iter().any(|r| r.len() > least) {
+                    let small: Vec<usize> = sys_rings.iter().filter(|r| r.len() == least).flat_map(|r| r.iter().copied()).collect();
+                    sides += mean(&small).x - rc.x;
+                }
+                if sys_rings.len() == 1 {
+                    let r = sys_rings[0];
+                    for j in 0..r.len() {
+                        let (a, b) = (r[j], r[(j + 1) % r.len()]);
+                        if doc.find_bond(a, b).is_some_and(|x| doc.bonds[x].order == 2) {
+                            let m = (p(a) + p(b)) * 0.5 - rc;
+                            doubles += -m.x - 0.5 * m.y;
+                        }
+                    }
+                }
+            }
+            let key = [stand, level, rise, lean, whole, square, ups, tenths(sides), tenths(doubles)];
+            if best.as_ref().is_none_or(|b| key > b.0) {
+                best = Some((key, mirror, turn));
+            }
+        }
+    }
+    let Some((_, mirror, turn)) = best else { return };
+    if !mirror && turn == 0.0 {
+        return;
+    }
+    for &i in comp {
+        let v = if mirror { vec2(-pts[i].x, pts[i].y) } else { pts[i] };
+        doc.atoms[i].pos = (c + rot(v, turn.to_radians())).to_pos2();
+    }
+}
+
+/// Orient the parts of a drawing again and put them side by side: for a drawing whose shape
+/// was changed after `layout` (a double bond turned to the configuration written).
+pub fn reorient(doc: &mut Doc) {
+    let rings = sssr(doc);
+    let comps = doc.fragments();
+    for comp in &comps {
+        orient(doc, comp, &rings);
+    }
+    if !comps.is_empty() {
+        arrange_parts(doc, &comps);
+    }
+}
+
+/// Put the parts of a drawing of several parts (a salt, a hydrate) side by side (IUPAC 2008,
+/// GR-7.2): the larger part to the left; of parts of like size the cation; two or more ions
+/// of one atom each in a column beside a larger part, where the column is no taller than it.
+fn arrange_parts(doc: &mut Doc, comps: &[Vec<usize>]) {
+    let bounds = |doc: &Doc, comp: &[usize]| {
+        comp.iter().fold(egui::Rect::NOTHING, |mut r, &i| {
+            r.extend_with(doc.atoms[i].pos);
+            r
+        })
+    };
+    let shift = |doc: &mut Doc, comp: &[usize], d: Vec2| {
+        for &i in comp {
+            doc.atoms[i].pos += d;
+        }
+    };
+    let mut order: Vec<usize> = (0..comps.len()).collect();
+    if comps.len() > 1 {
+        let charge = |c: &Vec<usize>| c.iter().map(|&i| doc.atoms[i].charge as i32).sum::<i32>().signum();
+        order.sort_by_key(|&i| (std::cmp::Reverse(comps[i].len().ilog2()), std::cmp::Reverse(charge(&comps[i]))));
+    }
+    let gap = BOND_LEN * 2.0;
+    let main = bounds(doc, &comps[order[0]]);
+    let mid = main.center().y;
+    let singles: Vec<usize> = order[1..].iter().copied().filter(|&i| comps[i].len() == 1).collect();
+    let step = BOND_LEN * 1.3;
+    let column = singles.len() >= 2 && comps[order[0]].len() > 1 && (singles.len() - 1) as f32 * step <= main.height() + BOND_LEN * 0.5;
+    let mut x = 0.0f32;
+    for &i in &order {
+        if column && singles.contains(&i) {
+            continue;
+        }
+        let b = bounds(doc, &comps[i]);
+        shift(doc, &comps[i], vec2(x - b.min.x, mid - b.center().y));
+        x += b.width() + gap;
+    }
+    if column {
+        let top = mid - (singles.len() - 1) as f32 * step / 2.0;
+        for (j, &i) in singles.iter().enumerate() {
+            let at = doc.atoms[comps[i][0]].pos;
+            shift(doc, &comps[i], vec2(x - at.x, top + j as f32 * step - at.y));
+        }
+    }
 }
 
 /// Two rings with a chain of three or more atoms in common: a bridged bicycle, three bridges
@@ -852,12 +1522,15 @@ fn bicycles(doc: &Doc, rings: &[Vec<usize>]) -> Vec<Bicycle> {
     found
 }
 
-fn place_polygon(doc: &mut Doc, ring: &[usize], _: Option<()>, placed: &mut [bool], center: Pos2) {
+/// A ring as a regular polygon, a corner at the top; with `level`, a ring of four or eight
+/// atoms is turned to stand on a bond like the others (IUPAC 2008, GR-3.4.2).
+fn place_polygon(doc: &mut Doc, ring: &[usize], level: Option<()>, placed: &mut [bool], center: Pos2) {
     use std::f32::consts::{PI, TAU};
     let n = ring.len();
     let r = BOND_LEN / (2.0 * (PI / n as f32).sin());
+    let turn = if level.is_some() && (n == 4 || n == 8) { PI / n as f32 } else { 0.0 };
     for (k, &a) in ring.iter().enumerate() {
-        let ang = -PI / 2.0 + TAU * k as f32 / n as f32;
+        let ang = -PI / 2.0 + turn + TAU * k as f32 / n as f32;
         doc.atoms[a].pos = center + vec2(ang.cos(), ang.sin()) * r;
         placed[a] = true;
     }
@@ -1184,6 +1857,12 @@ pub fn hide_carbon_labels(doc: &mut Doc, atoms: &[usize]) {
     for &i in atoms {
         if doc.degree(i) == 0 {
             continue;
+        }
+        // Ethane, ethene and ethyne keep both symbols: without them the bond is a stray line.
+        if let [n] = doc.neighbors(i)[..] {
+            if doc.atoms[i].el == crate::elements::C && doc.atoms[n].el == crate::elements::C && doc.degree(n) == 1 && doc.atoms[i].show && doc.atoms[i].label.is_none() {
+                continue;
+            }
         }
         let a = &mut doc.atoms[i];
         if a.monomer.is_some() {

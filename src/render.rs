@@ -83,6 +83,8 @@ enum PartKind {
     Normal,
     Sub,
     Sup,
+    /// The place of a radical dot, which is drawn, not written.
+    Dot,
 }
 
 struct Part {
@@ -105,6 +107,11 @@ pub struct LabelLayout {
     pub full_box: Rect,
     /// Where the charge sign and isotope number are drawn (they can be dragged).
     pub marks: Vec<(AtomMark, Rect)>,
+    /// Centre of the radical dot, which follows the symbol and its hydrogens, raised.
+    pub radical: Option<Pos2>,
+    /// The raised marks (charge, dot) after the symbol: a double or triple bond leaving on
+    /// that side stops short of them.
+    raised: Option<Rect>,
 }
 
 pub fn shows_label(doc: &Doc, i: usize) -> bool {
@@ -116,11 +123,93 @@ pub fn shows_label(doc: &Doc, i: usize) -> bool {
         || doc.degree(i) == 0
         || doc.style.show_carbons
         || (doc.style.show_terminal_carbons && doc.degree(i) == 1)
+        || carbon_needs_label(doc, i)
 }
 
-fn label_parts(doc: &Doc, i: usize) -> (Vec<Part>, usize, usize) {
-    // (parts, anchor start, anchor end exclusive)
+/// Carbons that are written out even in a skeletal drawing (IUPAC 2008, GR-2.1.2): the middle
+/// carbon of two double bonds in a line, which would otherwise read as one long double bond,
+/// and a charged carbon at the end of a bond, where the sign would hang at a bare line end.
+/// (The carbons of ethane, ethene and ethyne are written out by `chem::layout`, in drawings
+/// Formula makes itself: a single bond drawn by hand is the start of something larger.)
+fn carbon_needs_label(doc: &Doc, i: usize) -> bool {
+    let (mut deg, mut doubles) = (0, 0);
+    for b in &doc.bonds {
+        if b.a == i || b.b == i {
+            deg += 1;
+            if b.order == 2 {
+                doubles += 1;
+            }
+        }
+    }
+    match deg {
+        2 => doubles == 2,
+        1 => doc.atoms[i].charge != 0,
+        _ => false,
+    }
+}
+
+/// Where the hydrogens of an atom's symbol are written.
+#[derive(Clone, Copy, PartialEq)]
+enum HSide {
+    Right,
+    Left,
+    Above,
+    Below,
+}
+
+/// The side for the hydrogens: after the symbol, before it when the bonds leave to the right,
+/// and on a line of their own above or below when bonds leave to both sides (IUPAC 2008,
+/// GR-2.1.6 and GR-2.1.7). An atom on its own writes the hydrogens first where a formula does
+/// (H2O, HCl), not for an anion (OH−).
+fn h_side(doc: &Doc, i: usize) -> HSide {
     let a = &doc.atoms[i];
+    let dirs: Vec<Vec2> = doc.neighbors(i).iter().map(|&n| (doc.atoms[n].pos - a.pos).normalized()).filter(|v| v.length() > 0.5).collect();
+    if dirs.is_empty() {
+        let first = matches!(a.el, 8 | 16 | 34 | 52 | 9 | 17 | 35 | 53) && a.charge >= 0 && doc.degree(i) == 0;
+        return if first { HSide::Left } else { HSide::Right };
+    }
+    let dx: f32 = doc.neighbors(i).iter().map(|&n| doc.atoms[n].pos.x - a.pos.x).sum();
+    let usual = if dx > 1.0 { HSide::Left } else { HSide::Right };
+    if dirs.len() < 2 {
+        return usual;
+    }
+    let blocked = |v: Vec2, limit: f32| dirs.iter().any(|d| d.dot(v) > limit);
+    let (right, left) = (vec2(1.0, 0.0), vec2(-1.0, 0.0));
+    let (first, second) = if usual == HSide::Left { ((HSide::Left, left), (HSide::Right, right)) } else { ((HSide::Right, right), (HSide::Left, left)) };
+    if !blocked(first.1, 0.5) {
+        return first.0;
+    }
+    if !blocked(second.1, 0.5) {
+        return second.0;
+    }
+    let sum: Vec2 = dirs.iter().copied().fold(Vec2::ZERO, |s, v| s + v);
+    let (up, down) = ((HSide::Above, vec2(0.0, -1.0)), (HSide::Below, vec2(0.0, 1.0)));
+    let (first, second) = if sum.y > 0.0 { (up, down) } else { (down, up) };
+    if !blocked(first.1, 0.6) {
+        return first.0;
+    }
+    if !blocked(second.1, 0.6) {
+        return second.0;
+    }
+    usual
+}
+
+/// The parts of a label in a line, the part the bonds point at, and the hydrogens written on
+/// a line of their own.
+struct LabelParts {
+    parts: Vec<Part>,
+    /// The symbol the bonds point at: first part and one past the last.
+    anchor: (usize, usize),
+    /// Hydrogens above (true) or below the symbol.
+    stack: Option<(Vec<Part>, bool)>,
+    /// The bonds point at one letter of a two-letter symbol: its first (false) or its last.
+    letter: Option<bool>,
+}
+
+fn label_parts(doc: &Doc, i: usize) -> LabelParts {
+    let a = &doc.atoms[i];
+    let mut stack = None;
+    let mut letter = None;
     let p = a.pos;
     let dx: f32 = doc.neighbors(i).iter().map(|&n| doc.atoms[n].pos.x - p.x).sum();
     let attach_right = dx > 1.0;
@@ -158,7 +247,19 @@ fn label_parts(doc: &Doc, i: usize) -> (Vec<Part>, usize, usize) {
     } else {
         let sym = elements::symbol(a.el).to_string();
         let h = if doc.style.hide_implicit_h { 0 } else { doc.implicit_h(i) };
-        let h_left = attach_right && doc.degree(i) > 0;
+        let side = if h > 0 { h_side(doc, i) } else if attach_right && doc.degree(i) > 0 { HSide::Left } else { HSide::Right };
+        let h_left = side == HSide::Left;
+        if matches!(side, HSide::Above | HSide::Below) {
+            let mut line = vec![Part { text: "H".into(), kind: PartKind::Normal, mark: None }];
+            if h > 1 {
+                line.push(Part { text: h.to_string(), kind: PartKind::Sub, mark: None });
+            }
+            stack = Some((line, side == HSide::Above));
+        }
+        // A two-letter symbol at the end of a bond: the bond points at the letter next to it.
+        if sym.chars().count() == 2 && doc.degree(i) == 1 {
+            letter = Some(attach_right);
+        }
         if a.isotope != 0 && !h_left {
             parts.push(Part { text: a.isotope.to_string(), kind: PartKind::Sup, mark: Some(AtomMark::Isotope) });
         }
@@ -174,12 +275,21 @@ fn label_parts(doc: &Doc, i: usize) -> (Vec<Part>, usize, usize) {
         s = parts.len();
         parts.push(Part { text: sym, kind: PartKind::Normal, mark: None });
         e = parts.len();
-        if !h_left && h > 0 {
+        if side == HSide::Right && h > 0 {
             parts.push(Part { text: "H".into(), kind: PartKind::Normal, mark: None });
             if h > 1 {
                 parts.push(Part { text: h.to_string(), kind: PartKind::Sub, mark: None });
             }
         }
+    }
+    // The radical dot follows the symbol and its hydrogens, raised, and the charge follows
+    // the dot (IUPAC 2008, GR-5.3 and GR-5.5); two unpaired electrons are "2•", since two
+    // dots side by side would read as a lone pair.
+    if a.radical != 0 {
+        if a.radical > 1 {
+            parts.push(Part { text: a.radical.to_string(), kind: PartKind::Sup, mark: None });
+        }
+        parts.push(Part { text: String::new(), kind: PartKind::Dot, mark: None });
     }
     if a.charge != 0 {
         let mut t = String::new();
@@ -189,14 +299,17 @@ fn label_parts(doc: &Doc, i: usize) -> (Vec<Part>, usize, usize) {
         t.push(if a.charge > 0 { '+' } else { '−' });
         parts.push(Part { text: t, kind: PartKind::Sup, mark: Some(AtomMark::Charge) });
     }
-    // Radical dots are drawn apart from the text (see `draw_radical`).
-    (parts, s, e)
+    LabelParts { parts, anchor: (s, e), stack, letter }
 }
 
 /// Where an atom's radical dot goes: straight out from the atom on the side away from its
 /// bonds (as the original places it: N• of N=O sits to the left of the N), clear of any H or
 /// charge written next to the symbol. Returns the centre of the dot (or of the pair).
 pub fn radical_spot(doc: &Doc, i: usize, lab: Option<&LabelLayout>) -> (Pos2, Vec2) {
+    // Beside a written symbol the dot has its place in the label.
+    if let Some(p) = lab.and_then(|l| l.radical) {
+        return (p, vec2(0.71, -0.71));
+    }
     let a = &doc.atoms[i];
     let size = a.label_size(doc.style.label_size);
     let bonds: Vec<Vec2> = doc.neighbors(i).iter().map(|&n| (doc.atoms[n].pos - a.pos).normalized()).filter(|v| v.length() > 0.5).collect();
@@ -246,10 +359,12 @@ fn draw_radical(doc: &Doc, i: usize, lab: Option<&LabelLayout>, cv: &mut dyn Can
     }
     let (c, d) = radical_spot(doc, i, lab);
     let r = doc.atoms[i].label_size(doc.style.label_size) * 0.09;
-    if n == 1 {
+    if n == 1 || lab.is_some_and(|l| l.radical.is_some()) {
         cv.circle(c, r, Some(col), None);
     } else {
-        let across = vec2(-d.y, d.x) * r * 1.6;
+        // Two unpaired electrons on a carbon that is not written: the dots stand well apart,
+        // so they are not taken for a lone pair.
+        let across = vec2(-d.y, d.x) * r * 3.2;
         cv.circle(c + across, r, Some(col), None);
         cv.circle(c - across, r, Some(col), None);
     }
@@ -259,26 +374,65 @@ pub fn layout_label(doc: &Doc, i: usize, cv: &mut dyn Canvas) -> LabelLayout {
     // Scaled structures carry their own size (Object ▸ Scale, the selection's corners).
     let size = doc.atoms[i].label_size(doc.style.label_size);
     let face = label_face(&doc.style);
-    let (parts, s, e) = label_parts(doc, i);
+    let LabelParts { parts, anchor: (s, e), stack, letter } = label_parts(doc, i);
     let small = size * 0.68;
-    let widths: Vec<f32> = parts
-        .iter()
-        .map(|p| cv.measure(&p.text, if p.kind == PartKind::Normal { size } else { small }, face).x)
-        .collect();
+    let mut width = |p: &Part| match p.kind {
+        PartKind::Dot => size * 0.3,
+        PartKind::Normal => cv.measure(&p.text, size, face).x,
+        _ => cv.measure(&p.text, small, face).x,
+    };
+    let widths: Vec<f32> = parts.iter().map(&mut width).collect();
+    let stack_widths: Vec<f32> = stack.iter().flat_map(|(line, _)| line.iter()).map(&mut width).collect();
     let h = cv.measure("C", size, face).y;
     let pre: f32 = widths[..s].iter().sum();
     let anchor_w: f32 = widths[s..e].iter().sum();
     let pos = doc.atoms[i].pos;
-    let mut x = pos.x - pre - anchor_w / 2.0;
+    // How far into the symbol the point lies that the bonds aim at: its middle, or the middle
+    // of the letter next to the bond (IUPAC 2008, GR-2.1.5).
+    let aim = match letter {
+        Some(last) if e == s + 1 && parts[s].text.chars().count() == 2 => {
+            let mut cs = parts[s].text.chars();
+            let (c1, c2) = (cs.next().unwrap(), cs.next().unwrap());
+            if last {
+                anchor_w - cv.measure(&c2.to_string(), size, face).x / 2.0
+            } else {
+                cv.measure(&c1.to_string(), size, face).x / 2.0
+            }
+        }
+        _ => anchor_w / 2.0,
+    };
+    let mut x = pos.x - pre - aim;
+    let symbol_mid = x + pre + anchor_w / 2.0;
     let top = pos.y - h * 0.5;
     let mut pieces = Vec::new();
     let mut marks = Vec::new();
     let mut full = Rect::NOTHING;
+    let mut radical = None;
+    let mut raised: Option<Rect> = None;
+    // Hydrogens on their own line, the H under or over the symbol.
+    if let Some((line, above)) = &stack {
+        let y0 = if *above { top - h * 0.8 } else { top + h * 0.8 };
+        let mut hx = pos.x - stack_widths[0] / 2.0;
+        for (k, p) in line.iter().enumerate() {
+            let (y, sz, hh) = if p.kind == PartKind::Normal { (y0, size, h) } else { (y0 + h * 0.42, small, h * 0.7) };
+            pieces.push((pos2(hx, y), p.text.clone(), sz));
+            full.extend_with(pos2(hx, y + hh * 0.12));
+            full.extend_with(pos2(hx + stack_widths[k], y + hh * 0.92));
+            hx += stack_widths[k];
+        }
+    }
     for (k, p) in parts.iter().enumerate() {
         let (y, sz) = match p.kind {
             PartKind::Normal => (top, size),
             PartKind::Sub => (top + h * 0.42, small),
             PartKind::Sup => (top - h * 0.22, small),
+            PartKind::Dot => {
+                radical = Some(pos2(x + widths[k] / 2.0, top + h * 0.24));
+                full.extend_with(pos2(x, top + h * 0.12));
+                full.extend_with(pos2(x + widths[k], top + h * 0.36));
+                x += widths[k];
+                continue;
+            }
         };
         let hh = if p.kind == PartKind::Normal { h } else { h * 0.7 };
         if let Some(mk) = p.mark {
@@ -300,11 +454,15 @@ pub fn layout_label(doc: &Doc, i: usize, cv: &mut dyn Canvas) -> LabelLayout {
         }
         full.extend_with(pos2(x, y + hh * 0.12));
         full.extend_with(pos2(x + widths[k], y + hh * 0.92));
+        if p.kind == PartKind::Sup && k >= e {
+            let r = Rect::from_min_max(pos2(x, y + hh * 0.3), pos2(x + widths[k], y + hh * 0.8));
+            raised = Some(raised.map_or(r, |q| q.union(r)));
+        }
         x += widths[k];
     }
     let cap = h * 0.36;
-    let symbol_box = Rect::from_center_size(pos, vec2(anchor_w.max(size * 0.55), cap * 2.0));
-    LabelLayout { pieces, symbol_box, full_box: full, marks }
+    let symbol_box = Rect::from_center_size(pos2(symbol_mid, pos.y), vec2(anchor_w.max(size * 0.55), cap * 2.0));
+    LabelLayout { pieces, symbol_box, full_box: full, marks, radical, raised }
 }
 
 /// Where a charge on an unlabelled carbon goes before it is dragged: beside the corner,
@@ -333,17 +491,49 @@ pub fn atom_marks(doc: &Doc, i: usize, cv: &mut dyn Canvas) -> Vec<(AtomMark, Re
 }
 
 /// How far from the atom centre a bond should stop in direction `dir`.
-fn clip_dist(lab: &Option<LabelLayout>, dir: Vec2, margin: f32) -> f32 {
+fn clip_dist(lab: &Option<LabelLayout>, from: Pos2, dir: Vec2, margin: f32) -> f32 {
     match lab {
         None => 0.0,
         Some(l) => {
-            let hw = l.symbol_box.width() / 2.0 + margin;
-            let hh = l.symbol_box.height() / 2.0 + margin;
-            let tx = if dir.x.abs() > 1e-4 { hw / dir.x.abs() } else { f32::MAX };
-            let ty = if dir.y.abs() > 1e-4 { hh / dir.y.abs() } else { f32::MAX };
-            tx.min(ty)
+            // The symbol's box need not be centred on the atom (a bond can aim at one letter).
+            let r = l.symbol_box.expand(margin);
+            let tx = if dir.x > 1e-4 {
+                (r.max.x - from.x) / dir.x
+            } else if dir.x < -1e-4 {
+                (r.min.x - from.x) / dir.x
+            } else {
+                f32::MAX
+            };
+            let ty = if dir.y > 1e-4 {
+                (r.max.y - from.y) / dir.y
+            } else if dir.y < -1e-4 {
+                (r.min.y - from.y) / dir.y
+            } else {
+                f32::MAX
+            };
+            tx.min(ty).max(0.0)
         }
     }
+}
+
+/// How far along `dir` from the atom the raised marks of its label reach, widened by `reach`
+/// (0 when a line that way misses them).
+fn clear_of_raised(lab: &Option<LabelLayout>, from: Pos2, dir: Vec2, reach: f32) -> f32 {
+    let Some(r) = lab.as_ref().and_then(|l| l.raised) else { return 0.0 };
+    let r = r.expand(reach);
+    let (mut t0, mut t1) = (0.0f32, f32::MAX);
+    for (o, d, lo, hi) in [(from.x, dir.x, r.min.x, r.max.x), (from.y, dir.y, r.min.y, r.max.y)] {
+        if d.abs() < 1e-4 {
+            if o < lo || o > hi {
+                return 0.0;
+            }
+        } else {
+            let (a, b) = ((lo - o) / d, (hi - o) / d);
+            t0 = t0.max(a.min(b));
+            t1 = t1.min(a.max(b));
+        }
+    }
+    if t1 > t0 && t1 < f32::MAX { t1 } else { 0.0 }
 }
 
 // ---------------------------------------------------------------------------
@@ -493,7 +683,7 @@ pub fn draw_doc(doc: &Doc, cv: &mut dyn Canvas, opts: &RenderOpts) {
             // Bonds stop at a monomer's shape.
             Some(m) => {
                 let bx = monomer_box(m, doc.atoms[i].pos, mr);
-                Some(LabelLayout { pieces: vec![], symbol_box: bx, full_box: bx, marks: vec![] })
+                Some(LabelLayout { pieces: vec![], symbol_box: bx, full_box: bx, marks: vec![], radical: None, raised: None })
             }
             None if shows_label(doc, i) => Some(layout_label(doc, i, cv)),
             None => None,
@@ -602,8 +792,15 @@ fn draw_bond(
         return;
     }
     let dir = d / len;
-    let ca = clip_dist(&labels[b.a], dir, margin);
-    let cb = clip_dist(&labels[b.b], -dir, margin);
+    let mut ca = clip_dist(&labels[b.a], pa0, dir, margin);
+    let mut cb = clip_dist(&labels[b.b], pb0, -dir, margin);
+    // The outer lines of a double or triple bond would run through a charge written after
+    // the symbol on the bond's side: the bond starts beyond it.
+    if b.order >= 2 {
+        let reach = doc.style.dbl_spacing * BOND_LEN * k + margin * 0.5;
+        ca = ca.max(clear_of_raised(&labels[b.a], pa0, dir, reach));
+        cb = cb.max(clear_of_raised(&labels[b.b], pb0, -dir, reach));
+    }
     if ca + cb >= len {
         return;
     }
@@ -634,6 +831,8 @@ fn draw_bond(
                 let short = BOND_LEN * 0.12;
                 // At a sharp corner the inner line stops where it would meet the next bond's
                 // inner side, so it never pokes past it (norbornene drawn in perspective).
+                // An end with nothing on the inner line's side is not shortened: the line runs
+                // to the end of the bond (IUPAC 2008, GR-1.10).
                 let trim = |at: usize, along: Vec2| -> f32 {
                     let p0 = doc.atoms[at].pos;
                     doc.neighbors(at)
@@ -643,9 +842,9 @@ fn draw_bond(
                         .filter(|v| v.dot(nrm * side) > 0.0)
                         .map(|v| {
                             let half = v.dot(along).clamp(-1.0, 1.0).acos() / 2.0;
-                            spacing * side.abs() / half.tan().max(0.05)
+                            (spacing * side.abs() / half.tan().max(0.05)).max(short)
                         })
-                        .fold(short, f32::max)
+                        .fold(0.0, f32::max)
                 };
                 let sa = if labels[b.a].is_some() { 0.0 } else { trim(b.a, dir) };
                 let sb = if labels[b.b].is_some() { 0.0 } else { trim(b.b, -dir) };

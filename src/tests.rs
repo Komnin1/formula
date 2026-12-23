@@ -2702,11 +2702,13 @@ fn new_drawings_use_acs_proportions_and_radicals_sit_clear_of_bonds() {
     }
     let lab = crate::render::layout_label(&m, n, &mut Measure);
     let (spot, _) = crate::render::radical_spot(&m, n, Some(&lab));
-    let to_o = (m.atoms[o].pos - m.atoms[n].pos).normalized();
+    // The dot follows the symbol, raised (IUPAC 2008, GR-5.3): to the right of the N and above
+    // its middle line, wherever the bond lies.
+    let _ = o;
     let to_dot = spot - m.atoms[n].pos;
-    assert!(to_dot.normalized().dot(to_o) < -0.9, "dot not opposite the bond");
+    assert!(to_dot.x > 0.0 && to_dot.y < 0.0, "dot not raised after the symbol: {to_dot:?}");
     let pt = to_dot.length() * m.style.bond_length / crate::doc::BOND_LEN;
-    assert!((4.5..8.0).contains(&pt), "dot {} pt from the N", pt);
+    assert!((2.5..8.0).contains(&pt), "dot {} pt from the N", pt);
 }
 
 #[test]
@@ -7798,4 +7800,136 @@ fn thio_esters_are_named_after_their_acids() {
         let back = names::name_to_structure(name).unwrap_or_else(|| panic!("{name} doesn't read"));
         assert!(names::same_structure(&d, &formats::expand_labels(&back)), "{name} reads as another structure");
     }
+}
+
+/// Drawings Formula makes itself follow the IUPAC recommendations of 2008 on structure
+/// diagrams ("Graphical representation standards for chemical structure diagrams").
+#[test]
+fn drawings_follow_the_iupac_drawing_recommendations() {
+    use crate::doc::BOND_LEN;
+    let read = |s: &str| formats::parse_smiles(s).unwrap_or_else(|e| panic!("{s}: {e}"));
+    let size = |d: &crate::doc::Doc| {
+        let r = d.bounds_of(None).unwrap();
+        (r.width() / BOND_LEN, r.height() / BOND_LEN)
+    };
+    let dir = |d: &crate::doc::Doc, a: usize, b: usize| (d.atoms[b].pos - d.atoms[a].pos).normalized();
+    let find = |d: &crate::doc::Doc, el: u8| d.atoms.iter().position(|a| a.el == el).unwrap();
+    // GR-3.2.1, GR-3.4.2: chains and fused ring systems lie level.
+    for (s, wide, tall) in [("CCCCCCCC", 6.0, 0.6), ("c1ccc2ccccc2c1", 3.4, 2.1), ("c1ccc2cc3ccccc3cc2c1", 5.1, 2.1), ("c1ccccc1-c1ccccc1", 4.9, 1.8)] {
+        let (w, h) = size(&read(s));
+        assert!(w > wide && h < tall, "{s} is {w:.2} × {h:.2}");
+    }
+    // GR-3.1.2, GR-3.2.2: the acid group to the right and its C=O upwards, whichever end is written first.
+    for s in ["CCCCCC(=O)O", "OC(=O)CCCCC"] {
+        let d = read(s);
+        let c = d.atoms.iter().position(|a| a.el == 6 && d.atoms.iter().enumerate().filter(|(i, x)| x.el == 8 && d.find_bond(*i, d.atoms.iter().position(|y| std::ptr::eq(y, a)).unwrap()).is_some()).count() == 2).unwrap();
+        let mid = d.bounds_of(None).unwrap().center();
+        assert!(d.atoms[c].pos.x > mid.x, "{s}: acid group on the left");
+        let o = (0..d.atoms.len()).find(|&i| d.atoms[i].el == 8 && d.find_bond(c, i).is_some_and(|b| d.bonds[b].order == 2)).unwrap();
+        assert!(dir(&d, c, o).y < -0.4, "{s}: C=O does not point up");
+    }
+    // GR-3.4.2: small rings stand on a level bond, the six-membered ring on a corner.
+    for (s, upright) in [("C1CC1", false), ("C1CCC1", false), ("C1CCCC1", false), ("C1CCCCC1", true), ("C1CCCCCC1", false), ("C1CCCCCCC1", false)] {
+        let d = read(s);
+        let ok = d.bonds.iter().any(|b| {
+            let v = dir(&d, b.a, b.b);
+            (if upright { v.x } else { v.y }).abs() < 0.02
+        });
+        assert!(ok, "{s} stands wrongly");
+    }
+    // ... and a single hetero ring has its heteroatom at the foot.
+    for s in ["c1cc[nH]c1", "c1ccncc1", "C1CCOC1"] {
+        let d = read(s);
+        let x = d.atoms.iter().position(|a| a.el != 6).unwrap();
+        assert!(d.atoms.iter().all(|a| a.pos.y <= d.atoms[x].pos.y + 0.1), "{s}: heteroatom not at the foot");
+    }
+    // GR-3.3.2: a ring of nine and more is puckered, a triple bond in it straight, and the
+    // oxygens of a crown ether point inward.
+    let turns = |d: &crate::doc::Doc| -> Vec<f32> {
+        let ring = &chem::sssr(d)[0];
+        let n = ring.len();
+        (0..n)
+            .map(|i| {
+                let (a, b) = (dir(d, ring[(i + n - 1) % n], ring[i]), dir(d, ring[i], ring[(i + 1) % n]));
+                (a.x * b.y - a.y * b.x).atan2(a.dot(b)).to_degrees()
+            })
+            .collect()
+    };
+    for s in ["C1CCCCCCCC1", "C1CCCCCCCCC1", "C1CCCCCCCCCCC1", "C1CCCCCCCCCCCCC1"] {
+        let t = turns(&read(s));
+        assert!(t.iter().any(|x| *x > 1.0) && t.iter().any(|x| *x < -1.0), "{s} is not puckered: {t:?}");
+    }
+    let d = read("C1COCCOCCOCCOCCOCCO1");
+    let c = chem::centroid(&d, &(0..d.atoms.len()).collect::<Vec<_>>());
+    let (near, far): (Vec<_>, Vec<_>) = (0..d.atoms.len()).partition(|&i| d.atoms[i].el == 8);
+    let reach = |v: &[usize]| v.iter().map(|&i| (d.atoms[i].pos - c).length()).fold(0.0, f32::max);
+    assert!(reach(&near) < far.iter().map(|&i| (d.atoms[i].pos - c).length()).fold(f32::MAX, f32::min) + 0.1, "crown ether oxygens not inward");
+    let d = read("C1CCCCCC#CCCCC1");
+    let b = d.bonds.iter().find(|b| b.order == 3).unwrap();
+    for (at, other) in [(b.a, b.b), (b.b, b.a)] {
+        let n = d.neighbors(at).into_iter().find(|&x| x != other).unwrap();
+        assert!(dir(&d, at, n).dot(dir(&d, at, other)) < -0.99, "triple bond bent in the ring");
+    }
+    // GR-4.1.3: the double bonds of a sulfonyl group lie opposite; two end atoms on a chain
+    // atom stand 60° apart and the chain keeps its 120°.
+    let d = read("CCS(=O)(=O)CC");
+    let s = find(&d, 16);
+    let os: Vec<usize> = (0..d.atoms.len()).filter(|&i| d.atoms[i].el == 8).collect();
+    assert!(dir(&d, s, os[0]).dot(dir(&d, s, os[1])) < -0.99, "S=O bonds not opposite");
+    let d = read("CCC(C)(C)CC");
+    let q = (0..d.atoms.len()).find(|&i| d.degree(i) == 4).unwrap();
+    let (ends, chain): (Vec<usize>, Vec<usize>) = d.neighbors(q).into_iter().partition(|&n| d.degree(n) == 1);
+    assert!((dir(&d, q, ends[0]).dot(dir(&d, q, ends[1])) - 0.5).abs() < 0.02, "methyls not 60° apart");
+    assert!((dir(&d, q, chain[0]).dot(dir(&d, q, chain[1])) + 0.5).abs() < 0.02, "chain not at 120°");
+    // GR-4.2.2: a group on a ring-fusion atom stands outside both rings.
+    let d = read("CC12CCCCC1CCCC2");
+    let m = (0..d.atoms.len()).find(|&i| d.degree(i) == 1).unwrap();
+    let f = d.neighbors(m)[0];
+    let other = d.neighbors(f).into_iter().find(|&n| n != m && d.degree(n) == 3).unwrap();
+    assert!(dir(&d, f, m).dot(dir(&d, f, other)) < -0.99, "angular methyl inside a ring");
+    // GR-4.2.3: two groups on one ring atom stand 60° apart.
+    let d = read("CC1(C)CCCCC1");
+    let q = (0..d.atoms.len()).find(|&i| d.degree(i) == 4).unwrap();
+    let me: Vec<usize> = d.neighbors(q).into_iter().filter(|&n| d.degree(n) == 1).collect();
+    assert!((dir(&d, q, me[0]).dot(dir(&d, q, me[1])) - 0.5).abs() < 0.02, "gem-dimethyl not 60° apart");
+    // GR-7.2: the larger part of a salt to the left, of like parts the cation; two small ions
+    // one above the other.
+    let d = read("[Na+].[O-]C(=O)c1ccccc1");
+    assert!(d.atoms[find(&d, 11)].pos.x > d.atoms.iter().filter(|a| a.el != 11).map(|a| a.pos.x).fold(f32::MIN, f32::max));
+    let d = read("[Cl-].C[N+](C)(C)C");
+    assert!(d.atoms[find(&d, 17)].pos.x > d.atoms[find(&d, 7)].pos.x);
+    let d = read("[Na+].[Na+].[O-]C(=O)CCC([O-])=O");
+    let na: Vec<usize> = (0..d.atoms.len()).filter(|&i| d.atoms[i].el == 11).collect();
+    assert!((d.atoms[na[0]].pos.x - d.atoms[na[1]].pos.x).abs() < 0.1 && (d.atoms[na[0]].pos.y - d.atoms[na[1]].pos.y).abs() > BOND_LEN);
+    // GR-2.1.2: the carbons of ethane and the middle carbon of an allene are written out.
+    let d = read("CC");
+    assert!((0..2).all(|i| crate::render::shows_label(&d, i)));
+    let d = read("CC=C=CC");
+    let shown: Vec<usize> = (0..d.atoms.len()).filter(|&i| crate::render::shows_label(&d, i)).collect();
+    assert_eq!(shown.len(), 1);
+    assert_eq!(d.degree(shown[0]), 2);
+    assert!(!crate::render::shows_label(&read("CCC"), 1));
+    // GR-2.1.7, GR-2.4, GR-5.3: hydrogens under a ring nitrogen with bonds to both sides;
+    // "HCl" and "H2O" on their own; the radical dot after the symbol.
+    let ctx = egui::Context::default();
+    ctx.run_ui(Default::default(), |_| {}).textures_delta.clear();
+    let texts = |d: &crate::doc::Doc| -> Vec<(f32, f32, String)> {
+        let svg = crate::render::to_svg(d, &ctx, false);
+        svg.lines()
+            .filter(|l| l.starts_with("<text"))
+            .map(|l| {
+                let num = |key: &str| l.split(key).nth(1).and_then(|r| r.split('"').next()).and_then(|v| v.parse::<f32>().ok()).unwrap();
+                (num(" x=\""), num(" y=\""), l.split('>').nth(1).unwrap().split('<').next().unwrap().to_string())
+            })
+            .collect()
+    };
+    let at = |v: &[(f32, f32, String)], s: &str| v.iter().find(|t| t.2 == s).map(|t| (t.0, t.1)).unwrap_or_else(|| panic!("no {s} in {v:?}"));
+    let v = texts(&read("C1CCNCC1"));
+    assert!(at(&v, "H").1 > at(&v, "N").1 + 5.0 && (at(&v, "H").0 - at(&v, "N").0).abs() < 2.0, "{v:?}");
+    let v = texts(&read("Cl"));
+    assert!(at(&v, "H").0 < at(&v, "Cl").0, "{v:?}");
+    let v = texts(&read("O"));
+    assert!(at(&v, "H").0 < at(&v, "O").0, "{v:?}");
+    let v = texts(&read("[OH-]"));
+    assert!(at(&v, "H").0 > at(&v, "O").0, "{v:?}");
 }

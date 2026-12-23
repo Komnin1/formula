@@ -13,6 +13,57 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.143
+
+Drawings follow the IUPAC recommendations of 2008 on structure diagrams ("Graphical
+representation standards for chemical structure diagrams") in twelve more places. The first
+group changes the drawings Formula makes itself, from SMILES or from a name:
+
+- A drawing is turned the way the recommendations ask (GR-3.1, GR-3.2.1, GR-3.4.2, GR-3.4.3):
+  chains and fused ring systems lie level, six-membered rings stand on a corner, the acid or
+  other principal group is on the right and the ring system on the lower left, whichever end
+  of the SMILES it was written from. Octane was drawn climbing at 60°, naphthalene tilted.
+  A fused system has its smaller rings to the right and its extra rings to the upper right
+  (steroids and purines come out in their usual orientation); a single hetero ring has its
+  heteroatom at the foot.
+- A C=O on a chain points up (GR-3.2.2), and a chain runs straight through its branch points.
+- Rings of nine and more atoms are drawn puckered, like the outline of a row of fused rings,
+  instead of as regular polygons (GR-3.3.2). Heteroatoms without groups point inward (the
+  oxygens of 18-crown-6), groups stand on corners that point outward. A triple bond in a ring
+  is straight. Large rings that are fused to other rings are drawn as before.
+- Rings of four and eight atoms stand on a bond like the others (GR-3.4.2): cyclobutane is a
+  square, not a diamond.
+- An atom with four bonds is drawn by what is on it (GR-4.1.3): the two S=O of a sulfonyl
+  group lie opposite each other; two end atoms on a chain atom stand 60° apart and the chain
+  keeps its zig-zag; CF3 and tert-butyl have one bond straight on; four like groups make an
+  upright cross. Before, every such atom was a cross at whatever angle the first bond had.
+- A group on a ring-fusion atom stands outside the rings (GR-4.2.2); the methyl of
+  4a-methyldecalin was drawn inside one.
+- Two groups on one ring atom stand 60° apart (GR-4.2.3); on a six-membered ring a chain next
+  to a single atom goes straight out with the atom beside it.
+- The parts of a salt: the larger part on the left, of parts of like size the cation; two or
+  more one-atom ions in a column beside the larger part (GR-7.2). Before, they stood in the
+  order they were written.
+- Ethane, ethene and ethyne are written "H3C–CH3", not drawn as a bare line (GR-2.1.2).
+
+The second group changes how every drawing is shown, drawings made by hand and older files
+included:
+
+- The middle carbon of two double bonds in a line (allene, carbon dioxide) and a charged
+  carbon at the end of a bond are written out (GR-2.1.2); "C=C=C" read as one long double bond.
+- Hydrogens go above or below the symbol when bonds leave it to both sides (GR-2.1.7): the NH
+  at the top or foot of a ring. The bond to "Cl", "Br" and other two-letter symbols at the end
+  of a bond points at the letter next to it, not between the letters (GR-2.1.5).
+- A radical dot follows the symbol and its hydrogens, raised, with the charge after it
+  (GR-5.3, GR-5.5): "CH3•". Two unpaired electrons are "2•"; two dots side by side would read
+  as a lone pair. On a carbon that is not written the dot stays where it was.
+- Hydrogen chloride and water on their own are "HCl" and "H2O", not "ClH" and "OH2".
+- The second line of a double bond is not shortened at an end that has nothing on its side
+  (GR-1.10). A double or triple bond stops short of a charge written on its side of the symbol.
+
+Not changed: Clean Up, which still spreads four bonds evenly; a one-atom ion is not yet put
+next to the atom it belongs to; identical parts of a salt are still drawn each.
+
 ## 0.0.142
 
 - Thioaldehydes and their selenium and tellurium analogues are named by their own suffixes

@@ -21,12 +21,16 @@ enum Slot {
 }
 
 pub fn parse_smiles(s: &str) -> Result<Doc, String> {
-    parse_smiles_oriented(s, &|_| {})
+    parse_smiles_with(s, None)
 }
 
 /// Read SMILES, let `orient` turn or mirror the laid-out drawing, then draw @ / @@ centres
 /// with a wedged or hashed bond so the drawing has the written handedness.
 pub fn parse_smiles_oriented(s: &str, orient: &dyn Fn(&mut Doc)) -> Result<Doc, String> {
+    parse_smiles_with(s, Some(orient))
+}
+
+fn parse_smiles_with(s: &str, orient: Option<&dyn Fn(&mut Doc)>) -> Result<Doc, String> {
     let s = s.trim();
     let s = s.split_whitespace().next().unwrap_or("");
     if s.is_empty() {
@@ -238,8 +242,16 @@ pub fn parse_smiles_oriented(s: &str, orient: &dyn Fn(&mut Doc)) -> Result<Doc, 
         }
     }
     chem::layout(&mut d);
-    orient(&mut d);
+    if let Some(orient) = orient {
+        orient(&mut d);
+    }
+    let before: Vec<egui::Pos2> = d.atoms.iter().map(|a| a.pos).collect();
     set_double_bond_geometry(&mut d, &dirs);
+    // Turning a double bond to its written configuration changes the shape of the drawing:
+    // it is oriented again (unless the caller has its own orientation).
+    if orient.is_none() && d.atoms.iter().zip(&before).any(|(a, p)| (a.pos - *p).length() > 0.5) {
+        chem::reorient(&mut d);
+    }
     let implied = imply_bridgeheads(&d, &mut chir, &mut slots);
     assign_wedges(&mut d, &chir, &slots);
     if !implied.is_empty() {
