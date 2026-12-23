@@ -388,6 +388,13 @@ fn ends_descriptor(d: &Doc, g: &Graph, x: usize, xn: usize, y: usize, yn: usize)
     // still has two configurations (the pair counts as atomic number 0, P-93.4.2.1.3), but the
     // drawing does not say which: the bond is of unspecified configuration.
     let bare_nh = |end: usize| g.adj[end].len() == 1 && g.h[end] == 1 && matches!(d.atoms[end].el, 7 | 15 | 33) && d.atoms[end].charge == 0;
+    // On a carbon the two forms change places too readily to be told apart, and the Blue Book
+    // cites none there (the amidine of the P-93 example "(1S,3R)-3-amino-N-(3-amino-3-
+    // iminopropyl)cyclopentane-1-carboxamide" has no descriptor): C=NH states nothing.
+    let on_carbon = |n: usize, other: usize| bare_nh(n) && d.atoms[other].el == 6;
+    if on_carbon(x, y) || on_carbon(y, x) {
+        return None;
+    }
     if (bare_nh(x) && (bare_nh(y) || top(y, yn).is_some())) || (bare_nh(y) && top(x, xn).is_some()) {
         if xn == y && [x, y].iter().any(|&e| g.adj[e].iter().filter(|n| n.1 >= 2).count() > 1) {
             return None;

@@ -8100,7 +8100,27 @@ fn descs(d: &Doc) -> crate::cip::Descriptors {
     });
     // Every double bond that can have two configurations takes a descriptor, an N=N one too
     // (P-93.4.2.1.3); one the drawing leaves open takes the capital xi (P-91.2.1.2.1).
-    given.unwrap_or_else(|| crate::cip::descriptors(d))
+    let mut out = given.unwrap_or_else(|| crate::cip::descriptors(d));
+    // But not the C=N of an amidine, a guanidine, an imidic acid or its ester: there the two
+    // forms change places at room temperature (the nitrogens of an amidine by a proton's move),
+    // and the Blue Book's own names give that bond no descriptor. So one the drawing leaves open
+    // is not marked as open; a configuration that is drawn is still cited. A hydrazone-type
+    // nitrogen (=N–N) holds its place and keeps the mark.
+    out.bonds.retain(|&(a, b), c| {
+        if *c != crate::cip::UNDEFINED || d.find_bond(a, b).is_none_or(|k| d.bonds[k].order != 2) {
+            return true;
+        }
+        let (cx, n) = match (d.atoms.get(a).map(|x| x.el), d.atoms.get(b).map(|x| x.el)) {
+            (Some(6), Some(7)) => (a, b),
+            (Some(7), Some(6)) => (b, a),
+            _ => return true,
+        };
+        let single = |x: usize, y: usize| d.find_bond(x, y).is_some_and(|k| d.bonds[k].order == 1);
+        let labile = d.neighbors(cx).into_iter().any(|y| y != n && matches!(d.atoms[y].el, 7 | 8 | 16 | 34 | 52) && single(cx, y));
+        let hydrazone = d.neighbors(n).into_iter().any(|y| y != cx && d.atoms[y].el == 7);
+        !labile || hydrazone
+    });
+    out
 }
 
 /// Name a part of `whole` with the whole's descriptors. `kept` are the whole's atoms the part

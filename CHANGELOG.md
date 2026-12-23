@@ -13,6 +13,20 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.139
+
+- The C=N bond of an N–H imine, an amidine, a guanidine, an imidic acid and its ester is no
+  longer marked as of open configuration: "ethanimine", "ethanimidamide",
+  "N′-hydroxybenzenecarboximidamide", "methyl ethanimidate", "2-iminopropanoic acid". The two
+  forms change places at room temperature, and the Blue Book gives that bond no descriptor. This
+  takes back that part of 0.0.137.
+- The compound's other descriptors stay: "(2S)-2-hydroxypropanimidamide",
+  "(2Ξ)-but-2-enimidamide". A configuration that is drawn on such a bond is still cited:
+  "(Z)-N′-methylethanimidamide".
+- Unchanged: oximes, N-substituted imines, hydrazones and H–N=N keep the capital xi where the
+  configuration is open: "(Ξ)-N-hydroxyethanimine", "(Ξ)-N-methylethanimine",
+  "(Ξ)-ethanehydrazonamide", "(Ξ)-methyldiazene".
+
 ## 0.0.138
 
 Double bonds in rings of eight and more members (Blue Book P-93.5.1.4.1).
