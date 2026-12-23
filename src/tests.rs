@@ -7131,6 +7131,22 @@ fn chalcogen_analogues_of_aldehydes() {
     }
 }
 
+/// An azanide keeps its name beside a group that is neutral as a whole (azido, nitro, diazo),
+/// and a name taken from another resonance form states no configuration for a double bond
+/// that the drawing shows as a single one.
+#[test]
+fn anions_named_from_another_form_state_no_configuration() {
+    for (smi, want) in [
+        ("CC(=O)[N-]CCN=[N+]=[N-]", "acetyl(2-azidoethyl)azanide"),
+        ("CC(=O)[N-]CC[N+](=O)[O-]", "acetyl(2-nitroethyl)azanide"),
+        ("O=C([N-]CCC)c1ccc(N=[N+]=[N-])cc1", "(4-azidobenzoyl)(propyl)azanide"),
+        ("C[N+]1=CC=C([CH-]C(C)=O)C=C1", "(1Ξ)-1-(1-methylpyridin-1-ium-4-yl)prop-1-en-2-olate"),
+    ] {
+        let d = formats::parse_smiles(smi).unwrap();
+        assert_eq!(names::structure_names(&d).0.unwrap_or_default(), want, "{}", smi);
+    }
+}
+
 /// C=Se and C=Te between two carbons take "selone" and "tellone" (P-64.6), below the thione; a
 /// senior group turns them into the "selanylidene" and "tellanylidene" prefixes.
 #[test]

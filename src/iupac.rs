@@ -13098,7 +13098,9 @@ fn structure_to_name_core_inner(d: &Doc) -> Option<String> {
             }
         }
         if let Some((p, word)) = single {
-            if (0..m.el.len()).all(|i| i == p || m.chg[i] >= 0) {
+            // A negative atom next to a positive one belongs to a group that is neutral as a
+            // whole (azido, nitro, diazo) and is no second anion.
+            if (0..m.el.len()).all(|i| i == p || m.chg[i] >= 0 || m.adj[i].iter().any(|y| m.chg[y.0] > 0)) {
                 let blocked = HashSet::from([p]);
                 let mut names = Vec::new();
                 for &(x, _) in &m.adj[p] {

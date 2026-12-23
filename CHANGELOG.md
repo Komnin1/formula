@@ -13,6 +13,14 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.145
+
+- An anion named from another resonance form of its drawing no longer takes an E or Z from the
+  layout: a double bond that the drawing shows as a single bond is of open configuration.
+  Three amide anions had changed from (E) to (Z) when the drawing rules changed in 0.0.143.
+- An azanide beside an azido, nitro or diazo group keeps its own name:
+  "acetyl(2-azidoethyl)azanide", not "1-[(2-azidoethyl)imino]ethan-1-olate".
+
 ## 0.0.144
 
 - Selenium and tellurium analogues of ketones are named by their suffixes (IUPAC P-64.6):

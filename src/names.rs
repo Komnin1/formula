@@ -1502,7 +1502,15 @@ fn systematic_full(d: &Doc) -> Option<String> {
     crate::iupac::structure_to_name(d)
         .or_else(|| if d.atoms.iter().any(|a| a.isotope != 0) { None } else { hydrocarbon_name(d) })
         // A zwitterion drawn in a form the namer has no words for: one of its other forms.
-        .or_else(|| anion_shifts(d, 40).iter().find_map(crate::iupac::structure_to_name))
+        // A double bond that this form has and the drawing has not was drawn as a single
+        // bond, which states no configuration: it is of open configuration there.
+        .or_else(|| {
+            anion_shifts(d, 40).into_iter().find_map(|mut f| {
+                let new: Vec<usize> = (0..f.bonds.len()).filter(|&i| f.bonds[i].order == 2 && d.bonds[i].order != 2).collect();
+                crate::cip::mark_undefined(&mut f, &new);
+                crate::iupac::structure_to_name(&f)
+            })
+        })
 }
 
 /// The two names as one line: "2-acetoxybenzoic acid (aspirin)".
