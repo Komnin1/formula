@@ -7024,6 +7024,62 @@ fn large_ring_double_bonds_state_their_configuration() {
     assert_eq!(names::structure_names(&d).0.unwrap_or_default(), "(\u{39e})-cyclooctene");
 }
 
+/// R–S–OH, R–O–SH and their selenium and tellurium kin (P-63.4.2): the suffix says the two atoms
+/// in their order from the parent, the prefix is put together from the simple ones.
+#[test]
+fn peroxols_of_two_unlike_chalcogens() {
+    for (smi, want) in [
+        ("CSO", "methane-SO-thioperoxol"),
+        ("CCCOS", "propane-1-OS-thioperoxol"),
+        ("CS[SeH]", "methane-SSe-selenothioperoxol"),
+        ("C[Se]O", "methane-SeO-selenoperoxol"),
+        ("CCCO[SeH]", "propane-1-OSe-selenoperoxol"),
+        ("C[Te]S", "methane-TeS-tellurothioperoxol"),
+        ("C[Se][TeH]", "methane-SeTe-selenotelluroperoxol"),
+        ("c1ccccc1SO", "benzene-SO-thioperoxol"),
+        ("CC(SO)C", "propane-2-SO-thioperoxol"),
+        ("OSc1ccc(SO)cc1", "benzene-1,4-bis(SO-thioperoxol)"),
+        ("OSc1ccccn1", "pyridine-2-SO-thioperoxol"),
+        ("C[C@H](CC)SO", "(2R)-butane-2-SO-thioperoxol"),
+        ("NCCSO", "2-aminoethane-1-SO-thioperoxol"),
+        // The anions.
+        ("CS[O-]", "methane-SO-thioperoxolate"),
+        ("CCO[S-]", "ethane-OS-thioperoxolate"),
+        // Below a senior group they are prefixes (P-63.4.2.2).
+        ("OSCC(O)=O", "(hydroxysulfanyl)acetic acid"),
+        ("SOCCC#N", "3-(sulfanyloxy)propanenitrile"),
+        ("O[Se]Cc1ccc(cc1)C(O)=O", "4-[(hydroxyselanyl)methyl]benzoic acid"),
+        ("[SeH]SCC(O)=O", "(selanylsulfanyl)acetic acid"),
+        ("OSc1ccc(O)cc1", "4-(hydroxysulfanyl)phenol"),
+        // Peroxol itself is senior to them.
+        ("OOCCSO", "2-(hydroxysulfanyl)ethane-1-peroxol"),
+        // Unchanged: two like atoms.
+        ("CCSS", "ethanedithioperoxol"),
+        ("CCOO", "ethaneperoxol"),
+    ] {
+        let d = formats::parse_smiles(smi).unwrap();
+        assert_eq!(names::structure_names(&d).0.unwrap_or_default(), want, "{}", smi);
+        let back = names::name_to_structure(want).unwrap_or_else(|| panic!("{} unread", want));
+        assert_eq!(names::structure_names(&back).0.unwrap_or_default(), want, "back from {}", want);
+    }
+    // The older names and the other prefix names are read.
+    for (name, want) in [
+        ("methanesulfenic acid", "methane-SO-thioperoxol"),
+        ("benzenesulfenic acid", "benzene-SO-thioperoxol"),
+        ("propane-2-sulfenic acid", "propane-2-SO-thioperoxol"),
+        ("benzeneselenenic acid", "benzene-SeO-selenoperoxol"),
+        ("3-(SO-thiohydroperoxy)propanenitrile", "3-(sulfanyloxy)propanenitrile"),
+        ("4-[(OSe-selenohydroperoxy)methyl]benzoic acid", "4-[(hydroxyselanyl)methyl]benzoic acid"),
+    ] {
+        let d = names::name_to_structure(name).unwrap_or_else(|| panic!("{} unread", name));
+        assert_eq!(names::structure_names(&d).0.unwrap_or_default(), want, "{}", name);
+    }
+    // Two kinds of them that this namer cannot put in order get no name, not a wrong one.
+    for smi in ["SSCC[Se][SeH]", "OOCCSS"] {
+        assert_eq!(names::structure_names(&formats::parse_smiles(smi).unwrap()).0, None, "{}", smi);
+    }
+}
+
 /// A sulfine, R₂C=S=O, is bent at its sulfur, so its C=S bond has two configurations: E, Z, or
 /// the capital xi where the drawing or the name states none.
 #[test]

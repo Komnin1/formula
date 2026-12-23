@@ -6384,7 +6384,7 @@ fn find_groups(m: &Mol) -> Option<Vec<Group>> {
                                 && m.chg[x] == 0
                                 && m.sys_of[x].is_none()
                                 && m.iso[x] == 0
-                                && m.adj[i].iter().all(|y| y.1 == 1 || m.is_c(y.0))
+                                && m.adj[i].iter().all(|y| y.1 == 1 || m.is_c(y.0) || m.sys_of[i].is_some_and(|r| m.sys_of[y.0] == Some(r)))
                                 && m.adj[x].iter().any(|y| y.0 != i && y.1 == 1 && m.el[y.0] == m.el[x] && m.chg[y.0] == 0 && m.deg(y.0) == 1 && m.iso[y.0] == 0) =>
                         {
                             let outer = m.adj[x].iter().map(|y| y.0).find(|&y| y != i)?;
@@ -9830,6 +9830,188 @@ fn read_acyl_halide(name: &str) -> Option<String> {
     Some(formats::write_smiles(&d))
 }
 
+/// The locant letters and the word of a peroxol suffix with two unlike chalcogens (P-63.4.2.1,
+/// Table 6.1): "SO" and "thioperoxol" for R–S–OH, "OS" for R–O–SH, "SSe" and
+/// "selenothioperoxol" for R–S–SeH.
+fn mixed_peroxol_word(inner: u8, outer: u8) -> Option<(String, &'static str)> {
+    let sym = |e: u8| match e {
+        8 => Some("O"),
+        16 => Some("S"),
+        34 => Some("Se"),
+        52 => Some("Te"),
+        _ => None,
+    };
+    let word = match (inner.min(outer), inner.max(outer)) {
+        (8, 16) => "thioperoxol",
+        (8, 34) => "selenoperoxol",
+        (8, 52) => "telluroperoxol",
+        (16, 34) => "selenothioperoxol",
+        (16, 52) => "tellurothioperoxol",
+        (34, 52) => "selenotelluroperoxol",
+        _ => return None,
+    };
+    Some((format!("{}{}", sym(inner)?, sym(outer)?), word))
+}
+
+/// The end groups C–X–Y–H (or C–X–Y⁻) of a structure, X and Y chalcogens: (X, Y).
+fn peroxol_ends(d: &Doc) -> Vec<(usize, usize)> {
+    let chalc = |e: u8| matches!(e, 8 | 16 | 34 | 52);
+    let single = |a: usize, b: usize| d.find_bond(a, b).is_some_and(|k| d.bonds[k].order == 1);
+    let mut out = Vec::new();
+    for y in 0..d.atoms.len() {
+        let ay = &d.atoms[y];
+        let nb = d.neighbors(y);
+        if !chalc(ay.el) || nb.len() != 1 || ay.label.is_some() || ay.isotope != 0 || ay.radical != 0 || !matches!(ay.charge, 0 | -1) || !single(y, nb[0]) {
+            continue;
+        }
+        let x = nb[0];
+        let ax = &d.atoms[x];
+        let nx = d.neighbors(x);
+        if !chalc(ax.el) || ax.charge != 0 || ax.label.is_some() || ax.isotope != 0 || nx.len() != 2 {
+            continue;
+        }
+        let Some(&c) = nx.iter().find(|&&c| c != y) else { continue };
+        if d.atoms[c].el == 6 && single(x, c) {
+            out.push((x, y));
+        }
+    }
+    out
+}
+
+/// R–S–OH, R–O–SH and their selenium and tellurium kin as the principal group (P-63.4.2.1):
+/// "methane-SO-thioperoxol", "propane-1-OS-thioperoxol", "methane-SSe-selenothioperoxol",
+/// "benzene-1,4-bis(SO-thioperoxol)", and the anion "methane-SO-thioperoxolate". The name is
+/// that of the compound with two like atoms in the group, with the suffix of this one in its
+/// place; it is kept only if it reads back as the structure.
+fn mixed_peroxol_name(d: &Doc) -> Option<Option<String>> {
+    let all = peroxol_ends(d);
+    let mut kinds: Vec<(u8, u8)> = all.iter().map(|&(x, y)| (d.atoms[x].el, d.atoms[y].el)).collect();
+    kinds.sort();
+    kinds.dedup();
+    let senior_unlike = {
+        let mut k = kinds.clone();
+        k.sort_by_key(|k| PEROXOL_ORDER.iter().position(|o| o == k).unwrap_or(99));
+        k.first().is_some_and(|k| k.0 != k.1)
+    };
+    match mixed_peroxol_try(d, &all) {
+        Some(n) => Some(Some(n)),
+        // Several kinds of these groups that this namer cannot put in their order: no name
+        // rather than one with the wrong group as its suffix.
+        None if kinds.len() > 1 && (senior_unlike || kinds.iter().filter(|k| k.0 == k.1).count() > 1) => Some(None),
+        None => None,
+    }
+}
+
+/// The kinds of R–X–Y–H in their order of seniority as the principal group (Table 6.1).
+const PEROXOL_ORDER: [(u8, u8); 16] = [(8, 8), (16, 8), (34, 8), (52, 8), (8, 16), (8, 34), (8, 52), (16, 16), (34, 16), (52, 16), (16, 34), (16, 52), (34, 34), (52, 34), (34, 52), (52, 52)];
+
+fn mixed_peroxol_try(d: &Doc, all: &[(usize, usize)]) -> Option<String> {
+    // The senior kind is the suffix (Table 6.1); the others are prefixes. Where the senior one
+    // has two like atoms the usual naming does it.
+    let rank = |&(x, y): &(usize, usize)| PEROXOL_ORDER.iter().position(|&k| k == (d.atoms[x].el, d.atoms[y].el)).unwrap_or(99);
+    let &(x0, y0) = all.iter().min_by_key(|e| rank(e))?;
+    let (ix, iy) = (d.atoms[x0].el, d.atoms[y0].el);
+    if ix == iy {
+        return None;
+    }
+    let ends: Vec<(usize, usize)> = all.iter().copied().filter(|&(x, y)| (d.atoms[x].el, d.atoms[y].el) == (ix, iy)).collect();
+    let (loc, word) = mixed_peroxol_word(ix, iy)?;
+    let anion = ends.iter().any(|&(_, y)| d.atoms[y].charge != 0);
+    let linked = |e: u8| d.bonds.iter().any(|b| d.atoms[b.a].el == e && d.atoms[b.b].el == e);
+    // The like pair that stands in: one the structure has none of.
+    let (e, like) = if anion {
+        (!linked(8)).then_some((8u8, "peroxol"))?
+    } else {
+        [(16u8, "dithioperoxol"), (34, "diselenoperoxol"), (52, "ditelluroperoxol")].into_iter().find(|&(e, _)| !linked(e))?
+    };
+    let mut u = d.clone();
+    for &(x, y) in &ends {
+        u.atoms[x].el = e;
+        u.atoms[y].el = e;
+    }
+    let n = structure_to_name(&u)?;
+    if n.matches("perox").count() != 1 || !n.contains(like) {
+        return None;
+    }
+    let at = n.find(like)?;
+    let joint = if n[..at].ends_with(|c: char| c.is_alphabetic()) { "-" } else { "" };
+    let out = format!("{}{joint}{loc}-{word}{}", &n[..at], &n[at + like.len()..]);
+    // (Reading a name with descriptors names its drawings in turn: those are not checked again.)
+    thread_local!(static CHECKING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+    if CHECKING.with(|c| c.replace(true)) {
+        return Some(out);
+    }
+    let ok = crate::names::name_to_structure(&out).is_some_and(|b| crate::names::same_structure(&b, d));
+    CHECKING.with(|c| c.set(false));
+    ok.then_some(out)
+}
+
+/// The structure of a name with such a suffix, and of the older "methanesulfenic acid".
+pub(crate) fn mixed_peroxol_structure(name: &str) -> Option<Doc> {
+    for (old, new) in [("sulfenic acid", "SO-thioperoxol"), ("selenenic acid", "SeO-selenoperoxol"), ("tellurenic acid", "TeO-telluroperoxol")] {
+        if let Some(head) = name.strip_suffix(old) {
+            let joint = if head.ends_with('-') { "" } else { "-" };
+            return mixed_peroxol_structure(&format!("{head}{joint}{new}"));
+        }
+    }
+    // The prefixes by their other names, read from the hydrogen's end: "SO-thiohydroperoxy" is
+    // HS–O–, "OSe-selenohydroperoxy" HO–Se– (P-63.4.2.2).
+    if name.contains("hydroperoxy") {
+        let mut plain = name.to_string();
+        for (h, a) in [(8u8, 16u8), (16, 8), (8, 34), (34, 8), (8, 52), (52, 8), (16, 34), (34, 16), (16, 52), (52, 16), (34, 52), (52, 34)] {
+            let (loc, word) = mixed_peroxol_word(h, a)?;
+            let first = ["hydroxy", "sulfanyl", "selanyl", "tellanyl"][[8u8, 16, 34, 52].iter().position(|&e| e == h)?];
+            let second = ["oxy", "sulfanyl", "selanyl", "tellanyl"][[8u8, 16, 34, 52].iter().position(|&e| e == a)?];
+            plain = plain.replace(&format!("{loc}-{}hydroperoxy", word.strip_suffix("peroxol")?), &format!("{first}{second}"));
+        }
+        return (plain != name).then(|| crate::names::name_to_structure(&plain)).flatten();
+    }
+    if !name.contains("peroxol") {
+        return None;
+    }
+    for (ix, iy) in [(16u8, 8u8), (8, 16), (34, 8), (8, 34), (52, 8), (8, 52), (34, 16), (16, 34), (52, 16), (16, 52), (52, 34), (34, 52)] {
+        let (loc, word) = mixed_peroxol_word(ix, iy)?;
+        let pat = format!("{loc}-{word}");
+        let Some(at) = name.find(&pat) else { continue };
+        // (Not the tail of a longer locant, "SSe" in "SeSe…".)
+        if name[..at].ends_with(|c: char| c.is_alphabetic()) {
+            continue;
+        }
+        let anion = name[at + pat.len()..].starts_with("ate");
+        let low = name.to_lowercase();
+        let (e, like) = if anion {
+            (8u8, "peroxol")
+        } else {
+            [(16u8, "dithioperoxol", "disulfan"), (34, "diselenoperoxol", "diselan"), (52, "ditelluroperoxol", "ditellan")]
+                .into_iter()
+                .find(|&(_, w, pre)| !low.contains(w) && !low.contains(pre))
+                .map(|(e, w, _)| (e, w))?
+        };
+        // "methane-SO-thioperoxol" from "methanedithioperoxol": the hyphen after a letter is
+        // this suffix's own.
+        let head = &name[..at];
+        let head = match head.strip_suffix('-') {
+            Some(h) if h.ends_with(|c: char| c.is_alphabetic()) => h,
+            _ => head,
+        };
+        let base = format!("{head}{like}{}", &name[at + pat.len()..]);
+        if base.matches("perox").count() != 1 {
+            return None;
+        }
+        let mut d = crate::names::name_to_structure(&base)?;
+        let ends: Vec<(usize, usize)> = peroxol_ends(&d).into_iter().filter(|&(x, y)| d.atoms[x].el == e && d.atoms[y].el == e).collect();
+        if ends.is_empty() {
+            return None;
+        }
+        for (x, y) in ends {
+            d.atoms[x].el = ix;
+            d.atoms[y].el = iy;
+        }
+        return Some(d);
+    }
+    None
+}
+
 /// S⁺–O⁻ (S with three bonds, the O with one) as S=O, or None when there is none.
 pub(crate) fn neutral_sulfoxide(d: &Doc) -> Option<Doc> {
     let mut u = d.clone();
@@ -10033,6 +10215,9 @@ pub fn structure_to_name(d: &Doc) -> Option<String> {
     }
     if let Some(n) = sulfur_imidamide_name(d) {
         return Some(n);
+    }
+    if let Some(n) = mixed_peroxol_name(d) {
+        return n;
     }
     // S⁺–O⁻ drawn charge-separated (a sulfoxide, sulfinamide): named as S=O.
     if let Some(u) = neutral_sulfoxide(d) {
@@ -10615,7 +10800,10 @@ fn read_peroxy(name: &str) -> Option<String> {
         let Some((base, want)) = found else { continue };
         let smi = name_to_smiles(&base)?;
         let mut d = formats::parse_smiles(&smi).ok()?;
-        let ends: Vec<usize> = (0..d.atoms.len()).filter(|&a| d.atoms[a].el == el && d.atoms[a].charge == 0 && d.neighbors(a).len() == 1 && d.implicit_h(a) == 1).collect();
+        // (Not the –SH of a "sulfanyloxy" prefix, which hangs on an oxygen.)
+        let ends: Vec<usize> = (0..d.atoms.len())
+            .filter(|&a| d.atoms[a].el == el && d.atoms[a].charge == 0 && d.neighbors(a).len() == 1 && d.implicit_h(a) == 1 && d.atoms[d.neighbors(a)[0]].el != 8)
+            .collect();
         if ends.len() != want {
             return None;
         }
@@ -10679,7 +10867,8 @@ fn read_peroxy(name: &str) -> Option<String> {
         .filter(|&o| {
             let c = d.neighbors(o)[0];
             let oxo = d.neighbors(c).into_iter().any(|x| x != o && d.atoms[x].el == 8 && d.find_bond(c, x).is_some_and(|b| d.bonds[b].order == 2));
-            oxo == acidic
+            // (Not the –OH of a "hydroxysulfanyl" prefix, which hangs on a chalcogen.)
+            oxo == acidic && !matches!(d.atoms[c].el, 16 | 34 | 52)
         })
         .collect();
     if ohs.len() != want {
@@ -17291,6 +17480,17 @@ impl<'a> Namer<'a> {
                     k += 1;
                 }
                 [x] if m.is_c(*x) => break Some(*x),
+                // The end –OH, or –SH, –SeH, –TeH of another element than the chain's:
+                // "hydroxysulfanyl", "hydroxyselanyl", "selanylsulfanyl" (P-63.4.2.2).
+                [x] if matches!(el, 16 | 34 | 52) && matches!(m.el[*x], 8 | 16 | 34 | 52) && m.chg[*x] == 0 && m.sys_of[*x].is_none() && m.deg(*x) == 1 && m.iso[*x] == 0 => {
+                    let w = match m.el[*x] {
+                        8 => "hydroxy",
+                        16 => "sulfanyl",
+                        34 => "selanyl",
+                        _ => "tellanyl",
+                    };
+                    return Some(format!("{}{}{}", w, *MULT.get(k)?, word));
+                }
                 // An alkoxy end: "(ethoxydisulfanyl)".
                 // Or an oxygen that goes on to another chalcogen: "{[(methylsulfanyl)oxy]selanyl}".
                 [x] if matches!(el, 16 | 34 | 52)
@@ -17520,6 +17720,10 @@ impl<'a> Namer<'a> {
                     let r = self.sub_name(b, x, &bl)?;
                     // "(…)sulfanyl" starts with a bracket but isn't enclosed by it:
                     // "{[(1,1,2,2-tetrafluoroethyl)sulfanyl]oxy}".
+                    // The bare –O–SH, –O–SeH, –O–TeH: "(sulfanyloxy)" (P-63.4.2.2).
+                    if matches!(r.as_str(), "sulfanyl" | "selanyl" | "tellanyl") {
+                        return Some(format!("({}oxy)", r));
+                    }
                     let r = if strip_paren(&r) != r { r } else { format!("({})", r) };
                     return Some(format!("({}oxy)", r));
                 }
@@ -18012,6 +18216,17 @@ impl<'a> Namer<'a> {
                 let alkoxy = |x: usize| m.el[x] == 8 && m.chg[x] == 0 && m.sys_of[x].is_none() && m.deg(x) == 2 && m.adj[x].iter().all(|y| y.0 == b || m.is_c(y.0) || (y.1 == 1 && chalcogen(m.el[y.0]) && m.chg[y.0] == 0 && m.sys_of[y.0].is_none() && m.deg(y.0) == 2 && m.adj[y.0].iter().all(|z| z.1 == 1)));
                 // And S–Si: "{[tris(trimethylsilyl)silyl]sulfanyl}", "[(trimethylsilyl)sulfanyl]".
                 let silyl = |x: usize| matches!(m.el[x], 14 | 32 | 50) && m.chg[x] == 0 && m.sys_of[x].is_none() && m.order(b, x) == 1;
+                // The end –S–OH, –S–SeH, –S–TeH: "hydroxysulfanyl", "selanylsulfanyl" (P-63.4.2.2).
+                if dbl_os == 0 && singles.len() == 1 && matches!(m.el[singles[0]], 8 | 34 | 52) && m.deg(singles[0]) == 1 && m.chg[singles[0]] == 0 && m.iso[singles[0]] == 0 && m.order(b, singles[0]) == 1 {
+                    let end = singles[0];
+                    let w = match m.el[end] {
+                        8 => "hydroxy",
+                        16 => "sulfanyl",
+                        34 => "selanyl",
+                        _ => "tellanyl",
+                    };
+                    return Some(format!("{}sulfanyl", w));
+                }
                 if dbl_os == 0 && singles.len() == 1 && (m.is_c(singles[0]) || p_acid(singles[0]) || ring_n(singles[0]) || alkoxy(singles[0]) || silyl(singles[0])) {
                     let r = self.sub_name(b, singles[0], &bl)?;
                     return Some(format!("{}sulfanyl", paren_if_complex(&r)));
@@ -18124,6 +18339,17 @@ impl<'a> Namer<'a> {
                 // Selenoxides and selenones: "(methaneseleninyl)", "(benzeneselenonyl)" (P-63.6).
                 let oxo = m.adj[b].iter().filter(|x| m.el[x.0] == 8 && x.1 == 2).count();
                 let singles: Vec<usize> = m.adj[b].iter().filter(|x| x.0 != a && x.1 == 1).map(|x| x.0).collect();
+                // The end –Se–OH, –Se–SH, –Te–OH: "hydroxyselanyl", "sulfanylselanyl" (P-63.4.2.2).
+                if oxo == 0 && m.chg[b] == 0 && m.deg(b) == 2 && singles.len() == 1 && matches!(m.el[singles[0]], 8 | 16 | 34 | 52) && m.el[singles[0]] != m.el[b] && m.deg(singles[0]) == 1 && m.chg[singles[0]] == 0 && m.iso[singles[0]] == 0 {
+                    let end = singles[0];
+                    let w = match m.el[end] {
+                        8 => "hydroxy",
+                        16 => "sulfanyl",
+                        34 => "selanyl",
+                        _ => "tellanyl",
+                    };
+                    return Some(format!("{}{}", w, word));
+                }
                 if oxo > 0 {
                     let (Some(&x), true) = (singles.first(), singles.len() == 1 && oxo <= 2 && m.is_c(singles[0])) else { return None };
                     let r = self.sub_name(b, x, &bl)?;

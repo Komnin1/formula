@@ -13,6 +13,21 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.141
+
+- R–S–OH, R–O–SH and their selenium and tellurium kin are named (P-63.4.2):
+  "methane-SO-thioperoxol", "propane-1-OS-thioperoxol", "methane-SSe-selenothioperoxol",
+  "benzene-1,4-bis(SO-thioperoxol)", and the anions, "methane-SO-thioperoxolate". R–S–OH had
+  no name before.
+- Below a senior group they are prefixes: "(hydroxysulfanyl)acetic acid",
+  "3-(sulfanyloxy)propanenitrile" (was "3-[(sulfanyl)oxy]propanenitrile"),
+  "4-[(hydroxyselanyl)methyl]benzoic acid".
+- Read as well: "methanesulfenic acid", "benzeneselenenic acid", and the prefixes
+  "SO-thiohydroperoxy", "OSe-selenohydroperoxy".
+- Fixed: a compound with –S–SH and –Se–SeH, or –O–OH and –S–SH, was named as if the two groups
+  were the same ("ethane-1,2-bis(dithioperoxol)"). It has no name now; putting two kinds of
+  these groups in their order is not done yet.
+
 ## 0.0.140
 
 - A sulfine, R₂C=S=O, states the configuration of its C=S bond: the group is bent at the
