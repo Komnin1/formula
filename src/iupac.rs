@@ -64,6 +64,10 @@ enum Suf {
     Oyl,
     /// An acyl group of a chalcogen acid: "ethanethioyl", "methaneselenoyl".
     Chalcoyl(u8),
+    /// A chalcogen analogue of an aldehyde: "ethanethial", "hexaneselenal" (P-66.6.3).
+    Chalcal(u8),
+    /// The same on a ring: "benzenecarbothialdehyde".
+    Carbochalc(u8),
     // On a ring atom, the group's carbon outside the ring.
     CarboxylicAcid,
     Carbaldehyde,
@@ -2499,6 +2503,9 @@ const BENZENE_PARENTS: &[(&str, &str)] = &[
     ("benzonitrile", "C#N"),
     ("benzamide", "C(N)=O"),
     ("benzohydrazide", "C(=O)NN"),
+    ("benzenecarbothialdehyde", "C=S"),
+    ("benzenecarboselenaldehyde", "C=[Se]"),
+    ("benzenecarbotelluraldehyde", "C=[Te]"),
     ("benzenecarbothioamide", "C(N)=S"),
     ("benzenecarboximidamide", "C(N)=N"),
     ("benzenecarbohydrazonamide", "C(N)=NN"),
@@ -2523,6 +2530,9 @@ const BENZENE_PARENTS: &[(&str, &str)] = &[
 const RING_SUFFIXES: &[(&str, &str)] = &[
     ("carboxylic acid", "C(=O)O"),
     ("carbaldehyde", "C=O"),
+    ("carbothialdehyde", "C=S"),
+    ("carboselenaldehyde", "C=[Se]"),
+    ("carbotelluraldehyde", "C=[Te]"),
     ("carbonitrile", "C#N"),
     ("carboxamide", "C(N)=O"),
     ("carbohydrazide", "C(=O)NN"),
@@ -3129,6 +3139,9 @@ fn parse_tail(t: &str, ring: bool, yl: bool) -> Option<Tail> {
         let words: &[(&str, Suf)] = &[
             ("carboxylic acid", Suf::CarboxylicAcid),
             ("carbaldehyde", Suf::Carbaldehyde),
+            ("carbothialdehyde", Suf::Carbochalc(16)),
+            ("carboselenaldehyde", Suf::Carbochalc(34)),
+            ("carbotelluraldehyde", Suf::Carbochalc(52)),
             ("carbonitrile", Suf::Carbonitrile),
             ("carboxamide", Suf::Carboxamide),
             ("carbohydrazide", Suf::Carbohydrazide),
@@ -3162,6 +3175,10 @@ fn parse_tail(t: &str, ring: bool, yl: bool) -> Option<Tail> {
             ("tellurol", Suf::Tellurol),
             ("one", Suf::One),
             ("ol", Suf::Ol),
+            ("thial", Suf::Chalcal(16)),
+            ("selenal", Suf::Chalcal(34)),
+            ("tellural", Suf::Chalcal(52)),
+            ("tellanal", Suf::Chalcal(52)),
             ("al", Suf::Al),
             ("oyl", Suf::Oyl),
             ("thioyl", Suf::Chalcoyl(16)),
@@ -3377,6 +3394,9 @@ const GROUPS: &[(&str, &str)] = &[
     ("cyano", "C#N"),
     ("carboxy", "C(=O)O"),
     ("formyl", "C=O"),
+    ("thioformyl", "C=S"),
+    ("selenoformyl", "C=[Se]"),
+    ("telluroformyl", "C=[Te]"),
     ("acetyl", "C(C)=O"),
     ("benzoyl", "C(=O)c1ccccc1"),
     ("carbamoyl", "C(N)=O"),
@@ -3459,6 +3479,7 @@ const GROUPS: &[(&str, &str)] = &[
     ("benzylidene", "=Cc1ccccc1"),
     ("sulfanylidene", "=S"),
     ("selanylidene", "=[Se]"),
+    ("tellanylidene", "=[Te]"),
     ("silylidene", "=[SiH2]"),
     ("sulfinylamino", "N=S=O"),
     ("seleninylamino", "N=[Se]=O"),
@@ -3467,6 +3488,8 @@ const GROUPS: &[(&str, &str)] = &[
     ("isocyanato", "N=C=O"),
     ("sulfino", "S(=O)O"),
     ("thioxo", "=S"),
+    ("selenoxo", "=[Se]"),
+    ("telluroxo", "=[Te]"),
     ("hydrazinylidene", "=NN"),
     ("isopropylidene", "=C(C)C"),
 ];
@@ -4406,7 +4429,7 @@ fn build(k: usize, ring: bool, t: &Tail, prefs: &Prefixes, ester: Option<&str>, 
     // Nitrogen-locant prefixes go onto the amine nitrogen.
     let (n_prefs, c_prefs): (Vec<Pref>, Vec<Pref>) = prefs.list.iter().cloned().partition(|p| p.locs.iter().any(|l| on_n(l)));
     if let Some((suf, locs, m)) = &t.suffix {
-        let terminal = matches!(suf, Suf::Al | Suf::Acid | Suf::Nitrile | Suf::Amide | Suf::Oate | Suf::Hydrazide | Suf::Thioamide | Suf::Imidamide | Suf::Hydrazonamide | Suf::Imidohydrazide | Suf::Hydrazonohydrazide);
+        let terminal = matches!(suf, Suf::Al | Suf::Chalcal(_) | Suf::Acid | Suf::Nitrile | Suf::Amide | Suf::Oate | Suf::Hydrazide | Suf::Thioamide | Suf::Imidamide | Suf::Hydrazonamide | Suf::Imidohydrazide | Suf::Hydrazonohydrazide);
         let mut ls = locs.clone();
         if ls.is_empty() {
             ls = parent_locs.take().unwrap_or_default();
@@ -4479,6 +4502,16 @@ fn build(k: usize, ring: bool, t: &Tail, prefs: &Prefixes, ester: Option<&str>, 
                 }
                 Suf::CarboxylicAcid => b.push("C(=O)O".into()),
                 Suf::Carbaldehyde => b.push("C=O".into()),
+                Suf::Chalcal(el) => b.push(match el {
+                    16 => "=S".into(),
+                    34 => "=[Se]".to_string(),
+                    _ => "=[Te]".to_string(),
+                }),
+                Suf::Carbochalc(el) => b.push(match el {
+                    16 => "C=S".into(),
+                    34 => "C=[Se]".to_string(),
+                    _ => "C=[Te]".to_string(),
+                }),
                 Suf::Carbonitrile => b.push("C#N".into()),
                 Suf::Carboxamide => b.push(format!("C(=O){}", n_group_at(&n_prefs, (*m > 1).then_some(lstr.as_str())))),
                 Suf::Thione => b.push("=S".into()),
@@ -4717,7 +4750,7 @@ impl GSkel {
 }
 
 /// Ring suffixes after a named ring system.
-const RING_WORDS: &[&str] = &["carboxylic acid", "carbaldehyde", "carbonitrile", "carbohydrazide", "carbothioamide", "carbohydrazonohydrazide", "carboximidohydrazide", "carbohydrazonamide", "carboximidamide", "sulfonamide", "sulfinamide", "sulfonic acid", "sulfinic acid", "thione", "sulfonate", "sulfinate", "carboxamide", "carboxylate", "aminium", "amine", "imine", "thiol", "selenol", "tellurol", "one", "ol", "yl", "ium", "uide"];
+const RING_WORDS: &[&str] = &["carboxylic acid", "carbaldehyde", "carbothialdehyde", "carboselenaldehyde", "carbotelluraldehyde", "carbonitrile", "carbohydrazide", "carbothioamide", "carbohydrazonohydrazide", "carboximidohydrazide", "carbohydrazonamide", "carboximidamide", "sulfonamide", "sulfinamide", "sulfonic acid", "sulfinic acid", "thione", "sulfonate", "sulfinate", "carboxamide", "carboxylate", "aminium", "amine", "imine", "thiol", "selenol", "tellurol", "one", "ol", "yl", "ium", "uide"];
 
 /// Locants that may carry a letter ("3a", "8a").
 fn ring_locants(s: &str) -> Option<Vec<String>> {
@@ -5110,6 +5143,9 @@ fn template_parse(t: &Template, full: bool, pre: &str, post: &str, yl: bool, est
             let g = match *w {
                 "carboxylic acid" => "C(=O)O".to_string(),
                 "carbaldehyde" => "C=O".to_string(),
+                "carbothialdehyde" => "C=S".to_string(),
+                "carboselenaldehyde" => "C=[Se]".to_string(),
+                "carbotelluraldehyde" => "C=[Te]".to_string(),
                 "carbonitrile" => "C#N".to_string(),
                 "carboxamide" => format!("C(=O){}", n_group(&n_prefs)),
                 "carbohydrazide" => format!("C(=O){}", hyd_group(&n_prefs)?),
@@ -5491,6 +5527,10 @@ enum Fg {
     /// C=S: "-thione".
     Thione,
     Ketone,
+    /// –CH=Te, –CH=Se, –CH=S: "tellural", "selenal", "thial" (P-66.6.3), below the aldehyde.
+    Tellural,
+    Selenal,
+    Thial,
     Aldehyde,
     Nitrile,
     /// R–C(=O)–NH–NH₂, named "-hydrazide" (P-66.3); the nitrogens are N and N′.
@@ -6716,7 +6756,17 @@ fn find_groups(m: &Mol) -> Option<Vec<Group>> {
                     }
                     // C=S: a thione ("imidazolidine-2-thione", "propane-2-thione") or a
                     // thioamide ("ethanethioamide", "pyridine-3-carbothioamide").
-                    if let Some(sx) = dbl_s {
+                    // –CH=S, –CH=Se, –CH=Te: "ethanethial", "hexaneselenal",
+                    // "benzenecarbothialdehyde" (P-66.6.3).
+                    let chalc = m.adj[i].iter().find(|x| x.1 == 2 && matches!(m.el[x.0], 16 | 34 | 52) && m.deg(x.0) == 1 && m.chg[x.0] == 0 && m.iso[x.0] == 0).map(|x| x.0);
+                    if let Some(x) = chalc.filter(|_| m.sys_of[i].is_none() && dbl_o.is_none() && carbons <= 1 && m.deg(i) == carbons + 1 && m.chg[i] == 0) {
+                        let kind = match m.el[x] {
+                            16 => Fg::Thial,
+                            34 => Fg::Selenal,
+                            _ => Fg::Tellural,
+                        };
+                        out.push(Group { kind, c: i, atoms: vec![x], extra: None });
+                    } else if let Some(sx) = dbl_s {
                         let ring = m.sys_of[i];
                         let ns: Vec<usize> = m.adj[i].iter().filter(|x| m.el[x.0] == 7).map(|x| x.0).collect();
                         // A halogen on the C as well: "1-fluoro-N,N-dipropylmethanethioamide" (as the
@@ -6856,7 +6906,7 @@ fn find_groups(m: &Mol) -> Option<Vec<Group>> {
             34 | 52 => {
                 // C=Se of a selenourea, named by urea_name.
                 // C=Se elsewhere is the prefix "selanylidene".
-                let seleno_urea = m.el[i] == 34 && m.deg(i) == 1 && m.adj[i][0].1 == 2 && m.chg[i] == 0 && (m.is_c(m.adj[i][0].0) || matches!(m.el[m.adj[i][0].0], 15 | 33));
+                let seleno_urea = (m.el[i] == 34 || (m.el[i] == 52 && m.is_c(m.adj[i][0].0) && m.sys_of[m.adj[i][0].0].is_none() && m.deg(m.adj[i][0].0) <= 2 && m.adj[m.adj[i][0].0].iter().all(|y| y.0 == i || m.is_c(y.0)))) && m.deg(i) == 1 && m.adj[i][0].1 == 2 && m.chg[i] == 0 && (m.is_c(m.adj[i][0].0) || matches!(m.el[m.adj[i][0].0], 15 | 33));
                 if seleno_urea {
                     continue;
                 }
@@ -12188,6 +12238,7 @@ const ATOM_RADICALS: &[(&str, u8, u8)] = &[
     ("selanyl", 34, 1),
     ("selanylidene", 34, 2),
     ("tellanyl", 52, 1),
+    ("tellanylidene", 52, 2),
     ("phosphanyl", 15, 1),
     ("phosphanylidene", 15, 2),
     ("arsanyl", 33, 1),
@@ -16474,7 +16525,7 @@ impl<'a> Namer<'a> {
             for (atoms, labels) in self.numberings(p) {
                 let Some(nb) = self.describe(atoms, labels, p.sys) else { continue };
                 let terminal_inside = p.sys.is_none()
-                    && nb.principal.iter().filter(|&&(_, gi)| nb.atoms.contains(&self.groups[gi].c)).any(|&(pos, gi)| matches!(self.groups[gi].kind, Fg::Acid | Fg::ThioEster | Fg::Peroxoic | Fg::Imidic | Fg::Hydrazonic | Fg::ImidoThioic | Fg::ThioicS | Fg::ThioicO | Fg::Dithioic | Fg::Aldehyde | Fg::Nitrile | Fg::Hydrazide | Fg::Thioamide | Fg::Amidine | Fg::Amide | Fg::Ester) && pos != 0 && pos + 1 != nb.atoms.len());
+                    && nb.principal.iter().filter(|&&(_, gi)| nb.atoms.contains(&self.groups[gi].c)).any(|&(pos, gi)| matches!(self.groups[gi].kind, Fg::Acid | Fg::ThioEster | Fg::Peroxoic | Fg::Imidic | Fg::Hydrazonic | Fg::ImidoThioic | Fg::ThioicS | Fg::ThioicO | Fg::Dithioic | Fg::Aldehyde | Fg::Thial | Fg::Selenal | Fg::Tellural | Fg::Nitrile | Fg::Hydrazide | Fg::Thioamide | Fg::Amidine | Fg::Amide | Fg::Ester) && pos != 0 && pos + 1 != nb.atoms.len());
                 if terminal_inside {
                     continue;
                 }
@@ -16904,7 +16955,7 @@ impl<'a> Namer<'a> {
                 }
                 principal.push((pos(g.c)?, gi));
                 consumed.extend(g.atoms.iter().copied());
-            } else if matches!(g.kind, Fg::Acid | Fg::ThioEster | Fg::Peroxoic | Fg::Imidic | Fg::Hydrazonic | Fg::ImidoThioic | Fg::ThioicS | Fg::ThioicO | Fg::Dithioic | Fg::Aldehyde | Fg::Nitrile | Fg::Hydrazide | Fg::Thioamide | Fg::Amidine | Fg::Amide | Fg::Ester) {
+            } else if matches!(g.kind, Fg::Acid | Fg::ThioEster | Fg::Peroxoic | Fg::Imidic | Fg::Hydrazonic | Fg::ImidoThioic | Fg::ThioicS | Fg::ThioicO | Fg::Dithioic | Fg::Aldehyde | Fg::Thial | Fg::Selenal | Fg::Tellural | Fg::Nitrile | Fg::Hydrazide | Fg::Thioamide | Fg::Amidine | Fg::Amide | Fg::Ester) {
                 // The group's carbon sits outside the parent: on a ring, on a chain of
                 // heteroatoms, or on a carbon chain that could not hold them all at its ends
                 // ("benzenecarboxamide", "hydrazinecarbothioamide",
@@ -18318,8 +18369,8 @@ impl<'a> Namer<'a> {
             34 | 52 => {
                 // "selanyl", "(methylselanyl)", as for sulfur.
                 let word = if m.el[b] == 34 { "selanyl" } else { "tellanyl" };
-                if ob == 2 && others.is_empty() && m.chg[b] == 0 && m.el[b] == 34 {
-                    return Some("selanylidene".into());
+                if ob == 2 && others.is_empty() && m.chg[b] == 0 {
+                    return Some(if m.el[b] == 34 { "selanylidene" } else { "tellanylidene" }.into());
                 }
                 // Se(IV), Te(IV), Te(VI) with single bonds: "(tribromo-λ⁴-tellanyl)",
                 // "(tetrabromo-λ⁶-tellanylidene)".
@@ -19245,6 +19296,9 @@ impl<'a> Namer<'a> {
             Fg::ThioicO => Some("carbothioic O-acid"),
             Fg::Dithioic => Some("carbodithioic acid"),
             Fg::Aldehyde => Some("carbaldehyde"),
+            Fg::Thial => Some("carbothialdehyde"),
+            Fg::Selenal => Some("carboselenaldehyde"),
+            Fg::Tellural => Some("carbotelluraldehyde"),
             Fg::Nitrile => Some("carbonitrile"),
             Fg::Amide => Some("carboxamide"),
             Fg::Hydrazide => Some("carbohydrazide"),
@@ -19393,6 +19447,9 @@ impl<'a> Namer<'a> {
                     Fg::Hydrazide => "benzohydrazide".into(),
                     // With anything else on the ring the suffix has its locant:
                     // "2-(thiocarboxy)benzene-1-carbothioic S-acid" (P-31.1.4.3.4).
+                    Fg::Thial => carbo("carbothialdehyde"),
+                    Fg::Selenal => carbo("carboselenaldehyde"),
+                    Fg::Tellural => carbo("carbotelluraldehyde"),
                     Fg::ThioicS => carbo("carbothioic S-acid"),
                     Fg::ThioicO => carbo("carbothioic O-acid"),
                     Fg::Dithioic => carbo("carbodithioic acid"),
@@ -19618,7 +19675,7 @@ impl<'a> Namer<'a> {
         };
         // The suffix word; for a ring, groups whose carbon is outside it.
         let all_exo = !nb.principal.is_empty() && nb.principal.iter().all(|&(_, gi)| !nb.atoms.contains(&self.groups[gi].c));
-        let exo = (ring || all_exo) && matches!(kind, Fg::Acid | Fg::ThioEster | Fg::Peroxoic | Fg::Imidic | Fg::Hydrazonic | Fg::ImidoThioic | Fg::ThioicS | Fg::ThioicO | Fg::Dithioic | Fg::Aldehyde | Fg::Nitrile | Fg::Hydrazide | Fg::Thioamide | Fg::Amidine | Fg::Amide | Fg::Ester);
+        let exo = (ring || all_exo) && matches!(kind, Fg::Acid | Fg::ThioEster | Fg::Peroxoic | Fg::Imidic | Fg::Hydrazonic | Fg::ImidoThioic | Fg::ThioicS | Fg::ThioicO | Fg::Dithioic | Fg::Aldehyde | Fg::Thial | Fg::Selenal | Fg::Tellural | Fg::Nitrile | Fg::Hydrazide | Fg::Thioamide | Fg::Amidine | Fg::Amide | Fg::Ester);
         let word = match (kind, exo) {
             (Fg::Acid, false) => "oic acid",
             (Fg::ThioicS, false) => "thioic S-acid",
@@ -19630,6 +19687,9 @@ impl<'a> Namer<'a> {
             (Fg::Hydrazonic, false) => "hydrazonic acid",
             (Fg::ImidoThioic, false) => "imidothioic acid",
             (Fg::Aldehyde, false) => "al",
+            (Fg::Thial, false) => "thial",
+            (Fg::Selenal, false) => "selenal",
+            (Fg::Tellural, false) => "tellural",
             (Fg::Nitrile, false) => "nitrile",
             (Fg::Amide, false) => "amide",
             (Fg::Hydrazide, false) => "hydrazide",
@@ -19659,7 +19719,7 @@ impl<'a> Namer<'a> {
                 return Some(ParentText { text: text.into(), omit_prefix_locants: omit });
             }
         }
-        let terminal = !ring && !exo && matches!(kind, Fg::Acid | Fg::ThioEster | Fg::Peroxoic | Fg::Imidic | Fg::Hydrazonic | Fg::ImidoThioic | Fg::ThioicS | Fg::ThioicO | Fg::Dithioic | Fg::Aldehyde | Fg::Nitrile | Fg::Hydrazide | Fg::Thioamide | Fg::Amidine | Fg::Amide | Fg::Ester);
+        let terminal = !ring && !exo && matches!(kind, Fg::Acid | Fg::ThioEster | Fg::Peroxoic | Fg::Imidic | Fg::Hydrazonic | Fg::ImidoThioic | Fg::ThioicS | Fg::ThioicO | Fg::Dithioic | Fg::Aldehyde | Fg::Thial | Fg::Selenal | Fg::Tellural | Fg::Nitrile | Fg::Hydrazide | Fg::Thioamide | Fg::Amidine | Fg::Amide | Fg::Ester);
         let mult = MULT[count.min(30)];
         let first = mult.chars().next().or_else(|| word.chars().next()).unwrap_or('a');
         let keep_e = !"aeiouy".contains(first);
@@ -19715,7 +19775,7 @@ impl Namer<'_> {
         if nb.principal.iter().any(|x| matches!(self.groups[x.1].kind, Fg::Amide | Fg::Hydrazide | Fg::Thioamide | Fg::Amidine)) {
             return false;
         }
-        let formyl: HashSet<usize> = nb.principal.iter().filter(|x| self.groups[x.1].kind == Fg::Aldehyde).map(|x| nb.atoms[x.0]).collect();
+        let formyl: HashSet<usize> = nb.principal.iter().filter(|x| matches!(self.groups[x.1].kind, Fg::Aldehyde | Fg::Thial | Fg::Selenal | Fg::Tellural)).map(|x| nb.atoms[x.0]).collect();
         let hydrogens = |a: usize| -> i32 {
             // A hydron on a chain gives its atom one bond more, hydrogens among them
             // ("2-benzoyldioxidan-1-ium" has two on the charged oxygen).
@@ -20536,7 +20596,7 @@ mod p41 {
     fn group_order_follows_p41() {
         let classes = crate::rules::CLASS_SENIORITY;
         let class = |name: &str| classes.iter().position(|c| *c == name).expect(name) + 1;
-        let groups: [(Fg, usize); 31] = [
+        let groups: [(Fg, usize); 34] = [
             (Fg::Amine, class("amines")),
             (Fg::Peroxol, class("hydroperoxides")),
             (Fg::Tellurol, class("hydroxy compounds")),
@@ -20545,6 +20605,9 @@ mod p41 {
             (Fg::Alcohol, class("hydroxy compounds")),
             (Fg::Thione, class("ketones, pseudoketones and heterones")),
             (Fg::Ketone, class("ketones, pseudoketones and heterones")),
+            (Fg::Tellural, class("aldehydes")),
+            (Fg::Selenal, class("aldehydes")),
+            (Fg::Thial, class("aldehydes")),
             (Fg::Aldehyde, class("aldehydes")),
             (Fg::Nitrile, class("nitriles")),
             (Fg::Hydrazide, class("hydrazides")),

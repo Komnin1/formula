@@ -172,6 +172,15 @@ pub fn name_to_structure(name: &str) -> Option<Doc> {
 /// "propanethial", "hexanedithial" (P-66.6.3): the aldehyde of the same name with sulfur for the
 /// oxygen of each –CH=O.
 fn thial_structure(name: &str) -> Option<Doc> {
+    // The older names of the two simplest ones (P-66.6.3).
+    if name == "thiobenzaldehyde" {
+        return name_to_structure("benzenecarbothialdehyde");
+    }
+    for (old, new) in [("thioacetaldehyde", "ethanethial"), ("thioformaldehyde", "methanethial"), ("selenoacetaldehyde", "ethaneselenal"), ("selenoformaldehyde", "methaneselenal")] {
+        if let Some(h) = name.strip_suffix(old) {
+            return name_to_structure(&format!("{h}{new}"));
+        }
+    }
     let (base, want) = if let Some(h) = name.strip_suffix("dithial") {
         (format!("{h}dial"), 2)
     } else {

@@ -13,6 +13,17 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.142
+
+- Thioaldehydes and their selenium and tellurium analogues are named by their own suffixes
+  (IUPAC P-66.6.3): "ethanethial", "pentanedithial", "hexaneselenal", "pentanetellural",
+  "benzenecarbothialdehyde", "cyclohexanecarboselenaldehyde". Before, they were written as
+  "1-sulfanylidenepropane" or "(methanethioyl)benzene".
+- These groups rank below the aldehyde and above ketones, alcohols and amines:
+  "3-oxobutanethial", "3-hydroxypropanethial", but "3-sulfanylidenepropanal".
+- The names are read back, with the older forms "thioacetaldehyde", "thiobenzaldehyde",
+  "thioformyl", "selenoformyl", "selenoxo" and "telluroxo".
+
 ## 0.0.141
 
 - R–S–OH, R–O–SH and their selenium and tellurium kin are named (P-63.4.2):

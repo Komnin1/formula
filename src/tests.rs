@@ -7080,6 +7080,55 @@ fn peroxols_of_two_unlike_chalcogens() {
     }
 }
 
+/// –CH=S, –CH=Se and –CH=Te take suffixes of their own, below the aldehyde and above the
+/// ketones (P-66.6.3); under a senior group they are the "sulfanylidene" and "methanethioyl"
+/// prefixes as before.
+#[test]
+fn chalcogen_analogues_of_aldehydes() {
+    for (smi, want) in [
+        ("CC=S", "ethanethial"),
+        ("C=S", "methanethial"),
+        ("CCC=S", "propanethial"),
+        ("S=CCCCC=S", "pentanedithial"),
+        ("CCCCCC=[Se]", "hexaneselenal"),
+        ("CCCCC=[Te]", "pentanetellural"),
+        ("S=Cc1ccccc1", "benzenecarbothialdehyde"),
+        ("S=Cc1ccc(C=S)cc1", "benzene-1,4-dicarbothialdehyde"),
+        ("S=CC1CCCCC1", "cyclohexanecarbothialdehyde"),
+        ("S=Cc1ccccn1", "pyridine-2-carbothialdehyde"),
+        ("S=C1CCC(C=[Se])CC1", "4-sulfanylidenecyclohexane-1-carboselenaldehyde"),
+        // Senior to ketones, hydroxy compounds and amines.
+        ("CC(=O)CC=S", "3-oxobutanethial"),
+        ("OCCC=S", "3-hydroxypropanethial"),
+        ("C[C@H](O)C=S", "(2S)-2-hydroxypropanethial"),
+        ("S=CCC=[Se]", "3-selanylidenepropanethial"),
+        // Junior to the aldehyde and what stands above it.
+        ("O=CCC=S", "3-sulfanylidenepropanal"),
+        ("OC(=O)c1ccc(C=S)cc1", "4-(methanethioyl)benzoic acid"),
+        ("S=CC1CCC(C=O)CC1", "4-(methanethioyl)cyclohexane-1-carbaldehyde"),
+        // Unchanged: the thioketone and the acid halide.
+        ("CC(=S)C", "propane-2-thione"),
+        ("ClC=S", "methanethioyl chloride"),
+    ] {
+        let d = formats::parse_smiles(smi).unwrap();
+        assert_eq!(names::structure_names(&d).0.unwrap_or_default(), want, "{}", smi);
+        let back = names::name_to_structure(want).unwrap_or_else(|| panic!("{} unread", want));
+        assert_eq!(names::structure_names(&back).0.unwrap_or_default(), want, "back from {}", want);
+    }
+    // The older names are read.
+    for (name, want) in [
+        ("thioacetaldehyde", "ethanethial"),
+        ("thiobenzaldehyde", "benzenecarbothialdehyde"),
+        ("4-(thioformyl)benzoic acid", "4-(methanethioyl)benzoic acid"),
+        ("4-(selenoformyl)cyclohexane-1-carboxylic acid", "4-(methaneselenoyl)cyclohexane-1-carboxylic acid"),
+        ("4-thioxocyclohexane-1-carboselenaldehyde", "4-sulfanylidenecyclohexane-1-carboselenaldehyde"),
+        ("pentanetellanal", "pentanetellural"),
+    ] {
+        let d = names::name_to_structure(name).unwrap_or_else(|| panic!("{} unread", name));
+        assert_eq!(names::structure_names(&d).0.unwrap_or_default(), want, "{}", name);
+    }
+}
+
 /// A sulfine, R₂C=S=O, is bent at its sulfur, so its C=S bond has two configurations: E, Z, or
 /// the capital xi where the drawing or the name states none.
 #[test]
