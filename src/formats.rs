@@ -286,13 +286,34 @@ fn set_double_bond_geometry(d: &mut Doc, dirs: &[(usize, usize, i8)]) {
     let side = |a: usize, x: usize| -> Option<i8> {
         dirs.iter().find_map(|&(p, q, s)| if (p, q) == (x, a) { Some(s) } else if (p, q) == (a, x) { Some(-s) } else { None })
     };
-    let ring_bonds = chem::ring_bonds(d, &chem::sssr(d));
+    let rings = chem::sssr(d);
+    let ring_bonds = chem::ring_bonds(d, &rings);
     for bi in 0..d.bonds.len() {
         let (a, b) = (d.bonds[bi].a, d.bonds[bi].b);
-        if d.bonds[bi].order != 2 || ring_bonds.contains(&bi) {
+        if d.bonds[bi].order != 2 {
             continue;
         }
         let pick = |c: usize, other: usize| d.neighbors(c).into_iter().filter(|&x| x != other).find_map(|x| side(c, x).map(|s| (x, s)));
+        if ring_bonds.contains(&bi) {
+            // A ring of eight and more can hold a trans double bond. The ring cannot be turned
+            // over, so the neighbours of one end are set across the bond, as such a bond is drawn.
+            let large = rings.iter().filter(|r| r.contains(&a) && r.contains(&b)).all(|r| r.len() >= 8);
+            let (Some((x, sx)), Some((y, sy))) = (pick(a, b), pick(b, a)) else { continue };
+            let (pa, pb) = (d.atoms[a].pos, d.atoms[b].pos);
+            let axis = pb - pa;
+            let cross = |p: egui::Pos2| axis.x * (p.y - pa.y) - axis.y * (p.x - pa.x);
+            let (cx, cy) = (cross(d.atoms[x].pos), cross(d.atoms[y].pos));
+            if !large || cx.abs() < 1e-3 || cy.abs() < 1e-3 || (cx * cy > 0.0) == (sx == sy) {
+                continue;
+            }
+            let len2 = axis.length_sq().max(1e-6);
+            for q in d.neighbors(b).into_iter().filter(|&q| q != a) {
+                let p = d.atoms[q].pos - pa;
+                let foot = axis * ((p.x * axis.x + p.y * axis.y) / len2);
+                d.atoms[q].pos = pa + (foot * 2.0 - p);
+            }
+            continue;
+        }
         let (Some((x, sx)), Some((y, sy))) = (pick(a, b), pick(b, a)) else { continue };
         // Equal sides: cis; opposite: trans.
         let want_cis = sx == sy;
@@ -906,7 +927,12 @@ fn write_smiles_with(d0: &Doc, stereo: bool, chir: &HashMap<usize, &'static str>
     let adj = d.adjacency();
     let mut parts = Vec::new();
     for frag in d.fragments() {
-        let start = frag.iter().copied().min_by_key(|&i| adj[i].len()).unwrap();
+        // A ring is closed at the atom the writing starts from, and a bond that closes a ring
+        // cannot carry the mark of a double bond next to it: so the start is, where it can be,
+        // an atom away from the double bonds.
+        let dbl = |i: usize| d.bonds.iter().any(|b| b.order == 2 && (b.a == i || b.b == i));
+        let near = |i: usize| dbl(i) || d.neighbors(i).into_iter().any(dbl);
+        let start = frag.iter().copied().min_by_key(|&i| (adj[i].len(), near(i))).unwrap();
         let mut visited = vec![false; d.atoms.len()];
         let mut tree_bond = vec![false; d.bonds.len()];
         // DFS to find tree edges.

@@ -91,7 +91,7 @@ fn benzo_names_of_the_bigger_heterorings() {
     // "ecine" — "2,5-benzodioxocine", "2-benzazonine". Formula writes these names and reads them.
     for (name, smiles) in [
         ("3,4-dihydro-2,5-benzodioxocine-1,6-dione", "O=C1OCCOC(=O)C=2C=CC=CC1=2"),
-        ("2,3,4,5-tetrahydro-1H-2-benzazonin-1-one", "O=C1NCCCC=CC2=CC=CC=C12"),
+        ("(6\u{39e})-2,3,4,5-tetrahydro-1H-2-benzazonin-1-one", "O=C1NCCCC=CC2=CC=CC=C12"),
         ("1,2,3,4,5,6-hexahydro-1-benzazocine", "N1CCCCCC=2C=CC=CC1=2"),
     ] {
         let want = crate::formats::expand_labels(&crate::formats::parse_smiles(smiles).unwrap());
@@ -3331,12 +3331,12 @@ fn heteromonocycles_follow_iupac_2013() {
         ("C1CCCCCCCCCCN1C", "1-methylazacyclododecane"),
         ("OC(=O)C1CCCCCCCCCCO1", "oxacyclododecane-2-carboxylic acid"),
         // Their double bonds as "ene" endings (P-22.2.4, P-31.1.4.2.4)
-        ("O1C=CC=CC=CC=CC=C1", "(2Z,4Z,6Z,8Z,10Z)-1-oxacycloundeca-2,4,6,8,10-pentaene"),
-        ("N1=CC=CC=CC=CC=CC=CC=C1", "(1Z,3Z,5Z,7Z,9Z,11Z,13Z)-1-azacyclotetradeca-1,3,5,7,9,11,13-heptaene"),
-        ("O1C=CCCCCCCCCC1", "(2Z)-1-oxacyclododec-2-ene"),
+        ("O1C=CC=CC=CC=CC=C1", "(2\u{39e},4\u{39e},6\u{39e},8\u{39e},10\u{39e})-1-oxacycloundeca-2,4,6,8,10-pentaene"),
+        ("N1=CC=CC=CC=CC=CC=CC=C1", "(1\u{39e},3\u{39e},5\u{39e},7\u{39e},9\u{39e},11\u{39e},13\u{39e})-1-azacyclotetradeca-1,3,5,7,9,11,13-heptaene"),
+        ("O1C=CCCCCCCCCC1", "(2\u{39e})-1-oxacyclododec-2-ene"),
         ("OCC1OCC=CCCCCCCC1", "(1-oxacyclododec-10-en-2-yl)methanol"),
         // Lowercase (aromatic) SMILES for a large ring still gives its double bonds
-        ("n1ccccccccccccc1", "(1Z,3Z,5Z,7Z,9Z,11Z,13Z)-1-azacyclotetradeca-1,3,5,7,9,11,13-heptaene"),
+        ("n1ccccccccccccc1", "(1\u{39e},3\u{39e},5\u{39e},7\u{39e},9\u{39e},11\u{39e},13\u{39e})-1-azacyclotetradeca-1,3,5,7,9,11,13-heptaene"),
         // Se, Te, As, Si, Ge (P-22.2.2.1.3 order; Si and Ge take double bonds like carbon)
         ("[Se]1CCCCC1", "selenane"),
         ("C1C[Se]CC[Se]1", "1,4-diselenane"),
@@ -6489,7 +6489,7 @@ fn check_configuration_reads_back() {
             fewer += 1;
         } else {
             conflict += 1;
-            if std::env::var("FORMULA_STEREO_SHOW").is_ok() && conflict <= 20 {
+            if std::env::var("FORMULA_STEREO_SHOW").is_ok_and(|v| v == "all" || conflict <= 20) {
                 println!("conflict\t{}\t{}\t{:?} -> {:?}", f[3], f[4], want, got);
             }
         }
@@ -6770,7 +6770,7 @@ fn names_of_published_compound_classes() {
         ("CC(=CCOP(=O)(OC1=CC=CC=C1)N[C@@H](C)C(=O)OC)C", "methyl (2S)-2-({[(3-methylbut-2-en-1-yl)oxy](phenoxy)phosphoryl}amino)propanoate"),
         ("OP(O)(O)=O", "phosphoric acid"),
         ("CCCCCCCCCCCCCCCCCCCCCC(=O)O", "docosanoic acid"),
-        ("O=C1CCCCCCCCCCCCCCC=CCCC=CCCO1", "(17Z,21Z)-1-oxacyclotetracosa-17,21-dien-2-one"),
+        ("O=C1CCCCCCCCCCCCCCC=CCCC=CCCO1", "(17\u{39e},21\u{39e})-1-oxacyclotetracosa-17,21-dien-2-one"),
         ("C1N2CCOCCN(CCCCCCCCCCCCCCCCCCCC1)CCOCC2", "26,31-dioxa-1,23-diazabicyclo[21.5.5]tritriacontane"),
         ("C1CC2CCCN2C11c2ccccc2-c2nc3ccccc3nc21", "1′,2′,5′,6′,7′,7′a-hexahydrospiro[indeno[1,2-b]quinoxaline-11,3′-pyrrolizine]"),
         // 0.0.31.
@@ -6979,9 +6979,9 @@ fn descriptors_where_two_configurations_are_possible() {
         ("CC=C=CC", "penta-2,3-diene"),
         ("CC=C=C=C", "penta-1,2,3-triene"),
         ("C/C=C/C=C=C=CC", "(2\u{39e},6E)-octa-2,3,4,6-tetraene"),
-        ("C1=CCC2(C1)CCC=CCCC2", "(2Z,8Z)-spiro[4.7]dodeca-2,8-diene"),
+        ("C1=CCC2(C1)CCC=CCCC2", "(2Z,8\u{39e})-spiro[4.7]dodeca-2,8-diene"),
         ("C1=CCC2(CC1)CCCCC2", "spiro[5.5]undec-2-ene"),
-        ("C1CC2CCC1C=CCCCCCCC2", "(2Z)-bicyclo[9.2.2]pentadec-2-ene"),
+        ("C1CC2CCC1C=CCCCCCCC2", "(2\u{39e})-bicyclo[9.2.2]pentadec-2-ene"),
         ("C1=CC2CCCC(C1)CCC2", "bicyclo[3.3.3]undec-2-ene"),
         ("C1=CC2CCC1CC2", "bicyclo[2.2.2]oct-2-ene"),
     ] {
@@ -6994,6 +6994,34 @@ fn descriptors_where_two_configurations_are_possible() {
         let back = names::name_to_structure(name).unwrap_or_else(|| panic!("{} unread", name));
         assert_eq!(names::structure_names(&back).0.unwrap_or_default(), name);
     }
+}
+
+/// A double bond in a ring of eight and more is E, Z or of open configuration like any other:
+/// a name or SMILES that states nothing gives the capital xi, a stated or drawn E is named E
+/// (P-93.5.1.4.1), and the configuration goes out in SMILES again.
+#[test]
+fn large_ring_double_bonds_state_their_configuration() {
+    for (smi, want) in [
+        ("C1=CCCCCCC1", "(\u{39e})-cyclooctene"),
+        ("C1CCC/C=C/CCC1", "(E)-cyclononene"),
+        ("C1CCC/C=C\\CCC1", "(Z)-cyclononene"),
+        ("C1CCCC=CCCC1", "(\u{39e})-cyclononene"),
+        ("C1=CCCC=CCC1", "cycloocta-1,5-diene"),
+        ("C1=CCCCCC1", "cycloheptene"),
+        ("C1CCCC=CCCCCO1", "(6\u{39e})-1-oxacycloundec-6-ene"),
+    ] {
+        let d = formats::parse_smiles(smi).unwrap();
+        assert_eq!(names::structure_names(&d).0.unwrap_or_default(), want, "{}", smi);
+    }
+    for name in ["(E)-cyclooctene", "(Z)-cyclooctene", "(E)-cyclononene", "(1Z,3E)-cyclodeca-1,3-diene", "(6E)-1-oxacycloundec-6-ene", "(2Z,6Z)-spiro[4.7]dodeca-2,6-diene"] {
+        let d = names::name_to_structure(name).unwrap_or_else(|| panic!("{} unread", name));
+        assert_eq!(names::structure_names(&d).0.unwrap_or_default(), name);
+        // Out as SMILES and in again, the configuration is the same.
+        let back = formats::parse_smiles(&formats::write_smiles_stereo(&d)).unwrap();
+        assert_eq!(names::structure_names(&back).0.unwrap_or_default(), name, "through SMILES {}", formats::write_smiles_stereo(&d));
+    }
+    let d = names::name_to_structure("cyclooctene").unwrap();
+    assert_eq!(names::structure_names(&d).0.unwrap_or_default(), "(\u{39e})-cyclooctene");
 }
 
 /// SMILES "/" and "\\" set how a double bond is drawn, so its name has the written E or Z.

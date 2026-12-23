@@ -439,6 +439,8 @@ fn marked_name(marked: &Doc, index: usize, marker: &str) -> Option<(String, Stri
     let raw = crate::iupac::with_unit_locants(|| crate::iupac::structure_to_name_raw(marked));
     let map = raw.map(|x| x.1).unwrap_or_default();
     let name = crate::iupac::with_unit_locants(|| crate::iupac::structure_to_name(marked))?;
+    // (The unit's text is compared without descriptors: a ring's double bond has one too.)
+    let name = if name.contains('\u{39e}') { crate::iupac::without_unspecified(&name).unwrap_or(name) } else { name };
     let at = name.find(marker)?;
     let head = &name[..at];
     let tail = name[at + marker.len()..].trim_start_matches('-');

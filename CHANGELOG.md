@@ -13,6 +13,24 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.138
+
+Double bonds in rings of eight and more members (Blue Book P-93.5.1.4.1).
+
+- A name or SMILES that does not state the configuration gives a bond of open configuration:
+  "cyclooctene" is drawn with a wavy ring bond and named "(Ξ)-cyclooctene". Until now it came
+  out as Z, from the way the ring happened to be laid out.
+- A stated configuration is read and drawn, trans too: "(E)-cyclooctene",
+  "(1Z,3E)-cyclodeca-1,3-diene", "(6E)-1-oxacycloundec-6-ene". SMILES marks on a ring double
+  bond are read ("C1CCC/C=C/CCC1" is "(E)-cyclononene") and written again on export.
+- A ring drawn by hand is named as it is drawn, E or Z.
+- A ring that is a substituent cites its double bond inside its own marks:
+  "2-{[(4Z)-cyclooct-4-en-1-yl]oxy}ethan-1-ol".
+- A fused ring system with added hydrogens cites the double bond of its large ring:
+  "(12E)-2-fluoro-6,7-dihydro-5H-dibenzo[c,g]azonin-5-one",
+  "(6Z)-2,3,4,5-tetrahydro-1H-2-benzazonin-1-one". A fully unsaturated one ("21H,22H-porphyrin")
+  has none.
+
 ## 0.0.137
 
 A stereodescriptor is now left out only where a double bond cannot have two configurations

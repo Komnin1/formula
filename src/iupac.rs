@@ -501,7 +501,8 @@ fn draw_by_renaming(d: &Doc, name: &str) -> Option<Doc> {
     }
     if bonds_open {
         for bi in 0..d.bonds.len() {
-            if d.bonds[bi].order == 2 && !ring_bonds.contains(&bi) && drawn.bond(d.bonds[bi].a, d.bonds[bi].b).is_some() {
+            let _ = &ring_bonds;
+            if d.bonds[bi].order == 2 && drawn.bond(d.bonds[bi].a, d.bonds[bi].b).is_some() {
                 // (A cumulene is turned over at its end atom, which has one double bond.)
                 let (a, b) = (d.bonds[bi].a, d.bonds[bi].b);
                 let inner = d.bonds.iter().filter(|x| x.order == 2 && (x.a == a || x.b == a)).count() > 1;
@@ -783,8 +784,33 @@ fn draw_double_bond(d: &mut Doc, atom: usize, letter: char) -> bool {
     if crate::cip::descriptors(d).bond(a, b) == Some(letter) {
         return true;
     }
-    // A ring holds its double bond the way it is drawn; it is not turned over.
-    if in_ring || !matches!(crate::cip::descriptors(d).bond(a, b), Some('E' | 'Z')) {
+    if !matches!(crate::cip::descriptors(d).bond(a, b), Some('E' | 'Z')) {
+        *d = kept;
+        return false;
+    }
+    if in_ring {
+        // A ring cannot be turned over at its double bond. The ring atom next to one end is set
+        // across the bond instead, which is how a trans double bond in a large ring is drawn.
+        let ring_nb = |d: &Doc, end: usize, other: usize| {
+            d.bonds.iter().enumerate().find(|(k, x)| ring_bonds.contains(k) && (x.a == end || x.b == end) && x.other(end) != other).map(|(_, x)| x.other(end))
+        };
+        for (end, other) in [(b, a), (a, b)] {
+            let Some(q) = ring_nb(d, end, other) else { continue };
+            let (pa, pb) = (d.atoms[other].pos, d.atoms[end].pos);
+            let axis = pb - pa;
+            let len2 = axis.length_sq();
+            if len2 < 1e-6 {
+                continue;
+            }
+            let was = d.atoms[q].pos;
+            let p = was - pa;
+            let foot = axis * ((p.x * axis.x + p.y * axis.y) / len2);
+            d.atoms[q].pos = pa + (foot * 2.0 - p);
+            if crate::cip::descriptors(d).bond(a, b) == Some(letter) {
+                return true;
+            }
+            d.atoms[q].pos = was;
+        }
         *d = kept;
         return false;
     }
@@ -16309,12 +16335,19 @@ impl<'a> Namer<'a> {
         if let Some(si) = nb.sys {
             let carbo = matches!(m.systems[si].kind, SysKind::Carbo { aromatic: false, .. });
             let listed = match &m.systems[si].kind {
-                SysKind::Tpl { tpl, .. } => tpl.name.contains("cyclo[") || tpl.name.contains("spiro[") || tpl.bonds.len() == tpl.atoms.len(),
+                // A fused system only where hydro prefixes have made room for two forms: in its
+                // fully unsaturated state it cites none (P-91.2.2).
+                SysKind::Tpl { tpl, .. } => {
+                    tpl.name.contains("cyclo[")
+                        || tpl.name.contains("spiro[")
+                        || tpl.bonds.len() == tpl.atoms.len()
+                        || nb.atoms.iter().filter(|&&a| m.is_c(a) && m.adj[a].iter().all(|y| (y.1 == 1 || !nb.atoms.contains(&y.0)) && !m.aro.contains(&(a.min(y.0), a.max(y.0))))).count() >= 2
+                }
                 _ => carbo,
             };
-            // (Not a system with a benzene ring in it: fused systems cite none, P-91.2.2.)
-            let benzo = nb.atoms.iter().any(|&a| m.adj[a].iter().any(|y| m.aro.contains(&(a.min(y.0), a.max(y.0)))));
-            if listed && !benzo {
+            // (A fused system too, where a ring of eight and more holds a double bond that is not
+            // part of its aromatic rings: that bond can be cis or trans.)
+            if listed {
                 for i in 0..nb.atoms.len() {
                     for j in i + 1..nb.atoms.len() {
                         if carbo && j == i + 1 {
@@ -18757,7 +18790,9 @@ impl<'a> Namer<'a> {
         } else {
             format!("({}{})", assemble_list(&subs, false), base)
         };
-        Some(self.with_stereo(name, &order, &labels, false))
+        // A ring group's own double bonds are cited inside its marks, as a chain group's are:
+        // "[(1E)-cyclooct-1-en-1-yl]" (P-93.5.1.4.1).
+        Some(self.with_stereo(name, &order, &labels, !*aromatic))
     }
 
     /// A named ring system as a group: (furan-2-yl), (6-aminobenzo[d]thiazol-2-yl),

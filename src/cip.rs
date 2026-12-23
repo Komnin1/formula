@@ -460,7 +460,7 @@ pub fn mark_undefined(d: &mut Doc, which: &[usize]) {
             let (a, b) = cumulene_ends(d, a, b);
             let inner = |d: &Doc, x: usize| d.bonds.iter().filter(|y| y.order == 2 && (y.a == x || y.b == x)).count() > 1;
             // The single plain bonds at one end that a wavy line may be drawn on.
-            let free = |d: &Doc, end: usize| -> (usize, Vec<usize>) {
+            let free = |d: &Doc, end: usize, in_ring: bool| -> (usize, Vec<usize>) {
                 let all: Vec<usize> = (0..d.bonds.len())
                     .filter(|&k| k != bi && (d.bonds[k].a == end || d.bonds[k].b == end) && !(d.bonds[k].order == 2 && (inner(d, d.bonds[k].a) || inner(d, d.bonds[k].b))))
                     .collect();
@@ -471,7 +471,7 @@ pub fn mark_undefined(d: &mut Doc, which: &[usize]) {
                         let s = if d.bonds[k].a == end { d.bonds[k].b } else { d.bonds[k].a };
                         d.bonds[k].order == 1
                             && d.bonds[k].stereo == Stereo::None
-                            && !(ring_bonds.contains(&bi) && ring_bonds.contains(&k))
+                            && (in_ring || !(ring_bonds.contains(&bi) && ring_bonds.contains(&k)))
                             && !d.bonds.iter().any(|x| (x.a == s || x.b == s) && matches!(x.stereo, Stereo::Wedge | Stereo::Hash))
                             && !d.bonds.iter().enumerate().any(|(j, x)| {
                                 (x.a == s || x.b == s) && stereo.contains(&j) && j != bi && !(pass == 1 && todo.contains(&j))
@@ -480,8 +480,15 @@ pub fn mark_undefined(d: &mut Doc, which: &[usize]) {
                     .collect();
                 (all.len(), ok)
             };
-            let (na, fa) = free(d, a);
-            let (nb, fb) = free(d, b);
+            let (na, mut fa) = free(d, a, false);
+            let (nb, mut fb) = free(d, b, false);
+            // A ring atom with no substituent has only its ring bond to carry the wavy line.
+            if fa.is_empty() && fb.is_empty() && ring_bonds.contains(&bi) {
+                fa = free(d, a, true).1;
+                fb = free(d, b, true).1;
+                fa.truncate(1);
+                fb.truncate(1);
+            }
             // The size of what hangs on a bond, seen from the double-bond atom: where either end
             // would do, the wavy bond goes on the smaller group, a methyl before a carboxyl.
             let size = |d: &Doc, k: usize, end: usize| -> usize {
