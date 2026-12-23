@@ -7147,6 +7147,44 @@ fn anions_named_from_another_form_state_no_configuration() {
     }
 }
 
+/// The selenium and tellurium acids of the sulfonic and sulfinic kind, and the acids made from
+/// all of them by functional replacement (P-65.3.1): infixes in alphabetical order, a letter
+/// before "acid" where two kinds of chalcogen could carry the hydrogen.
+#[test]
+fn sulfonic_acids_by_functional_replacement() {
+    for (smi, want) in [
+        ("C[Se](=O)(=O)O", "methaneselenonic acid"),
+        ("C[Se](=O)O", "methaneseleninic acid"),
+        ("C[Te](=O)(=O)O", "methanetelluronic acid"),
+        ("c1ccccc1[Te](=O)O", "benzenetellurinic acid"),
+        ("CS(=O)(=O)OO", "methanesulfonoperoxoic acid"),
+        ("c1ccccc1[Te](=O)OO", "benzenetellurinoperoxoic acid"),
+        ("CS(=O)(=O)S", "methanesulfonothioic S-acid"),
+        ("CCS(=O)(O)=S", "ethanesulfonothioic O-acid"),
+        ("CC[Se](O)=S", "ethaneseleninothioic O-acid"),
+        ("CC(C)S(=O)(=S)S", "propane-2-sulfonodithioic S-acid"),
+        ("CS(=S)(=S)S", "methanesulfonotrithioic acid"),
+        ("CS(O)=N", "methanesulfinimidic acid"),
+        ("CCS(O)(=N)=N", "ethanesulfonodiimidic acid"),
+        ("c1ccccc1[Se](O)(=N)=N", "benzeneselenonodiimidic acid"),
+        ("c1ccccc1S(=O)(O)=NN", "benzenesulfonohydrazonic acid"),
+        ("C1=C(C=CC2=CC=CC=C12)[Se](=NN)(=N)S", "naphthalene-2-selenonohydrazonimidothioic acid"),
+        ("C[C@H](CC)S(=O)(=O)S", "(2R)-butane-2-sulfonothioic S-acid"),
+        ("NCC[Se](=O)O", "2-aminoethane-1-seleninic acid"),
+        // Unchanged.
+        ("CS(=O)(=O)O", "methanesulfonic acid"),
+        ("CC(C)S(=O)O", "propane-2-sulfinic acid"),
+    ] {
+        let d = formats::parse_smiles(smi).unwrap();
+        assert_eq!(names::structure_names(&d).0.unwrap_or_default(), want, "{}", smi);
+        let back = names::name_to_structure(want).unwrap_or_else(|| panic!("{} unread", want));
+        assert_eq!(names::structure_names(&back).0.unwrap_or_default(), want, "back from {}", want);
+    }
+    // Without the letter the hydrogen is read on oxygen.
+    let d = names::name_to_structure("propane-1-sulfinoselenoic acid").unwrap();
+    assert_eq!(names::structure_names(&d).0.unwrap_or_default(), "propane-1-sulfinoselenoic O-acid");
+}
+
 /// C=Se and C=Te between two carbons take "selone" and "tellone" (P-64.6), below the thione; a
 /// senior group turns them into the "selanylidene" and "tellanylidene" prefixes.
 #[test]

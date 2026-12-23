@@ -13,6 +13,17 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.146
+
+- Selenium and tellurium acids of the sulfonic and sulfinic kind are named (IUPAC P-65.3.1):
+  "methaneselenonic acid", "benzenetellurinic acid". They had no name before.
+- So are the acids made from them, and from sulfonic and sulfinic acids, by functional
+  replacement: "methanesulfonoperoxoic acid", "methanesulfonothioic S-acid",
+  "ethanesulfonothioic O-acid", "methanesulfinimidic acid", "ethanesulfonodiimidic acid",
+  "benzenesulfonohydrazonic acid", "naphthalene-2-selenonohydrazonimidothioic acid".
+- These names are read back. Without the letter before "acid" the hydrogen is taken to be
+  on oxygen.
+
 ## 0.0.145
 
 - An anion named from another resonance form of its drawing no longer takes an E or Z from the

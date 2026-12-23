@@ -9984,6 +9984,227 @@ fn mixed_peroxol_name(d: &Doc) -> Option<Option<String>> {
     }
 }
 
+/// One acid group R–X(=A)(=B)–ZH on sulfur, selenium or tellurium: the centre, its doubly bonded
+/// atoms and the atom that carries the hydrogen (for a peroxy acid the oxygen on the centre,
+/// with the outer one).
+struct ChalcAcid {
+    x: usize,
+    dbl: Vec<usize>,
+    z: usize,
+    outer: Option<usize>,
+    /// The NH₂ of each hydrazono group.
+    amino: Vec<usize>,
+}
+
+fn chalc_acid_groups(d: &Doc) -> Vec<ChalcAcid> {
+    let chalc = |e: u8| matches!(e, 8 | 16 | 34 | 52);
+    let mut out = Vec::new();
+    'atoms: for x in 0..d.atoms.len() {
+        if !matches!(d.atoms[x].el, 16 | 34 | 52) || d.atoms[x].charge != 0 {
+            continue;
+        }
+        let (mut carbons, mut dbl, mut zs, mut amino, mut outer) = (0, Vec::new(), Vec::new(), Vec::new(), None);
+        for y in d.neighbors(x) {
+            let order = d.find_bond(x, y).map_or(0, |k| d.bonds[k].order);
+            let a = &d.atoms[y];
+            let nb = d.neighbors(y);
+            if a.charge != 0 || a.isotope != 0 || a.label.is_some() {
+                continue 'atoms;
+            }
+            match (a.el, order) {
+                (6, 1) => carbons += 1,
+                (8 | 16 | 34 | 52, 2) if nb.len() == 1 => dbl.push(y),
+                (7, 2) if nb.len() == 1 => dbl.push(y),
+                (7, 2) if nb.len() == 2 => {
+                    let n2 = nb.into_iter().find(|&w| w != x).unwrap();
+                    let plain = d.atoms[n2].el == 7 && d.atoms[n2].charge == 0 && d.neighbors(n2).len() == 1 && d.find_bond(y, n2).is_some_and(|k| d.bonds[k].order == 1);
+                    if !plain {
+                        continue 'atoms;
+                    }
+                    dbl.push(y);
+                    amino.push(n2);
+                }
+                (e, 1) if chalc(e) && nb.len() == 1 && d.implicit_h(y) == 1 => zs.push(y),
+                (8, 1) if nb.len() == 2 => {
+                    let o2 = nb.into_iter().find(|&w| w != x).unwrap();
+                    let plain = d.atoms[o2].el == 8 && d.atoms[o2].charge == 0 && d.neighbors(o2).len() == 1 && d.implicit_h(o2) == 1;
+                    if !plain {
+                        continue 'atoms;
+                    }
+                    zs.push(y);
+                    outer = Some(o2);
+                }
+                _ => continue 'atoms,
+            }
+        }
+        if carbons == 1 && (1..=2).contains(&dbl.len()) && zs.len() == 1 {
+            out.push(ChalcAcid { x, dbl, z: zs[0], outer, amino });
+        }
+    }
+    out
+}
+
+const CHALC_ACID_STEMS: [(u8, usize, &str); 6] = [(16, 2, "sulfon"), (16, 1, "sulfin"), (34, 2, "selenon"), (34, 1, "selenin"), (52, 2, "telluron"), (52, 1, "tellurin")];
+/// The infixes of functional replacement in their alphabetical order (P-65.3.1).
+const CHALC_ACID_INFIXES: [&str; 6] = ["hydrazono", "imido", "peroxo", "seleno", "telluro", "thio"];
+
+/// The sulfonic and sulfinic acids of selenium and tellurium and the acids made from all of
+/// them by functional replacement (P-65.3.1): "methaneselenonic acid", "benzenetellurinic acid",
+/// "methanesulfonoperoxoic acid", "ethanesulfonothioic O-acid", "methanesulfinimidic acid",
+/// "benzenesulfonohydrazonic acid". The name is that of the sulfonic or sulfinic acid with the
+/// suffix of this one in its place; it is kept only if it reads back as the structure.
+fn chalc_acid_name(d: &Doc) -> Option<String> {
+    let groups = chalc_acid_groups(d);
+    let [g] = &groups[..] else { return None };
+    let el = |a: usize| d.atoms[a].el;
+    if el(g.x) == 16 && g.dbl.iter().all(|&a| el(a) == 8) && el(g.z) == 8 && g.outer.is_none() {
+        return None;
+    }
+    // A centre drawn with a configuration (a sulfonimidic acid has one) is not named here: the
+    // stand-in has none to cite.
+    if d.bonds.iter().any(|b| (b.a == g.x || b.b == g.x) && b.stereo != crate::doc::Stereo::None) {
+        return None;
+    }
+    let stem = CHALC_ACID_STEMS.iter().find(|s| s.0 == el(g.x) && s.1 == g.dbl.len())?.2;
+    let imido = g.dbl.iter().filter(|&&a| el(a) == 7).count() - g.amino.len();
+    let spots: Vec<u8> = g.dbl.iter().map(|&a| el(a)).filter(|&e| e != 7).chain(g.outer.is_none().then_some(el(g.z))).collect();
+    let count = |e: u8| spots.iter().filter(|&&s| s == e).count();
+    let counts = [g.amino.len(), imido, usize::from(g.outer.is_some()), count(34), count(52), count(16)];
+    let mut word = stem.to_string();
+    for (infix, &k) in CHALC_ACID_INFIXES.iter().zip(&counts) {
+        if k == 0 {
+            continue;
+        }
+        let part = format!("{}{}", MULT[k], infix);
+        if !part.starts_with(['a', 'e', 'i', 'o', 'u']) {
+            word.push('o');
+        }
+        word.push_str(part.strip_suffix('o').filter(|_| part.ends_with("imido") || part.ends_with("hydrazono")).unwrap_or(&part));
+    }
+    // The last infix carries the ending: "thioic", "peroxoic", but "imidic", "hydrazonic".
+    word.push_str("ic");
+    let mut kinds = spots.clone();
+    kinds.sort();
+    kinds.dedup();
+    let letter = if kinds.len() > 1 { format!(" {}-acid", crate::elements::symbol(el(g.z))) } else { " acid".to_string() };
+    // The sulfonic or sulfinic acid that stands in.
+    let mut u = d.clone();
+    u.atoms[g.x].el = 16;
+    for &a in g.dbl.iter().chain([&g.z]) {
+        u.atoms[a].el = 8;
+    }
+    let drop: Vec<usize> = g.amino.iter().copied().chain(g.outer).collect();
+    let keep: std::collections::BTreeSet<usize> = (0..u.atoms.len()).filter(|a| !drop.contains(a)).collect();
+    let u = u.extract(&crate::doc::Selection { atoms: keep, ..Default::default() });
+    let n = structure_to_name(&u)?;
+    let plain = if g.dbl.len() == 2 { "sulfonic acid" } else { "sulfinic acid" };
+    let head = n.strip_suffix(plain)?;
+    if head.ends_with("di") || head.ends_with("tri") || head.contains("sulfonic acid") || head.contains("sulfinic acid") {
+        return None;
+    }
+    let out = format!("{head}{word}{letter}");
+    thread_local!(static CHECKING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+    if CHECKING.with(|c| c.replace(true)) {
+        return Some(out);
+    }
+    let ok = crate::names::name_to_structure(&out).is_some_and(|b| crate::names::same_structure(&b, d));
+    CHECKING.with(|c| c.set(false));
+    ok.then_some(out)
+}
+
+/// The structure of such a name: the sulfonic or sulfinic acid is read and its atoms replaced.
+pub(crate) fn chalc_acid_structure(name: &str) -> Option<Doc> {
+    let (body, letter) = match name.strip_suffix("-acid") {
+        Some(b) => {
+            let (b, l) = b.rsplit_once(' ')?;
+            (b, Some(match l {
+                "O" => 8u8,
+                "S" => 16,
+                "Se" => 34,
+                "Te" => 52,
+                _ => return None,
+            }))
+        }
+        None => (name.strip_suffix(" acid")?, None),
+    };
+    let body = body.strip_suffix("ic")?;
+    for &(x_el, n_dbl, stem) in &CHALC_ACID_STEMS {
+        let Some(at) = body.rfind(stem) else { continue };
+        // The infixes after the stem, each with its multiplier.
+        let mut rest = &body[at + stem.len()..];
+        let mut counts = [0usize; 6];
+        let mut ok = true;
+        while !rest.is_empty() {
+            let r = rest.strip_prefix('o').unwrap_or(rest);
+            let (k, r) = if let Some(r) = r.strip_prefix("di") {
+                (2, r)
+            } else if let Some(r) = r.strip_prefix("tri") {
+                (3, r)
+            } else {
+                (1, r)
+            };
+            let hit = CHALC_ACID_INFIXES.iter().enumerate().find_map(|(i, w)| {
+                r.strip_prefix(w).or_else(|| r.strip_prefix(w.strip_suffix('o').filter(|_| i < 2)?)).or_else(|| r.strip_prefix(w.strip_suffix('o')?).filter(|t| t.is_empty())).map(|t| (i, t))
+            });
+            let Some((i, r)) = hit else {
+                ok = false;
+                break;
+            };
+            counts[i] += k;
+            rest = r;
+        }
+        if !ok || (x_el == 16 && counts.iter().all(|&c| c == 0)) {
+            continue;
+        }
+        let plain = if n_dbl == 2 { "sulfonic acid" } else { "sulfinic acid" };
+        let mut d = crate::names::name_to_structure(&format!("{}{plain}", &body[..at]))?;
+        let groups = chalc_acid_groups(&d);
+        let [g] = &groups[..] else { return None };
+        let [hydrazono, imido, peroxo, se, te, s] = counts;
+        if hydrazono + imido > g.dbl.len() || peroxo > 1 || (peroxo == 1 && letter.is_some()) {
+            return None;
+        }
+        d.atoms[g.x].el = x_el;
+        let out_of = |d: &Doc, a: usize| d.atoms[a].pos + (d.atoms[a].pos - d.atoms[g.x].pos);
+        let mut free = g.dbl.clone();
+        for k in 0..hydrazono + imido {
+            let a = free.remove(0);
+            d.atoms[a].el = 7;
+            if k < hydrazono {
+                let p = out_of(&d, a);
+                let n2 = d.add_atom(p, 7);
+                d.add_bond(a, n2, 1, crate::doc::Stereo::None)?;
+            }
+        }
+        if peroxo == 1 {
+            let p = out_of(&d, g.z);
+            let o2 = d.add_atom(p, 8);
+            d.add_bond(g.z, o2, 1, crate::doc::Stereo::None)?;
+        }
+        // The chalcogens: the one named by the letter carries the hydrogen, the others are
+        // doubly bonded; without a letter the hydrogen stays on oxygen while there is one.
+        let mut repl: Vec<u8> = [(16u8, s), (34, se), (52, te)].iter().flat_map(|&(e, k)| std::iter::repeat_n(e, k)).collect();
+        match letter {
+            Some(8) => {}
+            Some(l) => {
+                let i = repl.iter().position(|&e| e == l)?;
+                repl.remove(i);
+                d.atoms[g.z].el = l;
+            }
+            None if repl.len() > free.len() && peroxo == 0 => d.atoms[g.z].el = repl.pop()?,
+            None => {}
+        }
+        if repl.len() > free.len() {
+            return None;
+        }
+        for (a, e) in free.into_iter().zip(repl) {
+            d.atoms[a].el = e;
+        }
+        return Some(d);
+    }
+    None
+}
+
 /// The kinds of R–X–Y–H in their order of seniority as the principal group (Table 6.1).
 const PEROXOL_ORDER: [(u8, u8); 16] = [(8, 8), (16, 8), (34, 8), (52, 8), (8, 16), (8, 34), (8, 52), (16, 16), (34, 16), (52, 16), (16, 34), (16, 52), (34, 34), (52, 34), (34, 52), (52, 52)];
 
@@ -10300,6 +10521,9 @@ pub fn structure_to_name(d: &Doc) -> Option<String> {
     }
     if let Some(n) = mixed_peroxol_name(d) {
         return n;
+    }
+    if let Some(n) = chalc_acid_name(d) {
+        return Some(n);
     }
     // S⁺–O⁻ drawn charge-separated (a sulfoxide, sulfinamide): named as S=O.
     if let Some(u) = neutral_sulfoxide(d) {

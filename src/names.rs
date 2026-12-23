@@ -164,7 +164,8 @@ pub fn name_to_structure(name: &str) -> Option<Doc> {
         (bare != name).then(|| name_to_structure_plain(&bare)).flatten()
     })
     .or_else(|| thial_structure(name))
-    .or_else(|| crate::iupac::mixed_peroxol_structure(name))?;
+    .or_else(|| crate::iupac::mixed_peroxol_structure(name))
+    .or_else(|| crate::iupac::chalc_acid_structure(name))?;
     // The configuration the name states, drawn onto what it describes (P-91).
     Some(crate::iupac::apply_name_descriptors(&d, name))
 }
