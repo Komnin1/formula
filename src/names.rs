@@ -173,6 +173,12 @@ pub fn name_to_structure(name: &str) -> Option<Doc> {
 /// "propanethial", "hexanedithial" (P-66.6.3): the aldehyde of the same name with sulfur for the
 /// oxygen of each –CH=O.
 fn thial_structure(name: &str) -> Option<Doc> {
+    // A thio acid's anion by itself: read as its sodium salt would be, without the sodium.
+    if name.ends_with("thioate") && !name.contains(' ') {
+        let salt = crate::salts::name_to_structure(&format!("sodium {name}"))?;
+        let keep: std::collections::BTreeSet<usize> = (0..salt.atoms.len()).filter(|&a| salt.atoms[a].el != 11).collect();
+        return (keep.len() + 1 == salt.atoms.len()).then(|| salt.extract(&crate::doc::Selection { atoms: keep, ..Default::default() }));
+    }
     // The older names of the two simplest ones (P-66.6.3).
     if name == "thiobenzaldehyde" {
         return name_to_structure("benzenecarbothialdehyde");
@@ -1500,7 +1506,19 @@ fn systematic(d: &Doc) -> Option<String> {
 }
 
 fn systematic_full(d: &Doc) -> Option<String> {
-    crate::iupac::structure_to_name(d)
+    // A thio acid's anion drawn alone, the charge on its sulfur or on the oxygen beside C=S
+    // (the same anion drawn the other way): "ethanethioate", as in its salts (P-65.6.2.1).
+    let thio_anion = || {
+        let lone = d.fragments().len() == 1 && d.atoms.iter().filter(|a| a.charge != 0).count() == 1;
+        let at_acid = (0..d.atoms.len()).any(|i| {
+            d.atoms[i].charge == -1
+                && matches!(d.atoms[i].el, 8 | 16)
+                && d.neighbors(i).iter().any(|&c| d.atoms[c].el == 6 && d.bonds.iter().any(|b| b.order == 2 && (b.a == c || b.b == c) && matches!(d.atoms[b.other(c)].el, 8 | 16) && (d.atoms[i].el == 16 || d.atoms[b.other(c)].el == 16)))
+        });
+        (lone && at_acid).then(|| crate::salts::anion_name(d)).flatten().filter(|n| n.ends_with("thioate") && !n.contains(' '))
+    };
+    thio_anion()
+        .or_else(|| crate::iupac::structure_to_name(d))
         .or_else(|| if d.atoms.iter().any(|a| a.isotope != 0) { None } else { hydrocarbon_name(d) })
         // A zwitterion drawn in a form the namer has no words for: one of its other forms.
         // A double bond that this form has and the drawing has not was drawn as a single

@@ -371,6 +371,13 @@ fn organic_anion(s: &str) -> Option<Anion> {
     }
     if let Some(stem) = s.strip_suffix("ate") {
         acids.push((format!("{}ic acid", stem), false));
+        // A thio acid's anion: the acid with its hydrogen on the sulfur, "ethanethioate" from
+        // "ethanethioic S-acid" (P-65.6.2.1).
+        for (infix, letter) in [("thio", "S"), ("seleno", "Se"), ("telluro", "Te")] {
+            if stem.ends_with(infix) {
+                acids.push((format!("{stem}ic {letter}-acid"), false));
+            }
+        }
     }
     // A thio suffix set off in parentheses: "propane(dithioate)" from "propane(dithioic acid)".
     if let Some(stem) = s.strip_suffix("ate)") {
@@ -386,7 +393,7 @@ fn organic_anion(s: &str) -> Option<Anion> {
         // A thioacid gives up the hydrogen on sulfur: "benzenecarbodithioate" from
         // benzenecarbodithioic acid (P-65.1.5.1).
         if sites.is_empty() && !alcohol {
-            sites = acid_sites_of(&d, false, 16);
+            sites = [16, 34, 52].into_iter().map(|e| acid_sites_of(&d, false, e)).find(|v| !v.is_empty()).unwrap_or_default();
         }
         // An "-olate" takes the H off the OH groups of the "-ol" suffix only, those on the
         // parent: "4-(hydroxymethyl)phenolate" keeps its CH₂OH.
@@ -1044,6 +1051,9 @@ pub(crate) fn multiplied_anion(name: &str, n: usize) -> String {
         && !stem.contains("yl")
         && !name.ends_with("carboxylate")
         && !name.ends_with("sulfonate")
+        // ("diethanethioate" would read as a diethane: "bis(ethanethioate)".)
+        && !name.ends_with("thioate")
+        && !name.ends_with("selenoate")
         && !["chloro", "bromo", "fluoro", "iodo", "hydroxy", "amino", "nitro", "oxo", "cyano", "sulfanyl", "cyclo", "di", "tri", "tetra"].iter().any(|w| stem.contains(w));
     let (simple, complex) = (["", "", "di", "tri", "tetra", "penta", "hexa"], ["", "", "bis", "tris", "tetrakis", "pentakis", "hexakis"]);
     match (plain, simple.get(n), complex.get(n)) {
@@ -1191,7 +1201,7 @@ fn name_anion(p: &Doc, q: i32) -> Option<String> {
     // (Not the O⁻ of a nitro group, which keeps its charge.)
     let nitro_o: Vec<usize> = (0..p.atoms.len()).filter(|&i| p.atoms[i].el == 8 && p.atoms[i].charge == -1 && p.neighbors(i).iter().any(|&n| p.atoms[n].el == 7 && p.atoms[n].charge == 1)).collect();
     for (i, a) in acid.atoms.iter_mut().enumerate() {
-        if a.charge < 0 && matches!(a.el, 8 | 16) && !nitro_o.contains(&i) {
+        if a.charge < 0 && matches!(a.el, 8 | 16 | 34 | 52) && !nitro_o.contains(&i) {
             charged += -a.charge as i32;
             a.charge = 0;
         }
@@ -1203,7 +1213,7 @@ fn name_anion(p: &Doc, q: i32) -> Option<String> {
     // A thio suffix set off in parentheses, "propane(dithioic acid)", is read here without the
     // closing one, which goes back on the anion: "propane(dithioate)".
     let set_off = iupac.as_deref().is_some_and(|n| n.ends_with("ic acid)"));
-    let pick = [iupac.as_deref().map(|n| if set_off { &n[..n.len() - 1] } else { n }), trivial.as_deref()].into_iter().flatten().find(|n| n.ends_with(" acid")).map(str::to_string);
+    let pick = [iupac.as_deref().map(|n| if set_off { &n[..n.len() - 1] } else { n }), trivial.as_deref()].into_iter().flatten().find(|n| n.ends_with(" acid") || n.ends_with("-acid")).map(str::to_string);
     // The charge must sit on the group the name turns into "-ate": a sulfonate's O on S, a
     // carboxylate's or phenolate's O on C ("sodium 4-sulfophenolate" is the phenol's salt).
     let on = match pick.as_deref() {
@@ -1231,7 +1241,7 @@ fn name_anion(p: &Doc, q: i32) -> Option<String> {
     let adj = p.adjacency();
     // On an acid the O⁻ must be on its acid group (a carbon with C=O), not a phenol's O.
     let is_acid = pick.is_some();
-    let acid_c = |j: usize| !is_acid || on != 6 || adj[j].iter().any(|&(k, bi)| p.bonds[bi].order == 2 && p.atoms[k].el == 8);
+    let acid_c = |j: usize| !is_acid || on != 6 || adj[j].iter().any(|&(k, bi)| p.bonds[bi].order == 2 && matches!(p.atoms[k].el, 8 | 16));
     if p.atoms.iter().enumerate().any(|(i, a)| a.charge < 0 && a.el == 8 && !nitro_o.contains(&i) && !adj[i].iter().all(|&(j, _)| p.atoms[j].el == on && acid_c(j))) {
         // Not the acid's anion: maybe a phenolate with its acid group kept ("2-carboxyphenolate").
         return if on == 6 { crate::iupac::structure_to_name(p).filter(|n| n.ends_with("ate") || n.contains("oxido") || n.contains("sulfonato") || n.contains("phosphonato")) } else { None };
@@ -1241,6 +1251,10 @@ fn name_anion(p: &Doc, q: i32) -> Option<String> {
             "tartrate".to_string()
         } else if let Some(s) = a.strip_suffix("ic acid") {
             format!("{}ate{}", s, if set_off { ")" } else { "" })
+        } else if let Some(s) = [" S-acid", " O-acid", " Se-acid", " Te-acid"].iter().find_map(|w| a.strip_suffix(w)).and_then(|s| s.strip_suffix("ic")) {
+            // A thio acid names the atom with its hydrogen, its anion does not:
+            // "ethanethioic S-acid", "sodium ethanethioate" (P-65.6.2.1).
+            format!("{}ate", s)
         } else if let Some(s) = a.strip_suffix("ous acid") {
             format!("{}ite", s)
         } else {

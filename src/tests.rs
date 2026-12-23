@@ -7180,9 +7180,83 @@ fn sulfonic_acids_by_functional_replacement() {
         let back = names::name_to_structure(want).unwrap_or_else(|| panic!("{} unread", want));
         assert_eq!(names::structure_names(&back).0.unwrap_or_default(), want, "back from {}", want);
     }
-    // Without the letter the hydrogen is read on oxygen.
+    // Without the letter the hydrogen is read on the heavier atom.
     let d = names::name_to_structure("propane-1-sulfinoselenoic acid").unwrap();
-    assert_eq!(names::structure_names(&d).0.unwrap_or_default(), "propane-1-sulfinoselenoic O-acid");
+    assert_eq!(names::structure_names(&d).0.unwrap_or_default(), "propane-1-sulfinoselenoic Se-acid");
+}
+
+/// The same acid groups below a senior group (P-65.3.2), and their anions, esters and amides.
+#[test]
+fn sulfonic_acid_replacement_prefixes_salts_and_esters() {
+    for (smi, want) in [
+        ("OC(=O)CC[Se](=O)(=O)O", "3-selenonopropanoic acid"),
+        ("OC(=O)CC[Se](=O)O", "3-seleninopropanoic acid"),
+        ("OC(=O)CC[Te](=O)(=O)O", "3-telluronopropanoic acid"),
+        ("S(=S)(=S)(S)C1=C(C(=O)O)C=CC=C1", "2-(trithiosulfo)benzoic acid"),
+        ("OC(=O)CCS(=S)S", "3-(dithiosulfino)propanoic acid"),
+        ("OC(=O)CCS(=O)(=O)S", "3-(sulfanylsulfonyl)propanoic acid"),
+        ("OC(=O)CCS(O)=S", "3-(hydroxysulfinothioyl)propanoic acid"),
+        ("OC(=O)CCS(=O)(=O)OO", "3-(hydroperoxysulfonyl)propanoic acid"),
+        ("OC(=O)CCS(=O)(O)=N", "3-(S-hydroxysulfonimidoyl)propanoic acid"),
+        // Anions and salts.
+        ("C[Se](=O)(=O)[O-].[Na+]", "sodium methaneselenonate"),
+        ("C[Se](=O)[O-].[K+]", "potassium methaneseleninate"),
+        ("CS(=O)(=O)[S-]", "methanesulfonothioate"),
+        ("CS(=O)[O-]", "methanesulfinate"),
+        // Esters, with the letter of the atom that carries the group where two kinds could.
+        ("C[Se](=O)(=O)OC", "methyl methaneselenonate"),
+        ("C[Te](=O)(=O)Oc1ccccc1", "phenyl methanetelluronate"),
+        ("CS(=O)(=O)SC", "S-methyl methanesulfonothioate"),
+        ("CS(=O)(=S)OC", "O-methyl methanesulfonothioate"),
+        ("CS(=S)(=S)SC", "methyl methanesulfonotrithioate"),
+        // Amides.
+        ("CC[Se](=O)(=O)N", "ethaneselenonamide"),
+        ("CC[Se](=O)N(C)C", "N,N-dimethylethaneseleninamide"),
+        ("CS(=O)(=S)N", "methanesulfonothioamide"),
+        // Unchanged.
+        ("OC(=O)c1ccc(cc1)S(=O)(=O)O", "4-sulfobenzoic acid"),
+        ("CS(=O)(=O)OC", "methyl methanesulfonate"),
+        ("CS(=O)(=N)N", "methanesulfonimidamide"),
+    ] {
+        let d = formats::parse_smiles(smi).unwrap();
+        assert_eq!(names::structure_names(&d).0.unwrap_or_default(), want, "{}", smi);
+        let back = names::name_to_structure(want).unwrap_or_else(|| panic!("{} unread", want));
+        assert_eq!(names::structure_names(&back).0.unwrap_or_default(), want, "back from {}", want);
+    }
+}
+
+/// A thio acid's salt has its charge on sulfur and its name without the acid's letter
+/// (P-65.6.2.1); an ester of a sulfinic acid is named as an ester (P-65.6.3.2.1).
+#[test]
+fn sulfur_anion_salts_and_sulfinic_esters() {
+    for (smi, want) in [
+        ("CC(=O)[S-].[Na+]", "sodium ethanethioate"),
+        ("c1ccccc1C(=O)[S-].[K+]", "potassium benzenecarbothioate"),
+        ("CC(=O)[S-].CC(=O)[S-].[Ca+2]", "calcium bis(ethanethioate)"),
+        ("CC(=O)[S-].C[N+](C)(C)C", "N,N,N-trimethylmethanaminium ethanethioate"),
+        ("CS(=O)(=O)[S-].[Na+]", "sodium methanesulfonothioate"),
+        ("CS(=O)[S-].[K+]", "potassium methanesulfinothioate"),
+        ("CC(=O)[S-]", "ethanethioate"),
+        ("CC(=S)[O-]", "ethanethioate"),
+        ("CCSC(=O)CCC(=S)[O-].[Li+]", "lithium 4-(ethylsulfanyl)-4-oxobutanethioate"),
+        ("CC(=S)[S-].[K+]", "potassium ethane(dithioate)"),
+        // Sulfinic esters.
+        ("CS(=O)OC", "methyl methanesulfinate"),
+        ("c1ccccc1S(=O)OCC", "ethyl benzenesulfinate"),
+        ("CS(=O)Oc1ccc(Cl)cc1", "4-chlorophenyl methanesulfinate"),
+        ("C[Se](=O)OC", "methyl methaneseleninate"),
+        ("CS(=O)SC", "S-methyl methanesulfinothioate"),
+        ("Fc1ccc(cc1)S(=O)(=O)Sc1ccc(F)cc1", "S-(4-fluorophenyl) 4-fluorobenzene-1-sulfonothioate"),
+        // Unchanged.
+        ("CC(=O)[O-].CC(=O)[O-].[Ca+2]", "calcium diacetate"),
+        ("C[S-].[Na+]", "sodium methanethiolate"),
+        ("CS(=O)(=O)OC", "methyl methanesulfonate"),
+    ] {
+        let d = formats::parse_smiles(smi).unwrap();
+        assert_eq!(names::structure_names(&d).0.unwrap_or_default(), want, "{}", smi);
+        let back = names::name_to_structure(want).unwrap_or_else(|| panic!("{} unread", want));
+        assert_eq!(names::structure_names(&back).0.unwrap_or_default(), want, "back from {}", want);
+    }
 }
 
 /// C=Se and C=Te between two carbons take "selone" and "tellone" (P-64.6), below the thione; a

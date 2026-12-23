@@ -13,6 +13,26 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.147
+
+- The selenium and tellurium acid groups and the replaced sulfur ones are named as prefixes
+  below a senior group (IUPAC P-65.3.2): "3-selenonopropanoic acid",
+  "2-(trithiosulfo)benzoic acid", "3-(sulfanylsulfonyl)propanoic acid",
+  "3-(hydroperoxysulfonyl)propanoic acid", "3-(S-hydroxysulfonimidoyl)propanoic acid".
+- Their anions, salts, esters and amides are named: "sodium methaneselenonate",
+  "methanesulfonothioate", "methyl methaneselenonate", "S-methyl methanesulfonothioate",
+  "O-methyl methanesulfonothioate", "ethaneselenonamide", "methanesulfonothioamide".
+- A name of such an acid without the letter before "acid" is now read with the hydrogen on
+  the heavier atom ("methanesulfonothioic acid" as the S-acid).
+- "methanesulfinate" and other chain sulfinate anions are read; only the benzene ones were.
+- Salts of thio acids with the charge on sulfur are named (P-65.6.2.1): "sodium
+  ethanethioate", "potassium benzenecarbothioate", "calcium bis(ethanethioate)",
+  "sodium methanesulfonothioate". They had no name before. The anion alone is
+  "ethanethioate", whichever of its two atoms the charge is drawn on (was
+  "1-sulfanylideneethan-1-olate").
+- Esters of sulfinic acids are named as esters: "methyl methanesulfinate", "ethyl
+  benzenesulfinate" (was "[(methanesulfinyl)oxy]methane"), and these names are read.
+
 ## 0.0.146
 
 - Selenium and tellurium acids of the sulfonic and sulfinic kind are named (IUPAC P-65.3.1):
@@ -21,8 +41,7 @@ To release a new version:
   replacement: "methanesulfonoperoxoic acid", "methanesulfonothioic S-acid",
   "ethanesulfonothioic O-acid", "methanesulfinimidic acid", "ethanesulfonodiimidic acid",
   "benzenesulfonohydrazonic acid", "naphthalene-2-selenonohydrazonimidothioic acid".
-- These names are read back. Without the letter before "acid" the hydrogen is taken to be
-  on oxygen.
+- These names are read back.
 
 ## 0.0.145
 
