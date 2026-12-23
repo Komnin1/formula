@@ -13,6 +13,28 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.149
+
+- Selenium and tellurium acid groups beside a senior group are named as prefixes
+  (P-65.1.5.2): "4-oxo-4-selanylbutanoic acid", "4-(selanylcarbonyl)benzoic acid".
+  These compounds had no name.
+- Several such groups in one compound: "butanebis(selenoic Se-acid)",
+  "benzene-1,4-dicarboselenoic Se-acid", "hexanebis(diselenoic acid)". Where the groups
+  are unlike, the senior one is the suffix: "4-oxo-4-selanylbutaneselenoic O-acid".
+- A ring's –C(=S)SH and –C(=Se)SeH groups take the preferred prefixes "dithiocarboxy" and
+  "diselenocarboxy" (P-65.2.1.6): "4-(dithiocarboxy)benzoic acid" (was
+  "4-(sulfanylcarbonothioyl)benzoic acid").
+- A substituted chalcogen group on a carbonyl prefix is enclosed:
+  "4-[(methylsulfanyl)carbonyl]benzoic acid" (was "4-(methylsulfanylcarbonyl)benzoic acid").
+- The prefixes "thiocarboxy", "dithiocarboxy", "selenocarboxy" and their kind are read.
+- Every acid group of a thio, seleno or telluro acid esterified (P-65.6.3.3):
+  "S,S-dimethyl ethanebis(thioate)", "Se,Se-dimethyl butanebis(selenoate)", "dimethyl
+  butanebis(dithioate)", "S,S-dimethyl benzene-1,4-dicarbothioate" (was "S-methyl
+  4-(methylsulfanyl)-4-oxobutanethioate" and the like).
+- A thio acid name without its letter is read, the hydrogen on the sulfur:
+  "ethanethioic acid", "benzene-1,2-dicarbothioic acid"; "hexanebis(thioic acid)" was
+  read with it on the oxygen. "2-(thiocarboxy)benzene-1-carbothioic S-acid" is read.
+
 ## 0.0.148
 
 - Carbon acids with selenium or tellurium in place of oxygen are named and read

@@ -4562,7 +4562,7 @@ fn salts_and_esters_of_p_65_6() {
         ("hexanedithioic acid", "CCCCCC(=S)S"),
         ("hexane(dithioic) acid", "CCCCCC(=S)S"),
         ("sodium propanedithioate", "CCC(=S)[S-].[Na+]"),
-        ("butanebis(thioic acid)", "OC(=S)CCC(O)=S"),
+        ("butanebis(thioic acid)", "SC(=O)CCC(S)=O"),
         ("methyl thiocyanate", "CSC#N"),
     ] {
         let back = crate::names::name_to_structure(old).unwrap_or_else(|| panic!("{old} does not read"));
@@ -7222,6 +7222,73 @@ fn sulfonic_acid_replacement_prefixes_salts_and_esters() {
         assert_eq!(names::structure_names(&d).0.unwrap_or_default(), want, "{}", smi);
         let back = names::name_to_structure(want).unwrap_or_else(|| panic!("{} unread", want));
         assert_eq!(names::structure_names(&back).0.unwrap_or_default(), want, "back from {}", want);
+    }
+}
+
+/// Chalcogen acid groups beside a senior group, and several of them in one compound
+/// (P-65.1.5.2, P-65.2.1.6).
+#[test]
+fn chalcogen_acid_prefixes_and_several_groups() {
+    for (smi, want) in [
+        ("OC(=O)CCC(=O)[SeH]", "4-oxo-4-selanylbutanoic acid"),
+        ("OC(=O)CCC(=O)[TeH]", "4-oxo-4-tellanylbutanoic acid"),
+        ("OC(=O)c1ccc(cc1)C(=O)[SeH]", "4-(selanylcarbonyl)benzoic acid"),
+        ("OC(=O)c1ccc(cc1)C(=S)S", "4-(dithiocarboxy)benzoic acid"),
+        ("OC(=O)c1ccc(cc1)C(=[Se])[SeH]", "4-(diselenocarboxy)benzoic acid"),
+        ("OC(=O)c1ccc(cc1)C(=O)SC", "4-[(methylsulfanyl)carbonyl]benzoic acid"),
+        ("OC(=O)c1ccc(cc1)C(=O)[Se]C", "4-[(methylselanyl)carbonyl]benzoic acid"),
+        ("SC(=O)CCC(=O)[SeH]", "4-oxo-4-selanylbutanethioic S-acid"),
+        // Several alike.
+        ("[SeH]C(=O)CCC(=O)[SeH]", "butanebis(selenoic Se-acid)"),
+        ("[SeH]C(=[Se])CCCCC(=[Se])[SeH]", "hexanebis(diselenoic acid)"),
+        ("[SeH]C(=O)c1ccc(cc1)C(=O)[SeH]", "benzene-1,4-dicarboselenoic Se-acid"),
+        ("[SeH]C(=O)CC(C(=O)[SeH])CC(=O)[SeH]", "propane-1,2,3-tricarboselenoic Se-acid"),
+        // Unlike: the senior one is the suffix.
+        ("[SeH]C(=O)CCC(=[Se])O", "4-oxo-4-selanylbutaneselenoic O-acid"),
+        ("[TeH]C(=O)CCC(=O)[SeH]", "4-oxo-4-tellanylbutaneselenoic Se-acid"),
+        ("C[Se]C(=O)CCC(=O)[SeH]", "4-(methylselanyl)-4-oxobutaneselenoic Se-acid"),
+        // Unchanged.
+        ("OC(=O)CCC(=O)S", "4-oxo-4-sulfanylbutanoic acid"),
+        ("OC(=O)c1ccc(cc1)C(=O)S", "4-(sulfanylcarbonyl)benzoic acid"),
+        ("OC(=O)c1ccc(cc1)C(=O)OC", "4-(methoxycarbonyl)benzoic acid"),
+        ("SC(=O)CCCCC(=O)S", "hexanebis(thioic S-acid)"),
+    ] {
+        let d = formats::parse_smiles(smi).unwrap();
+        assert_eq!(names::structure_names(&d).0.unwrap_or_default(), want, "{}", smi);
+        let back = names::name_to_structure(want).unwrap_or_else(|| panic!("{} unread", want));
+        assert_eq!(names::structure_names(&back).0.unwrap_or_default(), want, "back from {}", want);
+    }
+    // Every acid group esterified alike (P-65.6.3.3).
+    for (smi, want) in [
+        ("CSC(=O)C(=O)SC", "S,S-dimethyl ethanebis(thioate)"),
+        ("C[Se]C(=O)CCC(=O)[Se]C", "Se,Se-dimethyl butanebis(selenoate)"),
+        ("COC(=S)CCC(=S)OC", "O,O-dimethyl butanebis(thioate)"),
+        ("CSC(=S)CCC(=S)SC", "dimethyl butanebis(dithioate)"),
+        ("CCSC(=O)CCC(=O)SC", "S-ethyl S-methyl butanebis(thioate)"),
+        ("CSC(=O)c1ccc(cc1)C(=O)SC", "S,S-dimethyl benzene-1,4-dicarbothioate"),
+        ("CSC(=O)CC(C(=O)SC)CC(=O)SC", "S,S,S-trimethyl propane-1,2,3-tricarbothioate"),
+        ("COC(=O)CCC(=O)OC", "dimethyl butanedioate"),
+        ("CC(=O)SC", "S-methyl ethanethioate"),
+    ] {
+        let d = formats::parse_smiles(smi).unwrap();
+        assert_eq!(names::structure_names(&d).0.unwrap_or_default(), want, "{}", smi);
+        let back = names::name_to_structure(want).unwrap_or_else(|| panic!("{} unread", want));
+        assert_eq!(names::structure_names(&back).0.unwrap_or_default(), want, "back from {}", want);
+    }
+    // Thio acid names without the letter: the hydrogen is put on the sulfur.
+    for (name, want) in [
+        ("benzene-1,2-dicarbothioic acid", "benzene-1,2-dicarbothioic S-acid"),
+        ("2-(thiocarboxy)benzene-1-carbothioic S-acid", "benzene-1,2-dicarbothioic S-acid"),
+        ("ethanethioic acid", "ethanethioic S-acid"),
+        ("hexanebis(thioic acid)", "hexanebis(thioic S-acid)"),
+    ] {
+        let d = names::name_to_structure(name).unwrap_or_else(|| panic!("{} unread", name));
+        assert_eq!(names::structure_names(&d).0.unwrap_or_default(), want);
+    }
+    // Prefixes that leave the place of the chalcogen open are read with the hydrogen on it.
+    for (name, want) in [("4-(thiocarboxy)butanoic acid", "5-oxo-5-sulfanylpentanoic acid"), ("4-(methylsulfanylcarbonyl)benzoic acid", "4-[(methylsulfanyl)carbonyl]benzoic acid")] {
+        let d = names::name_to_structure(name).unwrap_or_else(|| panic!("{} unread", name));
+        assert_eq!(names::structure_names(&d).0.unwrap_or_default(), want);
     }
 }
 

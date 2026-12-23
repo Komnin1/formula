@@ -1029,7 +1029,8 @@ pub(crate) fn without_unspecified(name: &str) -> Option<String> {
 /// takes them: "hexane(dithioic acid)" and "hexane(dithioic) acid" as "hexanedithioic acid",
 /// "hexanebis(dithioic acid)" as "hexanedidithioic acid", "butanebis(thioic O-acid)" as
 /// "butanedithioic O-acid", "propane(dithioate)" as "propanedithioate". A "bis(thioic acid)"
-/// that does not say where its hydrogens are is read as the O-acid.
+/// that does not say where its hydrogens are is read as the S-acid, like every thio acid name
+/// without its letter.
 fn without_set_off_thio(name: &str) -> Option<String> {
     if !name.contains("thio") {
         return None;
@@ -1041,7 +1042,7 @@ fn without_set_off_thio(name: &str) -> Option<String> {
         ("(dithioic) acid", "dithioic acid"),
         ("bis(thioic O-acid)", "dithioic O-acid"),
         ("bis(thioic S-acid)", "dithioic S-acid"),
-        ("bis(thioic acid)", "dithioic O-acid"),
+        ("bis(thioic acid)", "dithioic S-acid"),
         ("(dithioate)", "dithioate"),
     ] {
         if name.len() >= from.len() && name.is_char_boundary(name.len() - from.len()) && name[name.len() - from.len()..].eq_ignore_ascii_case(from) {
@@ -1202,7 +1203,7 @@ pub fn name_to_smiles(name: &str) -> Option<String> {
             }
         }
     }
-    if ["thioic s-acid", "thioic o-acid", "dithioic acid", "dithioate"].iter().any(|e| name.to_lowercase().ends_with(e)) {
+    if ["thioic s-acid", "thioic o-acid", "dithioic acid", "dithioate", "thioic acid"].iter().any(|e| name.to_lowercase().ends_with(e)) {
         // Only when it reads: "…dithioate" is also the ending of the phosphorus acids'
         // esters ("O-phenyl phosphorofluoridodithioate"), which are read further down.
         if let Some(smi) = read_thioic_acid(name) {
@@ -3399,6 +3400,14 @@ const GROUPS: &[(&str, &str)] = &[
     ("azido", "N=[N+]=[N-]"),
     ("cyano", "C#N"),
     ("carboxy", "C(=O)O"),
+    // The chalcogen analogues (P-65.2.1.6); where the name leaves the place open, the hydrogen
+    // is put on the heavier atom.
+    ("dithiocarboxy", "C(=S)S"),
+    ("diselenocarboxy", "C(=[Se])[SeH]"),
+    ("ditellurocarboxy", "C(=[Te])[TeH]"),
+    ("thiocarboxy", "C(=O)S"),
+    ("selenocarboxy", "C(=O)[SeH]"),
+    ("tellurocarboxy", "C(=O)[TeH]"),
     ("formyl", "C=O"),
     ("thioformyl", "C=S"),
     ("selenoformyl", "C=[Se]"),
@@ -6534,6 +6543,15 @@ fn find_groups(m: &Mol) -> Option<Vec<Group>> {
                     // ("pyridin-2(1H)-one", "2H-chromen-2-one").
                     let hetero_in_ring = |x: Option<usize>| x.is_some_and(|x| ring.is_some() && m.sys_of[x] == ring);
                     let other_hetero = other_hetero || (hydrazide.is_some() && amide_n.is_none() && ring.is_some());
+                    // R–C(=O)–SeH and R–C(=O)–TeH beside a senior group: the prefixes "oxo" and
+                    // "selanyl", or "(selanylcarbonyl)" on a ring (P-65.1.5.2).
+                    let other_hetero = other_hetero || seh.is_some() || teh.is_some();
+                    if let Some(s) = seh {
+                        out.push(Group { kind: Fg::Selenol, c: i, atoms: vec![s], extra: None });
+                    }
+                    if let Some(s) = teh {
+                        out.push(Group { kind: Fg::Tellurol, c: i, atoms: vec![s], extra: None });
+                    }
                     if ring.is_some() && (hetero_in_ring(amide_n) || hetero_in_ring(or.map(|r| r.0)) || m.adj[i].iter().all(|x| x.0 == o || m.sys_of[x.0] == ring)) {
                         out.push(Group { kind: Fg::Ketone, c: i, atoms: vec![o], extra: None });
                         continue;
@@ -8761,10 +8779,11 @@ fn read_acyl_class(name: &str) -> Option<String> {
     } else {
         acid_of_acyl(head)?
     };
-    let smi = name_to_smiles(&acid).or_else(|| {
-        let a = acid.strip_suffix(" acid")?;
-        ["thioic", "selenoic", "telluroic"].iter().any(|w| a.ends_with(w)).then(|| name_to_smiles(&format!("{a} O-acid")))?
-    })?;
+    let o_acid = acid.strip_suffix(" acid").filter(|a| !a.ends_with("dithioic") && ["thioic", "selenoic", "telluroic"].iter().any(|w| a.ends_with(w))).map(|a| format!("{a} O-acid"));
+    let smi = match o_acid {
+        Some(o) => name_to_smiles(&o),
+        None => name_to_smiles(&acid),
+    }?;
     let mut d = formats::parse_smiles(&smi).ok()?;
     let order = |d: &Doc, a: usize, b: usize| d.find_bond(a, b).map(|k| d.bonds[k].order);
     // The OH atoms of the acid groups.
@@ -9892,10 +9911,11 @@ fn read_acyl_halide(name: &str) -> Option<String> {
     let acid = acid_of_acyl(head)?;
     // A thio acid is read with the mark that says where its hydrogen sits; for a halide that
     // place is the halogen's, so the O-acid is the one to start from.
-    let smi = name_to_smiles(&acid).or_else(|| {
-        let a = acid.strip_suffix(" acid")?;
-        ["thioic", "selenoic", "telluroic"].iter().any(|w| a.ends_with(w)).then(|| name_to_smiles(&format!("{a} O-acid")))?
-    })?;
+    let o_acid = acid.strip_suffix(" acid").filter(|a| !a.ends_with("dithioic") && ["thioic", "selenoic", "telluroic"].iter().any(|w| a.ends_with(w))).map(|a| format!("{a} O-acid"));
+    let smi = match o_acid {
+        Some(o) => name_to_smiles(&o),
+        None => name_to_smiles(&acid),
+    }?;
     let mut d = formats::parse_smiles(&smi).ok()?;
     // The OH atoms of the acid groups: those that would be an acid halide group as a halogen.
     let os: Vec<usize> = (0..d.atoms.len())
@@ -10302,22 +10322,40 @@ fn seleno_carbon_name(d: &Doc) -> Option<String> {
     }
     let heavy = |e: u8| matches!(e, 34 | 52);
     let groups: Vec<_> = chalc_carbon_groups(d).into_iter().filter(|&(_, x, y, _)| heavy(d.atoms[x].el) || heavy(d.atoms[y].el)).collect();
-    let [(_, x, y, amide)] = groups[..] else { return None };
+    // One group, or several alike: "butanebis(selenoic Se-acid)".
+    // Unlike groups: the senior one is the suffix, oxygen before sulfur before selenium, then
+    // the hydrogen on the lighter atom (P-43.1); the others are prefixes of the stand-in's name.
+    let key = |g: &(usize, usize, usize, bool)| {
+        let (a, b) = (d.atoms[g.1].el, d.atoms[g.2].el);
+        (g.3, d.neighbors(g.2).len(), a.min(b), a.max(b), b)
+    };
+    let mut groups = groups;
+    let best = groups.iter().map(key).min()?;
+    groups.retain(|g| key(g) == best);
+    let &(_, x, y, amide) = groups.first()?;
     let (ex, ey) = (d.atoms[x].el, d.atoms[y].el);
+    if groups.len() > 1 && (amide || d.neighbors(y).len() > 1) {
+        return None;
+    }
     let mut u = d.clone();
     let (infix, light, heavy_el) = if amide {
-        u.atoms[x].el = 16;
         (chalc_pair_infix(8, ex), 8, ex)
     } else if ex == ey {
-        u.atoms[x].el = 16;
-        u.atoms[y].el = 16;
         (chalc_pair_infix(ex, ey), ex, ex)
     } else {
-        let (lo, hi) = (ex.min(ey), ex.max(ey));
-        u.atoms[x].el = if ex == lo { 8 } else { 16 };
-        u.atoms[y].el = if ey == lo { 8 } else { 16 };
-        (chalc_pair_infix(lo, hi), lo, hi)
+        (chalc_pair_infix(ex.min(ey), ex.max(ey)), ex.min(ey), ex.max(ey))
     };
+    for &(_, x, y, _) in &groups {
+        if amide {
+            u.atoms[x].el = 16;
+        } else if ex == ey {
+            u.atoms[x].el = 16;
+            u.atoms[y].el = 16;
+        } else {
+            u.atoms[x].el = if ex == light { 8 } else { 16 };
+            u.atoms[y].el = if ey == light { 8 } else { 16 };
+        }
+    }
     let n = structure_to_name(&u)?;
     let from = if !amide && ex == ey { "dithio" } else { "thio" };
     // The one suffix of the stand-in: "thioic", "thioate", "thioamide".
@@ -10336,6 +10374,10 @@ fn seleno_carbon_name(d: &Doc) -> Option<String> {
                 out = format!("{h} {new}-acid");
                 break;
             }
+            if let Some(h) = out.strip_suffix(&format!(" {old}-acid)")) {
+                out = format!("{h} {new}-acid)");
+                break;
+            }
             if let Some(t) = out.strip_prefix(&format!("{old}-")) {
                 out = format!("{new}-{t}");
                 break;
@@ -10349,6 +10391,122 @@ fn seleno_carbon_name(d: &Doc) -> Option<String> {
     let ok = crate::names::name_to_structure(&out).is_some_and(|b| crate::names::same_structure(&b, d));
     CHECKING.with(|c| c.set(false));
     ok.then_some(out)
+}
+
+const CHALC_ESTER_PAIRS: &[(&str, u8, u8)] = &[
+    ("diseleno", 34, 34), ("ditelluro", 52, 52), ("dithio", 16, 16), ("selenotelluro", 34, 52), ("selenothio", 16, 34), ("tellurothio", 16, 52), ("seleno", 8, 34), ("telluro", 8, 52), ("thio", 8, 16),
+];
+
+/// Every acid group of a polybasic chalcogen acid esterified alike (P-65.6.3.3):
+/// "S,S-dimethyl ethanebis(thioate)", "Se,Se-dimethyl butanebis(selenoate)", "dimethyl
+/// butanebis(dithioate)", "S,S-dimethyl benzene-1,4-dicarbothioate". Named through the
+/// oxygen diester; the groups must all be of one kind.
+fn chalc_diester_name(d: &Doc) -> Option<String> {
+    if d.atoms.iter().any(|a| a.charge != 0) || d.fragments().len() != 1 {
+        return None;
+    }
+    let groups: Vec<_> = chalc_carbon_groups(d).into_iter().filter(|&(_, x, y, n)| !n && d.neighbors(y).len() == 2 && (d.atoms[x].el != 8 || d.atoms[y].el != 8)).collect();
+    let &(_, x, y, _) = groups.first()?;
+    let (ex, ey) = (d.atoms[x].el, d.atoms[y].el);
+    if groups.len() < 2 || groups.len() > 3 || groups.iter().any(|g| (d.atoms[g.1].el, d.atoms[g.2].el) != (ex, ey)) {
+        return None;
+    }
+    let mut u = d.clone();
+    for &(_, x, y, _) in &groups {
+        u.atoms[x].el = 8;
+        u.atoms[y].el = 8;
+    }
+    let n = structure_to_name(&u)?;
+    let (words, acid) = n.rsplit_once(' ')?;
+    let infix = chalc_pair_infix(ex.min(ey), ex.max(ey));
+    let (di, bis) = if groups.len() == 2 { ("di", "bis") } else { ("tri", "tris") };
+    let acid = if let Some(h) = acid.strip_suffix(&format!("{di}carboxylate")) {
+        format!("{h}{di}carbo{infix}ate")
+    } else if let Some(h) = acid.strip_suffix(&format!("{di}oate")) {
+        format!("{h}{bis}({infix}ate)")
+    } else {
+        return None;
+    };
+    // The letter of the atom that carries the group, once for each group of a word.
+    let sym = crate::elements::symbol(ey);
+    let parts: Vec<&str> = words.split(' ').collect();
+    let words = if ex == ey {
+        words.to_string()
+    } else if parts.len() == 1 {
+        format!("{}-{}", vec![sym; groups.len()].join(","), parts[0])
+    } else if parts.len() == groups.len() && parts.iter().all(|w| !w.starts_with(|c: char| c.is_ascii_digit())) {
+        parts.iter().map(|w| format!("{sym}-{w}")).collect::<Vec<_>>().join(" ")
+    } else {
+        return None;
+    };
+    let out = format!("{words} {acid}");
+    chalc_diester_structure(&out).is_some_and(|b| crate::names::same_structure(&b, d)).then_some(out)
+}
+
+/// The structure of a name `chalc_diester_name` writes.
+pub(crate) fn chalc_diester_structure(name: &str) -> Option<Doc> {
+    let (words, acid) = name.rsplit_once(' ')?;
+    for &(infix, lo, hi) in CHALC_ESTER_PAIRS {
+        let (stand, n) = if let Some(h) = acid.strip_suffix(&format!("dicarbo{infix}ate")) {
+            (format!("{h}dicarboxylate"), 2)
+        } else if let Some(h) = acid.strip_suffix(&format!("tricarbo{infix}ate")) {
+            (format!("{h}tricarboxylate"), 3)
+        } else if let Some(h) = acid.strip_suffix(&format!("bis({infix}ate)")) {
+            (format!("{h}dioate"), 2)
+        } else if let Some(h) = acid.strip_suffix(&format!("tris({infix}ate)")) {
+            (format!("{h}trioate"), 3)
+        } else {
+            continue;
+        };
+        // The letters: all alike, one for each group; none where both atoms are the same.
+        let mut letter: Option<u8> = None;
+        let mut count = 0;
+        let mut plain: Vec<String> = Vec::new();
+        for w in words.split(' ') {
+            let (marks, rest) = match w.find('-') {
+                Some(k) if w[..k].split(',').all(|l| ["O", "S", "Se", "Te"].contains(&l)) => (w[..k].split(',').collect::<Vec<_>>(), &w[k + 1..]),
+                _ => (Vec::new(), w),
+            };
+            for l in &marks {
+                let e = match *l {
+                    "O" => 8,
+                    "S" => 16,
+                    "Se" => 34,
+                    _ => 52,
+                };
+                if letter.is_some_and(|x| x != e) {
+                    return None;
+                }
+                letter = Some(e);
+                count += 1;
+            }
+            plain.push(rest.to_string());
+        }
+        let y_el = if lo == hi {
+            if letter.is_some() {
+                return None;
+            }
+            hi
+        } else {
+            let e = letter?;
+            if count != n || (e != lo && e != hi) {
+                return None;
+            }
+            e
+        };
+        let x_el = if y_el == lo { hi } else { lo };
+        let mut d = crate::names::name_to_structure(&format!("{} {stand}", plain.join(" ")))?;
+        let groups: Vec<_> = chalc_carbon_groups(&d).into_iter().filter(|&(_, x, y, nn)| !nn && d.neighbors(y).len() == 2 && d.atoms[x].el == 8 && d.atoms[y].el == 8).collect();
+        if groups.len() != n {
+            return None;
+        }
+        for (_, x, y, _) in groups {
+            d.atoms[x].el = x_el;
+            d.atoms[y].el = y_el;
+        }
+        return Some(d);
+    }
+    None
 }
 
 /// The anion groups C(=X)–Y⁻ of a carbon acid, X and Y chalcogens: the carbon, X and Y.
@@ -10474,6 +10632,11 @@ pub(crate) fn seleno_carbon_structure(name: &str) -> Option<Doc> {
                     lettered = true;
                     break;
                 }
+                if let Some(h) = stand.strip_suffix(&format!(" {old}-acid)")) {
+                    stand = format!("{h} {new}-acid)");
+                    lettered = true;
+                    break;
+                }
                 if let Some(t) = stand.strip_prefix(&format!("{old}-")) {
                     stand = format!("{new}-{t}");
                     lettered = true;
@@ -10481,8 +10644,11 @@ pub(crate) fn seleno_carbon_structure(name: &str) -> Option<Doc> {
                 }
             }
             if !lettered {
-                let h = stand.strip_suffix(" acid")?;
-                stand = format!("{h} S-acid");
+                stand = match (stand.strip_suffix(" acid"), stand.strip_suffix(" acid)")) {
+                    (Some(h), _) => format!("{h} S-acid"),
+                    (_, Some(h)) => format!("{h} S-acid)"),
+                    _ => return None,
+                };
             }
         }
         let mut d = crate::names::name_to_structure(&stand)?;
@@ -10497,9 +10663,17 @@ pub(crate) fn seleno_carbon_structure(name: &str) -> Option<Doc> {
             }
         };
         let groups: Vec<_> = chalc_carbon_groups(&d).into_iter().filter(|g| fits(&d, g)).collect();
-        let [(_, x, y, _)] = groups[..] else { return None };
-        for a in if amide { vec![x] } else { vec![x, y] } {
-            d.atoms[a].el = if d.atoms[a].el == 16 { hi } else { lo };
+        // As many groups as the name counts: "butanebis(selenoic Se-acid)",
+        // "benzene-1,4-dicarboselenoic Se-acid".
+        let before = &name[..at];
+        let want = [("bis(", 2), ("tris(", 3), ("dicarbo", 2), ("tricarbo", 3)].iter().find(|w| before.ends_with(w.0)).map_or(1, |w| w.1);
+        if groups.len() != want {
+            return None;
+        }
+        for &(_, x, y, _) in &groups {
+            for a in if amide { vec![x] } else { vec![x, y] } {
+                d.atoms[a].el = if d.atoms[a].el == 16 { hi } else { lo };
+            }
         }
         return Some(d);
     }
@@ -11045,6 +11219,9 @@ pub fn structure_to_name(d: &Doc) -> Option<String> {
     if let Some(n) = chalc_zwitterion_name(d) {
         return Some(n);
     }
+    if let Some(n) = chalc_diester_name(d) {
+        return Some(n);
+    }
     if let Some(n) = mixed_peroxol_name(d) {
         return n;
     }
@@ -11567,14 +11744,17 @@ fn read_thioic_acid(name: &str) -> Option<String> {
         d.atoms[s].charge = -1;
         return Some(formats::write_smiles(&d));
     }
-    let (end, swap_oh, swap_dbl) = ["thioic s-acid", "thioic o-acid", "dithioic acid"]
+    // (Without a letter the hydrogen is put on the sulfur: "benzene-1,2-dicarbothioic acid".)
+    let (end, swap_oh, swap_dbl) = ["thioic s-acid", "thioic o-acid", "dithioic acid", "thioic acid"]
         .iter()
-        .zip([(true, false), (false, true), (true, true)])
+        .zip([(true, false), (false, true), (true, true), (true, false)])
         .find(|(e, _)| low.ends_with(*e))
         .map(|(e, (a, b))| (*e, a, b))?;
     // One acid group, or several alike ("benzene-1,4-dicarbodithioic acid"); a name that also
     // carries an acid prefix is left alone, since only some of its groups would change.
-    if low.matches("acid").count() != 1 || low.contains("carboxy") {
+    // (A "thiocarboxy" prefix is no carboxy group and stays as it is.)
+    let plain = ["dithiocarboxy", "thiocarboxy", "selenocarboxy", "tellurocarboxy"].iter().fold(low.clone(), |t, w| t.replace(w, ""));
+    if low.matches("acid").count() != 1 || plain.contains("carboxy") {
         return None;
     }
     let head_len = low.strip_suffix(end)?.len();
@@ -19759,7 +19939,12 @@ impl<'a> Namer<'a> {
                         }
                     }
                 }
-                return Some(format!("({}carbonyl)", strip_paren(r)));
+                // A substituted chalcogen group is enclosed: "[(methylsulfanyl)carbonyl]".
+                let inner = strip_paren(r);
+                if ["sulfanyl", "selanyl", "tellanyl"].iter().any(|e| inner.ends_with(e) && inner != *e) {
+                    return Some(format!("({}carbonyl)", paren_if_complex(inner)));
+                }
+                return Some(format!("({}carbonyl)", inner));
             }
             let base = match n {
                 1 => "formyl".to_string(),
@@ -19828,6 +20013,11 @@ impl<'a> Namer<'a> {
                 }
                 // A group joined through a chalcogen: the carbon is then a "carbonothioyl"
                 // ("4-(hydroxycarbonothioyl)…", "2-[(methylsulfanyl)carbonothioyl]…").
+                // Both atoms the same chalcogen: the replacement prefix, which leaves nothing
+                // open ("dithiocarboxy", P-65.2.1.6).
+                if let Some((_, _, word)) = [("sulfanyl", "thioyl", "(dithiocarboxy)"), ("selanyl", "selenoyl", "(diselenocarboxy)"), ("tellanyl", "telluroyl", "(ditellurocarboxy)")].iter().find(|x| x.0 == inner && x.1 == oyl) {
+                    return Some(word.to_string());
+                }
                 if ["hydroxy", "oxy", "sulfanyl", "selanyl", "tellanyl"].iter().any(|e| inner.ends_with(e)) && !inner.ends_with("ylidene") {
                     return Some(format!("({}carbono{})", paren_if_complex(inner), oyl));
                 }
