@@ -3848,7 +3848,7 @@ fn chain_heterones_take_the_one_suffix() {
         ("CP(=O)=O", "methyl-\u{3bb}\u{2075}-phosphanedione"),
         ("C[AsH](C)=O", "dimethyl-\u{3bb}\u{2075}-arsanone"),
         // The oxide of a thioketone: the carbon is an ylidene prefix (P-64.4.2).
-        ("CCC=S=O", "propylidene-\u{3bb}\u{2074}-sulfanone"),
+        ("CCC=S=O", "[(\u{39e})-propylidene]-\u{3bb}\u{2074}-sulfanone"),
         // Di- and polysulfoxides and polysulfones (P-68.4.3.2). The oxygens take the lower
         // locants, and where they are alike the group cited first alphabetically does.
         ("CS(=O)S(=O)C", "1,2-dimethyl-1\u{3bb}\u{2074},2\u{3bb}\u{2074}-disulfane-1,2-dione"),
@@ -7022,6 +7022,48 @@ fn large_ring_double_bonds_state_their_configuration() {
     }
     let d = names::name_to_structure("cyclooctene").unwrap();
     assert_eq!(names::structure_names(&d).0.unwrap_or_default(), "(\u{39e})-cyclooctene");
+}
+
+/// A sulfine, R₂C=S=O, is bent at its sulfur, so its C=S bond has two configurations: E, Z, or
+/// the capital xi where the drawing or the name states none.
+#[test]
+fn sulfines_state_their_configuration() {
+    for (smi, want) in [
+        ("CCC=S=O", "[(\u{39e})-propylidene]-\u{3bb}\u{2074}-sulfanone"),
+        ("CCC=[S+][O-]", "[(\u{39e})-propylidene]-\u{3bb}\u{2074}-sulfanone"),
+        ("CC/C=[S+]\\[O-]", "[(Z)-propylidene]-\u{3bb}\u{2074}-sulfanone"),
+        ("CC/C=[S+]/[O-]", "[(E)-propylidene]-\u{3bb}\u{2074}-sulfanone"),
+        ("CC(CC)=S=O", "[(\u{39e})-butan-2-ylidene]-\u{3bb}\u{2074}-sulfanone"),
+        // Nothing to tell apart: two like groups, or a carbon with two hydrogens.
+        ("CC(C)=S=O", "(propan-2-ylidene)-\u{3bb}\u{2074}-sulfanone"),
+        ("C=S=O", "methylidene-\u{3bb}\u{2074}-sulfanone"),
+        ("C1CCCCC1=S=O", "cyclohexylidene-\u{3bb}\u{2074}-sulfanone"),
+        // A sulfene has no lone pair on its sulfur, and no configuration.
+        ("CC=S(=O)=O", "ethylidene-\u{3bb}\u{2076}-sulfanedione"),
+    ] {
+        let d = formats::parse_smiles(smi).unwrap();
+        assert_eq!(names::structure_names(&d).0.unwrap_or_default(), want, "{}", smi);
+        let back = names::name_to_structure(want).unwrap_or_else(|| panic!("{} unread", want));
+        assert_eq!(names::structure_names(&back).0.unwrap_or_default(), want, "back from {}", want);
+    }
+    // The older names, and the book's own without a descriptor.
+    for (name, want) in [
+        ("(Z)-propanethial S-oxide", "[(Z)-propylidene]-\u{3bb}\u{2074}-sulfanone"),
+        ("(E)-propanethial oxide", "[(E)-propylidene]-\u{3bb}\u{2074}-sulfanone"),
+        ("propanethial oxide", "[(\u{39e})-propylidene]-\u{3bb}\u{2074}-sulfanone"),
+        ("propylidene-\u{3bb}4-sulfanone", "[(\u{39e})-propylidene]-\u{3bb}\u{2074}-sulfanone"),
+        ("(Z)-propylidene-\u{3bb}4-sulfanone", "[(Z)-propylidene]-\u{3bb}\u{2074}-sulfanone"),
+        ("(E)-butane-2-thione S-oxide", "[(E)-butan-2-ylidene]-\u{3bb}\u{2074}-sulfanone"),
+        ("propane-2-thione S-oxide", "(propan-2-ylidene)-\u{3bb}\u{2074}-sulfanone"),
+    ] {
+        let d = names::name_to_structure(name).unwrap_or_else(|| panic!("{} unread", name));
+        assert_eq!(names::structure_names(&d).0.unwrap_or_default(), want, "{}", name);
+    }
+    // Thioaldehydes are read by their suffix.
+    for (name, smi) in [("propanethial", "CCC=S"), ("hexanedithial", "S=CCCCCC=S")] {
+        let d = names::name_to_structure(name).unwrap_or_else(|| panic!("{} unread", name));
+        assert!(names::same_structure(&d, &formats::parse_smiles(smi).unwrap()), "{}", name);
+    }
 }
 
 /// The C=N of an N–H imine, an amidine, a guanidine and an imidate is not marked as of open

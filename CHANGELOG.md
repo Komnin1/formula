@@ -13,6 +13,19 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.140
+
+- A sulfine, R₂C=S=O, states the configuration of its C=S bond: the group is bent at the
+  sulfur, so the oxygen stands on one side or the other. "[(Z)-propylidene]-λ⁴-sulfanone",
+  "[(E)-butan-2-ylidene]-λ⁴-sulfanone"; "[(Ξ)-propylidene]-λ⁴-sulfanone" where nothing is
+  stated. Drawn bent it is E or Z as drawn; drawn in one line, or written in SMILES without
+  marks, it is of open configuration.
+- Read as well: the charge-separated drawing C=S⁺–O⁻ with its SMILES marks, and the older
+  names "(Z)-propanethial S-oxide", "propanethial oxide", "(E)-butane-2-thione S-oxide".
+- Thioaldehyde names are read: "propanethial", "hexanedithial".
+- Fixed: the reader could not turn over a double bond whose first atom in the file was the
+  other end, so some stated E and Z were left open.
+
 ## 0.0.139
 
 - The C=N bond of an N–H imine, an amidine, a guanidine, an imidic acid and its ester is no

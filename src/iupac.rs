@@ -525,11 +525,11 @@ fn draw_by_renaming(d: &Doc, name: &str) -> Option<Doc> {
             unplaced.push(a);
         }
         let mut t = d.clone();
-        let tried = if drawn.bond(a, d.bonds.iter().find(|b| b.order == 2 && b.a == a).map_or(a, |b| b.b)) == Some('E') { 'Z' } else { 'E' };
+        let tried = if drawn.bond(a, d.bonds.iter().find(|b| b.order == 2 && (b.a == a || b.b == a)).map_or(a, |b| b.other(a))) == Some('E') { 'Z' } else { 'E' };
         let marked = match centre {
             true => draw_centre(&mut t, a, 'R') || draw_centre(&mut t, a, 'S'),
             // A double bond always has a letter, so it is turned over to see which one moves.
-            false => match drawn.bond(a, d.bonds.iter().find(|b| b.order == 2 && b.a == a).map_or(a, |b| b.b)) {
+            false => match drawn.bond(a, d.bonds.iter().find(|b| b.order == 2 && (b.a == a || b.b == a)).map_or(a, |b| b.other(a))) {
                 Some('E') => draw_double_bond(&mut t, a, 'Z'),
                 Some('Z') | Some(crate::cip::UNDEFINED) => draw_double_bond(&mut t, a, 'E'),
                 _ => false,
@@ -781,6 +781,19 @@ fn draw_double_bond(d: &mut Doc, atom: usize, letter: char) -> bool {
     // A bond drawn as unspecified gets its configuration from the layout once the wavy bond goes.
     let kept = d.clone();
     crate::cip::define_double_bond(d, a, b);
+    // A sulfine drawn in one line is bent at its sulfur, which is what states a configuration.
+    for (c, sx) in [(a, b), (b, a)] {
+        if !crate::cip::is_sulfine(d, c, sx) {
+            continue;
+        }
+        let Some(o) = d.neighbors(sx).into_iter().find(|&o| o != c) else { continue };
+        let (ps, v, w) = (d.atoms[sx].pos, d.atoms[c].pos - d.atoms[sx].pos, d.atoms[o].pos - d.atoms[sx].pos);
+        let sine = (v.x * w.y - v.y * w.x).abs() / (v.length() * w.length()).max(1e-6);
+        if sine < 0.1 {
+            let (sin, cos) = 60f32.to_radians().sin_cos();
+            d.atoms[o].pos = ps + egui::vec2(w.x * cos - w.y * sin, w.x * sin + w.y * cos);
+        }
+    }
     if crate::cip::descriptors(d).bond(a, b) == Some(letter) {
         return true;
     }
@@ -2267,6 +2280,38 @@ fn groups_on_atom(text: &str, depth: usize) -> Option<(usize, String)> {
         }
     }
     Some((k, out))
+}
+
+/// A sulfine by its older class name: the thioaldehyde or thioketone with an oxygen on its
+/// sulfur, with the configuration of its C=S bond where the name states one.
+pub(crate) fn sulfine_oxide_structure(name: &str) -> Option<Doc> {
+    // "propanethial oxide", "(Z)-propanethial S-oxide", "propane-2-thione S-oxide": a sulfine by
+    // its older class name, the thioaldehyde or thioketone with an oxygen on its sulfur.
+    let low = name.to_lowercase();
+    if let Some(cut) = [" s-oxide", " oxide"].iter().find_map(|w| low.strip_suffix(w).map(|h| h.len())).filter(|&k| low[..k].ends_with("thial") || low[..k].ends_with("thione")) {
+        let (letter, base) = match name[..cut].split_once(")-") {
+            Some(("(E", r)) => (Some('E'), r),
+            Some(("(Z", r)) => (Some('Z'), r),
+            _ => (None, &name[..cut]),
+        };
+        let mut d = crate::names::name_to_structure(base)?;
+        let doubles = |d: &Doc, a: usize| d.bonds.iter().filter(|b| b.order == 2 && (b.a == a || b.b == a)).count();
+        let ends: Vec<usize> = (0..d.atoms.len()).filter(|&a| d.atoms[a].el == 16 && d.atoms[a].charge == 0 && d.neighbors(a).len() == 1 && doubles(&d, a) == 1).collect();
+        let [sx] = ends[..] else { return None };
+        let c = d.neighbors(sx)[0];
+        // In one line with the C=S bond, which states no configuration.
+        let p = d.atoms[sx].pos + (d.atoms[sx].pos - d.atoms[c].pos);
+        d.atoms.push(crate::doc::Atom::new(p, 8));
+        let o = d.atoms.len() - 1;
+        d.bonds.push(crate::doc::Bond { a: sx, b: o, order: 2, stereo: Default::default(), dbl: Default::default(), color: None, extra: None });
+        if let Some(l) = letter {
+            if !draw_double_bond(&mut d, c, l) {
+                return None;
+            }
+        }
+        return Some(d);
+    }
+    None
 }
 
 /// The structure for a systematic name, checked for impossible valences.
@@ -9796,11 +9841,20 @@ pub(crate) fn neutral_sulfoxide(d: &Doc) -> Option<Doc> {
             (8, 16) => (b.b, b.a),
             _ => continue,
         };
-        if b.order == 1 && d.atoms[s].charge == 1 && d.atoms[o].charge == -1 && d.neighbors(o).len() == 1 && d.neighbors(s).len() == 3 && d.bond_order_sum(s) == 3 {
+        // (With two bonds and one of them double it is a sulfine, R₂C=S⁺–O⁻.)
+        if b.order == 1 && d.atoms[s].charge == 1 && d.atoms[o].charge == -1 && d.neighbors(o).len() == 1 && matches!(d.neighbors(s).len(), 2 | 3) && d.bond_order_sum(s) == 3 {
             u.bonds[bi].order = 2;
             u.atoms[s].charge = 0;
             u.atoms[o].charge = 0;
             changed = true;
+            // A sulfine whose S–O bond is the wavy one is of open configuration: as S=O that is
+            // drawn in one line with the C=S bond.
+            if b.stereo == crate::doc::Stereo::Wavy {
+                u.bonds[bi].stereo = Default::default();
+                if let [c] = d.neighbors(s).into_iter().filter(|&x| x != o).collect::<Vec<_>>()[..] {
+                    u.atoms[o].pos = d.atoms[s].pos + (d.atoms[s].pos - d.atoms[c].pos);
+                }
+            }
         }
     }
     changed.then_some(u)
@@ -12380,6 +12434,15 @@ fn hydride_ide_name(d: &Doc) -> Option<String> {
     }
     let charge: i32 = sites.iter().map(|&i| -(d.atoms[i].charge as i32)).sum();
     if charge > 2 || (sites.len() == 2 && charge != 2) {
+        return None;
+    }
+    // Not a carbanion beside a sulfine carbon: that is one form of a delocalized R–S(=O)⁻, which
+    // has its own name ("oxo(phenyl)-λ⁴-sulfanide").
+    let mut hydride = d.clone();
+    for &i in &sites {
+        hydride.atoms[i].charge = 0;
+    }
+    if sites.iter().any(|&i| d.neighbors(i).into_iter().any(|c| d.neighbors(c).into_iter().any(|sx| crate::cip::is_sulfine(&hydride, c, sx)))) {
         return None;
     }
     let mut hydride = d.clone();

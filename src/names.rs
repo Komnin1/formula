@@ -152,14 +152,45 @@ pub fn all_names() -> impl Iterator<Item = &'static (&'static str, &'static str)
 /// Make a structure from a name: the built-in list first, then a systematic (IUPAC) name,
 /// then simple alkanes and SMILES. Returns None when the name can't be read.
 pub fn name_to_structure(name: &str) -> Option<Doc> {
+    if name.ends_with("xide") {
+        if let Some(d) = crate::iupac::sulfine_oxide_structure(name) {
+            return Some(d);
+        }
+    }
     // Where a name does not read with its descriptors in place, it is read without them; they
     // are drawn afterwards all the same.
     let d = name_to_structure_plain(name).or_else(|| {
         let bare = crate::iupac::without_descriptors(name);
         (bare != name).then(|| name_to_structure_plain(&bare)).flatten()
-    })?;
+    })
+    .or_else(|| thial_structure(name))?;
     // The configuration the name states, drawn onto what it describes (P-91).
     Some(crate::iupac::apply_name_descriptors(&d, name))
+}
+
+/// "propanethial", "hexanedithial" (P-66.6.3): the aldehyde of the same name with sulfur for the
+/// oxygen of each –CH=O.
+fn thial_structure(name: &str) -> Option<Doc> {
+    let (base, want) = if let Some(h) = name.strip_suffix("dithial") {
+        (format!("{h}dial"), 2)
+    } else {
+        let h = name.strip_suffix("thial")?;
+        (format!("{}al", h.strip_suffix('e').unwrap_or(h)), 1)
+    };
+    let mut d = name_to_structure(&base)?;
+    let ends: Vec<usize> = (0..d.atoms.len())
+        .filter(|&a| {
+            let nb = d.neighbors(a);
+            d.atoms[a].el == 8 && d.atoms[a].charge == 0 && nb.len() == 1 && d.atoms[nb[0]].el == 6 && d.find_bond(a, nb[0]).is_some_and(|k| d.bonds[k].order == 2) && d.implicit_h(nb[0]) >= 1
+        })
+        .collect();
+    if ends.len() != want {
+        return None;
+    }
+    for a in ends {
+        d.atoms[a].el = 16;
+    }
+    Some(d)
 }
 
 fn name_to_structure_plain(name: &str) -> Option<Doc> {

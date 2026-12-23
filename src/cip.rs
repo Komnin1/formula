@@ -306,6 +306,20 @@ pub fn descriptors(d: &Doc) -> Descriptors {
     out
 }
 
+/// Whether `c`=`s` is the C=S bond of a sulfine or its selenium kin: a carbon with this one
+/// double bond, and a sulfur with just one more, to a chalcogen that ends there.
+pub fn is_sulfine(d: &Doc, c: usize, s: usize) -> bool {
+    let doubles = |a: usize| d.bonds.iter().filter(|b| b.order == 2 && (b.a == a || b.b == a)).count();
+    let nb = d.neighbors(s);
+    d.atoms[c].el == 6
+        && matches!(d.atoms[s].el, 16 | 34)
+        && d.atoms[s].charge == 0
+        && doubles(c) == 1
+        && doubles(s) == 2
+        && nb.len() == 2
+        && nb.iter().all(|&o| o == c || (matches!(d.atoms[o].el, 8 | 16 | 34) && d.neighbors(o).len() == 1 && d.atoms[o].charge == 0))
+}
+
 /// The higher-priority group on one end of a double bond, where the end has two that differ.
 fn top_group(g: &Graph, end: usize, other: usize) -> Option<usize> {
     let subs: Vec<usize> = g.adj[end].iter().map(|n| n.0).filter(|&n| n != other).collect();
@@ -405,7 +419,10 @@ fn ends_descriptor(d: &Doc, g: &Graph, x: usize, xn: usize, y: usize, yn: usize)
     let ty = top(y, yn)?;
     // A cumulated double bond has no E or Z of its own, however it is drawn: an azide, an
     // isocyanate, an allene (whose configuration, where it has one, is axial).
-    if xn == y && [x, y].iter().any(|&e| g.adj[e].iter().filter(|n| n.1 >= 2).count() > 1) {
+    // Not so a sulfine, R₂C=S=O: its sulfur keeps a lone pair, the group is bent, and the oxygen
+    // stands on one side of the C=S bond or the other.
+    let sulfine = xn == y && (is_sulfine(d, x, y) || is_sulfine(d, y, x));
+    if xn == y && !sulfine && [x, y].iter().any(|&e| g.adj[e].iter().filter(|n| n.1 >= 2).count() > 1) {
         return None;
     }
     // A wavy bond next to the double bond says its configuration is not specified (ST-4.4 of the
@@ -434,8 +451,10 @@ fn ends_descriptor(d: &Doc, g: &Graph, x: usize, xn: usize, y: usize, yn: usize)
     }
     let sine = |s: f32, p: egui::Pos2, from: egui::Pos2| s.abs() / (axis.length() * (p - from).length()).max(1e-6);
     if sine(sx, d.atoms[tx].pos, px) < 0.1 || sine(sy, d.atoms[ty].pos, py) < 0.1 {
+        // (A sulfine drawn in one line states nothing: that is how one is drawn whose
+        // configuration is open.)
         let one_each = g.adj[x].len() == 2 && g.adj[y].len() == 2;
-        return one_each.then_some(UNDEFINED);
+        return (one_each || sulfine).then_some(UNDEFINED);
     }
     let _ = HashSet::<usize>::new();
     Some(if (sx > 0.0) == (sy > 0.0) { 'Z' } else { 'E' })
