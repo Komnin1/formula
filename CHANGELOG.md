@@ -13,6 +13,23 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.148
+
+- Carbon acids with selenium or tellurium in place of oxygen are named and read
+  (P-65.1.5.1): "ethaneselenoic Se-acid", "benzenecarboselenoic Se-acid",
+  "ethaneselenothioic S-acid", "ethane(diselenoic acid)", "ethanetelluroic Te-acid".
+  They had no name, or were named as alcohols ("1-selanylideneethan-1-ol").
+- Their esters and amides: "Se-methyl ethaneselenoate", "O-ethyl hexaneselenoate",
+  "ethaneselenoamide", "benzenecarboselenoamide".
+- Their salts and anions: "sodium ethaneselenoate", "calcium bis(ethaneselenoate)",
+  "sodium ethane(diselenoate)", "ethaneselenoate".
+- A name without the acid's letter is read with the hydrogen on the heavier atom:
+  "hexaneselenoic acid".
+- A thio, seleno or telluro acid's anion beside a cation in one molecule takes the
+  acid's suffix, whichever atom the charge is drawn on:
+  "3-(trimethylazaniumyl)propanethioate", "1-methylpyridin-1-ium-2-carbothioate"
+  (was "1-sulfanylidene-3-(trimethylazaniumyl)propan-1-olate").
+
 ## 0.0.147
 
 - The selenium and tellurium acid groups and the replaced sulfur ones are named as prefixes

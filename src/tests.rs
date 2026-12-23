@@ -7225,6 +7225,51 @@ fn sulfonic_acid_replacement_prefixes_salts_and_esters() {
     }
 }
 
+/// Carbon acids with selenium or tellurium in place of oxygen, their esters, amides, salts and
+/// anions (P-65.1.5.1, P-65.6); a thio acid's anion beside a cation in one molecule.
+#[test]
+fn selenium_carbon_acids_and_chalcogen_zwitterions() {
+    for (smi, want) in [
+        ("CC(=O)[SeH]", "ethaneselenoic Se-acid"),
+        ("CC(=[Se])O", "ethaneselenoic O-acid"),
+        ("CC(=[Se])[SeH]", "ethane(diselenoic acid)"),
+        ("CC(=S)[SeH]", "ethaneselenothioic Se-acid"),
+        ("CC(=[Se])S", "ethaneselenothioic S-acid"),
+        ("c1ccccc1C(=O)[SeH]", "benzenecarboselenoic Se-acid"),
+        ("C1CCCCC1C(=S)[SeH]", "cyclohexanecarboselenothioic Se-acid"),
+        ("CC(=O)[TeH]", "ethanetelluroic Te-acid"),
+        ("CC(=O)[Se]C", "Se-methyl ethaneselenoate"),
+        ("CCCCCC(=[Se])OCC", "O-ethyl hexaneselenoate"),
+        ("CC(N)=[Se]", "ethaneselenoamide"),
+        ("c1ccccc1C(N)=[Se]", "benzenecarboselenoamide"),
+        ("CC(=O)[Se-].[Na+]", "sodium ethaneselenoate"),
+        ("CC(=O)[Se-].CC(=O)[Se-].[Ca+2]", "calcium bis(ethaneselenoate)"),
+        ("CC(=[Se])[Se-].[Na+]", "sodium ethane(diselenoate)"),
+        ("CC(=O)[Se-]", "ethaneselenoate"),
+        ("CC(=[Se])[O-]", "ethaneselenoate"),
+        // Zwitterions.
+        ("C[N+](C)(C)CCC(=S)[O-]", "3-(trimethylazaniumyl)propanethioate"),
+        ("C[N+](C)(C)CCC(=O)[S-]", "3-(trimethylazaniumyl)propanethioate"),
+        ("C[N+](C)(C)CC(=S)[O-]", "(trimethylazaniumyl)ethanethioate"),
+        ("[O-]C(=S)c1cccc[n+]1C", "1-methylpyridin-1-ium-2-carbothioate"),
+        ("C[N+](C)(C)CCC(=S)[S-]", "3-(trimethylazaniumyl)propane(dithioate)"),
+        // Unchanged.
+        ("NC(N)=[Se]", "selenourea"),
+        ("C[N+](C)(C)CC(=O)[O-]", "(trimethylazaniumyl)acetate"),
+        ("C[Se-].[Na+]", "sodium methaneselenolate"),
+    ] {
+        let d = formats::parse_smiles(smi).unwrap();
+        assert_eq!(names::structure_names(&d).0.unwrap_or_default(), want, "{}", smi);
+        let back = names::name_to_structure(want).unwrap_or_else(|| panic!("{} unread", want));
+        assert_eq!(names::structure_names(&back).0.unwrap_or_default(), want, "back from {}", want);
+    }
+    // The acid's letter left out: the hydrogen goes on the heavier atom.
+    for (name, want) in [("hexaneselenoic acid", "hexaneselenoic Se-acid"), ("benzenecarboselenoic acid", "benzenecarboselenoic Se-acid")] {
+        let d = names::name_to_structure(name).unwrap_or_else(|| panic!("{} unread", name));
+        assert_eq!(names::structure_names(&d).0.unwrap_or_default(), want);
+    }
+}
+
 /// A thio acid's salt has its charge on sulfur and its name without the acid's letter
 /// (P-65.6.2.1); an ester of a sulfinic acid is named as an ester (P-65.6.3.2.1).
 #[test]

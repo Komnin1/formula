@@ -389,7 +389,10 @@ fn organic_anion(s: &str) -> Option<Anion> {
     for (acid, alcohol) in acids {
         let Some(d) = crate::names::name_to_structure(&acid) else { continue };
         let d = formats::expand_labels(&d);
-        let mut sites = if acid.ends_with("thiol") { acid_sites_of(&d, true, 16) } else { acid_sites(&d, alcohol) };
+        let mut sites = match [("thiol", 16), ("selenol", 34), ("tellurol", 52)].iter().find(|x| acid.ends_with(x.0)) {
+            Some(&(_, e)) => acid_sites_of(&d, true, e),
+            None => acid_sites(&d, alcohol),
+        };
         // A thioacid gives up the hydrogen on sulfur: "benzenecarbodithioate" from
         // benzenecarbodithioic acid (P-65.1.5.1).
         if sites.is_empty() && !alcohol {
@@ -485,7 +488,7 @@ fn acid_sites_of(d: &Doc, alcohol: bool, el: u8) -> Vec<usize> {
             continue;
         }
         let x = b.other(i);
-        let oxo = d.bonds.iter().any(|c| (c.a == x || c.b == x) && c.order == 2 && matches!(d.atoms[c.other(x)].el, 8 | 16));
+        let oxo = d.bonds.iter().any(|c| (c.a == x || c.b == x) && c.order == 2 && matches!(d.atoms[c.other(x)].el, 8 | 16 | 34 | 52));
         // The acids of boron and of the pnictogens in their lower state carry no double bond
         // ("methylphosphonous acid", "boric acid"), and their OH groups are acid places too.
         let ok = if alcohol { d.atoms[x].el == elements::C && (!oxo || el == 16) } else { matches!(d.atoms[x].el, 5 | 6 | 15 | 16 | 33 | 34 | 51) && (oxo || matches!(d.atoms[x].el, 5 | 15 | 33 | 51)) };
@@ -1054,6 +1057,7 @@ pub(crate) fn multiplied_anion(name: &str, n: usize) -> String {
         // ("diethanethioate" would read as a diethane: "bis(ethanethioate)".)
         && !name.ends_with("thioate")
         && !name.ends_with("selenoate")
+        && !name.ends_with("telluroate")
         && !["chloro", "bromo", "fluoro", "iodo", "hydroxy", "amino", "nitro", "oxo", "cyano", "sulfanyl", "cyclo", "di", "tri", "tetra"].iter().any(|w| stem.contains(w));
     let (simple, complex) = (["", "", "di", "tri", "tetra", "penta", "hexa"], ["", "", "bis", "tris", "tetrakis", "pentakis", "hexakis"]);
     match (plain, simple.get(n), complex.get(n)) {
@@ -1241,7 +1245,7 @@ fn name_anion(p: &Doc, q: i32) -> Option<String> {
     let adj = p.adjacency();
     // On an acid the O⁻ must be on its acid group (a carbon with C=O), not a phenol's O.
     let is_acid = pick.is_some();
-    let acid_c = |j: usize| !is_acid || on != 6 || adj[j].iter().any(|&(k, bi)| p.bonds[bi].order == 2 && matches!(p.atoms[k].el, 8 | 16));
+    let acid_c = |j: usize| !is_acid || on != 6 || adj[j].iter().any(|&(k, bi)| p.bonds[bi].order == 2 && matches!(p.atoms[k].el, 8 | 16 | 34 | 52));
     if p.atoms.iter().enumerate().any(|(i, a)| a.charge < 0 && a.el == 8 && !nitro_o.contains(&i) && !adj[i].iter().all(|&(j, _)| p.atoms[j].el == on && acid_c(j))) {
         // Not the acid's anion: maybe a phenolate with its acid group kept ("2-carboxyphenolate").
         return if on == 6 { crate::iupac::structure_to_name(p).filter(|n| n.ends_with("ate") || n.contains("oxido") || n.contains("sulfonato") || n.contains("phosphonato")) } else { None };
@@ -1295,7 +1299,7 @@ fn name_anion(p: &Doc, q: i32) -> Option<String> {
         (acid_sites(&acid, alcohol).len() as i32).min(suffix_ols) - q
     } else {
         // A thioacid's hydrogen sits on sulfur: "benzenecarbodithioate" (P-65.1.5.1).
-        (acid_sites(&acid, alcohol).len() + acid_sites_of(&acid, false, 16).len()) as i32 - q
+        (acid_sites(&acid, alcohol).len() + [16, 34, 52].iter().map(|&e| acid_sites_of(&acid, false, e).len()).sum::<usize>()) as i32 - q
     };
     if keep == 0 {
         return Some(base);

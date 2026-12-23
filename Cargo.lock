@@ -1238,7 +1238,7 @@ dependencies = [
 
 [[package]]
 name = "formula"
-version = "0.0.147"
+version = "0.0.148"
 dependencies = [
  "arboard",
  "eframe",

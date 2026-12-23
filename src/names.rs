@@ -165,7 +165,9 @@ pub fn name_to_structure(name: &str) -> Option<Doc> {
     })
     .or_else(|| thial_structure(name))
     .or_else(|| crate::iupac::mixed_peroxol_structure(name))
-    .or_else(|| crate::iupac::chalc_acid_structure(name))?;
+    .or_else(|| crate::iupac::chalc_acid_structure(name))
+    .or_else(|| crate::iupac::seleno_carbon_structure(name))
+    .or_else(|| crate::iupac::chalc_zwitterion_structure(name))?;
     // The configuration the name states, drawn onto what it describes (P-91).
     Some(crate::iupac::apply_name_descriptors(&d, name))
 }
@@ -174,7 +176,7 @@ pub fn name_to_structure(name: &str) -> Option<Doc> {
 /// oxygen of each –CH=O.
 fn thial_structure(name: &str) -> Option<Doc> {
     // A thio acid's anion by itself: read as its sodium salt would be, without the sodium.
-    if name.ends_with("thioate") && !name.contains(' ') {
+    if ["thioate", "selenoate", "telluroate"].iter().any(|e| name.ends_with(e)) && !name.contains(' ') {
         let salt = crate::salts::name_to_structure(&format!("sodium {name}"))?;
         let keep: std::collections::BTreeSet<usize> = (0..salt.atoms.len()).filter(|&a| salt.atoms[a].el != 11).collect();
         return (keep.len() + 1 == salt.atoms.len()).then(|| salt.extract(&crate::doc::Selection { atoms: keep, ..Default::default() }));
@@ -1509,13 +1511,15 @@ fn systematic_full(d: &Doc) -> Option<String> {
     // A thio acid's anion drawn alone, the charge on its sulfur or on the oxygen beside C=S
     // (the same anion drawn the other way): "ethanethioate", as in its salts (P-65.6.2.1).
     let thio_anion = || {
+        let heavy = |e: u8| matches!(e, 16 | 34 | 52);
+        let chalc = |e: u8| e == 8 || heavy(e);
         let lone = d.fragments().len() == 1 && d.atoms.iter().filter(|a| a.charge != 0).count() == 1;
         let at_acid = (0..d.atoms.len()).any(|i| {
             d.atoms[i].charge == -1
-                && matches!(d.atoms[i].el, 8 | 16)
-                && d.neighbors(i).iter().any(|&c| d.atoms[c].el == 6 && d.bonds.iter().any(|b| b.order == 2 && (b.a == c || b.b == c) && matches!(d.atoms[b.other(c)].el, 8 | 16) && (d.atoms[i].el == 16 || d.atoms[b.other(c)].el == 16)))
+                && chalc(d.atoms[i].el)
+                && d.neighbors(i).iter().any(|&c| d.atoms[c].el == 6 && d.bonds.iter().any(|b| b.order == 2 && (b.a == c || b.b == c) && chalc(d.atoms[b.other(c)].el) && (heavy(d.atoms[i].el) || heavy(d.atoms[b.other(c)].el))))
         });
-        (lone && at_acid).then(|| crate::salts::anion_name(d)).flatten().filter(|n| n.ends_with("thioate") && !n.contains(' '))
+        (lone && at_acid).then(|| crate::salts::anion_name(d)).flatten().filter(|n| ["thioate", "selenoate", "telluroate"].iter().any(|e| n.ends_with(e)) && !n.contains(' '))
     };
     thio_anion()
         .or_else(|| crate::iupac::structure_to_name(d))
