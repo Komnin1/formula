@@ -140,6 +140,28 @@ fn parent_of(name: &str) -> Option<&'static Template> {
 }
 
 fn parent_named(n: &str) -> Option<&'static Template> {
+    // Naming one structure asks whether the same name is a bridged one a great many times over,
+    // and reading a long fusion name is slow; the answer depends on the name alone (and on
+    // whether a name is being read back just now, when the namers answer nothing).
+    thread_local! {
+        static MEMO: std::cell::RefCell<std::collections::HashMap<(String, bool), Option<&'static Template>>> = std::cell::RefCell::new(std::collections::HashMap::new());
+    }
+    let key = (n.to_string(), crate::fusedn::verifying());
+    if let Some(hit) = MEMO.with(|m| m.borrow().get(&key).copied()) {
+        return hit;
+    }
+    let got = parent_named_uncached(n);
+    MEMO.with(|m| {
+        let mut m = m.borrow_mut();
+        if m.len() > 2048 {
+            m.clear();
+        }
+        m.insert(key, got);
+    });
+    got
+}
+
+fn parent_named_uncached(n: &str) -> Option<&'static Template> {
     if let Some(t) = crate::hetero::TEMPLATES
         .iter()
         .find(|t| crate::fused::normalized(t.name) == n || crate::fused::normalized(&crate::fused::cite(t.name)) == n)

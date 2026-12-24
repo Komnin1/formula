@@ -234,7 +234,26 @@ fn numberings(els: &[u8], t: &Tri) -> Vec<(Numbering, Vec<Vec<u32>>)> {
 }
 
 /// How senior a component is as the base, larger is more senior (P-25.3.1.3).
-pub(crate) type Senior = (bool, i32, usize, Vec<usize>, usize, usize, Vec<usize>, std::cmp::Reverse<Vec<u32>>);
+pub(crate) type Senior = (bool, i32, usize, Vec<usize>, usize, usize, Vec<usize>, (usize, i32), std::cmp::Reverse<Vec<u32>>);
+
+/// The hydrocarbon parent components in decreasing order of seniority (P-25.8.2): the place of
+/// one of the same rings as another is settled by its orientation, which this list records.
+const HYDROCARBONS: [&str; 48] = [
+    "ovalene", "octaphenylene", "tetranaphthylene", "nonacene", "nonaphene", "nonahelicene", "octacene", "octaphene", "pyranthrene", "octahelicene", "hexaphenylene", "heptacene", "heptaphene",
+    "trinaphthylene", "coronene", "heptahelicene", "rubicene", "hexacene", "hexaphene", "hexahelicene", "tetraphenylene", "pentacene", "pentaphene", "perylene", "picene", "pleiadene", "tetracene",
+    "tetraphene", "chrysene", "pyrene", "triphenylene", "aceanthrylene", "acephenanthrylene", "fluoranthene", "anthracene", "phenanthrene", "phenalene", "fluorene", "acenaphthylene", "biphenylene",
+    "s-indacene", "as-indacene", "heptalene", "azulene", "naphthalene", "indene", "pentalene", "benzene",
+];
+
+/// A component's seniority with its orientation counted in: `row` is the number of its rings in a
+/// horizontal row (P-25.3.1.3 (g)), `name` its retained name, for the list of hydrocarbons.
+pub(crate) fn seniority_oriented(els: &[u8], sizes: &[usize], hetero_locs: Vec<u32>, row: usize, name: &str) -> Senior {
+    let mut s = seniority(els, sizes, hetero_locs);
+    let bare = name.rsplit("H-").next().unwrap_or(name);
+    let rank = HYDROCARBONS.iter().position(|h| *h == bare).map(|p| -(p as i32)).unwrap_or(-100);
+    s.7 = (row, rank);
+    s
+}
 
 pub(crate) fn seniority(els: &[u8], sizes: &[usize], hetero_locs: Vec<u32>) -> Senior {
     let has_n = els.contains(&7);
@@ -246,7 +265,7 @@ pub(crate) fn seniority(els: &[u8], sizes: &[usize], hetero_locs: Vec<u32>) -> S
     sz.sort_by(|a, b| b.cmp(a));
     let mut locs = hetero_locs;
     locs.sort();
-    (has_n, if has_n { 0 } else { first }, sizes.len(), sz, hetero, kinds, counts, std::cmp::Reverse(locs))
+    (has_n, if has_n { 0 } else { first }, sizes.len(), sz, hetero, kinds, counts, (0, 0), std::cmp::Reverse(locs))
 }
 
 /// A named two-ring part of the system: its template and every numbering of it on the drawn

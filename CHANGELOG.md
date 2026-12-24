@@ -13,6 +13,16 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.159
+
+- The base of a fusion name follows more of the rules of P-25.3: of two components alike in rings and heteroatoms, the one with more rings in a horizontal row is the base ("quinolino[4,3-b]acridine", "benzo[pqr]tetraphene"), and hydrocarbons rank as in the list of P-25.8.2.
+- Hydrocarbons of four and five rings can be the base: "benzo[m]tetraphene", "benzo[a]tetracene", "benzo[e]pyrene", "dibenzo[b,h]biphenylene", "benzo[k]fluoranthene". Fused systems of up to nine rings get fusion names.
+- The base is placed so that no second-order prefixes are needed and like components can be cited together: "cyclopenta[h]indeno[2,1-f]naphtho[2,3-a]azulene", "dinaphtho[1,2-c:2′,1′-m]picene". Letters are compared as a set first: "furo[3,2-h]pyrrolo[3,4-a]carbazole".
+- A repeated component has the locants of its second citation primed: "5H-furo[3,2-g]dipyrano[2,3-b:3′,4′,5′-de]quinoline". The indacenes are attached components: "as-indaceno[2,3-b]-s-indaceno[1,2-e]pyridine".
+- Fixed: a peri-fused system could be numbered two ways depending on how it was drawn.
+- Fixed: some bridged rings with phosphorus took seconds to name in 0.0.158.
+- The reader takes multiplied prefixes with letters alone ("dibenzo[b,h]biphenylene") and the larger hydrocarbons as bases.
+
 ## 0.0.158
 
 - Fusion names for ring systems with phosphorus, arsenic, silicon or germanium, which had von Baeyer names before: "2H-1,3,2-benzodioxaphosphole", "1H-1-benzosilole", "5,5-dimethyl-5H-dibenzo[b,d]silole", "5H-[1,3]dioxolo[4,5-d][1,2]oxaphosphole", "2H-5λ⁵-phosphinino[3,2-b]pyran". Read back as well.

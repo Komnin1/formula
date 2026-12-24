@@ -7839,6 +7839,34 @@ fn reads_multiplicative_acids_of_phosphorus() {
 }
 
 
+/// The base of a fusion name and the order of its prefixes (P-25.3.1.3 (g), P-25.3.4.2, P-25.8.2):
+/// more rings in a row wins, a hydrocarbon of four or five rings can be the base, the base lies
+/// where no second-order prefixes are needed, letters are compared as a set. Both ways round.
+#[test]
+fn fusion_bases_and_prefix_order_of_p_25_3() {
+    for (smi, want) in [
+        ("C1=C2C(=CC=C1)N=CC=1C2=CC2=CC3=CC=CC=C3N=C2C1", "quinolino[4,3-b]acridine"),
+        ("C1=CC=CC2=CC=C3C=C4C=CC5=C(C4=CC3=C12)C=CC=C5", "benzo[m]tetraphene"),
+        ("C1=CC=CC=2C1=C1C=C3C=C4C=CC=CC4=CC3=CC1=CC2", "benzo[a]tetracene"),
+        ("C1=C2C3=C4C(=C5C=CC=CC5=CC4=CC=C3C=C1)C=C2", "benzo[pqr]tetraphene"),
+        // The same compound drawn another way: the numbering must not depend on the drawing.
+        ("c1ccc2c(c1)cc1ccc3cccc4ccc2c1c34", "benzo[pqr]tetraphene"),
+        ("c1cc2ccc3cccc4c5ccccc5c(c1)c2c34", "benzo[e]pyrene"),
+        ("C1=CC=CC2=CC3=C4C=C5C(=CC4=C3C=C21)C=CC=C5", "dibenzo[b,h]biphenylene"),
+        ("C1=NC=C2C1=C1N=C3C=C4C(=CC3=C1C=C2)C=CO4", "furo[3,2-h]pyrrolo[3,4-a]carbazole"),
+    ] {
+        let d = formats::parse_smiles(smi).unwrap();
+        assert_eq!(crate::names::structure_names(&d).0.as_deref(), Some(want), "{smi}");
+        let back = crate::names::name_to_structure(want).unwrap_or_else(|| panic!("{want} not read"));
+        assert!(crate::names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(&d)), "{want}");
+    }
+    // A bridged ring with phosphorus that took seconds to name in 0.0.158.
+    let d = formats::parse_smiles("CN1P2Oc3ccc4ccccc4c3-c3c(ccc4ccccc34)OP1N2C").unwrap();
+    let t = std::time::Instant::now();
+    assert_eq!(crate::names::structure_names(&d).0.as_deref(), Some("9,18-dimethyl-9H-8,10-azanodinaphtho[2,1-f:1′,2′-h][1,5,3,2,4]dioxazadiphosphonine"));
+    assert!(t.elapsed().as_secs() < 3, "slow: {:?}", t.elapsed());
+}
+
 /// Fusion names with phosphorus, arsenic, silicon or germanium in a ring (P-25.2.2.4, P-25.3),
 /// which had von Baeyer names before. Both ways round.
 #[test]

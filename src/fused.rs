@@ -684,7 +684,7 @@ pub fn read(s: &str) -> Vec<Reading> {
         // The components of the bigger fusion names (P-25.3.2.2.2).
         "iso", "anthra", "phenanthr", "acridin", "carbazol", "xanthen", "pyren", "fluoren", "phenazin", "phenothiazin", "phenoxazin", "pentalen", "cyclobuta", "cyclopropa", "cycloocta", "cyclonona", "indolizin", "chromen", "chrom",
         // Rings with phosphorus, arsenic, silicon or germanium: "phosphinino(3,2-b)pyran".
-        "phosph", "ars", "sil", "germ",
+        "phosph", "ars", "sil", "germ", "as-indacen", "s-indacen",
     ];
     // Also the primed letter of a multiparent name: "benzo(1,2-b:4,5-c')difuran".
     let mut has_descriptor = ('a'..='n').any(|l| s.contains(&format!("-{})", l)) || s.contains(&format!("({})", l)) || s.contains(&format!("-{}')", l))) || ('a'..='n').any(|l| s.contains(&format!(",{})", l)));
