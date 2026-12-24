@@ -13,6 +13,16 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.166
+
+- Multiplicative names (P-15.3.2): the place where the central group is attached takes the lowest locant the unit allows, "1,1′-methylenebis[3-bromo-4-(chloromethyl)benzene]".
+- Chain units on ring atoms are multiplied: "2,2′-(naphthalene-2,3-diyl)diacetic acid", "3,3′-(1,4-phenylene)di(propan-1-ol)" (P-15.6.1.4).
+- Silane units are written as they are named alone and take no locants: "(benzene-1,3,5-triyl)tris(trimethylsilane)", "peroxybis(trimethylsilane)".
+- A unit whose other places all carry one halogen has no locants: "1,1′-methylenebis(pentafluorodisilane)", "4,4′-sulfanediylbis(tetrafluoropyridine)".
+- A substituted silicon atom as the central group: "N,N′-[ethenyl(methyl)silanediyl]bis(N-methylacetamide)".
+- "di(decanoic acid)": a unit that begins with a numerical term is enclosed.
+- Rings on a silicon or germanium centre without a suffix of their own are its substituents: "bis(4,5-dihydrothiophen-2-yl)dimethylgermane".
+
 ## 0.0.165
 
 - Amine units joined through their nitrogen are multiplied only where the bridge with those nitrogens is not the senior parent (P-44.1.1): "N¹,N¹,N²,N²-tetramethylethane-1,2-diamine" and "N,N′-diethylmethanediamine" are substitutive names again; "N,N′-oxybis(N-methylmethanamine)" and "N¹,N¹′-methylenedi(ethane-1,2-diamine)" stay multiplicative.

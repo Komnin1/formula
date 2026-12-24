@@ -12006,6 +12006,32 @@ fn read_halolium(name: &str) -> Option<String> {
 /// Whether the structure has a characteristic group the namer would write as a suffix
 /// (P-15.1.2.3): used to tell a functionalized parent hydride from a plain hydrocarbon.
 /// Names a unit of a multiplicative name: suffix locants are kept (P-15.3.2.1 d).
+thread_local! {
+    /// The prefix that stands where a multiplicative name's central group is attached: that
+    /// place takes the lowest locant the unit's own numbering allows, before the unit's other
+    /// prefixes ("1,1′-methylenebis[3-bromo-4-(chloromethyl)benzene]", P-15.3.2.4.1).
+    static UNIT_MARKER: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Names a marked unit: `with_unit_locants`, the marker's place numbered first.
+pub(crate) fn with_unit_marker<T>(marker: &str, f: impl FnOnce() -> T) -> T {
+    let old = UNIT_MARKER.with(|x| x.replace(Some(marker.to_string())));
+    let out = with_unit_locants(f);
+    UNIT_MARKER.with(|x| *x.borrow_mut() = old);
+    out
+}
+
+fn marker_locants(prefixes: &[(String, String)]) -> Vec<u32> {
+    UNIT_MARKER.with(|x| match x.borrow().as_deref() {
+        Some(w) => {
+            let mut v: Vec<u32> = prefixes.iter().filter(|p| p.1 == w && !is_n_loc(&p.0)).map(|p| locant_key(&p.0)).collect();
+            v.sort();
+            v
+        }
+        None => Vec::new(),
+    })
+}
+
 pub(crate) fn with_unit_locants<T>(f: impl FnOnce() -> T) -> T {
     struct Back;
     impl Drop for Back {
@@ -18153,7 +18179,7 @@ fn chain_name(namer: &Namer, path: &[usize], bridge: Option<u8>, from: Option<us
         locs.sort();
         let mut by_name = l.clone();
         by_name.sort_by(|a, b| alpha_cmp(&a.1, &b.1).then(a.0.parse::<usize>().unwrap_or(0).cmp(&b.0.parse::<usize>().unwrap_or(0))));
-        (locs, by_name.iter().map(|p| p.0.parse::<usize>().unwrap_or(0)).collect::<Vec<_>>())
+        (marker_locants(l), locs, by_name.iter().map(|p| p.0.parse::<usize>().unwrap_or(0)).collect::<Vec<_>>())
     };
     let prefixes = options.into_iter().min_by_key(key)?;
     let same = prefixes.iter().all(|p| p.1 == prefixes[0].1);
@@ -18288,7 +18314,8 @@ impl Numbered {
         // Fewest compound locants first ("oct-6-ene", not "oct-1(8)-ene"), then the lowest.
         let mut ml = vec![self.compound as u32];
         ml.extend(sorted(self.doubles.iter().chain(self.triples.iter()).map(|&p| self.lk(p)).collect()));
-        let prl = sorted(self.prefixes.iter().filter(|p| !is_n_loc(&p.0)).map(|p| locant_key(&p.0)).collect());
+        let mut prl = marker_locants(&self.prefixes);
+        prl.extend(sorted(self.prefixes.iter().filter(|p| !is_n_loc(&p.0)).map(|p| locant_key(&p.0)).collect()));
         // Alphabetical order decides last: the locants in the order the prefixes are cited.
         let mut cited: Vec<&(String, String)> = self.prefixes.iter().filter(|p| !is_n_loc(&p.0)).collect();
         cited.sort_by(|a, b| alpha_cmp(&a.1, &b.1).then(locant_key(&a.0).cmp(&locant_key(&b.0))));

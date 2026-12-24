@@ -7924,6 +7924,35 @@ fn second_order_peri_prefixes_and_spiro_leftovers() {
     }
 }
 
+/// Multiplicative names (P-15.3.2): the attachment numbered first, units named as they stand
+/// alone, chain units on ring centres (P-15.6.1.4), a substituted silicon centre.
+#[test]
+fn multiplicative_names_units_and_centres() {
+    for (smi, want) in [
+        ("C(C1=CC(=C(C=C1)CCl)Br)C1=CC(=C(C=C1)CCl)Br", "1,1′-methylenebis[3-bromo-4-(chloromethyl)benzene]"),
+        ("C([Si]([Si](F)(F)F)(F)F)[Si]([Si](F)(F)F)(F)F", "1,1′-methylenebis(pentafluorodisilane)"),
+        ("Fc1nc(F)c(F)c(Sc2c(F)c(F)nc(F)c2F)c1F", "4,4′-sulfanediylbis(tetrafluoropyridine)"),
+        ("C1(=CC(=CC(=C1)[Si](C)(C)C)[Si](C)(C)C)[Si](C)(C)C", "(benzene-1,3,5-triyl)tris(trimethylsilane)"),
+        ("C(C(C)[Si](C)(C)C)[Si](C)(C)C", "(propane-1,2-diyl)bis(trimethylsilane)"),
+        ("C[Si](C)(C)OO[Si](C)(C)C", "peroxybis(trimethylsilane)"),
+        ("N1=C(C(=CC=C1)CCCCCCCCCC(=O)O)CCCCCCCCCC(=O)O", "10,10′-(pyridine-2,3-diyl)di(decanoic acid)"),
+        ("C1=C(C(=CC2=CC=CC=C12)CC(=O)O)CC(=O)O", "2,2′-(naphthalene-2,3-diyl)diacetic acid"),
+        ("C1(=CC(=CC(=C1)CC(=O)O)CC(=O)O)CC(=O)O", "2,2′,2″-(benzene-1,3,5-triyl)triacetic acid"),
+        ("OCCCc1ccc(CCCO)cc1", "3,3′-(1,4-phenylene)di(propan-1-ol)"),
+        ("C(=C)[Si](N(C(C)=O)C)(N(C(C)=O)C)C", "N,N′-[ethenyl(methyl)silanediyl]bis(N-methylacetamide)"),
+        ("CN(C)c1cccc(c1)[Si](C)(C)c1cccc(c1)N(C)C", "3,3′-(dimethylsilanediyl)bis(N,N-dimethylaniline)"),
+        // Not units: a ketone's carbon, an ester's alkyl group, rings under a senior centre.
+        ("CC(=O)c1ccc(cc1)C(C)=O", "1-(4-acetylphenyl)ethan-1-one"),
+        ("C[Si](C)(C)O[Si](C)(C)C", "hexamethyldisiloxane"),
+        ("CN(C)P(N(C)C)N(C)C", "hexamethylphosphorous triamide"),
+    ] {
+        let d = formats::parse_smiles(smi).unwrap();
+        assert_eq!(crate::names::structure_names(&d).0.as_deref(), Some(want), "{smi}");
+        let back = crate::names::name_to_structure(want).unwrap_or_else(|| panic!("{want} not read"));
+        assert!(crate::names::same_structure(&back, &d), "{want}");
+    }
+}
+
 /// Silyl peroxides and polysulfides, and phosphorus atoms joined by a chalcogen (P-21.2.3.1);
 /// two doubly bonded groups that only the end atoms can carry take no locants (P-14.3.4.4).
 #[test]
