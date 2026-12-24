@@ -2127,9 +2127,12 @@ fn chain_smiles(s: &str, yl: bool, depth: usize) -> Option<String> {
     const CHALCOGENS: [(&str, &str, &str, usize); 3] = [("S", "sulfane", "thia", 2), ("Se", "selane", "selena", 2), ("Te", "tellane", "tellura", 2)];
     // The longest parent name the text ends with: (head, symbol, bonding number, centres, link).
     let mut best: Option<(&str, &str, usize, usize, Option<&str>)> = None;
+    // Phosphorus only where a chalcogen joins the atoms: "triphosphoxane" ("diphosphane" is
+    // read elsewhere).
+    const PHOSPHORUS: [(&str, &str, &str, usize); 1] = [("P", "phosphane", "phospha", 3)];
     for k in 2..MANY.len() {
-        for (sym, word, a, val) in ELS.into_iter().chain(CHALCOGENS) {
-            let mut forms: Vec<(String, Option<&str>)> = if val == 2 { Vec::new() } else { vec![(format!("{}{}", MANY[k], word), None)] };
+        for (sym, word, a, val) in ELS.into_iter().chain(CHALCOGENS).chain(PHOSPHORUS) {
+            let mut forms: Vec<(String, Option<&str>)> = if val == 2 || sym == "P" { Vec::new() } else { vec![(format!("{}{}", MANY[k], word), None)] };
             for (x, xs) in LINKS {
                 if val == 2 && x != "oxane" {
                     continue;
@@ -2167,11 +2170,21 @@ fn chain_smiles(s: &str, yl: bool, depth: usize) -> Option<String> {
     // ("methyl(phenyl)dithioxane").
     let one_each = (1..=n).filter(|&p| centre(p)).all(|p| val - chain_bonds(p) == 1);
     let mut next_site = (1..=n).filter(|&p| centre(p));
+    // Two doubly bonded groups that only the end atoms have room for (P-14.3.4.4).
+    let total: usize = prefs.list.iter().map(|p| p.count).sum();
+    let ends_only = total == 2 && !(yl && val == 3) && (k == 2 || val == 3) && prefs.list.iter().all(|p| p.locs.is_empty() && p.smiles.starts_with('='));
+    let mut ends = [1, n].into_iter();
     let unlocated = one_each && prefs.list.len() > 1 && prefs.list.iter().all(|p| p.locs.is_empty()) && prefs.list.iter().map(|p| p.count).sum::<usize>() == sites;
     for p in &prefs.list {
         if unlocated {
             for _ in 0..p.count {
                 groups[next_site.next()?].push(p.smiles.clone());
+            }
+            continue;
+        }
+        if ends_only {
+            for _ in 0..p.count {
+                groups[ends.next()?].push(p.smiles.clone());
             }
             continue;
         }
@@ -2204,7 +2217,8 @@ fn chain_smiles(s: &str, yl: bool, depth: usize) -> Option<String> {
     let mut out = String::new();
     for q in 1..=n {
         if centre(q) {
-            let h = (val - chain_bonds(q)).checked_sub(groups[q].len())?;
+            let used: usize = groups[q].iter().map(|g| if g.starts_with('#') { 3 } else if g.starts_with('=') { 2 } else { 1 }).sum();
+            let h = (val - chain_bonds(q)).checked_sub(used)?;
             out.push_str(&bracket_atom(sym, h));
             for g in &groups[q] {
                 out.push('(');
@@ -6946,7 +6960,9 @@ fn find_groups(m: &Mol) -> Option<Vec<Group>> {
                 let chain_o = |y: usize| (m.el[y] == 8 && (m.chg[y] == 0 || chain_cation(m, y)) && m.sys_of[y].is_none() && m.deg(y) <= 3) || (matches!(m.el[y], 16 | 34 | 52) && m.chg[y] == 0 && m.sys_of[y].is_none() && m.deg(y) <= 2 && m.adj[y].iter().all(|z| z.1 == 1));
                 // A hydron on such a chain gives its oxygen a third bond ("2-benzoyldioxidan-1-ium").
                 let room = |y: usize| (1..=2 + usize::from(chain_cation(m, y))).contains(&m.deg(y));
-                let peroxy = |x: usize| m.sys_of[i].is_none() && m.sys_of[x].is_none() && room(i) && room(x) && m.deg(i) + m.deg(x) >= 3 && (m.chg[i] == 0 || chain_cation(m, i)) && (m.chg[x] == 0 || chain_cation(m, x)) && m.adj[x].iter().all(|y| y.0 == i || m.is_c(y.0) || chain_o(y.0)) && m.adj[i].iter().all(|y| y.0 == x || m.is_c(y.0) || chain_o(y.0)) && !(acyl(i, x) && acyl(x, i));
+                // A silyl group may end the peroxide: "[(disilanylmethyl)peroxy]disilane".
+                let silyl_end = |y: usize| matches!(m.el[y], 14 | 32 | 50 | 82) && m.chg[y] == 0 && m.sys_of[y].is_none();
+                let peroxy = |x: usize| m.sys_of[i].is_none() && m.sys_of[x].is_none() && room(i) && room(x) && m.deg(i) + m.deg(x) >= 3 && (m.chg[i] == 0 || chain_cation(m, i)) && (m.chg[x] == 0 || chain_cation(m, x)) && m.adj[x].iter().all(|y| y.0 == i || m.is_c(y.0) || chain_o(y.0) || silyl_end(y.0)) && m.adj[i].iter().all(|y| y.0 == x || m.is_c(y.0) || chain_o(y.0) || silyl_end(y.0)) && !(acyl(i, x) && acyl(x, i));
                 if m.adj[i].iter().any(|x| m.el[x.0] == 8 && !ring_oo(x.0) && !peroxy(x.0)) {
                     return None;
                 }
@@ -7100,8 +7116,12 @@ fn find_groups(m: &Mol) -> Option<Vec<Group>> {
                 // And R–S: "{[tert-butyl(dimethyl)silyl]sulfanyl}".
                 // (Also the O of a silyl ester of a P or S acid: "bis(trimethylsilyl) sulfate".)
                 let acid_atom = |y: usize| matches!(m.el[y], 15 | 16) && m.sys_of[y].is_none() && m.adj[y].iter().any(|z| z.1 == 2 && m.el[z.0] == 8);
-                let alkoxy = |o: usize| (m.el[o] == 8 && m.chg[o] == 0 && (m.deg(o) == 1 || (m.deg(o) == 2 && m.adj[o].iter().all(|y| y.0 == i || m.is_c(y.0) || acid_atom(y.0)))))
-                    || (m.el[o] == 16 && m.chg[o] == 0 && m.deg(o) == 2 && m.sys_of[o].is_none() && m.adj[o].iter().all(|y| y.0 == i || m.is_c(y.0)));
+                // (And the end of an open peroxide or polysulfide: "(methylperoxy)silane",
+                // "2-(disilanyldisulfanyl)-1,1,1-trimethyldisilane".)
+                let group14x = |e: u8| matches!(e, 14 | 32 | 50 | 82);
+                let chain_x = |y: usize, e: u8| m.el[y] == e && m.chg[y] == 0 && m.sys_of[y].is_none() && m.deg(y) <= 2 && m.adj[y].iter().all(|z| z.1 == 1);
+                let alkoxy = |o: usize| (m.el[o] == 8 && m.chg[o] == 0 && (m.deg(o) == 1 || (m.deg(o) == 2 && m.adj[o].iter().all(|y| y.0 == i || m.is_c(y.0) || acid_atom(y.0) || (group14x(m.el[i]) && m.sys_of[o].is_none() && chain_x(y.0, 8))))))
+                    || (m.el[o] == 16 && m.chg[o] == 0 && m.deg(o) == 2 && m.sys_of[o].is_none() && m.adj[o].iter().all(|y| y.0 == i || m.is_c(y.0) || (group14x(m.el[i]) && chain_x(y.0, 16))));
                 // And chains: Si–Si, Si–O–Si ("hexamethyldisilane", "hexamethyldisiloxane").
                 // Also Si–Ge, Si–Sn ("trimethyl(trimethylgermyl)silane"), Si–N ("N-(trimethylsilyl)"),
                 // Si–O–N ("[(tert-butyldimethylsilyl)oxy]amino").
@@ -15166,6 +15186,40 @@ fn structure_to_name_core_inner(d: &Doc) -> Option<String> {
             }
         }
     }
+    // Phosphorus atoms joined by one kind of chalcogen atom in an open chain: "diphosphoxane",
+    // "ethylidene(methylidene)triphosphoxane" (P-21.2.3.1), each P with carbon groups or
+    // halogen atoms only.
+    if principal.is_none() && ium.is_none() {
+        let ps: Vec<usize> = (0..m.el.len()).filter(|&i| m.el[i] == 15).collect();
+        let plain_p = |p: usize| m.chg[p] == 0 && m.sys_of[p].is_none() && m.iso[p] == 0 && m.adj[p].iter().map(|x| x.1 as usize).sum::<usize>() <= 3;
+        let bridge = |x: usize| matches!(m.el[x], 8 | 16 | 34 | 52) && m.chg[x] == 0 && m.sys_of[x].is_none() && m.deg(x) == 2 && m.adj[x].iter().all(|y| y.1 == 1 && m.el[y.0] == 15);
+        let group = |x: &(usize, u8)| (m.is_c(x.0) && x.1 <= 2) || (x.1 == 1 && (bridge(x.0) || halo_atom(&m, x.0)));
+        if ps.len() >= 2 && ps.iter().all(|&p| plain_p(p) && m.adj[p].iter().all(group)) {
+            let next = |p: usize, not: usize| m.adj[p].iter().filter(|x| x.0 != not && bridge(x.0)).filter_map(|x| m.adj[x.0].iter().map(|y| y.0).find(|&y| y != p).map(|y| (x.0, y))).collect::<Vec<_>>();
+            if let Some(&start) = ps.iter().find(|&&p| next(p, usize::MAX).len() == 1) {
+                let mut path = vec![start];
+                let (mut via, mut cur) = (usize::MAX, start);
+                loop {
+                    let n = next(cur, via);
+                    let [(x, y)] = n[..] else { break };
+                    if path.contains(&y) {
+                        break;
+                    }
+                    path.push(x);
+                    path.push(y);
+                    via = x;
+                    cur = y;
+                }
+                let links: Vec<u8> = path.iter().filter(|&&i| m.el[i] != 15).map(|&i| m.el[i]).collect();
+                let all_on = ps.iter().all(|p| path.contains(p)) && ps.iter().all(|&p| m.adj[p].iter().filter(|x| bridge(x.0)).count() <= 2);
+                if all_on && path.len() == 2 * ps.len() - 1 && links.iter().all(|&l| l == links[0]) {
+                    if let Some(n) = chain_name(&namer, &path, Some(links[0]), None) {
+                        return Some(n);
+                    }
+                }
+            }
+        }
+    }
     // Si, Ge, Sn, Pb, As, Sb, Bi with no suffix group: the parent hydride, "tetramethylsilane",
     // "trimethyl(phenyl)silane", "triphenylarsane" (P-68.2, P-68.3), unless a ring holds a
     // more senior heteroatom (P-44.1.2: N, P, As, Sb, Bi, Si, Ge, Sn, Pb), or a ring cation.
@@ -18055,6 +18109,7 @@ fn chain_name(namer: &Namer, path: &[usize], bridge: Option<u8>, from: Option<us
                 33 => "arsa",
                 51 => "stiba",
                 83 => "bisma",
+                15 => "phospha",
                 _ => return None,
             };
             let b = match x {
@@ -18068,7 +18123,7 @@ fn chain_name(namer: &Namer, path: &[usize], bridge: Option<u8>, from: Option<us
             format!("{}{}{}", MANY.get(centres)?, a, b)
         }
     };
-    let bonds = if matches!(el, 33 | 51 | 83) { 3 } else { 4 };
+    let bonds = if matches!(el, 15 | 33 | 51 | 83) { 3 } else { 4 };
     let on_chain: HashSet<usize> = path.iter().copied().chain(from).collect();
     let mut sites = 0;
     // Groups for each numbering direction (a substituent is numbered from its free valence).
@@ -18102,7 +18157,11 @@ fn chain_name(namer: &Namer, path: &[usize], bridge: Option<u8>, from: Option<us
     };
     let prefixes = options.into_iter().min_by_key(key)?;
     let same = prefixes.iter().all(|p| p.1 == prefixes[0].1);
-    let omit = !prefixes.is_empty() && ((prefixes.len() == sites && same) || (prefixes.len() == 1 && centres == 2 && from.is_none()));
+    // Two doubly bonded groups, where only the two end atoms have room for one, can be
+    // nowhere else: "ethylidene(methylidene)triphosphoxane", "dibenzylidenedisilane" (P-14.3.4.4).
+    let doubles = path.iter().filter(|&&i| m.el[i] == el).map(|&i| m.adj[i].iter().filter(|x| !on_chain.contains(&x.0) && x.1 == 2).count()).sum::<usize>();
+    let ends_only = prefixes.len() == 2 && doubles == 2 && (centres == 2 || bonds == 3) && (from.is_none() || bonds == 4);
+    let omit = !prefixes.is_empty() && ((prefixes.len() == sites && same) || (prefixes.len() == 1 && centres == 2 && from.is_none()) || ends_only);
     let body = format!("{}{}", assemble_list(&prefixes, omit), stem);
     Some(match from {
         None => body,
@@ -19538,6 +19597,8 @@ impl<'a> Namer<'a> {
                     k += 1;
                 }
                 [x] if m.is_c(*x) => break Some(*x),
+                // A silyl end: "(disilanyldisulfanyl)".
+                [x] if k > 1 && matches!(m.el[*x], 14 | 32 | 50 | 82) && m.chg[*x] == 0 && m.sys_of[*x].is_none() => break Some(*x),
                 // The end –OH, or –SH, –SeH, –TeH of another element than the chain's:
                 // "hydroxysulfanyl", "hydroxyselanyl", "selanylsulfanyl" (P-63.4.2.2).
                 [x] if matches!(el, 16 | 34 | 52) && matches!(m.el[*x], 8 | 16 | 34 | 52) && m.chg[*x] == 0 && m.sys_of[*x].is_none() && m.deg(*x) == 1 && m.iso[*x] == 0 => {

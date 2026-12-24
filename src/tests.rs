@@ -7924,6 +7924,31 @@ fn second_order_peri_prefixes_and_spiro_leftovers() {
     }
 }
 
+/// Silyl peroxides and polysulfides, and phosphorus atoms joined by a chalcogen (P-21.2.3.1);
+/// two doubly bonded groups that only the end atoms can carry take no locants (P-14.3.4.4).
+#[test]
+fn silyl_chalcogen_chains_and_phosphoxanes() {
+    for (smi, want) in [
+        ("[SiH2]([SiH3])SS[SiH2][Si](C)(C)C", "2-(disilanyldisulfanyl)-1,1,1-trimethyldisilane"),
+        ("[SiH2]([SiH3])COO[SiH2][SiH3]", "[(disilanylmethyl)peroxy]disilane"),
+        ("[SiH3]SSC", "(methyldisulfanyl)silane"),
+        ("[SiH3]OOC", "(methylperoxy)silane"),
+        ("CC=POPOP=C", "[(Ξ)-ethylidene](methylidene)triphosphoxane"),
+        ("CPOPC", "1,3-dimethyldiphosphoxane"),
+        ("CPSPC", "1,3-dimethyldiphosphathiane"),
+        ("C=[SiH][SiH]=C", "dimethylidenedisilane"),
+        ("Cl[SiH2][SiH]=CC", "1-chloro-2-[(Ξ)-ethylidene]disilane"),
+    ] {
+        let d = formats::parse_smiles(smi).unwrap();
+        assert_eq!(crate::names::structure_names(&d).0.as_deref(), Some(want), "{smi}");
+        let back = crate::names::name_to_structure(want).unwrap_or_else(|| panic!("{want} not read"));
+        assert!(crate::names::same_structure(&back, &d), "{want}");
+    }
+    let d = formats::parse_smiles("CC=POPOP=C").unwrap();
+    let back = crate::names::name_to_structure("ethylidene(methylidene)triphosphoxane").unwrap();
+    assert!(crate::names::same_structure(&back, &d));
+}
+
 /// P-1 gaps: halogens on chalcogens and nitrogen, locants dropped where every position carries
 /// the same group (P-14.3.4.5), ylidene groups on Si and P, nitrile oxides, units joined by
 /// their amine nitrogen (P-15.3.2.4.1, P-62.2.5.2).

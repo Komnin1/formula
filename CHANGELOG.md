@@ -13,6 +13,12 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.164
+
+- Peroxides and polysulfides that end on silicon: "[(disilanylmethyl)peroxy]disilane", "2-(disilanyldisulfanyl)-1,1,1-trimethyldisilane", "(methylperoxy)silane".
+- Phosphorus atoms joined by oxygen, sulfur, selenium or tellurium in an open chain: "1,3-dimethyldiphosphoxane", "ethylidene(methylidene)triphosphoxane" (P-21.2.3.1).
+- No locants for two doubly bonded groups that only the end atoms of a chain can carry: "dimethylidenedisilane" (P-14.3.4.4).
+
 ## 0.0.163
 
 - No locants where every substitutable hydrogen is replaced by the same group (P-14.3.4.5): "hexachloroethane", "hexafluorobenzene", "heptafluorobutanoic acid", "octafluoropropanimidamide", "tetrafluorourea", "(pentafluorophenyl)methanol", "1-chloro-2-(pentafluoroethyl)benzene". The reader takes these names, and no longer guesses the places of a partly substituted ring named without locants.
