@@ -7839,6 +7839,54 @@ fn reads_multiplicative_acids_of_phosphorus() {
 }
 
 
+/// The prefixes of the imidic, hydrazonic and peroxy acids on a ring (P-65.1.3, P-65.1.4.2),
+/// thio acids on a ring nitrogen, and the imidic, hydrazonic and peroxy acids with a
+/// chalcogen (P-65.1.5.1, P-65.1.5.3): both ways round.
+#[test]
+fn acid_prefixes_on_rings_and_replaced_imidic_and_peroxy_acids() {
+    for (smi, want) in [
+        ("OC(=N)C1C(CCC1)C(=O)O", "2-(C-hydroxycarbonimidoyl)cyclopentane-1-carboxylic acid"),
+        ("OC(=N)C1=CC=C(C(=O)O)C=C1", "4-(C-hydroxycarbonimidoyl)benzoic acid"),
+        ("OC(=NO)C1=CC=C(C(=O)O)C=C1", "4-(C,N-dihydroxycarbonimidoyl)benzoic acid"),
+        ("OC(=NN)C1=CC=C(C(=O)O)C=C1", "4-[(Ξ)-C-hydroxycarbonohydrazonoyl]benzoic acid"),
+        ("OC(=O)c1ccc(cc1)C(=N)S", "4-(C-sulfanylcarbonimidoyl)benzoic acid"),
+        ("C(=O)(OO)C1=C(C(=O)O)C=CC=C1", "2-carbonoperoxoylbenzoic acid"),
+        ("[Cl-].C(=O)(OO)C=1C=[NH+]C=CC1", "3-carbonoperoxoylpyridin-1-ium chloride"),
+        // At the end of a chain the plain prefixes stay.
+        ("OC(=O)CCC(=N)O", "4-hydroxy-4-iminobutanoic acid"),
+        ("OC(=O)CCC(=O)OO", "4-hydroperoxy-4-oxobutanoic acid"),
+        ("N1(CCCCC1)C(=S)S", "piperidine-1-carbodithioic acid"),
+        ("OC(=S)N1CCCCC1", "piperidine-1-carbothioic O-acid"),
+        ("[SeH]C(=O)N1CCCCC1", "piperidine-1-carboselenoic Se-acid"),
+        ("[SeH]C(=[Se])N1CCOCC1", "morpholine-4-carbodiselenoic acid"),
+        ("C(CCC)(=NN)[SeH]", "(Ξ)-butanehydrazonoselenoic acid"),
+        ("CCCC(=NN)S", "(Ξ)-butanehydrazonothioic acid"),
+        ("ON=C([SeH])C1CCCCC1", "N-hydroxycyclohexanecarboximidoselenoic acid"),
+        ("CC(=NO)S", "N-hydroxyethanimidothioic acid"),
+        ("CC(=N)[SeH]", "ethanimidoselenoic acid"),
+        ("C1=C(C=CC2=CC=CC=C12)C(OO)=S", "naphthalene-2-carboperoxothioic acid"),
+        ("CC(=S)OO", "ethaneperoxothioic acid"),
+        ("CC(=[Se])OO", "ethaneperoxoselenoic acid"),
+    ] {
+        let d = formats::parse_smiles(smi).unwrap();
+        assert_eq!(crate::names::structure_names(&d).0.as_deref(), Some(want), "{smi}");
+        let back = crate::names::name_to_structure(want).unwrap_or_else(|| panic!("{want} not read"));
+        assert!(crate::names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(&d)), "{want}");
+    }
+    // Other spellings the reader takes.
+    for (name, smi) in [
+        ("2-(hydroperoxycarbonyl)benzoic acid", "C(=O)(OO)C1=C(C(=O)O)C=CC=C1"),
+        ("5-carbonoperoxoylpentanoic acid", "OC(=O)CCCCC(=O)OO"),
+        ("3-(C-hydroxycarbonimidoyl)propanoic acid", "OC(=O)CCC(=N)O"),
+        ("4-(C-hydroxycarbonohydrazonoyl)benzoic acid", "OC(=NN)C1=CC=C(C(=O)O)C=C1"),
+        ("butanehydrazonoselenoic acid", "CCCC(=NN)[SeH]"),
+    ] {
+        let d = crate::names::name_to_structure(name).unwrap_or_else(|| panic!("{name} not read"));
+        let want = formats::parse_smiles(smi).unwrap();
+        assert!(crate::names::same_structure(&formats::expand_labels(&d), &formats::expand_labels(&want)), "{name}");
+    }
+}
+
 /// The chalcogen analogues of the carboxylic acid (P-65.1.5.1), and the suffixes that may sit
 /// on a ring nitrogen (P-66.1.2.1, P-66.3.1): both ways round.
 #[test]
@@ -7857,8 +7905,9 @@ fn thio_acids_and_suffixes_on_a_ring_nitrogen() {
         ("O=C(NN)N1CCCCC1", "piperidine-1-carbohydrazide"),
         ("N=C(N)N1CCCCC1", "piperidine-1-carboximidamide"),
         ("S=C(NCc1ccccc1)N1CCSCC1", "N-benzylthiomorpholine-4-carbothioamide"),
+        // The acid halide follows the oxygen one, "piperidine-1-carbonyl fluoride".
+        ("FC(=S)N1CCCCC1", "piperidine-1-carbothioyl fluoride"),
         // Not these: the carbon carries no amide nitrogen of its own.
-        ("FC(=S)N1CCCCC1", "fluoro(piperidin-1-yl)methanethione"),
         ("CC(=O)N1CCCCC1", "1-(piperidin-1-yl)ethan-1-one"),
         ("NC(=N)N", "guanidine"),
         ("S=C(N)N", "thiourea"),

@@ -13,6 +13,12 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.152
+
+- On a ring, the groups of imidic, hydrazonic and peroxy acids are named with the prefixes of P-65.1.3 and P-65.1.4.2: "4-(C-hydroxycarbonimidoyl)benzoic acid", "4-(C,N-dihydroxycarbonimidoyl)benzoic acid", "4-[(Ξ)-C-hydroxycarbonohydrazonoyl]benzoic acid", "2-carbonoperoxoylbenzoic acid". At the end of a chain the plain prefixes stay ("4-hydroxy-4-iminobutanoic acid"). The reader takes these and "(hydroperoxycarbonyl)".
+- Thio and seleno acids on a ring nitrogen are named as the ring's suffix: "piperidine-1-carbodithioic acid", "piperidine-1-carbothioic O-acid", "piperidine-1-carboselenoic Se-acid"; the halide follows, "piperidine-1-carbothioyl fluoride".
+- Imidic, hydrazonic and peroxy acids with sulfur, selenium or tellurium in place of an oxygen are named and read (P-65.1.5.1, P-65.1.5.3): "butanehydrazonoselenoic acid", "N-hydroxycyclohexanecarboximidoselenoic acid", "N-hydroxyethanimidothioic acid", "naphthalene-2-carboperoxothioic acid".
+
 ## 0.0.151
 
 - A typed ester name that does not say which atom carries the organyl group, such as

@@ -3402,6 +3402,8 @@ const GROUPS: &[(&str, &str)] = &[
     ("carboxy", "C(=O)O"),
     // The chalcogen analogues (P-65.2.1.6); where the name leaves the place open, the hydrogen
     // is put on the heavier atom.
+    ("carbonoperoxoyl", "C(=O)OO"),
+    ("hydroperoxycarbonyl", "C(=O)OO"),
     ("dithiocarboxy", "C(=S)S"),
     ("diselenocarboxy", "C(=[Se])[SeH]"),
     ("ditellurocarboxy", "C(=[Te])[TeH]"),
@@ -10265,6 +10267,142 @@ fn chalc_acid_name(d: &Doc) -> Option<String> {
     ok.then_some(out)
 }
 
+/// Whether an atom is in a ring: two of its neighbours are joined by a path that avoids it.
+fn atom_in_ring(d: &Doc, a: usize) -> bool {
+    let nb = d.neighbors(a);
+    nb.iter().any(|&s| {
+        let side = side_atoms(d, s, a);
+        nb.iter().any(|&t| t != s && side.contains(&t))
+    })
+}
+
+/// Thio acids on a ring nitrogen whose sulfur is doubly bonded (P-65.1.5.1):
+/// "piperidine-1-carbodithioic acid", "piperidine-1-carbothioic O-acid". Named through the
+/// compound with C=O.
+fn ring_n_thio_acid_name(d: &Doc) -> Option<String> {
+    if d.atoms.iter().any(|a| a.charge != 0) || d.fragments().len() != 1 {
+        return None;
+    }
+    let groups: Vec<_> = chalc_carbon_groups(d).into_iter().filter(|&(c, x, y, n)| !n && d.atoms[x].el == 16 && matches!(d.atoms[y].el, 8 | 16) && d.neighbors(c).iter().any(|&a| d.atoms[a].el == 7)).collect();
+    let [(_, x, y, _)] = groups[..] else { return None };
+    let mut u = d.clone();
+    u.atoms[x].el = 8;
+    let n = structure_to_name(&u)?;
+    let out = if d.atoms[y].el == 8 {
+        format!("{}carbothioic O-acid", n.strip_suffix("carboxylic acid")?)
+    } else {
+        format!("{}carbodithioic acid", n.strip_suffix("carbothioic S-acid")?)
+    };
+    crate::names::name_to_structure(&out).is_some_and(|b| crate::names::same_structure(&b, d)).then_some(out)
+}
+
+/// The groups C(=N…)–YH and C(=X)–O–OH with Y, X a sulfur, selenium or tellurium: the carbon,
+/// the chalcogen, and whether it is the peroxy kind.
+fn imido_chalc_groups(d: &Doc) -> Vec<(usize, usize, bool)> {
+    let mut out = Vec::new();
+    for c in 0..d.atoms.len() {
+        if d.atoms[c].el != 6 || d.atoms[c].charge != 0 {
+            continue;
+        }
+        let nb = d.neighbors(c);
+        let order = |a: usize| d.find_bond(c, a).map_or(0, |k| d.bonds[k].order);
+        let carbons = nb.iter().filter(|&&a| d.atoms[a].el == 6).count();
+        if carbons > 1 || nb.len() != carbons + 2 {
+            continue;
+        }
+        let heavy = |a: usize| matches!(d.atoms[a].el, 16 | 34 | 52) && d.atoms[a].charge == 0 && d.neighbors(a).len() == 1;
+        let dn = nb.iter().copied().find(|&a| order(a) == 2 && d.atoms[a].el == 7 && d.atoms[a].charge == 0);
+        let yh = nb.iter().copied().find(|&a| order(a) == 1 && heavy(a));
+        let dx = nb.iter().copied().find(|&a| order(a) == 2 && heavy(a));
+        let ooh = nb.iter().copied().find(|&a| {
+            order(a) == 1 && d.atoms[a].el == 8 && d.neighbors(a).len() == 2 && d.neighbors(a).iter().any(|&o| o != c && d.atoms[o].el == 8 && d.neighbors(o).len() == 1 && d.atoms[o].charge == 0)
+        });
+        match (dn, yh, dx, ooh) {
+            (Some(_), Some(y), None, None) => out.push((c, y, false)),
+            (None, None, Some(x), Some(_)) => out.push((c, x, true)),
+            _ => {}
+        }
+    }
+    out
+}
+
+const IMIDO_CHALC_WORDS: &[(&str, &str, bool)] = &[("imidic acid", "imido", false), ("hydrazonic acid", "hydrazono", false), ("peroxoic acid", "peroxo", true)];
+
+/// Imidic, hydrazonic and peroxy acids with a chalcogen in place of an oxygen (P-65.1.5.1,
+/// P-65.1.5.3): "butanehydrazonoselenoic acid", "N-hydroxycyclohexanecarboximidoselenoic
+/// acid", "N-hydroxyethanimidothioic acid", "naphthalene-2-carboperoxothioic acid". Named
+/// through the oxygen acid.
+fn imido_chalc_name(d: &Doc) -> Option<String> {
+    if d.atoms.iter().any(|a| a.charge != 0) || d.fragments().len() != 1 {
+        return None;
+    }
+    let groups = imido_chalc_groups(d);
+    let [(_, y, peroxy)] = groups[..] else { return None };
+    let infix = chalc_pair_infix(8, d.atoms[y].el);
+    let mut u = d.clone();
+    u.atoms[y].el = 8;
+    let n = structure_to_name(&u)?;
+    let out = IMIDO_CHALC_WORDS.iter().filter(|w| w.2 == peroxy).find_map(|(tail, word, _)| n.strip_suffix(tail).map(|h| format!("{h}{word}{infix}ic acid")))?;
+    thread_local!(static CHECKING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+    if CHECKING.with(|c| c.replace(true)) {
+        return Some(out);
+    }
+    let ok = crate::names::name_to_structure(&out).is_some_and(|b| crate::names::same_structure(&b, d));
+    CHECKING.with(|c| c.set(false));
+    ok.then_some(out)
+}
+
+/// The structure of a name with a "C-hydroxycarbonimidoyl"-type prefix (P-65.1.3): read
+/// through the plain prefixes on a methyl group.
+pub(crate) fn carbonimidoyl_prefix_structure(name: &str) -> Option<Doc> {
+    const WORDS: &[(&str, &str)] = &[
+        ("(C,N-dihydroxycarbonimidoyl)", "[hydroxy(hydroxyimino)methyl]"),
+        ("(C-hydroxycarbonimidoyl)", "[hydroxy(imino)methyl]"),
+        ("(C-sulfanylcarbonimidoyl)", "[imino(sulfanyl)methyl]"),
+        ("(C-hydroxycarbonohydrazonoyl)", "[hydrazinylidene(hydroxy)methyl]"),
+        ("[(Ξ)-C-hydroxycarbonohydrazonoyl]", "{[(Ξ)-hydrazinylidene](hydroxy)methyl}"),
+        ("[(E)-C-hydroxycarbonohydrazonoyl]", "{[(E)-hydrazinylidene](hydroxy)methyl}"),
+        ("[(Z)-C-hydroxycarbonohydrazonoyl]", "{[(Z)-hydrazinylidene](hydroxy)methyl}"),
+    ];
+    if !name.contains("carbonimidoyl)") && !name.contains("carbonohydrazonoyl") {
+        return None;
+    }
+    let plain = WORDS.iter().fold(name.to_string(), |t, (a, b)| t.replace(a, b));
+    (plain != name).then(|| crate::names::name_to_structure(&plain)).flatten()
+}
+
+/// The structure of a name `imido_chalc_name` writes.
+pub(crate) fn imido_chalc_structure(name: &str) -> Option<Doc> {
+    for (tail, word, peroxy) in IMIDO_CHALC_WORDS {
+        for (infix, el) in [("thio", 16u8), ("seleno", 34), ("telluro", 52)] {
+            let Some(h) = name.strip_suffix(&format!("{word}{infix}ic acid")) else { continue };
+            let mut d = crate::names::name_to_structure(&format!("{h}{tail}"))?;
+            // The oxygen the chalcogen stands for: the OH of an imidic acid, the C=O of a peroxy acid.
+            let sites: Vec<usize> = (0..d.atoms.len())
+                .filter(|&o| {
+                    if d.atoms[o].el != 8 || d.neighbors(o).len() != 1 {
+                        return false;
+                    }
+                    let c = d.neighbors(o)[0];
+                    let order = |a: usize| d.find_bond(c, a).map_or(0, |k| d.bonds[k].order);
+                    if d.atoms[c].el != 6 {
+                        return false;
+                    }
+                    if *peroxy {
+                        order(o) == 2 && d.neighbors(c).iter().any(|&a| a != o && d.atoms[a].el == 8 && d.neighbors(a).iter().any(|&b| b != c && d.atoms[b].el == 8))
+                    } else {
+                        order(o) == 1 && d.neighbors(c).iter().any(|&a| order(a) == 2 && d.atoms[a].el == 7)
+                    }
+                })
+                .collect();
+            let [o] = sites[..] else { return None };
+            d.atoms[o].el = el;
+            return Some(d);
+        }
+    }
+    None
+}
+
 /// The carbon acid groups with a chalcogen in place of oxygen, C(=X)–Y: the carbon, X, and Y
 /// (a chalcogen with hydrogen or one carbon group; a nitrogen for an amide, `true` then).
 fn chalc_carbon_groups(d: &Doc) -> Vec<(usize, usize, usize, bool)> {
@@ -10285,6 +10423,13 @@ fn chalc_carbon_groups(d: &Doc) -> Vec<(usize, usize, usize, bool)> {
         let ns: Vec<usize> = nb.iter().copied().filter(|&a| order(a) == 1 && d.atoms[a].el == 7 && d.atoms[a].charge == 0).collect();
         let carbons = nb.iter().filter(|&&a| d.atoms[a].el == 6).count();
         let ([x], true) = (&xs[..], carbons <= 1) else { continue };
+        // On a ring nitrogen the group is the ring's suffix: "piperidine-1-carboselenoic Se-acid".
+        if let ([y], [n], 0, 3) = (&ys[..], &ns[..], carbons, nb.len()) {
+            if atom_in_ring(d, *n) && d.neighbors(*y).len() == 1 {
+                out.push((c, *x, *y, false));
+            }
+            continue;
+        }
         match (&ys[..], &ns[..]) {
             ([y], []) if nb.len() == carbons + 2 => out.push((c, *x, *y, false)),
             ([], [n]) if nb.len() == carbons + 2 => out.push((c, *x, *n, true)),
@@ -11270,6 +11415,12 @@ pub fn structure_to_name(d: &Doc) -> Option<String> {
         return Some(n);
     }
     if let Some(n) = chalc_diester_name(d) {
+        return Some(n);
+    }
+    if let Some(n) = ring_n_thio_acid_name(d) {
+        return Some(n);
+    }
+    if let Some(n) = imido_chalc_name(d) {
         return Some(n);
     }
     if let Some(n) = seleno_carbon_name(d) {
@@ -19997,6 +20148,10 @@ impl<'a> Namer<'a> {
                 }
                 // A substituted chalcogen group is enclosed: "[(methylsulfanyl)carbonyl]".
                 let inner = strip_paren(r);
+                // –C(=O)–OOH: "2-carbonoperoxoylbenzoic acid" (P-65.1.4.2).
+                if inner == "hydroperoxy" && m.is_c(a) {
+                    return Some("carbonoperoxoyl".into());
+                }
                 if ["sulfanyl", "selanyl", "tellanyl"].iter().any(|e| inner.ends_with(e) && inner != *e) {
                     return Some(format!("({}carbonyl)", paren_if_complex(inner)));
                 }
@@ -20015,6 +20170,28 @@ impl<'a> Namer<'a> {
                 return fin("oxamoyl".to_string());
             }
             return fin(format!("({}{})", assemble_list(&rest, n == 1), base));
+        }
+        // The groups of the imidic and hydrazonic acids on a ring: "(C-hydroxycarbonimidoyl)",
+        // "(C,N-dihydroxycarbonimidoyl)", "(C-hydroxycarbonohydrazonoyl)" (P-65.1.3.1.2,
+        // P-65.1.3.2.2, P-65.1.3.3.2). At the end of a chain the plain prefixes stay.
+        if n == 1 && at == 1 && ob == 1 && m.is_c(a) && doubles.is_empty() && triples.is_empty() && subs.len() == 2 && subs.iter().all(|x| x.0 == "1") {
+            let mut names: Vec<&str> = subs.iter().map(|x| strip_paren(&x.1)).collect();
+            names.sort();
+            match names[..] {
+                ["hydroxy", "imino"] => return Some("(C-hydroxycarbonimidoyl)".into()),
+                ["hydroxy", "hydroxyimino"] => return Some("(C,N-dihydroxycarbonimidoyl)".into()),
+                ["imino", "sulfanyl"] => return Some("(C-sulfanylcarbonimidoyl)".into()),
+                _ => {}
+            }
+            // The hydrazone's own configuration is cited in front of the prefix.
+            if let Some(hz) = names.iter().find(|x| x.ends_with("hydrazinylidene")).filter(|_| names.contains(&"hydroxy")) {
+                let desc = hz.strip_suffix("hydrazinylidene").map(|h| h.trim_end_matches('-'))?;
+                match desc {
+                    "" => return Some("(C-hydroxycarbonohydrazonoyl)".into()),
+                    "(Ξ)" | "(E)" | "(Z)" => return Some(format!("({desc}-C-hydroxycarbonohydrazonoyl)")),
+                    _ => {}
+                }
+            }
         }
         // The acyl groups of the chalcogen acids, the same shapes with "thioyl" in place of
         // "oyl" (P-65.1.5.1, P-66.6.3): "ethanethioyl", "(methaneselenoyl)",
