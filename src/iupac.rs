@@ -1053,6 +1053,12 @@ fn without_set_off_thio(name: &str) -> Option<String> {
 }
 
 pub fn name_to_smiles(name: &str) -> Option<String> {
+    // "adamantane" and "cubane" are read as the von Baeyer names they stand for (P-23.7).
+    for (short, long) in [("adamantan", "tricyclo[3.3.1.1³,⁷]decan"), ("cuban", "pentacyclo[4.2.0.0²,⁵.0³,⁸.0⁴,⁷]octan")] {
+        if name.contains(short) {
+            return name_to_smiles(&name.replace(short, long));
+        }
+    }
     if let Some(plain) = without_unspecified(name) {
         return name_to_smiles(&plain);
     }
@@ -12092,10 +12098,38 @@ pub fn structure_to_name_with(d: &Doc, change: impl Fn(String) -> String) -> Opt
     Some(nest_enclosures(&change(carbamates(&name))))
 }
 
+/// Retained names the systematic name is turned into at the end: "adamantane" and "cubane"
+/// (P-23.7, same numbering as the von Baeyer names), and "toluene", which is preferred only
+/// unsubstituted (P-22.1.3). The xylenes wait for their words in the other languages.
+fn retained_parents(name: &str) -> String {
+    match name {
+        "methylbenzene" => return "toluene".into(),
+        _ => {}
+    }
+    let mut out = name.to_string();
+    for (long, short) in [("tricyclo[3.3.1.1³,⁷]decan", "adamantan"), ("pentacyclo[4.2.0.0²,⁵.0³,⁸.0⁴,⁷]octan", "cuban")] {
+        let mut from = 0;
+        while let Some(k) = out[from..].find(long).map(|k| k + from) {
+            // Not after a replacement prefix ("2-oxatricyclo…") and not a longer stem ("decano").
+            let before_ok = !["oxa", "thia", "selena", "tellura", "aza", "phospha", "arsa", "sila", "germa", "stanna", "bora"].iter().any(|a| out[..k].ends_with(a));
+            let after = &out[k + long.len()..];
+            let after_ok = after.starts_with('e') || after.starts_with('-') || after.starts_with("yl") || after.starts_with("ol") || after.starts_with("amine") || after.starts_with("one");
+            if before_ok && after_ok {
+                out.replace_range(k..k + long.len(), short);
+                from = k + short.len();
+            } else {
+                from = k + long.len();
+            }
+        }
+    }
+    out
+}
+
 /// Esters and the acid of carbamic acid by its retained name (P-66.1.1.4.3): "tert-butyl
 /// (2-hydroxyethyl)carbamate", "methyl dimethylcarbamate", not "…aminoformate". The name is
 /// still written with ( ) only.
 fn carbamates(name: &str) -> String {
+    let name = &retained_parents(name);
     // Several –S–SH groups are counted with "bis": "benzene-1,4-bis(dithioperoxol)".
     let mut counted = name.to_string();
     for w in ["dithioperoxol", "diselenoperoxol", "ditelluroperoxol"] {

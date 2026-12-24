@@ -13,6 +13,13 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.155
+
+- Retained parent hydrides (P-2): "toluene" (unsubstituted only), "adamantane" and "cubane" with their derivatives ("adamantan-1-ol"), "1,2-oxazolidine" and "1,2-thiazolidine".
+- The phosphorus and arsenic analogues of the nitrogen ring systems are named and read (Table 2.9): phosphindole, isophosphindole, phosphindolizine, phosphinoline, isophosphinoline, phosphinolizine, acridophosphine, phosphanthridine and their arsenic counterparts.
+- Three-membered rings: "irene" unless nitrogen is the only heteroatom ("oxazirene"), and no locants for the heteroatoms ("3H-diazirine", "diaziridine"); the older spellings are read.
+- Chains of 61 to 100 carbons are named and read ("heptacontane", "hectane").
+
 ## 0.0.154
 
 - Anhydrides (P-65.7): sulfinic anhydrides are named ("benzenesulfinic ethanesulfonic anhydride"), as are "acetic cyanic anhydride" and anhydrides of compounds drawn with a charged nitro group.

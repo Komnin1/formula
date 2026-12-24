@@ -160,6 +160,8 @@ pub(crate) fn hw_name_as(els: &[u8], saturated: bool) -> Option<String> {
         return None;
     }
     let has_n = els.contains(&7);
+    // "irine" only where nitrogen is the one kind of heteroatom: "oxazirene" (P-22.2.2.1.4).
+    let only_n = has_n && els.iter().all(|&e| e == 6 || e == 7);
     let present: Vec<(u8, &str)> = HETERO.iter().copied().filter(|h| els.contains(&h.0)).collect();
     let last = present.last()?.0;
     let stem = match (n, saturated) {
@@ -171,7 +173,7 @@ pub(crate) fn hw_name_as(els: &[u8], saturated: bool) -> Option<String> {
         (8, true) => "ocane",
         (9, true) => "onane",
         (_, true) => "ecane",
-        (3, false) => if has_n { "irine" } else { "irene" },
+        (3, false) => if only_n { "irine" } else { "irene" },
         (4, false) => "ete",
         (5, false) => "ole",
         (6, false) => if matches!(last, 5 | 15 | 33 | 51) { "inine" } else { "ine" },
@@ -217,7 +219,8 @@ pub(crate) fn hw_name_as(els: &[u8], saturated: bool) -> Option<String> {
     push(&mut text, stem);
     // Locants in the order the prefixes are cited: "1,6,2-dioxazepane" (P-22.2.2.1.3).
     let locs: Vec<String> = present.iter().flat_map(|h| (0..n).filter(move |&k| els[k] == h.0)).map(|k| (k + 1).to_string()).collect();
-    Some(if locs.len() == 1 { text } else { format!("{}-{}", locs.join(","), text) })
+    // In a three-membered ring two heteroatoms can only be neighbours: "oxazirene", "diazirine".
+    Some(if locs.len() == 1 || n == 3 { text } else { format!("{}-{}", locs.join(","), text) })
 }
 
 /// Numbering of a heteromonocycle: locant 1 for the heteroatom first in the order O, S, N, P,
@@ -364,6 +367,17 @@ pub(crate) fn read_hw_els(name: &str) -> Option<Vec<u8>> {
 /// A Hantzsch–Widman name as read ("1,3,5-trithiane", "oxocane"): every way of placing the
 /// heteroatoms that gives this name back.
 fn read_hw(name: &str) -> Option<Comp> {
+    // A three-membered ring is written without locants ("oxazirene", "diaziridine"); the
+    // older spelling with them is read too.
+    if !name.contains('-') {
+        if let Some(c) = ["1,2-", "1,2,3-"].iter().find_map(|l| read_hw_with(&format!("{l}{name}"), true)) {
+            return Some(c);
+        }
+    }
+    read_hw_with(name, false)
+}
+
+fn read_hw_with(name: &str, three_only: bool) -> Option<Comp> {
     let (locs, rest): (Vec<usize>, &str) = match name.split_once('-') {
         Some((l, r)) => (l.split(',').map(|x| x.parse().ok()).collect::<Option<_>>()?, r),
         None => (vec![1], name),
@@ -371,7 +385,7 @@ fn read_hw(name: &str) -> Option<Comp> {
     if locs.is_empty() || locs.len() > 10 || rest.contains(|c: char| !c.is_ascii_lowercase()) {
         return None;
     }
-    for n in 3..=10usize {
+    for n in 3..=(if three_only { 3 } else { 10usize }) {
         if locs.iter().any(|&l| l == 0 || l > n) {
             continue;
         }
@@ -394,7 +408,8 @@ fn read_hw(name: &str) -> Option<Comp> {
                 c /= named.len();
             }
             for saturated in [true, false] {
-            if hw_name_as(&els, saturated).as_deref() == Some(name) {
+            let made = hw_name_as(&els, saturated);
+            if made.as_deref() == Some(name) || (n == 3 && made.as_deref() == Some(rest)) {
                 // Also the numbering the namer would choose.
                 let best = (0..n).flat_map(|s| [true, false].map(move |d| (s, d))).map(|(s, d)| {
                     let e: Vec<u8> = (0..n).map(|i| els[if d { (s + i) % n } else { (s + n - i) % n }]).collect();

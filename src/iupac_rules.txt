@@ -143,6 +143,46 @@
 58 | octapentacont
 59 | nonapentacont
 60 | hexacont
+61 | henhexacont
+62 | dohexacont
+63 | trihexacont
+64 | tetrahexacont
+65 | pentahexacont
+66 | hexahexacont
+67 | heptahexacont
+68 | octahexacont
+69 | nonahexacont
+70 | heptacont
+71 | henheptacont
+72 | doheptacont
+73 | triheptacont
+74 | tetraheptacont
+75 | pentaheptacont
+76 | hexaheptacont
+77 | heptaheptacont
+78 | octaheptacont
+79 | nonaheptacont
+80 | octacont
+81 | henoctacont
+82 | dooctacont
+83 | trioctacont
+84 | tetraoctacont
+85 | pentaoctacont
+86 | hexaoctacont
+87 | heptaoctacont
+88 | octaoctacont
+89 | nonaoctacont
+90 | nonacont
+91 | hennonacont
+92 | dononacont
+93 | trinonacont
+94 | tetranonacont
+95 | pentanonacont
+96 | hexanonacont
+97 | heptanonacont
+98 | octanonacont
+99 | nonanonacont
+100 | hect
 
 [replacement_prefixes]
 # P-21.2.4 (skeletal replacement, 'a' prefixes) and P-22.2.2.1 (Hantzsch–Widman), Table 2.4,

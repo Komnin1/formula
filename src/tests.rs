@@ -1614,8 +1614,8 @@ fn part_rotation_marks_and_steered_rings() {
 fn bridged_caged_and_fused_ring_names() {
     let iupac = |smi: &str| crate::names::structure_names(&formats::parse_smiles(smi).unwrap()).0.unwrap_or_default();
     assert_eq!(iupac("C1CC2CCC1C2"), "bicyclo[2.2.1]heptane");
-    assert_eq!(iupac("C1C2CC3CC1CC(C2)C3"), "tricyclo[3.3.1.1³,⁷]decane");
-    assert_eq!(iupac("C12C3C4C1C5C2C3C45"), "pentacyclo[4.2.0.0²,⁵.0³,⁸.0⁴,⁷]octane");
+    assert_eq!(iupac("C1C2CC3CC1CC(C2)C3"), "adamantane");
+    assert_eq!(iupac("C12C3C4C1C5C2C3C45"), "cubane");
     assert_eq!(iupac("CN1C2CCC1CC(O)C2"), "8-methyl-8-azabicyclo[3.2.1]octan-3-ol");
     assert_eq!(iupac("CC1(C)C2CCC1(C)C(=O)C2"), "1,7,7-trimethylbicyclo[2.2.1]heptan-2-one");
     assert_eq!(iupac("CC1=CCC2CC1C2(C)C"), "2,6,6-trimethylbicyclo[3.1.1]hept-2-ene");
@@ -3590,7 +3590,7 @@ fn catafused_systems_are_numbered_by_the_rules() {
     // Pyrene is not among them: its numbering falls out of the rules once the system is drawn.
     // Chrysene is: the rules as written orient it with its upper terminal ring to the right,
     // which numbers it the other way round, while the book itself writes "chrysene-6,12-dione".
-    let retained = ["purine", "anthracene", "phenanthrene", "acridine", "xanthene", "thioxanthene", "carbazole", "cyclopenta[a]phenanthrene", "chrysene"];
+    let retained = ["purine", "anthracene", "phenanthrene", "acridine", "acridophosphine", "acridarsine", "xanthene", "thioxanthene", "carbazole", "cyclopenta[a]phenanthrene", "chrysene"];
     let (mut checked, mut kept) = (0, 0);
     for t in crate::hetero::TEMPLATES {
         let n = t.atoms.len();
@@ -7774,7 +7774,7 @@ fn names_fixed_after_the_new_structures_check() {
         ("CC(=O)N=S(C)c1ccccc1", "N-[methyl(phenyl)-λ⁴-sulfanylidene]acetamide"),
         ("CN=S(=O)(CC(C)C)c1ccccc1", "(N-methyl-2-methylpropane-1-sulfonimidoyl)benzene"),
         ("N#CC(=S)Nc1cccc(C(=O)OCC)c1", "ethyl 3-{[cyano(sulfanylidene)methyl]amino}benzoate"),
-        ("C12(CC3CC(CC(C1)C3)C2)OSC(C(F)F)(F)F", "1-{[(1,1,2,2-tetrafluoroethyl)sulfanyl]oxy}tricyclo[3.3.1.1³,⁷]decane"),
+        ("C12(CC3CC(CC(C1)C3)C2)OSC(C(F)F)(F)F", "1-{[(1,1,2,2-tetrafluoroethyl)sulfanyl]oxy}adamantane"),
         ("c1ccccc1C(c1ccccc1)(c1ccccc1)OOC(c1ccccc1)(c1ccccc1)c1ccccc1", "{diphenyl[(triphenylmethyl)peroxy]methyl}benzene"),
         ("C1C[BH-]2CCCC12", "1-borabicyclo[3.2.0]heptan-1-uide"),
         ("[13CH3]OC", "methoxy(¹³C)methane"),
@@ -7838,6 +7838,44 @@ fn reads_multiplicative_acids_of_phosphorus() {
     }
 }
 
+
+/// Retained parent hydrides of P-2: toluene, adamantane and cubane, the phosphorus and arsenic
+/// analogues of the nitrogen ring systems (Table 2.9), the saturated 1,2-azoles, the endings
+/// of three-membered rings, and chains past sixty carbons. Both ways round.
+#[test]
+fn retained_parent_hydrides_of_p_2() {
+    let c70 = "C".repeat(70);
+    for (smi, want) in [
+        ("Cc1ccccc1", "toluene"),
+        ("Cc1ccccc1Cl", "1-chloro-2-methylbenzene"),
+        ("C12CC3CC(CC(C1)C3)C2", "adamantane"),
+        ("OC12CC3CC(CC(C1)C3)C2", "adamantan-1-ol"),
+        ("C1C2CC3CC1CC(C2)C3=O", "adamantan-2-one"),
+        ("C12C3C4C5C3C1C5C24", "cubane"),
+        ("O1NCCC1", "1,2-oxazolidine"),
+        ("S1NCCC1", "1,2-thiazolidine"),
+        ("O1N=C1", "oxazirene"),
+        ("C1N=N1", "3H-diazirine"),
+        ("P1C=CC2=CC=CC=C12", "1H-phosphindole"),
+        ("C=1[AsH]C=C2C=CC=CC12", "2H-isoarsindole"),
+        ("C=1C=CP2C=CC=CC12", "phosphindolizine"),
+        ("P1=CC=CC2=CC=CC=C12", "phosphinoline"),
+        ("C1=[As]C=CC2=CC=CC=C12", "isoarsinoline"),
+        ("C=1C=CCP2C=CC=CC12", "4H-phosphinolizine"),
+        ("C1=CC=CC2=PC3=CC=CC=C3C=C12", "acridophosphine"),
+        ("C1=CC=CC2=[As]C3=CC=CC=C3C=C12", "acridarsine"),
+        ("C1=CC=CC2=PC=C3C=CC=CC3=C12", "phosphanthridine"),
+        (c70.as_str(), "heptacontane"),
+    ] {
+        let d = formats::parse_smiles(smi).unwrap();
+        assert_eq!(crate::names::structure_names(&d).0.as_deref(), Some(want), "{smi}");
+        let back = crate::names::name_to_structure(want).unwrap_or_else(|| panic!("{want} not read"));
+        assert!(crate::names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(&d)), "{want}");
+    }
+    for name in ["1,2-oxazirene", "3H-1,2-diazirine", "hectane", "tricyclo[3.3.1.1³,⁷]decane"] {
+        assert!(crate::names::name_to_structure(name).is_some(), "{name}");
+    }
+}
 
 /// Anhydrides of P-65.7: sulfinic ones, the senior link first, thioperoxyanhydrides,
 /// dianhydrides, and a free acid group senior to the anhydride. Both ways round.
