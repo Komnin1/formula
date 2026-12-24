@@ -13,6 +13,17 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.151
+
+- A typed ester name that does not say which atom carries the organyl group, such as
+  "methyl ethanethioate", is drawn as both esters with "and/or" between them
+  (O-methyl and S-methyl ethanethioate). Such esters do not interconvert, so the name
+  stands for either. It was not read before. The same for selenium and tellurium
+  ("methyl ethaneselenoate") and for the sulfonic kind ("methyl methanesulfonothioate",
+  which was read as the O-ester alone).
+- The acids are different: their two forms interconvert, so a name without the letter
+  ("ethanethioic acid") is drawn in one form, the hydrogen on the heavier atom.
+
 ## 0.0.150
 
 - Esters of a polybasic thio, seleno or telluro acid whose groups sit on unlike atoms

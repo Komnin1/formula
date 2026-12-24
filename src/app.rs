@@ -1152,7 +1152,7 @@ impl App {
             } else if text.trim_start().starts_with("<?xml") || text.contains("<CDXML") {
                 cdx::read_cdxml(text).ok()
             } else {
-                formats::parse_smiles(text).ok().or_else(|| names::name_to_structure(text))
+                formats::parse_smiles(text).ok().or_else(|| names::name_to_drawing(text))
             }
         });
         match part {
@@ -3290,7 +3290,7 @@ impl App {
         let r = ui.add(egui::TextEdit::singleline(&mut self.name_input).hint_text(tr("name")).desired_width(f32::INFINITY));
         let go = ui.button(tr("Insert Structure")).clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)));
         if go && !self.name_input.trim().is_empty() {
-            match names::name_to_structure(&self.name_input).or_else(|| parse_alkane_name(&self.name_input)) {
+            match names::name_to_drawing(&self.name_input).or_else(|| parse_alkane_name(&self.name_input)) {
                 Some(d) => {
                     let n = self.name_input.clone();
                     self.insert_doc(d, &trf!("Inserted {}", n));

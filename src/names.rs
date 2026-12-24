@@ -149,6 +149,75 @@ pub fn all_names() -> impl Iterator<Item = &'static (&'static str, &'static str)
     COMMON.iter().chain(crate::inorganic::NAMES.iter()).chain(crate::compounds::MORE.iter())
 }
 
+/// What a typed name is drawn as: its structure, or, for an ester of a thio, seleno or telluro
+/// acid whose name does not say which atom carries the organyl group ("methyl
+/// ethanethioate"), each of the esters it may be, with "and/or" between them. The acids
+/// themselves interconvert and are drawn in one form; the esters do not (P-65.6.3.3.7).
+pub fn name_to_drawing(name: &str) -> Option<Doc> {
+    ester_alternatives(name).or_else(|| name_to_structure(name))
+}
+
+/// The esters an unlettered name may stand for, side by side. None when the name says the
+/// atom, or names one structure only.
+fn ester_alternatives(name: &str) -> Option<Doc> {
+    let t = name.trim();
+    let (words, acid) = t.rsplit_once(' ')?;
+    let low = acid.to_lowercase();
+    if !["thioate", "selenoate", "telluroate"].iter().any(|e| low.contains(e)) {
+        return None;
+    }
+    // A letter in front of any organyl word: the name says where its group is.
+    if words.split(' ').any(|w| w.split_once('-').is_some_and(|(l, _)| l.split(',').all(|x| ["O", "S", "Se", "Te"].contains(&x)))) {
+        return None;
+    }
+    let mut alts: Vec<Doc> = Vec::new();
+    for l in ["O", "S", "Se", "Te"] {
+        if let Some(d) = name_to_structure(&format!("{l}-{t}")).map(|d| formats::expand_labels(&d)) {
+            if d.fragments().len() == 1 && !alts.iter().any(|a| same_structure(a, &d)) {
+                alts.push(d);
+            }
+        }
+    }
+    if alts.len() < 2 {
+        return None;
+    }
+    // The name read by itself, where it reads, must be one of them.
+    if let Some(d) = name_to_structure(t) {
+        let d = formats::expand_labels(&d);
+        if !alts.iter().any(|a| same_structure(a, &d)) {
+            return None;
+        }
+    }
+    let size = 12.0;
+    let gap = crate::doc::BOND_LEN * 3.5;
+    let mut out = Doc::default();
+    let mut x = 0.0f32;
+    for (k, a) in alts.iter().enumerate() {
+        let b = a.bounds_of(None)?;
+        if k > 0 {
+            out.captions.push(crate::doc::Caption {
+                pos: egui::pos2(x + gap / 2.0 - size * 1.4, -size * 0.6),
+                text: "and/or".into(),
+                size,
+                bold: false,
+                italic: false,
+                serif: false,
+                formula: false,
+                color: None,
+                extra: None,
+                seq: None,
+                align: Default::default(),
+                marks: Vec::new(),
+                grouped: 0,
+            });
+            x += gap;
+        }
+        out.merge(a, egui::vec2(x - b.min.x, -b.center().y));
+        x += b.width();
+    }
+    Some(out)
+}
+
 /// Make a structure from a name: the built-in list first, then a systematic (IUPAC) name,
 /// then simple alkanes and SMILES. Returns None when the name can't be read.
 pub fn name_to_structure(name: &str) -> Option<Doc> {

@@ -7225,6 +7225,36 @@ fn sulfonic_acid_replacement_prefixes_salts_and_esters() {
     }
 }
 
+/// An ester name that does not say which atom carries the group is drawn as each ester it may
+/// be, with "and/or" between; an acid name of that kind is drawn in one form.
+#[test]
+fn unlettered_chalcogen_ester_names_draw_every_ester() {
+    for (name, want) in [
+        ("methyl ethanethioate", vec!["O-methyl ethanethioate", "S-methyl ethanethioate"]),
+        ("ethyl benzenecarbothioate", vec!["O-ethyl benzenecarbothioate", "S-ethyl benzenecarbothioate"]),
+        ("methyl ethaneselenoate", vec!["O-methyl ethaneselenoate", "Se-methyl ethaneselenoate"]),
+        ("ethyl hexaneselenothioate", vec!["S-ethyl hexaneselenothioate", "Se-ethyl hexaneselenothioate"]),
+        ("methyl methanesulfonothioate", vec!["O-methyl methanesulfonothioate", "S-methyl methanesulfonothioate"]),
+    ] {
+        let d = names::name_to_drawing(name).unwrap_or_else(|| panic!("{} not drawn", name));
+        let parts = d.fragments();
+        assert_eq!(parts.len(), want.len(), "{}", name);
+        assert_eq!(d.captions.iter().filter(|c| c.text == "and/or").count(), want.len() - 1, "{}", name);
+        let mut got: Vec<String> = parts
+            .iter()
+            .map(|f| names::structure_names(&d.extract(&crate::doc::Selection { atoms: f.iter().copied().collect(), ..Default::default() })).0.unwrap_or_default())
+            .collect();
+        got.sort();
+        assert_eq!(got, want, "{}", name);
+    }
+    // One structure: a lettered name, an ester with both atoms alike, an acid, an oxygen ester.
+    for name in ["S-methyl ethanethioate", "methyl ethane(dithioate)", "ethanethioic acid", "methyl acetate", "methyl thiophene-2-carboxylate"] {
+        let d = names::name_to_drawing(name).unwrap_or_else(|| panic!("{} not drawn", name));
+        assert_eq!(d.fragments().len(), 1, "{}", name);
+        assert!(d.captions.is_empty(), "{}", name);
+    }
+}
+
 /// Chalcogen acid groups beside a senior group, and several of them in one compound
 /// (P-65.1.5.2, P-65.2.1.6).
 #[test]
