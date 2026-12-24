@@ -439,7 +439,19 @@ fn cite(name: &str) -> String {
 
 /// Letters only, for citing the components in alphanumerical order.
 fn alpha(name: &str) -> String {
-    name.chars().filter(|c| c.is_ascii_alphabetic()).collect()
+    // The italic fusion letters in brackets count only after the Roman letters:
+    // "cyclopentane" comes before "cyclopenta[b]pyran" (P-14.5, P-24.5.3).
+    let mut depth = 0;
+    let mut out = String::new();
+    for c in name.chars() {
+        match c {
+            '[' => depth += 1,
+            ']' => depth -= 1,
+            _ if depth == 0 && c.is_ascii_alphabetic() => out.push(c),
+            _ => {}
+        }
+    }
+    out
 }
 
 /// "4a" in the component cited at `level`: "4″a" (the primes go after the number; four or
@@ -665,7 +677,7 @@ fn compose(chain: &[Comp], joins: &[Join], repl: &[(usize, u8)]) -> Option<&'sta
     // ("…-13-ium", the "13-aza" of the carbon-named component).
     let spiro_at: Vec<usize> = joins.iter().map(|j| idx[j.0][j.1]).collect();
     for &(p, el) in repl {
-        if p >= count || els[p] != 6 || !(ene.contains(&p) || (el == 7 && spiro_at.contains(&p))) || !HETERO.iter().any(|h| h.0 == el) {
+        if p >= count || els[p] != 6 || !(ene.contains(&p) || (matches!(el, 7 | 14 | 32 | 50 | 15 | 33 | 16 | 34 | 52) && spiro_at.contains(&p))) || !HETERO.iter().any(|h| h.0 == el) {
             return None;
         }
         els[p] = el;
@@ -746,7 +758,9 @@ fn ring_maps(atoms: &[usize], nbs: &dyn Fn(usize) -> Vec<usize>) -> Option<Vec<V
 fn drawn(atoms: &[usize], spiros: &[usize], el: &dyn Fn(usize) -> u8, nbs: &dyn Fn(usize) -> Vec<usize>, order: Order) -> Option<Drawn> {
     // A spiro atom is carbon, or the N⁺ shared by two named rings:
     // "1,3-dihydrospiro[isoindole-2,1′-pyrrolidin]-2-ium".
-    if spiros.iter().any(|&s| !matches!(el(s), 6 | 7)) {
+    // Silicon and its group stand there as carbon does; sulfur, phosphorus and their groups with
+    // a bonding number of their own, marked by λ ("2λ⁴,2′-spirobi[…]", P-24.8).
+    if spiros.iter().any(|&s| !matches!(el(s), 6 | 7 | 14 | 32 | 50 | 15 | 33 | 16 | 34 | 52)) {
         return None;
     }
     let ring_bonds: usize = atoms.iter().map(|&a| nbs(a).len()).sum::<usize>() / 2;
@@ -1271,7 +1285,7 @@ fn unit_pos(c: &Comp, l: &str, primes: usize) -> Option<usize> {
 
 fn spiro_ok(c: &Comp, p: usize) -> Option<usize> {
     let deg = c.bonds.iter().filter(|b| b.0 == p || b.1 == p).count();
-    (matches!(c.els[p], 6 | 7) && deg == 2).then_some(p)
+    (matches!(c.els[p], 6 | 7 | 14 | 32 | 50 | 15 | 33 | 16 | 34 | 52) && deg == 2).then_some(p)
 }
 
 /// The component in `body`, also in its short form before an ending ("inden").

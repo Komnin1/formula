@@ -13,6 +13,11 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.157
+
+- Spiro systems with ring-system components and a heteroatom at the spiro centre (P-24.8): silicon ("2-sila-2,3′-spirobi[bicyclo[3.2.1]octane]"), and sulfur or phosphorus with a λ mark on the lower of the atom's two locants ("2λ⁴,2′-spirobi[[1,3,2]benzodioxathiole]", "1′H,3′H-1λ⁴,1″λ⁴-dispiro[thiane-1,2′-benzo[1,2-c:4,5-c′]dithiophene-6′,1″-thiolane]"). Read back with the mark on either locant.
+- Components of a spiro name are ordered by their Roman letters before the italic fusion letters: "cyclopentane" comes before "cyclopenta[b]pyran" (P-24.6).
+
 ## 0.0.156
 
 - Ring assemblies (P-28) joined by a double bond: "1,1′-bi(cyclopentylidene)", "9,9′-bifluorenylidene", "2,2′-bi(1,3-dithiolylidene)", with the descriptor of the junction where two configurations are possible.

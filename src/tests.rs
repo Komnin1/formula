@@ -7839,6 +7839,31 @@ fn reads_multiplicative_acids_of_phosphorus() {
 }
 
 
+/// Spiro systems of P-24 with a heteroatom at the spiro centre: silicon as carbon stands
+/// there, sulfur and phosphorus with a λ mark on the lower of the atom's two locants; and the
+/// components in the order of their Roman letters. Both ways round.
+#[test]
+fn spiro_systems_with_hetero_spiro_atoms() {
+    for (smi, want) in [
+        ("C12[Si]3(CCC(CC1)C2)CC2CCC(C3)C2", "2-sila-2,3′-spirobi[bicyclo[3.2.1]octane]"),
+        ("C1CC[Si]2(C1)CCC1CCC2C1", "2-silaspiro[bicyclo[3.2.1]octane-2,1′-silolane]"),
+        ("O1S2(OC3=C1C=CC=C3)OC3=C(O2)C=CC=C3", "2λ⁴,2′-spirobi[[1,3,2]benzodioxathiole]"),
+        ("C1CCS2(C1)Cc1ccccc1C2", "1,3-dihydro-1′λ⁴-spiro[[2]benzothiophene-2,1′-thiolane]"),
+        ("S12(CCCC1)C=C1C(=C2)C=C2CS3(CC2=C1)CCCCC3", "1′H,3′H-1λ⁴,1″λ⁴-dispiro[thiane-1,2′-benzo[1,2-c:4,5-c′]dithiophene-6′,1″-thiolane]"),
+        ("C1CCP2(C1)(c1ccccc1)Cc1ccccc1C2", "2-phenyl-1,3-dihydro-1′λ⁵-spiro[isophosphindole-2,1′-phospholane]"),
+        ("C12(CCCCC1)C=C1C(OCC3(C1)CC1(CC3)CCCCC1)=C2", "2″H,4″H-trispiro[cyclohexane-1,1′-cyclopentane-3′,3″-cyclopenta[b]pyran-6″,1‴-cyclohexane]"),
+    ] {
+        let d = formats::parse_smiles(smi).unwrap();
+        assert_eq!(crate::names::structure_names(&d).0.as_deref(), Some(want), "{smi}");
+        let back = crate::names::name_to_structure(want).unwrap_or_else(|| panic!("{want} not read"));
+        assert!(crate::names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(&d)), "{want}");
+    }
+    // The mark is read on either locant of the spiro atom.
+    let a = crate::names::name_to_structure("1,3-dihydro-2λ⁴-spiro[[2]benzothiophene-2,1′-thiolane]").unwrap();
+    let b = formats::parse_smiles("C1CCS2(C1)Cc1ccccc1C2").unwrap();
+    assert!(crate::names::same_structure(&formats::expand_labels(&a), &b));
+}
+
 /// Ring assemblies of P-28: joined by a double bond, with the indicated hydrogen in front of
 /// the whole name, and with 'a' prefixes on the hydrocarbon assembly. Both ways round.
 #[test]

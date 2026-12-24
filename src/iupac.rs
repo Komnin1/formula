@@ -1454,12 +1454,14 @@ fn read_lambda_marks(name: &str) -> Option<String> {
         let c = after.chars().next()?;
         let n = "⁰¹²³⁴⁵⁶⁷⁸⁹".chars().position(|d| d == c).map(|i| i as i32).or_else(|| c.to_digit(10).map(|d| d as i32))?;
         // The locant the mark belongs to, written just before it.
-        let loc: String = head.chars().rev().take_while(|c| c.is_ascii_digit() || *c == '\'' || *c == '′').collect::<Vec<char>>().into_iter().rev().collect();
+        let loc: String = head.chars().rev().take_while(|c| c.is_ascii_digit() || "'′″‴".contains(*c)).collect::<Vec<char>>().into_iter().rev().collect();
         keep.push_str(head);
         // Dropping the locant would leave the hyphen before it beside the one after the mark
         // ("…-dioxo--thiomorpholin-4-yl"), so one of the two goes.
         let piece = &head[..head.len() - loc.len()];
         let piece = if drop_hyphen { piece.strip_prefix('-').unwrap_or(piece) } else { piece };
+        // The comma between two marks in a row goes with them: "1λ⁴,1″λ⁴-dispiro[…]".
+        let piece = if piece == "," && !marks.is_empty() { "" } else { piece };
         drop.push_str(piece);
         depth += head.chars().filter(|c| "([{".contains(*c)).count() as i32 - head.chars().filter(|c| ")]}".contains(*c)).count() as i32;
         // The same goes for a mark in any but the last word of the name: in an ester or a salt
@@ -1529,7 +1531,8 @@ fn lambda_marks_on(base: &str, marks: &[(String, i32)], nested: &[bool]) -> Opti
     LAM_NAMING.with(|f| f.set(true));
     let raw = structure_to_name_raw(&b);
     LAM_NAMING.with(|f| f.set(false));
-    let (_, map) = raw?;
+    let (named, map) = raw?;
+    let plain = |x: &str| x.replace('‴', "'''").replace('″', "''").replace('′', "'");
     let mut d = b.clone();
     for (loc, n) in &marks {
         let at = if loc.is_empty() {
@@ -1540,7 +1543,9 @@ fn lambda_marks_on(base: &str, marks: &[(String, i32)], nested: &[bool]) -> Opti
                 _ => return None,
             }
         } else {
-            *map.iter().find(|(_, v)| *v == loc)?.0
+            // A spiro atom's mark may stand on either of its two locants.
+            let other = spiro_other(&named, loc);
+            *map.iter().find(|(_, v)| plain(v) == plain(loc)).or_else(|| map.iter().find(|(_, v)| other.as_deref() == Some(plain(v).as_str())))?.0
         };
         let h = n - d.bond_order_sum(at);
         // Nothing to do where the atom already holds the bonds the mark gives it: the ring
@@ -5145,7 +5150,7 @@ fn template_parse(t: &Template, full: bool, pre: &str, post: &str, yl: bool, est
         m.borrow()
             .iter()
             .filter(|(l, _)| !l.is_empty())
-            .filter_map(|(l, v)| at(l).map(|k| (k, *v)))
+            .filter_map(|(l, v)| at(l).or_else(|| spiro_other(t.name, l).and_then(|o| at(&o))).map(|k| (k, *v)))
             .collect()
     });
     let mut lam_free: Vec<usize> = Vec::new();
@@ -21779,8 +21784,14 @@ fn with_lambda_marks(name: &str, before: &str, m: &Mol, atoms: &[usize], labels:
     // (P-14.1.3, P-22.2.7.1). Only an acyclic mononuclear hydride goes without ("λ⁴-sulfane"),
     // and that name is built elsewhere.
     let lone = false;
+    let mut fronted = false;
     for (_, loc, n) in &marks {
         let (loc, n) = (loc.clone(), *n);
+        // A spiro atom has a locant in each of its two components: the mark goes with the
+        // lower one, "1″λ⁴" for the atom cited as "6′,1″" (P-24.8.4.1, P-24.8.5).
+        // A cation's mark stays with the locant its "ylium" suffix cites.
+        let ion = atoms.iter().enumerate().any(|(k, &a)| k < labels.len() && labels[k] == loc && m.chg[a] != 0);
+        let loc = if name.contains("spiro[") && !ion { spiro_low(name, &loc) } else { loc };
         let lam = format!("λ{}", "⁰¹²³⁴⁵⁶⁷⁸⁹".chars().nth(n as usize).unwrap_or('?'));
         // A ring name that carries the mark itself ("1λ³,2-benziodoxole") needs none added.
         let mark_there = |t: &str| t.contains(&format!("{}λ", loc)) || (lone && t.contains('λ'));
@@ -21817,10 +21828,51 @@ fn with_lambda_marks(name: &str, before: &str, m: &Mol, atoms: &[usize], labels:
         match at {
             Some(j) => out.insert_str(j, &lam),
             None if lone => out = format!("{}-{}", lam, out),
-            None => out = format!("{}{}-{}", loc, lam, out),
+            // Marks that stand in front of the name are one list: "1λ⁴,1″λ⁴-dispiro[…]".
+            None => {
+                out = format!("{}{}{}{}", loc, lam, if fronted { "," } else { "-" }, out);
+                fronted = true;
+            }
         }
     }
     out
+}
+
+/// The other locant of a spiro atom, for a mark written on the later component's one
+/// ("1'λ⁴-spiro[…-2,1'-thiolane]"): the template keeps the earlier component's.
+fn spiro_other(name: &str, loc: &str) -> Option<String> {
+    if !name.contains("spiro[") {
+        return None;
+    }
+    let plain = |x: &str| x.replace('‴', "'''").replace('″', "''").replace('′', "'");
+    let (name, loc) = (plain(name), plain(loc));
+    let is_locant = |x: &str| x.starts_with(|c: char| c.is_ascii_digit()) && x.chars().all(|c| c.is_ascii_alphanumeric() || c == '\'');
+    for (c, _) in name.match_indices(',') {
+        let left = name[..c].rsplit('-').next().unwrap_or("");
+        let right = name[c + 1..].split('-').next().unwrap_or("");
+        if is_locant(left) && is_locant(right) && right == loc && left.len() < c {
+            return Some(left.to_string());
+        }
+    }
+    None
+}
+
+/// The lower of the two locants a spiro atom has in a spiro name, given one of them: the
+/// other one stands beside it between two components, "…thiophene-6′,1″-thiolane".
+fn spiro_low(name: &str, loc: &str) -> String {
+    let is_locant = |x: &str| x.starts_with(|c: char| c.is_ascii_digit()) && x.chars().all(|c| c.is_ascii_alphanumeric() || "′″‴".contains(c));
+    for (c, _) in name.match_indices(',') {
+        let left = name[..c].rsplit('-').next().unwrap_or("");
+        let right = name[c + 1..].split('-').next().unwrap_or("");
+        if !is_locant(left) || !is_locant(right) || left.len() == c || c + 1 + right.len() == name.len() {
+            continue;
+        }
+        let other = if left == loc { right } else if right == loc { left } else { continue };
+        if locant_key(other) < locant_key(loc) {
+            return other.to_string();
+        }
+    }
+    loc.to_string()
 }
 
 fn ring_system_text(m: &Mol, t: &Template, atoms: &[usize], labels: &[String]) -> String {
