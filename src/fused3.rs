@@ -169,7 +169,7 @@ fn tri(adj: &[Vec<usize>]) -> Option<Tri> {
         return None;
     }
     for r in [&t1, &mid, &t2] {
-        if !(3..=10).contains(&r.len()) {
+        if !(3..=24).contains(&r.len()) {
             return None;
         }
     }
@@ -410,7 +410,7 @@ fn tri_name(els: &[u8], t: &Tri, adj: &[Vec<usize>]) -> Option<String> {
     // becoming the attached one (P-25.3.2.4): "benzo[1,2-b:4,5-c′]difuran". The nitrogen and
     // heteroatom rules still choose the base, so "difuro[3,2-b:3′,4′-e]pyridine" keeps its
     // pyridine.
-    if ring_name(&r1.iter().map(|&p| els[p]).collect::<Vec<_>>()) == ring_name(&r3.iter().map(|&p| els[p]).collect::<Vec<_>>()) && !carbo(r1) {
+    if ring_name(&r1.iter().map(|&p| els[p]).collect::<Vec<_>>()) == ring_name(&r3.iter().map(|&p| els[p]).collect::<Vec<_>>()) && (!carbo(r1) || (r1.len() >= 7 && carbo(r2))) {
         let one_of = |r: &Vec<usize>| {
             let e: Vec<u8> = r.iter().map(|&p| els[p]).collect();
             seniority(&e, &[r.len()], Vec::new())
@@ -537,16 +537,25 @@ fn multi_name(els: &[u8], t: &Tri, adj: &[Vec<usize>]) -> Option<String> {
         let one = Part { els: mid.els.clone(), maps: vec![mm.clone()], labels: mid.labels.clone(), name: None };
         let (Some(d1), Some(d3)) = (descriptor(&u1, &one, c1.0, c1.1, false), descriptor(&u3, &one, c2.0, c2.1, false)) else { continue };
         let (first, second) = if keys(&d1) <= keys(&d3) { (&d1, &d3) } else { (&d3, &d1) };
-        let key = (first.0, second.0, keys(first).1, keys(second).1);
-        let text = format!(
-            "{}[{}-{}:{}-{}\u{2032}]di{}",
-            prefix_form(&mid.els)?,
-            first.1.join(","),
-            letter_char(first.0),
-            second.1.join(","),
-            letter_char(second.0),
-            cite(&ring_name(&u1.els)?)
-        );
+        let unit = cite(&ring_name(&u1.els)?);
+        // An annulene has no letters to cite: "benzo[1,2:4,5]di[7]annulene". A name that opens
+        // with locants goes in parentheses after "bis": "bis([1,2,5]oxadiazole)" (P-25.3.7.1).
+        let annulene = unit.ends_with("annulene");
+        let (first, second) = if annulene && keys(&d1).1 > keys(&d3).1 { (&d3, &d1) } else { (first, second) };
+        let key = if annulene { (0, 0, keys(first).1, keys(second).1) } else { (first.0, second.0, keys(first).1, keys(second).1) };
+        let text = if annulene {
+            format!("{}[{}:{}]di{}", prefix_form(&mid.els)?, first.1.join(","), second.1.join(","), unit)
+        } else {
+            format!(
+                "{}[{}-{}:{}-{}\u{2032}]{}",
+                prefix_form(&mid.els)?,
+                first.1.join(","),
+                letter_char(first.0),
+                second.1.join(","),
+                letter_char(second.0),
+                if unit.starts_with('[') { format!("bis({})", unit) } else { format!("di{}", unit) }
+            )
+        };
         if best.as_ref().is_none_or(|b| key < b.0) {
             best = Some((key, text));
         }
@@ -834,7 +843,8 @@ fn construct_multi(text: &str) -> Option<&'static Template> {
             let close = i + text[i..].find(')')?;
             let inner = &text[i + 1..close];
             let parts: Vec<&str> = inner.split(':').collect();
-            if parts.len() == 2 && parts.iter().all(|d| parse_desc(d).is_some_and(|(_, x)| x.is_some())) {
+            let plain = |d: &str| d.split_once(',').is_some_and(|(a, b)| !a.is_empty() && !b.is_empty() && a.bytes().chain(b.bytes()).all(|c| c.is_ascii_digit()));
+            if parts.len() == 2 && (parts.iter().all(|d| parse_desc(d).is_some_and(|(_, x)| x.is_some())) || (parts.iter().all(|d| plain(d)) && text[close + 1..].ends_with("annulene"))) {
                 if found.is_some() {
                     return None;
                 }
@@ -846,15 +856,29 @@ fn construct_multi(text: &str) -> Option<&'static Template> {
         }
     }
     let (open, close) = found?;
-    let unit = read_part(text[close + 1..].strip_prefix("di")?, false)?;
+    let after = &text[close + 1..];
+    let unit = read_part(after.strip_prefix("bis(").and_then(|x| x.strip_suffix(')')).or_else(|| after.strip_prefix("di"))?, false)?;
     let att = read_part(&text[..open], true)?;
-    let mut parts = Vec::new();
+    let mut parts: Vec<(Option<usize>, String, String)> = Vec::new();
     for d in text[open + 1..close].split(':') {
-        let (l, locs) = parse_desc(d)?;
-        let (a, b) = locs?;
-        parts.push((l, a.to_string(), b.to_string()));
+        match parse_desc(d) {
+            Some((l, locs)) => {
+                let (a, b) = locs?;
+                parts.push((Some(l), a.to_string(), b.to_string()));
+            }
+            None => {
+                let (a, b) = d.split_once(',')?;
+                parts.push((None, a.to_string(), b.to_string()));
+            }
+        }
     }
     let [p1, p2] = &parts[..] else { return None };
+    // The bonds of the base a descriptor names: the one its letter stands for, or any bond of an
+    // annulene, which is cited without letters.
+    let base_bonds = |unit: &ReadPart, l: Option<usize>| match l {
+        Some(l) => base_bonds(unit, l),
+        None => unit.bonds.clone(),
+    };
     for o in &att.numberings {
         let at = |l: &str| att.labels.iter().position(|x| x == l).map(|k| o[k]);
         let (Some(x1), Some(y1), Some(x2), Some(y2)) = (at(&p1.1), at(&p1.2), at(&p2.1), at(&p2.2)) else { continue };

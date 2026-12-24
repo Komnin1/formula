@@ -638,6 +638,9 @@ fn secondary(adj: &[Vec<usize>], mut order: Vec<usize>, ring_bonds: &HashSet<(us
     supers.sort();
     let mut rank = vec![-(c.len() as i64), -(bmax as i64), s1 as i64];
     rank.extend(supers);
+    // Then the same locants in the order the descriptor cites them: "0²,⁴.0³,⁷.0⁶,⁸", not
+    // "0²,⁸.0³,⁷.0⁴,⁶" (P-23.2.5.1.3).
+    rank.extend(cited.iter().flat_map(|x| [x.1 as i64, x.2 as i64]));
     Some(Numbering { order, rank, descriptor })
 }
 

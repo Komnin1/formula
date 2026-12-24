@@ -405,7 +405,8 @@ fn scan_descriptors(name: &str) -> (Vec<(usize, char)>, String) {
                         match c {
                             '(' => depth += 1,
                             ')' => depth -= 1,
-                            _ if depth > 0 => digits_only &= c.is_ascii_digit() || matches!(c, '\'' | '\u{2032}'),
+                            // The second locant may be a fusion atom's: "[1(14a)E]".
+                            _ if depth > 0 => digits_only &= c.is_ascii_digit() || matches!(c, '\'' | '\u{2032}' | 'a'..='h'),
                             _ => plain.push(c),
                         }
                     }
@@ -15057,6 +15058,13 @@ fn structure_to_name_core_inner(d: &Doc) -> Option<String> {
             let top: Vec<usize> = centres.iter().copied().filter(|&i| rank(m.el[i]) == Some(best)).collect();
             let ring_senior = (0..m.el.len()).any(|i| m.sys_of[i].is_some() && rank(m.el[i]).is_some_and(|r| r <= best));
             if !ring_senior {
+                // A chain of four or more heterounits is named by skeletal replacement, the
+                // centre one of its "a" prefixes: "7,10-dioxa-2-thia-4-silaundecane" (P-21.2.3.2).
+                if !NO_REPL.with(|c| c.get()) && wants_replacement(d) {
+                    if let Some(n) = namer.name().filter(|n| n.contains("sila") || n.contains("germa") || n.contains("stanna") || n.contains("plumba") || n.contains("arsa") || n.contains("stiba") || n.contains("bisma")) {
+                        return Some(n);
+                    }
+                }
                 // Chains: "hexamethyldisilane", "1,1,3,3-tetramethyldisiloxane" (P-21.2.2,
                 // P-21.2.3.1).
                 // One centre with OH: "methyl(diphenyl)silanol", "dimethylsilanediol".
@@ -18698,14 +18706,24 @@ impl<'a> Namer<'a> {
                 j += 1;
             }
             let run = &path[k..=j];
-            match run.len() {
-                1 => units += 1,
-                2 if m.el[run[0]] == m.el[run[1]] => units += 1,
-                // Three or more in a row, or two of different elements, make a unit of their own
-                // whose name the recommendations give ("trisulfane", "dithioxanediyl"): those
-                // chains keep the names they have.
-                _ => return None,
+            // The run as stretches of one element: each is a unit, two alike at most ("-SS-",
+            // "-SiH2-SiH2-"). Unlike neighbours are units side by side only where one of them
+            // is silicon, germanium, tin or lead: "2-oxa-7-thia-3,6-disilaoctane",
+            // "3-oxa-6-thia-1,2,7,8-tetrasilaoctane" (P-21.2.3.2, P-15.4.3.1). The rest — three
+            // alike in a row, a-b-a units with names of their own ("dithioxanediyl",
+            // "disiloxanediyl"), the atoms of acid groups — keep the names they have.
+            let mut parts: Vec<(u8, usize)> = Vec::new();
+            for &a in run {
+                match parts.last_mut() {
+                    Some(p) if p.0 == m.el[a] => p.1 += 1,
+                    _ => parts.push((m.el[a], 1)),
+                }
             }
+            let tetrel = |e: u8| matches!(e, 14 | 32 | 50 | 82);
+            if parts.iter().any(|p| p.1 > 2) || parts.windows(3).any(|w| w[0].0 == w[2].0) || parts.windows(2).any(|w| !tetrel(w[0].0) && !tetrel(w[1].0)) {
+                return None;
+            }
+            units += parts.len();
             k = j + 1;
         }
         (units >= 4).then_some(units)

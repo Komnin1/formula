@@ -98,7 +98,7 @@ pub(crate) fn prefix_form(els: &[u8]) -> Option<String> {
             8 => Some("cycloocta".into()),
             9 => Some("cyclonona".into()),
             10 => Some("cyclodeca".into()),
-            _ => None,
+            n => crate::iupac::STEMS.get(n).filter(|s| !s.is_empty()).map(|s| format!("cyclo{}a", s)),
         };
     }
     let name = ring_name(els)?;
@@ -374,6 +374,10 @@ pub(crate) fn read_component(name: &str, prefix: bool) -> Option<Vec<u8>> {
             "cycloocta" => return Some(vec![C; 8]),
             "cyclonona" => return Some(vec![C; 9]),
             "cyclodeca" => return Some(vec![C; 10]),
+            _ if name.strip_prefix("cyclo").and_then(|x| x.strip_suffix('a')).is_some_and(|x| crate::iupac::STEMS.iter().position(|s| *s == x).is_some_and(|n| n > 10)) => {
+                let x = &name[5..name.len() - 1];
+                return Some(vec![C; crate::iupac::STEMS.iter().position(|s| *s == x)?]);
+            }
             "furo" => "furan".to_string(),
             "thieno" => "thiophene".to_string(),
             "selenopheno" => "selenophene".to_string(),
@@ -419,7 +423,7 @@ pub(crate) fn read_component(name: &str, prefix: bool) -> Option<Vec<u8>> {
         Some(e) => e,
         None => read_hw_els(&whole)?,
     };
-    (3..=10).contains(&els.len()).then_some(els)
+    (3..=40).contains(&els.len()).then_some(els)
 }
 
 /// The ring bonds of two components fused at base positions (p, p+1 round the ring) to
@@ -529,6 +533,25 @@ fn construct_named(text: &str, shown: &str) -> Option<&'static Template> {
 /// The heteroatoms a ring name without locants stands for, in the order O, S, Se, N
 /// ("thiadiazole" → S, N, N), and the ring size.
 fn stem_ring(stem: &str) -> Option<(Vec<u8>, usize)> {
+    // A ring of more than ten members: replacement prefixes in front of "cyclo…ine", none of
+    // them shortened ("oxathiaazacyclododecine").
+    if let Some(i) = stem.find("cyclo") {
+        let tail = &stem[i + 5..];
+        let body = tail.strip_suffix("ine").or_else(|| tail.strip_suffix("in"))?;
+        let size = crate::iupac::STEMS.iter().position(|s| *s == body).filter(|&n| n > 10)?;
+        let mut rest = &stem[..i];
+        let mut els = Vec::new();
+        while !rest.is_empty() {
+            let (k, after) = [(9usize, "nona"), (8, "octa"), (7, "hepta"), (6, "hexa"), (5, "penta"), (4, "tetra"), (3, "tri"), (2, "di")]
+                .iter()
+                .find_map(|(k, m)| rest.strip_prefix(m).map(|a| (*k, a)))
+                .unwrap_or((1, rest));
+            let (e, after) = crate::spirofused::HETERO.iter().find_map(|h| after.strip_prefix(h.1).map(|a| (h.0, a)))?;
+            els.extend(std::iter::repeat_n(e, k));
+            rest = after;
+        }
+        return (!els.is_empty()).then_some((els, size));
+    }
     // The Hantzsch-Widman endings (P-22.2.2.1): an eight-membered ring ends in "ocine" or
     // "ocin", a nine in "onine" or "onin", a ten in "ecine" or "ecin".
     let size = if stem.ends_with("epine") || stem.ends_with("epin") {
@@ -687,7 +710,8 @@ pub fn read(s: &str) -> Vec<Reading> {
         "phosph", "ars", "sil", "germ", "as-indacen", "s-indacen",
     ];
     // Also the primed letter of a multiparent name: "benzo(1,2-b:4,5-c')difuran".
-    let mut has_descriptor = ('a'..='n').any(|l| s.contains(&format!("-{})", l)) || s.contains(&format!("({})", l)) || s.contains(&format!("-{}')", l))) || ('a'..='n').any(|l| s.contains(&format!(",{})", l)));
+    // A large ring has letters past "n": "dibenzo(g,p)(1,3,6,9,12,15,18)heptaoxacycloicosine".
+    let mut has_descriptor = ('a'..='n').any(|l| s.contains(&format!("-{})", l)) || s.contains(&format!("({})", l)) || s.contains(&format!("-{}')", l))) || ('a'..='z').any(|l| s.contains(&format!(",{})", l)));
     // An annulene base takes no fusion letter at all: "benzo(8)annulene".
     has_descriptor = has_descriptor || s.contains(")annulen");
     // A peri fusion writes its letters together: "(3,2,1-de)", "(2,1,8-mna)", "(de)".
@@ -698,9 +722,13 @@ pub fn read(s: &str) -> Vec<Reading> {
                 return false;
             }
             let run = b[i + 1..].iter().take_while(|c| c.is_ascii_lowercase()).count();
-            (2..=4).contains(&run) && b.get(i + 1 + run) == Some(&b')')
+            // In a multiparent name the letters of the first parent end at a colon:
+            // "(2,1,6-cd:3,4,5-c'd')".
+            (2..=4).contains(&run) && b.get(i + 1 + run) == Some(&b')') || (1..=4).contains(&run) && b[i] == b'-' && b.get(i + 1 + run) == Some(&b':')
         });
     }
+    // A multiparent name may end at a parenthesis: "…bis((1,4)oxathiine)".
+    let multi_end = s.contains("bis(") || s.contains("tris(");
     for st in 0..s.len() {
         if !s.is_char_boundary(st) {
             continue;
@@ -718,7 +746,7 @@ pub fn read(s: &str) -> Vec<Reading> {
                     let after = &rest[dash + 1..];
                     for head in ["benzo", "benz"] {
                         let Some(stem_text) = after.strip_prefix(head) else { continue };
-                        for end in 3..=stem_text.len().min(30) {
+                        for end in 3..=stem_text.len().min(44) {
                             if !stem_text.is_char_boundary(end) {
                                 continue;
                             }
@@ -750,11 +778,16 @@ pub fn read(s: &str) -> Vec<Reading> {
                 continue;
             }
             let text = &s[st..end];
-            if !text.ends_with(|c: char| c.is_ascii_alphabetic()) || !text.contains(')') {
+            // "…bis((1,4)oxathiine)" ends at its parenthesis.
+            let bis = multi_end && text.ends_with("e)") && (text.contains(")bis(") || text.contains(")tris("));
+            if !(text.ends_with(|c: char| c.is_ascii_alphabetic()) || bis) || !text.contains(')') {
                 continue;
             }
             let next = s[end..].chars().next();
             for (form, full) in [(text.to_string(), true), (format!("{}e", text), false)] {
+                if bis && !full {
+                    continue;
+                }
                 if full && next.is_some_and(|c| c.is_ascii_alphabetic()) {
                     continue;
                 }

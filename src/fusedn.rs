@@ -168,7 +168,7 @@ pub fn decompose(adj: &[Vec<usize>]) -> Option<Cata> {
         return None;
     }
     let rings = sssr(adj)?;
-    if rings.len() < 2 || rings.iter().any(|r| !(3..=10).contains(&r.len())) {
+    if rings.len() < 2 || rings.iter().any(|r| !(3..=24).contains(&r.len())) {
         return None;
     }
     // How many rings each bond lies in: one for a peripheral bond, two for a fusion bond.
@@ -743,13 +743,136 @@ fn read_desc(d: &str, host: usize) -> Option<(Where, Vec<String>)> {
         Some((x, y)) => (Some(x), y),
         None => (None, d),
     };
-    let letters = letters.trim_end_matches(['\u{2032}', '\'']);
+    // The letters of a second parent are primed one by one: "3,4,5-c′d′".
+    let letters = letters.replace(['\u{2032}', '\''], "");
     if letters.is_empty() || !letters.bytes().all(|b| b.is_ascii_lowercase()) {
         return None;
     }
     let ls: Vec<usize> = letters.bytes().map(|b| (b - b'a') as usize).collect();
     let own: Vec<String> = locs.map(|x| x.split(',').map(strip).collect()).unwrap_or_default();
     Some((Where::Base(ls), own))
+}
+
+/// A multiparent name as the system it stands for (P-25.3.7.1): the interparent component with a
+/// parent fused on at each set of its locants — "benzo(1,2-f:4,5-g')diindole",
+/// "benzo(1,2:4,5)di(7)annulene", "cyclopenta(1,2-b:5,1-b')bis((1,4)oxathiine)".
+fn read_multiparent(pieces: &[(String, String)], base_text: &str) -> Option<&'static Template> {
+    let [(word, inner)] = pieces else { return None };
+    let ds: Vec<&str> = inner.split(':').collect();
+    let k = ds.len();
+    let (rest, mult, round) = match k {
+        2 => base_text.strip_prefix("bis(").and_then(|x| x.strip_suffix(')')).map(|x| (x, "bis", true)).or_else(|| base_text.strip_prefix("di").map(|x| (x, "di", false)))?,
+        3 => base_text.strip_prefix("tris(").and_then(|x| x.strip_suffix(')')).map(|x| (x, "tris", true)).or_else(|| base_text.strip_prefix("tri").map(|x| (x, "tri", false)))?,
+        _ => return None,
+    };
+    let base = part(rest, false)?;
+    let inter = part(word, true)?;
+    // What each descriptor asks for: the interparent component's locants, and the parent's
+    // letters where it has any.
+    let mut want: Vec<(Vec<String>, Option<Vec<usize>>)> = Vec::new();
+    for d in ds {
+        let d = d.replace(['\u{2032}', '\''], "");
+        match d.rsplit_once('-') {
+            Some((l, le)) if !le.is_empty() && le.bytes().all(|b| b.is_ascii_lowercase()) => want.push((l.split(',').map(|x| x.to_string()).collect(), Some(le.bytes().map(|b| (b - b'a') as usize).collect()))),
+            None if d.bytes().all(|b| b.is_ascii_digit() || b == b',') => want.push((d.split(',').map(|x| x.to_string()).collect(), None)),
+            _ => return None,
+        }
+    }
+    let n = inter.els.len();
+    let mut iadj = vec![Vec::new(); n];
+    for &(a, b) in &inter.bonds {
+        iadj[a].push(b);
+        iadj[b].push(a);
+    }
+    // From one cited atom to the next: bonded, or by way of fusion atoms that go uncited.
+    let walk = |from: usize, to: usize| -> Option<Vec<usize>> {
+        let mut prev = vec![usize::MAX; n];
+        let mut queue = vec![from];
+        let mut head = 0;
+        prev[from] = from;
+        while head < queue.len() {
+            let a = queue[head];
+            head += 1;
+            for &b in &iadj[a] {
+                if prev[b] != usize::MAX {
+                    continue;
+                }
+                prev[b] = a;
+                if b == to {
+                    let mut path = vec![to];
+                    let mut x = to;
+                    while x != from {
+                        x = prev[x];
+                        path.push(x);
+                    }
+                    path.reverse();
+                    return Some(path);
+                }
+                if iadj[b].len() > 2 {
+                    queue.push(b);
+                }
+            }
+        }
+        None
+    };
+    let shown = {
+        let sq = |x: &str| x.replace('(', "[").replace(')', "]");
+        if round { format!("{}[{}]{}({})", sq(word), inner.replace('\'', "\u{2032}"), mult, sq(rest)) } else { format!("{}[{}]{}{}", sq(word), inner.replace('\'', "\u{2032}"), mult, sq(rest)) }
+    };
+    #[allow(clippy::too_many_arguments)]
+    fn place(els: Vec<u8>, bonds: Vec<(usize, usize)>, paths: &[Vec<usize>], want: &[(Vec<String>, Option<Vec<usize>>)], base: &crate::fused3::ReadPart, sides: &[Vec<usize>], k: usize, shown: &str, tries: &mut usize) -> Option<&'static Template> {
+        *tries += 1;
+        if *tries > 4000 {
+            return None;
+        }
+        if k == paths.len() {
+            return mint(&els, &bonds, shown);
+        }
+        for side in sides {
+            let m = side.len();
+            let on: Vec<usize> = match &want[k].1 {
+                Some(ls) => {
+                    if ls.iter().any(|&l| l >= m) || ls.len() + 1 != paths[k].len() {
+                        continue;
+                    }
+                    (0..=ls.len()).map(|i| side[(ls[0] + i) % m]).collect()
+                }
+                None => vec![side[0], side[1]],
+            };
+            let back: Vec<usize> = on.iter().rev().copied().collect();
+            for way in [&on, &back] {
+                if let Some((e, bs, _)) = fuse_path(&els, &bonds, &paths[k], base, way) {
+                    if let Some(t) = place(e, bs, paths, want, base, sides, k + 1, shown, tries) {
+                        return Some(t);
+                    }
+                }
+            }
+        }
+        None
+    }
+    let sides: Vec<Vec<usize>> = base.numberings.iter().filter_map(|o| read_letters(&base, o)).collect();
+    let mut tries = 0;
+    'numbering: for io in &inter.numberings {
+        let at = |l: &str| inter.labels.iter().position(|x| x == l).map(|p| io[p]);
+        let mut paths: Vec<Vec<usize>> = Vec::new();
+        for (locs, _) in &want {
+            let atoms: Option<Vec<usize>> = locs.iter().map(|l| at(l)).collect();
+            let Some(atoms) = atoms else { continue 'numbering };
+            if atoms.len() < 2 {
+                continue 'numbering;
+            }
+            let mut path = vec![atoms[0]];
+            for w in atoms.windows(2) {
+                let Some(seg) = walk(w[0], w[1]) else { continue 'numbering };
+                path.extend(&seg[1..]);
+            }
+            paths.push(path);
+        }
+        if let Some(t) = place(inter.els.clone(), inter.bonds.clone(), &paths, &want, &base, &sides, 0, &shown, &mut tries) {
+            return Some(t);
+        }
+    }
+    None
 }
 
 /// The descriptors in one pair of brackets: letters alone, one for each time the component is
@@ -914,6 +1037,9 @@ pub fn construct(text: &str) -> Option<&'static Template> {
     let base_text = &text[from..];
     if pieces.is_empty() || pieces.len() > 4 || base_text.is_empty() {
         return None;
+    }
+    if let Some(t) = read_multiparent(&pieces, base_text) {
+        return Some(t);
     }
     let base = part(base_text, false)?;
     // Each component is placed on the base or on the component to its right, which is the next
@@ -1184,7 +1310,7 @@ fn component_uncached(c: &Cata, g: &[usize], els: &[u8], adj: &[Vec<usize>], bas
         return Some((part, text, sen));
     }
     let atoms = group_atoms(c, g);
-    let part = if base { template_part(&atoms, els, adj)? } else { crate::fused3::pair_part(&atoms, els, adj).or_else(|| retained_attached(&atoms, els, adj))? };
+    let part = if base { template_part(&atoms, els, adj)? } else { crate::fused3::pair_part(&atoms, els, adj).or_else(|| retained_attached(&atoms, els, adj)).or_else(|| listed_attached(&atoms, els, adj))? };
     let tname = part.name?.name;
     let text = if base { crate::fused::cite(tname) } else { prefix_of(tname)? };
     let pe: Vec<u8> = part.els.clone();
@@ -1249,6 +1375,19 @@ fn retained_attached(atoms: &[usize], els: &[u8], adj: &[Vec<usize>]) -> Option<
     let n = t.atoms.len();
     let bonded = |a: usize, b: usize| t.bonds.iter().any(|&(x, y)| (x as usize, y as usize) == (a, b) || (x as usize, y as usize) == (b, a));
     if !(0..n).all(|k| bonded(k, (k + 1) % n)) {
+        return None;
+    }
+    Some(crate::fused3::Part { els: t.atoms.iter().map(|a| a.0).collect(), maps, labels: t.atoms.iter().map(|a| a.1.to_string()).collect(), name: Some(t) })
+}
+
+/// A retained system whose locants do not run straight round its periphery (anthracene, with 9
+/// and 10 last) as an attached component, which is asked for its locants only, never its letters.
+fn listed_attached(atoms: &[usize], els: &[u8], adj: &[Vec<usize>]) -> Option<crate::fused3::Part> {
+    let set: Vec<usize> = atoms.to_vec();
+    let nbs = |i: usize| -> Vec<usize> { adj[i].iter().copied().filter(|x| set.contains(x)).collect() };
+    let (ti, maps) = crate::hetero::match_system(&set, &|i| els[i], &nbs, false)?;
+    let t = &crate::hetero::TEMPLATES[ti];
+    if t.name.contains('[') || t.fixed_prefix.is_some() || t.name.contains('\u{3bb}') || t.saturated {
         return None;
     }
     Some(crate::fused3::Part { els: t.atoms.iter().map(|a| a.0).collect(), maps, labels: t.atoms.iter().map(|a| a.1.to_string()).collect(), name: Some(t) })
@@ -1558,9 +1697,161 @@ fn fusion_name(els: &[u8], adj: &[Vec<usize>], c: &Cata) -> Vec<String> {
         }
         }
         let Some((key, text)) = found else { continue };
-        all.push((sen, key, text));
+        // A name on one parent comes after a multiparent name on the same parent.
+        let mut k1 = vec![1u32];
+        k1.extend(key);
+        all.push((sen, k1, text));
     }
+    all.extend(multiparent_names(els, adj, c, &groups));
     ranked(all)
+}
+
+/// Multiparent names (P-25.3.7.1): two or three of the same parent component, apart from one
+/// another and all fused to one component between them, the interparent component — as many
+/// parents as can be is preferred to as many attached components. The interparent component
+/// cites its own locants for every parent, the letters of the second parent are primed, of the
+/// third doubly: "benzo[1,2-f:4,5-g′]diindole", "phenanthro[4,5-bcd:1,2-c′]difuran",
+/// "benzo[1,2:4,5]di[7]annulene" (an annulene has no letters to cite).
+fn multiparent_names(els: &[u8], adj: &[Vec<usize>], c: &Cata, groups: &[Vec<usize>]) -> Vec<(crate::fused3::Senior, Vec<u32>, String)> {
+    let nrings = c.rings.len();
+    let mut found: Vec<(crate::fused3::Senior, crate::fused3::Senior, Vec<u32>, String)> = Vec::new();
+    let touch = |g: &[usize], h: &[usize]| g.iter().any(|&i| h.iter().any(|&j| ring_bond(c, i, j).is_some()));
+    let key_of = |l: &String| crate::hetero::locant_key(l);
+    for (i, bg) in groups.iter().enumerate() {
+        let Some((base, base_text, sen)) = component(c, bg, els, adj, true) else { continue };
+        let twins: Vec<(&Vec<usize>, crate::fused3::Part)> = groups[i + 1..]
+            .iter()
+            .filter(|g| g.len() == bg.len() && !g.iter().any(|k| bg.contains(k)) && !touch(g, bg))
+            .filter_map(|g| component(c, g, els, adj, true).filter(|x| x.1 == base_text).map(|x| (g, x.0)))
+            .collect();
+        let mut sets: Vec<Vec<(&Vec<usize>, crate::fused3::Part)>> = Vec::new();
+        for (a, ta) in twins.iter().enumerate() {
+            sets.push(vec![(bg, base.clone()), ta.clone()]);
+            for tb in &twins[a + 1..] {
+                if !tb.0.iter().any(|k| ta.0.contains(k)) && !touch(tb.0, ta.0) {
+                    sets.push(vec![(bg, base.clone()), ta.clone(), tb.clone()]);
+                }
+            }
+        }
+        // Three parents before two: as many as can be.
+        sets.sort_by_key(|x| std::cmp::Reverse(x.len()));
+        for parents in sets {
+            let rest: Vec<usize> = (0..nrings).filter(|k| !parents.iter().any(|p| p.0.contains(k))).collect();
+            if rest.is_empty() || rest.len() > 3 {
+                continue;
+            }
+            let mut seen = vec![rest[0]];
+            loop {
+                let more: Vec<usize> = rest.iter().copied().filter(|k| !seen.contains(k) && seen.iter().any(|&j| ring_bond(c, *k, j).is_some())).collect();
+                if more.is_empty() {
+                    break;
+                }
+                seen.extend(more);
+            }
+            if seen.len() != rest.len() {
+                continue;
+            }
+            let Some((ipart, itext, isen)) = component(c, &rest, els, adj, false) else { continue };
+            let igroup = group_atoms(c, &rest);
+            let inner = |a: usize| adj[a].iter().filter(|x| igroup.contains(x)).count() > 2;
+            let lettered = !base_text.contains("annulene");
+            let shared: Vec<Vec<(usize, usize)>> = parents
+                .iter()
+                .map(|p| {
+                    let mut b: Vec<(usize, usize)> = rest.iter().flat_map(|&k| p.0.iter().filter_map(move |&j| ring_bond(c, k, j))).collect();
+                    b.sort();
+                    b.dedup();
+                    b
+                })
+                .collect();
+            if shared.iter().any(|b| b.is_empty() || b.len() > 3) {
+                continue;
+            }
+            let mut best: Option<(Vec<u32>, String)> = None;
+            // One numbering of the interparent component serves every parent.
+            for m in &ipart.maps {
+                // For each parent: its letters in the order they run, and the locants cited.
+                let mut ds: Vec<(Vec<usize>, Vec<String>)> = Vec::new();
+                for (p, bs) in parents.iter().zip(&shared) {
+                    let mut bp: Option<((usize, Vec<u32>), (Vec<usize>, Vec<String>))> = None;
+                    for bo in &p.1.maps {
+                        let Some(ring_order) = base_periphery(&p.1, bo, adj) else { continue };
+                        let n = ring_order.len();
+                        let ls: Option<Vec<usize>> = bs.iter().map(|&(a, b)| crate::fused3::letter(&ring_order, a, b).map(|x| x.0)).collect();
+                        let Some(ls) = ls else { continue };
+                        let Some(first) = ls.iter().copied().find(|&f| (0..ls.len()).all(|j| ls.contains(&((f + j) % n)))) else { continue };
+                        let mut locs: Vec<String> = Vec::new();
+                        let mut fine = true;
+                        for k in 0..=ls.len() {
+                            let q = ring_order[(first + k) % n];
+                            let Some(pos) = m.iter().position(|&x| x == q) else {
+                                fine = false;
+                                break;
+                            };
+                            // A fusion carbon atom of the component itself is not cited (P-25.3.8.4).
+                            if inner(q) && ipart.els[pos] == C {
+                                continue;
+                            }
+                            locs.push(ipart.labels[pos].clone());
+                        }
+                        if !fine || locs.len() < 2 {
+                            continue;
+                        }
+                        let key = (if lettered { first } else { 0 }, locs.iter().map(key_of).collect::<Vec<u32>>());
+                        if bp.as_ref().is_none_or(|b| key < b.0) {
+                            bp = Some((key, ((0..ls.len()).map(|j| (first + j) % n).collect(), locs)));
+                        }
+                    }
+                    match bp {
+                        Some(b) => ds.push(b.1),
+                        None => break,
+                    }
+                }
+                if ds.len() != parents.len() {
+                    continue;
+                }
+                let rank = |d: &(Vec<usize>, Vec<String>)| (if lettered { d.0.clone() } else { Vec::new() }, d.1.iter().map(key_of).collect::<Vec<u32>>());
+                ds.sort_by_key(rank);
+                // More parents first.
+                let mut key: Vec<u32> = vec![0, 3 - parents.len() as u32];
+                if lettered {
+                    let mut set: Vec<u32> = ds.iter().flat_map(|d| d.0.iter().map(|&l| l as u32)).collect();
+                    set.sort();
+                    key.extend(set);
+                    key.extend(ds.iter().map(|d| d.0[0] as u32));
+                }
+                let cited: Vec<u32> = ds.iter().flat_map(|d| d.1.iter().map(key_of)).collect();
+                let mut low = cited.clone();
+                low.sort();
+                key.extend(low);
+                key.extend(cited);
+                let inside: Vec<String> = ds
+                    .iter()
+                    .enumerate()
+                    .map(|(j, d)| {
+                        if lettered {
+                            format!("{}-{}", d.1.join(","), d.0.iter().map(|&l| format!("{}{}", letter_char(l), "\u{2032}".repeat(j))).collect::<String>())
+                        } else {
+                            d.1.join(",")
+                        }
+                    })
+                    .collect();
+                let k = parents.len();
+                let multiplied = if base_text.starts_with('[') && lettered { format!("{}({})", ["bis", "tris"][k - 2], base_text) } else { format!("{}{}", ["di", "tri"][k - 2], base_text) };
+                let text = format!("{}[{}]{}", itext, inside.join(":"), multiplied);
+                if best.as_ref().is_none_or(|b| key < b.0) {
+                    best = Some((key, text));
+                }
+            }
+            if let Some((key, text)) = best {
+                found.push((sen.clone(), isen, key, text));
+            }
+        }
+    }
+    // Of the places for the same parents, the one with the senior interparent component
+    // (P-25.3.4.2.1 (e)): "anthra[…]diisoquinoline", not "phenanthro[…]diisoquinoline".
+    let lesser = |x: &(crate::fused3::Senior, crate::fused3::Senior, Vec<u32>, String)| found.iter().any(|y| y.0 == x.0 && y.2[1] == x.2[1] && y.1 > x.1);
+    found.iter().filter(|x| !lesser(x)).map(|x| (x.0.clone(), x.2.clone(), x.3.clone())).collect()
 }
 
 /// A group of rings fused onto a host component, with the groups fused onto it in their turn:

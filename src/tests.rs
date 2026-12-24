@@ -7867,6 +7867,38 @@ fn fusion_bases_and_prefix_order_of_p_25_3() {
     assert!(t.elapsed().as_secs() < 3, "slow: {:?}", t.elapsed());
 }
 
+/// Multiparent names, names with two bridges, rings above ten members as fusion components and
+/// chains with silicon named by replacement (P-25.3.7, P-25.4.3, P-25.2.2.1.2, P-21.2.3.2).
+#[test]
+fn multiparent_two_bridges_and_large_ring_components() {
+    for (smi, want) in [
+        ("N1=CC=C2C=CC=3C(=C12)C=C1C=C2C=CN=C2C=C1C3", "benzo[1,2-f:4,5-g′]diindole"),
+        ("C1=CC=CC=C2C1=CC1=CC=CC=CC1=C2", "benzo[1,2:4,5]di[7]annulene"),
+        ("n1onc2c1ccc1nonc12", "benzo[1,2-c:3,4-c′]bis([1,2,5]oxadiazole)"),
+        ("C1=NC=C2C=CC3=C4C2=C1C=CC4=C4C=1C2=C(C=NC=C2C=C4)C=CC31", "anthra[2,1,9-def:6,5,10-d′e′f′]diisoquinoline"),
+        ("C12=CC=C(C3=CC=CC=C13)O2", "1,4-epoxynaphthalene"),
+        ("C12=CC=C(C=3C4=CC=C(C13)C4)O2", "1,4-epoxy-5,8-methanonaphthalene"),
+        ("C12=CC=C(C3=CC=4C5=CC=C(C4C=C13)C5)CC2", "1,4-ethano-5,8-methanoanthracene"),
+        ("C12=CC=C(C=3OC=4C5=CC=C(C4OC13)C5)C2", "1,4:6,9-dimethanooxanthrene"),
+        ("C1COCCOc2ccccc2OCCOCCO1", "2,3,5,6,8,9,11,12-octahydro-1,4,7,10,13-benzopentaoxacyclopentadecine"),
+        ("C1=CC=CC=2OC=COCOC=COC3=C(OC=COC=COC21)C=CC=C3", "9H-dibenzo[g,p][1,3,6,9,12,15,18]heptaoxacycloicosine"),
+        ("N=1C=2C(C=CC1)=CC1=C3C=C4C(=CC(C2)(C1)C3)C=CC=C4", "6,14:7,14-dimethanobenzo[7,8]cycloundeca[1,2-b]pyridine"),
+        ("CSC[SiH2]CCOCCOC", "7,10-dioxa-2-thia-4-silaundecane"),
+        ("CO[SiH2]CC[SiH2]SC", "2-oxa-7-thia-3,6-disilaoctane"),
+        ("[SiH3][SiH2]SCCO[SiH2][SiH3]", "3-oxa-6-thia-1,2,7,8-tetrasilaoctane"),
+        ("C12C3C1C1C2C2C3C12", "pentacyclo[3.3.0.0²,⁴.0³,⁷.0⁶,⁸]octane"),
+    ] {
+        let d = formats::parse_smiles(smi).unwrap();
+        assert_eq!(crate::names::structure_names(&d).0.as_deref(), Some(want), "{smi}");
+        let back = crate::names::name_to_structure(want).unwrap_or_else(|| panic!("{want} not read"));
+        assert!(crate::names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(&d)), "{want}");
+    }
+    // Names left alone: acid groups and boron are not units of a replacement chain.
+    for (smi, want) in [("C[Si](C)(C)c1ccccc1", "trimethyl(phenyl)silane"), ("CCOS(=O)(=O)CCCCN(OCc1ccccc1)C(=O)OCC", "ethyl benzyloxy[4-(ethoxysulfonyl)butyl]carbamate")] {
+        assert_eq!(crate::names::structure_names(&formats::parse_smiles(smi).unwrap()).0.as_deref(), Some(want), "{smi}");
+    }
+}
+
 /// Fusion names with phosphorus, arsenic, silicon or germanium in a ring (P-25.2.2.4, P-25.3),
 /// which had von Baeyer names before. Both ways round.
 #[test]

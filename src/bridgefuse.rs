@@ -96,7 +96,20 @@ fn build(parent: &Template, bridges: &[Bridge]) -> Option<(Vec<u8>, Vec<(usize, 
     let mut labels: Vec<String> = parent.atoms.iter().map(|a| a.1.to_string()).collect();
     let mut bonds: Vec<(usize, usize)> = parent.bonds.iter().map(|&(a, b)| (a as usize, b as usize)).collect();
     let mut fixed: Vec<usize> = Vec::new();
-    for b in bridges {
+    // Bridges on the fused system itself are numbered before those on other bridges, and of
+    // them the one on the bridgehead with the higher locant first; bridges between the same
+    // two atoms in the order they are cited (P-25.4.5).
+    let heads = |b: &Bridge| -> Option<Vec<std::cmp::Reverse<u32>>> {
+        let mut k: Vec<u32> = b.at.iter().map(|l| labels.iter().any(|x| x == l).then(|| crate::hetero::locant_key(l))).collect::<Option<Vec<u32>>>()?;
+        k.sort_by(|a, b| b.cmp(a));
+        Some(k.into_iter().map(std::cmp::Reverse).collect())
+    };
+    let mut ordered: Vec<&Bridge> = bridges.iter().collect();
+    ordered.sort_by_key(|b| match heads(b) {
+        Some(k) => (0, k),
+        None => (1, Vec::new()),
+    });
+    for b in ordered {
         if b.at.len() != 2 || b.els.is_empty() {
             return None;
         }
@@ -341,76 +354,148 @@ pub fn name_system(atoms: &[usize], el: &dyn Fn(usize) -> u8, ring_nbs: &dyn Fn(
     if bonds < n + 2 {
         return None;
     }
-    let mut best: Option<(Vec<i64>, String)> = None;
-    // Each chain of atoms between two branch points is a bridge to try.
-    for s in 0..n {
-        if adj[s].len() < 3 {
-            continue;
-        }
-        for &first in &adj[s] {
-            let mut chain = vec![first];
-            while chain.len() <= 8 {
-                let last = *chain.last().unwrap();
-                if adj[last].len() >= 3 {
-                    break;
+    // An oxygen or sulfur atom between two bridgeheads is a saturated bridge whatever the rings
+    // round it hold: "1,4-epoxynaphthalene".
+    let sat_at = |k: usize| saturated_at(atoms[k]) || (matches!(el(atoms[k]), O | S | SE | TE) && adj[k].len() == 2);
+    // Each chain of atoms between two branch points is a bridge to try; `gone` are the atoms of
+    // bridges taken away already.
+    let chains = |gone: &[usize]| -> Vec<(usize, usize, Vec<usize>)> {
+        let deg = |k: usize| adj[k].iter().filter(|x| !gone.contains(x)).count();
+        let mut out = Vec::new();
+        for s in 0..n {
+            if gone.contains(&s) || deg(s) < 3 {
+                continue;
+            }
+            for &first in &adj[s] {
+                if gone.contains(&first) {
+                    continue;
                 }
-                let Some(&next) = adj[last].iter().find(|&&v| v != s && !chain.contains(&v)) else { break };
-                chain.push(next);
+                let mut chain = vec![first];
+                while chain.len() <= 8 {
+                    let last = *chain.last().unwrap();
+                    if deg(last) >= 3 {
+                        break;
+                    }
+                    let Some(&next) = adj[last].iter().find(|&&v| v != s && !gone.contains(&v) && !chain.contains(&v)) else { break };
+                    chain.push(next);
+                }
+                let &far = chain.last().unwrap();
+                if deg(far) < 3 || far <= s || chain.len() < 2 || chain.len() > 9 {
+                    continue;
+                }
+                // The bridge is the chain without the bridgehead at its far end.
+                out.push((s, far, chain[..chain.len() - 1].to_vec()));
             }
-            let &far = chain.last().unwrap();
-            if adj[far].len() < 3 || far == s || chain.len() < 2 {
-                continue;
-            }
-            // The bridge is the chain without the bridgehead at its far end.
-            let inner: Vec<usize> = chain[..chain.len() - 1].to_vec();
-            if inner.is_empty() || inner.len() > 8 {
-                continue;
-            }
-            let rest: Vec<usize> = (0..n).filter(|k| !inner.contains(k)).collect();
-            if rest.len() < 8 {
-                continue;
-            }
-            let rest_atoms: Vec<usize> = rest.iter().map(|&k| atoms[k]).collect();
-            let rest_nbs = |a: usize| ring_nbs(a).into_iter().filter(|&b| pos(b).is_some_and(|k| !inner.contains(&k))).collect::<Vec<_>>();
-            let rest_bonds: usize = rest_atoms.iter().map(|&a| rest_nbs(a).len()).sum::<usize>() / 2;
-            if rest_bonds + 1 < rest_atoms.len() + 2 {
-                continue;
-            }
+        }
+        out
+    };
+    let mut best: Option<(Vec<i64>, String)> = None;
+    let mut consider = |bridges: &[&(usize, usize, Vec<usize>)], best: &mut Option<(Vec<i64>, String)>| {
+        let mut words: Vec<&'static str> = Vec::new();
+        for (_, _, inner) in bridges {
             let els: Vec<u8> = inner.iter().map(|&k| el(atoms[k])).collect();
-            let sat = inner.iter().all(|&k| saturated_at(atoms[k]));
+            let sat = inner.iter().all(|&k| sat_at(k));
             // "etheno" is a double bond between the bridge's two atoms; a triple bond there is
             // no bridge this module names.
             if !sat && !(inner.len() == 2 && matches!(order(atoms[inner[0]], atoms[inner[1]]), 2 | 4)) {
+                return;
+            }
+            let Some(word) = bridge_word(&els, sat) else { return };
+            words.push(word);
+        }
+        let gone = |k: usize| bridges.iter().any(|b| b.2.contains(&k));
+        let rest: Vec<usize> = (0..n).filter(|&k| !gone(k)).collect();
+        if rest.len() < 8 {
+            return;
+        }
+        let rest_atoms: Vec<usize> = rest.iter().map(|&k| atoms[k]).collect();
+        let rest_nbs = |a: usize| ring_nbs(a).into_iter().filter(|&b| pos(b).is_some_and(|k| !gone(k))).collect::<Vec<_>>();
+        let rest_bonds: usize = rest_atoms.iter().map(|&a| rest_nbs(a).len()).sum::<usize>() / 2;
+        if rest_bonds + 1 < rest_atoms.len() + 2 {
+            return;
+        }
+        // Saturated positions of the fused system are carried by the name as indicated
+        // hydrogen and hydro prefixes (P-25.7.1.3, P-58.2.3.1): the writer places them.
+        // The fused system that is left, with the name and numbering it has of its own.
+        let all_saturated = rest_atoms.iter().all(|&a| saturated_at(a));
+        let named = crate::hetero::match_system(&rest_atoms, &|i| el(i), &rest_nbs, all_saturated)
+            .map(|(ti, maps)| (&crate::hetero::TEMPLATES[ti], maps))
+            .or_else(|| crate::fused::name_system(&rest_atoms, &|i| el(i), &rest_nbs));
+        let Some((ptpl, pmaps)) = named else { return };
+        if ptpl.atoms.len() < 8 {
+            return;
+        }
+        // The fused system to be bridged has as many rings and as many atoms as can be and as
+        // few heteroatoms (P-25.4.3.4.2 (a)-(c)), and keeps as many of its double bonds as it
+        // can, so that a saturated bridge is preferred to a ring made saturated by "hydro"
+        // prefixes (j).
+        let rings = (rest_bonds + 1 - rest_atoms.len()) as i64;
+        let hetero = rest_atoms.iter().filter(|&&a| el(a) != C).count() as i64;
+        let sp3 = rest_atoms.iter().filter(|&&a| saturated_at(a)).count() as i64;
+        for map in &pmaps {
+            let label = |a: usize| map.iter().position(|&x| x == a).map(|k| ptpl.atoms[k].1.to_string());
+            // Each bridge with its two locants; divalent symmetric bridges cite them in
+            // numerical order (P-25.4.3.2.1).
+            let mut cited: Vec<(&str, u32, u32, String, String)> = Vec::new();
+            for (b, w) in bridges.iter().zip(&words) {
+                let (Some(la), Some(lb)) = (label(atoms[b.0]), label(atoms[b.1])) else { return };
+                let (ka, kb) = (crate::hetero::locant_key(&la), crate::hetero::locant_key(&lb));
+                if ka <= kb {
+                    cited.push((w, ka, kb, la, lb));
+                } else {
+                    cited.push((w, kb, ka, lb, la));
+                }
+            }
+            // Bridges go in alphabetical order, like ones together (P-25.4.3.1).
+            cited.sort();
+            // The lowest locants for all the bridgeheads as a set, then in the order they are
+            // cited (P-25.4.3.3).
+            let mut set: Vec<i64> = cited.iter().flat_map(|c| [c.1 as i64, c.2 as i64]).collect();
+            let in_order = set.clone();
+            set.sort();
+            let mut key = vec![-rings, -(ptpl.atoms.len() as i64), hetero, sp3];
+            key.extend(set);
+            key.extend(in_order);
+            if best.as_ref().is_some_and(|b| b.0 <= key) {
                 continue;
             }
-            let Some(word) = bridge_word(&els, sat) else { continue };
-            // Saturated positions of the fused system are carried by the name as indicated
-            // hydrogen and hydro prefixes (P-25.7.1.3, P-58.2.3.1): the writer places them.
-            // The fused system that is left, with the name and numbering it has of its own.
-            let all_saturated = rest_atoms.iter().all(|&a| saturated_at(a));
-            let named = crate::hetero::match_system(&rest_atoms, &|i| el(i), &rest_nbs, all_saturated)
-                .map(|(ti, maps)| (&crate::hetero::TEMPLATES[ti], maps))
-                .or_else(|| crate::fused::name_system(&rest_atoms, &|i| el(i), &rest_nbs));
-            let Some((ptpl, pmaps)) = named else { continue };
-            if ptpl.atoms.len() < 8 {
-                continue;
+            let mut name = String::new();
+            let mut k = 0;
+            while k < cited.len() {
+                let same = cited[k..].iter().take_while(|c| c.0 == cited[k].0).count();
+                let pairs: Vec<String> = cited[k..k + same].iter().map(|c| format!("{},{}", c.3, c.4)).collect();
+                if !name.is_empty() {
+                    name.push('-');
+                }
+                name.push_str(&format!("{}-{}{}", pairs.join(":"), ["", "di", "tri"][(same - 1).min(2)], cited[k].0));
+                k += same;
             }
-            // The fused system to be bridged has as many rings and as many atoms as can be
-            // (P-25.4.3.4.2), and keeps as many of its double bonds as it can, so that a
-            // saturated bridge is preferred to a ring made saturated by "hydro" prefixes (j).
-            let rings = (rest_bonds + 1 - rest_atoms.len()) as i64;
-            let sp3 = rest_atoms.iter().filter(|&&a| saturated_at(a)).count() as i64;
-            for map in &pmaps {
-                let label = |a: usize| map.iter().position(|&x| x == a).map(|k| ptpl.atoms[k].1.to_string());
-                let (Some(la), Some(lb)) = (label(atoms[s]), label(atoms[far])) else { continue };
-                // Divalent symmetric bridges cite their locants in numerical order (P-25.4.3.2.1).
-                let (la, lb) = if crate::hetero::locant_key(&la) <= crate::hetero::locant_key(&lb) { (la, lb) } else { (lb, la) };
-                let key = vec![-rings, -(ptpl.atoms.len() as i64), sp3, crate::hetero::locant_key(&la) as i64, crate::hetero::locant_key(&lb) as i64];
-                let name = format!("{},{}-{}{}", la, lb, word, crate::fused::cite(ptpl.name));
-                if best.as_ref().is_some_and(|b| b.0 <= key) {
+            name.push_str(&crate::fused::cite(ptpl.name));
+            *best = Some((key, name));
+        }
+    };
+    let first = chains(&[]);
+    for c in &first {
+        consider(&[c], &mut best);
+    }
+    // Failing one bridge, two: the fused system keeps as many rings as it can (P-25.4.3.4.2 (a)).
+    if best.is_none() && n <= 32 {
+        let mut seen: Vec<Vec<usize>> = Vec::new();
+        'two: for c1 in &first {
+            for c2 in chains(&c1.2) {
+                if c2.2.iter().any(|k| c1.2.contains(k)) {
                     continue;
                 }
-                best = Some((key, name));
+                let mut both: Vec<usize> = c1.2.iter().chain(c2.2.iter()).copied().collect();
+                both.sort();
+                if seen.contains(&both) {
+                    continue;
+                }
+                seen.push(both);
+                if seen.len() > 150 {
+                    break 'two;
+                }
+                consider(&[c1, &c2], &mut best);
             }
         }
     }

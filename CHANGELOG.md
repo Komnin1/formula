@@ -13,6 +13,16 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.160
+
+- Multiparent fusion names for larger systems (P-25.3.7.1): "benzo[1,2-f:4,5-g′]diindole", "phenanthro[4,5-bcd:1,2-c′]difuran", "1H-benzo[1,2:3,4:5,6]tri[7]annulene", "pyrazino[2,1,6-cd:3,4,5-c′d′]dipyrrolizine". The senior interparent component is chosen: "anthra[2,1,9-def:6,5,10-d′e′f′]diisoquinoline". Three-ring names follow: "benzo[1,2:4,5]di[7]annulene", "benzo[1,2-c:3,4-c′]bis([1,2,5]oxadiazole)".
+- Bridged fused names with two bridges (P-25.4.3): "1,4-epoxy-5,8-methanonaphthalene", "1,4:6,9-dimethanooxanthrene", "6,13-ethano-6,13-methanodibenzo[b,g][1,6]diazecine". The fused system keeps as many atoms and as few heteroatoms as it can: "1,4-epoxynaphthalene", not "1,3-etheno[2]benzofuran". Bridge atoms are numbered by P-25.4.5.
+- Rings of more than ten members are components of fusion names (P-25.2.2.1.2): "1H-3-benzazacycloundecine", "9H-dibenzo[g,p][1,3,6,9,12,15,18]heptaoxacycloicosine", "[1,4,7,10]tetraoxacyclohexadecino[13,12-b:14,15-b′]dipyridine". Crown ethers with benzo rings get fusion names: "2,3,5,6,8,9,11,12-octahydro-1,4,7,10,13-benzopentaoxacyclopentadecine".
+- Chains with silicon, germanium, tin or lead next to another heteroatom are named by skeletal replacement where four heterounits are present (P-21.2.3.2): "7,10-dioxa-2-thia-4-silaundecane", "2-oxa-7-thia-3,6-disilaoctane", "3-oxa-6-thia-1,2,7,8-tetrasilaoctane".
+- Von Baeyer cages: of numberings alike in every other way, the one with the lower locants in the order the descriptor cites them: "pentacyclo[3.3.0.0²,⁴.0³,⁷.0⁶,⁸]octane".
+- Anthracene and the like serve as attached components ("anthra[2,3-d][1,3]oxazole").
+- The reader takes descriptors with a fusion locant in the compound locant ("[1(14a)E]").
+
 ## 0.0.159
 
 - The base of a fusion name follows more of the rules of P-25.3: of two components alike in rings and heteroatoms, the one with more rings in a horizontal row is the base ("quinolino[4,3-b]acridine", "benzo[pqr]tetraphene"), and hydrocarbons rank as in the list of P-25.8.2.

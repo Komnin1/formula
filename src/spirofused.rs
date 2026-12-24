@@ -157,6 +157,9 @@ fn level(first: &Comp, i: usize) -> usize {
 /// form: "1,4-dioxine", "1,3-dithiole", "1,2,4-trioxolane" (IUPAC P-22.2.2.1).
 pub(crate) fn hw_name_as(els: &[u8], saturated: bool) -> Option<String> {
     let n = els.len();
+    if n > 10 && !saturated {
+        return large_ine_name(els);
+    }
     if !(3..=10).contains(&n) {
         return None;
     }
@@ -222,6 +225,30 @@ pub(crate) fn hw_name_as(els: &[u8], saturated: bool) -> Option<String> {
     let locs: Vec<String> = present.iter().flat_map(|h| (0..n).filter(move |&k| els[k] == h.0)).map(|k| (k + 1).to_string()).collect();
     // In a three-membered ring two heteroatoms can only be neighbours: "oxazirene", "diazirine".
     Some(if locs.len() == 1 || n == 3 { text } else { format!("{}-{}", locs.join(","), text) })
+}
+
+/// A mancude heteromonocycle of more than ten members as a component of a fusion name: the
+/// replacement name of the saturated ring with "ine" for "ane", every locant in front in the
+/// order of the prefixes — "1,8-dioxacyclooctadecine", "azacycloundecine" (P-25.2.2.1.2).
+fn large_ine_name(els: &[u8]) -> Option<String> {
+    let n = els.len();
+    let stem = crate::iupac::STEMS.get(n).filter(|s| !s.is_empty())?;
+    if els.iter().any(|&e| e != 6 && !HETERO.iter().any(|h| h.0 == e)) {
+        return None;
+    }
+    let present: Vec<(u8, &str)> = HETERO.iter().copied().filter(|h| els.contains(&h.0)).collect();
+    if present.is_empty() {
+        return None;
+    }
+    let mut text = String::new();
+    for (el, word) in &present {
+        let k = els.iter().filter(|&&e| e == *el).count();
+        text.push_str(MULT[k.min(30)]);
+        text.push_str(word);
+    }
+    text.push_str(&format!("cyclo{}ine", stem));
+    let locs: Vec<String> = present.iter().flat_map(|h| (0..n).filter(move |&k| els[k] == h.0)).map(|k| (k + 1).to_string()).collect();
+    Some(if locs.len() == 1 { text } else { format!("{}-{}", locs.join(","), text) })
 }
 
 /// Numbering of a heteromonocycle: locant 1 for the heteroatom first in the order O, S, N, P,
@@ -386,7 +413,16 @@ fn read_hw_with(name: &str, three_only: bool) -> Option<Comp> {
     if locs.is_empty() || locs.len() > 10 || rest.contains(|c: char| !c.is_ascii_lowercase()) {
         return None;
     }
-    for n in 3..=(if three_only { 3 } else { 10usize }) {
+    // A ring of more than ten members says its size: "…cyclohexadecine".
+    let large = rest.find("cyclo").and_then(|i| {
+        let body = rest[i + 5..].strip_suffix("ine")?;
+        crate::iupac::STEMS.iter().position(|s| *s == body).filter(|&n| n > 10 && i > 0)
+    });
+    let rest = match large {
+        Some(_) => &rest[..rest.find("cyclo").unwrap_or(rest.len())],
+        None => rest,
+    };
+    for n in large.unwrap_or(3)..=large.unwrap_or(if three_only { 3 } else { 10usize }) {
         if locs.iter().any(|&l| l == 0 || l > n) {
             continue;
         }
