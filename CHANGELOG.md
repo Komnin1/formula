@@ -13,6 +13,10 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.165
+
+- Amine units joined through their nitrogen are multiplied only where the bridge with those nitrogens is not the senior parent (P-44.1.1): "N¹,N¹,N²,N²-tetramethylethane-1,2-diamine" and "N,N′-diethylmethanediamine" are substitutive names again; "N,N′-oxybis(N-methylmethanamine)" and "N¹,N¹′-methylenedi(ethane-1,2-diamine)" stay multiplicative.
+
 ## 0.0.164
 
 - Peroxides and polysulfides that end on silicon: "[(disilanylmethyl)peroxy]disilane", "2-(disilanyldisulfanyl)-1,1,1-trimethyldisilane", "(methylperoxy)silane".

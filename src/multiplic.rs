@@ -366,6 +366,16 @@ fn make(d: &Doc, centre: &[usize], central: &str, nb: &[usize], parts: &[Vec<usi
             if parent_len < 2 && !(loc.starts_with('N') && linking) && (!big_centre || unit.atoms[index].el == 6) {
                 return None;
             }
+            // Amine units joined by their nitrogen through carbon: the centre with those
+            // nitrogens is a parent of its own, and it is the senior one when it holds more
+            // amine groups than a unit does (P-44.1.1): "N,N,N′,N′-tetramethylethane-1,2-diamine",
+            // but "N¹,N¹′-methylenedi(ethane-1,2-diamine)".
+            if loc.starts_with('N') && text.ends_with("amine") && centre.iter().any(|&x| d.atoms[x].el == 6) {
+                let own = if text.ends_with("tetramine") { 4 } else if text.ends_with("triamine") { 3 } else if text.ends_with("diamine") { 2 } else { 1 };
+                if own < parts.len() {
+                    return None;
+                }
+            }
             mononuclear = parent_len < 2;
             // A locant in the unit's name means it carries prefixes of its own, so "bis".
             substituted = text.starts_with(|c: char| c.is_ascii_digit()) || text.starts_with('N');
