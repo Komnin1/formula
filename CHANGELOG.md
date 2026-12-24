@@ -13,6 +13,10 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.153
+
+- Di-, tri- and polycarbonic acids with replaced oxygens are named and read (P-65.2.3.1): "2-thiodicarbonic acid", "1-imidodicarbonic acid", "2-peroxydicarbonic acid", "1,2,3,4,5-pentaimidotricarbonic acid", "pentathiodicarbonic acid", "chlorodicarbonic acid", "1-amido-2-thiodicarbonic acid", "1-hydrazido-2,4-diimidotricarbonic acid". A lone sulfur at an end carbon is placed by a letter, "1,3-dithiodicarbonic S¹,S³-acid"; a name without the letter is read with the hydrogen on sulfur.
+
 ## 0.0.152
 
 - On a ring, the groups of imidic, hydrazonic and peroxy acids are named with the prefixes of P-65.1.3 and P-65.1.4.2: "4-(C-hydroxycarbonimidoyl)benzoic acid", "4-(C,N-dihydroxycarbonimidoyl)benzoic acid", "4-[(Ξ)-C-hydroxycarbonohydrazonoyl]benzoic acid", "2-carbonoperoxoylbenzoic acid". At the end of a chain the plain prefixes stay ("4-hydroxy-4-iminobutanoic acid"). The reader takes these and "(hydroperoxycarbonyl)".

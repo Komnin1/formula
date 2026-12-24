@@ -239,7 +239,8 @@ pub fn name_to_structure(name: &str) -> Option<Doc> {
     .or_else(|| crate::iupac::chalc_zwitterion_structure(name))
     .or_else(|| crate::iupac::chalc_diester_structure(name))
     .or_else(|| crate::iupac::imido_chalc_structure(name))
-    .or_else(|| crate::iupac::carbonimidoyl_prefix_structure(name))?;
+    .or_else(|| crate::iupac::carbonimidoyl_prefix_structure(name))
+    .or_else(|| crate::iupac::polycarbonic_structure(name))?;
     // The configuration the name states, drawn onto what it describes (P-91).
     Some(crate::iupac::apply_name_descriptors(&d, name))
 }

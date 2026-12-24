@@ -10267,6 +10267,413 @@ fn chalc_acid_name(d: &Doc) -> Option<String> {
     ok.then_some(out)
 }
 
+const POLY_MULT: &[&str] = &["", "", "di", "tri", "tetra", "penta", "hexa", "hepta", "octa", "nona", "deca", "undeca", "dodeca", "trideca", "tetradeca"];
+
+fn superscript(n: usize) -> String {
+    n.to_string().chars().map(|c| "⁰¹²³⁴⁵⁶⁷⁸⁹".chars().nth(c as usize - '0' as usize).unwrap()).collect()
+}
+
+fn chalc_symbol(el: u8) -> &'static str {
+    match el {
+        8 => "O",
+        16 => "S",
+        34 => "Se",
+        _ => "Te",
+    }
+}
+
+/// A di-, tri- or polycarbonic acid with replaced oxygens, HO–[CO–O]n–H (P-65.2.3.1): the
+/// atom doubly bonded to each carbon, the bridges, and the two end groups, as SMILES pieces
+/// and prefix words.
+#[derive(Clone, Debug, PartialEq)]
+struct PolyCarbonic {
+    /// Per carbon: 8/16/34/52 for =O…=Te, 7 for =NH, 77 for =N–NH₂.
+    dbl: Vec<u8>,
+    /// Between carbons: 8/16/34/52, 7 for –NH–, 88 for –O–O–.
+    bridge: Vec<u8>,
+    /// At each end: 8/16/34/52 for –OH…–TeH, 88 for –OOH, 9/17/35/53, 7 for –NH₂, 77 for –NHNH₂.
+    ends: [u8; 2],
+}
+
+impl PolyCarbonic {
+    fn reversed(&self) -> Self {
+        let mut r = self.clone();
+        r.dbl.reverse();
+        r.bridge.reverse();
+        r.ends.swap(0, 1);
+        r
+    }
+    fn smiles(&self) -> String {
+        let end = |e: u8| match e {
+            8 => "O", 16 => "S", 34 => "[SeH]", 52 => "[TeH]", 88 => "OO", 9 => "F", 17 => "Cl", 35 => "Br", 53 => "I", 7 => "N", _ => "NN",
+        };
+        let mid = |e: u8| match e {
+            8 => "O", 16 => "S", 34 => "[Se]", 52 => "[Te]", 7 => "N", _ => "OO",
+        };
+        let dbl = |e: u8| match e {
+            8 => "(=O)", 16 => "(=S)", 34 => "(=[Se])", 52 => "(=[Te])", 7 => "(=N)", _ => "(=NN)",
+        };
+        // The first end group is written back to front: "OO" and "NN" read the same.
+        let mut t = end(self.ends[0]).to_string();
+        for k in 0..self.dbl.len() {
+            t += "C";
+            t += dbl(self.dbl[k]);
+            if k < self.bridge.len() {
+                t += mid(self.bridge[k]);
+            }
+        }
+        t + end(self.ends[1])
+    }
+    /// The replacement prefixes with their locants, in this direction.
+    fn items(&self) -> Vec<(usize, &'static str)> {
+        let chalc = |e: u8| match e {
+            16 => Some("thio"),
+            34 => Some("seleno"),
+            52 => Some("telluro"),
+            _ => None,
+        };
+        let mut out = Vec::new();
+        let n = self.dbl.len();
+        for k in 0..n {
+            let loc = 2 * k + 1;
+            match self.dbl[k] {
+                7 => out.push((loc, "imido")),
+                77 => out.push((loc, "hydrazono")),
+                e => out.extend(chalc(e).map(|w| (loc, w))),
+            }
+            if k < self.bridge.len() {
+                match self.bridge[k] {
+                    7 => out.push((loc + 1, "imido")),
+                    88 => out.push((loc + 1, "peroxy")),
+                    e => out.extend(chalc(e).map(|w| (loc + 1, w))),
+                }
+            }
+        }
+        for (i, loc) in [(0, 1), (1, 2 * n - 1)] {
+            match self.ends[i] {
+                88 => out.push((loc, "peroxy")),
+                9 => out.push((loc, "fluoro")),
+                17 => out.push((loc, "chloro")),
+                35 => out.push((loc, "bromo")),
+                53 => out.push((loc, "iodo")),
+                7 => out.push((loc, "amido")),
+                77 => out.push((loc, "hydrazido")),
+                e => out.extend(chalc(e).map(|w| (loc, w))),
+            }
+        }
+        out.sort();
+        out
+    }
+    fn name(&self) -> Option<String> {
+        let n = self.dbl.len();
+        let acid = |e: u8| matches!(e, 8 | 16 | 34 | 52 | 88);
+        if n < 2 || n >= POLY_MULT.len() || !self.ends.iter().any(|&e| acid(e)) {
+            return None;
+        }
+        // Lowest locants, then lowest to the prefix cited first.
+        let key = |p: &PolyCarbonic| {
+            let it = p.items();
+            let mut by_word = it.clone();
+            by_word.sort_by_key(|x| (x.1, x.0));
+            (it.iter().map(|x| x.0).collect::<Vec<_>>(), by_word)
+        };
+        let rev = self.reversed();
+        let me = if key(&rev) < key(self) { &rev } else { self };
+        let items = me.items();
+        if items.is_empty() {
+            return None;
+        }
+        let mut words: Vec<&str> = items.iter().map(|x| x.1).collect();
+        words.sort();
+        words.dedup();
+        let everywhere = words.len() == 1 && matches!(words[0], "thio" | "seleno" | "telluro") && items.len() == 3 * n - 1;
+        let lone_end = items.len() == 1 && matches!(words[0], "fluoro" | "chloro" | "bromo" | "iodo" | "amido" | "hydrazido");
+        let mut front = String::new();
+        for w in &words {
+            let locs: Vec<String> = items.iter().filter(|x| x.1 == *w).map(|x| x.0.to_string()).collect();
+            let mult = POLY_MULT.get(locs.len()).copied()?;
+            if everywhere || lone_end {
+                front += &format!("{mult}{w}");
+            } else {
+                if !front.is_empty() {
+                    front.push('-');
+                }
+                front += &format!("{}-{mult}{w}", locs.join(","));
+            }
+        }
+        // The letters that tell –SH from =S at an end (P-65.2.3.1.2.2).
+        let mut letters = Vec::new();
+        for (i, k, loc) in [(0, 0, 1), (1, n - 1, 2 * n - 1)] {
+            let (e, x) = (me.ends[i], me.dbl[k]);
+            if matches!(e, 8 | 16 | 34 | 52) && matches!(x, 8 | 16 | 34 | 52) && e != x {
+                letters.push(format!("{}{}", chalc_symbol(e), superscript(loc)));
+            }
+        }
+        let tail = if letters.is_empty() { "acid".to_string() } else { format!("{}-acid", letters.join(",")) };
+        Some(format!("{front}{}carbonic {tail}", POLY_MULT[n]))
+    }
+}
+
+/// The polycarbonic skeleton of a drawing, if the whole drawing is one.
+fn polycarbonic_of(d: &Doc) -> Option<PolyCarbonic> {
+    if d.atoms.iter().any(|a| a.charge != 0) || d.fragments().len() != 1 {
+        return None;
+    }
+    let el = |a: usize| d.atoms[a].el;
+    let order = |a: usize, b: usize| d.find_bond(a, b).map_or(0, |k| d.bonds[k].order);
+    let carbons: Vec<usize> = (0..d.atoms.len()).filter(|&a| el(a) == 6).collect();
+    if carbons.len() < 2 || d.atoms.iter().any(|a| !matches!(a.el, 6 | 7 | 8 | 16 | 34 | 52 | 9 | 17 | 35 | 53)) {
+        return None;
+    }
+    let chalc = |e: u8| matches!(e, 8 | 16 | 34 | 52);
+    let mut seen = 0usize;
+    // Per carbon: =X, the single-bonded neighbours.
+    let mut dbl = std::collections::HashMap::new();
+    for &c in &carbons {
+        let nb = d.neighbors(c);
+        if nb.len() != 3 {
+            return None;
+        }
+        let x = nb.iter().copied().find(|&a| order(c, a) == 2)?;
+        let kind = match (el(x), d.neighbors(x).len()) {
+            (e, 1) if chalc(e) => e,
+            (7, 1) => 7,
+            (7, 2) => {
+                let n2 = d.neighbors(x).into_iter().find(|&a| a != c)?;
+                if el(n2) != 7 || d.neighbors(n2).len() != 1 || order(x, n2) != 1 {
+                    return None;
+                }
+                seen += 1;
+                77
+            }
+            _ => return None,
+        };
+        seen += 2;
+        dbl.insert(c, (x, kind));
+    }
+    // An end group, or the next carbon across a bridge.
+    enum Step {
+        End(u8, usize),
+        Bridge(u8, usize, usize),
+    }
+    let step = |c: usize, a: usize| -> Option<Step> {
+        if order(c, a) != 1 {
+            return None;
+        }
+        let others: Vec<usize> = d.neighbors(a).into_iter().filter(|&b| b != c).collect();
+        let e = el(a);
+        match others[..] {
+            [] if chalc(e) || matches!(e, 9 | 17 | 35 | 53 | 7) => Some(Step::End(e, 1)),
+            [b] if el(b) == 6 && order(a, b) == 1 && (chalc(e) || e == 7) => Some(Step::Bridge(e, b, 1)),
+            [b] if order(a, b) == 1 && e == el(b) && matches!(e, 7 | 8) => {
+                let far: Vec<usize> = d.neighbors(b).into_iter().filter(|&x| x != a).collect();
+                match far[..] {
+                    [] => Some(Step::End(if e == 8 { 88 } else { 77 }, 2)),
+                    [c2] if e == 8 && el(c2) == 6 && order(b, c2) == 1 => Some(Step::Bridge(88, c2, 2)),
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
+    };
+    // Walk from an end carbon.
+    let mut start = None;
+    for &c in &carbons {
+        let singles: Vec<usize> = d.neighbors(c).into_iter().filter(|&a| a != dbl[&c].0).collect();
+        if singles.iter().any(|&a| matches!(step(c, a), Some(Step::End(..)))) {
+            start = Some(c);
+            break;
+        }
+    }
+    let mut c = start?;
+    let mut out = PolyCarbonic { dbl: Vec::new(), bridge: Vec::new(), ends: [0, 0] };
+    let mut from: Option<usize> = None;
+    let mut first = true;
+    loop {
+        out.dbl.push(dbl[&c].1);
+        let singles: Vec<usize> = d.neighbors(c).into_iter().filter(|&a| a != dbl[&c].0).collect();
+        let mut next = None;
+        let mut ends_here = 0;
+        for &a in &singles {
+            match step(c, a)? {
+                Step::End(k, cnt) => {
+                    // The first carbon takes one end group; a second one there closes a one-carbon acid.
+                    let slot = if first && ends_here == 0 { 0 } else { 1 };
+                    if slot == 1 && (out.ends[1] != 0 || next.is_some() && false) {
+                        return None;
+                    }
+                    out.ends[slot] = k;
+                    ends_here += 1;
+                    seen += cnt;
+                }
+                Step::Bridge(k, c2, cnt) => {
+                    if Some(c2) == from {
+                        continue;
+                    }
+                    if next.is_some() {
+                        return None;
+                    }
+                    next = Some((k, c2));
+                    seen += cnt;
+                }
+            }
+        }
+        first = false;
+        match next {
+            Some((k, c2)) => {
+                if out.dbl.len() > carbons.len() {
+                    return None;
+                }
+                out.bridge.push(k);
+                from = Some(c);
+                c = c2;
+            }
+            None => break,
+        }
+    }
+    (out.dbl.len() == carbons.len() && out.bridge.len() + 1 == carbons.len() && out.ends.iter().all(|&e| e != 0) && seen == d.atoms.len()).then_some(out)
+}
+
+/// Di-, tri- and polycarbonic acids with replaced oxygens (P-65.2.3.1): "2-thiodicarbonic
+/// acid", "1-imidodicarbonic acid", "1,3-diperoxydicarbonic acid", "chlorodicarbonic acid",
+/// "1-amido-2-thiodicarbonic acid", "1,3-dithiodicarbonic S¹,S³-acid".
+fn polycarbonic_name(d: &Doc) -> Option<String> {
+    let p = polycarbonic_of(d)?;
+    let name = p.name()?;
+    let back = polycarbonic_structure(&name)?;
+    crate::names::same_structure(&back, d).then_some(name)
+}
+
+/// The structure of a name `polycarbonic_name` writes. Without letters, a lone chalcogen at an
+/// end carbon carries the hydrogen, as in the unlettered thio acids.
+pub(crate) fn polycarbonic_structure(name: &str) -> Option<Doc> {
+    let (head, tail) = name.rsplit_once(' ')?;
+    let head = head.strip_suffix("carbonic")?;
+    let (n, mult) = POLY_MULT.iter().enumerate().skip(2).rev().find(|(_, m)| head.ends_with(**m))?;
+    let front = &head[..head.len() - mult.len()];
+    if front.is_empty() {
+        return None;
+    }
+    let mut letters: Vec<(usize, u8)> = Vec::new();
+    if tail != "acid" {
+        for part in tail.strip_suffix("-acid")?.split(',') {
+            let sym: String = part.chars().take_while(|c| c.is_ascii_alphabetic()).collect();
+            let sup: String = part.chars().skip(sym.chars().count()).map(|c| "⁰¹²³⁴⁵⁶⁷⁸⁹".chars().position(|s| s == c).map(|i| char::from(b'0' + i as u8)).unwrap_or(c)).collect();
+            let e = match sym.as_str() {
+                "O" => 8,
+                "S" => 16,
+                "Se" => 34,
+                "Te" => 52,
+                _ => return None,
+            };
+            letters.push((sup.parse().ok()?, e));
+        }
+    }
+    const WORDS: &[&str] = &["amido", "bromo", "chloro", "fluoro", "hydrazido", "hydrazono", "imido", "iodo", "peroxy", "seleno", "telluro", "thio"];
+    // "1-amido-2-thio", "2,4-diimido", "pentathio", "chloro".
+    let mut items: Vec<(usize, &str)> = Vec::new();
+    let mut rest = front;
+    while !rest.is_empty() {
+        rest = rest.trim_start_matches('-');
+        let digits: String = rest.chars().take_while(|c| c.is_ascii_digit() || *c == ',').collect();
+        let locs: Vec<usize> = if digits.is_empty() { Vec::new() } else { digits.split(',').map(|x| x.parse().ok()).collect::<Option<_>>()? };
+        rest = rest[digits.len()..].trim_start_matches('-');
+        let (word, count, len) = WORDS.iter().find_map(|w| {
+            (1..POLY_MULT.len()).rev().find_map(|k| rest.strip_prefix(POLY_MULT[k]).and_then(|r| r.starts_with(w).then_some((*w, k.max(1), POLY_MULT[k].len() + w.len()))))
+        })?;
+        rest = &rest[len..];
+        if locs.is_empty() {
+            let chalc = matches!(word, "thio" | "seleno" | "telluro");
+            if chalc && count == 3 * n - 1 && rest.is_empty() && items.is_empty() {
+                for k in 0..n {
+                    items.push((2 * k + 1, word));
+                    items.push((2 * k + 1, word));
+                    if k + 1 < n {
+                        items.push((2 * k + 2, word));
+                    }
+                }
+            } else if !chalc && count == 1 && !matches!(word, "imido" | "hydrazono" | "peroxy") {
+                items.push((1, word));
+            } else {
+                return None;
+            }
+        } else if locs.len() == count {
+            items.extend(locs.into_iter().map(|l| (l, word)));
+        } else {
+            return None;
+        }
+    }
+    let mut p = PolyCarbonic { dbl: vec![8; n], bridge: vec![8; n - 1], ends: [8, 8] };
+    let el_of = |w: &str| match w {
+        "thio" => 16u8,
+        "seleno" => 34,
+        _ => 52,
+    };
+    for k in 0..n {
+        let loc = 2 * k + 1;
+        let end = if k == 0 { Some(0) } else if k == n - 1 { Some(1) } else { None };
+        let here: Vec<&str> = items.iter().filter(|x| x.0 == loc).map(|x| x.1).collect();
+        let mut chalcs: Vec<u8> = Vec::new();
+        for w in here {
+            match w {
+                "imido" => p.dbl[k] = 7,
+                "hydrazono" => p.dbl[k] = 77,
+                "thio" | "seleno" | "telluro" => chalcs.push(el_of(w)),
+                _ => {
+                    let i = end?;
+                    if p.ends[i] != 8 {
+                        return None;
+                    }
+                    p.ends[i] = match w {
+                        "peroxy" => 88,
+                        "fluoro" => 9,
+                        "chloro" => 17,
+                        "bromo" => 35,
+                        "iodo" => 53,
+                        "amido" => 7,
+                        _ => 77,
+                    };
+                }
+            }
+        }
+        let letter = letters.iter().find(|x| x.0 == loc).map(|x| x.1);
+        let dbl_free = p.dbl[k] == 8;
+        let end_free = end.is_some_and(|i| p.ends[i] == 8);
+        chalcs.sort();
+        match (&chalcs[..], dbl_free, end_free) {
+            ([], _, _) => {}
+            ([a, b], true, true) => {
+                let i = end?;
+                // The letter names the atom with the hydrogen; without one the heavier has it.
+                let h = letter.filter(|l| l == a || l == b).unwrap_or(*b);
+                p.ends[i] = h;
+                p.dbl[k] = if h == *a { *b } else { *a };
+            }
+            ([a], true, true) => match letter {
+                Some(8) => p.dbl[k] = *a,
+                _ => p.ends[end?] = *a,
+            },
+            ([a], true, false) => p.dbl[k] = *a,
+            ([a], false, true) => p.ends[end?] = *a,
+            _ => return None,
+        }
+    }
+    for k in 0..n - 1 {
+        let here: Vec<&str> = items.iter().filter(|x| x.0 == 2 * k + 2).map(|x| x.1).collect();
+        match here[..] {
+            [] => {}
+            ["imido"] => p.bridge[k] = 7,
+            ["peroxy"] => p.bridge[k] = 88,
+            [w @ ("thio" | "seleno" | "telluro")] => p.bridge[k] = el_of(w),
+            _ => return None,
+        }
+    }
+    if items.iter().any(|x| x.0 == 0 || x.0 > 2 * n - 1) {
+        return None;
+    }
+    crate::formats::parse_smiles(&p.smiles()).ok()
+}
+
 /// Whether an atom is in a ring: two of its neighbours are joined by a path that avoids it.
 fn atom_in_ring(d: &Doc, a: usize) -> bool {
     let nb = d.neighbors(a);
@@ -11412,6 +11819,9 @@ pub fn structure_to_name(d: &Doc) -> Option<String> {
         return Some(n);
     }
     if let Some(n) = chalc_acid_name(d) {
+        return Some(n);
+    }
+    if let Some(n) = polycarbonic_name(d) {
         return Some(n);
     }
     if let Some(n) = chalc_diester_name(d) {

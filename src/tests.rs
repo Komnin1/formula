@@ -7839,6 +7839,44 @@ fn reads_multiplicative_acids_of_phosphorus() {
 }
 
 
+/// Di-, tri- and polycarbonic acids with replaced oxygens (P-65.2.3.1): both ways round.
+#[test]
+fn polycarbonic_acids_with_replaced_oxygens() {
+    for (smi, want) in [
+        ("C(=O)(O)SC(=O)O", "2-thiodicarbonic acid"),
+        ("C(=O)(O)NC(=O)O", "2-imidodicarbonic acid"),
+        ("C(=O)(O)OOC(=O)O", "2-peroxydicarbonic acid"),
+        ("C(O)(OC(=O)O)=N", "1-imidodicarbonic acid"),
+        ("C(O)(OC(O)=N)=N", "1,3-diimidodicarbonic acid"),
+        ("C(O)(NC(NC(O)=N)=N)=N", "1,2,3,4,5-pentaimidotricarbonic acid"),
+        ("C(O)(NC(NC(NC(O)=N)=N)=N)=N", "1,2,3,4,5,6,7-heptaimidotetracarbonic acid"),
+        ("C(=O)(OC(=O)O)OO", "1-peroxydicarbonic acid"),
+        ("C(=O)(OC(=O)OO)OO", "1,3-diperoxydicarbonic acid"),
+        ("C(=S)(S)OC(=S)S", "1,1,3,3-tetrathiodicarbonic acid"),
+        ("C(=S)(S)SC(=S)S", "pentathiodicarbonic acid"),
+        ("C(=S)(O)OC(=S)O", "1,3-dithiodicarbonic O¹,O³-acid"),
+        ("C(=O)(S)OC(=O)S", "1,3-dithiodicarbonic S¹,S³-acid"),
+        ("OC(=S)OC(=O)O", "1-thiodicarbonic O¹-acid"),
+        ("C(=O)(OC(=O)O)Cl", "chlorodicarbonic acid"),
+        ("C(=O)(SC(=O)O)N", "1-amido-2-thiodicarbonic acid"),
+        ("C(=O)(NC(=O)NC(=O)O)NN", "1-hydrazido-2,4-diimidotricarbonic acid"),
+        ("OC(=O)[Se]C(=O)O", "2-selenodicarbonic acid"),
+        // Untouched: the plain acid, and a compound with no acid end.
+        ("OC(=O)OC(=O)O", "dicarbonic acid"),
+        ("NC(=O)NC(=O)N", "(carbamoylamino)formamide"),
+    ] {
+        let d = formats::parse_smiles(smi).unwrap();
+        assert_eq!(crate::names::structure_names(&d).0.as_deref(), Some(want), "{smi}");
+        let back = crate::names::name_to_structure(want).unwrap_or_else(|| panic!("{want} not read"));
+        assert!(crate::names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(&d)), "{want}");
+    }
+    // Without letters the lone chalcogen at an end carries the hydrogen; plain digits are read.
+    for (name, smi) in [("1,3-dithiodicarbonic acid", "C(=O)(S)OC(=O)S"), ("1,3-dithiodicarbonic O1,O3-acid", "C(=S)(O)OC(=S)O")] {
+        let d = crate::names::name_to_structure(name).unwrap_or_else(|| panic!("{name} not read"));
+        assert!(crate::names::same_structure(&d, &formats::parse_smiles(smi).unwrap()), "{name}");
+    }
+}
+
 /// The prefixes of the imidic, hydrazonic and peroxy acids on a ring (P-65.1.3, P-65.1.4.2),
 /// thio acids on a ring nitrogen, and the imidic, hydrazonic and peroxy acids with a
 /// chalcogen (P-65.1.5.1, P-65.1.5.3): both ways round.
