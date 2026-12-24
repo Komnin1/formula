@@ -3428,7 +3428,7 @@ fn heteroatom_chains_follow_iupac_2013() {
         ("OCC[SiH2][SiH2][SiH3]", "2-(trisilan-1-yl)ethan-1-ol"),
         ("OCC[SiH2]O[SiH3]", "2-disiloxanylethan-1-ol"),
         // a cyclic siloxane: Hantzsch–Widman name, locants in citation order (P-22.2.6)
-        ("C[Si]1(C)O[Si](C)(C)O[Si](C)(C)O[Si](C)(C)O1", "2,2,4,4,6,6,8,8-octamethyl-1,3,5,7,2,4,6,8-tetroxatetrasilocane"),
+        ("C[Si]1(C)O[Si](C)(C)O[Si](C)(C)O[Si](C)(C)O1", "octamethyl-1,3,5,7,2,4,6,8-tetroxatetrasilocane"),
         // disulfides, diselenides (P-63.3); sulfoxides, selenoxides, selenones (P-63.6)
         ("CSSC", "(methyldisulfanyl)methane"),
         ("C[Se][Se]C", "(methyldiselanyl)methane"),
@@ -6412,7 +6412,7 @@ fn names_of_azides_and_diamines() {
         ("NCCCNCCCCNCCCN", "N¹,N⁴-bis(3-aminopropyl)butane-1,4-diamine"),
         ("CN(C)CCN", "N¹,N¹-dimethylethane-1,2-diamine"),
         ("NCCN(C)C", "N¹,N¹-dimethylethane-1,2-diamine"),
-        ("CNCCNC", "N¹,N²-dimethylethane-1,2-diamine"),
+        ("CNCCNC", "N,N′-(ethane-1,2-diyl)dimethanamine"),
         ("CNCCNc1ccccc1", "N¹-methyl-N²-phenylethane-1,2-diamine"),
         ("CNc1ccc(NC)cc1", "N¹,N⁴-dimethylbenzene-1,4-diamine"),
         ("CN(C)c1ccccc1", "N,N-dimethylaniline"),
@@ -7818,7 +7818,7 @@ fn names_added_in_the_second_round() {
         ("CC1=CC(C)=O[Cu]2(O1)OC(C)=CC(C)=O2", "bis(pentane-2,4-dionato-κ²O)copper(II)"),
         ("FC1=CC=C(C=C1)S(=O)(NC)=NC(C1=CC=CC=C1)(C1=CC=CC=C1)C1=CC=CC=C1", "4-fluoro-N-methyl-N′-(triphenylmethyl)benzene-1-sulfonimidamide"),
         ("c1ccccc1S(=O)(=N)OC", "methyl benzenesulfonimidate"),
-        ("CS(=O)(=O)N(S(=O)(=O)C)SC(C(F)(F)F)(F)F", "N-(methanesulfonyl)-N-[(1,1,2,2,2-pentafluoroethyl)sulfanyl]methanesulfonamide"),
+        ("CS(=O)(=O)N(S(=O)(=O)C)SC(C(F)(F)F)(F)F", "N-(methanesulfonyl)-N-[(pentafluoroethyl)sulfanyl]methanesulfonamide"),
     ] {
         let d = formats::parse_smiles(smiles).unwrap();
         assert_eq!(crate::names::structure_names(&d).0.as_deref(), Some(name), "{smiles}");
@@ -7922,6 +7922,51 @@ fn second_order_peri_prefixes_and_spiro_leftovers() {
         let back = crate::names::name_to_structure(want).unwrap_or_else(|| panic!("{want} not read"));
         assert!(crate::names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(&d)), "{want}");
     }
+}
+
+/// P-1 gaps: halogens on chalcogens and nitrogen, locants dropped where every position carries
+/// the same group (P-14.3.4.5), ylidene groups on Si and P, nitrile oxides, units joined by
+/// their amine nitrogen (P-15.3.2.4.1, P-62.2.5.2).
+#[test]
+fn p1_names_without_locants_and_heteroatom_halides() {
+    for (smi, want) in [
+        ("BrSSC", "(bromodisulfanyl)methane"),
+        ("CSCl", "methyl thiohypochlorite"),
+        ("ClSCC(=O)O", "(chlorosulfanyl)acetic acid"),
+        ("C[Se]Br", "methyl selenohypobromite"),
+        ("CN(F)F", "N,N-difluoromethanamine"),
+        ("CC(C)=NCl", "N-chloropropan-2-imine"),
+        ("OC(=O)CN(F)F", "(difluoroamino)acetic acid"),
+        ("FN(C(N(F)F)=O)F", "tetrafluorourea"),
+        ("FN=C(C(C(F)(F)F)(F)F)N(F)F", "octafluoropropanimidamide"),
+        ("ClC(Cl)(Cl)C(Cl)(Cl)Cl", "hexachloroethane"),
+        ("FC(F)(F)C(F)(F)C(F)(F)C(=O)O", "heptafluorobutanoic acid"),
+        ("FC(F)(F)C(F)(F)CO", "2,2,3,3,3-pentafluoropropan-1-ol"),
+        ("Fc1c(F)c(F)c(F)c(F)c1F", "hexafluorobenzene"),
+        ("Clc1ccccc1C(F)(F)C(F)(F)F", "1-chloro-2-(pentafluoroethyl)benzene"),
+        ("OCc1c(F)c(F)c(F)c(F)c1F", "(pentafluorophenyl)methanol"),
+        ("OCc1c(F)c(F)nc(F)c1F", "(tetrafluoropyridin-4-yl)methanol"),
+        ("CN(C)ON(C)C", "N,N′-oxybis(N-methylmethanamine)"),
+        ("CCNCNCC", "N,N′-methylenediethanamine"),
+        ("CC(C)=NN=C(C)C", "di(propan-2-ylidene)hydrazine"),
+        ("CC#[N+][O-]", "acetonitrile oxide"),
+        ("c1ccccc1C#[N+][O-]", "benzonitrile oxide"),
+        ("C=P", "methylidenephosphane"),
+        ("F[Ge](F)=C", "difluoro(methylidene)germane"),
+        ("Cl[SiH2][SiH]=CC", "1-chloro-2-[(Ξ)-ethylidene]disilane"),
+        // The centre of a multiplicative name keeps the locants it is read by.
+        ("c1ccccc1C#Cc1ccccc1", "1,1′-(ethyne-1,2-diyl)dibenzene"),
+        ("CN(C)P(N(C)C)N(C)C", "hexamethylphosphorous triamide"),
+        ("OCc1c([2H])c([2H])c([2H])c([2H])c1[2H]", "[(2,3,4,5,6-²H₅)phenyl]methanol"),
+    ] {
+        let d = formats::parse_smiles(smi).unwrap();
+        assert_eq!(crate::names::structure_names(&d).0.as_deref(), Some(want), "{smi}");
+        let back = crate::names::name_to_structure(want).unwrap_or_else(|| panic!("{want} not read"));
+        assert!(crate::names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(&d)), "{want}");
+    }
+    // Without locants a ring name is read only where the groups fill it.
+    assert!(crate::names::name_to_structure("hexamethylbenzene").is_some());
+    assert!(crate::names::name_to_structure("dichlorobenzene").is_none());
 }
 
 /// Replacement names on a fused hydrocarbon, benzo heterocycles as attached components and

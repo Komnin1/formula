@@ -13,6 +13,15 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.163
+
+- No locants where every substitutable hydrogen is replaced by the same group (P-14.3.4.5): "hexachloroethane", "hexafluorobenzene", "heptafluorobutanoic acid", "octafluoropropanimidamide", "tetrafluorourea", "(pentafluorophenyl)methanol", "1-chloro-2-(pentafluoroethyl)benzene". The reader takes these names, and no longer guesses the places of a partly substituted ring named without locants.
+- Halogens on sulfur, selenium and tellurium: "methyl thiohypochlorite" (P-61.3.2.2), "(chlorosulfanyl)acetic acid", "(bromodisulfanyl)methane". Fluorine and the other halogens on amine, imine, amidine and urea nitrogens: "N,N-difluoromethanamine", "N-chloropropan-2-imine", "(difluoroamino)acetic acid".
+- Units joined through the nitrogen of their suffix are multiplied: "N,N′-oxybis(N-methylmethanamine)", "N,N′-methylenediethanamine" (P-15.3.2.4.1, P-62.2.5.2).
+- Nitrile oxides: "acetonitrile oxide", "benzonitrile oxide".
+- A carbon doubly bonded to silicon, germanium, phosphorus or arsenic is an ylidene group on the hydride: "methylidenephosphane", "difluoro(methylidene)germane", "1-chloro-2-ethylidenedisilane".
+- "di(propan-2-ylidene)hydrazine" and "N¹,N¹′-methylenedi(pentane-1,3,4-triamine)" take "di", not "bis".
+
 ## 0.0.162
 
 - Where a system with a ring fused across two others has no fusion name for its heteroatoms, the hydrocarbon's fusion name takes replacement prefixes (P-25.5.1): "6H-1,7-dioxacyclopenta[cd]indene", "1,2,3,4,5,6-hexaazacyclopenta[cd]pentalene". The reader takes such names.

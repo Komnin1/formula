@@ -351,11 +351,19 @@ fn make(d: &Doc, centre: &[usize], central: &str, nb: &[usize], parts: &[Vec<usi
             // and the unit's own name is what is left when the group is taken out of the name.
             let centre_pos = d.neighbors(attach).into_iter().find(|y| centre.contains(y)).map(|y| d.atoms[y].pos);
             let (loc, text, parent_len) = marked_unit(&unit, index, centre_pos)?;
+            // A unit joined by its nitrogen is cited by its own name, which needs no locant
+            // where the marked one did: "N,N′-methylenediethanamine" (P-15.3.2.2.1).
+            let text = if loc == "N" { own_name(&unit, &text) } else { text };
             // The unit's parent must have at least two skeletal atoms, or the centre and the
             // units would make one parent ("propanedioic acid", not "methylenediformic acid";
             // "benzene-1,4-dicarboxylic acid", not "(benzene-1,4-diyl)diformic acid"). A
             // mononuclear parent of another element is a parent of its own ("silane").
-            if parent_len < 2 && (!big_centre || unit.atoms[index].el == 6) {
+            // A unit joined by the nitrogen of its suffix is no part of one parent with the
+            // centre: "N,N′-oxybis(N-methylmethanamine)" (P-15.3.2.4.1).
+            // (Between carbon or chalcogen centres only: a phosphorus or silicon centre is the
+            // parent of its amino groups.)
+            let linking = centre.iter().all(|&x| matches!(d.atoms[x].el, 6 | 8 | 16 | 34 | 52));
+            if parent_len < 2 && !(loc.starts_with('N') && linking) && (!big_centre || unit.atoms[index].el == 6) {
                 return None;
             }
             mononuclear = parent_len < 2;
@@ -377,7 +385,7 @@ fn make(d: &Doc, centre: &[usize], central: &str, nb: &[usize], parts: &[Vec<usi
     // "bis" before a substituted unit's name ("oxybis(4-bromobenzene)"), before a name that
     // starts with a multiplying prefix, and where "di" would read as another compound
     // ("diphosphonic acid"); "di" otherwise ("dibenzoic acid", P-16.3.3).
-    let ambiguous = substituted || crate::names::name_to_structure(&joined).is_some() || crate::rules::MULT[2..].iter().any(|m| !m.is_empty() && unit.starts_with(m));
+    let ambiguous = substituted || crate::names::name_to_structure(&joined).is_some() || crate::rules::MULT[2..].iter().any(|m| !m.is_empty() && unit.strip_prefix(m).is_some_and(|rest| !rest.starts_with('n')));
     let count = names.len();
     let mult = if ambiguous { crate::rules::MULT_COMPLEX.get(count).copied()? } else { crate::rules::MULT.get(count).copied()? };
     // The unit's name is enclosed when it is substituted or carries locants.
@@ -473,6 +481,15 @@ fn marked_name(marked: &Doc, index: usize, marker: &str) -> Option<(String, Stri
     (!text.is_empty() && !text.contains(marker)).then_some((locant, text, parent_len))
 }
 
+/// The unit's name as it stands alone, where that is the marked name less the locants a lone
+/// suffix does not need ("ethanamine" for "ethan-1-amine"); the marked name otherwise.
+fn own_name(unit: &Doc, marked: &str) -> String {
+    match crate::iupac::structure_to_name(unit) {
+        Some(plain) if plain.len() < marked.len() && marked.replace("-1-", "") == plain => plain,
+        _ => marked.to_string(),
+    }
+}
+
 /// The atom of `unit` that carries the centre, for a name that says its locant: the atom whose
 /// marked name gives that locant and leaves this very unit name (the reverse of `marked_unit`).
 fn attachment(unit: &Doc, unit_text: &str, locant: Option<&str>) -> Option<usize> {
@@ -482,11 +499,13 @@ fn attachment(unit: &Doc, unit_text: &str, locant: Option<&str>) -> Option<usize
             continue;
         }
         let Some((loc, text, _)) = marked_unit(unit, a, None) else { continue };
+        let text = if loc == "N" { own_name(unit, &text) } else { text };
         if !text.eq_ignore_ascii_case(unit_text) {
             continue;
         }
         match locant {
-            Some(l) if l == loc => return Some(a),
+            // (The name may have come in lower case: "n" for the locant "N".)
+            Some(l) if l.eq_ignore_ascii_case(&loc) => return Some(a),
             Some(_) => {}
             None => return Some(a),
         }
