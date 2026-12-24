@@ -1054,7 +1054,13 @@ fn without_set_off_thio(name: &str) -> Option<String> {
 
 pub fn name_to_smiles(name: &str) -> Option<String> {
     // "adamantane" and "cubane" are read as the von Baeyer names they stand for (P-23.7).
-    for (short, long) in [("adamantan", "tricyclo[3.3.1.1³,⁷]decan"), ("cuban", "pentacyclo[4.2.0.0²,⁵.0³,⁸.0⁴,⁷]octan")] {
+    for (short, long) in [
+        ("adamantan", "tricyclo[3.3.1.1³,⁷]decan"),
+        ("cuban", "pentacyclo[4.2.0.0²,⁵.0³,⁸.0⁴,⁷]octan"),
+        ("1,2-xylene", "1,2-dimethylbenzene"),
+        ("1,3-xylene", "1,3-dimethylbenzene"),
+        ("1,4-xylene", "1,4-dimethylbenzene"),
+    ] {
         if name.contains(short) {
             return name_to_smiles(&name.replace(short, long));
         }
@@ -4845,8 +4851,16 @@ fn template_compound(s: &str, yl: bool, ester: Option<&str>, depth: usize) -> Op
     }
     // Ring assemblies: "(1,1'-biphenyl)-4,4'-diamine", "2,2'-bipyridine".
     for r in crate::assembly::read(s).into_iter().rev() {
-        if let Some(r) = template_parse(r.template, r.full, &s[..r.start], &s[r.end..], yl, ester, depth, &[]) {
-            return Some(r);
+        if let Some((mut sk, root)) = template_parse(r.template, r.full, &s[..r.start], &s[r.end..], yl, ester, depth, &[]) {
+            // Joined by a double bond: "1,1'-bi(cyclopentylidene)".
+            if let Some((a, b)) = r.double {
+                for bd in sk.bonds.iter_mut() {
+                    if (bd.0 == a && bd.1 == b) || (bd.0 == b && bd.1 == a) {
+                        bd.2 = 2;
+                    }
+                }
+            }
+            return Some((sk, root));
         }
     }
     // Fused bicycles named by fusion nomenclature: "pyrazolo(1,5-a)pyrimidine".
@@ -5727,7 +5741,7 @@ impl Mol {
             let mut out = Vec::new();
             for &x in g {
                 for y in &adj[x] {
-                    if y.1 == 1 && h.contains(&y.0) && !aro.contains(&(x.min(y.0), x.max(y.0))) && !rings.iter().any(|r| r.contains(&x) && r.contains(&y.0)) {
+                    if (y.1 == 1 || y.1 == 2) && h.contains(&y.0) && !aro.contains(&(x.min(y.0), x.max(y.0))) && !rings.iter().any(|r| r.contains(&x) && r.contains(&y.0)) {
                         out.push((x, y.0));
                     }
                 }
@@ -5742,7 +5756,13 @@ impl Mol {
                 v.sort();
                 v
             };
-            g.len() == h.len() && key(g) == key(h)
+            // Rings named by replacement are alike with unlike heteroatoms too: the assembly is
+            // the hydrocarbon's ("3′-oxa-2-thia-1,1′-bi(cyclotetradecane)", P-28.4.2).
+            let by_replacement = |x: &[usize]| {
+                let inner = x.iter().map(|&i| adj[i].iter().filter(|y| x.contains(&y.0)).count()).sum::<usize>() / 2;
+                (x.len() > 10 || inner > x.len()) && x.iter().all(|&i| adj[i].iter().all(|y| y.1 == 1 || !x.contains(&y.0)) && !aro.iter().any(|p| p.0 == i || p.1 == i))
+            };
+            g.len() == h.len() && (key(g) == key(h) || (by_replacement(g) && by_replacement(h)))
         };
         let junctions = |k: usize, live: &[Vec<usize>]| -> usize {
             (0..live.len()).filter(|&m| m != k && alike(&live[k], &live[m]) && !links_of(&live[k], &live[m]).is_empty()).count()
@@ -11955,6 +11975,16 @@ pub(crate) fn ring_numberings(d: &Doc) -> Option<(Vec<String>, Vec<Vec<usize>>)>
     }
 }
 
+/// The template of one ring system drawn on its own, where it is named from one.
+pub(crate) fn ring_template(d: &Doc) -> Option<&'static Template> {
+    let m = Mol::new(d)?;
+    let [sys] = &m.systems[..] else { return None };
+    match &sys.kind {
+        SysKind::Tpl { tpl, .. } if sys.atoms.len() == d.atoms.len() => Some(*tpl),
+        _ => None,
+    }
+}
+
 pub(crate) fn structure_to_name_raw(d: &Doc) -> Option<(String, std::collections::HashMap<usize, String>)> {
     if d.atoms.iter().any(|a| a.isotope != 0) {
         return None;
@@ -12100,10 +12130,13 @@ pub fn structure_to_name_with(d: &Doc, change: impl Fn(String) -> String) -> Opt
 
 /// Retained names the systematic name is turned into at the end: "adamantane" and "cubane"
 /// (P-23.7, same numbering as the von Baeyer names), and "toluene", which is preferred only
-/// unsubstituted (P-22.1.3). The xylenes wait for their words in the other languages.
+/// unsubstituted (P-22.1.3), as are the xylenes.
 fn retained_parents(name: &str) -> String {
     match name {
         "methylbenzene" => return "toluene".into(),
+        "1,2-dimethylbenzene" => return "1,2-xylene".into(),
+        "1,3-dimethylbenzene" => return "1,3-xylene".into(),
+        "1,4-dimethylbenzene" => return "1,4-xylene".into(),
         _ => {}
     }
     let mut out = name.to_string();

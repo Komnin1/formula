@@ -98,7 +98,8 @@ pub fn info(t: &Template) -> Option<Info> {
 
 /// The positions that never take hydro prefixes or indicated hydrogen.
 pub fn fixed(t: &Template) -> Option<Vec<usize>> {
-    info(t).map(|i| i.fixed)
+    // The two ends of a ring assembly's double-bond junction are held by that bond.
+    info(t).map(|i| i.fixed).or_else(|| crate::assembly::ylidene(t).map(|(a, b)| vec![a, b]))
 }
 
 /// A cycloalkane component of `n` atoms.

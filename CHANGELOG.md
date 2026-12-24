@@ -13,6 +13,14 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.156
+
+- Ring assemblies (P-28) joined by a double bond: "1,1′-bi(cyclopentylidene)", "9,9′-bifluorenylidene", "2,2′-bi(1,3-dithiolylidene)", with the descriptor of the junction where two configurations are possible.
+- Indicated hydrogen of a ring assembly stands in front of the whole name: "6H,6′H-2,2′-bipyran", "1H,1′H-2,2′-biindole", "2H-1,2′-bipyridine"; none where the junction leaves none ("1,1′-bipyrrole", "3a,3′a-biindene").
+- Assemblies of rings named by replacement take the "a" prefixes in front of the hydrocarbon assembly, with unlike heteroatoms too: "3,3′-dioxa-1,1′-bi(cyclotetradecane)", "5-aza-5′-phospha-2,2′-bi(bicyclo[2.2.2]octane)".
+- All of these are read back.
+- The xylenes are named "1,2-xylene", "1,3-xylene" and "1,4-xylene" when unsubstituted (P-22.1.3).
+
 ## 0.0.155
 
 - Retained parent hydrides (P-2): "toluene" (unsubstituted only), "adamantane" and "cubane" with their derivatives ("adamantan-1-ol"), "1,2-oxazolidine" and "1,2-thiazolidine".

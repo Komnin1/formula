@@ -6721,7 +6721,7 @@ fn names_of_published_compound_classes() {
     let cases = [
         // Groups joined by a double bond.
         ("O=C1CCCC1=Cc1ccccc1", "2-benzylidenecyclopentan-1-one"),
-        ("O=C1CCCCC1=C1CCCCC1", "2-cyclohexylidenecyclohexan-1-one"),
+        ("O=C1CCCCC1=C1CCCCC1", "[1,1′-bi(cyclohexylidene)]-2-one"),
         ("CC(C)=C1CCCC1=O", "2-(propan-2-ylidene)cyclopentan-1-one"),
         ("CC(=NO)C(=O)O", "2-(hydroxyimino)propanoic acid"),
         ("O=C1NC(=S)SC1", "2-sulfanylidene-1,3-thiazolidin-4-one"),
@@ -7839,6 +7839,54 @@ fn reads_multiplicative_acids_of_phosphorus() {
 }
 
 
+/// Ring assemblies of P-28: joined by a double bond, with the indicated hydrogen in front of
+/// the whole name, and with 'a' prefixes on the hydrocarbon assembly. Both ways round.
+#[test]
+fn ring_assemblies_of_p_28() {
+    for (smi, want) in [
+        ("C1(CCCC1)=C1CCCC1", "1,1′-bi(cyclopentylidene)"),
+        ("O1C(=CC=CC1)C=1OCC=CC1", "6H,6′H-2,2′-bipyran"),
+        ("N1(C=CC=C1)N1C=CC=C1", "1,1′-bipyrrole"),
+        ("C1(C=CC2=CC=CC=C12)C1C=CC2=CC=CC=C12", "1H,1′H-1,1′-biindene"),
+        ("C=1C=CC2(C=CC=CC12)C12C=CC=C2C=CC=C1", "3a,3′a-biindene"),
+        ("N1(C=CC2=CC=CC=C12)C1N=C2C=CC=CC2=C1", "2′H-1,2′-biindole"),
+        ("N1C=CC(=CC=C1)C=1CC=NC=CC1", "1H,3′H-4,4′-biazepine"),
+        ("C=1(NC=C2C=CC=CC12)N1C=C2C=CC=CC2=C1", "2H-1,2′-biisoindole"),
+        ("C1(=CC=CC2=CC=CC=C12)C12C=CCC=C2C=CC=C1", "2′H-1,4′a-binaphthalene"),
+        ("N1(CC=CC=C1)C1=NC=CC=C1", "2H-1,2′-bipyridine"),
+        ("C1(COCCCCCCCCCCC1)C1COCCCCCCCCCCC1", "3,3′-dioxa-1,1′-bi(cyclotetradecane)"),
+        ("C12C(CC(NC1)CC2)C2C1NCC(C2)CC1", "5,6′-diaza-2,2′-bi(bicyclo[2.2.2]octane)"),
+        ("C1(SCCCCCCCCCCCC1)C1COCCCCCCCCCCC1", "3′-oxa-2-thia-1,1′-bi(cyclotetradecane)"),
+        ("C12C(CC(NC1)CC2)C2C1CPC(C2)CC1", "5-aza-5′-phospha-2,2′-bi(bicyclo[2.2.2]octane)"),
+        ("C1=CC=CC=2C3=CC=CC=C3C(C12)=C1C2=CC=CC=C2C=2C=CC=CC12", "9,9′-bifluorenylidene"),
+        ("S1C=CSC1=C1SC=CS1", "2,2′-bi(1,3-dithiolylidene)"),
+        ("OC(=O)c1ccc2[nH]c(cc2c1)-c1cc2ccccc2[nH]1", "1H,1′H-[2,2′-biindole]-5-carboxylic acid"),
+        ("C1CCC(CC1)=C1CCC(O)CC1", "[1,1′-bi(cyclohexylidene)]-4-ol"),
+        ("OCc1ccc2c(c1)C(c1ccccc21)=C1c2ccccc2-c2ccccc12", "([9,9′-bifluorenyliden]-2-yl)methanol"),
+        ("c1ccccc1-c1ccccc1", "1,1′-biphenyl"),
+        ("c1ccncc1-c1ccccn1", "2,3′-bipyridine"),
+    ] {
+        let d = formats::parse_smiles(smi).unwrap();
+        assert_eq!(crate::names::structure_names(&d).0.as_deref(), Some(want), "{smi}");
+        let back = crate::names::name_to_structure(want).unwrap_or_else(|| panic!("{want} not read"));
+        assert!(crate::names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(&d)), "{want}");
+    }
+    // A double-bond junction that can have two configurations carries its descriptor.
+    for (smi, want) in [
+        ("C12C(CC(CC1)C2)=C2C1CCC(C2)C1", "[2(2′)Ξ]-2,2′-bi(bicyclo[2.2.1]heptanylidene)"),
+        ("O1C(CC=C1)=C1COC=C1", "[2(3′)Ξ]-2′H,3H-2,3′-bifuranylidene"),
+        ("C1(SCCCCCCCCCC1)=C1SCCCCCCCCCC1", "[1(1′)Ξ]-2,2′-dithia-1,1′-bi(cyclododecylidene)"),
+    ] {
+        let d = formats::parse_smiles(smi).unwrap();
+        assert_eq!(crate::names::structure_names(&d).0.as_deref(), Some(want), "{smi}");
+        let plain = want.split_once("]-").unwrap().1;
+        for name in [want, plain] {
+            let back = crate::names::name_to_structure(name).unwrap_or_else(|| panic!("{name} not read"));
+            assert!(crate::names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(&d)), "{name}");
+        }
+    }
+}
+
 /// Retained parent hydrides of P-2: toluene, adamantane and cubane, the phosphorus and arsenic
 /// analogues of the nitrogen ring systems (Table 2.9), the saturated 1,2-azoles, the endings
 /// of three-membered rings, and chains past sixty carbons. Both ways round.
@@ -7848,6 +7896,10 @@ fn retained_parent_hydrides_of_p_2() {
     for (smi, want) in [
         ("Cc1ccccc1", "toluene"),
         ("Cc1ccccc1Cl", "1-chloro-2-methylbenzene"),
+        ("Cc1ccccc1C", "1,2-xylene"),
+        ("Cc1cccc(C)c1", "1,3-xylene"),
+        ("Cc1ccc(C)cc1", "1,4-xylene"),
+        ("Cc1ccc(C)c(Cl)c1", "2-chloro-1,4-dimethylbenzene"),
         ("C12CC3CC(CC(C1)C3)C2", "adamantane"),
         ("OC12CC3CC(CC(C1)C3)C2", "adamantan-1-ol"),
         ("C1C2CC3CC1CC(C2)C3=O", "adamantan-2-one"),

@@ -51,7 +51,7 @@ pub const COMMON: &[(&str, &str)] = &[
     ("dcc", "дициклогексилкарбодиимид"), ("dmap", "4-диметиламинопиридин"), ("dbu", "ДБУ"), ("edta", "ЭДТА"),
     ("n-bromosuccinimide", "N-бромсукцинимид"), ("nbs", "N-бромсукцинимид"), ("succinimide", "сукцинимид"), ("tosyl chloride", "тозилхлорид"),
     ("mesyl chloride", "мезилхлорид"), ("trityl chloride", "тритилхлорид"), ("2-mercaptoethanol", "2-меркаптоэтанол"),
-    ("dithiothreitol", "дитиотреитол"), ("dtt", "дитиотреитол"), ("xylene", "ксилол"), ("o-xylene", "о-ксилол"), ("m-xylene", "м-ксилол"),
+    ("dithiothreitol", "дитиотреитол"), ("dtt", "дитиотреитол"), ("xylene", "ксилол"), ("1,2-xylene", "1,2-ксилол"), ("1,3-xylene", "1,3-ксилол"), ("1,4-xylene", "1,4-ксилол"), ("o-xylene", "о-ксилол"), ("m-xylene", "м-ксилол"),
     ("p-xylene", "п-ксилол"), ("styrene", "стирол"), ("mesitylene", "мезитилен"), ("cumene", "кумол"), ("anisole", "анизол"),
     ("acetophenone", "ацетофенон"), ("benzophenone", "бензофенон"), ("benzil", "бензил"), ("benzoin", "бензоин"), ("hydroquinone", "гидрохинон"),
     ("catechol", "пирокатехин"), ("resorcinol", "резорцин"), ("benzoquinone", "бензохинон"), ("p-benzoquinone", "п-бензохинон"),

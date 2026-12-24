@@ -836,6 +836,9 @@ trityl chloride | 塩化トリチル | 염화 트리틸
 dithiothreitol | ジチオトレイトール | 다이싸이오트레이톨
 dtt | ジチオトレイトール | 다이싸이오트레이톨
 xylene | キシレン | 자일렌
+1,2-xylene | 1,2-キシレン | 1,2-자일렌
+1,3-xylene | 1,3-キシレン | 1,3-자일렌
+1,4-xylene | 1,4-キシレン | 1,4-자일렌
 o-xylene | o-キシレン | o-자일렌
 m-xylene | m-キシレン | m-자일렌
 p-xylene | p-キシレン | p-자일렌

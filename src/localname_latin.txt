@@ -864,6 +864,9 @@ trityl chloride | Tritylchlorid | chlorure de trityle | cloruro de tritilo | clo
 dithiothreitol | Dithiothreitol | dithiothréitol | ditiotreitol | ditiotreitol
 dtt | Dithiothreitol | dithiothréitol | ditiotreitol | ditiotreitol
 xylene | Xylol | xylène | xileno | xileno
+1,2-xylene | 1,2-Xylol | 1,2-xylène | 1,2-xileno | 1,2-xileno
+1,3-xylene | 1,3-Xylol | 1,3-xylène | 1,3-xileno | 1,3-xileno
+1,4-xylene | 1,4-Xylol | 1,4-xylène | 1,4-xileno | 1,4-xileno
 o-xylene | o-Xylol | o-xylène | o-xileno | o-xileno
 m-xylene | m-Xylol | m-xylène | m-xileno | m-xileno
 p-xylene | p-Xylol | p-xylène | p-xileno | p-xileno
