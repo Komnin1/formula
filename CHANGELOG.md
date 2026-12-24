@@ -13,6 +13,15 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.154
+
+- Anhydrides (P-65.7): sulfinic anhydrides are named ("benzenesulfinic ethanesulfonic anhydride"), as are "acetic cyanic anhydride" and anhydrides of compounds drawn with a charged nitro group.
+- With an oxygen and a sulfur link in one compound the oxygen link is the anhydride and the other is a prefix: "acetic 5-(acetylsulfanyl)-5-oxopentanoic anhydride".
+- Thioperoxyanhydrides and mixed peroxyanhydrides: "acetic thioperoxyanhydride", "S-acetic O-propanoic thioperoxyanhydride", "acetic propanoic peroxyanhydride".
+- Dianhydrides: "diacetic butanedioic dianhydride", "acetic methanedisulfonic propanoic dianhydride", "diacetic butanedioic bis(thioanhydride)", "diacetic butanebis(thioic) dianhydride".
+- A free carboxylic or sulfonic acid group is senior to an anhydride link: "4-(acetyloxy)-4-oxobutanoic acid", before "acetic butanedioic anhydride".
+- The reader takes "acetic boric monoanhydride" and suffixes on methane without locants ("methanedisulfonic acid").
+
 ## 0.0.153
 
 - Di-, tri- and polycarbonic acids with replaced oxygens are named and read (P-65.2.3.1): "2-thiodicarbonic acid", "1-imidodicarbonic acid", "2-peroxydicarbonic acid", "1,2,3,4,5-pentaimidotricarbonic acid", "pentathiodicarbonic acid", "chlorodicarbonic acid", "1-amido-2-thiodicarbonic acid", "1-hydrazido-2,4-diimidotricarbonic acid". A lone sulfur at an end carbon is placed by a letter, "1,3-dithiodicarbonic S¹,S³-acid"; a name without the letter is read with the hydrogen on sulfur.

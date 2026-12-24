@@ -1168,7 +1168,7 @@ pub fn name_to_smiles(name: &str) -> Option<String> {
             return Some(smi);
         }
     }
-    if name.ends_with("anhydride") || name.ends_with(" peroxide") {
+    if name.ends_with("anhydride") || name.ends_with("anhydride)") || name.ends_with(" peroxide") {
         if let Some(smi) = read_anhydride_or_peroxide(name) {
             return Some(smi);
         }
@@ -9584,7 +9584,13 @@ fn attach_imine_group(smi: &str, gs: Option<&str>) -> Option<String> {
 /// in alphanumerical order ("acetic benzoic anhydride"), and "dibenzoyl peroxide". Each half is
 /// named as its acid. A cyclic anhydride keeps its ring name ("2-benzofuran-1,3-dione").
 fn anhydride_or_peroxide_name(d: &Doc) -> Option<String> {
-    if d.fragments().len() != 1 || d.atoms.iter().any(|a| a.charge != 0 || a.isotope != 0) {
+    // A nitro group drawn with its charges is no ion: the charges only have to cancel.
+    if d.fragments().len() != 1 || d.atoms.iter().map(|a| a.charge as i32).sum::<i32>() != 0 || d.atoms.iter().any(|a| a.isotope != 0) {
+        return None;
+    }
+    // A free carboxylic or sulfonic acid group is senior to the anhydride, which is then
+    // named by prefixes ("5-(acetylsulfanyl)-5-oxopentanoic acid", P-65.7.6.1).
+    if acid_ohs(d).iter().any(|&o| matches!(d.atoms[d.neighbors(o)[0]].el, 6 | 16)) {
         return None;
     }
     let order = |a: usize, b: usize| d.find_bond(a, b).map(|k| d.bonds[k].order);
@@ -9596,7 +9602,9 @@ fn anhydride_or_peroxide_name(d: &Doc) -> Option<String> {
         match d.atoms[y].el {
             // Cyanic acid's carbon carries its nitrogen in place of the second oxygen.
             6 if d.neighbors(y).len() == 2 => true,
-            6 | 16 => os == if d.atoms[y].el == 16 { 3 } else { 2 },
+            // A sulfonic centre carries three chalcogens, a sulfinic one two.
+            16 => os + 1 == d.neighbors(y).len(),
+            6 => os == 2,
             // The centre of an inorganic acid carries its own oxygens and its groups.
             _ => true,
         }
@@ -9608,7 +9616,11 @@ fn anhydride_or_peroxide_name(d: &Doc) -> Option<String> {
             (d.neighbors(y).iter().filter(|&&o| chalcogen(d.atoms[o].el) && order(y, o) == Some(2)).count() == 1 && d.neighbors(y).len() == 3)
                 || (d.neighbors(y).len() == 2 && d.neighbors(y).iter().any(|&n| d.atoms[n].el == 7 && order(y, n) == Some(3)))
         }
-        16 => d.neighbors(y).iter().filter(|&&o| d.atoms[o].el == 8 && order(y, o) == Some(2)).count() == 2 && d.neighbors(y).len() == 4,
+        16 => {
+            let oxo = d.neighbors(y).iter().filter(|&&o| d.atoms[o].el == 8 && order(y, o) == Some(2)).count();
+            // Sulfonic, or sulfinic ("benzenesulfinic ethanesulfonic anhydride").
+            (oxo == 2 && d.neighbors(y).len() == 4) || (oxo == 1 && d.neighbors(y).len() == 3)
+        }
         // The centre of an inorganic acid: phosphorus, arsenic, antimony, boron, or a halogen
         // of a hypohalous acid ("acetic dimethylarsinic anhydride", "benzoic hypoiodous
         // anhydride"). Its own groups are named with it when the half is named as its acid.
@@ -9624,8 +9636,25 @@ fn anhydride_or_peroxide_name(d: &Doc) -> Option<String> {
         9 | 17 | 35 | 53 => d.neighbors(y).len() == 1,
         _ => false,
     };
-    // The link: one O (anhydride, sulfonyl only) or O–O (peroxide, carbonyl only).
-    for i in 0..d.atoms.len() {
+    // Two links of one kind on a dibasic acid in the middle: a dianhydride (P-65.7.6.1).
+    let links: Vec<(usize, usize, usize)> = (0..d.atoms.len())
+        .filter(|&i| chalcogen(d.atoms[i].el))
+        .filter_map(|i| match d.neighbors(i)[..] {
+            [a, b] if acyl_centre(a) && acyl_centre(b) && plain_acyl(a) && plain_acyl(b) && bridges(d, i, a, b) => Some((i, a, b)),
+            _ => None,
+        })
+        .collect();
+    if let [l1, l2] = links[..] {
+        if let Some(n) = dianhydride_name(d, l1, l2) {
+            return Some(n);
+        }
+    }
+    // The link: one O (anhydride, sulfonyl only) or O–O (peroxide, carbonyl only). An oxygen
+    // link is tried before a sulfur one, the senior anhydride being the basis of the name
+    // (P-65.7.6.4.2).
+    let mut by_seniority: Vec<usize> = (0..d.atoms.len()).collect();
+    by_seniority.sort_by_key(|&i| d.atoms[i].el);
+    for i in by_seniority {
         if !chalcogen(d.atoms[i].el) {
             continue;
         }
@@ -9642,6 +9671,7 @@ fn anhydride_or_peroxide_name(d: &Doc) -> Option<String> {
             }
             _ => continue,
         };
+        let attempt = || -> Option<String> {
         // Each half as its acid: cut one bond of the link; the half keeps an OH.
         let half = |keep_o: usize, cut_to: usize| -> Option<String> {
             let mut h = d.clone();
@@ -9663,30 +9693,23 @@ fn anhydride_or_peroxide_name(d: &Doc) -> Option<String> {
             let kept = keep_o - drop.iter().filter(|&&x| x < keep_o).count();
             h.atoms[kept].el = 8;
             // The inorganic acids are named by their own retained names ("hypoiodous acid",
-            // "cyanic acid"), which the namer above does not hold.
-            structure_to_name(&h).or_else(|| retained_acid_name(&h))
+            // "cyanic acid"), which the namer above does not hold or names otherwise
+            // ("hydroxymethanenitrile").
+            let n = structure_to_name(&h);
+            if n.as_deref().is_some_and(|n| n.ends_with("acid")) { n } else { retained_acid_name(&h).or(n) }
         };
         // One half at least is a carbon acid: an oxygen between two inorganic centres belongs
         // to a diphosphoric or disulfuric acid, or to an ester, which keep their own names.
         if d.atoms[left].el != 6 && d.atoms[right].el != 6 && !(d.atoms[left].el == 16 && d.atoms[right].el == 16) {
-            continue;
+            return None;
         }
         let (ka, kb) = if link.len() == 1 { ((link[0], right), (link[0], left)) } else { ((link[0], link[1]), (link[1], link[0])) };
         let (a1, a2) = (half(ka.0, ka.1)?, half(kb.0, kb.1)?);
-        if a1 != a2 && link.len() == 2 {
-            return None;
-        }
-        // The bridge says which word the name ends in (P-65.7.1.2, P-65.7.7).
+        // The bridge says which word the name ends in (P-65.7.1.2, P-65.7.4, P-65.7.7).
         let els: Vec<u8> = link.iter().map(|&x| d.atoms[x].el).collect();
-        let word = match els[..] {
-            [8] => "anhydride",
-            [16] => "thioanhydride",
-            [34] => "selenoanhydride",
-            [52] => "telluroanhydride",
-            [8, 8] => "peroxyanhydride",
-            [16, 16] => "dithioperoxyanhydride",
-            _ => return None,
-        };
+        let mut sorted = els.clone();
+        sorted.sort();
+        let word = PEROXY_BRIDGES.iter().find(|w| w.1 == &sorted[..]).map(|w| w.0.trim_start())?;
         // "ethanethioic O-acid" is cited as "ethanethioic": the bridge is in the word.
         fn stem(a: &str) -> Option<&str> {
             a.strip_suffix(" acid").or_else(|| a.strip_suffix(" O-acid")).or_else(|| a.strip_suffix(" S-acid"))
@@ -9697,13 +9720,99 @@ fn anhydride_or_peroxide_name(d: &Doc) -> Option<String> {
             if substituted_acid(s1) { format!("bis({s1}) {word}") } else { format!("{s1} {word}") }
         } else {
             // A mixed anhydride cites both acids in alphanumerical order (P-65.7.1.2.1).
-            let (f, l) = if alpha_cmp(s1, s2).is_le() { (s1, s2) } else { (s2, s1) };
-            format!("{f} {l} {word}")
+            let swap = !alpha_cmp(s1, s2).is_le();
+            let (f, l) = if swap { (s2, s1) } else { (s1, s2) };
+            if els.len() == 2 && els[0] != els[1] {
+                // Unlike atoms in the link: each acid is marked with the one it is on,
+                // "S-acetic O-propanoic thioperoxyanhydride" (P-65.7.4).
+                let (ef, el) = if swap { (els[1], els[0]) } else { (els[0], els[1]) };
+                format!("{}-{f} {}-{l} {word}", chalc_symbol(ef), chalc_symbol(el))
+            } else {
+                format!("{f} {l} {word}")
+            }
         };
         let back = name_to_structure(&cand)?;
-        return crate::names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(d)).then_some(cand);
+        crate::names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(d)).then_some(cand)
+        };
+        if let Some(n) = attempt() {
+            return Some(n);
+        }
     }
     None
+}
+
+/// The closing words of the anhydrides and the link each stands for, elements in rising order.
+const PEROXY_BRIDGES: &[(&str, &[u8])] = &[
+    (" anhydride", &[8]),
+    (" monoanhydride", &[8]),
+    (" thioanhydride", &[16]),
+    (" selenoanhydride", &[34]),
+    (" telluroanhydride", &[52]),
+    (" peroxyanhydride", &[8, 8]),
+    (" thioperoxyanhydride", &[8, 16]),
+    (" dithioperoxyanhydride", &[16, 16]),
+    (" selenoperoxyanhydride", &[8, 34]),
+    (" selenothioperoxyanhydride", &[16, 34]),
+    (" diselenoperoxyanhydride", &[34, 34]),
+];
+
+/// The closing words of the dianhydrides whose two links are alike (P-65.7.6.1, P-65.7.6.4.1).
+const DIANHYDRIDES: &[(&str, u8)] = &[(" dianhydride", 8), (" bis(thioanhydride)", 16), (" bis(selenoanhydride)", 34)];
+
+/// A dibasic acid joined to two monobasic ones by links of one kind (P-65.7.6.1): "diacetic
+/// butanedioic dianhydride", "acetic methanedisulfonic propanoic dianhydride", "diacetic
+/// butanedioic bis(thioanhydride)". The end acid lower in alphanumerical order comes first.
+fn dianhydride_name(d: &Doc, l1: (usize, usize, usize), l2: (usize, usize, usize)) -> Option<String> {
+    let el = d.atoms[l1.0].el;
+    let word = DIANHYDRIDES.iter().find(|w| w.1 == el && d.atoms[l2.0].el == el).map(|w| w.0.trim_start())?;
+    // The part of the molecule on one side of the links.
+    let side = |from: usize| {
+        let mut seen = std::collections::HashSet::from([l1.0, l2.0]);
+        let mut st = vec![from];
+        while let Some(x) = st.pop() {
+            if seen.insert(x) {
+                st.extend(d.neighbors(x));
+            }
+        }
+        seen.remove(&l1.0);
+        seen.remove(&l2.0);
+        seen
+    };
+    // The middle holds one acid atom of each link.
+    let (c1, e1, c2, e2) = [(l1.1, l1.2), (l1.2, l1.1)].into_iter().find_map(|(c1, e1)| {
+        let mid = side(c1);
+        [(l2.1, l2.2), (l2.2, l2.1)].into_iter().find(|(c2, e2)| mid.contains(c2) && !mid.contains(e2) && !mid.contains(&e1)).map(|(c2, e2)| (c1, e1, c2, e2))
+    })?;
+    if side(e1).contains(&e2) {
+        return None;
+    }
+    // A part as its acid: the links it keeps become O–H.
+    let acid = |from: usize, keep: &[usize]| -> Option<String> {
+        let mut atoms = side(from);
+        atoms.extend(keep.iter().copied());
+        let drop: std::collections::HashSet<usize> = (0..d.atoms.len()).filter(|a| !atoms.contains(a)).collect();
+        let mut h = d.clone();
+        for &k in keep {
+            h.atoms[k].el = 8;
+        }
+        h.remove_atoms(&drop);
+        let n = structure_to_name(&h).or_else(|| retained_acid_name(&h))?;
+        if let Some(x) = n.strip_suffix("(thioic O-acid)") {
+            return Some(format!("{x}(thioic)"));
+        }
+        n.strip_suffix(" acid").or_else(|| n.strip_suffix(" O-acid")).map(str::to_string)
+    };
+    let _ = c2;
+    let mid = acid(c1, &[l1.0, l2.0])?;
+    let (a, b) = (acid(e1, &[l1.0])?, acid(e2, &[l2.0])?);
+    let cand = if a == b {
+        if substituted_acid(&a) { format!("bis({a}) {mid} {word}") } else { format!("di{a} {mid} {word}") }
+    } else {
+        let (f, l) = if alpha_cmp(&a, &b).is_le() { (a, b) } else { (b, a) };
+        format!("{f} {mid} {l} {word}")
+    };
+    let back = name_to_structure(&cand)?;
+    crate::names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(d)).then_some(cand)
 }
 
 /// O, S, Se or Te: the chalcogens an acid group and an anhydride bridge are built of.
@@ -9754,24 +9863,62 @@ fn bridges(d: &Doc, link: usize, a: usize, b: usize) -> bool {
     true
 }
 
+/// An anhydride name read by itself, for the names the readers in front do not pass on
+/// ("S-acetic O-propanoic thioperoxyanhydride").
+pub(crate) fn anhydride_structure(name: &str) -> Option<Doc> {
+    if !(name.ends_with("anhydride") || name.ends_with("anhydride)")) {
+        return None;
+    }
+    formats::parse_smiles(&read_anhydride_or_peroxide(name)?).ok()
+}
+
+/// "methanedisulfonic acid": the suffixes of a one-carbon parent need no locants.
+pub(crate) fn methane_suffixes_structure(name: &str) -> Option<Doc> {
+    for (m, l) in [("methanedi", "methane-1,1-di"), ("methanetri", "methane-1,1,1-tri"), ("methanetetra", "methane-1,1,1,1-tetra")] {
+        if name.contains(m) {
+            return crate::names::name_to_structure(&name.replacen(m, l, 1));
+        }
+    }
+    None
+}
+
 /// The reverse of `anhydride_or_peroxide_name`.
 fn read_anhydride_or_peroxide(name: &str) -> Option<String> {
     // The bridge each closing word stands for (P-65.7.1.2, P-65.7.7).
-    const BRIDGES: [(&str, &[u8]); 6] = [
-        (" anhydride", &[8]),
-        (" thioanhydride", &[16]),
-        (" selenoanhydride", &[34]),
-        (" telluroanhydride", &[52]),
-        (" peroxyanhydride", &[8, 8]),
-        (" dithioperoxyanhydride", &[16, 16]),
-    ];
-    if let Some((head, link)) = BRIDGES.iter().find_map(|(w, l)| name.strip_suffix(w).map(|h| (h, *l))) {
-        // The acid of that name, trivial ones ("maleic acid") included. A thioacid is cited
-        // without its "O-" mark, the bridge being in the closing word instead.
-        let acid = |stem: &str| {
-            let full = if stem.ends_with("thioic") { format!("{stem} O-acid") } else { format!("{stem} acid") };
-            crate::names::name_to_structure(&full).map(|d| formats::expand_labels(&d))
+    // The acid of that name, trivial ones ("maleic acid") included. A thioacid is cited
+    // without its "O-" mark, the bridge being in the closing word instead.
+    let acid = |stem: &str| {
+        let full = if let Some(x) = stem.strip_suffix("(thioic)") {
+            format!("{x}(thioic O-acid)")
+        } else if stem.ends_with("thioic") {
+            format!("{stem} O-acid")
+        } else {
+            format!("{stem} acid")
         };
+        crate::names::name_to_structure(&full).map(|d| formats::expand_labels(&d))
+    };
+    // A dibasic acid between two monobasic ones: "diacetic butanedioic dianhydride".
+    if let Some((head, el)) = DIANHYDRIDES.iter().find_map(|(w, e)| name.strip_suffix(w).map(|h| (h, *e))) {
+        let parts: Vec<&str> = head.split(' ').collect();
+        let (f, c, l) = match parts[..] {
+            [e, c] => {
+                let e = e.strip_prefix("bis(").and_then(|x| x.strip_suffix(')')).or_else(|| e.strip_prefix("di"))?;
+                (e, c, e)
+            }
+            [f, c, l] => (f, c, l),
+            _ => return None,
+        };
+        let (cd, fd, ld) = (acid(c)?, acid(f)?, acid(l)?);
+        let ([o1, o2], [fo], [lo]) = (&acid_ohs(&cd)[..], &acid_ohs(&fd)[..], &acid_ohs(&ld)[..]) else { return None };
+        let build = |x: &Doc, xo: usize, y: &Doc, yo: usize| join_docs(&cd, *o1, x, xo, el).and_then(|m| join_docs(&m, *o2, y, yo, el));
+        let one = build(&fd, *fo, &ld, *lo)?;
+        // Unlike ends on an unsymmetrical middle would need locants.
+        if f != l && !crate::names::same_structure(&one, &build(&ld, *lo, &fd, *fo)?) {
+            return None;
+        }
+        return Some(formats::write_smiles(&one));
+    }
+    if let Some((head, link)) = PEROXY_BRIDGES.iter().find_map(|(w, l)| name.strip_suffix(w).map(|h| (h, *l))) {
         // A substituted acid's own anhydride: "bis(chloroacetic) anhydride".
         let head = head.strip_prefix("bis(").and_then(|h| h.strip_suffix(')')).unwrap_or(head);
         if let Some(d) = acid(head) {
@@ -9785,8 +9932,20 @@ fn read_anhydride_or_peroxide(name: &str) -> Option<String> {
         }
         // A mixed anhydride names both acids ("acetic benzoic anhydride").
         let (s1, s2) = head.split_once(' ')?;
+        // Unlike atoms in the link are told apart by a letter on each acid.
+        let letter = |t: &str| [("O-", 8u8), ("S-", 16), ("Se-", 34), ("Te-", 52)].into_iter().find_map(|(m, e)| t.strip_prefix(m).map(|r| (r.to_string(), e)));
+        if let ([a, b], Some((r1, e1)), Some((r2, e2))) = (link, letter(s1), letter(s2)) {
+            if (e1.min(e2), e1.max(e2)) == (*a, *b) && e1 != e2 {
+                let (d1, d2) = (acid(&r1)?, acid(&r2)?);
+                let (o1, o2) = (*acid_ohs(&d1).first()?, *acid_ohs(&d2).first()?);
+                return join_two(&d1, o1, &d2, o2, &[e1, e2]);
+            }
+        }
         let (d1, d2) = (acid(s1)?, acid(s2)?);
         let (o1, o2) = (*acid_ohs(&d1).first()?, *acid_ohs(&d2).first()?);
+        if link.len() == 2 && link[0] != link[1] {
+            return None;
+        }
         return join_two(&d1, o1, &d2, o2, link);
     }
     if let Some(head) = name.strip_suffix(" peroxide") {
@@ -9815,7 +9974,9 @@ fn acid_ohs(d: &Doc) -> Vec<usize> {
                 // of =O ("ethanethioic O-acid").
                 && (!matches!(d.atoms[d.neighbors(o)[0]].el, 6 | 16)
                     || d.neighbors(d.neighbors(o)[0]).iter().any(|&z| {
-                        z != o && chalcogen(d.atoms[z].el) && d.find_bond(d.neighbors(o)[0], z).is_some_and(|k| d.bonds[k].order == 2)
+                        let ord = d.find_bond(d.neighbors(o)[0], z).map_or(0, |k| d.bonds[k].order);
+                        // Cyanic acid's carbon carries its nitrogen instead.
+                        z != o && ((chalcogen(d.atoms[z].el) && ord == 2) || (d.atoms[z].el == 7 && ord == 3))
                     }))
         })
         .collect()
@@ -9823,7 +9984,31 @@ fn acid_ohs(d: &Doc) -> Vec<usize> {
 
 /// Two different acids joined at their OH, water lost: a mixed anhydride.
 fn join_two(d1: &Doc, oh1: usize, d2: &Doc, oh2: usize, link: &[u8]) -> Option<String> {
-    let [el] = link[..] else { return None };
+    match link[..] {
+        [el] => join_docs(d1, oh1, d2, oh2, el).map(|d| formats::write_smiles(&d)),
+        // Both O–H stay and are joined: a peroxyanhydride of two acids.
+        [e1, e2] => {
+            let mut out = d1.clone();
+            let off = out.atoms.len();
+            out.atoms.extend(d2.atoms.iter().cloned());
+            for b in &d2.bonds {
+                let mut nb = b.clone();
+                nb.a += off;
+                nb.b += off;
+                out.bonds.push(nb);
+            }
+            out.atoms[oh1].el = e1;
+            out.atoms[off + oh2].el = e2;
+            out.add_bond(oh1, off + oh2, 1, Default::default())?;
+            Some(formats::write_smiles(&out))
+        }
+        _ => None,
+    }
+}
+
+/// The second acid's O–H goes and its acid atom is bonded to the first one's, which becomes
+/// the link. The first acid's atoms keep their numbers.
+fn join_docs(d1: &Doc, oh1: usize, d2: &Doc, oh2: usize, el: u8) -> Option<Doc> {
     let mut out = d1.clone();
     let off = out.atoms.len();
     for a in &d2.atoms {
@@ -9840,7 +10025,7 @@ fn join_two(d1: &Doc, oh1: usize, d2: &Doc, oh2: usize, link: &[u8]) -> Option<S
     let c2 = if c2 > off + oh2 { c2 - 1 } else { c2 };
     out.atoms[oh1].el = el;
     out.add_bond(oh1, c2, 1, Default::default())?;
-    Some(formats::write_smiles(&out))
+    Some(out)
 }
 
 /// A diacid's two acid groups joined into a ring of five or six atoms, water lost.
@@ -11800,6 +11985,9 @@ pub fn structure_to_name(d: &Doc) -> Option<String> {
     if let Some(n) = assembly_ester_name(d) {
         return Some(n);
     }
+    if let Some(n) = anhydride_or_peroxide_name(d) {
+        return Some(n);
+    }
     if let Some(n) = cyanate_ester_name(d) {
         return Some(n);
     }
@@ -11807,9 +11995,6 @@ pub fn structure_to_name(d: &Doc) -> Option<String> {
         return Some(n);
     }
     if let Some(n) = acyl_cyanide_name(d) {
-        return Some(n);
-    }
-    if let Some(n) = anhydride_or_peroxide_name(d) {
         return Some(n);
     }
     if let Some(n) = sulfonimidic_name(d) {

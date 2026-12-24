@@ -7839,6 +7839,49 @@ fn reads_multiplicative_acids_of_phosphorus() {
 }
 
 
+/// Anhydrides of P-65.7: sulfinic ones, the senior link first, thioperoxyanhydrides,
+/// dianhydrides, and a free acid group senior to the anhydride. Both ways round.
+#[test]
+fn anhydrides_of_p_65_7() {
+    for (smi, want) in [
+        ("ClCCS(=O)OS(=O)CCCl", "bis(2-chloroethane-1-sulfinic) anhydride"),
+        ("C(C)S(=O)(=O)OS(=O)C1=CC=CC=C1", "benzenesulfinic ethanesulfonic anhydride"),
+        ("[N+](=O)([O-])C1=CC=C(C=C1)S(=O)(=O)OC(CCl)=O", "chloroacetic 4-nitrobenzene-1-sulfonic anhydride"),
+        ("N#COC(C)=O", "acetic cyanic anhydride"),
+        ("C(C)(=O)SC(CCCC(=O)OC(C)=O)=O", "acetic 5-(acetylsulfanyl)-5-oxopentanoic anhydride"),
+        ("C(C)(=O)SC(=O)C=1C(=CC2=CC=CC=C2C1)C(=O)OC(C)=O", "acetic 3-[(acetylsulfanyl)carbonyl]naphthalene-2-carboxylic anhydride"),
+        ("C(C)(=S)SC(CCC(=S)OC(C)=O)=S", "acetic 4-[(ethanethioyl)sulfanyl]-4-sulfanylidenebutanethioic anhydride"),
+        ("CC(=O)SOC(C)=O", "acetic thioperoxyanhydride"),
+        ("CC(=O)SOC(=O)CC", "S-acetic O-propanoic thioperoxyanhydride"),
+        ("CC(=O)OOC(=O)CC", "acetic propanoic peroxyanhydride"),
+        ("CC(=O)OC(=O)CCC(=O)OC(C)=O", "diacetic butanedioic dianhydride"),
+        ("CC(=O)OS(=O)(=O)CS(=O)(=O)OC(=O)CC", "acetic methanedisulfonic propanoic dianhydride"),
+        ("CCC(=O)OC(=O)CCC(=O)OC(=O)CCC", "butanoic butanedioic propanoic dianhydride"),
+        ("CC(=O)OC(=O)CC(C)C(=O)OC(C)=O", "diacetic 2-methylbutanedioic dianhydride"),
+        ("ClCC(=O)OC(=O)CCC(=O)OC(=O)CCl", "bis(chloroacetic) butanedioic dianhydride"),
+        ("CC(=O)SC(=O)CCC(=O)SC(C)=O", "diacetic butanedioic bis(thioanhydride)"),
+        ("CC(=O)SS(=O)(=O)CS(=O)(=O)SC(C)=O", "diacetic methanedisulfonic bis(thioanhydride)"),
+        ("CC(=S)OC(=O)CCC(=O)OC(C)=O", "acetic butanedioic ethanethioic dianhydride"),
+        ("CC(=O)OC(=S)CCC(=S)OC(C)=O", "diacetic butanebis(thioic) dianhydride"),
+        // A free acid group is senior to the anhydride.
+        ("CC(=O)SC(=O)CCCC(=O)O", "5-(acetylsulfanyl)-5-oxopentanoic acid"),
+        ("OC(=O)CCC(=O)OC(C)=O", "4-(acetyloxy)-4-oxobutanoic acid"),
+        // Untouched.
+        ("CC(=O)OC(C)=O", "acetic anhydride"),
+        ("CC(=O)SSC(C)=O", "acetic dithioperoxyanhydride"),
+        ("N#COC", "methyl cyanate"),
+    ] {
+        let d = formats::parse_smiles(smi).unwrap();
+        assert_eq!(crate::names::structure_names(&d).0.as_deref(), Some(want), "{smi}");
+        let back = crate::names::name_to_structure(want).unwrap_or_else(|| panic!("{want} not read"));
+        assert!(crate::names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(&d)), "{want}");
+    }
+    for (name, smi) in [("acetic boric monoanhydride", "B(O)(O)OC(C)=O"), ("methanedisulfonic acid", "OS(=O)(=O)CS(=O)(=O)O")] {
+        let d = crate::names::name_to_structure(name).unwrap_or_else(|| panic!("{name} not read"));
+        assert!(crate::names::same_structure(&formats::expand_labels(&d), &formats::parse_smiles(smi).unwrap()), "{name}");
+    }
+}
+
 /// Di-, tri- and polycarbonic acids with replaced oxygens (P-65.2.3.1): both ways round.
 #[test]
 fn polycarbonic_acids_with_replaced_oxygens() {
