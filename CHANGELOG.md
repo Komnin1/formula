@@ -13,6 +13,15 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.150
+
+- Esters of a polybasic thio, seleno or telluro acid whose groups sit on unlike atoms
+  take a letter for each group (P-65.6.3.3.7): "O,S-dimethyl butanebis(thioate)",
+  "O-ethyl S-methyl butanebis(thioate)", "O,Se-dimethyl butanebis(selenoate)" (was
+  "S-methyl 4-methoxy-4-sulfanylidenebutanethioate"). Where the two ends of the acid
+  differ and the groups are alike, or the acids are of different kinds, one ester is
+  named and the other is a prefix, as before.
+
 ## 0.0.149
 
 - Selenium and tellurium acid groups beside a senior group are named as prefixes

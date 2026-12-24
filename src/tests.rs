@@ -7265,6 +7265,15 @@ fn chalcogen_acid_prefixes_and_several_groups() {
         ("COC(=S)CCC(=S)OC", "O,O-dimethyl butanebis(thioate)"),
         ("CSC(=S)CCC(=S)SC", "dimethyl butanebis(dithioate)"),
         ("CCSC(=O)CCC(=O)SC", "S-ethyl S-methyl butanebis(thioate)"),
+        // The groups on unlike atoms of the one acid: a letter for each.
+        ("CSC(=O)CCC(=S)OC", "O,S-dimethyl butanebis(thioate)"),
+        ("CCSC(=O)CCC(=S)OC", "S-ethyl O-methyl butanebis(thioate)"),
+        ("CSC(=O)CCC(=S)OCC", "O-ethyl S-methyl butanebis(thioate)"),
+        ("CSC(=O)c1ccc(cc1)C(=S)OC", "O,S-dimethyl benzene-1,4-dicarbothioate"),
+        ("C[Se]C(=O)CCC(=[Se])OC", "O,Se-dimethyl butanebis(selenoate)"),
+        // Where the two ends differ, or the acids do, one ester and prefixes.
+        ("CSC(=O)CC(C)C(=S)OC", "S-methyl 4-methoxy-3-methyl-4-sulfanylidenebutanethioate"),
+        ("CSC(=O)C(=S)SCC", "S-methyl (ethylsulfanyl)(sulfanylidene)ethanethioate"),
         ("CSC(=O)c1ccc(cc1)C(=O)SC", "S,S-dimethyl benzene-1,4-dicarbothioate"),
         ("CSC(=O)CC(C(=O)SC)CC(=O)SC", "S,S,S-trimethyl propane-1,2,3-tricarbothioate"),
         ("COC(=O)CCC(=O)OC", "dimethyl butanedioate"),

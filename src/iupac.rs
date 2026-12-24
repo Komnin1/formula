@@ -10408,7 +10408,10 @@ fn chalc_diester_name(d: &Doc) -> Option<String> {
     let groups: Vec<_> = chalc_carbon_groups(d).into_iter().filter(|&(_, x, y, n)| !n && d.neighbors(y).len() == 2 && (d.atoms[x].el != 8 || d.atoms[y].el != 8)).collect();
     let &(_, x, y, _) = groups.first()?;
     let (ex, ey) = (d.atoms[x].el, d.atoms[y].el);
-    if groups.len() < 2 || groups.len() > 3 || groups.iter().any(|g| (d.atoms[g.1].el, d.atoms[g.2].el) != (ex, ey)) {
+    let (lo, hi) = (ex.min(ey), ex.max(ey));
+    // The groups are of one acid, the same two atoms in each; which of them carries the
+    // organyl group may differ ("O,S-dimethyl butanebis(thioate)").
+    if groups.len() < 2 || groups.len() > 3 || groups.iter().any(|g| (d.atoms[g.1].el.min(d.atoms[g.2].el), d.atoms[g.1].el.max(d.atoms[g.2].el)) != (lo, hi)) {
         return None;
     }
     let mut u = d.clone();
@@ -10418,7 +10421,7 @@ fn chalc_diester_name(d: &Doc) -> Option<String> {
     }
     let n = structure_to_name(&u)?;
     let (words, acid) = n.rsplit_once(' ')?;
-    let infix = chalc_pair_infix(ex.min(ey), ex.max(ey));
+    let infix = chalc_pair_infix(lo, hi);
     let (di, bis) = if groups.len() == 2 { ("di", "bis") } else { ("tri", "tris") };
     let acid = if let Some(h) = acid.strip_suffix(&format!("{di}carboxylate")) {
         format!("{h}{di}carbo{infix}ate")
@@ -10428,19 +10431,54 @@ fn chalc_diester_name(d: &Doc) -> Option<String> {
         return None;
     };
     // The letter of the atom that carries the group, once for each group of a word.
-    let sym = crate::elements::symbol(ey);
+    let mut letters: Vec<u8> = groups.iter().map(|g| d.atoms[g.2].el).collect();
+    letters.sort();
+    let sym = crate::elements::symbol;
     let parts: Vec<&str> = words.split(' ').collect();
-    let words = if ex == ey {
-        words.to_string()
-    } else if parts.len() == 1 {
-        format!("{}-{}", vec![sym; groups.len()].join(","), parts[0])
-    } else if parts.len() == groups.len() && parts.iter().all(|w| !w.starts_with(|c: char| c.is_ascii_digit())) {
-        parts.iter().map(|w| format!("{sym}-{w}")).collect::<Vec<_>>().join(" ")
-    } else {
+    let reads = |out: &str| chalc_diester_structure(out).is_some_and(|b| crate::names::same_structure(&b, d));
+    if lo == hi {
+        let out = format!("{words} {acid}");
+        return reads(&out).then_some(out);
+    }
+    if parts.len() == 1 {
+        // Alike organyl groups on unlike atoms: the name does not say which end is which, so
+        // the two ends must be the same place.
+        if letters.iter().any(|&e| e != letters[0]) {
+            let mut other = d.clone();
+            for &(_, x, y, _) in &groups {
+                other.atoms[x].el = d.atoms[y].el;
+                other.atoms[y].el = d.atoms[x].el;
+            }
+            if groups.len() != 2 || !crate::names::same_structure(&other, d) {
+                return None;
+            }
+        }
+        let out = format!("{}-{} {acid}", letters.iter().map(|&e| sym(e)).collect::<Vec<_>>().join(","), parts[0]);
+        return reads(&out).then_some(out);
+    }
+    if parts.len() != groups.len() || parts.iter().any(|w| w.starts_with(|c: char| c.is_ascii_digit())) {
         return None;
-    };
-    let out = format!("{words} {acid}");
-    chalc_diester_structure(&out).is_some_and(|b| crate::names::same_structure(&b, d)).then_some(out)
+    }
+    // Unlike groups, each with its own letter: the order that reads back as the structure.
+    let orders: &[&[usize]] = if letters.len() == 2 { &[&[0, 1], &[1, 0]] } else { &[&[0, 1, 2], &[0, 2, 1], &[1, 0, 2], &[1, 2, 0], &[2, 0, 1], &[2, 1, 0]] };
+    orders.iter().find_map(|o| {
+        let out = format!("{} {acid}", parts.iter().zip(o.iter()).map(|(w, &k)| format!("{}-{w}", sym(letters[k]))).collect::<Vec<_>>().join(" "));
+        reads(&out).then_some(out)
+    })
+}
+
+/// The atoms on the side of `from` when the bond to `not` is cut.
+fn side_atoms(d: &Doc, from: usize, not: usize) -> std::collections::BTreeSet<usize> {
+    let mut seen = std::collections::BTreeSet::from([from]);
+    let mut todo = vec![from];
+    while let Some(a) = todo.pop() {
+        for nb in d.neighbors(a) {
+            if nb != not && seen.insert(nb) {
+                todo.push(nb);
+            }
+        }
+    }
+    seen
 }
 
 /// The structure of a name `chalc_diester_name` writes.
@@ -10458,51 +10496,69 @@ pub(crate) fn chalc_diester_structure(name: &str) -> Option<Doc> {
         } else {
             continue;
         };
-        // The letters: all alike, one for each group; none where both atoms are the same.
-        let mut letter: Option<u8> = None;
-        let mut count = 0;
-        let mut plain: Vec<String> = Vec::new();
+        // The letters of each word, one for each group; none where both atoms are the same.
+        let mut marked: Vec<(Vec<u8>, String)> = Vec::new();
         for w in words.split(' ') {
             let (marks, rest) = match w.find('-') {
                 Some(k) if w[..k].split(',').all(|l| ["O", "S", "Se", "Te"].contains(&l)) => (w[..k].split(',').collect::<Vec<_>>(), &w[k + 1..]),
                 _ => (Vec::new(), w),
             };
-            for l in &marks {
-                let e = match *l {
+            let els: Vec<u8> = marks
+                .iter()
+                .map(|l| match *l {
                     "O" => 8,
                     "S" => 16,
                     "Se" => 34,
                     _ => 52,
-                };
-                if letter.is_some_and(|x| x != e) {
-                    return None;
-                }
-                letter = Some(e);
-                count += 1;
-            }
-            plain.push(rest.to_string());
+                })
+                .collect();
+            marked.push((els, rest.to_string()));
         }
-        let y_el = if lo == hi {
-            if letter.is_some() {
+        let all: Vec<u8> = marked.iter().flat_map(|m| m.0.iter().copied()).collect();
+        if lo == hi {
+            if !all.is_empty() {
                 return None;
             }
-            hi
-        } else {
-            let e = letter?;
-            if count != n || (e != lo && e != hi) {
-                return None;
-            }
-            e
-        };
-        let x_el = if y_el == lo { hi } else { lo };
+        } else if all.len() != n || all.iter().any(|&e| e != lo && e != hi) {
+            return None;
+        }
+        let plain: Vec<String> = marked.iter().map(|m| m.1.clone()).collect();
         let mut d = crate::names::name_to_structure(&format!("{} {stand}", plain.join(" ")))?;
-        let groups: Vec<_> = chalc_carbon_groups(&d).into_iter().filter(|&(_, x, y, nn)| !nn && d.neighbors(y).len() == 2 && d.atoms[x].el == 8 && d.atoms[y].el == 8).collect();
+        let is_ester = |d: &Doc, g: &(usize, usize, usize, bool)| !g.3 && d.neighbors(g.2).len() == 2 && d.atoms[g.1].el == 8 && d.atoms[g.2].el == 8;
+        let groups: Vec<_> = chalc_carbon_groups(&d).into_iter().filter(|g| is_ester(&d, g)).collect();
         if groups.len() != n {
             return None;
         }
-        for (_, x, y, _) in groups {
-            d.atoms[x].el = x_el;
-            d.atoms[y].el = y_el;
+        // Which atom carries the group, for each ester group.
+        let carriers: Vec<u8> = if lo == hi {
+            vec![hi; n]
+        } else if all.iter().all(|&e| e == all[0]) || marked.len() == 1 {
+            all.clone()
+        } else if marked.len() == n {
+            // Unlike groups: each word's letter goes to the ester group with that organyl group.
+            let group_side = |d: &Doc, g: &(usize, usize, usize, bool)| {
+                let r = d.neighbors(g.2).into_iter().find(|&a| a != g.0)?;
+                Some(d.extract(&crate::doc::Selection { atoms: side_atoms(d, r, g.2), ..Default::default() }))
+            };
+            let sides: Vec<Doc> = groups.iter().map(|g| group_side(&d, g)).collect::<Option<_>>()?;
+            let mut out = vec![0u8; n];
+            let mut used = vec![false; n];
+            for (els, word) in &marked {
+                let f = crate::names::name_to_structure(&format!("{word} formate"))?;
+                let fg: Vec<_> = chalc_carbon_groups(&f).into_iter().filter(|g| is_ester(&f, g)).collect();
+                let [g] = &fg[..] else { return None };
+                let want = group_side(&f, g)?;
+                let k = (0..n).find(|&k| !used[k] && crate::names::same_structure(&sides[k], &want))?;
+                used[k] = true;
+                out[k] = *els.first()?;
+            }
+            out
+        } else {
+            return None;
+        };
+        for (k, (_, x, y, _)) in groups.into_iter().enumerate() {
+            d.atoms[y].el = carriers[k];
+            d.atoms[x].el = if carriers[k] == lo { hi } else { lo };
         }
         return Some(d);
     }
@@ -11213,13 +11269,13 @@ pub fn structure_to_name(d: &Doc) -> Option<String> {
     if let Some(n) = chalc_acid_name(d) {
         return Some(n);
     }
+    if let Some(n) = chalc_diester_name(d) {
+        return Some(n);
+    }
     if let Some(n) = seleno_carbon_name(d) {
         return Some(n);
     }
     if let Some(n) = chalc_zwitterion_name(d) {
-        return Some(n);
-    }
-    if let Some(n) = chalc_diester_name(d) {
         return Some(n);
     }
     if let Some(n) = mixed_peroxol_name(d) {
