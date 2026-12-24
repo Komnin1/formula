@@ -13,6 +13,17 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.161
+
+- Fusion prefixes of the second order that are peri-fused to their host (P-25.3.4.2.4): "7H-indeno[7′,1′:5,6,7]cycloocta[1,2,3-de]quinoline", "cyclobuta[1,7]indeno[5,6-b]naphthalene". The reader takes them too.
+- Identical second-order prefixes with locants of their own are written together: "dithieno[2′,3′:3,4;2′′,3′′:6,7]cyclohepta[1,2-d]imidazole".
+- A ring fused on across three atoms of its base adds a bond and no atom: "cyclopropa[de]anthracene".
+- A component may share four bonds with its base ("2H,6H-quinolizino[3,4,5,6,7-defg]acridine"), and pentalene serves as a prefix ("pentaleno[2,1-b]pyridine", "cyclopenta[ij]pentaleno[2,1,6-cde]azulene").
+- Fused numbering: an interior heteroatom lies as near as it can to the lowest-numbered fusion atom (P-25.3.3.1.2 (e)): "6H-quinolizino[3,4,5,6-ija]quinoline".
+- Branched polyspiro systems: the spiro atoms take the lowest locants as a set (P-24.2.3.1), and systems of up to ten rings are named: "tetraspiro[2.2.2.2⁹.2.2¹⁴.2⁶.2³]icosane", "nonaspiro[…]henicosane".
+- Spiro systems with three or four indicated hydrogens: "1H,1′H,1″H,3′H-2,2′:7′,2″-dispiroter[naphthalene]".
+- A λ⁵ phosphorus spiro atom may carry a double bond of a mancude ring: "3H-2λ⁵-spiro[[1,3,2]benzoxazaphosphole-2,2′-[1,3,5,2]triazaphosphinine]".
+
 ## 0.0.160
 
 - Multiparent fusion names for larger systems (P-25.3.7.1): "benzo[1,2-f:4,5-g′]diindole", "phenanthro[4,5-bcd:1,2-c′]difuran", "1H-benzo[1,2:3,4:5,6]tri[7]annulene", "pyrazino[2,1,6-cd:3,4,5-c′d′]dipyrrolizine". The senior interparent component is chosen: "anthra[2,1,9-def:6,5,10-d′e′f′]diisoquinoline". Three-ring names follow: "benzo[1,2:4,5]di[7]annulene", "benzo[1,2-c:3,4-c′]bis([1,2,5]oxadiazole)".

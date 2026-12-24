@@ -7899,6 +7899,31 @@ fn multiparent_two_bridges_and_large_ring_components() {
     }
 }
 
+/// Peri-fused prefixes of the second order, identical prefixes with locants of their own, branched
+/// polyspiro numbering and λ spiro atoms in mancude rings (P-25.3.4, P-25.3.3.1.2, P-24.2.3, P-24.8).
+#[test]
+fn second_order_peri_prefixes_and_spiro_leftovers() {
+    for (smi, want) in [
+        ("C1=CC=C2C=C3C=CC=CC3=C3C2=C13", "cyclopropa[de]anthracene"),
+        ("C1=CC=C2N3C=4C(C=CCC4C=C2)=CC=C13", "6H-quinolizino[3,4,5,6-ija]quinoline"),
+        ("C=1CC=2C=3N4C=5C(=CC=CC5CC3C=CC2)C=CC14", "2H,6H-quinolizino[3,4,5,6,7-defg]acridine"),
+        ("C1=C2C3=C(C=CC4=C5C3=C1C=C5C=C4)C=C2", "cyclopenta[ij]pentaleno[2,1,6-cde]azulene"),
+        ("C1=CC2=CC3=NC=CC=C3C2=C1", "pentaleno[2,1-b]pyridine"),
+        ("C1=CN=C2C=CC=C3C2=C1C=C1C2=C(C3)C=CC=C2C=C1", "7H-indeno[7′,1′:5,6,7]cycloocta[1,2,3-de]quinoline"),
+        ("C1=C2C=CC3=CC4=CC=5C=CC=CC5C=C4C1=C23", "cyclobuta[1,7]indeno[5,6-b]naphthalene"),
+        ("N1=CN=C2C1=C1C(=CC3=C2SC=C3)SC=C1", "dithieno[2′,3′:3,4;2′′,3′′:6,7]cyclohepta[1,2-d]imidazole"),
+        ("C1CC12CCC1(CCC3(CC3)CCC3(CC3)CC1)CC2", "tetraspiro[2.2.2.2⁹.2.2¹⁴.2⁶.2³]icosane"),
+        ("C1CC12C1(C3(C4(CC4)C34CC4)C14C1(CC1)C41CC1)C21CC1", "nonaspiro[2.0.0.0.2⁶.0.2⁹.0⁵.0.0.2¹³.0.2¹⁶.0¹².0⁴.0.2¹⁹.0³]henicosane"),
+        ("C1C2(C=CC3=CC=CC=C13)CC1=CC3(C=CC1=CC2)CC2=CC=CC=C2C=C3", "1H,1′H,1″H,3′H-2,2′:7′,2″-dispiroter[naphthalene]"),
+        ("N1=P2(N=CN=C1)OC1=C(N2)C=CC=C1", "3H-2λ⁵-spiro[[1,3,2]benzoxazaphosphole-2,2′-[1,3,5,2]triazaphosphinine]"),
+    ] {
+        let d = formats::parse_smiles(smi).unwrap();
+        assert_eq!(crate::names::structure_names(&d).0.as_deref(), Some(want), "{smi}");
+        let back = crate::names::name_to_structure(want).unwrap_or_else(|| panic!("{want} not read"));
+        assert!(crate::names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(&d)), "{want}");
+    }
+}
+
 /// Fusion names with phosphorus, arsenic, silicon or germanium in a ring (P-25.2.2.4, P-25.3),
 /// which had von Baeyer names before. Both ways round.
 #[test]

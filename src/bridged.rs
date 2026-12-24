@@ -326,7 +326,7 @@ fn polyspiro(adj: &[Vec<usize>]) -> Option<(Vec<Numbering>, usize)> {
             }
         }
     }
-    if rings.len() < 3 || rings.len() > 8 || spiro_atoms.len() + 1 != rings.len() {
+    if rings.len() < 3 || rings.len() > 11 || spiro_atoms.len() + 1 != rings.len() {
         return None;
     }
     let ring_index = |s: usize, f: usize| -> usize { rings.iter().position(|r| *r == ring_of(s, f)).unwrap_or(0) };
@@ -409,6 +409,10 @@ fn polyspiro(adj: &[Vec<usize>]) -> Option<(Vec<Numbering>, usize)> {
                     continue;
                 }
                 let mut rank: Vec<i64> = w.desc.iter().map(|d| d.0 as i64).collect();
+                // The spiro atoms as low as can be, as a set (P-24.2.3.1), then as cited.
+                let mut low: Vec<i64> = w.desc.iter().filter_map(|d| d.1).map(|l| l as i64).collect();
+                low.sort();
+                rank.extend(low);
                 rank.extend(w.desc.iter().filter_map(|d| d.1).map(|l| l as i64));
                 let descriptor = format!("[{}]", w.desc.iter().map(|(c, l)| match l { Some(l) => format!("{}{}", c, sup(*l)), None => c.to_string() }).collect::<Vec<_>>().join("."));
                 out.push(Numbering { order: w.order, rank, descriptor });

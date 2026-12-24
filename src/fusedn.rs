@@ -378,8 +378,15 @@ fn numberings_from(els: &[u8], c: &Cata, adj: &[Vec<usize>], drawn: Option<&[(us
             key.push(vec![if shaped { 0 } else { c.rings[start_ring].len() as u32 - 1 }]);
             // P-25.3.3.1.2 (c) and (d): low locants to the fusion carbons, then to fusion
             // heteroatoms rather than others of the same element.
-            key.push(key_of(&|p| c.is_fusion(p) && els[p] == C));
-            key.push(key_of(&|p| c.is_fusion(p) && els[p] != C));
+            // Interior atoms are numbered from the periphery afterwards and take no part here.
+            key.push(key_of(&|p| c.is_fusion(p) && els[p] == C && !c.interior.contains(&p)));
+            key.push(key_of(&|p| c.is_fusion(p) && els[p] != C && !c.interior.contains(&p)));
+            // P-25.3.3.1.2 (e): an interior heteroatom as near as can be to the lowest-numbered
+            // fusion atom of the periphery ("6H-quinolizino[3,4,5,6-ija]quinoline": 3a, not 5a).
+            let mut near: Vec<u32> = c.interior.iter().filter(|&&p| els[p] != C).filter_map(|&p| reach(p, &order, &labels)).flat_map(|r| [r.0 as u32, r.1]).collect();
+            near.sort();
+            key.push(near);
+            key.push(key_of(&|p| c.interior.contains(&p)));
             out.push(((order, labels), key));
         }
     }
@@ -717,7 +724,9 @@ fn retained_part(name: &str) -> Option<crate::fused3::ReadPart> {
 enum Where {
     /// Bonds of the base, by their letters: one for an ortho fusion, several for a peri one.
     Base(Vec<usize>),
-    Host(usize, String, String),
+    /// Locants of a component already placed: two for an ortho fusion, the ends and any
+    /// peripheral atoms between for a peri one ("5,6,7", "1,7", "10,5,6").
+    Host(usize, Vec<String>),
 }
 
 struct Att {
@@ -735,9 +744,12 @@ fn read_desc(d: &str, host: usize) -> Option<(Where, Vec<String>)> {
         if host_locs.contains(|c: char| c.is_ascii_lowercase()) {
             return None;
         }
-        let (ha, hb) = host_locs.split_once(',')?;
-        let (oa, ob) = own.split_once(',')?;
-        return Some((Where::Host(host, strip(ha), strip(hb)), vec![strip(oa), strip(ob)]));
+        let hs: Vec<String> = host_locs.split(',').map(strip).collect();
+        let os: Vec<String> = own.split(',').map(strip).collect();
+        if !(2..=4).contains(&hs.len()) || !(2..=4).contains(&os.len()) {
+            return None;
+        }
+        return Some((Where::Host(host, hs), os));
     }
     let (locs, letters) = match d.rsplit_once('-') {
         Some((x, y)) => (Some(x), y),
@@ -879,6 +891,10 @@ fn read_multiparent(pieces: &[(String, String)], base_text: &str) -> Option<&'st
 /// fused on ("b,h"); descriptors on the base, set apart by colons ("3,2-b:4,5-c′"); or a
 /// component's own locants and its host's ("2′,1′:3,4").
 fn descriptors(inner: &str) -> Vec<String> {
+    // Identical components with locants of their own: "2′,3′:3,4;2′′,3′′:6,7".
+    if inner.contains(';') {
+        return inner.split(';').map(|x| x.to_string()).collect();
+    }
     let parts: Vec<&str> = inner.split(':').collect();
     let lettered = |p: &str| p.contains(|c: char| c.is_ascii_lowercase());
     if parts.len() == 1 {
@@ -1024,7 +1040,7 @@ pub fn construct(text: &str) -> Option<&'static Template> {
             // A carbocycle on the component to its right cites that one's locants alone:
             // "cyclopenta(3,4)naphtho(1,2-d)(1,3)oxazole", "dibenzo(4,5:6,7)cycloocta(1,2-c)furan".
             let bare = carbo_prefix(&text[from..i]) && !inner.contains(|c: char| c.is_ascii_lowercase()) && inner.contains(',') && text[close + 1..].contains('(');
-            let descriptor = (bare || inner.contains(':') || inner.contains(|c: char| c.is_ascii_lowercase())) && !inner.contains(';');
+            let descriptor = bare || inner.contains(':') || inner.contains(|c: char| c.is_ascii_lowercase());
             if !inner.is_empty() && descriptor && descriptors(inner).iter().all(|d| read_desc(d, 0).is_some() || d.chars().all(|c| c.is_ascii_digit() || c == ',' || c == ':' || c == '\u{2032}' || c == '\'')) {
                 pieces.push((text[from..i].to_string(), inner.to_string()));
                 from = close + 1;
@@ -1052,8 +1068,11 @@ pub fn construct(text: &str) -> Option<&'static Template> {
             let single = word.strip_prefix("tri").or_else(|| word.strip_prefix("di")).filter(|w| carbo_prefix(w) && inner.contains(':')).unwrap_or(word);
             let strip = |x: &str| x.trim_end_matches(['\u{2032}', '\'']).to_string();
             for d in inner.split(':') {
-                let (ha, hb) = d.split_once(',')?;
-                atts.push(Att { part: part(single, true)?, at: Where::Host(host, strip(ha), strip(hb)), own: Vec::new() });
+                let hs: Vec<String> = d.split(',').map(strip).collect();
+                if !(2..=4).contains(&hs.len()) {
+                    return None;
+                }
+                atts.push(Att { part: part(single, true)?, at: Where::Host(host, hs), own: Vec::new() });
             }
             continue;
         }
@@ -1106,13 +1125,23 @@ pub fn construct(text: &str) -> Option<&'static Template> {
                 }
                 vec![(0..=ls.len()).map(|i| base_order[(ls[0] + i) % m]).collect()]
             }
-            Where::Host(h, la, lb) => {
+            Where::Host(h, ls) => {
                 let (hp, hl) = if *h == 0 { (&maps[0], &base.labels) } else { (&maps[*h], &atts[*h - 1].part.labels) };
                 let at = |l: &str| hl.iter().position(|x| x == l).map(|p| hp[p]);
-                match (at(la), at(lb)) {
-                    (Some(x), Some(y)) => vec![vec![x, y], vec![y, x]],
-                    _ => return None,
+                let cited: Vec<usize> = ls.iter().map(|l| at(l)).collect::<Option<_>>()?;
+                let bonded = |x: usize, y: usize| bonds.iter().any(|&(p, q)| (p, q) == (x, y) || (p, q) == (y, x));
+                // From one cited atom to the next: bonded, or over one fusion atom of the host
+                // that the name leaves out ("cyclobuta[1,7]indeno": 1, 7a, 7).
+                let mut path = vec![cited[0]];
+                for w in cited.windows(2) {
+                    if !bonded(w[0], w[1]) {
+                        let mid = hp.iter().copied().find(|&m| !cited.contains(&m) && !path.contains(&m) && bonded(w[0], m) && bonded(m, w[1]))?;
+                        path.push(mid);
+                    }
+                    path.push(w[1]);
                 }
+                let back: Vec<usize> = path.iter().rev().copied().collect();
+                vec![path, back]
             }
         };
         for path in paths {
@@ -1179,6 +1208,24 @@ fn group_atoms(c: &Cata, g: &[usize]) -> Vec<usize> {
         }
     }
     v
+}
+
+/// The bonds of a group of rings alone: a bond between two of its atoms that lies in none of its
+/// rings belongs to a ring fused on across them ("cyclopropa[de]anthracene", whose three-membered
+/// ring adds a bond and no atom).
+fn group_adj(c: &Cata, g: &[usize], adj: &[Vec<usize>]) -> Vec<Vec<usize>> {
+    let mut out: Vec<Vec<usize>> = vec![Vec::new(); adj.len()];
+    for &k in g {
+        let r = &c.rings[k];
+        for i in 0..r.len() {
+            let (a, b) = (r[i], r[(i + 1) % r.len()]);
+            if !out[a].contains(&b) {
+                out[a].push(b);
+                out[b].push(a);
+            }
+        }
+    }
+    out
 }
 
 /// The fusion bond two rings share, where they are neighbours.
@@ -1310,6 +1357,8 @@ fn component_uncached(c: &Cata, g: &[usize], els: &[u8], adj: &[Vec<usize>], bas
         return Some((part, text, sen));
     }
     let atoms = group_atoms(c, g);
+    let gadj = group_adj(c, g, adj);
+    let adj = &gadj[..];
     let part = if base { template_part(&atoms, els, adj)? } else { crate::fused3::pair_part(&atoms, els, adj).or_else(|| retained_attached(&atoms, els, adj)).or_else(|| listed_attached(&atoms, els, adj))? };
     let tname = part.name?.name;
     let text = if base { crate::fused::cite(tname) } else { prefix_of(tname)? };
@@ -1459,6 +1508,7 @@ fn fusion_name(els: &[u8], adj: &[Vec<usize>], c: &Cata) -> Vec<String> {
     let mut budget = 200_000u32;
     for bg in &groups {
         let Some((base, base_text, sen)) = component(c, bg, els, adj, true) else { continue };
+        let base_adj = group_adj(c, bg, adj);
         // The rest of the rings, in groups that hang off the base one bond each.
         let rest: Vec<usize> = (0..nrings).filter(|k| !bg.contains(k)).collect();
         if rest.is_empty() {
@@ -1487,7 +1537,7 @@ fn fusion_name(els: &[u8], adj: &[Vec<usize>], c: &Cata) -> Vec<String> {
             // The group as one attached component, or as the part of it next to the base with
             // the rest fused onto that in its turn (P-25.3.4.1.2).
             let near: Vec<usize> = g.iter().copied().filter(|&k| bg.iter().any(|&j| ring_bond(c, k, j).is_some())).collect();
-            let brs = if bonds.is_empty() || bonds.len() > 3 { Vec::new() } else { branch(c, &g, &near, els, adj, 1) };
+            let brs = if bonds.is_empty() || bonds.len() > 4 { Vec::new() } else { branch(c, &g, &near, els, adj, 1) };
             if brs.is_empty() {
                 // This base leaves a group that is not one attached component; another may do.
                 parts.clear();
@@ -1512,7 +1562,8 @@ fn fusion_name(els: &[u8], adj: &[Vec<usize>], c: &Cata) -> Vec<String> {
         }
         // A peri-fused component under prefixes of higher order usually hides a larger retained
         // system ("benzo[k]fluoranthene"), which is not looked for here.
-        if branches.iter().any(|b| !b.kids.is_empty()) && bonds_of.iter().any(|bs| bs.len() > 1) {
+        // A single ring fused peri is no such case: "indeno[7′,1′:5,6,7]cycloocta[1,2,3-de]quinoline".
+        if branches.iter().zip(&bonds_of).any(|(b, bs)| !b.kids.is_empty() && bs.len() > 1 && b.rings.len() > 1) || (branches.iter().any(|b| !b.kids.is_empty()) && branches.iter().zip(&bonds_of).any(|(b, bs)| bs.len() > 1 && b.kids.is_empty())) {
             continue;
         }
         let parts: Vec<(Vec<usize>, Vec<(usize, usize)>)> = branches.iter().zip(&bonds_of).map(|(b, bs)| (b.rings.clone(), bs.clone())).collect();
@@ -1535,7 +1586,7 @@ fn fusion_name(els: &[u8], adj: &[Vec<usize>], c: &Cata) -> Vec<String> {
             if budget == 0 {
                 return ranked(all);
             }
-            let Some(ring_order) = base_periphery(&base, bo, adj) else { continue };
+            let Some(ring_order) = base_periphery(&base, bo, &base_adj) else { continue };
             let mut descs: Vec<(usize, usize, Vec<String>, String)> = Vec::new();
             // What is fused onto each attached component in its turn: the names alone, for
             // the order of citation, the text with its descriptors, and the key to compare by.
@@ -1586,7 +1637,7 @@ fn fusion_name(els: &[u8], adj: &[Vec<usize>], c: &Cata) -> Vec<String> {
                     for m in &branches[k].part.maps {
                         let here = if bare { raw_locants(&branches[k].part, m, &path) } else { locants_by(&branches[k].part, m, &path, &group, adj) };
                         let Some(here) = here else { continue };
-                        if bare && here != ["1", "2"] {
+                        if bare && !here.iter().enumerate().all(|(i, l)| *l == (i + 1).to_string()) {
                             continue;
                         }
                         if !bare && here != seq {
@@ -1921,8 +1972,8 @@ fn branch(c: &Cata, g: &[usize], near: &[usize], els: &[u8], adj: &[Vec<usize>],
             left.retain(|k| !h.contains(k));
             let near_h: Vec<usize> = h.iter().copied().filter(|&k| f.iter().any(|&j| ring_bond(c, k, j).is_some())).collect();
             let shared = h.iter().flat_map(|&k| f.iter().filter_map(move |&j| ring_bond(c, k, j))).count();
-            // Onto its host by one bond only: a peri fusion here is not written yet.
-            let kid = if shared == 1 { branch(c, &h, &near_h, els, adj, depth + 1).into_iter().next() } else { None };
+            // Onto its host by one bond, or by two or three where the fusion is peri as well.
+            let kid = if (1..=3).contains(&shared) { branch(c, &h, &near_h, els, adj, depth + 1).into_iter().next() } else { None };
             match kid {
                 Some(b) => kids.push(b),
                 None => {
@@ -1970,21 +2021,74 @@ fn raw_locants(att: &crate::fused3::Part, m: &[usize], path: &[usize]) -> Option
 fn kids_text(c: &Cata, host: &Branch, map: &[usize], adj: &[Vec<usize>], depth: usize) -> Option<(Vec<u32>, String, String)> {
     let primes = |n: usize| "\u{2032}".repeat(n);
     // The last field: a component that cites no locants of its own, and its host's.
-    let mut items: Vec<(String, Vec<u32>, String, Option<String>)> = Vec::new();
+    // (names, key, text, the host's locants alone where it cites none of its own, its own
+    // locants and the host's where nothing is fused onto it in its turn).
+    #[allow(clippy::type_complexity)]
+    let mut items: Vec<(String, Vec<u32>, String, Option<String>, Option<(Vec<String>, String)>)> = Vec::new();
     for kid in &host.kids {
-        let bonds: Vec<(usize, usize)> = kid.rings.iter().flat_map(|&k| host.rings.iter().filter_map(move |&j| ring_bond(c, k, j))).collect();
-        let [(p, q)] = bonds[..] else { return None };
+        let mut bonds: Vec<(usize, usize)> = kid.rings.iter().flat_map(|&k| host.rings.iter().filter_map(move |&j| ring_bond(c, k, j))).collect();
+        bonds.sort();
+        bonds.dedup();
         let label = |a: usize| map.iter().position(|&x| x == a).map(|i| host.part.labels[i].clone());
-        let (lp, lq) = (label(p)?, label(q)?);
-        if !lp.bytes().chain(lq.bytes()).all(|b| b.is_ascii_digit()) {
-            return None;
-        }
         let key_of = |l: &str| crate::hetero::locant_key(l);
-        let ((a, la), (b, lb)) = if key_of(&lp) <= key_of(&lq) { ((p, lp), (q, lq)) } else { ((q, lq), (p, lp)) };
+        // The shared bonds as one path over the host: one bond where the fusion is ortho, two
+        // or three where it is peri as well ("indeno[7′,1′:5,6,7]cycloocta", P-25.3.4.2.4).
+        let mut path: Vec<usize> = match bonds[..] {
+            [(p, q)] => vec![p, q],
+            _ => {
+                let ends: Vec<usize> = bonds.iter().flat_map(|b| [b.0, b.1]).filter(|&a| bonds.iter().filter(|b| b.0 == a || b.1 == a).count() == 1).collect();
+                let [e0, _] = ends[..] else { return None };
+                let mut v = vec![e0];
+                while v.len() <= bonds.len() {
+                    let last = *v.last()?;
+                    let next = bonds.iter().find_map(|&(x, y)| if x == last && !v.contains(&y) { Some(y) } else if y == last && !v.contains(&x) { Some(x) } else { None });
+                    let Some(next) = next else { break };
+                    v.push(next);
+                }
+                if v.len() != bonds.len() + 1 {
+                    return None;
+                }
+                v
+            }
+        };
+        let host_group = group_atoms(c, &host.rings);
+        let inner_host = |a: usize| adj[a].iter().filter(|x| host_group.contains(x)).count() > 2;
+        let ortho = path.len() == 2;
+        if ortho {
+            let (lp, lq) = (label(path[0])?, label(path[1])?);
+            if !lp.bytes().chain(lq.bytes()).all(|b| b.is_ascii_digit()) {
+                return None;
+            }
+            if key_of(&lp) > key_of(&lq) {
+                path.reverse();
+            }
+        } else {
+            // In the direction of the host's numbering: "[6′,5′,4′:10,5,6]anthra".
+            let idx: Vec<usize> = path.iter().map(|a| map.iter().position(|x| x == a)).collect::<Option<_>>()?;
+            let up = idx.windows(2).filter(|w| w[1] > w[0]).count();
+            if up * 2 < idx.len() - 1 {
+                path.reverse();
+            }
+        }
+        // The host's locants for the path: its fusion carbons inside the path are left out.
+        let last = path.len() - 1;
+        let host_locs: Vec<String> = path.iter().enumerate().filter(|&(i, &a)| ortho || i == 0 || i == last || !inner_host(a)).map(|(_, &a)| label(a)).collect::<Option<_>>()?;
+        let (a, b) = (path[0], path[last]);
+        let (la, lb) = (host_locs[0].clone(), host_locs[host_locs.len() - 1].clone());
+        let host_text = |rev: bool| -> String {
+            let mut v: Vec<String> = host_locs.iter().map(|l| format!("{}{}", l, primes(depth - 1))).collect();
+            if rev {
+                v.reverse();
+            }
+            v.join(",")
+        };
         let group = group_atoms(c, &kid.rings);
-        let mut best: Option<(Vec<u32>, String, String, bool)> = None;
+        let mut best: Option<(Vec<u32>, String, String, bool, Vec<String>, String)> = None;
         for m in &kid.part.maps {
-            let Some(mut seq) = locants_by(&kid.part, m, &[a, b], &group, adj) else { continue };
+            let Some(mut seq) = locants_by(&kid.part, m, &path, &group, adj) else { continue };
+            if !ortho && seq.is_empty() && !kid.kids.is_empty() {
+                continue;
+            }
             if seq.is_empty() && !kid.kids.is_empty() {
                 let Some(raw) = raw_locants(&kid.part, m, &[a, b]) else { continue };
                 let mut low = raw.clone();
@@ -2001,15 +2105,18 @@ fn kids_text(c: &Cata, host: &Branch, map: &[usize], adj: &[Vec<usize>], depth: 
             key.extend(keys);
             key.extend(dk);
             let own = if seq.is_empty() { String::new() } else { format!("{}:", seq.iter().map(|x| format!("{}{}", x, primes(depth))).collect::<Vec<_>>().join(",")) };
-            let text = format!("{}{}[{}{}{},{}{}]", dt, kid.text, own, la, primes(depth - 1), lb, primes(depth - 1));
+            // A peri-fused carbocycle that cites no locants of its own: the host's, the lower
+            // first ("cyclobuta[1,7]indeno").
+            let rev = !ortho && seq.is_empty() && key_of(&la) > key_of(&lb);
+            let text = format!("{}{}[{}{}]", dt, kid.text, own, host_text(rev));
             if best.as_ref().is_none_or(|x| key < x.0) {
-                best = Some((key, format!("{}{}", dn, kid.text), text, seq.is_empty() && dt.is_empty()));
+                best = Some((key, format!("{}{}", dn, kid.text), text, seq.is_empty() && dt.is_empty(), if dt.is_empty() { seq.clone() } else { Vec::new() }, host_text(rev)));
             }
         }
-        let (key, names, text, plain) = best?;
+        let (key, names, text, plain, own, hosts) = best?;
         let mut k = vec![key_of(&la), key_of(&lb)];
         k.extend(key);
-        items.push((names, k, text, plain.then(|| format!("{}{},{}{}", la, primes(depth - 1), lb, primes(depth - 1)))));
+        items.push((names, k, text, plain.then(|| hosts.clone()), (!own.is_empty()).then_some((own, hosts))));
     }
     items.sort_by(|x, y| x.0.cmp(&y.0).then(x.1.cmp(&y.1)));
     // Two of one name on one host are written together: "dibenzo[4,5:6,7]cycloocta". Where
@@ -2027,8 +2134,18 @@ fn kids_text(c: &Cata, host: &Branch, map: &[usize], adj: &[Vec<usize>], depth: 
             names.push_str(&items[k].0);
         } else {
             let at: Option<Vec<String>> = items[k..k + same].iter().map(|i| i.3.clone()).collect();
-            let (Some(at), Some(mult)) = (at, ["di", "tri"].get(same - 2)) else { return None };
-            text.push_str(&format!("{}{}[{}]", mult, items[k].0, at.join(":")));
+            let own: Option<Vec<(Vec<String>, String)>> = items[k..k + same].iter().map(|i| i.4.clone()).collect();
+            let mult = ["di", "tri"].get(same - 2)?;
+            if let Some(at) = at {
+                text.push_str(&format!("{}{}[{}]", mult, items[k].0, at.join(":")));
+            } else if let Some(own) = own {
+                // With locants of their own, primed once more for each: "dithieno[2′,3′:3,4;
+                // 2′′,3′′:6,7]cyclohepta[1,2-d]imidazole" (P-25.3.4.1.3).
+                let each: Vec<String> = own.iter().enumerate().map(|(i, (o, h))| format!("{}:{}", o.iter().map(|x| format!("{}{}", x, primes(depth + i))).collect::<Vec<_>>().join(","), h)).collect();
+                text.push_str(&format!("{}{}[{}]", mult, items[k].0, each.join(";")));
+            } else {
+                return None;
+            }
             names.push_str(&format!("{}{}", mult, items[k].0));
         }
         k += same;

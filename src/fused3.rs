@@ -40,6 +40,7 @@ pub(crate) const BI_PREFIX: &[(&str, &str)] = &[
     ("benzimidazole", "benzimidazo"),
     ("indene", "indeno"),
     ("azulene", "azuleno"),
+    ("pentalene", "pentaleno"),
     ("indolizine", "indolizino"),
     ("1-benzofuran", "[1]benzofuro"),
     ("2-benzofuran", "[2]benzofuro"),

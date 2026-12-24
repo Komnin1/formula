@@ -19294,6 +19294,10 @@ impl<'a> Namer<'a> {
             m.chg[a] == 0 && !crate::spirofused::needs_double(t.atoms[k].0, tdeg(k)) && m.needs_lambda(a) && m.bonding(a) > tdeg(k) as i32
         };
         let lam: Vec<usize> = (0..atoms.len()).filter(|&k| lam_double(k)).collect();
+        // A λ spiro atom with a ring double bond takes part in its mancude component:
+        // "3H-2λ⁵-spiro[[1,3,2]benzoxazaphosphole-2,2′-[1,3,5,2]triazaphosphinine]" (P-24.8.4.1).
+        let fixed: Vec<usize> = fixed.into_iter().filter(|&k| !(lam.contains(&k) && m.ring_unsaturated(atoms[k]))).collect();
+        let lam: Vec<usize> = lam.into_iter().filter(|&k| !fixed.contains(&k)).collect();
         let parent_exists = |t: &Template, ind: &[usize]| parent_exists(t, &ind.iter().chain(fixed.iter()).copied().collect::<Vec<_>>(), &lam);
         let mut r: Vec<usize> = (0..atoms.len())
             .filter(|&k| {

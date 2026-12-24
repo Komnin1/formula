@@ -548,6 +548,16 @@ pub(crate) fn indicated_for(wants: &[usize], bonds: &[(usize, usize)]) -> Option
     if wants.iter().enumerate().any(|(x, &i)| wants[x + 1..].iter().any(|&j| pair(&without(&[i, j]), bonds))) {
         return Some(2);
     }
+    // Three or four: "1H,1′H,1′′H,3′H-2,2′:7′,2′′-dispiroter[naphthalene]" (P-24.4.1).
+    let m = wants.len();
+    if m <= 40 {
+        if (0..m).any(|a| (a + 1..m).any(|b| (b + 1..m).any(|c| pair(&without(&[wants[a], wants[b], wants[c]]), bonds)))) {
+            return Some(3);
+        }
+        if (0..m).any(|a| (a + 1..m).any(|b| (b + 1..m).any(|c| (c + 1..m).any(|d| pair(&without(&[wants[a], wants[b], wants[c], wants[d]]), bonds))))) {
+            return Some(4);
+        }
+    }
     None
 }
 
