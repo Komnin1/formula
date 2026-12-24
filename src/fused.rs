@@ -26,12 +26,12 @@ const N: u8 = 7;
 const O: u8 = 8;
 const S: u8 = 16;
 
-/// The elements fusion names are made of here: C, N, O, S and Se, and the halogens, which are
+/// The elements fusion names are made of here: C, N, O, S, Se, P, As, Si and Ge, and the halogens, which are
 /// skeletal atoms only with a nonstandard bonding number ("1H-1λ³-benziodole", P-22.2.7.1).
 /// Tellurium is left out until a ring Te⁺ can be named: with it here the fusion name is the one
 /// tried, and a telluropyrylium would lose the von Baeyer name it has now.
 pub(crate) fn allowed(e: u8) -> bool {
-    matches!(e, 6 | 7 | 8 | 16 | 34 | 9 | 17 | 35 | 53)
+    matches!(e, 6 | 7 | 8 | 16 | 34 | 9 | 17 | 35 | 53 | 15 | 33 | 14 | 32)
 }
 
 /// A ring's elements in every numbering of its own that puts the heteroatoms lowest
@@ -548,7 +548,7 @@ fn stem_ring(stem: &str) -> Option<(Vec<u8>, usize)> {
     };
     let mut els = Vec::new();
     // In the order the prefixes are cited (Table 2.4): the halogens, then O, S, Se, Te, N.
-    for (e, w) in [(9u8, "fluor"), (17u8, "chlor"), (35u8, "brom"), (53u8, "iod"), (O, "ox"), (S, "thi"), (34u8, "selen"), (52u8, "tellur"), (N, "az")] {
+    for (e, w) in [(9u8, "fluor"), (17u8, "chlor"), (35u8, "brom"), (53u8, "iod"), (O, "ox"), (S, "thi"), (34u8, "selen"), (52u8, "tellur"), (N, "az"), (15u8, "phosph"), (33u8, "ars"), (14u8, "sil"), (32u8, "germ")] {
         let k = if stem.contains(&format!("tetr{}", w)) {
             4
         } else if stem.contains(&format!("tri{}", w)) {
@@ -683,6 +683,8 @@ pub fn read(s: &str) -> Vec<Reading> {
         "pyr", "fur", "thien", "imidaz", "benz", "cyclopenta", "cyclohepta", "selen", "ox", "thi", "az", "triaz", "tetraz", "di", "(", "naphth", "quin", "isoquin", "indol", "indaz", "inden", "cinnol", "phthalaz", "pterid", "azulen",
         // The components of the bigger fusion names (P-25.3.2.2.2).
         "iso", "anthra", "phenanthr", "acridin", "carbazol", "xanthen", "pyren", "fluoren", "phenazin", "phenothiazin", "phenoxazin", "pentalen", "cyclobuta", "cyclopropa", "cycloocta", "cyclonona", "indolizin", "chromen", "chrom",
+        // Rings with phosphorus, arsenic, silicon or germanium: "phosphinino(3,2-b)pyran".
+        "phosph", "ars", "sil", "germ",
     ];
     // Also the primed letter of a multiparent name: "benzo(1,2-b:4,5-c')difuran".
     let mut has_descriptor = ('a'..='n').any(|l| s.contains(&format!("-{})", l)) || s.contains(&format!("({})", l)) || s.contains(&format!("-{}')", l))) || ('a'..='n').any(|l| s.contains(&format!(",{})", l)));

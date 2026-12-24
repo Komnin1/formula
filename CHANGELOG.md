@@ -13,6 +13,10 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.158
+
+- Fusion names for ring systems with phosphorus, arsenic, silicon or germanium, which had von Baeyer names before: "2H-1,3,2-benzodioxaphosphole", "1H-1-benzosilole", "5,5-dimethyl-5H-dibenzo[b,d]silole", "5H-[1,3]dioxolo[4,5-d][1,2]oxaphosphole", "2H-5λ⁵-phosphinino[3,2-b]pyran". Read back as well.
+
 ## 0.0.157
 
 - Spiro systems with ring-system components and a heteroatom at the spiro centre (P-24.8): silicon ("2-sila-2,3′-spirobi[bicyclo[3.2.1]octane]"), and sulfur or phosphorus with a λ mark on the lower of the atom's two locants ("2λ⁴,2′-spirobi[[1,3,2]benzodioxathiole]", "1′H,3′H-1λ⁴,1″λ⁴-dispiro[thiane-1,2′-benzo[1,2-c:4,5-c′]dithiophene-6′,1″-thiolane]"). Read back with the mark on either locant.

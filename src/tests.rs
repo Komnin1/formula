@@ -7839,6 +7839,26 @@ fn reads_multiplicative_acids_of_phosphorus() {
 }
 
 
+/// Fusion names with phosphorus, arsenic, silicon or germanium in a ring (P-25.2.2.4, P-25.3),
+/// which had von Baeyer names before. Both ways round.
+#[test]
+fn fusion_names_with_phosphorus_and_silicon() {
+    for (smi, want) in [
+        ("P1OC2=C(O1)C=CC=C2", "2H-1,3,2-benzodioxaphosphole"),
+        ("[SiH2]1OC2=C(O1)C=CC=C2", "2H-1,3,2-benzodioxasilole"),
+        ("[SiH2]1C=Cc2ccccc12", "1H-1-benzosilole"),
+        ("O1P=CC2=C1OCO2", "5H-[1,3]dioxolo[4,5-d][1,2]oxaphosphole"),
+        ("O1C2=C(C=CC1)[PH2]=CC=C2", "2H-5λ⁵-phosphinino[3,2-b]pyran"),
+        ("C[Si]1(C)c2ccccc2-c2ccccc12", "5,5-dimethyl-5H-dibenzo[b,d]silole"),
+        ("O1[Si]2(OC3=C1C=CC=C3)OC3=C(O2)C=CC=C3", "2,2′-spirobi[[1,3,2]benzodioxasilole]"),
+    ] {
+        let d = formats::parse_smiles(smi).unwrap();
+        assert_eq!(crate::names::structure_names(&d).0.as_deref(), Some(want), "{smi}");
+        let back = crate::names::name_to_structure(want).unwrap_or_else(|| panic!("{want} not read"));
+        assert!(crate::names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(&d)), "{want}");
+    }
+}
+
 /// Spiro systems of P-24 with a heteroatom at the spiro centre: silicon as carbon stands
 /// there, sulfur and phosphorus with a λ mark on the lower of the atom's two locants; and the
 /// components in the order of their Roman letters. Both ways round.
