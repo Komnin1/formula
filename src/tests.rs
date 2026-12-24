@@ -33,7 +33,7 @@ fn hydro_prefixes_on_bridged_fused_systems() {
         ("C1CCC23C(C=CC(CC12)C3=O)=O", "1,2,3,7,8,8a-hexahydro-4H-3a,7-methanoazulene-4,9-dione"),
         // P-25.7.1.3.3: the bridge is saturated, which tells it from the path of the ring it
         // spans — the drawing's own saturation decides where the hydrogen is written.
-        ("O1CC=CC23C1=CC(C=C2)CC3", "2H,7H-4a,7-ethano[1]benzopyran"),
+        ("O1CC=CC23C1=CC(C=C2)CC3", "2H,7H-4a,7-ethano-1-benzopyran"),
     ] {
         let want = crate::formats::expand_labels(&crate::formats::parse_smiles(smiles).unwrap());
         assert_eq!(crate::names::structure_names(&want).0.as_deref(), Some(name), "{smiles}");
@@ -7922,6 +7922,26 @@ fn second_order_peri_prefixes_and_spiro_leftovers() {
         let back = crate::names::name_to_structure(want).unwrap_or_else(|| panic!("{want} not read"));
         assert!(crate::names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(&d)), "{want}");
     }
+}
+
+/// Replacement names on a fused hydrocarbon, benzo heterocycles as attached components and
+/// after bridge prefixes (P-25.5, P-25.2.2.4, P-25.7.1.3.3).
+#[test]
+fn replacement_names_on_fused_hydrocarbons_and_benzo_components() {
+    for (smi, want) in [
+        ("O1C=C2C=3C(=CCOC13)C=C2", "6H-1,7-dioxacyclopenta[cd]indene"),
+        ("N1=NC2=NN=C3N=NC1=C23", "1,2,3,4,5,6-hexaazacyclopenta[cd]pentalene"),
+        ("O1COC=2C=3C4=C(C5=CC=6C(N=CC=CC6)=CC5=CC4=CC2)C=CC13", "2H-[1,3]benzodioxino[6′,5′,4′:10,5,6]anthra[2,3-b]azepine"),
+        ("c1ccc2c(c1)-c1cc3ccccc3n1CO2", "6H-[1,3]benzoxazino[3,4-a]indole"),
+        ("O1CC=CC23C1=CC(C=C2)CC3", "2H,7H-4a,7-ethano-1-benzopyran"),
+    ] {
+        let d = formats::parse_smiles(smi).unwrap();
+        assert_eq!(crate::names::structure_names(&d).0.as_deref(), Some(want), "{smi}");
+        let back = crate::names::name_to_structure(want).unwrap_or_else(|| panic!("{want} not read"));
+        assert!(crate::names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(&d)), "{want}");
+    }
+    // The older bracketed form is still read.
+    assert!(crate::names::name_to_structure("2H,7H-4a,7-ethano[1]benzopyran").is_some());
 }
 
 /// Fusion names with phosphorus, arsenic, silicon or germanium in a ring (P-25.2.2.4, P-25.3),

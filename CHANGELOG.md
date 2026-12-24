@@ -13,6 +13,13 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.162
+
+- Where a system with a ring fused across two others has no fusion name for its heteroatoms, the hydrocarbon's fusion name takes replacement prefixes (P-25.5.1): "6H-1,7-dioxacyclopenta[cd]indene", "1,2,3,4,5,6-hexaazacyclopenta[cd]pentalene". The reader takes such names.
+- A benzo heterocycle is one attached component (P-25.2.2.4, P-25.5): "6H-[1,4]benzothiazino[3,2-b]quinoline", "6H-[1,3]benzoxazino[3,4-a]indole", "2H-[1,3]benzodioxino[6′,5′,4′:10,5,6]anthra[2,3-b]azepine".
+- After a bridge prefix a benzo heterocycle keeps its locants after a hyphen: "2H,7H-4a,7-ethano-1-benzopyran", "1H,3H-3a,7a-methano-2-benzofuran". The bracketed form is still read.
+- The base component of a fusion name holds a heteroatom where the system has one, and a lesser attached component does not take the place of a senior one (P-25.3.1.3, P-25.3.4.1.1).
+
 ## 0.0.161
 
 - Fusion prefixes of the second order that are peri-fused to their host (P-25.3.4.2.4): "7H-indeno[7′,1′:5,6,7]cycloocta[1,2,3-de]quinoline", "cyclobuta[1,7]indeno[5,6-b]naphthalene". The reader takes them too.

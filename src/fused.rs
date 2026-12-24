@@ -590,7 +590,7 @@ fn stem_ring(stem: &str) -> Option<(Vec<u8>, usize)> {
 
 /// A benzo name ("2,1,3-benzothiadiazole", "3-benzazepine") as the system it stands for:
 /// the heteroring numbered first, its heteroatoms at the cited locants.
-fn construct_benzo(locs: &str, stem: &str, text: &str) -> Option<&'static Template> {
+pub(crate) fn construct_benzo(locs: &str, stem: &str, text: &str) -> Option<&'static Template> {
     let (cited, n) = stem_ring(stem)?;
     let locs: Vec<&str> = locs.split(',').collect();
     if locs.len() != cited.len() {
@@ -796,6 +796,26 @@ pub fn read(s: &str) -> Vec<Reading> {
                 }
                 if let Some(t) = construct(&form).or_else(|| crate::fused3::construct(&form)).or_else(|| crate::fusedn::construct(&form)) {
                     out.push(Reading { template: t, start: st, end, full, doubles: Vec::new() });
+                    // Replacement prefixes in front of a hydrocarbon's fusion name:
+                    // "1,7-dioxacyclopenta(cd)indene" (P-25.5.1.1).
+                    let (from, repl) = crate::spirofused::read_replacement(s, st);
+                    if from < st && !repl.is_empty() && t.atoms.iter().all(|a| a.0 == 6) {
+                        let mut els: Vec<u8> = t.atoms.iter().map(|a| a.0).collect();
+                        let labels: Vec<String> = t.atoms.iter().map(|a| a.1.to_string()).collect();
+                        let placed = repl.iter().all(|(l, el)| match labels.iter().position(|x| x == l) {
+                            Some(k) if els[k] == 6 => {
+                                els[k] = *el;
+                                true
+                            }
+                            _ => false,
+                        });
+                        let bonds: Vec<(usize, usize)> = t.bonds.iter().map(|&(a, b)| (a as usize, b as usize)).collect();
+                        if placed {
+                            if let Some(ht) = crate::fusedn::replacement_text(&els, &labels, t.name).and_then(|name| crate::spirofused::keep(name, &els, &labels, &bonds, Vec::new(), Vec::new())) {
+                                out.push(Reading { template: ht, start: from, end, full, doubles: Vec::new() });
+                            }
+                        }
+                    }
                 }
             }
         }

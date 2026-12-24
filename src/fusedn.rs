@@ -697,7 +697,26 @@ fn part(name: &str, prefix: bool) -> Option<crate::fused3::ReadPart> {
             }
         }
     }
-    crate::fused3::read_part(name, prefix).or_else(|| if prefix { None } else { retained_part(name) })
+    crate::fused3::read_part(name, prefix).or_else(|| if prefix { benzo_prefix_part(name) } else { retained_part(name) })
+}
+
+/// "(1,3)benzodioxino" as the benzo heterocycle it stands for.
+fn benzo_prefix_part(name: &str) -> Option<crate::fused3::ReadPart> {
+    let rest = name.trim_start_matches('-').strip_prefix('(')?;
+    let (locs, word) = rest.split_once(')')?;
+    // "benzodioxino", and with the "o" elided before a vowel "benzoxazino".
+    let t = ["benzo", "benz"].iter().find_map(|head| {
+        let stem = format!("{}e", word.strip_prefix(head)?.strip_suffix('o')?);
+        crate::fused::construct_benzo(locs, &stem, &format!("{}-{}{}", locs, head, stem))
+    })?;
+    let n = t.atoms.len();
+    Some(crate::fused3::ReadPart {
+        els: t.atoms.iter().map(|a| a.0).collect(),
+        bonds: t.bonds.iter().map(|&(a, b)| (a as usize, b as usize)).collect(),
+        numberings: vec![(0..n).collect()],
+        labels: t.atoms.iter().map(|a| a.1.to_string()).collect(),
+        carbo: false,
+    })
 }
 
 /// A hydrocarbon the book retains or builds by rule, as the base of a fusion name
@@ -1194,6 +1213,12 @@ fn prefix_of(name: &str) -> Option<String> {
             return Some(pre.to_string());
         }
     }
+    // A benzo heterocycle with no prefix of its own in the lists: "[1,3]benzodioxino".
+    if name.starts_with(|ch: char| ch.is_ascii_digit()) && name.contains("-benzo") && !name.contains('[') {
+        if let Some(stem) = name.strip_suffix('e') {
+            return Some(format!("{}o", crate::fused::cite(stem)));
+        }
+    }
     None
 }
 
@@ -1359,13 +1384,30 @@ fn component_uncached(c: &Cata, g: &[usize], els: &[u8], adj: &[Vec<usize>], bas
     let atoms = group_atoms(c, g);
     let gadj = group_adj(c, g, adj);
     let adj = &gadj[..];
-    let part = if base { template_part(&atoms, els, adj)? } else { crate::fused3::pair_part(&atoms, els, adj).or_else(|| retained_attached(&atoms, els, adj)).or_else(|| listed_attached(&atoms, els, adj))? };
+    let part = if base { template_part(&atoms, els, adj)? } else { crate::fused3::pair_part(&atoms, els, adj).or_else(|| retained_attached(&atoms, els, adj)).or_else(|| listed_attached(&atoms, els, adj)).or_else(|| benzo_attached(&atoms, els, adj))? };
     let tname = part.name?.name;
     let text = if base { crate::fused::cite(tname) } else { prefix_of(tname)? };
     let pe: Vec<u8> = part.els.clone();
     let locs: Vec<u32> = part.els.iter().zip(&part.labels).filter(|(e, _)| **e != 6).map(|(_, l)| crate::hetero::locant_key(l)).collect();
     let sen = crate::fused3::seniority_oriented(&pe, &sizes, locs, rings_in_a_row(c, g), tname);
     Some((part, text, sen))
+}
+
+/// A benzo heterocycle as an attached component: it counts as one component (P-25.2.2.4, P-25.5),
+/// "[1,3]benzodioxino[6′,5′,4′:10,5,6]anthra[2,3-b]azepine".
+fn benzo_attached(atoms: &[usize], els: &[u8], adj: &[Vec<usize>]) -> Option<crate::fused3::Part> {
+    let set: Vec<usize> = atoms.to_vec();
+    let nbs = |i: usize| -> Vec<usize> { adj[i].iter().copied().filter(|x| set.contains(x)).collect() };
+    let (t, maps) = crate::fused::name_system(&set, &|i| els[i], &nbs)?;
+    if !t.name.starts_with(|ch: char| ch.is_ascii_digit()) || !t.name.contains("-benzo") || t.name.contains('[') || !t.name.ends_with('e') {
+        return None;
+    }
+    let n = t.atoms.len();
+    let bonded = |a: usize, b: usize| t.bonds.iter().any(|&(x, y)| (x as usize, y as usize) == (a, b) || (x as usize, y as usize) == (b, a));
+    if !(0..n).all(|k| bonded(k, (k + 1) % n)) {
+        return None;
+    }
+    Some(crate::fused3::Part { els: t.atoms.iter().map(|a| a.0).collect(), maps, labels: t.atoms.iter().map(|a| a.1.to_string()).collect(), name: Some(t) })
 }
 
 /// The greatest number of the group's rings that lie in one row (P-25.3.1.3 (g)): a chain of
@@ -1508,6 +1550,11 @@ fn fusion_name(els: &[u8], adj: &[Vec<usize>], c: &Cata) -> Vec<String> {
     let mut budget = 200_000u32;
     for bg in &groups {
         let Some((base, base_text, sen)) = component(c, bg, els, adj, true) else { continue };
+        // The base holds a heteroatom where the system has one (P-25.3.1.3 (a)); a hydrocarbon
+        // base then comes in only through replacement names (P-25.5).
+        if base.els.iter().all(|&e| e == C) && els.iter().any(|&e| e != C) {
+            continue;
+        }
         let base_adj = group_adj(c, bg, adj);
         // The rest of the rings, in groups that hang off the base one bond each.
         let rest: Vec<usize> = (0..nrings).filter(|k| !bg.contains(k)).collect();
@@ -1951,11 +1998,17 @@ fn branch(c: &Cata, g: &[usize], near: &[usize], els: &[u8], adj: &[Vec<usize>],
     }
     // Between parts equally senior, the one that leaves the fewest components to fuse on.
     let mut found: Vec<((crate::fused3::Senior, std::cmp::Reverse<usize>), Branch)> = Vec::new();
+    // The most senior component next to the host, whether or not the rest can be fused onto it:
+    // a lesser one may not take its place (P-25.3.4.1.1, P-25.5.2).
+    let mut best_named: Option<crate::fused3::Senior> = None;
     for f in cands {
         if f.len() >= g.len() {
             continue;
         }
         let Some((part, text, sen)) = component(c, &f, els, adj, false) else { continue };
+        if best_named.as_ref().is_none_or(|b| sen > *b) {
+            best_named = Some(sen.clone());
+        }
         let mut left: Vec<usize> = g.iter().copied().filter(|k| !f.contains(k)).collect();
         let mut kids: Vec<Branch> = Vec::new();
         let mut ok = true;
@@ -1988,6 +2041,9 @@ fn branch(c: &Cata, g: &[usize], near: &[usize], els: &[u8], adj: &[Vec<usize>],
     }
     // Those that tie are all returned: the locants they lead to decide between them.
     let top = found.iter().map(|x| x.0.clone()).max();
+    if top.as_ref().map(|t| &t.0) != best_named.as_ref() {
+        return Vec::new();
+    }
     found.into_iter().filter(|x| Some(&x.0) == top.as_ref()).map(|x| x.1).take(4).collect()
 }
 
@@ -2210,6 +2266,11 @@ fn name_system_inner(atoms: &[usize], el: &dyn Fn(usize) -> u8, nbs: &dyn Fn(usi
 
     let names = fusion_name(&els, &adj, &c);
     if names.is_empty() {
+        // P-25.5.1: a system with a component ortho- and peri-fused to two others has no fusion
+        // name where its heteroatoms stand; the hydrocarbon may, and then takes "a" prefixes.
+        if !c.interior.is_empty() && els.iter().any(|&e| e != C) {
+            return replacement_named(atoms, &els, nbs);
+        }
         return None;
     }
     let all = numberings(&els, &c, &adj);
@@ -2268,6 +2329,58 @@ fn name_system_inner(atoms: &[usize], el: &dyn Fn(usize) -> u8, nbs: &dyn Fn(usi
     let tpl = crate::spirofused::keep(name, &t_els, labels, &bonds, Vec::new(), Vec::new())?;
     let maps = allowed_n.iter().map(|(o, _)| o.iter().map(|&p| atoms[p]).collect()).collect();
     Some((tpl, maps))
+}
+
+/// A heterocycle named on the fusion name of its hydrocarbon, the heteroatoms as replacement
+/// prefixes with the lowest locants the hydrocarbon's numbering allows:
+/// "1,7-dioxacyclopenta[cd]indene", "1,2,3,4,5,6-hexaazacyclopenta[cd]pentalene" (P-25.5.1.1).
+fn replacement_named(atoms: &[usize], els: &[u8], nbs: &dyn Fn(usize) -> Vec<usize>) -> Option<(&'static Template, Vec<Vec<usize>>)> {
+    let (h, maps) = name_system_inner(atoms, &|_| C, nbs)?;
+    let el_at = |a: usize| atoms.iter().position(|&x| x == a).map(|i| els[i]);
+    let key = |m: &Vec<usize>| -> Option<Vec<Vec<u32>>> {
+        let locs = |f: &dyn Fn(u8) -> bool| -> Option<Vec<u32>> {
+            let mut v = Vec::new();
+            for (k, &a) in m.iter().enumerate() {
+                if f(el_at(a)?) {
+                    v.push(crate::hetero::locant_key(h.atoms[k].1));
+                }
+            }
+            v.sort();
+            Some(v)
+        };
+        let mut key = vec![locs(&|e| e != C)?];
+        for hw in HETERO {
+            key.push(locs(&|e| e == hw.0)?);
+        }
+        Some(key)
+    };
+    let low = maps.iter().filter_map(key).min()?;
+    let maps: Vec<Vec<usize>> = maps.into_iter().filter(|m| key(m).as_ref() == Some(&low)).collect();
+    let t_els: Vec<u8> = maps.first()?.iter().map(|&a| el_at(a)).collect::<Option<_>>()?;
+    let name = replacement_text(&t_els, &h.atoms.iter().map(|a| a.1.to_string()).collect::<Vec<_>>(), h.name)?;
+    let labels: Vec<String> = h.atoms.iter().map(|a| a.1.to_string()).collect();
+    let bonds: Vec<(usize, usize)> = h.bonds.iter().map(|&(a, b)| (a as usize, b as usize)).collect();
+    let tpl = crate::spirofused::keep(name, &t_els, &labels, &bonds, Vec::new(), Vec::new())?;
+    Some((tpl, maps))
+}
+
+/// "1,7-dioxa" and the like in front of a hydrocarbon's name, in the order of the prefixes.
+pub(crate) fn replacement_text(els: &[u8], labels: &[String], hydrocarbon: &str) -> Option<String> {
+    let mut prefix: Vec<String> = Vec::new();
+    for (el, word) in HETERO {
+        let mut at: Vec<&String> = (0..els.len()).filter(|&k| els[k] == el).map(|k| &labels[k]).collect();
+        if at.is_empty() {
+            continue;
+        }
+        at.sort_by_key(|l| crate::hetero::locant_key(l));
+        let mult = ["", "", "di", "tri", "tetra", "penta", "hexa", "hepta", "octa", "nona", "deca"].get(at.len())?;
+        prefix.push(format!("{}-{}{}", at.iter().map(|l| l.as_str()).collect::<Vec<_>>().join(","), mult, word));
+    }
+    if prefix.is_empty() || els.iter().any(|&e| e != C && !HETERO.iter().any(|h| h.0 == e)) {
+        return None;
+    }
+    let sep = if hydrocarbon.starts_with(|ch: char| ch.is_ascii_digit()) { "-" } else { "" };
+    Some(format!("{}{}{}", prefix.join("-"), sep, hydrocarbon))
 }
 
 /// The drawing the orientation rules ask for (P-25.3.2.5), for a system whose rings are all

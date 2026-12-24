@@ -265,12 +265,12 @@ fn read_bridges(s: &str) -> Option<(Vec<Bridge>, usize)> {
 /// which tells a saturated bridge apart from a path of the ring it spans.
 pub fn is_bridged(name: &str) -> bool {
     let low = crate::fused::normalized(name);
-    read_bridges(&low).is_some_and(|(_, k)| parent_of(&low[k..]).is_some())
+    read_bridges(&low).is_some_and(|(_, k)| parent_of(low[k..].trim_start_matches('-')).is_some())
 }
 
 pub fn make(text: &str, shown: &str) -> Option<&'static Template> {
     let (bridges, at) = read_bridges(text)?;
-    let parent = parent_of(&text[at..])?;
+    let parent = parent_of(text[at..].trim_start_matches('-'))?;
     let (els, bonds, labels, fixed) = build(parent, &bridges)?;
     crate::spirofused::keep(shown.to_string(), &els, &labels, &bonds, fixed, Vec::new())
 }
@@ -305,7 +305,7 @@ pub fn read(s: &str) -> Vec<crate::bridged::Reading> {
             for (word, full) in [(tail[..end].to_string(), true), (format!("{}e", &tail[..end]), false)] {
                 let Some(parent) = parent_of(&word) else { continue };
                 let Some((els, bonds, labels, fixed)) = build(parent, &bridges) else { continue };
-                let name = format!("{}{}", &s[start..start + at], word);
+                let name = format!("{}{}{}", &s[start..start + at], if off == 1 { "-" } else { "" }, word);
                 let Some(t) = crate::spirofused::keep(crate::fused::normalized(&name), &els, &labels, &bonds, fixed, Vec::new()) else { continue };
                 out.push(crate::bridged::Reading {
                     start,
@@ -470,7 +470,14 @@ pub fn name_system(atoms: &[usize], el: &dyn Fn(usize) -> u8, ring_nbs: &dyn Fn(
                 name.push_str(&format!("{}-{}{}", pairs.join(":"), ["", "di", "tri"][(same - 1).min(2)], cited[k].0));
                 k += same;
             }
-            name.push_str(&crate::fused::cite(ptpl.name));
+            // A benzo heterocycle keeps its locants as it has them, after a hyphen:
+            // "4a,7-ethano-1-benzopyran", "3a,7a-methano-2-benzofuran" (P-25.7.1.3.3, P-31.1.4.3.4).
+            if ptpl.name.starts_with(|c: char| c.is_ascii_digit()) && ptpl.name.contains("-benzo") {
+                name.push('-');
+                name.push_str(ptpl.name);
+            } else {
+                name.push_str(&crate::fused::cite(ptpl.name));
+            }
             *best = Some((key, name));
         }
     };

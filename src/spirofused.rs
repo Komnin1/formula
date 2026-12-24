@@ -1358,7 +1358,7 @@ fn close_of(s: &str, open: usize) -> Option<usize> {
 
 /// Replacement prefixes just before `at` ("3,3'-dioxa", "6-oxa-6'-thia"): (where they start,
 /// (locant, element) list).
-fn read_replacement(s: &str, at: usize) -> (usize, Vec<(String, u8)>) {
+pub(crate) fn read_replacement(s: &str, at: usize) -> (usize, Vec<(String, u8)>) {
     let mut pre = &s[..at];
     let mut out = Vec::new();
     // "…-dioxa-3,3'-spirobi(…)": the hyphen before the spiro locants.
