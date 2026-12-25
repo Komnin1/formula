@@ -224,7 +224,9 @@ pub(crate) fn hw_name_as(els: &[u8], saturated: bool) -> Option<String> {
     // Locants in the order the prefixes are cited: "1,6,2-dioxazepane" (P-22.2.2.1.3).
     let locs: Vec<String> = present.iter().flat_map(|h| (0..n).filter(move |&k| els[k] == h.0)).map(|k| (k + 1).to_string()).collect();
     // In a three-membered ring two heteroatoms can only be neighbours: "oxazirene", "diazirine".
-    Some(if locs.len() == 1 || n == 3 { text } else { format!("{}-{}", locs.join(","), text) })
+    // A ring of one element throughout has no place to tell: "hexasilinane", "pentazolidine"
+    // (P-22.2.5).
+    Some(if locs.len() == 1 || n == 3 || (locs.len() == n && present.len() == 1) { text } else { format!("{}-{}", locs.join(","), text) })
 }
 
 /// A mancude heteromonocycle of more than ten members as a component of a fusion name: the
@@ -272,7 +274,7 @@ fn single(name: String, els: Vec<u8>, fixed: Vec<usize>, ene: Vec<usize>) -> Opt
 /// The name of a ring of more than ten atoms with heteroatoms: replacement prefixes on the
 /// cycloalkane, "1,4,7,10-tetraoxacyclododecane", "1-oxa-4,8,11-triazacyclotetradecane"; a
 /// single heteroatom has no locant, "thiacyclododecane" (P-22.2.3).
-fn large_ring_name(els: &[u8]) -> Option<String> {
+pub(crate) fn large_ring_name(els: &[u8]) -> Option<String> {
     let n = els.len();
     let core = format!("cyclo{}ane", crate::iupac::STEMS.get(n).filter(|s| !s.is_empty())?);
     let total = els.iter().filter(|&&e| e != 6).count();
@@ -282,7 +284,15 @@ fn large_ring_name(els: &[u8]) -> Option<String> {
         if at.is_empty() {
             continue;
         }
-        prefix.push(if total == 1 { word.to_string() } else { format!("{}-{}{}", at.join(","), MULT[at.len().min(30)], word) });
+        // (A ring of one element throughout has no place to tell: "dodecasilacyclododecane",
+        // P-22.2.5.)
+        prefix.push(if total == 1 {
+            word.to_string()
+        } else if at.len() == n {
+            format!("{}{}", MULT[n.min(30)], word)
+        } else {
+            format!("{}-{}{}", at.join(","), MULT[at.len().min(30)], word)
+        });
     }
     if prefix.is_empty() || els.iter().any(|&e| e != 6 && !HETERO.iter().any(|h| h.0 == e)) {
         return None;
@@ -332,7 +342,7 @@ pub fn monocycle(atoms: &[usize], el: &dyn Fn(usize) -> u8, nbs: &dyn Fn(usize) 
 pub fn read_monocycle(s: &str) -> Vec<Reading> {
     let mut out = Vec::new();
     let b = s.as_bytes();
-    let starts = ["ox", "thi", "selen", "tellur", "az", "phosph", "ars", "stib", "bism", "sil", "germ", "stann", "plumb", "bor", "fluor", "chlor", "brom", "iod", "di", "tri", "tetr", "pent", "hex"];
+    let starts = ["ox", "thi", "selen", "tellur", "az", "phosph", "ars", "stib", "bism", "sil", "germ", "stann", "plumb", "bor", "fluor", "chlor", "brom", "iod", "di", "tri", "tetr", "pent", "hex", "hept", "oct", "non", "dec"];
     for st in 0..s.len() {
         if !s.is_char_boundary(st) {
             continue;
@@ -342,7 +352,7 @@ pub fn read_monocycle(s: &str) -> Vec<Reading> {
         if !lead_digit && !starts.iter().any(|w| s[st..].starts_with(w)) {
             continue;
         }
-        for end in st + 3..=s.len().min(st + 40) {
+        for end in st + 3..=s.len().min(st + 56) {
             if !s.is_char_boundary(end) {
                 continue;
             }
@@ -401,6 +411,14 @@ fn read_hw(name: &str) -> Option<Comp> {
         if let Some(c) = ["1,2-", "1,2,3-"].iter().find_map(|l| read_hw_with(&format!("{l}{name}"), true)) {
             return Some(c);
         }
+        // A ring of one element throughout is written without them too: "hexasilinane".
+        let whole = (4..=10usize).filter(|&n| name.starts_with(MULT[n].trim_end_matches('a'))).find_map(|n| {
+            let locs: Vec<String> = (1..=n).map(|k| k.to_string()).collect();
+            read_hw_with(&format!("{}-{name}", locs.join(",")), false).filter(|c| c.els.len() == n && c.els.iter().all(|&e| e == c.els[0]))
+        });
+        if whole.is_some() {
+            return whole;
+        }
     }
     read_hw_with(name, false)
 }
@@ -446,7 +464,9 @@ fn read_hw_with(name: &str, three_only: bool) -> Option<Comp> {
             }
             for saturated in [true, false] {
             let made = hw_name_as(&els, saturated);
-            if made.as_deref() == Some(name) || (n == 3 && made.as_deref() == Some(rest)) {
+            // (A ring of one element throughout is named without its locants; the spelling
+            // with them is read too.)
+            if made.as_deref() == Some(name) || ((n == 3 || k == n) && made.as_deref() == Some(rest)) {
                 // Also the numbering the namer would choose.
                 let best = (0..n).flat_map(|s| [true, false].map(move |d| (s, d))).map(|(s, d)| {
                     let e: Vec<u8> = (0..n).map(|i| els[if d { (s + i) % n } else { (s + n - i) % n }]).collect();

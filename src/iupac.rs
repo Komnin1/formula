@@ -1053,6 +1053,82 @@ fn without_set_off_thio(name: &str) -> Option<String> {
     None
 }
 
+/// Rings of heteroatoms under their other names, turned into the names they are read by:
+/// "borazine", "boroxin" and "borthiin" (P-68.1.1.3.2), the "cyclo" names of a ring of one
+/// element ("cyclopentaazane", P-22.2.5) or of two in turn ("cyclotrisiloxane",
+/// "octamethylcyclotetrasiloxane", P-22.2.6), whose numbering is the Hantzsch–Widman one, and
+/// the replacement name of a large ring of one element, which cites no locants
+/// ("dodecasilacyclododecane").
+fn hetero_ring_synonym(name: &str) -> Option<String> {
+    // `stem` is the new name without its final "e"; what follows the old word decides whether
+    // the "e" is written.
+    let splice = |at: usize, len: usize, stem: &str| -> String {
+        let (before, after) = (&name[..at], &name[at + len..]);
+        let sep = if stem.starts_with(|c: char| c.is_ascii_digit()) && before.ends_with(|c: char| c.is_ascii_alphabetic() || c == ')' || c == ']') { "-" } else { "" };
+        let e = if after.is_empty() || after.starts_with([' ', ')', ']', '}', ',']) { "e" } else { "" };
+        format!("{before}{sep}{stem}{e}{after}")
+    };
+    for (word, stem) in [("borazin", "1,3,5,2,4,6-triazatriborinan"), ("boroxin", "1,3,5,2,4,6-trioxatriborinan"), ("borthiin", "1,3,5,2,4,6-trithiatriborinan")] {
+        if let Some(at) = name.find(word) {
+            return Some(splice(at, word.len(), stem));
+        }
+    }
+    // The elements by their "a" terms without the "a", the senior first (P-22.2.2.1.3).
+    let terms: Vec<(u8, &str)> = crate::rules::REPLACEMENT_PREFIXES.iter().filter(|x| !matches!(x.0, 9 | 17 | 35 | 53)).map(|&(e, w)| (e, w.strip_suffix('a').unwrap_or(w))).collect();
+    let rank = |e: u8| terms.iter().position(|t| t.0 == e).unwrap_or(usize::MAX);
+    const ONE: [(&str, u8); 8] = [("az", 7), ("phosph", 15), ("ars", 33), ("sil", 14), ("germ", 32), ("sulf", 16), ("sel", 34), ("tell", 52)];
+    for (at, _) in name.match_indices("cyclo") {
+        let rest = &name[at + 5..];
+        for k in (2..MULT.len().min(21)).rev() {
+            let Some(r) = rest.strip_prefix(MULT[k]).filter(|_| !MULT[k].is_empty()) else { continue };
+            // One element: "cyclopentaazane", "cyclohexasilane".
+            let mut found: Option<(usize, Vec<u8>)> = None;
+            if k >= 3 {
+                if let Some(&(stem, el)) = ONE.iter().find(|x| r.strip_prefix(x.0).is_some_and(|t| t.starts_with("an"))) {
+                    found = Some((5 + MULT[k].len() + stem.len() + 2, vec![el; k]));
+                }
+            }
+            // Two in turn: "siloxane", "silazane", "borathiane", the first term's "a" dropped
+            // before a vowel.
+            if found.is_none() {
+                'two: for &(xe, xs) in &terms {
+                    let Some(r1) = r.strip_prefix(xs) else { continue };
+                    for (r2, a) in [(r1, 0usize), (r1.strip_prefix('a').unwrap_or(""), 1)] {
+                        for &(ye, ys) in &terms {
+                            if ye != xe && !r2.is_empty() && r2.strip_prefix(ys).is_some_and(|t| t.starts_with("an")) {
+                                let (first, second) = if rank(ye) < rank(xe) { (ye, xe) } else { (xe, ye) };
+                                let els: Vec<u8> = (0..2 * k).map(|i| if i % 2 == 0 { first } else { second }).collect();
+                                found = Some((5 + MULT[k].len() + xs.len() + a + ys.len() + 2, els));
+                                break 'two;
+                            }
+                        }
+                    }
+                }
+            }
+            let Some((len, els)) = found else { continue };
+            let full = if els.len() <= 10 { crate::spirofused::hw_name_as(&els, true)? } else { crate::spirofused::large_ring_name(&els)? };
+            return Some(splice(at, len, full.strip_suffix('e')?));
+        }
+        // "dodecasilacyclododecane": every atom of the large ring is the one element.
+        for n in 11..MULT.len().min(STEMS.len()).min(31) {
+            let Some(tail) = rest.strip_prefix(STEMS[n]).filter(|t| !STEMS[n].is_empty() && t.starts_with("an")) else { continue };
+            let _ = tail;
+            for &(_, word) in crate::rules::REPLACEMENT_PREFIXES.iter() {
+                let head = format!("{}{}", MULT[n], word);
+                let Some(pre) = name[..at].strip_suffix(head.as_str()) else { continue };
+                // (With locants it is read as it stands.)
+                if pre.ends_with('-') && pre[..pre.len() - 1].ends_with(|c: char| c.is_ascii_digit()) {
+                    continue;
+                }
+                let locs: Vec<String> = (1..=n).map(|i| i.to_string()).collect();
+                let sep = if pre.ends_with(|c: char| c.is_ascii_alphabetic() || c == ')' || c == ']') { "-" } else { "" };
+                return Some(format!("{pre}{sep}{}-{}", locs.join(","), &name[pre.len()..]));
+            }
+        }
+    }
+    None
+}
+
 pub fn name_to_smiles(name: &str) -> Option<String> {
     // "adamantane" and "cubane" are read as the von Baeyer names they stand for (P-23.7).
     for (short, long) in [
@@ -1064,6 +1140,11 @@ pub fn name_to_smiles(name: &str) -> Option<String> {
     ] {
         if name.contains(short) {
             return name_to_smiles(&name.replace(short, long));
+        }
+    }
+    if name.contains("cyclo") || name.contains("bor") {
+        if let Some(other) = hetero_ring_synonym(name) {
+            return name_to_smiles(&other);
         }
     }
     if let Some(plain) = without_unspecified(name) {
@@ -1871,6 +1952,15 @@ fn name_to_smiles_inner(name: &str) -> Option<String> {
             return (k == n).then(|| format!("[{}]{}", sym, groups));
         }
     }
+    // The hydrides that are shown under their usual names, as the parent hydrides they are
+    // (P-21.1.1).
+    match s.as_str() {
+        "oxidane" => return Some("O".to_string()),
+        "azane" => return Some("N".to_string()),
+        "selane" => return Some("[SeH2]".to_string()),
+        "tellane" => return Some("[TeH2]".to_string()),
+        _ => {}
+    }
     // Mononuclear parent hydrides: "tetramethylsilane", "trimethyl(phenyl)silane",
     // "triphenylarsane"; the hydrogens fill the standard bonding number.
     for (end, sym, val) in HYDRIDES {
@@ -1880,8 +1970,11 @@ fn name_to_smiles_inner(name: &str) -> Option<String> {
             if let Some(head_text) = s.strip_suffix(suffix.as_str()) {
                 // A name this does not fit is left to the rest ("dimethyldisulfane" is a chain
                 // of two sulfurs, not one bearing a "dimethyldi" group).
-                let Some((k, groups)) = (if head_text.is_empty() && oh > 0 { Some((0, String::new())) } else { groups_on_atom(head_text, 0) }) else { continue };
-                if (k == 0 && oh == 0) || k + oh > val {
+                // (The hydride itself has none: "germane", "stannane".)
+                // (Not of tin, lead, antimony or bismuth, which are drawn without hydrogens.)
+                let bare = head_text.is_empty() && (oh > 0 || matches!(sym, "S" | "Si" | "Ge" | "As"));
+                let Some((k, groups)) = (if bare { Some((0, String::new())) } else { groups_on_atom(head_text, 0) }) else { continue };
+                if (k == 0 && oh == 0 && !bare) || k + oh > val {
                     continue;
                 }
                 return Some(format!("{}{}{}", bracket_atom(sym, val - k - oh), groups, "(O)".repeat(oh)));
@@ -2703,8 +2796,20 @@ fn hetero_chain_compound(s: &str, yl: bool, ester: Option<&str>, depth: usize) -
 /// "yl", "-1-yl"), `pre` the substituent prefixes before it.
 fn hetero_skeleton(n: usize, el: &'static str, rest: &str, yl: bool, pre: &str, ester: Option<&str>, depth: usize) -> Option<(Skel, usize)> {
     let mut sk = Skel { atoms: vec![el; n], bonds: vec![1; n - 1], ring: false, branches: vec![Vec::new(); n] };
+    // Two double bonds or more: "tetraaza-1,3-diene", the "a" standing before the multiplier.
+    let rest = match rest.strip_prefix('a') {
+        Some(r) if r.starts_with('-') && ["diene", "triene", "tetraene"].iter().any(|w| r.contains(w)) => r,
+        _ => rest,
+    };
     let mut c = Cur::new(rest);
     let locs = c.dash_locs();
+    let before_mult = c.i;
+    if locs.as_ref().is_some_and(|l| l.len() > 1) && c.mult() != locs.as_ref().map_or(0, |l| l.len()) {
+        c.i = before_mult;
+    }
+    if !c.rest().starts_with("en") {
+        c.i = before_mult;
+    }
     // "-ene" for a chain with a double bond ("diazene", "triaz-1-ene"); "-ane" is saturated.
     if c.eat("ene") || (locs.is_some() && c.eat("en")) {
         // (Nitrogen, phosphorus, arsenic and antimony: "diazene", "diphosphene", "diarsene".)
@@ -2939,6 +3044,21 @@ fn hetero_skeleton(n: usize, el: &'static str, rest: &str, yl: bool, pre: &str, 
             _ => format!("[{plain}H{h}{sign}]"),
         };
         sk.atoms[i] = Box::leak(text.into_boxed_str());
+    }
+    // An atom written in brackets states its own hydrogens, so the chain's free places are
+    // written out: "diarsene" is HAs=AsH and "triselane" HSe–Se–SeH, not their free valences.
+    const WITH_H: &[(&str, [&str; 2])] = &[("[As]", ["[AsH]", "[AsH2]"]), ("[Sb]", ["[SbH]", "[SbH2]"]), ("[Se]", ["[SeH]", "[SeH2]"]), ("[Te]", ["[TeH]", "[TeH2]"])];
+    if let Some((_, forms)) = WITH_H.iter().find(|w| w.0 == el) {
+        for i in 0..n {
+            if cations.contains(&i) || anions.contains(&i) || sk.branches[i].iter().any(|b| b.starts_with('=') || b.starts_with('#')) {
+                continue;
+            }
+            let chain: usize = (i.checked_sub(1).map(|k| sk.bonds[k]).unwrap_or(0) + sk.bonds.get(i).copied().unwrap_or(0)) as usize;
+            let h = val(i).saturating_sub(chain + sk.branches[i].len() + usize::from(root == i && yl));
+            if (1..=2).contains(&h) {
+                sk.atoms[i] = forms[h - 1];
+            }
+        }
     }
     Some((sk, root))
 }
@@ -5390,14 +5510,27 @@ fn template_parse(t: &Template, full: bool, pre: &str, post: &str, yl: bool, est
                         let tdeg = t.bonds.iter().filter(|b| b.0 as usize == k || b.1 as usize == k).count() as i32;
                         let branches: i32 = sk.branches[k].iter().map(|b| if b.starts_with('=') { 2 } else { 1 }).sum();
                         // An atom still to take a ring double bond has one valence less.
-                        v - tdeg - branches - if sat[k] { 0 } else { 1 }
+                        v - tdeg - branches - if sat[k] || t.saturated { 0 } else { 1 }
                     })
                     .collect();
                 locs.clear();
-                for _ in 0..p.count {
-                    let Some(k) = (0..n).find(|&k| room[k] > 0) else { break };
-                    room[k] -= 1;
-                    locs.push(k);
+                // On a saturated ring the name says one structure only where the groups take
+                // every place there is, or one place on each atom of the one element that has
+                // any ("tetramethylcyclotetrasiloxane"); anything else is no one structure.
+                let open: Vec<usize> = (0..n).filter(|&k| room[k] > 0).collect();
+                let total: i32 = open.iter().map(|&k| room[k]).sum();
+                let one_each = open.len() == p.count && open.iter().all(|&k| t.atoms[k].0 == t.atoms[open[0]].0);
+                if t.saturated && total != p.count as i32 {
+                    if !one_each {
+                        return None;
+                    }
+                    locs = open;
+                } else {
+                    for _ in 0..p.count {
+                        let Some(k) = (0..n).find(|&k| room[k] > 0) else { break };
+                        room[k] -= 1;
+                        locs.push(k);
+                    }
                 }
             }
         }
@@ -6625,7 +6758,9 @@ fn find_groups(m: &Mol) -> Option<Vec<Group>> {
                             && m.adj[x].iter().find(|y| m.el[y.0] == 7).is_some_and(|&(n2, _)| {
                                 // N′ may carry a sulfonyl group: "N′-(benzenesulfonyl)acetohydrazide".
                                 let sulfonyl = |j: usize| m.el[j] == 16 && m.sys_of[j].is_none() && m.adj[j].iter().filter(|w| m.el[w.0] == 8 && w.1 == 2).count() == 2 && m.deg(j) == 4;
-                                m.chg[n2] == 0 && m.sys_of[n2].is_none() && m.adj[n2].iter().all(|z| z.0 == x || (m.is_c(z.0) && z.1 <= 2) || (z.1 == 1 && sulfonyl(z.0))) && m.adj[n2].iter().filter(|z| z.1 == 2).count() <= 1
+                                // Or a halogen or an azido group: "N′-bromoacetohydrazide".
+                                let halo = |j: usize| matches!(m.el[j], 9 | 17 | 35 | 53) && m.deg(j) == 1 && m.chg[j] == 0;
+                                m.chg[n2] == 0 && m.sys_of[n2].is_none() && m.adj[n2].iter().all(|z| z.0 == x || (m.is_c(z.0) && z.1 <= 2) || (z.1 == 1 && (sulfonyl(z.0) || halo(z.0) || m.in_azide(z.0)))) && m.adj[n2].iter().filter(|z| z.1 == 2).count() <= 1
                             }) =>
                         {
                             hydrazide = m.adj[x].iter().find(|y| m.el[y.0] == 7).map(|y| (x, y.0));
@@ -7069,7 +7204,7 @@ fn find_groups(m: &Mol) -> Option<Vec<Group>> {
             34 | 52 => {
                 // C=Se of a selenourea, named by urea_name.
                 // C=Se elsewhere is the prefix "selanylidene".
-                let seleno_urea = (m.el[i] == 34 || (m.el[i] == 52 && m.is_c(m.adj[i][0].0) && m.adj[m.adj[i][0].0].iter().all(|y| y.0 == i || m.is_c(y.0) || m.sys_of[y.0].is_some()))) && m.deg(i) == 1 && m.adj[i][0].1 == 2 && m.chg[i] == 0 && (m.is_c(m.adj[i][0].0) || matches!(m.el[m.adj[i][0].0], 15 | 33));
+                let seleno_urea = !m.adj[i].is_empty() && (m.el[i] == 34 || (m.el[i] == 52 && m.is_c(m.adj[i][0].0) && m.adj[m.adj[i][0].0].iter().all(|y| y.0 == i || m.is_c(y.0) || m.sys_of[y.0].is_some()))) && m.deg(i) == 1 && m.adj[i][0].1 == 2 && m.chg[i] == 0 && (m.is_c(m.adj[i][0].0) || matches!(m.el[m.adj[i][0].0], 15 | 33));
                 if seleno_urea {
                     continue;
                 }
@@ -13183,7 +13318,9 @@ pub(crate) fn structure_to_name_any(d: &Doc) -> Option<String> {
     // skeletal replacement names instead (P-51.4.1.1).
     let mut multiplied = None;
     if let Some(n) = crate::multiplic::name(d) {
-        if !wants_replacement(d) {
+        // (A central group that is such a chain already says it the way P-51.4 asks:
+        // "2,2′-(3,6,9,12-tetraoxatetradecane-1,14-diyl)dibenzoic acid", P-51.3.1.)
+        if crate::multiplic::replacement_centre(&n) || !wants_replacement(d) {
             return Some(n);
         }
         // Kept, in case the replacement name the chain asks for cannot be built after all.
@@ -14924,6 +15061,33 @@ fn radical_name(d: &Doc) -> Option<String> {
 /// that skeletal replacement nomenclature asks for is tried first and, where no name can be built
 /// on it after all, the molecule is named again without it.
 fn structure_to_name_core(d: &Doc) -> Option<String> {
+    let name = structure_to_name_core_tries(d)?;
+    // A ring of heteroatoms with groups on it lies outside what the rules here were written
+    // for (they start from carbon): its name stands only if it reads back as the structure.
+    thread_local! {
+        static CHECKING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+    let outside = d.atoms.iter().all(|a| a.el != 6) && !Mol::new(d).is_some_and(|m| bare_parent_hydride(&m));
+    // (Not while a skeleton is named only to find where its λ marks go.)
+    if outside && !LAM_NAMING.with(|f| f.get()) && !CHECKING.with(|c| c.replace(true)) {
+        // The name is read as one read on its own is: the reader names skeletons itself to
+        // place λ marks, and what that leaves behind must not replace this naming's record.
+        let depth = NAME_DEPTH.with(|c| c.replace(0));
+        let numbering = LAST_NUMBERING.with(|l| l.borrow_mut().take());
+        let parent = LAST_PARENT.with(|l| l.borrow_mut().take());
+        let back = crate::names::name_to_structure(&name);
+        NAME_DEPTH.with(|c| c.set(depth));
+        LAST_NUMBERING.with(|l| *l.borrow_mut() = numbering);
+        LAST_PARENT.with(|l| *l.borrow_mut() = parent);
+        CHECKING.with(|c| c.set(false));
+        if !back.is_some_and(|b| crate::names::same_structure(&crate::formats::expand_labels(&b), d)) {
+            return None;
+        }
+    }
+    Some(name)
+}
+
+fn structure_to_name_core_tries(d: &Doc) -> Option<String> {
     if let Some(n) = structure_to_name_core_inner(d) {
         return Some(n);
     }
@@ -14936,12 +15100,76 @@ fn structure_to_name_core(d: &Doc) -> Option<String> {
     r
 }
 
+/// A structure without carbon that holds one ring system of heteroatoms and the groups on it:
+/// "2,2,4,4,6,6-hexachloro-1,3,5,2λ⁵,4λ⁵,6λ⁵-triazatriphosphinine".
+fn hetero_ring_compound(m: &Mol) -> bool {
+    let ring = |e: u8| matches!(e, 5 | 7 | 8 | 14 | 15 | 16 | 32 | 33 | 34 | 52);
+    // The groups: halogen atoms, and the oxygen, sulfur or selenium of a ring heterone
+    // ("1λ⁶,3λ⁶,5λ⁶,2,4,6-trithiatriazinane-1,1,3,3,5,5-hexaone", P-64.4). Hydroxy and amino
+    // groups on such rings are suffixes this namer does not form yet.
+    let group = |i: usize| {
+        m.chg[i] == 0
+            && m.adj[i].len() == 1
+            && m.sys_of[m.adj[i][0].0].is_some()
+            && (matches!(m.el[i], 9 | 17 | 35 | 53) || (matches!(m.el[i], 8 | 16 | 34) && m.adj[i][0].1 == 2))
+    };
+    m.systems.len() == 1 && (0..m.el.len()).all(|i| if m.sys_of[i].is_some() { ring(m.el[i]) } else { group(i) })
+}
+
+/// The atoms of a parent hydride without carbon and nothing else: a chain of one element or
+/// of one element joined by chalcogen atoms (P-21.2), or a ring system (P-22.2).
+fn bare_parent_hydride(m: &Mol) -> bool {
+    // (Tin, lead, antimony and bismuth are drawn without hydrogens of their own: a chain of
+    // them with nothing on it is no hydride.)
+    let skeletal = |e: u8| matches!(e, 7 | 8 | 14 | 15 | 16 | 32 | 33 | 34 | 52);
+    let Some(&el) = m.el.first() else { return false };
+    // A ring or ring system with nothing on it, boron rings among them: "pentazolidine",
+    // "1,3,5,2,4,6-trioxatrisilinane", "1,3,5,2,4,6-triazatriborinane" (P-22.2.5, P-22.2.6).
+    let all_ring = (0..m.el.len()).all(|i| m.sys_of[i].is_some());
+    if !(0..m.el.len()).all(|i| (skeletal(m.el[i]) || (all_ring && m.el[i] == 5)) && m.chg[i] == 0) {
+        return false;
+    }
+    if all_ring {
+        return m.systems.len() == 1;
+    }
+    if !(0..m.el.len()).all(|i| m.sys_of[i].is_none() && m.adj[i].len() <= 2) {
+        return false;
+    }
+    // A chain of one element, or of one element joined by chalcogen atoms, with single bonds
+    // there: "disiloxane", "trisilathiane" (P-21.2.3.1).
+    if (0..m.el.len()).all(|i| m.el[i] == el) {
+        return true;
+    }
+    let chalcogen = |e: u8| matches!(e, 8 | 16 | 34 | 52);
+    let Some(end) = (0..m.el.len()).find(|&i| m.adj[i].len() == 1) else { return false };
+    let (mut prev, mut cur, mut path) = (usize::MAX, end, vec![end]);
+    while let Some(&(next, _)) = m.adj[cur].iter().find(|y| y.0 != prev) {
+        prev = cur;
+        cur = next;
+        path.push(cur);
+    }
+    let (a, b) = (m.el[path[0]], m.el[path[1]]);
+    path.len() >= 3
+        && path.len() % 2 == 1
+        && a != b
+        && chalcogen(b)
+        && !matches!(a, 7 | 8 | 5)
+        && path.iter().enumerate().all(|(k, &i)| m.el[i] == if k % 2 == 0 { a } else { b } && m.adj[i].iter().all(|y| y.1 == 1))
+}
+
 fn structure_to_name_core_inner(d: &Doc) -> Option<String> {
     if d.atoms.len() > 250 || d.fragments().len() != 1 {
         return None;
     }
     let m = Mol::new(d)?;
-    if !m.el.iter().any(|&e| e == 6) {
+    // A structure with no carbon is named here only when it is a parent hydride itself: an
+    // unbranched chain of like atoms with nothing on it, "diphosphane", "trisulfane",
+    // "diphosphene", "disilane" (P-21.1, P-21.2). Other carbon-free compounds have their
+    // names elsewhere (acids, binary compounds).
+    // A ring of heteroatoms with groups on it is named as well ("2,4,6-trichloro-1,3,5,2,4,6-
+    // triazatriborinane"); such a name stands only if it reads back as the structure (see
+    // `structure_to_name_core`).
+    if !m.el.iter().any(|&e| e == 6) && !bare_parent_hydride(&m) && !hetero_ring_compound(&m) {
         return None;
     }
     // No name for a structure with an impossible valence: carbon with more than four bonds,
@@ -18631,7 +18859,8 @@ impl<'a> Namer<'a> {
                 // group ("methyldioxidanethiol"); with substituents alone the compound is
                 // named as a sulfide or peroxide is, by prefixes ("(methyldisulfanyl)methane",
                 // P-63.3.1). Three or more are always the parent ("dimethyltrisulfane").
-                if p.sys.is_none() && p.atoms.len() == 2 && !m.is_c(p.atoms[0]) && !matches!(m.el[p.atoms[0]], 7 | 15 | 33 | 51) && nb.principal.is_empty() && nb.ium.is_empty() {
+                // (The chain with nothing on it is the parent hydride itself: "disulfane".)
+                if p.sys.is_none() && p.atoms.len() == 2 && p.atoms.len() != m.el.len() && !m.is_c(p.atoms[0]) && !matches!(m.el[p.atoms[0]], 7 | 15 | 33 | 51) && nb.principal.is_empty() && nb.ium.is_empty() {
                     continue;
                 }
                 // The parent holds as much of the principal groups as it can (P-44.1.1): a

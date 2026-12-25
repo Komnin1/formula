@@ -6853,7 +6853,7 @@ fn names_of_published_compound_classes() {
         ("[2H]C([2H])([2H])O", "(²H₃)methanol"),
         ("O=C1N(c2ccccc2)[Se](=O)c2ccccc12", "2-phenyl-2H-1\u{3bb}\u{2074},2-benzoselenazole-1,3-dione"),
         ("C1CC[N+]2(C1)Cc1ccccc1C2.[Br-]", "1,3-dihydro-2λ⁵-spiro[isoindole-2,1′-pyrrolidin]-2-ylium bromide"),
-        ("C[Si]1(C)[Si](C)(C)[Si](C)(C)[Si]([Si](C)(C)C)([Si](C)(C)C)[Si](C)(C)[Si]1(C)C", "1,1,2,2,3,3,4,4,5,5-decamethyl-6,6-bis(trimethylsilyl)-1,2,3,4,5,6-hexasilinane"),
+        ("C[Si]1(C)[Si](C)(C)[Si](C)(C)[Si]([Si](C)(C)C)([Si](C)(C)C)[Si](C)(C)[Si]1(C)C", "1,1,2,2,3,3,4,4,5,5-decamethyl-6,6-bis(trimethylsilyl)hexasilinane"),
         ("[Cl-].[Cl-].[Zn+2].CCO", "zinc chloride—ethanol (1/1)"),
         ("CC(=O)S", "ethanethioic S-acid"),
         ("SC(=O)c1ccccc1", "benzenecarbothioic S-acid"),
@@ -8002,6 +8002,254 @@ fn multiplicative_names_centre_locants_and_pnictogen_pairs() {
     ] {
         let back = crate::names::name_to_structure(name).unwrap_or_else(|| panic!("{name} is not read"));
         assert!(crate::names::same_structure(&back, &formats::parse_smiles(smiles).unwrap()), "{name}");
+    }
+}
+
+/// Multiplicative names whose units are ions or carry charged groups (P-72.5.1, P-73.5.1),
+/// units that are chains of three or more chalcogen atoms (P-51.4.1.2), arms that end in
+/// phosphorus or arsenic with two units each (P-68.3.2.3.2.2), centres of one boron, arsenic
+/// or silicon atom, hydrazide units (P-15.3.2.2.1), a central chain named by skeletal
+/// replacement (P-51.3.1), and polyamine units joined through a larger centre (P-62.2.4.1.3).
+#[test]
+fn multiplicative_names_ion_units_chalcogen_units_and_polyamines() {
+    for (smiles, want) in [
+        ("[O-][N+](=O)c1ccc(Oc2ccc(cc2)[N+]([O-])=O)cc1", "1,1′-oxybis(4-nitrobenzene)"),
+        ("C[n+]1ccc(CCc2cc[n+](C)cc2)cc1", "4,4′-(ethane-1,2-diyl)bis(1-methylpyridin-1-ium)"),
+        ("[O-][n+]1ccc(CCc2cc[n+]([O-])cc2)cc1", "4,4′-(ethane-1,2-diyl)bis(1-oxidopyridin-1-ium)"),
+        ("C[N+](C)(C)CCOCC[N+](C)(C)C", "2,2′-oxybis(N,N,N-trimethylethan-1-aminium)"),
+        ("[O-]C(=O)c1ccc(Oc2ccc(cc2)C([O-])=O)cc1", "4,4′-oxydibenzoate"),
+        ("C[C+](C)c1cccc(c1)[C+](C)C", "2,2′-(1,3-phenylene)di(propan-2-ylium)"),
+        ("[PH-]c1ccc([PH-])cc1", "(1,4-phenylene)bis(phosphanide)"),
+        ("SSSCSSS", "1,1′-methylenebis(trisulfane)"),
+        ("CSSSCCSSSC", "1,1′-(ethane-1,2-diyl)bis(3-methyltrisulfane)"),
+        ("OCCSSSCCSSSCCO", "2,2′-[ethane-1,2-diylbis(trisulfanediyl)]di(ethan-1-ol)"),
+        ("OCCOOCCOOCCO", "2,2′-[ethane-1,2-diylbis(peroxy)]di(ethan-1-ol)"),
+        ("OC(=O)CC[As](CCC(O)=O)c1ccccc1[As](CCC(O)=O)CCC(O)=O", "3,3′,3″,3‴-[1,2-phenylenebis(arsanetriyl)]tetrapropanoic acid"),
+        ("OC(=O)CP(CC(O)=O)CCP(CC(O)=O)CC(O)=O", "2,2′,2″,2‴-[ethane-1,2-diylbis(phosphanetriyl)]tetraacetic acid"),
+        ("OC(=O)CN(CC(O)=O)CCN(CC(O)=O)CC(O)=O", "2,2′,2″,2‴-(ethane-1,2-diyldinitrilo)tetraacetic acid"),
+        ("CC(=O)NNCNNC(C)=O", "N′,N‴-methylenediacetohydrazide"),
+        ("CC(=O)NNBr", "N′-bromoacetohydrazide"),
+        ("Nc1ccc(cc1)B(c1ccc(N)cc1)c1ccc(N)cc1", "4,4′,4″-boranetriyltrianiline"),
+        ("OC(=O)c1ccc(cc1)[As](c1ccc(cc1)C(O)=O)c1ccc(cc1)C(O)=O", "4,4′,4″-arsanetriyltribenzoic acid"),
+        ("OC(=O)c1ccc(cc1)[Si](c1ccc(cc1)C(O)=O)(c1ccc(cc1)C(O)=O)c1ccc(cc1)C(O)=O", "4,4′,4″,4‴-silanetetrayltetrabenzoic acid"),
+        ("C(COCCOCCOCCOCCC1=C(C(=O)O)C=CC=C1)C1=C(C(=O)O)C=CC=C1", "2,2′-(3,6,9,12-tetraoxatetradecane-1,14-diyl)dibenzoic acid"),
+        ("C1(=CC=C(C=C1)CCNCCCN)CCNCCCN", "N¹,N¹′-[1,4-phenylenedi(ethane-2,1-diyl)]di(propane-1,3-diamine)"),
+        ("NCCNCCNCCNCCN", "N¹,N¹′-[azanediyldi(ethane-2,1-diyl)]di(ethane-1,2-diamine)"),
+        // What stays as it was: a disulfide is named with "disulfanyl" groups (P-63.3.1), the
+        // senior amine or ketone holds the parent (P-44.1.1), a charged atom is no centre.
+        ("CSSCCSSC", "1,2-bis(methyldisulfanyl)ethane"),
+        ("OC(=O)COCCOCCOCCOCC(O)=O", "3,6,9,12-tetraoxatetradecane-1,14-dioic acid"),
+        ("NCCNc1ccc(NCCN)cc1", "N¹,N⁴-bis(2-aminoethyl)benzene-1,4-diamine"),
+        ("NCCNCCCNCCN", "N¹,N³-bis(2-aminoethyl)propane-1,3-diamine"),
+        ("CN(C)CCN(C)C", "N¹,N¹,N²,N²-tetramethylethane-1,2-diamine"),
+        ("CCNCNCC", "N,N′-diethylmethanediamine"),
+        ("O=C(c1ccc(cc1)[N+]([O-])=O)c1ccc(cc1)[N+]([O-])=O", "bis(4-nitrophenyl)methanone"),
+        ("c1ccccc1[P+](c1ccccc1)(c1ccccc1)c1ccccc1", "tetraphenylphosphanium"),
+        ("CC(=O)NNC(C)=O", "N′-acetylacetohydrazide"),
+    ] {
+        let d = formats::parse_smiles(smiles).unwrap();
+        assert_eq!(crate::iupac::structure_to_name(&d).as_deref(), Some(want), "{smiles}");
+        let back = crate::names::name_to_structure(want).unwrap_or_else(|| panic!("{want} is not read"));
+        assert!(crate::names::same_structure(&back, &d), "{want}");
+    }
+    // Other spellings of the same groups are read.
+    for (name, smiles) in [
+        ("2,2′-[ethane-1,2-diylbis(sulfanediylsulfanediyl)]di(ethan-1-ol)", "OCCSSCCSSCCO"),
+        ("2,2′,2″,2‴-[ethane-1,2-diylbis(azanetriyl)]tetraacetic acid", "OC(=O)CN(CC(O)=O)CCN(CC(O)=O)CC(O)=O"),
+    ] {
+        let back = crate::names::name_to_structure(name).unwrap_or_else(|| panic!("{name} is not read"));
+        assert!(crate::names::same_structure(&back, &formats::parse_smiles(smiles).unwrap()), "{name}");
+    }
+}
+
+/// Parent hydrides with no carbon are named and read as the parents they are: chains of one
+/// element with single or double bonds (P-21.2.2, P-31.1.4.2.4), chains joined by chalcogen
+/// atoms (P-21.2.3.1), rings (P-22.2.2, P-22.2.5: no locants where every atom is the same
+/// element) and the mononuclear hydrides (P-21.1.1).
+#[test]
+fn parent_hydrides_without_carbon_are_named_and_read() {
+    for (smiles, want) in [
+        ("P=P", "(Ξ)-diphosphene"),
+        ("[AsH]=[AsH]", "(Ξ)-diarsene"),
+        ("N=N", "(Ξ)-diazene"),
+        ("PP", "diphosphane"),
+        ("PPP", "triphosphane"),
+        ("[AsH2][AsH2]", "diarsane"),
+        ("SS", "disulfane"),
+        ("SSS", "trisulfane"),
+        ("[SeH][SeH]", "diselane"),
+        ("[SeH][Se][SeH]", "triselane"),
+        ("[TeH][TeH]", "ditellane"),
+        ("OOO", "trioxidane"),
+        ("NNN", "triazane"),
+        ("NN=N", "(1Ξ)-triaz-1-ene"),
+        ("N=NN=N", "(1Ξ,3Ξ)-tetraaza-1,3-diene"),
+        ("PP=P", "(1Ξ)-triphosph-1-ene"),
+        ("[SiH3][SiH3]", "disilane"),
+        ("[SiH3][SiH2][SiH3]", "trisilane"),
+        ("[GeH3][GeH3]", "digermane"),
+        ("[SiH3]O[SiH3]", "disiloxane"),
+        ("[SiH3]S[SiH3]", "disilathiane"),
+        ("POP", "diphosphoxane"),
+        ("[GeH4]", "germane"),
+        ("[AsH3]", "arsane"),
+        ("[TeH2]", "hydrogen telluride"),
+        ("N1NNNN1", "pentazolidine"),
+        ("[SiH2]1[SiH2][SiH2]1", "trisilirane"),
+        ("[SiH2]1[SiH2][SiH2][SiH2][SiH2][SiH2]1", "hexasilinane"),
+        ("S1SSSSSSS1", "octathiocane"),
+        ("N1=NN=NN1", "1H-pentazole"),
+        ("[SiH2]1O[SiH2]O[SiH2]O1", "1,3,5,2,4,6-trioxatrisilinane"),
+        ("CN1NNNN1", "1-methylpentazolidine"),
+        // The usual names stay.
+        ("NN", "hydrazine"),
+        ("OO", "hydrogen peroxide"),
+        ("O", "water"),
+        ("N", "ammonia"),
+        ("S", "hydrogen sulfide"),
+        ("P", "phosphane"),
+    ] {
+        let d = formats::parse_smiles(smiles).unwrap();
+        assert_eq!(names::structure_names(&d).0.as_deref(), Some(want), "{smiles}");
+        let back = names::name_to_structure(want).unwrap_or_else(|| panic!("{want} is not read"));
+        assert!(names::same_structure(&formats::expand_labels(&back), &d), "{want}");
+        assert!(back.atoms.iter().all(|a| a.radical == 0), "{want} is read with free valences");
+    }
+    // The systematic and the older names of the same hydrides are read.
+    for (name, smiles) in [
+        ("arsine", "[AsH3]"),
+        ("oxidane", "O"),
+        ("azane", "N"),
+        ("sulfane", "S"),
+        ("selane", "[SeH2]"),
+        ("tellane", "[TeH2]"),
+        ("diazane", "NN"),
+        ("dioxidane", "OO"),
+        ("diphosphene", "P=P"),
+        ("1,2,3,4,5,6-hexasilinane", "[SiH2]1[SiH2][SiH2][SiH2][SiH2][SiH2]1"),
+    ] {
+        let back = names::name_to_structure(name).unwrap_or_else(|| panic!("{name} is not read"));
+        assert!(names::same_structure(&formats::expand_labels(&back), &formats::parse_smiles(smiles).unwrap()), "{name}");
+        assert!(back.atoms.iter().all(|a| a.radical == 0), "{name} is read with free valences");
+    }
+}
+
+/// Rings of repeating units (P-22.2.6) and of one element (P-22.2.5) have Hantzsch–Widman names
+/// up to ten atoms and replacement names above; boron rings are named the same way
+/// (P-68.1.1.3.2). The "cyclo" names and "borazine", "boroxin", "borthiin" are read.
+#[test]
+fn rings_of_repeating_units_are_named_and_read() {
+    for (smiles, want) in [
+        ("B1NBNBN1", "1,3,5,2,4,6-triazatriborinane"),
+        ("B1OBOBO1", "1,3,5,2,4,6-trioxatriborinane"),
+        ("B1SBSBS1", "1,3,5,2,4,6-trithiatriborinane"),
+        ("B1PBPBP1", "1,3,5,2,4,6-triphosphatriborinane"),
+        ("B1SBS1", "1,3,2,4-dithiadiboretane"),
+        ("B1BBB1", "tetraboretane"),
+        ("N1=PN=PN=P1", "1,3,5,2,4,6-triazatriphosphinine"),
+        ("[GeH2]1O[GeH2]O[GeH2]O[GeH2]O1", "1,3,5,7,2,4,6,8-tetroxatetragermocane"),
+        ("[SiH2]1O[SiH2]O[SiH2]O[SiH2]O[SiH2]O[SiH2]O[SiH2]O1", "1,3,5,7,9,11,13-heptaoxa-2,4,6,8,10,12,14-heptasilacyclotetradecane"),
+        ("[SiH2]1O[SiH2]O[SiH2]O[SiH2]O[SiH2]O1", "1,3,5,7,9,2,4,6,8,10-pentoxapentasilecane"),
+        ("[SiH2]1[SiH2][SiH2][SiH2][SiH2][SiH2][SiH2][SiH2][SiH2][SiH2][SiH2][SiH2]1", "dodecasilacyclododecane"),
+        ("P1PPPP1", "pentaphospholane"),
+        ("[GeH2]1[GeH2][GeH2][GeH2][GeH2][GeH2]1", "hexagerminane"),
+        // With groups on them.
+        ("CB1NB(C)NB(C)N1", "2,4,6-trimethyl-1,3,5,2,4,6-triazatriborinane"),
+        ("ClB1NB(Cl)NB(Cl)N1", "2,4,6-trichloro-1,3,5,2,4,6-triazatriborinane"),
+        ("ClP1(Cl)=NP(Cl)(Cl)=NP(Cl)(Cl)=N1", "2,2,4,4,6,6-hexachloro-1,3,5,2λ⁵,4λ⁵,6λ⁵-triazatriphosphinine"),
+        ("ClP1(Cl)=NP(Cl)(Cl)=NP(Cl)(Cl)=NP(Cl)(Cl)=N1", "2,2,4,4,6,6,8,8-octachloro-1,3,5,7,2λ⁵,4λ⁵,6λ⁵,8λ⁵-tetrazatetraphosphocine"),
+        ("Cl[Si]1(Cl)O[Si](Cl)(Cl)O[Si](Cl)(Cl)O1", "hexachloro-1,3,5,2,4,6-trioxatrisilinane"),
+        ("C[Si]1(C)O[Si](C)(C)O[Si](C)(C)O[Si](C)(C)O1", "octamethyl-1,3,5,7,2,4,6,8-tetroxatetrasilocane"),
+        ("C[Si]1(C)O[Si](C)(C)O[Si](C)(C)O[Si](C)(C)O[Si](C)(C)O1", "decamethyl-1,3,5,7,9,2,4,6,8,10-pentoxapentasilecane"),
+    ] {
+        let d = formats::parse_smiles(smiles).unwrap();
+        assert_eq!(names::structure_names(&d).0.as_deref(), Some(want), "{smiles}");
+        let back = names::name_to_structure(want).unwrap_or_else(|| panic!("{want} is not read"));
+        assert!(names::same_structure(&formats::expand_labels(&back), &d), "{want}");
+    }
+    // The other names of the same rings.
+    for (name, smiles) in [
+        ("borazine", "B1NBNBN1"),
+        ("cyclotriborazane", "B1NBNBN1"),
+        ("boroxin", "B1OBOBO1"),
+        ("boroxine", "B1OBOBO1"),
+        ("cyclotriboroxane", "B1OBOBO1"),
+        ("borthiin", "B1SBSBS1"),
+        ("cyclotriborathiane", "B1SBSBS1"),
+        ("cyclodiborathiane", "B1SBS1"),
+        ("cyclotriboraphosphane", "B1PBPBP1"),
+        ("2,4,6-trimethylborazine", "CB1NB(C)NB(C)N1"),
+        ("trimethylboroxine", "CB1OB(C)OB(C)O1"),
+        ("2-(borazin-2-yl)ethan-1-ol", "OCCB1NBNBN1"),
+        ("cyclotrisiloxane", "[SiH2]1O[SiH2]O[SiH2]O1"),
+        ("cyclotetragermoxane", "[GeH2]1O[GeH2]O[GeH2]O[GeH2]O1"),
+        ("cycloheptasiloxane", "[SiH2]1O[SiH2]O[SiH2]O[SiH2]O[SiH2]O[SiH2]O[SiH2]O1"),
+        ("cyclotrisilazane", "[SiH2]1N[SiH2]N[SiH2]N1"),
+        ("hexamethylcyclotrisiloxane", "C[Si]1(C)O[Si](C)(C)O[Si](C)(C)O1"),
+        ("octamethylcyclotetrasiloxane", "C[Si]1(C)O[Si](C)(C)O[Si](C)(C)O[Si](C)(C)O1"),
+        ("decamethylcyclopentasiloxane", "C[Si]1(C)O[Si](C)(C)O[Si](C)(C)O[Si](C)(C)O[Si](C)(C)O1"),
+        ("dodecamethylcyclohexasiloxane", "C[Si]1(C)O[Si](C)(C)O[Si](C)(C)O[Si](C)(C)O[Si](C)(C)O[Si](C)(C)O1"),
+        ("tetramethylcyclotetrasiloxane", "C[SiH]1O[SiH](C)O[SiH](C)O[SiH](C)O1"),
+        ("cyclopentaazane", "N1NNNN1"),
+        ("cyclohexasilane", "[SiH2]1[SiH2][SiH2][SiH2][SiH2][SiH2]1"),
+        ("cyclohexagermane", "[GeH2]1[GeH2][GeH2][GeH2][GeH2][GeH2]1"),
+        ("cyclopentaphosphane", "P1PPPP1"),
+        ("cyclododecasilane", "[SiH2]1[SiH2][SiH2][SiH2][SiH2][SiH2][SiH2][SiH2][SiH2][SiH2][SiH2][SiH2]1"),
+        ("1,2,3,4,5,6,7,8,9,10,11,12-dodecasilacyclododecane", "[SiH2]1[SiH2][SiH2][SiH2][SiH2][SiH2][SiH2][SiH2][SiH2][SiH2][SiH2][SiH2]1"),
+        ("decamethylcyclopentasilane", "C[Si]1(C)[Si](C)(C)[Si](C)(C)[Si](C)(C)[Si]1(C)C"),
+        // Carbon rings are what they were.
+        ("cyclohexane", "C1CCCCC1"),
+        ("cyclopentanol", "OC1CCCC1"),
+        ("dodecafluorocyclohexane", "FC1(F)C(F)(F)C(F)(F)C(F)(F)C(F)(F)C1(F)F"),
+    ] {
+        let back = names::name_to_structure(name).unwrap_or_else(|| panic!("{name} is not read"));
+        assert!(names::same_structure(&formats::expand_labels(&back), &formats::parse_smiles(smiles).unwrap()), "{name}");
+    }
+    // Groups without locants on a saturated ring are read only where they say one structure.
+    for name in ["trimethylborazine", "decamethylbicyclo[2.2.1]heptane", "undecafluorocyclohexane"] {
+        assert!(names::name_to_structure(name).is_none(), "{name}");
+    }
+    // Hydroxy and amino groups on such rings are not named yet: no name, not a wrong one.
+    for smiles in ["OB1OB(O)OB(O)O1", "NP1(N)=NP(N)(N)=NP(N)(N)=N1"] {
+        let d = formats::parse_smiles(smiles).unwrap();
+        assert_eq!(names::structure_names(&d).0, None, "{smiles}");
+    }
+    // Tin, lead, antimony and bismuth are drawn without hydrogens: an atom of one is no hydride.
+    for smiles in ["[Sb]", "[Sn]", "[Sn][Sn]", "[Bi]", "[Pb]"] {
+        let d = formats::parse_smiles(smiles).unwrap();
+        let n = names::structure_names(&d).0;
+        assert!(!n.as_deref().is_some_and(|n| n.ends_with("ane")), "{smiles}: {n:?}");
+    }
+}
+
+/// The seniority of amines in multiplicative names (P-44.1.1, P-44.1.2.2), dication salts, and
+/// a centre that is not on the unit's parent.
+#[test]
+fn multiplicative_names_amine_seniority_and_cation_salts() {
+    for (smiles, want) in [
+        // The centre holds more amines, or as many on a ring: substitutive.
+        ("BrC1=CC=C(C=C1)NC1=CC=C(C=C1)NC1=CC=C(C=C1)Br", "N¹,N⁴-bis(4-bromophenyl)benzene-1,4-diamine"),
+        ("C(#C)C1=NC(=NC(=N1)NC1=C(C=CC=C1)F)NC1=C(C=CC=C1)F", "6-ethynyl-N²,N⁴-bis(2-fluorophenyl)-1,3,5-triazine-2,4-diamine"),
+        ("CN(CC(N(C)c1cccc(F)c1)C(F)(F)F)c1cccc(F)c1", "3,3,3-trifluoro-N¹,N²-bis(3-fluorophenyl)-N¹,N²-dimethylpropane-1,2-diamine"),
+        ("c1ccccc1NCCNc1ccccc1", "N¹,N²-diphenylethane-1,2-diamine"),
+        // One amine in each unit, on a ring, and one on each chain of the centre: multiplicative.
+        ("O(CCOCCCNC1=C(C=CC=C1)F)CCOCCCNC1=C(C=CC=C1)F", "N,N′-[oxybis(ethane-2,1-diyloxypropane-3,1-diyl)]bis(2-fluoroaniline)"),
+        ("c1ccccc1NCc1ccc(CNc2ccccc2)cc1", "N,N′-[1,4-phenylenebis(methylene)]dianiline"),
+        // A centre on a substituent of the unit's parent: no multiplicative name.
+        ("FC(C(C=1NC=CC1)C1=CC(=CC=C1)C(C(F)[N+](=O)[O-])C=1NC=CC1)[N+](=O)[O-]", "2-(2-fluoro-1-{3-[2-fluoro-2-nitro-1-(1H-pyrrol-2-yl)ethyl]phenyl}-2-nitroethyl)-1H-pyrrole"),
+        // Nitro groups do not make a unit senior to a like ring in the centre.
+        ("[O-][N+](=O)c1ccc(cc1)c1cccc(c1)c1ccc(cc1)[N+]([O-])=O", "1,3-bis(4-nitrophenyl)benzene"),
+        ("Clc1ccc(cc1)c1cccc(c1)c1ccc(Cl)cc1", "1,3-bis(4-chlorophenyl)benzene"),
+        ("[O-][N+](=O)c1ccc(cc1)CCc1ccc(cc1)[N+]([O-])=O", "1,1′-(ethane-1,2-diyl)bis(4-nitrobenzene)"),
+        // Salts of a cation with a multiplicative name.
+        ("[I-].[I-].C([N+]1=CC=CC=C1)[N+]1=CC=CC=C1", "1,1′-methylenedi(pyridin-1-ium) iodide"),
+        ("[Br-].[Br-].C(C)[N+]1=CN(C=C1)C1=NC(=CC=C1)N1C=[N+](C=C1)CC", "1,1′-(pyridine-2,6-diyl)bis(3-ethyl-1H-imidazol-3-ium) bromide"),
+        ("FC(S(=O)(=O)[O-])(F)F.C(C1=CC=C(C=C1)[N+](C)(C)C)C1=CC=C(C=C1)[N+](C)(C)C.FC(S(=O)(=O)[O-])(F)F", "4,4′-methylenebis(N,N,N-trimethylanilinium) trifluoromethanesulfonate"),
+    ] {
+        let d = formats::parse_smiles(smiles).unwrap();
+        assert_eq!(names::structure_names(&d).0.as_deref(), Some(want), "{smiles}");
+        let back = names::name_to_structure(want).unwrap_or_else(|| panic!("{want} is not read"));
+        assert!(names::same_structure(&formats::expand_labels(&back), &d), "{want}");
     }
 }
 

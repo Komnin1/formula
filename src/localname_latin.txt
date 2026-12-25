@@ -708,6 +708,7 @@ hydrogen bromide | Bromwasserstoff | bromure d’hydrogène | bromuro de hidróg
 hydrogen iodide | Iodwasserstoff | iodure d’hydrogène | yoduro de hidrógeno | iodeto de hidrogênio
 hydrogen sulfide | Schwefelwasserstoff | sulfure d’hydrogène | sulfuro de hidrógeno | sulfeto de hidrogênio
 hydrogen selenide | Selenwasserstoff | séléniure d’hydrogène | seleniuro de hidrógeno | seleneto de hidrogênio
+hydrogen telluride | Tellurwasserstoff | tellurure d’hydrogène | telururo de hidrógeno | telureto de hidrogênio
 hydrogen cyanide | Cyanwasserstoff | cyanure d’hydrogène | cianuro de hidrógeno | cianeto de hidrogênio
 hydrogen peroxide | Wasserstoffperoxid | peroxyde d’hydrogène | peróxido de hidrógeno | peróxido de hidrogênio
 nitric oxide | Stickstoffmonoxid | monoxyde d’azote | monóxido de nitrógeno | monóxido de nitrogênio

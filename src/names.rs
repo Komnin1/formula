@@ -825,6 +825,12 @@ fn binary_name(d: &Doc) -> Option<String> {
     if f.values().filter(|n| **n > 0).count() != 2 {
         return None;
     }
+    // A ring drawn with nothing on it is a parent hydride and is named as one
+    // ("1,3,5,2,4,6-triazatriphosphinine", P-22.2.6), not from its formula.
+    let n = e.atoms.len();
+    if n >= 3 && e.bonds.len() == n && (0..n).all(|i| e.degree(i) == 2) && crate::iupac::structure_to_name(&e).is_some() {
+        return None;
+    }
     inorganic_name(d)
 }
 

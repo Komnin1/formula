@@ -5,7 +5,7 @@ pub const COMMON: &[(&str, &str)] = &[
     ("water", "вода"), ("ozone", "озон"), ("hydrogen", "водород"), ("oxygen", "кислород"), ("nitrogen", "азот"), ("fluorine", "фтор"),
     ("chlorine", "хлор"), ("bromine", "бром"), ("iodine", "иод"), ("hydrogen chloride", "хлороводород"), ("hydrogen fluoride", "фтороводород"),
     ("hydrogen bromide", "бромоводород"), ("hydrogen iodide", "иодоводород"), ("hydrogen sulfide", "сероводород"),
-    ("hydrogen selenide", "селеноводород"), ("hydrogen cyanide", "циановодород"), ("hydrogen peroxide", "пероксид водорода"),
+    ("hydrogen selenide", "селеноводород"), ("hydrogen telluride", "теллуроводород"), ("hydrogen cyanide", "циановодород"), ("hydrogen peroxide", "пероксид водорода"),
     ("nitric oxide", "оксид азота(II)"), ("nitrogen monoxide", "оксид азота(II)"), ("nitrous oxide", "оксид азота(I)"),
     ("carbon monoxide", "монооксид углерода"), ("hydrochloric acid", "соляная кислота"), ("sulfuric acid", "серная кислота"),
     ("sulfurous acid", "сернистая кислота"), ("thiosulfuric acid", "тиосерная кислота"), ("disulfuric acid", "дисерная кислота"),
