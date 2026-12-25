@@ -13,6 +13,12 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.169
+
+- EDTA and its relatives get the Blue Book's multiplicative name, "2,2′,2″,2‴-(ethane-1,2-diyldinitrilo)tetraacetic acid": a central group may now end in nitrogen atoms that carry two units each ("nitrilo", P-15.3.2.1). The reader also takes "azanetriyl" for the same group.
+- Central groups whose arms hold an imine bond are named and read with their configuration, "2,2′-{ethane-1,2-diylbis[(E)-azanylylidenemethanylylidene]}diphenol" (P-62.3.1.2).
+- Units joined to the central group by double bonds are named and read: "(ethane-1,2-diylidene)", "hydrazinediylidene", "bis(azanylylidene)" (P-68.3.1.2). Where such a bond is drawn E or Z, the substitutive name is kept.
+
 ## 0.0.168
 
 - Multiplicative names with a double bond in the central group keep its configuration: `1,1′-[(1E)-ethene-1,2-diyl]dibenzene`, `1,1′-[(1E,3E)-buta-1,3-diene-1,4-diyl]dibenzene`, `4,4′-[(Z)-diazenediyl]dibenzoic acid`. The reader draws the configuration such a name states. Where the configuration cannot be confirmed, the substitutive name is given.

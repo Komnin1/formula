@@ -7949,6 +7949,42 @@ fn multiplicative_names_keep_the_configuration_of_the_centre() {
     }
 }
 
+/// Arms that end in a nitrogen with two units ("nitrilo", P-15.3.2.1), arms with an imine bond,
+/// and units joined to the centre by double bonds (P-62.3.1.2, P-68.3.1.2).
+#[test]
+fn multiplicative_names_nitrilo_and_ylidene_centres() {
+    for (smiles, want) in [
+        ("OC(=O)CN(CC(O)=O)CCN(CC(O)=O)CC(O)=O", "2,2′,2″,2‴-(ethane-1,2-diyldinitrilo)tetraacetic acid"),
+        ("OC(=O)CN(CC(O)=O)CN(CC(O)=O)CC(O)=O", "2,2′,2″,2‴-(methylenedinitrilo)tetraacetic acid"),
+        ("OC(=O)CN(CC(O)=O)COCN(CC(O)=O)CC(O)=O", "2,2′,2″,2‴-[oxybis(methylenenitrilo)]tetraacetic acid"),
+        ("OCCN(CCO)CCN(CCO)CCO", "2,2′,2″,2‴-(ethane-1,2-diyldinitrilo)tetra(ethan-1-ol)"),
+        // The amine of the senior parent, not a centre (P-44.1.1).
+        ("CN(C)CCN(C)C", "N¹,N¹,N²,N²-tetramethylethane-1,2-diamine"),
+        ("C(CN=CC1=C(C=CC=C1)O)N=CC1=C(C=CC=C1)O", "2,2′-{ethane-1,2-diylbis[(Ξ)-azanylylidenemethanylylidene]}diphenol"),
+        ("C(C/N=C/C1=C(C=CC=C1)O)/N=C/C1=C(C=CC=C1)O", "2,2′-{ethane-1,2-diylbis[(E)-azanylylidenemethanylylidene]}diphenol"),
+        ("C(C/N=C\\C1=C(C=CC=C1)O)/N=C\\C1=C(C=CC=C1)O", "2,2′-{ethane-1,2-diylbis[(Z)-azanylylidenemethanylylidene]}diphenol"),
+        ("C(CN=CCC(=O)O)N=CCC(=O)O", "(3Ξ,3′Ξ)-3,3′-[ethane-1,2-diylbis(azanylylidene)]dipropanoic acid"),
+        ("C(C=NNC1=CC=CC=C1)=NNC1=CC=CC=C1", "(1Ξ,1′Ξ)-1,1′-(ethane-1,2-diylidene)bis(2-phenylhydrazine)"),
+        ("N(N=C1CCC(CC1)C(=O)O)=C1CCC(CC1)C(=O)O", "4,4′-hydrazinediylidenedi(cyclohexane-1-carboxylic acid)"),
+        // Hydrazine is the parent where the units have no suffix.
+        ("C1CCCCC1=NN=C1CCCCC1", "dicyclohexylidenehydrazine"),
+    ] {
+        let d = formats::parse_smiles(smiles).unwrap();
+        assert_eq!(crate::iupac::structure_to_name(&d).as_deref(), Some(want), "{smiles}");
+        let back = crate::names::name_to_structure(want).unwrap_or_else(|| panic!("{want} is not read"));
+        assert_eq!(crate::iupac::structure_to_name(&back).as_deref(), Some(want), "{want} reads as another configuration");
+    }
+    // The other spellings of the same centres are read.
+    for (name, smiles) in [
+        ("2,2',2'',2'''-(ethane-1,2-diylbis(azanetriyl))tetraacetic acid", "OC(=O)CN(CC(O)=O)CCN(CC(O)=O)CC(O)=O"),
+        ("2,2′-[ethane-1,2-diylbis(azanylylidenemethanylylidene)]diphenol", "C(CN=CC1=C(C=CC=C1)O)N=CC1=C(C=CC=C1)O"),
+        ("3,3′-[ethane-1,2-diylbis(azanylylidene)]dipropanoic acid", "C(CN=CCC(=O)O)N=CCC(=O)O"),
+    ] {
+        let back = crate::names::name_to_structure(name).unwrap_or_else(|| panic!("{name} is not read"));
+        assert!(crate::names::same_structure(&back, &formats::parse_smiles(smiles).unwrap()), "{name}");
+    }
+}
+
 /// Central groups with atoms of their own, centres with arms and one-atom centres that carry a
 /// small group (P-15.3.1.2), and the structures that are a class of their own instead.
 #[test]

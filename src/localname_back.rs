@@ -155,6 +155,16 @@ pub fn check(code: &str, english: &dyn Fn(&str) -> Vec<String>, skip: &dyn Fn(&s
             continue;
         }
         let Some(local) = super::names(g, || crate::names::structure_names(&d)).0 else { continue };
+        // FORMULA_LANG_SHOW prints each name as the language writes it.
+        if std::env::var_os("FORMULA_LANG_SHOW").is_some() {
+            println!("SHOW\t{code}\t{en}\t{local}");
+        }
+        // A multiplicative name the language has no words for yet is shown in English, and that
+        // name reads as it is (checked above).
+        if local == en && en.contains('\u{2032}') {
+            read += 1;
+            continue;
+        }
         // A descriptor that says the configuration is not specified states nothing to read back.
         let tries = english(&crate::iupac::without_unspecified(&local).unwrap_or_else(|| local.clone()));
         match tries.iter().find_map(|t| same(&d, t)) {
