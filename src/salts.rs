@@ -76,6 +76,8 @@ const ANIONS: &[(&[&str], &str, i32)] = &[
     (&["sulfamate", "amidosulfate"], "NS(=O)(=O)[O-]", 1),
     (&["chlorosulfamate"], "ClNS(=O)(=O)[O-]", 1),
     (&["hydride"], "[H-]", 1),
+    (&["deuteride"], "[2H-]", 1),
+    (&["tritide"], "[3H-]", 1),
     (&["fluoride"], "[F-]", 1),
     (&["chloride"], "[Cl-]", 1),
     (&["bromide"], "[Br-]", 1),
@@ -951,7 +953,7 @@ fn structure_name_with(d: &Doc, multiply: bool) -> Option<String> {
         total += q;
         let p = part(f);
         if q == 0 {
-            if p.atoms.len() == 1 && p.atoms[0].el == elements::O && p.implicit_h(0) == 2 {
+            if p.atoms.len() == 1 && p.atoms[0].el == elements::O && p.atoms[0].isotope == 0 && p.implicit_h(0) == 2 {
                 water += 1;
                 continue;
             }
@@ -959,12 +961,12 @@ fn structure_name_with(d: &Doc, multiply: bool) -> Option<String> {
         }
         if q > 0 {
             organic_cation |= p.atoms.iter().any(|a| a.el == elements::C);
-            cations.push(name_cation(&p, q)?);
+            cations.push(if inorganic_labelled(&p) { crate::names::labelled_ion_word(&p, &|u| name_cation(u, q))? } else { name_cation(&p, q)? });
         } else {
             // The anion of an organic acid: a carbon with hydrogen on it or with another
             // carbon beside it (not cyanide, carbonate or oxalate).
             organic_anions &= (0..p.atoms.len()).any(|i| p.atoms[i].el == elements::C && (p.implicit_h(i) > 0 || p.neighbors(i).iter().any(|&j| p.atoms[j].el == elements::C)));
-            let n = name_anion(&p, -q)?;
+            let n = if inorganic_labelled(&p) { crate::names::labelled_ion_word(&p, &|u| name_anion(u, -q))? } else { name_anion(&p, -q)? };
             // Acids only: alkoxides and oxalate keep the plain form.
             // (The ending may stand inside the marks of a multiplied unit: "…bis(phosphonate)".)
             let ending = n.trim_end_matches([')', ']', '}']);
@@ -1138,6 +1140,17 @@ fn multiplied_anion_salt(cats: &[CatWord], words: &str) -> Option<String> {
     let mut parts: Vec<String> = vec![csmi; x as usize];
     parts.extend(std::iter::repeat_n(asmi, k as usize));
     Some(parts.join("."))
+}
+
+/// A labelled ion that the organic namer has no part in: ammonium, hydroxide, cyanide.
+fn inorganic_labelled(p: &Doc) -> bool {
+    p.atoms.iter().any(|a| a.isotope != 0) && !crate::names::organic_part(p)
+}
+
+/// The same salt with its nuclides on the same atoms, drawn as ions or with bonds.
+pub(crate) fn same_labelled_salt(a: &Doc, b: &Doc) -> bool {
+    let (a, b) = (formats::expand_labels(a), formats::expand_labels(b));
+    crate::names::same_labelled(&a, &b) || crate::names::same_labelled(&ionize(&a), &ionize(&b))
 }
 
 fn name_cation(p: &Doc, q: i32) -> Option<String> {

@@ -300,6 +300,354 @@ fn labelled_ester_oxygen(name: &str) -> Option<Doc> {
     Some(d)
 }
 
+/// A nuclide written as "(¹⁸O)": its element and mass number, where that is all there is.
+fn lone_nuclide(desc: &str) -> Option<(u8, u16)> {
+    const SUP: &str = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+    let digits: String = desc.chars().take_while(|c| SUP.contains(*c)).collect();
+    let mass = digits.chars().filter_map(|c| SUP.chars().position(|d| d == c)).fold(0u16, |v, d| v.saturating_mul(10).saturating_add(d as u16));
+    let el = crate::elements::by_symbol(&desc[digits.len()..])?;
+    (!digits.is_empty() && mass > 0).then_some((el, mass))
+}
+
+const HYDRO_MULT: &[(usize, &str)] = &[(14, "tetradeca"), (16, "hexadeca"), (12, "dodeca"), (4, "tetra"), (10, "deca"), (6, "hexa"), (8, "octa"), (2, "di")];
+
+/// "6-methyl-2,3-di": what stands before the locants of a multiplied hydro prefix, and the
+/// locants. The multiplying prefix must fit their number.
+fn hydro_locants(before: &str) -> Option<(&str, Vec<&str>)> {
+    let &(k, m) = HYDRO_MULT.iter().find(|x| before.ends_with(x.1))?;
+    let b = before[..before.len() - m.len()].strip_suffix('-')?;
+    let start = b.char_indices().rev().find(|(_, c)| !(c.is_ascii_alphanumeric() || *c == ',' || *c == '′')).map_or(0, |(i, c)| i + c.len_utf8());
+    let locs: Vec<&str> = b[start..].split(',').collect();
+    (locs.len() == k && locs.iter().all(|l| l.starts_with(|c: char| c.is_ascii_digit()))).then_some((&b[..start], locs))
+}
+
+/// The items of a nuclide descriptor, "2,2,3,3-²H₄,¹⁵N": the locants of each, its nuclide
+/// symbol, and its subscript as written.
+fn descriptor_items(desc: &str) -> Option<Vec<(Vec<String>, String, String)>> {
+    const SUP: &str = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+    const SUB: &str = "₀₁₂₃₄₅₆₇₈₉";
+    let mut out = Vec::new();
+    let mut locs: Vec<String> = Vec::new();
+    for tok in desc.split(',') {
+        let (l, nuc) = match tok.rfind('-') {
+            Some(i) => (Some(&tok[..i]), &tok[i + 1..]),
+            None => (None, tok),
+        };
+        if nuc.starts_with(|c: char| SUP.contains(c)) {
+            if let Some(l) = l {
+                locs.push(l.to_string());
+            }
+            let sym = nuc.trim_end_matches(|c: char| SUB.contains(c));
+            out.push((std::mem::take(&mut locs), sym.to_string(), nuc[sym.len()..].to_string()));
+        } else if l.is_none() && !tok.is_empty() {
+            locs.push(tok.to_string());
+        } else {
+            return None;
+        }
+    }
+    (locs.is_empty() && !out.is_empty()).then_some(out)
+}
+
+fn descriptor_text(items: &[(Vec<String>, String, String)]) -> String {
+    let parts: Vec<String> = items.iter().map(|(l, sym, sub)| if l.is_empty() { format!("{sym}{sub}") } else { format!("{}-{sym}{sub}", l.join(",")) }).collect();
+    format!("({})", parts.join(","))
+}
+
+/// Locants in rising order: "2", "3", "4a", "10".
+fn locant_order(l: &str) -> (u32, String) {
+    let digits: String = l.chars().take_while(|c| c.is_ascii_digit()).collect();
+    (digits.parse().unwrap_or(u32::MAX), l[digits.len()..].to_string())
+}
+
+/// Hydro prefixes that are themselves the nuclide (P-82.2.3): where a place the hydro
+/// prefixes name has no hydrogen left that is not the nuclide, the hydrogen added there is
+/// the nuclide, and the descriptor of the parent keeps only the parent's own:
+/// "2,3-dihydro(2,2,3,3-²H₄,¹⁵N)-1H-indole" is "2,3-di[(²H)hydro](2,3-²H₂,¹⁵N)-1H-indole".
+/// The labelled prefixes are cited apart from the others, and before them:
+/// "6-methyl-2,3-di[(²H)hydro]-1,4-dihydro(2,3-²H₂)naphthalen-1-ol".
+pub(crate) fn labelled_hydro_form(name: &str) -> Option<String> {
+    let i = name.find("hydro(")?;
+    if name[i + 1..].contains("hydro(") || name.contains("hydro]") {
+        return None;
+    }
+    let (head, locs) = hydro_locants(&name[..i])?;
+    let close = i + 5 + name[i + 5..].find(')')?;
+    let mut items = descriptor_items(&name[i + 6..close])?;
+    let hs: Vec<usize> = (0..items.len()).filter(|&k| ["²H", "³H"].contains(&items[k].1.as_str())).collect();
+    let [h] = hs[..] else { return None };
+    let count = |l: &str| items[h].0.iter().filter(|x| x.as_str() == l).count();
+    if locs.iter().any(|l| count(l) > 2) {
+        return None;
+    }
+    let (own, plain): (Vec<&str>, Vec<&str>) = locs.iter().partition(|l| count(l) == 2);
+    if own.is_empty() || own.len() % 2 != 0 || plain.len() % 2 != 0 {
+        return None;
+    }
+    for l in &own {
+        let at = items[h].0.iter().position(|x| x == l)?;
+        items[h].0.remove(at);
+    }
+    let nuc = items[h].1.clone();
+    match items[h].0.len() {
+        0 => {
+            items.remove(h);
+        }
+        1 => items[h].2 = String::new(),
+        n => items[h].2 = crate::iupac::subscript_number(n),
+    }
+    let mult = |k: usize| HYDRO_MULT.iter().find(|m| m.0 == k).map(|m| m.1);
+    let mut out = format!("{head}{}-{}[({nuc})hydro]", own.join(","), mult(own.len())?);
+    if !plain.is_empty() {
+        out.push_str(&format!("-{}-{}hydro", plain.join(","), mult(plain.len())?));
+    }
+    if !items.is_empty() {
+        out.push_str(&descriptor_text(&items));
+    }
+    out.push_str(&name[close + 1..]);
+    Some(out)
+}
+
+/// The other way: the name with plain hydro prefixes and every nuclide in the descriptor.
+fn plain_hydro_form(name: &str) -> Option<String> {
+    let (j, mark, nuc) = [("[(²H)hydro]", "²H"), ("[(³H)hydro]", "³H")].iter().find_map(|(m, n)| name.find(m).map(|j| (j, *m, *n)))?;
+    let (head, own) = hydro_locants(&name[..j])?;
+    let mut rest = &name[j + mark.len()..];
+    let mut all: Vec<String> = own.iter().map(|l| l.to_string()).collect();
+    // The unlabelled hydro prefixes that follow: "-1,4-dihydro".
+    if let Some(r) = rest.strip_prefix('-') {
+        if let Some(k) = r.find("hydro") {
+            if let Some(("", more)) = hydro_locants(&r[..k]) {
+                all.extend(more.iter().map(|l| l.to_string()));
+                rest = &r[k + 5..];
+            }
+        }
+    }
+    let read = rest.strip_prefix('(').and_then(|r| {
+        let c = r.find(')')?;
+        Some((descriptor_items(&r[..c])?, &r[c + 1..]))
+    });
+    let (mut items, tail) = read.unwrap_or((Vec::new(), rest));
+    match items.iter().position(|it| it.1 == nuc && !it.0.is_empty()) {
+        Some(h) => items[h].0.extend(own.iter().map(|l| l.to_string())),
+        None => {
+            // (Nuclide symbols in alphabetical order, P-82.3: hydrogen before what follows it.)
+            let letters = |s: &str| s.chars().filter(|c| c.is_ascii_alphabetic()).collect::<String>();
+            let at = items.iter().position(|it| letters(&it.1).as_str() > "H").unwrap_or(items.len());
+            items.insert(at, (own.iter().map(|l| l.to_string()).collect(), nuc.to_string(), String::new()));
+        }
+    }
+    let h = items.iter().position(|it| it.1 == nuc && !it.0.is_empty())?;
+    items[h].0.sort_by_key(|l| locant_order(l));
+    items[h].2 = if items[h].0.len() > 1 { crate::iupac::subscript_number(items[h].0.len()) } else { String::new() };
+    all.sort_by_key(|l| locant_order(l));
+    let mult = HYDRO_MULT.iter().find(|m| m.0 == all.len())?.1;
+    Some(format!("{head}{}-{mult}hydro{}{tail}", all.join(","), descriptor_text(&items)))
+}
+
+/// The carbon of a diester of carbonic acid, its doubly bonded oxygen, and the two oxygens
+/// the groups are on.
+fn carbonate_atoms(d: &Doc) -> Option<(usize, usize, [usize; 2])> {
+    let found: Vec<(usize, usize, [usize; 2])> = (0..d.atoms.len())
+        .filter(|&c| d.atoms[c].el == 6 && d.atoms[c].charge == 0)
+        .filter_map(|c| {
+            let nb = d.neighbors(c);
+            if nb.len() != 3 || nb.iter().any(|&o| d.atoms[o].el != 8 || d.atoms[o].charge != 0) {
+                return None;
+            }
+            let order = |o: usize| d.find_bond(c, o).map(|k| d.bonds[k].order);
+            let top: Vec<usize> = nb.iter().copied().filter(|&o| order(o) == Some(2) && d.neighbors(o).len() == 1).collect();
+            let arms: Vec<usize> = nb.iter().copied().filter(|&o| order(o) == Some(1) && d.neighbors(o).len() == 2).collect();
+            match (&top[..], &arms[..]) {
+                ([t], [a, b]) => Some((c, *t, [*a, *b])),
+                _ => None,
+            }
+        })
+        .collect();
+    let [one] = found[..] else { return None };
+    Some(one)
+}
+
+/// "O-ethyl ¹⁸O-methyl (¹⁸O₂)carbonate", "¹⁸O-ethyl O-methyl (¹⁸O₁)carbonate",
+/// "O,O-dimethyl (¹⁸O₁)carbonate": a diester of carbonic acid with nuclides on its oxygens,
+/// each group cited with the oxygen it is on (P-82.6.4). With every oxygen labelled, or none,
+/// the groups need no locants: "diethyl (¹³C)carbonate".
+fn labelled_carbonate_structure(name: &str) -> Option<Doc> {
+    const SUP: &str = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+    let words: Vec<&str> = name.split(' ').collect();
+    let (last, body) = words.split_last()?;
+    let desc = last.strip_prefix('(')?.strip_suffix(")carbonate")?;
+    if body.is_empty() || body.len() > 2 {
+        return None;
+    }
+    // The nuclides of the acid: its oxygens, how many, and its carbon.
+    let (mut o_mass, mut o_count, mut c_mass) = (0u16, 0usize, 0u16);
+    for item in desc.split(',') {
+        let core = item.trim_end_matches(|c: char| "₀₁₂₃₄₅₆₇₈₉".contains(c));
+        let (el, mass) = lone_nuclide(core)?;
+        let count = match &item[core.len()..] {
+            "" | "₁" => 1,
+            "₂" => 2,
+            "₃" => 3,
+            _ => return None,
+        };
+        match el {
+            8 if o_mass == 0 => (o_mass, o_count) = (mass, count),
+            6 if c_mass == 0 && count == 1 => c_mass = mass,
+            _ => return None,
+        }
+    }
+    // The groups, each with the oxygen it is said to be on (labelled or not), where it is said.
+    let mut groups: Vec<(String, Option<bool>)> = Vec::new();
+    for w in body {
+        let cut = w.find('-').filter(|&i| w[..i].split(',').all(|l| l.trim_start_matches(|c: char| SUP.contains(c)) == "O"));
+        let (locs, word): (Vec<&str>, &str) = match cut {
+            Some(i) => (w[..i].split(',').collect(), &w[i + 1..]),
+            None => (Vec::new(), w),
+        };
+        let gs = crate::iupac::ester_word_groups(word)?;
+        if !locs.is_empty() && locs.len() != gs.len() {
+            return None;
+        }
+        for (k, g) in gs.into_iter().enumerate() {
+            let on = match locs.get(k) {
+                None => None,
+                Some(&"O") => Some(false),
+                Some(l) => {
+                    if lone_nuclide(l)? != (8, o_mass) {
+                        return None;
+                    }
+                    Some(true)
+                }
+            };
+            groups.push((g, on));
+        }
+    }
+    let [g1, g2] = &groups[..] else { return None };
+    let on_arms = match (g1.1, g2.1) {
+        (Some(a), Some(b)) => [a, b],
+        // Unsaid: every oxygen is labelled, or none is.
+        (None, None) if o_count == 3 => [true, true],
+        (None, None) if o_count == 0 => [false, false],
+        _ => return None,
+    };
+    let top = match o_count.checked_sub(on_arms.iter().filter(|x| **x).count())? {
+        0 => false,
+        1 => true,
+        _ => return None,
+    };
+    let o = |on: bool| if on { format!("[{o_mass}O]") } else { "O".to_string() };
+    let c = if c_mass != 0 { format!("[{c_mass}C]") } else { "C".to_string() };
+    formats::parse_smiles(&format!("{}={c}({}{}){}{}", o(top), o(on_arms[0]), g1.0, o(on_arms[1]), g2.0)).ok()
+}
+
+/// The name `labelled_carbonate_structure` reads, for a diester of carbonic acid whose
+/// nuclides are on the acid's own atoms. Given only if it reads back as the drawing.
+pub(crate) fn labelled_carbonate_name(d: &Doc) -> Option<String> {
+    if d.fragments().len() != 1 {
+        return None;
+    }
+    let (c, top, arms) = carbonate_atoms(d)?;
+    let own = [c, top, arms[0], arms[1]];
+    if d.atoms.iter().enumerate().any(|(i, a)| a.isotope != 0 && !own.contains(&i)) {
+        return None;
+    }
+    let os: Vec<u16> = [top, arms[0], arms[1]].iter().map(|&o| d.atoms[o].isotope).filter(|m| *m != 0).collect();
+    if os.windows(2).any(|w| w[0] != w[1]) {
+        return None;
+    }
+    let mut u = d.clone();
+    for a in &mut u.atoms {
+        a.isotope = 0;
+    }
+    let base = crate::iupac::structure_to_name(&u)?;
+    let words: Vec<&str> = base.split(' ').collect();
+    let (last, body) = words.split_last()?;
+    if *last != "carbonate" || body.is_empty() || body.len() > 2 || body.contains(&"hydrogen") {
+        return None;
+    }
+    let mut parts: Vec<(u8, u16, usize, bool)> = Vec::new();
+    if let Some(&m) = os.first() {
+        parts.push((8, m, os.len(), true));
+    }
+    if d.atoms[c].isotope != 0 {
+        parts.push((6, d.atoms[c].isotope, 1, false));
+    }
+    let tail = format!("{}carbonate", nuclide_descriptor(&parts));
+    let nuc = os.first().map(|&m| format!("{}O", crate::elements::superscript_number(m))).unwrap_or_default();
+    let loc = |on: bool| if on { nuc.clone() } else { "O".to_string() };
+    let on_arms = arms.iter().filter(|&&o| d.atoms[o].isotope != 0).count();
+    let tries: Vec<String> = if os.is_empty() || os.len() == 3 {
+        vec![format!("{} {tail}", body.join(" "))]
+    } else if let [both] = body {
+        // Like groups: the oxygens of both, the unlabelled one first.
+        vec![format!("{},{}-{both} {tail}", loc(on_arms == 2), loc(on_arms >= 1))]
+    } else {
+        let flags: &[[bool; 2]] = match on_arms {
+            0 => &[[false, false]],
+            2 => &[[true, true]],
+            _ => &[[true, false], [false, true]],
+        };
+        flags.iter().map(|f| format!("{}-{} {}-{} {tail}", loc(f[0]), body[0], loc(f[1]), body[1])).collect()
+    };
+    let target = formats::expand_labels(d);
+    tries.into_iter().find(|n| labelled_carbonate_structure(n).is_some_and(|b| same_labelled(&formats::expand_labels(&b), &target)))
+}
+
+/// "acetic (¹⁸O)anhydride", "acetic propanoic (¹⁸O)anhydride": the nuclide before the word
+/// that names the link is the link's own atom (P-82.2.4).
+fn labelled_anhydride_link(name: &str) -> Option<Doc> {
+    let (head, last) = name.rsplit_once(' ')?;
+    if !last.ends_with("anhydride") {
+        return None;
+    }
+    let (desc, word) = last.strip_prefix('(')?.split_once(')')?;
+    let (el, mass) = lone_nuclide(desc)?;
+    let d = formats::expand_labels(&name_to_structure(&format!("{head} {word}"))?);
+    let two = |c: usize, x: usize| d.find_bond(c, x).is_some_and(|k| d.bonds[k].order >= 2);
+    let acyl = |c: usize, from: usize| d.neighbors(c).iter().any(|&x| x != from && two(c, x));
+    let links: Vec<usize> = (0..d.atoms.len()).filter(|&i| d.atoms[i].el == el && d.atoms[i].isotope == 0 && d.neighbors(i).len() == 2 && d.neighbors(i).iter().all(|&c| acyl(c, i))).collect();
+    let [b] = links[..] else { return None };
+    Some(crate::iupac::doc_with_nuclides(&d, &[(b, mass)], &[]))
+}
+
+/// A multiplicative name with nuclides on the group that joins its units: "2,2′-(¹⁸O)oxydi(ethan-1-ol)",
+/// "1,1′-(¹³C)methylenedibenzene", "1,1′-(²H₂)methylenedibenzene". The units are alike, so the
+/// group's atoms are the ones that have no twin: each nuclide goes on the atoms of its
+/// element that stand alone.
+fn labelled_centre_structure(name: &str) -> Option<Doc> {
+    let i = ["′-(", "″-(", "‴-("].iter().filter_map(|m| name.find(m).map(|k| k + m.len() - 1)).min()?;
+    if !name[..i].chars().all(|c| c.is_ascii_digit() || ",′″‴-NOSP".contains(c)) {
+        return None;
+    }
+    let tok = crate::iupac::nuclide_tokens(name)?;
+    let (plain, loose) = crate::iupac::without_unlocated_tokens(&tok)?;
+    // (Only the descriptor of the central group: the units' own are read with the units.)
+    if loose.is_empty() || !plain.starts_with(&name[..i]) || plain.len() + name[i..].find(')')? + 1 != name.len() {
+        return None;
+    }
+    let d = formats::expand_labels(&name_to_structure(&plain)?);
+    let classes = crate::multiplic::atom_classes(&d);
+    let alone = |a: usize| classes.iter().filter(|c| **c == classes[a]).count() == 1;
+    let (mut heavy, mut hyd) = (Vec::new(), Vec::new());
+    for (el, mass, count) in loose {
+        if el == 1 {
+            let at: Vec<usize> = (0..d.atoms.len()).filter(|&a| alone(a) && d.implicit_h(a) > 0).collect();
+            let [a] = at[..] else { return None };
+            if count > d.implicit_h(a) as usize {
+                return None;
+            }
+            hyd.extend(std::iter::repeat_n((a, mass), count));
+        } else {
+            let at: Vec<usize> = (0..d.atoms.len()).filter(|&a| d.atoms[a].el == el && alone(a)).collect();
+            if at.is_empty() || at.len() != count {
+                return None;
+            }
+            heavy.extend(at.into_iter().map(|a| (a, mass)));
+        }
+    }
+    Some(crate::iupac::doc_with_nuclides(&d, &heavy, &hyd))
+}
+
 fn labelled_structure(name: &str) -> Option<Doc> {
     let (d, drawn) = labelled_structure_plain(name)?;
     // The configuration the name states, which may be there only by the nuclides: drawn once
@@ -313,7 +661,20 @@ fn labelled_structure(name: &str) -> Option<Doc> {
 /// The structure, and whether the configuration the name states was drawn with the nuclides
 /// already in place.
 fn labelled_structure_plain(name: &str) -> Option<(Doc, bool)> {
+    // "acetic (²H)acid": the acid's own hydrogen, "(O-²H)acetic acid" (P-82.2.4).
+    for nuc in ["²H", "³H"] {
+        if let Some(head) = name.strip_suffix(&format!(" ({nuc})acid")).filter(|h| !h.contains([' ', '('])) {
+            return labelled_structure_plain(&format!("(O-{nuc}){head} acid"));
+        }
+    }
+    // "2,3-di[(²H)hydro](2,3-²H₂)-1H-indole" says what "2,3-dihydro(2,2,3,3-²H₄)-1H-indole" does.
+    if let Some(p) = plain_hydro_form(name) {
+        return labelled_structure_plain(&p);
+    }
     if let Some(d) = labelled_ester_oxygen(name) {
+        return Some((d, false));
+    }
+    if let Some(d) = labelled_anhydride_link(name).or_else(|| labelled_centre_structure(name)).or_else(|| labelled_carbonate_structure(name)) {
         return Some((d, false));
     }
     let tok = crate::iupac::nuclide_tokens(name)?;
@@ -327,6 +688,12 @@ fn labelled_structure_plain(name: &str) -> Option<(Doc, bool)> {
     }
     let (plain, loose) = crate::iupac::without_unlocated_tokens(&tok)?;
     let d = name_to_structure(&plain)?;
+    // The ions of a salt take the nuclides written before their own words.
+    if name.contains(' ') && formats::expand_labels(&d).fragments().len() > 1 {
+        if let Some(x) = labelled_salt_structure(name).filter(shows) {
+            return Some((x, false));
+        }
+    }
     crate::iupac::label_whole(&d, &loose).filter(shows).map(|d| (d, false))
 }
 
@@ -503,7 +870,7 @@ fn name_to_structure_plain(name: &str) -> Option<Doc> {
     }
     let n = crate::readfix::pre(&name.trim().to_lowercase());
     let plain = n.replace(['\u{2010}', '\u{2011}', '\u{2013}'], "-");
-    let lookup = |k: &str| all_names().find(|(name, _)| *name == k).map(|x| x.1);
+    let lookup = |k: &str| all_names().chain(crate::inorganic::READ.iter()).find(|(name, _)| *name == k).map(|x| x.1);
     // Also without leading stereo or optical-rotation marks ("(-)-menthol", "l-tyrosine").
     let bare = plain
         .trim_start_matches("(+)-")
@@ -1288,6 +1655,302 @@ fn isotopes_of(d: &Doc) -> Vec<(u8, u16)> {
     v
 }
 
+/// The compound without its nuclides: labelled atoms plain, the hydrogen isotopes (and any
+/// hydrogen drawn out) back among the implicit ones. With it, for each atom of the drawing,
+/// its index in the copy (None for a hydrogen folded in).
+fn nuclides_off(e: &Doc) -> (Doc, Vec<Option<usize>>) {
+    let n = e.atoms.len();
+    let folded = |i: usize| e.atoms[i].el == 1 && e.atoms[i].charge == 0 && e.neighbors(i).len() == 1 && e.atoms[e.neighbors(i)[0]].el != 1;
+    let keep: std::collections::BTreeSet<usize> = (0..n).filter(|&i| !folded(i)).collect();
+    let mut map = vec![None; n];
+    for (k, &i) in keep.iter().enumerate() {
+        map[i] = Some(k);
+    }
+    let mut u = e.extract(&crate::doc::Selection { atoms: keep, ..Default::default() });
+    for a in &mut u.atoms {
+        a.isotope = 0;
+    }
+    // (An atom whose hydrogens its bonds do not tell, the Al of AlH₄⁻, keeps their number.)
+    for i in 0..n {
+        if let Some(k) = map[i] {
+            let had = e.implicit_h(i) + e.neighbors(i).iter().filter(|&&j| map[j].is_none()).count() as i32;
+            if u.implicit_h(k) != had {
+                u.atoms[k].hydrogens = Some(had as u8);
+            }
+        }
+    }
+    (u, map)
+}
+
+/// A multiplicative name whose nuclides are all on the group that joins the units, the
+/// descriptor before that group: "2,2′-(¹⁸O)oxydi(ethan-1-ol)", "1,1′-(¹³C)methylenedibenzene".
+/// The units being alike, the group's atoms are those without a twin. Given only if it reads
+/// back as the drawing.
+pub(crate) fn labelled_centre_name(d: &Doc) -> Option<String> {
+    let (u, map) = nuclides_off(d);
+    let base = crate::multiplic::name(&u)?;
+    let i = base.find('-')?;
+    if !base[..i].contains('′') || !base[..i].chars().all(|c| c.is_ascii_digit() || ",′″‴".contains(c)) {
+        return None;
+    }
+    let classes = crate::multiplic::atom_classes(&u);
+    let alone = |k: usize| classes.iter().filter(|c| **c == classes[k]).count() == 1;
+    let mut parts: Vec<(u8, u16, usize, bool)> = Vec::new();
+    for (j, a) in d.atoms.iter().enumerate().filter(|x| x.1.isotope != 0) {
+        let (k, sub) = match map[j] {
+            Some(k) => (k, false),
+            // A hydrogen isotope: said with its number where the atom has more hydrogens.
+            None => {
+                let k = map[d.neighbors(j)[0]]?;
+                (k, u.implicit_h(k) > 1)
+            }
+        };
+        if !alone(k) {
+            return None;
+        }
+        match parts.iter_mut().find(|p| p.0 == a.el && p.1 == a.isotope) {
+            Some(p) => p.2 += 1,
+            None => parts.push((a.el, a.isotope, 1, sub)),
+        }
+    }
+    if parts.is_empty() || parts.iter().any(|p| p.2 > 1 && !p.3) {
+        return None;
+    }
+    let cand = format!("{}{}{}", &base[..=i], nuclide_descriptor(&parts), &base[i + 1..]);
+    // (Read the one way such a name is read: the general reader would search long for
+    // another meaning of a name this reading refuses.)
+    let back = formats::expand_labels(&labelled_centre_structure(&cand)?);
+    same_labelled(&back, &formats::expand_labels(d)).then_some(cand)
+}
+
+/// A carbon with hydrogen on it or with another carbon beside it: the organic namer's kind.
+pub(crate) fn organic_part(e: &Doc) -> bool {
+    (0..e.atoms.len()).any(|i| e.atoms[i].el == 6 && (e.implicit_h(i) > 0 || e.neighbors(i).iter().any(|&j| matches!(e.atoms[j].el, 1 | 6))))
+}
+
+/// The nuclides of a labelled compound that needs no locants, as (element, mass, how many,
+/// whether the number is written): P-82.6.1. The labelled places of an element must be all
+/// its places, or one of several that are alike (or all of them but one); the hydrogens of
+/// one atom are alike in any number. None where a locant would be needed.
+fn locant_free_nuclides(e: &Doc) -> Option<Vec<(u8, u16, usize, bool)>> {
+    let (u, map) = nuclides_off(e);
+    // (The oxygens of an acid group are alike, the hydrogen being on either: "(¹⁸O₁)carbonic
+    // acid", as "(¹⁸O₁)acetic acid".)
+    let classes = crate::iupac::acid_alike_classes(&u);
+    let class = |i: usize| map[i].map(|k| classes[k]);
+    let mut out: Vec<(u8, u16, usize, bool)> = Vec::new();
+    let mut push = |z: u8, masses: &[u16], sub: bool| {
+        let mut ms = masses.to_vec();
+        ms.dedup();
+        for m in ms {
+            out.push((z, m, masses.iter().filter(|x| **x == m).count(), sub));
+        }
+    };
+    // The atoms drawn (a hydrogen of H–H or a hydride is one of them).
+    let mut els: Vec<u8> = (0..e.atoms.len()).filter(|&i| e.atoms[i].isotope != 0 && map[i].is_some()).map(|i| e.atoms[i].el).collect();
+    els.sort();
+    els.dedup();
+    for z in els {
+        let all: Vec<usize> = (0..e.atoms.len()).filter(|&i| e.atoms[i].el == z && map[i].is_some()).collect();
+        let mut masses: Vec<u16> = all.iter().map(|&i| e.atoms[i].isotope).filter(|&m| m != 0).collect();
+        masses.sort();
+        let (k, n) = (masses.len(), all.len());
+        let one_mass = masses.first() == masses.last();
+        let alike = all.iter().all(|&i| class(i) == class(all[0]));
+        let fine = (k == n && one_mass) || (alike && (n <= 3 || k == 1 || (k + 1 >= n && one_mass)));
+        if !fine {
+            return None;
+        }
+        push(z, &masses, n > 1);
+    }
+    // The hydrogens.
+    let carriers: Vec<usize> = (0..e.atoms.len()).filter(|&i| map[i].is_some_and(|k| u.implicit_h(k) > 0)).collect();
+    let total: usize = carriers.iter().map(|&i| map[i].map_or(0, |k| u.implicit_h(k) as usize)).sum();
+    let mut masses: Vec<u16> = (0..e.atoms.len()).filter(|&i| map[i].is_none() && e.atoms[i].isotope != 0).map(|i| e.atoms[i].isotope).collect();
+    if !masses.is_empty() {
+        masses.sort();
+        let k = masses.len();
+        let one_mass = masses.first() == masses.last();
+        let alike = carriers.iter().all(|&i| class(i) == class(carriers[0]));
+        let fine = (k == total && one_mass) || carriers.len() == 1 || (alike && (total == 2 || k == 1 || (k + 1 == total && one_mass)));
+        if !fine {
+            return None;
+        }
+        push(1, &masses, total > 1);
+    }
+    Some(out)
+}
+
+/// A descriptor: the nuclide symbols in alphabetical order, those of one element by rising
+/// mass number (P-82.3).
+fn nuclide_descriptor(parts: &[(u8, u16, usize, bool)]) -> String {
+    let mut parts = parts.to_vec();
+    parts.sort_by(|a, b| crate::elements::symbol(a.0).cmp(crate::elements::symbol(b.0)).then(a.1.cmp(&b.1)));
+    let items: Vec<String> = parts.iter().map(|&(z, m, k, sub)| format!("{}{}{}", crate::elements::superscript_number(m), crate::elements::symbol(z), if sub { crate::iupac::subscript_number(k) } else { String::new() })).collect();
+    format!("({})", items.join(","))
+}
+
+/// The element a word of a binary name stands for: "carbon", "dihydrogen", "uranium(VI)".
+fn word_element(w: &str) -> Option<u8> {
+    let w = w.split('(').next().unwrap_or(w).to_lowercase();
+    let named = |x: &str| (1..=118u8).find(|&z| crate::salts::element_name(z) == x);
+    named(&w).or_else(|| ["di", "tri", "tetra", "penta", "hexa", "hepta", "octa", "nona", "deca"].iter().find_map(|p| w.strip_prefix(p).and_then(named)))
+}
+
+/// `base`, the name of the compound without its nuclides, with each nuclide before the word
+/// of its element (P-82.2.1, P-82.2.4): "(²H₂)water", "(¹³C)carbon (¹⁸O₂)dioxide",
+/// "(²H)hydrogen chloride", "(²H₂)sulfuric acid". Only names of one word, acid names, and
+/// names of two words whose first is an element.
+pub(crate) fn nuclide_words(e: &Doc, base: &str) -> Option<String> {
+    let parts = locant_free_nuclides(e)?;
+    if parts.is_empty() || base.contains(['(', '[']) && !base.split(' ').next().is_some_and(|w| w.ends_with(')')) {
+        return None;
+    }
+    let words: Vec<&str> = base.split(' ').collect();
+    let front = words.len() == 1 || base.ends_with(" acid");
+    let first = if !front && words.len() == 2 { Some(word_element(words[0])?) } else { None };
+    if !front && first.is_none() {
+        return None;
+    }
+    let mut by_word: Vec<Vec<(u8, u16, usize, bool)>> = vec![Vec::new(); words.len()];
+    for p in parts {
+        by_word[if front || first == Some(p.0) { 0 } else { 1 }].push(p);
+    }
+    let out: Vec<String> = words.iter().enumerate().map(|(k, w)| if by_word[k].is_empty() { w.to_string() } else { format!("{}{}", nuclide_descriptor(&by_word[k]), w) }).collect();
+    Some(out.join(" "))
+}
+
+/// The word of a labelled ion that the organic namer has no part in ("(¹⁵N)ammonium",
+/// "(²H)hydroxide", "(¹³C)cyanide"): the ion's name without its nuclides, by `name`, and the
+/// nuclides before it.
+pub(crate) fn labelled_ion_word(p: &Doc, name: &dyn Fn(&Doc) -> Option<String>) -> Option<String> {
+    let (u, _) = nuclides_off(p);
+    nuclide_words(p, &name(&u)?)
+}
+
+/// A labelled molecule that is named from its formula or by an inorganic name, not by the
+/// organic namer: "(²H₂)water", "(¹⁵N)ammonia", "(²H)hydrogen chloride", "(¹³C)carbon
+/// dioxide", "carbon (¹⁸O₁)dioxide", "(²H₂)hydrogen", "(²H₂)sulfuric acid".
+fn labelled_formula_name(d: &Doc) -> Option<String> {
+    let e = formats::expand_labels(d);
+    if e.fragments().len() != 1 || !e.atoms.iter().any(|a| a.isotope != 0) {
+        return None;
+    }
+    let (u, _) = nuclides_off(&e);
+    // (A lone atom is no molecule: the ions and metals have their own names.)
+    if u.atoms.len() == 1 && u.implicit_h(0) == 0 {
+        return None;
+    }
+    let mut els: Vec<u8> = u.atoms.iter().map(|a| a.el).filter(|z| *z != 1).collect();
+    els.sort();
+    // One atom of each element and one hydrogen at most, as in HCN: no place to tell, so
+    // the descriptor stands before the name whatever its kind ("(¹³C,²H,¹⁵N)formonitrile").
+    let one_each = els.windows(2).all(|w| w[0] != w[1]) && (0..u.atoms.len()).map(|i| u.implicit_h(i)).sum::<i32>() <= 1 && u.atoms.iter().all(|a| a.el != 1);
+    if organic_part(&e) && !one_each {
+        return None;
+    }
+    els.dedup();
+    // One element, with hydrogen or without: a parent hydride or the element itself, by any
+    // of the namers. Else only a name made from the formula or a usual inorganic one, since
+    // a substitutive name takes its descriptors inside ("trichloro(²H)silane").
+    let base = if els.len() <= 1 || (one_each && organic_part(&e)) {
+        structure_names(&u).0?
+    } else {
+        binary_name(&u).or_else(|| {
+            let (i, t) = structure_names_plain(&u);
+            match i {
+                // (The acids of carbon that keep their names take the descriptor in front too.)
+                Some(i) => ["carbonic acid", "carbamic acid"].contains(&i.as_str()).then_some(i),
+                None => t.or_else(|| crate::iupac::inorganic_oxoacid_name(&u)).or_else(|| inorganic_name(&u)),
+            }
+        })?
+    };
+    let name = nuclide_words(&e, &base)?;
+    let back = name_to_structure(&name)?;
+    same_labelled(&formats::expand_labels(&back), &e).then_some(name)
+}
+
+/// The hydrogen ions by their own names (P-81.3): "hydron", "deuteron", "deuteride".
+fn hydrogen_ion_name(d: &Doc) -> Option<&'static str> {
+    let [a] = &d.atoms[..] else { return None };
+    if a.el != 1 || a.radical != 0 {
+        return None;
+    }
+    Some(match (a.charge, a.isotope) {
+        (1, 0) => "hydron",
+        (1, 1) => "proton",
+        (1, 2) => "deuteron",
+        (1, 3) => "triton",
+        (-1, 0) => "hydride",
+        (-1, 1) => "protide",
+        (-1, 2) => "deuteride",
+        (-1, 3) => "tritide",
+        _ => return None,
+    })
+}
+
+/// A salt whose ions carry their nuclides before their own words: "(¹⁵N)ammonium nitrate",
+/// "ammonium (¹⁵N)nitrate", "sodium (²H)hydroxide", "(²H₄)ammonium acetate". Each descriptor
+/// goes on the ion its word names (read alone where the nuclide could be on several ions).
+fn labelled_salt_structure(name: &str) -> Option<Doc> {
+    let words: Vec<&str> = name.split(' ').collect();
+    if words.len() < 2 {
+        return None;
+    }
+    let mut plain: Vec<String> = Vec::new();
+    let mut labels: Vec<(usize, Vec<(u8, u16, usize)>)> = Vec::new();
+    for (k, w) in words.iter().enumerate() {
+        match crate::iupac::nuclide_tokens(w).and_then(|t| crate::iupac::without_unlocated_tokens(&t)) {
+            Some((p, loose)) if !loose.is_empty() => {
+                // Only a descriptor that stands before its word.
+                if !w.starts_with(['(', '[']) {
+                    return None;
+                }
+                plain.push(p);
+                labels.push((k, loose));
+            }
+            _ => plain.push(w.to_string()),
+        }
+    }
+    if labels.is_empty() {
+        return None;
+    }
+    let d = formats::expand_labels(&name_to_structure(&plain.join(" "))?);
+    let frags = d.fragments();
+    if frags.len() < 2 {
+        return None;
+    }
+    let mut parts: Vec<Doc> = frags.iter().map(|f| d.extract(&crate::doc::Selection { atoms: f.iter().copied().collect(), ..Default::default() })).collect();
+    for (k, loose) in labels {
+        let fits: Vec<usize> = (0..parts.len()).filter(|&j| parts[j].atoms.iter().all(|a| a.isotope == 0) && crate::iupac::label_whole(&parts[j], &loose).is_some()).collect();
+        let kinds_alike = |v: &[usize]| v.iter().all(|&j| parts[j].atoms.len() == parts[v[0]].atoms.len() && same_structure(&parts[j], &parts[v[0]]));
+        let named = |w: &str| name_to_structure(w).map(|x| formats::expand_labels(&x));
+        let is = |j: usize, ion: &Doc| parts[j].atoms.len() == ion.atoms.len() && same_structure(&parts[j], ion);
+        // Every ion of the kind the word names: "calcium (²H)hydroxide" has two.
+        let pick: Vec<usize> = if kinds_alike(&fits) {
+            fits
+        } else if let Some(ion) = named(&plain[k]) {
+            fits.iter().copied().filter(|&j| is(j, &ion)).collect()
+        } else {
+            // Not the ions that the other words name.
+            let others: Vec<Doc> = plain.iter().enumerate().filter(|(i, _)| *i != k).filter_map(|(_, w)| named(w)).collect();
+            let rest: Vec<usize> = fits.iter().copied().filter(|&j| !others.iter().any(|ion| is(j, ion))).collect();
+            if !kinds_alike(&rest) {
+                return None;
+            }
+            rest
+        };
+        if pick.is_empty() {
+            return None;
+        }
+        for j in pick {
+            parts[j] = crate::iupac::label_whole(&parts[j], &loose)?;
+        }
+    }
+    let smi: Vec<String> = parts.iter().map(formats::write_smiles).collect();
+    formats::parse_smiles(&smi.join(".")).ok()
+}
+
 /// The reverse of `labelled_ion_name`: descriptors taken out, the rest read, and each label
 /// put on the atoms of its element when there are just as many of them.
 fn labelled_ion_structure(name: &str) -> Option<Doc> {
@@ -1659,6 +2322,13 @@ pub fn structure_names(d: &Doc) -> (Option<String>, Option<String>) {
     if let Some(n) = labelled_ion_name(d) {
         return (Some(n), None);
     }
+    if let Some(n) = hydrogen_ion_name(d) {
+        return (Some(n.to_string()), None);
+    }
+    // A labelled molecule named from its formula: "(²H₂)water", "(¹³C)carbon dioxide".
+    if let Some(n) = labelled_formula_name(d) {
+        return (Some(n), None);
+    }
     if let Some(n) = adduct_name(d) {
         return (Some(n), None);
     }
@@ -1670,8 +2340,12 @@ pub fn structure_names(d: &Doc) -> (Option<String>, Option<String>) {
     }
     // Salts: ions drawn apart, or a sodium (etc.) drawn bonded to the acid's oxygen.
     if let Some(n) = crate::salts::structure_name(d) {
-        // The everyday form, without the cation's multiplying prefix, is kept as the other name.
-        return (Some(n), crate::salts::structure_name_common(d));
+        // A labelled salt only by a name that says its nuclides, on the ions they are on.
+        let said = || name_to_structure(&n).is_some_and(|b| crate::salts::same_labelled_salt(&b, d));
+        if d.atoms.iter().all(|a| a.isotope == 0) || said() {
+            // The everyday form, without the cation's multiplying prefix, is kept as the other name.
+            return (Some(n), crate::salts::structure_name_common(d));
+        }
     }
     // Ions that aren't a balanced salt, or ions with a neutral molecule: each part by its name.
     // A metal complex drawn beside another molecule counts too ("…—(…ylidene)gold(I) (1/1)"),
@@ -1776,7 +2450,7 @@ fn structure_names_plain(d: &Doc) -> (Option<String>, Option<String>) {
     // and "fumaric acid" are told apart this way.
     let trivial = known()
         .iter()
-        .find(|(name, c)| c.atoms.len() == n && chem::atoms_formula(c, &(0..n).collect::<Vec<_>>()) == formula && same_structure(&d, c) && same_geometry(name, || iupac.clone()))
+        .find(|(name, c)| c.atoms.len() == n && chem::atoms_formula(c, &(0..n).collect::<Vec<_>>()) == formula && same_structure(&d, c) && isotopes_of(&d) == isotopes_of(c) && same_geometry(name, || iupac.clone()))
         .map(|(name, _)| name.to_string());
     let trivial = trivial.or_else(|| (iupac.as_deref() == Some(crate::complex::FERROCENE)).then(|| "ferrocene".to_string()));
     // A trivial name that is the systematic name itself ("benzene", "naphthalene") is shown once.

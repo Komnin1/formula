@@ -13,6 +13,23 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.177
+
+Isotopically substituted compounds, the rest of P-82: small molecules, salts, anhydrides, carbonates, the central groups of multiplicative names and hydro prefixes. Labelled structures that had no name now have one, and several that were named by a roundabout substitutive name get the form the recommendations give.
+
+- Small molecules and acids carry the descriptor before the name, with no locant where every place is labelled or the places are alike (P-82.6.1): "(²H₂)water", "(²H₁,³H₁)water", "(¹⁵N)ammonia", "(²H₃)phosphane", "(²H₂)sulfuric acid", "(¹⁸O₁)sulfuric acid", "(¹⁸O₁)carbonic acid", "(¹⁵N₁)urea", "(¹³C,¹⁵N₁)urea". The oxygen atoms of an acid group count as alike whichever of them carries the hydrogen.
+- In a name of two words each nuclide stands before the word of its element (P-82.2.4): "(²H)hydrogen chloride", "(²H)hydrogen (³⁵Cl)chloride", "(¹³C)carbon dioxide", "carbon (¹⁸O₁)dioxide", "(¹³C)carbon disulfide". The elements as substances: "(²H₂)hydrogen", "(¹⁸O₂)oxygen", "(¹⁵N₁)nitrogen".
+- Salts name the ion that carries the nuclide: "lithium (²H)hydride", "sodium (²H)hydroxide", "calcium (²H)hydroxide", "sodium (¹³C)cyanide", "(¹⁵N)ammonium nitrate" and "ammonium (¹⁵N)nitrate", "sodium (²H₄)tetrahydridoborate", "lithium (²H₄)tetrahydridoaluminate". A labelled ammonium salt no longer loses its label. The ions of hydrogen take their own names: hydron, proton, deuteron, triton, hydride, protide, deuteride, tritide.
+- Hydrogen cyanide is named "formonitrile", the retained name (P-66.5.1.2.1), which also holds its nuclides without locants: "(¹³C,²H)formonitrile".
+- Anhydrides: each acid is cited with its own nuclides, and a nuclide on the linking oxygen stands before the last word: "(¹⁸O₁)acetic acetic anhydride", "acetic (¹⁸O)anhydride", "acetic propanoic (¹⁸O)anhydride".
+- Diesters of carbonic acid cite each group with the oxygen it is on, the nuclide itself being the locant of a group on a labelled oxygen (P-82.6.4): "O-ethyl O-methyl (¹⁸O₁)carbonate", "O-ethyl ¹⁸O-methyl (¹⁸O₂)carbonate", "¹⁸O-ethyl O-methyl (¹⁸O₁)carbonate", "diethyl (¹³C)carbonate".
+- Multiplicative names take the nuclide of the central group before that group: "2,2′-(¹⁸O)oxydi(ethan-1-ol)", "1,1′-(¹³C)methylenedibenzene", "4,4′-(¹⁸O)oxydibenzoic acid". These had no name or a substitutive one ("(¹⁸O)phenoxybenzene").
+- Hydro prefixes that are themselves the nuclide are cited as such, before the unlabelled ones (P-82.2.3): "2,3-di[(²H)hydro](2,3-²H₂,¹⁵N)-1H-indole", "6-methyl-2,3-di[(²H)hydro]-1,4-dihydro(2,3-²H₂)naphthalen-1-ol".
+- The carbon of an acyl group that has no locant is named on its ring (P-82.6.3.2): "benzene(¹⁴C)carbonyl chloride", "[benzene(¹⁴C)carbonyl]phosphonic acid", "cyclohexane(¹³C)carbonyl chloride". The earlier "(O-¹⁴C)benzoyl chloride" was wrong and is no longer written or read.
+- Like labelled groups on a mononuclear parent hydride are enclosed as on any other parent: "di[(²H₃)methyl]di(methyl)silane".
+- Name to Structure reads all of these, and besides them "deuterium oxide", "heavy water", "deuterium", "tritium", "deuterium chloride" and its likes, "lithium aluminium deuteride", "acetic (²H)acid", and the elements as substances ("oxygen", "nitrogen", "hydrogen", "chlorine", "iodine").
+- The hydrides of aluminium and gallium drawn as anions keep their hydrogen atoms (AlH₄⁻, GaH₄⁻).
+
 ## 0.0.176
 
 Isotopically substituted compounds (P-82): a drawn structure with nuclides is named as the 2013 recommendations give it, and those names are read. All 103 labelled structures of the test set are named, 93 of them letter for letter; in the literature set 22 more structures get a name.

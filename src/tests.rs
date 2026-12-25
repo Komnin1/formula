@@ -3357,6 +3357,113 @@ fn isotopic_descriptors_follow_p8() {
 }
 
 #[test]
+fn labelled_names_of_several_words_follow_p8() {
+    // IUPAC P-82.2.4 and P-82.6: small molecules, salts, anhydrides, carbonates and the central
+    // groups of multiplicative names carry the descriptor before the word or part it belongs
+    // to. Every name must read back to the structure it was made from, nuclides in place.
+    let name = |smi: &str| names::structure_names(&formats::parse_smiles(smi).unwrap()).0;
+    let cases = [
+        // No locants where every place is labelled or the places are alike; the subscript
+        // says that fewer than all are meant.
+        ("[2H]O[2H]", "(²H₂)water"),
+        ("[3H]O", "(³H₁)water"),
+        ("[2H][18O][2H]", "(²H₂,¹⁸O)water"),
+        ("[18OH2]", "(¹⁸O)water"),
+        ("[15NH3]", "(¹⁵N)ammonia"),
+        ("[2H]N([2H])[2H]", "(²H₃)ammonia"),
+        ("[2H][2H]", "(²H₂)hydrogen"),
+        ("[2H][H]", "(²H₁)hydrogen"),
+        ("[18O]=[18O]", "(¹⁸O₂)oxygen"),
+        ("[15N]#N", "(¹⁵N₁)nitrogen"),
+        ("[2H]P([2H])[2H]", "(²H₃)phosphane"),
+        ("[2H]OS(=O)(=O)O[2H]", "(²H₂)sulfuric acid"),
+        ("OS(=O)(=O)[18OH]", "(¹⁸O₁)sulfuric acid"),
+        ("O[32P](=O)(O)O", "(³²P)phosphoric acid"),
+        ("OC(=[18O])O", "(¹⁸O₁)carbonic acid"),
+        ("[15NH2]C(=O)O", "(¹⁵N)carbamic acid"),
+        ("NC(=O)[15NH2]", "(¹⁵N₁)urea"),
+        ("N[13C](=O)[15NH2]", "(¹³C,¹⁵N₁)urea"),
+        ("NC(=S)[15NH2]", "(¹⁵N₁)thiourea"),
+        // Each nuclide before the word of its element.
+        ("[2H]Cl", "(²H)hydrogen chloride"),
+        ("[2H][35Cl]", "(²H)hydrogen (³⁵Cl)chloride"),
+        ("[2H]OO", "(²H₁)hydrogen peroxide"),
+        ("O=[13C]=O", "(¹³C)carbon dioxide"),
+        ("O=[13C]=[18O]", "(¹³C)carbon (¹⁸O₁)dioxide"),
+        ("S=[13C]=S", "(¹³C)carbon disulfide"),
+        // Hydrogen cyanide by its retained name (P-66.5.1.2.1), which holds one atom of each.
+        ("C#N", "formonitrile"),
+        ("[2H][13C]#N", "(¹³C,²H)formonitrile"),
+        // Salts: the ion that carries the nuclide.
+        ("[Li+].[2H-]", "lithium (²H)hydride"),
+        ("[Na+].[O-][2H]", "sodium (²H)hydroxide"),
+        ("[Ca+2].[O-][2H].[O-][2H]", "calcium (²H)hydroxide"),
+        ("[Na+].[13C-]#N", "sodium (¹³C)cyanide"),
+        ("[15NH4+].[Cl-]", "(¹⁵N)ammonium chloride"),
+        ("[15NH4+].[O-][N+](=O)[O-]", "(¹⁵N)ammonium nitrate"),
+        ("[NH4+].[O-][15N+](=O)[O-]", "ammonium (¹⁵N)nitrate"),
+        ("[Na+].[2H][B-]([2H])([2H])[2H]", "sodium (²H₄)tetrahydridoborate"),
+        ("[Li+].[2H][Al-]([2H])([2H])[2H]", "lithium (²H₄)tetrahydridoaluminate"),
+        ("[Na+].[Na+].[O-][35S](=O)(=O)[O-]", "disodium (³⁵S)sulfate"),
+        // The ions of hydrogen (P-82, Table 8.1).
+        ("[2H+]", "deuteron"),
+        ("[3H-]", "tritide"),
+        // An anhydride: each acid with its own nuclides, the link's before the last word.
+        ("CC(=O)[18O]C(=O)C", "acetic (¹⁸O)anhydride"),
+        ("CC(=O)OC(=[18O])C", "(¹⁸O₁)acetic acetic anhydride"),
+        ("CC(=O)O[13C](C)=O", "(1-¹³C)acetic acetic anhydride"),
+        ("CC(=O)[18O]C(=O)CC", "acetic propanoic (¹⁸O)anhydride"),
+        // A diester of carbonic acid: each group with the oxygen it is on (P-82.6.4).
+        ("CCOC(=[18O])OC", "O-ethyl O-methyl (¹⁸O₁)carbonate"),
+        ("CCOC(=[18O])[18O]C", "O-ethyl ¹⁸O-methyl (¹⁸O₂)carbonate"),
+        ("COC(=O)[18O]CC", "¹⁸O-ethyl O-methyl (¹⁸O₁)carbonate"),
+        ("CCO[13C](=O)OCC", "diethyl (¹³C)carbonate"),
+        // A multiplicative name: the nuclide of the central group stands before it.
+        ("OCC[18O]CCO", "2,2′-(¹⁸O)oxydi(ethan-1-ol)"),
+        ("[13CH2](c1ccccc1)c1ccccc1", "1,1′-(¹³C)methylenedibenzene"),
+        ("OC(=O)c1ccc(cc1)[18O]c1ccc(cc1)C(=O)O", "4,4′-(¹⁸O)oxydibenzoic acid"),
+        // Hydro prefixes that are the nuclide themselves, cited before the others (P-82.2.3).
+        ("c1ccc2c(c1)C([2H])C([2H])[15NH]2", "2,3-dihydro(2,3-²H₂,¹⁵N)-1H-indole"),
+        ("c1ccc2c(c1)C([2H])([2H])C([2H])([2H])[15NH]2", "2,3-di[(²H)hydro](2,3-²H₂,¹⁵N)-1H-indole"),
+        ("Cc1ccc2c(c1)CC([2H])([2H])C([2H])([2H])C2O", "6-methyl-2,3-di[(²H)hydro]-1,4-dihydro(2,3-²H₂)naphthalen-1-ol"),
+        // The carbon of an acyl group named on its ring (P-82.6.3.2).
+        ("O=[14C](Cl)c1ccccc1", "benzene(¹⁴C)carbonyl chloride"),
+        ("O=[14C](c1ccccc1)P(=O)(O)O", "[benzene(¹⁴C)carbonyl]phosphonic acid"),
+        ("O=[13C](Cl)C1CCCCC1", "cyclohexane(¹³C)carbonyl chloride"),
+        // Like labelled groups on a mononuclear hydride are enclosed as on any parent.
+        ("[2H]C([2H])([2H])[Si](C)(C)C([2H])([2H])[2H]", "di[(²H₃)methyl]di(methyl)silane"),
+    ];
+    for (smi, want) in cases {
+        assert_eq!(name(smi).as_deref(), Some(want), "{smi}");
+        let back = names::name_to_structure(want).unwrap_or_else(|| panic!("couldn't read {want}"));
+        assert_eq!(names::structure_names(&back).0.as_deref(), Some(want), "{want} read back");
+    }
+    // Other spellings are read as the same compounds.
+    let read = |n: &str| names::name_to_structure(n).and_then(|d| names::structure_names(&d).0);
+    for (other, own) in [
+        ("deuterium oxide", "(²H₂)water"),
+        ("heavy water", "(²H₂)water"),
+        ("deuterium", "(²H₂)hydrogen"),
+        ("deuterium chloride", "(²H)hydrogen chloride"),
+        ("lithium aluminium deuteride", "lithium (²H₄)tetrahydridoaluminate"),
+        ("acetic (²H)acid", "(O-²H)acetic acid"),
+        ("1,2,3,4-tetrahydro(2,2,3,3-²H₄)naphthalen-1-ol", "2,3-di[(²H)hydro]-1,4-dihydro(2,3-²H₂)naphthalen-1-ol"),
+        ("[¹³C]methane", "(¹³C)methane"),
+    ] {
+        assert_eq!(read(other).as_deref(), Some(own), "{other}");
+    }
+    // The elements as substances.
+    for (n, smi) in [("oxygen", "O=O"), ("nitrogen", "N#N"), ("hydrogen", "[H][H]"), ("iodine", "II")] {
+        let d = names::name_to_structure(n).unwrap_or_else(|| panic!("couldn't read {n}"));
+        assert!(names::same_structure(&d, &formats::parse_smiles(smi).unwrap()), "{n}");
+    }
+    // Names that say too little, or place a nuclide by another element's letter, are not read.
+    for bad in ["dimethyl (¹⁸O₁)carbonate", "(O-¹⁴C)benzoyl chloride"] {
+        assert!(names::name_to_structure(bad).is_none(), "{bad}");
+    }
+}
+
+#[test]
 fn n_acyl_lactams_are_named() {
     // A ring nitrogen next to a ring C=O that also carries an acyl group: the ring is the
     // parent ketone and the acyl group a prefix.

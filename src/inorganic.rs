@@ -110,6 +110,56 @@ pub const NAMES: &[(&str, &str)] = &[
 
 /// Formulae as people write them, with the compound's name. Looked up before the general
 /// rules below, because acids are named as acids ("sulfuric acid", not "dihydrogen sulfate").
+/// Names that are read but never given for a drawn structure, which gets its systematic
+/// name: the hydrogen isotopes and their compounds by their own names, the elements as
+/// substances, the ions of hydrogen.
+pub const READ: &[(&str, &str)] = &[
+    // The hydrogen isotopes by their own names (P-81.3) and the usual names of their compounds.
+    ("deuterium", "[2H][2H]"),
+    ("dideuterium", "[2H][2H]"),
+    ("(²H₂)hydrogen", "[2H][2H]"),
+    ("tritium", "[3H][3H]"),
+    ("ditritium", "[3H][3H]"),
+    ("(³H₂)hydrogen", "[3H][3H]"),
+    ("hydrogen deuteride", "[2H][H]"),
+    ("(²H₁)hydrogen", "[2H][H]"),
+    ("(³H₁)hydrogen", "[3H][H]"),
+    ("(²H₁,³H₁)hydrogen", "[2H][3H]"),
+    ("deuterium oxide", "[2H]O[2H]"),
+    ("heavy water", "[2H]O[2H]"),
+    ("tritium oxide", "[3H]O[3H]"),
+    ("deuterium chloride", "[2H]Cl"),
+    ("deuterium bromide", "[2H]Br"),
+    ("deuterium iodide", "[2H]I"),
+    ("deuterium fluoride", "[2H]F"),
+    ("deuterium sulfide", "[2H]S[2H]"),
+    ("deuterium peroxide", "[2H]OO[2H]"),
+    ("lithium aluminium deuteride", "[Li+].[2H][Al-]([2H])([2H])[2H]"),
+    ("lithium aluminum deuteride", "[Li+].[2H][Al-]([2H])([2H])[2H]"),
+    // The elements as the substances they are.
+    ("hydrogen", "[H][H]"),
+    ("dihydrogen", "[H][H]"),
+    ("nitrogen", "N#N"),
+    ("dinitrogen", "N#N"),
+    ("oxygen", "O=O"),
+    ("dioxygen", "O=O"),
+    ("fluorine", "FF"),
+    ("difluorine", "FF"),
+    ("chlorine", "ClCl"),
+    ("dichlorine", "ClCl"),
+    ("bromine", "BrBr"),
+    ("dibromine", "BrBr"),
+    ("iodine", "II"),
+    ("diiodine", "II"),
+    ("hydron", "[H+]"),
+    ("proton", "[1H+]"),
+    ("deuteron", "[2H+]"),
+    ("triton", "[3H+]"),
+    ("protide", "[1H-]"),
+    ("deuteride", "[2H-]"),
+    ("tritide", "[3H-]"),
+];
+
 pub const WRITTEN: &[(&str, &str)] = &[
     ("H2O", "water"),
     ("H2O2", "hydrogen peroxide"),

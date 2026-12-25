@@ -195,6 +195,8 @@ pub fn charged_valences(z: u8, charge: i32) -> Vec<i32> {
         // Hexacoordinate anions: PF6⁻, AsF6⁻, SbF6⁻ (and SiF6²⁻ below).
         15 | 33 | 51 if charge == -1 => vec![2, 4, 6],
         14 if charge == -2 => vec![6],
+        // The hydride anions of aluminium and gallium: AlH₄⁻.
+        13 | 31 if charge == -1 => vec![4],
         6 | 14 | 32 => base.iter().map(|v| v - charge.abs()).collect(),
         5 => base.iter().map(|v| v - charge).collect(),
         7 | 8 | 9 | 15 | 16 | 17 | 33 | 34 | 35 | 52 | 53 => base.iter().map(|v| v + charge).filter(|v| *v >= 0).collect(),
