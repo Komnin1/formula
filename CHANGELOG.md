@@ -13,6 +13,12 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.170
+
+- A central group with substituents of its own is numbered from its free valences, "(3,3,3-trifluoropropane-1,2-diyl)" where earlier versions wrote "(1,1,1-trifluoropropane-2,3-diyl)" (P-31.1.4.3.4), and a substituted benzene centre is written as a phenylene, "(4-methyl-1,3-phenylene)" (P-29.6.1). The older forms are still read.
+- A double bond between two phosphorus atoms was lost from the name ("dimethyldiphosphane" for CH3–P=P–CH3). Such chains are now "diphosphene", "triphosph-1-ene", with E, Z or Ξ; the arsenic and antimony ones, which had no name, are "diarsene" and "distibene" (P-31.1.4.2.4). As groups they are "diphosphenyl", "diarsenyl", and as central groups "diphosphenediyl", "diarsenediyl": "4,4′-diarsenediyldiphenol" (P-68.3.2.3.2.2).
+- Two like acyl groups on a chain of three or more oxygen, sulfur, selenium or tellurium atoms are named as ketone units: "1,1′-trisulfanediyldi(propan-1-one)", "1,1′-trioxidanediyldi(ethan-1-one)" in place of "diacetyltrioxidane" (P-68.4.1.3). Anhydrides and peroxyanhydrides keep their names.
+
 ## 0.0.169
 
 - EDTA and its relatives get the Blue Book's multiplicative name, "2,2′,2″,2‴-(ethane-1,2-diyldinitrilo)tetraacetic acid": a central group may now end in nitrogen atoms that carry two units each ("nitrilo", P-15.3.2.1). The reader also takes "azanetriyl" for the same group.

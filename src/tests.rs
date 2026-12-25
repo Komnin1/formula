@@ -7949,6 +7949,62 @@ fn multiplicative_names_keep_the_configuration_of_the_centre() {
     }
 }
 
+/// A centre's free valences take the low locants before its own substituents (P-31.1.4.3.4),
+/// a substituted benzene centre is a phenylene (P-29.6.1), and the double-bonded pairs of
+/// phosphorus, arsenic and antimony are chain hydrides and centres as diazene is
+/// (P-31.1.4.2.4, P-68.3.2.3.2.2).
+#[test]
+fn multiplicative_names_centre_locants_and_pnictogen_pairs() {
+    for (smiles, want) in [
+        ("FC(F)(F)C(c1ccccc1)Cc1ccccc1", "1,1′-(3,3,3-trifluoropropane-1,2-diyl)dibenzene"),
+        ("OC(=O)CN(CC(O)=O)CC(N(CC(O)=O)CC(O)=O)C(F)(F)F", "2,2′,2″,2‴-[(3,3,3-trifluoropropane-1,2-diyl)dinitrilo]tetraacetic acid"),
+        ("Cc1ccc(NS(=O)(=O)c2ccccc2)cc1NS(=O)(=O)c1ccccc1", "N,N′-(4-methyl-1,3-phenylene)dibenzenesulfonamide"),
+        ("Cc1cc(Oc2ccccc2)c(C)cc1Oc1ccccc1", "1,1′-[(2,5-dimethyl-1,4-phenylene)bis(oxy)]dibenzene"),
+        ("COc1ccccc1C1=C(c2ccccc2OC)C1(F)F", "1,1′-(3,3-difluorocycloprop-1-ene-1,2-diyl)bis(2-methoxybenzene)"),
+        ("C[Si]1(C)CCCC(c2ccc(cc2)C(O)=O)=C1c1ccc(cc1)C(O)=O", "4,4′-(1,1-dimethyl-1,4,5,6-tetrahydrosiline-2,3-diyl)dibenzoic acid"),
+        ("[As](=[As]C1=CC=C(C=C1)O)C1=CC=C(C=C1)O", "4,4′-[(Ξ)-diarsenediyl]diphenol"),
+        ("OC(=O)c1ccc(cc1)/P=P/c1ccc(cc1)C(O)=O", "4,4′-[(E)-diphosphenediyl]dibenzoic acid"),
+        ("CP=PC", "(Ξ)-dimethyldiphosphene"),
+        ("c1ccccc1/P=P/c1ccccc1", "(E)-diphenyldiphosphene"),
+        ("C[As]=[As]C", "(Ξ)-dimethyldiarsene"),
+        ("C[Sb]=[Sb]C", "(Ξ)-dimethyldistibene"),
+        ("CP=PP(C)C", "(1Ξ)-1,3,3-trimethyltriphosph-1-ene"),
+        ("C/P=P/c1ccc(cc1)C(O)=O", "4-[(E)-methyldiphosphenyl]benzoic acid"),
+        ("CPPC", "1,2-dimethyldiphosphane"),
+    ] {
+        let d = formats::parse_smiles(smiles).unwrap();
+        assert_eq!(crate::iupac::structure_to_name(&d).as_deref(), Some(want), "{smiles}");
+        let back = crate::names::name_to_structure(want).unwrap_or_else(|| panic!("{want} is not read"));
+        assert_eq!(crate::iupac::structure_to_name(&back).as_deref(), Some(want), "{want} reads as another configuration");
+    }
+    // Acyl groups on a chain of three or more chalcogen atoms are ketone units (P-68.4.1.3);
+    // on one or two atoms they make an anhydride or a peroxyanhydride.
+    for (smiles, want) in [
+        ("O(OOC(C)=O)C(C)=O", "1,1′-trioxidanediyldi(ethan-1-one)"),
+        ("S(OSC(C)=O)C(C)=O", "1,1′-dithioxanediyldi(ethan-1-one)"),
+        ("S(SSC(CC)=O)C(CC)=O", "1,1′-trisulfanediyldi(propan-1-one)"),
+        ("S(SOC(CC)=O)OC(CC)=O", "1,1′-[disulfanediylbis(oxy)]di(propan-1-one)"),
+        ("ClCC(=O)SSSC(=O)CCl", "1,1′-trisulfanediylbis(2-chloroethan-1-one)"),
+        ("CC(=O)OOC(C)=O", "acetic peroxyanhydride"),
+        ("CC(=O)OC(C)=O", "acetic anhydride"),
+        ("CC(=O)SSSC(=O)CC", "1-(acetyltrisulfanyl)propan-1-one"),
+    ] {
+        let d = formats::parse_smiles(smiles).unwrap();
+        assert_eq!(crate::iupac::structure_to_name(&d).as_deref(), Some(want), "{smiles}");
+        let back = crate::names::name_to_structure(want).unwrap_or_else(|| panic!("{want} is not read"));
+        assert!(crate::names::same_structure(&back, &d), "{want}");
+    }
+    // The centre numbered as older versions wrote it is still read.
+    for (name, smiles) in [
+        ("1,1′-(1,1,1-trifluoropropane-2,3-diyl)dibenzene", "FC(F)(F)C(c1ccccc1)Cc1ccccc1"),
+        ("N,N′-(1-methylbenzene-2,4-diyl)dibenzenesulfonamide", "Cc1ccc(NS(=O)(=O)c2ccccc2)cc1NS(=O)(=O)c1ccccc1"),
+        ("4,4′-diarsenediyldiphenol", "[As](=[As]C1=CC=C(C=C1)O)C1=CC=C(C=C1)O"),
+    ] {
+        let back = crate::names::name_to_structure(name).unwrap_or_else(|| panic!("{name} is not read"));
+        assert!(crate::names::same_structure(&back, &formats::parse_smiles(smiles).unwrap()), "{name}");
+    }
+}
+
 /// Arms that end in a nitrogen with two units ("nitrilo", P-15.3.2.1), arms with an imine bond,
 /// and units joined to the centre by double bonds (P-62.3.1.2, P-68.3.1.2).
 #[test]

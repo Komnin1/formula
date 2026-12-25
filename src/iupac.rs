@@ -2658,7 +2658,7 @@ fn compound_uncached(s: &str, yl: bool, ester: Option<&str>, depth: usize) -> Op
 }
 
 /// The roots of the chains of like heteroatoms, with the atom each stands for.
-const HETERO_ROOTS: &[(&str, &str)] = &[("azan", "N"), ("az", "N"), ("oxidan", "O"), ("phosphan", "P"), ("sulfan", "S"), ("arsan", "[As]"), ("selan", "[Se]"), ("stiban", "[Sb]"), ("tellan", "[Te]")];
+const HETERO_ROOTS: &[(&str, &str)] = &[("azan", "N"), ("az", "N"), ("phosph", "P"), ("ars", "[As]"), ("stib", "[Sb]"), ("oxidan", "O"), ("phosphan", "P"), ("sulfan", "S"), ("arsan", "[As]"), ("selan", "[Se]"), ("stiban", "[Sb]"), ("tellan", "[Te]")];
 
 /// Chains of like heteroatoms as parent hydrides (P-68.3.1, P-68.4.1): "dimethyltrisulfane",
 /// "1,2-dimethylhydrazine", "diphenyldiazene", "1,3-diphenyltriaz-1-ene",
@@ -2707,7 +2707,8 @@ fn hetero_skeleton(n: usize, el: &'static str, rest: &str, yl: bool, pre: &str, 
     let locs = c.dash_locs();
     // "-ene" for a chain with a double bond ("diazene", "triaz-1-ene"); "-ane" is saturated.
     if c.eat("ene") || (locs.is_some() && c.eat("en")) {
-        if el != "N" {
+        // (Nitrogen, phosphorus, arsenic and antimony: "diazene", "diphosphene", "diarsene".)
+        if !matches!(el, "N" | "P" | "[As]" | "[Sb]") {
             return None;
         }
         for l in locs.clone().unwrap_or_else(|| vec![1]) {
@@ -3936,6 +3937,17 @@ fn group_word(w: &str, depth: usize) -> Option<String> {
         let mut c = Cur::new(head);
         let (1, g) = substituent(&mut c, depth + 1)? else { return None };
         return c.done().then(|| format!("N=N{}", g));
+    }
+    // The like groups of phosphorus, arsenic and antimony: "methyldiphosphenyl".
+    for (word, near, far, bare) in [("diphosphenyl", "P", "P", "P=P"), ("diarsenyl", "[As]", "[As]", "[As]=[AsH]"), ("distibenyl", "[Sb]", "[Sb]", "[Sb]=[SbH]")] {
+        if let Some(head) = w.strip_suffix(word) {
+            if head.is_empty() {
+                return Some(bare.into());
+            }
+            let mut c = Cur::new(head);
+            let (1, g) = substituent(&mut c, depth + 1)? else { return None };
+            return c.done().then(|| format!("{near}={far}{g}"));
+        }
     }
     // Groups on one Si, Ge, Sn, Pb, As, Sb, Bi, Se or Te: "trimethylsilyl",
     // "tert-butyldi(methyl)silyl", "methylselanyl".
@@ -7109,7 +7121,10 @@ fn find_groups(m: &Mol) -> Option<Vec<Group>> {
                 // A carbon doubly bonded to a chain centre is an ylidene group on the hydride:
                 // "1-chloro-2-ethylidenedisilane" (P-14.3.4.4).
                 let ylidene_c = |x: &(usize, u8)| x.1 == 2 && m.is_c(x.0) && m.sys_of[i].is_none() && m.chg[i] == 0;
-                if (m.chg[i] != 0 && !uide_atom(m, i)) || (!silylidene && m.adj[i].iter().any(|x| x.1 != 1 && !as_chalcogen(x) && !imine_n(x) && !ylidene_c(x) && m.sys_of[x.0].is_none_or(|s| Some(s) != m.sys_of[i]))) {
+                // Two arsenic or antimony atoms joined by a double bond are the chain hydride
+                // "diarsene", "distibene" (P-31.1.4.2.4, P-68.3.2.3.2.2).
+                let like_double = |x: &(usize, u8)| x.1 == 2 && matches!(m.el[i], 33 | 51) && m.el[x.0] == m.el[i] && m.chg[i] == 0 && m.chg[x.0] == 0 && m.sys_of[i].is_none() && m.sys_of[x.0].is_none();
+                if (m.chg[i] != 0 && !uide_atom(m, i)) || (!silylidene && m.adj[i].iter().any(|x| x.1 != 1 && !as_chalcogen(x) && !imine_n(x) && !ylidene_c(x) && !like_double(x) && m.sys_of[x.0].is_none_or(|s| Some(s) != m.sys_of[i]))) {
                     return None;
                 }
                 // Also alkoxy groups ("tert-butyl(ethoxy)di(methyl)silane"), but no Si–O–Si.
@@ -19795,6 +19810,30 @@ impl<'a> Namer<'a> {
         if let Some(si) = m.sys_of[b] {
             return self.ring_group(si, a, b, blocked);
         }
+        // Two like phosphorus, arsenic or antimony atoms joined by a double bond, as the group
+        // of their chain hydride: "(methyldiphosphenyl)", "(phenyldiarsenyl)" (P-68.3.2.3.2.2),
+        // written as "(methyldiazenyl)" is.
+        if matches!(m.el[b], 15 | 33 | 51) && ob == 1 && m.chg[b] == 0 && others.len() == 1 && m.el[others[0]] == m.el[b] && m.order(b, others[0]) == 2 && m.chg[others[0]] == 0 && m.sys_of[others[0]].is_none() {
+            let n2 = others[0];
+            let word = match m.el[b] {
+                15 => "diphosphenyl",
+                33 => "diarsenyl",
+                _ => "distibenyl",
+            };
+            let beyond: Vec<usize> = m.adj[n2].iter().map(|x| x.0).filter(|&x| x != b).collect();
+            match beyond[..] {
+                [] => return Some(word.into()),
+                [x] => {
+                    let mut inner = bl.clone();
+                    inner.insert(n2);
+                    let r = self.sub_name(n2, x, &inner)?;
+                    let ez = self.desc.bond(b, n2).map(|c| format!("({})-", c)).unwrap_or_default();
+                    let r = if r.starts_with('(') && !ez.is_empty() { r } else if ez.is_empty() { paren_if_complex(strip_paren(&r)) } else { paren_if_complex(&r) };
+                    return Some(format!("({}{}{})", ez, r, word));
+                }
+                _ => return None,
+            }
+        }
         // An onium centre of any element as a prefix, which a zwitterion needs:
         // "trimethylphosphaniumyl", "dimethylsulfaniumyl", "dimethyloxidaniumyl" (P-74.2.1.1).
         // Only where the structure carries an anion as well, which is what makes the cation a
@@ -21702,6 +21741,20 @@ impl<'a> Namer<'a> {
                 // "diazene" needs no locant, there being one bond; "triaz-1-ene" does.
                 7 if n == 2 && nb.doubles.len() == 1 => format!("{}azen", mult),
                 7 => format!("{}az{}-{}-{}en", mult, if nb.doubles.len() > 1 { "a" } else { "" }, locs(&nb.doubles), MULT[nb.doubles.len()]),
+                // A double bond in a chain of phosphorus, arsenic or antimony, as in one of
+                // nitrogen: "diphosphene", "diarsene", "triphosph-1-ene" (P-31.1.4.2.4).
+                15 | 33 | 51 if !nb.doubles.is_empty() => {
+                    let stem = match el {
+                        15 => "phosph",
+                        33 => "ars",
+                        _ => "stib",
+                    };
+                    if n == 2 && nb.doubles.len() == 1 {
+                        format!("{mult}{stem}en")
+                    } else {
+                        format!("{mult}{stem}{}-{}-{}en", if nb.doubles.len() > 1 { "a" } else { "" }, locs(&nb.doubles), MULT[nb.doubles.len()])
+                    }
+                }
                 8 => format!("{}oxidan", mult),
                 15 => format!("{}phosphan", mult),
                 16 => format!("{}sulfan", mult),
