@@ -7926,6 +7926,29 @@ fn second_order_peri_prefixes_and_spiro_leftovers() {
 
 /// Multiplicative names (P-15.3.2): the attachment numbered first, units named as they stand
 /// alone, chain units on ring centres (P-15.6.1.4), a substituted silicon centre.
+/// Central groups with a double bond keep the configuration drawn, and the name reads back as
+/// that configuration (the structure comparison alone does not see it).
+#[test]
+fn multiplicative_names_keep_the_configuration_of_the_centre() {
+    for (smiles, want) in [
+        ("c1ccccc1/C=C/c1ccccc1", "1,1′-[(1E)-ethene-1,2-diyl]dibenzene"),
+        ("c1ccccc1/C=C\\c1ccccc1", "1,1′-[(1Z)-ethene-1,2-diyl]dibenzene"),
+        ("C(=CC1=CC=CC=C1)C1=CC=CC=C1", "1,1′-[(1Ξ)-ethene-1,2-diyl]dibenzene"),
+        ("OC(=O)c1ccc(cc1)/N=N/c1ccc(cc1)C(O)=O", "4,4′-[(E)-diazenediyl]dibenzoic acid"),
+        ("OC(=O)c1ccc(cc1)/N=N\\c1ccc(cc1)C(O)=O", "4,4′-[(Z)-diazenediyl]dibenzoic acid"),
+        ("c1ccccc1/C=C/C=C/c1ccccc1", "1,1′-[(1E,3E)-buta-1,3-diene-1,4-diyl]dibenzene"),
+        ("C(N1CCCCCCCCCCC1)N1CCCCCCCCCCC1", "1,1′-methylenebis(1-azacyclododecane)"),
+        ("C(=CCC1=CC=C(C=C1)Br)C1=CC=C(C=C1)Br", "1,1′-[(1Ξ)-prop-1-ene-1,3-diyl]bis(4-bromobenzene)"),
+        // A chain of nitrogen atoms is the parent.
+        ("c1ccccc1N=NNc1ccccc1", "(1Ξ)-1,3-diphenyltriaz-1-ene"),
+    ] {
+        let d = formats::parse_smiles(smiles).unwrap();
+        assert_eq!(crate::iupac::structure_to_name(&d).as_deref(), Some(want), "{smiles}");
+        let back = crate::names::name_to_structure(want).unwrap_or_else(|| panic!("{want} is not read"));
+        assert_eq!(crate::iupac::structure_to_name(&back).as_deref(), Some(want), "{want} reads as another configuration");
+    }
+}
+
 /// Central groups with atoms of their own, centres with arms and one-atom centres that carry a
 /// small group (P-15.3.1.2), and the structures that are a class of their own instead.
 #[test]

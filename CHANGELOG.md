@@ -13,6 +13,12 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.168
+
+- Multiplicative names with a double bond in the central group keep its configuration: `1,1′-[(1E)-ethene-1,2-diyl]dibenzene`, `1,1′-[(1E,3E)-buta-1,3-diene-1,4-diyl]dibenzene`, `4,4′-[(Z)-diazenediyl]dibenzoic acid`. The reader draws the configuration such a name states. Where the configuration cannot be confirmed, the substitutive name is given.
+- A ring named by replacement keeps the locant of its heteroatom in a multiplied name: `1,1′-methylenebis(1-azacyclododecane)`.
+- Esters, chains of nitrogen atoms and central groups with a suffix of their own are not multiplied.
+
 ## 0.0.167
 
 - Multiplicative names with central groups that have atoms of their own: `4,4′-carbonyldibenzoic acid`, `1,1′-sulfinyldibenzene`, `1,1′-sulfonyldibenzene`, `4,4′-triselanediyldibenzoic acid`, `4,4′-diselenoxanediyldiphenol`.
