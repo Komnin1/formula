@@ -6791,7 +6791,9 @@ fn names_of_published_compound_classes() {
         ("ClI(Cl)c1ccccc1", "dichloro(phenyl)-λ³-iodane"),
         ("C[Si](C)(C)[Si]([Si](C)(C)C)([Si](C)(C)C)C", "1,1,1,2,3,3,3-heptamethyl-2-(trimethylsilyl)trisilane"),
         ("C[Si](C)(C)[Ge](C)(C)C", "trimethyl(trimethylgermyl)silane"),
-        ("C[Si](C)(C)Nc1ccccc1", "N-(trimethylsilyl)aniline"),
+        // (Silicon is senior to carbon as the parent of the amine, P-44.1.2; the reader takes
+        // "N-(trimethylsilyl)aniline" as well.)
+        ("C[Si](C)(C)Nc1ccccc1", "1,1,1-trimethyl-N-phenylsilanamine"),
         ("c1ccc(cc1)-c1c2ccc(n2)c(-c2ccccc2)c2ccc([nH]2)c(-c2ccccc2)c2ccc(n2)c(-c2ccccc2)c2ccc1[nH]2", "5,10,15,20-tetraphenyl-21H,23H-porphyrin"),
         ("CCSC(N)=[NH2+].[Br-]", "[amino(ethylsulfanyl)methylidene]azanium bromide"),
         ("CCOC(=S)[S-].[K+]", "potassium ethoxy(sulfanylidene)methanethiolate"),
@@ -6823,7 +6825,9 @@ fn names_of_published_compound_classes() {
         // The preferred name of a ring B⁻ carries the "uide" suffix, not the "boranuida"
         // replacement prefix, which is no longer recognised (P-72.4); both are read.
         ("COc1ccc(cc1)[B-]12OCC(CO1)(CO2)C.[K+]", "potassium 1-(4-methoxyphenyl)-4-methyl-2,6,7-trioxa-1-borabicyclo[2.2.2]octan-1-uide"),
-        ("F[B-]1(OC(=CC(=[N+]1C)C)C)F", "2,2-difluoro-3,4,6-trimethyl-1,3,2-oxazaborinin-3-ium-2-uide"),
+        // (Boron takes a double bond in the mancude ring, so the saturated B2 is said: "2H",
+        // as in the book's "1-methoxy-1,3-dimethyl-1H-1-benzoborol-1-uide", P-72.3.)
+        ("F[B-]1(OC(=CC(=[N+]1C)C)C)F", "2,2-difluoro-3,4,6-trimethyl-2H-1,3,2-oxazaborinin-3-ium-2-uide"),
         ("CCCCO[NH2+]C.[Cl-]", "butoxy(methyl)azanium chloride"),
         ("O[NH3+].[Cl-]", "hydroxyazanium chloride"),
         ("[I-](I)I.C[n+]1ccccc1", "1-methylpyridin-1-ium triiodide"),
@@ -8137,6 +8141,200 @@ fn parent_hydrides_without_carbon_are_named_and_read() {
 /// Rings of repeating units (P-22.2.6) and of one element (P-22.2.5) have Hantzsch–Widman names
 /// up to ten atoms and replacement names above; boron rings are named the same way
 /// (P-68.1.1.3.2). The "cyclo" names and "borazine", "boroxin", "borthiin" are read.
+/// Borane as a parent hydride, amines and carbon suffixes on borane and silane, boron chains
+/// and unsaturated boron rings (P-67.1.2.5.2, P-67.1.2.6.2, P-68.1, P-62.2.1.3).
+#[test]
+fn borane_parents_boron_rings_and_hydride_amines() {
+    for (smiles, want) in [
+        // Borane is senior to carbon and to the chalcogens (P-68.1.5.2.1).
+        ("CB", "methylborane"),
+        ("CB(C)C", "trimethylborane"),
+        ("B(c1ccccc1)(c1ccccc1)c1ccccc1", "triphenylborane"),
+        ("CB(C)c1ccccc1", "dimethyl(phenyl)borane"),
+        ("CB(C)c1ccco1", "(furan-2-yl)di(methyl)borane"),
+        ("CB=C", "methyl(methylidene)borane"),
+        // Halides and pseudohalides of the boron acids (P-67.1.2.5.2).
+        ("ClB(C)C", "chlorodi(methyl)borane"),
+        ("ClB(C)Cl", "dichloro(methyl)borane"),
+        ("BrB(c1ccccc1)Cl", "bromo(chloro)(phenyl)borane"),
+        ("CB[N+](=O)[O-]", "methyl(nitro)borane"),
+        ("N(=C=O)B", "isocyanatoborane"),
+        ("CB(C)N=[N+]=[N-]", "azidodi(methyl)borane"),
+        // A senior atom elsewhere keeps the boranyl prefix (P-68.1.5.2.3).
+        ("FB(F)[Si](C)(C)C", "(difluoroboranyl)tri(methyl)silane"),
+        ("CB(C)c1ccccn1", "2-(dimethylboranyl)pyridine"),
+        ("Oc1ccc(cc1)B(C)C", "4-(dimethylboranyl)phenol"),
+        // Amines on the hydride (P-67.1.2.6.2, P-68.1.1.2.2, P-62.2.1.3).
+        ("BN", "boranamine"),
+        ("NBN", "boranediamine"),
+        ("NB(N)N", "boranetriamine"),
+        ("ONB", "N-hydroxyboranamine"),
+        ("CB(C)N", "1,1-dimethylboranamine"),
+        ("CB(C)N(C)C", "N,N,1,1-tetramethylboranamine"),
+        ("CB(Cl)N(C)C", "1-chloro-N,N,1-trimethylboranamine"),
+        ("CBNBC", "1-methyl-N-(methylboranyl)boranamine"),
+        ("C(CCC)BNBNBCCCC", "N,N′-bis(butylboranyl)boranediamine"),
+        ("C[Si](N(BN([Si](C)(C)C)[Si](C)(C)C)[Si](C)(C)C)(C)C", "N,N,N′,N′-tetrakis(trimethylsilyl)boranediamine"),
+        ("CN(C)B(N(C)C)N(C)C", "N,N,N′,N′,N″,N″-hexamethylboranetriamine"),
+        ("N[SiH3]", "silanamine"),
+        ("C[Si](N)(C)C", "1,1,1-trimethylsilanamine"),
+        ("C[Si](N)(N)N", "methylsilanetriamine"),
+        ("C[SiH](N[SiH3])N[SiH3]", "1-methyl-N,N′-disilylsilanediamine"),
+        ("[SiH3]N[SiH3]", "N-silylsilanamine"),
+        ("N[Si](N)(N)N", "silanetetramine"),
+        ("CN(C)[Si](N(C)C)(N(C)C)N(C)C", "N,N,N′,N′,N″,N″,N‴,N‴-octamethylsilanetetramine"),
+        ("C[Si](C)(C)N[Si](C)(C)C", "1,1,1-trimethyl-N-(trimethylsilyl)silanamine"),
+        ("C[Si](C)(C)N(C)C", "N,N,1,1,1-pentamethylsilanamine"),
+        // The parent with more amine groups (P-44.1.1), and a ring with a senior atom (P-44.1.2).
+        ("c1ccccc1B(c1ccccc1)NCCNB(c1ccccc1)c1ccccc1", "N¹,N²-bis(diphenylboranyl)ethane-1,2-diamine"),
+        ("CB(C)Nc1ccccn1", "N-(dimethylboranyl)pyridin-2-amine"),
+        ("CB(C)N1CCCCC1", "1-(dimethylboranyl)piperidine"),
+        // Nitriles and carboxylic acids (P-68.1.5.1, P-68.2.5).
+        ("BC#N", "boranecarbonitrile"),
+        ("CB(C)C#N", "dimethylboranecarbonitrile"),
+        ("[SiH3]C#N", "silanecarbonitrile"),
+        ("N#C[Si](C)(C)C#N", "dimethylsilanedicarbonitrile"),
+        ("C(C)[SiH2]C(=O)O", "ethylsilanecarboxylic acid"),
+        ("C[Si](C(=O)O)(C)C", "trimethylsilanecarboxylic acid"),
+        // A chain named by skeletal replacement keeps that name (P-15.4.3.2.3).
+        ("OC(=O)[SiH2]C[SiH2]C[SiH2]C[SiH2]C", "2,4,6,8-tetrasilanonan-1-oic acid"),
+        // Chains of boron (P-68.1.1.2).
+        ("BB", "diborane(4)"),
+        ("BBB", "triborane(5)"),
+        ("CB(C)B(C)C", "tetramethyldiborane(4)"),
+        ("BOB", "diboroxane"),
+        ("CB(OB(C)C)C", "tetramethyldiboroxane"),
+        ("CB(C)SB(C)C", "tetramethyldiborathiane"),
+        ("CB(C)COCCOCB(C)C", "2,9-dimethyl-4,7-dioxa-2,9-diboradecane"),
+        // Borane units of multiplicative names.
+        ("CB(C)CCB(C)C", "(ethane-1,2-diyl)bis(dimethylborane)"),
+        ("CB(C)c1ccc(cc1)B(C)C", "(1,4-phenylene)bis(dimethylborane)"),
+        ("BCc1ccccc1CB", "[1,2-phenylenebis(methylene)]bis(borane)"),
+        // The boron acids, their esters and anhydrides keep their names (P-68.1.4.1).
+        ("CB(C)O", "dimethylborinic acid"),
+        ("CB(O)O", "methylboronic acid"),
+        ("CB(C)OC", "methyl dimethylborinate"),
+        ("CB(C)S", "dimethylborinothioic acid"),
+        ("CCB(Cl)O", "ethylboronochloridic acid"),
+        ("COB(OC)OC", "trimethyl borate"),
+        ("CCOB(OC)OC", "ethyl dimethyl borate"),
+        ("c1ccccc1OB(Oc1ccccc1)Oc1ccccc1", "triphenyl borate"),
+        ("CB(C)OCCOB(C)C", "{2-[(dimethylboranyl)oxy]ethyl} dimethylborinate"),
+        // Boron takes a ring double bond, so a saturated ring boron is said (P-68.1.1.3).
+        ("B1C=CC=CC=C1", "1H-borepine"),
+        ("B1C=CC=C1", "1H-borole"),
+        ("CB1C=CC=C1", "1-methyl-1H-borole"),
+        ("B1=CC=CC=C1", "borinine"),
+        ("B1=PB=PB=P1", "1,3,5,2,4,6-triphosphatriborinine"),
+        ("B1=NB=NB=N1", "1,3,5,2,4,6-triazatriborinine"),
+        ("CSB1OC=CC=CS1", "2-(methylsulfanyl)-2H-1,3,2-oxathiaborepine"),
+        ("B1OC=CO1", "2H-1,3,2-dioxaborole"),
+        ("CB1OCCO1", "2-methyl-1,3,2-dioxaborolane"),
+        // Fusion names with boron and the retained heteranthrenes (P-68.1.1.3.4, P-25.2.2.4).
+        ("c1ccc2c(c1)[BH]c1ccccc21", "5H-dibenzo[b,d]borole"),
+        ("C1=CC=CC=2B=C3C=CC=CC3=BC12", "boranthrene"),
+        ("C1(=CC=CC=C1)B1OC2=C(N=CN2)O1", "2-phenyl-2H,4H-[1,3,2]dioxaborolo[4,5-d]imidazole"),
+        ("CB1Oc2ccccc2O1", "2-methyl-2H-1,3,2-benzodioxaborole"),
+        ("CB1C=Cc2ccccc12", "1-methyl-1H-1-benzoborole"),
+        ("c1ccc2[se]c3ccccc3[se]c2c1", "selenanthrene"),
+        ("C1=CC=CC2=PC3=CC=CC=C3P=C12", "phosphanthrene"),
+        ("C1=CC=CC2=[As]C3=CC=CC=C3[As]=C12", "arsanthrene"),
+        ("C1=CC=CC=2[SiH]=C3C=CC=CC3=[SiH]C12", "silanthrene"),
+        // A boron that took a hydride ion (P-72.3, P-74).
+        ("CO[B-]1(C=C(C2=C1C=CC=C2)C)C", "1-methoxy-1,3-dimethyl-1H-1-benzoborol-1-uide"),
+        ("F[B-]1(F)Oc2ccccc2C=[N+]1c1ccccc1", "2,2-difluoro-3-phenyl-2H-1,3,2-benzoxazaborinin-3-ium-2-uide"),
+        // Beside a cation at a fusion atom the fusion name is not readable yet: von Baeyer.
+        ("C1(=CC=CC=C1)[B-]1(OC2=[N+](C=CC=C2)O1)C1=CC=CC=C1", "8,8-diphenyl-7,9-dioxa-1-aza-8-borabicyclo[4.3.0]nona-1,3,5-trien-1-ium-8-uide"),
+    ] {
+        let d = formats::parse_smiles(smiles).unwrap();
+        assert_eq!(names::structure_names(&d).0.as_deref(), Some(want), "{smiles}");
+        let back = names::name_to_structure(want).unwrap_or_else(|| panic!("{want} is not read"));
+        assert!(names::same_structure(&formats::expand_labels(&back), &d), "{want}");
+    }
+    // Names of the same compounds that are not the preferred ones are read as well.
+    for (name, smiles) in [
+        ("dimethylborinic chloride", "ClB(C)C"),
+        ("methylboronic dichloride", "ClB(C)Cl"),
+        ("borinic amide", "BN"),
+        ("boronic diamide", "NBN"),
+        ("aminoborane", "BN"),
+        ("(dimethylamino)dimethylborane", "CB(C)N(C)C"),
+        ("N-(trimethylsilyl)aniline", "C[Si](C)(C)Nc1ccccc1"),
+        ("aminotri(methyl)silane", "C[Si](N)(C)C"),
+        ("trimethoxyborane", "COB(OC)OC"),
+        ("dimethylboranol", "CB(C)O"),
+        ("silanetetraamine", "N[Si](N)(N)N"),
+        ("[ethane-1,2-diylbis(oxymethylene)]bis(dimethylborane)", "CB(C)COCCOCB(C)C"),
+        ("pentamethyltriboroxane", "CB(C)OB(C)OB(C)C"),
+        ("(trimethylsilyl)formic acid", "C[Si](C(=O)O)(C)C"),
+    ] {
+        let back = names::name_to_structure(name).unwrap_or_else(|| panic!("{name} is not read"));
+        assert!(names::same_structure(&formats::expand_labels(&back), &formats::parse_smiles(smiles).unwrap()), "{name}");
+    }
+    // "diborane" without its hydrogen count is the bridged B₂H₆, which is not drawn here.
+    for name in ["tetramethyldiborane", "diborane"] {
+        assert!(names::name_to_structure(name).is_none(), "{name}");
+    }
+    // The binary halides keep their inorganic names.
+    for (smiles, want) in [("ClB(Cl)Cl", "boron trichloride"), ("FB(F)F", "boron trifluoride"), ("B", "borane")] {
+        let d = formats::parse_smiles(smiles).unwrap();
+        assert_eq!(names::structure_names(&d).0.as_deref(), Some(want), "{smiles}");
+    }
+}
+
+/// An acyl group on boron, silicon, phosphorus and their like is a pseudoketone (P-64.1.2.1,
+/// P-64.3.2), and the letter of a fusion locant is no part of a prefix's alphabetical order.
+#[test]
+fn acyl_groups_on_heteroatoms_are_pseudoketones() {
+    for (smiles, want) in [
+        ("CC(=O)[Si](C)(C)C", "1-(trimethylsilyl)ethan-1-one"),
+        ("CC(=O)[SiH3]", "1-silylethan-1-one"),
+        ("CCC(=O)P", "1-phosphanylpropan-1-one"),
+        ("CC(=O)B(C)C", "1-(dimethylboranyl)ethan-1-one"),
+        ("CC(=O)[Ge](C)(C)C", "1-(trimethylgermyl)ethan-1-one"),
+        ("CC(=O)[Si](Cl)(Cl)Cl", "1-(trichlorosilyl)ethan-1-one"),
+        ("O=C([Si](C)(C)C)c1ccccc1", "phenyl(trimethylsilyl)methanone"),
+        ("CC(=O)P(c1ccccc1)c1ccccc1", "1-(diphenylphosphanyl)ethan-1-one"),
+        ("CC(=O)C(=O)[Si](C)(C)C", "1-(trimethylsilyl)propane-1,2-dione"),
+        ("CC(=O)[Si]1(C)CCCCC1", "1-(1-methylsilinan-1-yl)ethan-1-one"),
+        ("CC(=O)B1OC(C)(C)C(C)(C)O1", "1-(4,4,5,5-tetramethyl-1,3,2-dioxaborolan-2-yl)ethan-1-one"),
+        // An acid on the atom is senior to the ketone.
+        ("CC(=O)B(O)O", "acetylboronic acid"),
+        ("CC(=O)P(=O)(OCC)OCC", "diethyl acetylphosphonate"),
+        ("CC(=O)[Si](C)(C)CC(O)=O", "[acetyldi(methyl)silyl]acetic acid"),
+        // "3a" is a locant: the group sorts under "methyl", after "methoxy".
+        ("COc1c(CC2CC3CCCCC3(C)C2)cccc1C(=O)OC", "methyl 2-methoxy-3-[(3a-methyl-2,3,3a,4,5,6,7,7a-octahydro-1H-inden-2-yl)methyl]benzoate"),
+        ("COc1c(CB2OC3CCCCC3(C)O2)cccc1C(=O)OC", "methyl 2-methoxy-3-[(3a-methyl-3a,4,5,6,7,7a-hexahydro-2H-1,3,2-benzodioxaborol-2-yl)methyl]benzoate"),
+    ] {
+        let d = formats::parse_smiles(smiles).unwrap();
+        assert_eq!(names::structure_names(&d).0.as_deref(), Some(want), "{smiles}");
+        let back = names::name_to_structure(want).unwrap_or_else(|| panic!("{want} is not read"));
+        assert!(names::same_structure(&formats::expand_labels(&back), &d), "{want}");
+    }
+    // The acyl names are read as before.
+    for (name, smiles) in [
+        ("acetyltri(methyl)silane", "CC(=O)[Si](C)(C)C"),
+        ("acetylsilane", "CC(=O)[SiH3]"),
+        ("propanoylphosphane", "CCC(=O)P"),
+        ("acetyldi(methyl)borane", "CC(=O)B(C)C"),
+    ] {
+        let back = names::name_to_structure(name).unwrap_or_else(|| panic!("{name} is not read"));
+        assert!(names::same_structure(&formats::expand_labels(&back), &formats::parse_smiles(smiles).unwrap()), "{name}");
+    }
+}
+
+/// In Russian H₂Te is "теллан"; the older "теллуроводород" and "теллуран" are still read.
+#[test]
+fn russian_tellane_and_its_older_names() {
+    let d = formats::parse_smiles("[TeH2]").unwrap();
+    let g = crate::localname::grammar("ru");
+    assert_eq!(crate::localname::names(g, || names::structure_names(&d)).0.as_deref(), Some("теллан"));
+    for name in ["теллан", "теллуроводород", "теллуран", "Теллуроводород"] {
+        let en = crate::localname::english_readings(name);
+        assert!(en.iter().any(|e| names::name_to_structure(e).is_some_and(|b| names::same_structure(&formats::expand_labels(&b), &d))), "{name}: {en:?}");
+    }
+}
+
 #[test]
 fn rings_of_repeating_units_are_named_and_read() {
     for (smiles, want) in [

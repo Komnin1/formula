@@ -28,6 +28,7 @@ const N: u8 = 7;
 const O: u8 = 8;
 const S: u8 = 16;
 const B: u8 = 5;
+const SI: u8 = 14;
 const I: u8 = 53;
 const SE: u8 = 34;
 const P: u8 = 15;
@@ -257,6 +258,12 @@ pub static TEMPLATES: &[Template] = &[
     t!("phenazine", &[(C, "1"), (C, "2"), (C, "3"), (C, "4"), (C, "4a"), (N, "5"), (C, "5a"), (C, "6"), (C, "7"), (C, "8"), (C, "9"), (C, "9a"), (N, "10"), (C, "10a")], F666P, 0),
     t!("oxanthrene", &[(C, "1"), (C, "2"), (C, "3"), (C, "4"), (C, "4a"), (O, "5"), (C, "5a"), (C, "6"), (C, "7"), (C, "8"), (C, "9"), (C, "9a"), (O, "10"), (C, "10a")], F666P, 0),
     t!("thianthrene", &[(C, "1"), (C, "2"), (C, "3"), (C, "4"), (C, "4a"), (S, "5"), (C, "5a"), (C, "6"), (C, "7"), (C, "8"), (C, "9"), (C, "9a"), (S, "10"), (C, "10a")], F666P, 0),
+    // The other heteranthrenes with retained names (P-25.2.2.4).
+    t!("selenanthrene", &[(C, "1"), (C, "2"), (C, "3"), (C, "4"), (C, "4a"), (SE, "5"), (C, "5a"), (C, "6"), (C, "7"), (C, "8"), (C, "9"), (C, "9a"), (SE, "10"), (C, "10a")], F666P, 0),
+    t!("phosphanthrene", &[(C, "1"), (C, "2"), (C, "3"), (C, "4"), (C, "4a"), (P, "5"), (C, "5a"), (C, "6"), (C, "7"), (C, "8"), (C, "9"), (C, "9a"), (P, "10"), (C, "10a")], F666P, 0),
+    t!("arsanthrene", &[(C, "1"), (C, "2"), (C, "3"), (C, "4"), (C, "4a"), (AS, "5"), (C, "5a"), (C, "6"), (C, "7"), (C, "8"), (C, "9"), (C, "9a"), (AS, "10"), (C, "10a")], F666P, 0),
+    t!("boranthrene", &[(C, "1"), (C, "2"), (C, "3"), (C, "4"), (C, "4a"), (B, "5"), (C, "5a"), (C, "6"), (C, "7"), (C, "8"), (C, "9"), (C, "9a"), (B, "10"), (C, "10a")], F666P, 0),
+    t!("silanthrene", &[(C, "1"), (C, "2"), (C, "3"), (C, "4"), (C, "4a"), (SI, "5"), (C, "5a"), (C, "6"), (C, "7"), (C, "8"), (C, "9"), (C, "9a"), (SI, "10"), (C, "10a")], F666P, 0),
     t!("phenanthrene", &[(C, "1"), (C, "2"), (C, "3"), (C, "4"), (C, "4a"), (C, "4b"), (C, "5"), (C, "6"), (C, "7"), (C, "8"), (C, "8a"), (C, "9"), (C, "10"), (C, "10a")], F666A, 0),
     t!("phenanthridine", &[(C, "1"), (C, "2"), (C, "3"), (C, "4"), (C, "4a"), (N, "5"), (C, "6"), (C, "6a"), (C, "7"), (C, "8"), (C, "9"), (C, "10"), (C, "10a"), (C, "10b")], F666B, 0),
     t!("phosphanthridine", &[(C, "1"), (C, "2"), (C, "3"), (C, "4"), (C, "4a"), (P, "5"), (C, "6"), (C, "6a"), (C, "7"), (C, "8"), (C, "9"), (C, "10"), (C, "10a"), (C, "10b")], F666B, 0),
@@ -334,6 +341,11 @@ pub const OLDER_NAMES: &[(&str, &str)] = &[
     ("1,4-benzodiazepine", "benzo[e][1,4]diazepine"),
     ("1-benzazepine", "benzo[b]azepine"),
     ("oxanthrene", "dibenzo[b,e][1,4]dioxine"),
+    ("selenanthrene", "dibenzo[b,e][1,4]diselenine"),
+    ("phosphanthrene", "dibenzo[b,e][1,4]diphosphinine"),
+    ("arsanthrene", "dibenzo[b,e][1,4]diarsinine"),
+    ("boranthrene", "dibenzo[b,e][1,4]diborinine"),
+    ("silanthrene", "dibenzo[b,e][1,4]disiline"),
     ("dipyrrolo[1,2-c:2′,1′-f][1,3,2]diazaborinine", "dipyrrolo[1,2-c:2',1'-f][1,3,2]diazaborinine"),
     ("oxane", "tetrahydropyran"),
     ("thiane", "tetrahydrothiopyran"),

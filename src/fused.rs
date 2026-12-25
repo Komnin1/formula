@@ -31,7 +31,7 @@ const S: u8 = 16;
 /// Tellurium is left out until a ring Te⁺ can be named: with it here the fusion name is the one
 /// tried, and a telluropyrylium would lose the von Baeyer name it has now.
 pub(crate) fn allowed(e: u8) -> bool {
-    matches!(e, 6 | 7 | 8 | 16 | 34 | 9 | 17 | 35 | 53 | 15 | 33 | 14 | 32)
+    matches!(e, 6 | 7 | 8 | 16 | 34 | 9 | 17 | 35 | 53 | 15 | 33 | 14 | 32 | 5)
 }
 
 /// A ring's elements in every numbering of its own that puts the heteroatoms lowest
@@ -571,7 +571,7 @@ fn stem_ring(stem: &str) -> Option<(Vec<u8>, usize)> {
     };
     let mut els = Vec::new();
     // In the order the prefixes are cited (Table 2.4): the halogens, then O, S, Se, Te, N.
-    for (e, w) in [(9u8, "fluor"), (17u8, "chlor"), (35u8, "brom"), (53u8, "iod"), (O, "ox"), (S, "thi"), (34u8, "selen"), (52u8, "tellur"), (N, "az"), (15u8, "phosph"), (33u8, "ars"), (14u8, "sil"), (32u8, "germ")] {
+    for (e, w) in [(9u8, "fluor"), (17u8, "chlor"), (35u8, "brom"), (53u8, "iod"), (O, "ox"), (S, "thi"), (34u8, "selen"), (52u8, "tellur"), (N, "az"), (15u8, "phosph"), (33u8, "ars"), (14u8, "sil"), (32u8, "germ"), (5u8, "bor")] {
         let k = if stem.contains(&format!("tetr{}", w)) {
             4
         } else if stem.contains(&format!("tri{}", w)) {
@@ -707,7 +707,7 @@ pub fn read(s: &str) -> Vec<Reading> {
         // The components of the bigger fusion names (P-25.3.2.2.2).
         "iso", "anthra", "phenanthr", "acridin", "carbazol", "xanthen", "pyren", "fluoren", "phenazin", "phenothiazin", "phenoxazin", "pentalen", "cyclobuta", "cyclopropa", "cycloocta", "cyclonona", "indolizin", "chromen", "chrom",
         // Rings with phosphorus, arsenic, silicon or germanium: "phosphinino(3,2-b)pyran".
-        "phosph", "ars", "sil", "germ", "as-indacen", "s-indacen",
+        "phosph", "ars", "sil", "germ", "bor", "as-indacen", "s-indacen",
     ];
     // Also the primed letter of a multiparent name: "benzo(1,2-b:4,5-c')difuran".
     // A large ring has letters past "n": "dibenzo(g,p)(1,3,6,9,12,15,18)heptaoxacycloicosine".

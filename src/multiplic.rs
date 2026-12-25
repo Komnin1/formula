@@ -430,6 +430,11 @@ fn make(d: &Doc, centre: &[usize], central: &str, nb: &[usize], parts: &[Vec<usi
     }
     let valences = nb.len();
     let _ = valences;
+    // Boron on an oxygen or sulfur of the centre is an ester or anhydride of a boron acid
+    // (P-68.1.4.1), not a borane unit.
+    if nb.iter().any(|&u| d.atoms[u].el == 5 && d.neighbors(u).into_iter().any(|y| centre.contains(&y) && matches!(d.atoms[y].el, 8 | 16 | 34 | 52))) {
+        return None;
+    }
     // A nitrogen between acyl or imidoyl carbons is an amide's or an amidine's own nitrogen, and
     // the name is that amide's: "N-acetylacetamide", "N-ethanimidoylethanimidamide"
     // (P-66.1.2.1, P-66.4.1.6).
@@ -604,8 +609,8 @@ fn make(d: &Doc, centre: &[usize], central: &str, nb: &[usize], parts: &[Vec<usi
             // (Amide units are senior to any such centre: "N,N′-[ethenyl(methyl)silanediyl]bis(N-methylacetamide)".)
             let linking = linking || text.ends_with("amide");
             // One chalcogen atom between two such atoms makes a chain of its own ("disiloxane").
-            let hetero_chain = centre.len() == 1 && matches!(d.atoms[c].el, 8 | 16 | 34 | 52) && matches!(unit.atoms[index].el, 14 | 32 | 50 | 82 | 15 | 33 | 51 | 83);
-            if hetero_chain || (parent_len < 2 && !(loc.starts_with('N') && linking) && (unit.atoms[index].el == 6 || (!big_centre && !matches!(unit.atoms[index].el, 14 | 32 | 50 | 82 | 15 | 33 | 51 | 83)))) {
+            let hetero_chain = centre.len() == 1 && matches!(d.atoms[c].el, 8 | 16 | 34 | 52) && matches!(unit.atoms[index].el, 14 | 32 | 50 | 82 | 15 | 33 | 51 | 83 | 5);
+            if hetero_chain || (parent_len < 2 && !(loc.starts_with('N') && linking) && (unit.atoms[index].el == 6 || (!big_centre && !matches!(unit.atoms[index].el, 14 | 32 | 50 | 82 | 15 | 33 | 51 | 83 | 5)))) {
                 return None;
             }
             // Amine units joined by their nitrogen through carbon: the centre with those
@@ -663,6 +668,8 @@ fn make(d: &Doc, centre: &[usize], central: &str, nb: &[usize], parts: &[Vec<usi
     // "(1,4-phenylene)bis(phosphanide)" (P-72.5.1.1).
     let ambiguous = ambiguous
         || ["uide", "ide", "ium"].iter().find_map(|e| unit.strip_suffix(e)).is_some_and(|stem| stem.chars().all(|c| c.is_ascii_lowercase()) && crate::names::name_to_structure(&format!("di{stem}e")).is_some());
+    // ("diborane" is another compound too, whatever number of hydrogens it is written with.)
+    let ambiguous = ambiguous || unit == "borane";
     let count = names.len();
     let mult = if ambiguous { crate::rules::MULT_COMPLEX.get(count).copied()? } else { crate::rules::MULT.get(count).copied()? };
     // The unit's name is enclosed when it is substituted or carries locants.
@@ -763,13 +770,14 @@ fn marked_unit(unit: &Doc, index: usize, pos: Option<egui::Pos2>) -> Option<(Str
     // hydrogen where the centre was: any marker on it makes a class name of its own
     // ("dimethylphosphinous bromide"). "(ethane-1,2-diyl)bis(dimethylphosphane)" (P-68.3.2.3.2.1).
     // A bare hydride of one atom is its own name: "(1,2-phenylene)bis(arsane)".
-    let bare_hydrides = [(14u8, "silane"), (32, "germane"), (50, "stannane"), (82, "plumbane"), (15, "phosphane"), (33, "arsane"), (51, "stibane"), (83, "bismuthane")];
+    let bare_hydrides = [(14u8, "silane"), (32, "germane"), (50, "stannane"), (82, "plumbane"), (15, "phosphane"), (33, "arsane"), (51, "stibane"), (83, "bismuthane"), (5, "borane")];
     if unit.atoms.len() == 1 && unit.atoms[0].charge == 0 && unit.atoms[0].isotope == 0 {
         if let Some(&(_, word)) = bare_hydrides.iter().find(|p| p.0 == unit.atoms[0].el) {
             return Some(("1".to_string(), word.to_string(), 1));
         }
     }
-    let pnictogens = [(15u8, "phosphane"), (33, "arsane"), (51, "stibane"), (83, "bismuthane")];
+    // (Boron the same way: "[ethane-1,2-diylbis(oxymethylene)]bis(dimethylborane)", P-68.1.5.2.1.)
+    let pnictogens = [(15u8, "phosphane"), (33, "arsane"), (51, "stibane"), (83, "bismuthane"), (5, "borane")];
     if let Some(&(e, word)) = pnictogens.iter().find(|p| p.0 == unit.atoms[index].el) {
         let plain = unit.atoms.iter().all(|a| a.el == 6 || a.el == e) && unit.atoms.iter().filter(|a| a.el == e).count() == 1 && unit.atoms.iter().all(|a| a.charge == 0);
         if plain && free_places(unit, index) >= 1 {

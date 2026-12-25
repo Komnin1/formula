@@ -528,7 +528,7 @@ fn primed(l: &str, level: usize) -> String {
 /// Si, Ge, Sn and Pb, and N, P, As, Sb and Bi with two ring bonds (P-22.2.2.1.4).
 pub fn needs_double(el: u8, deg: usize) -> bool {
     // λ³-iodine in a ring takes a double bond in the mancude parent ("1λ³,2-benziodoxole").
-    (matches!(el, 6 | 14 | 32 | 50 | 82) && deg <= 3) || (matches!(el, 7 | 15 | 33 | 51 | 83 | 53) && deg == 2)
+    (matches!(el, 6 | 14 | 32 | 50 | 82) && deg <= 3) || (matches!(el, 7 | 15 | 33 | 51 | 83 | 53 | 5) && deg == 2)
 }
 
 /// The fewest atoms that must carry indicated hydrogen so that every other atom that needs a
