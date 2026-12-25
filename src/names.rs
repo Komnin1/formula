@@ -221,6 +221,12 @@ fn ester_alternatives(name: &str) -> Option<Doc> {
 /// Make a structure from a name: the built-in list first, then a systematic (IUPAC) name,
 /// then simple alkanes and SMILES. Returns None when the name can't be read.
 pub fn name_to_structure(name: &str) -> Option<Doc> {
+    // (While a labelled name is made its candidates are read without their descriptors.)
+    if !crate::iupac::p8() {
+        if let Some(d) = labelled_structure(name) {
+            return Some(d);
+        }
+    }
     if name.ends_with("xide") {
         if let Some(d) = crate::iupac::sulfine_oxide_structure(name) {
             return Some(d);
@@ -251,6 +257,77 @@ pub fn name_to_structure(name: &str) -> Option<Doc> {
     .or_else(|| n_amino_acid(name))?;
     // The configuration the name states, drawn onto what it describes (P-91).
     Some(crate::iupac::apply_name_descriptors(&d, name))
+}
+
+/// A name with nuclide descriptors (P-82): "(2-²H₁)ethan-1-ol", "1-phenyl(1,2-¹³C₂)ethan-1-one",
+/// "4-[(3-¹⁴C)thiolan-2-yl]pyridine". Each descriptor is replaced by a character that the reader
+/// carries to the atoms it names; a name that is read whole ("(¹²C)chloroform") takes the
+/// nuclides that name no place on every atom of their element. The structure must show every
+/// nuclide the name states.
+/// A labelled name read the short way: by the name reader alone, with none of the other
+/// spellings this module tries. For the names the namer tries by the dozen while it looks for
+/// the place of a descriptor.
+pub(crate) fn read_labelled_quick(name: &str) -> Option<Doc> {
+    let Some(tok) = crate::iupac::nuclide_tokens(name) else { return crate::iupac::name_to_structure(name) };
+    let stated = crate::iupac::nuclides_of_tokens(&tok);
+    let d = crate::iupac::name_to_structure(&tok)?;
+    let shows = stated.iter().all(|&(el, mass, k)| d.atoms.iter().filter(|a| a.el == el && a.isotope == mass).count() >= k)
+        && d.atoms.iter().filter(|a| a.isotope != 0).all(|a| stated.iter().any(|x| x.0 == a.el && x.1 == a.isotope));
+    shows.then_some(d)
+}
+
+/// "¹⁸O-ethyl propan(¹⁸O₁)oate": the group is on the labelled oxygen of the acid, where
+/// "O-ethyl propan(¹⁸O₁)oate" has it on the other one (P-82.6.4).
+fn labelled_ester_oxygen(name: &str) -> Option<Doc> {
+    const SUP: &str = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+    let digits: String = name.chars().take_while(|c| SUP.contains(*c)).collect();
+    if digits.is_empty() {
+        return None;
+    }
+    let rest = &name[digits.len()..];
+    let (sym, tail) = ["O", "S", "Se", "Te"].iter().find_map(|s| rest.strip_prefix(s).and_then(|t| t.strip_prefix('-')).map(|t| (*s, t)))?;
+    let mass = digits.chars().filter_map(|c| SUP.chars().position(|d| d == c)).fold(0u16, |v, d| v.saturating_mul(10).saturating_add(d as u16));
+    let el = crate::elements::by_symbol(sym)?;
+    let mut d = labelled_structure(&format!("{sym}-{tail}"))?;
+    let adj = d.adjacency();
+    let xs: Vec<usize> = (0..d.atoms.len()).filter(|&i| d.atoms[i].el == el && d.atoms[i].isotope == mass && adj[i].len() == 1 && d.bonds[adj[i][0].1].order == 2).collect();
+    let [x] = xs[..] else { return None };
+    let c = adj[x][0].0;
+    let ys: Vec<usize> = adj[c].iter().filter(|y| y.0 != x && d.atoms[y.0].el == el && d.atoms[y.0].isotope == 0 && adj[y.0].len() == 2 && d.bonds[y.1].order == 1).map(|y| y.0).collect();
+    let [y] = ys[..] else { return None };
+    d.atoms[x].isotope = 0;
+    d.atoms[y].isotope = mass;
+    Some(d)
+}
+
+fn labelled_structure(name: &str) -> Option<Doc> {
+    let (d, drawn) = labelled_structure_plain(name)?;
+    // The configuration the name states, which may be there only by the nuclides: drawn once
+    // they are in place (P-82.4).
+    if drawn || crate::iupac::p8_naming() || crate::iupac::descriptor_letters(name).is_empty() {
+        return Some(d);
+    }
+    Some(crate::iupac::apply_name_descriptors(&d, name))
+}
+
+/// The structure, and whether the configuration the name states was drawn with the nuclides
+/// already in place.
+fn labelled_structure_plain(name: &str) -> Option<(Doc, bool)> {
+    if let Some(d) = labelled_ester_oxygen(name) {
+        return Some((d, false));
+    }
+    let tok = crate::iupac::nuclide_tokens(name)?;
+    let stated = crate::iupac::nuclides_of_tokens(&tok);
+    let shows = |d: &Doc| {
+        stated.iter().all(|&(el, mass, k)| d.atoms.iter().filter(|a| a.el == el && a.isotope == mass).count() >= k)
+            && d.atoms.iter().filter(|a| a.isotope != 0).all(|a| stated.iter().any(|x| x.0 == a.el && x.1 == a.isotope))
+    };
+    if let Some(d) = name_to_structure(&tok).filter(shows) {
+        return Some((d, true));
+    }
+    let (plain, loose) = crate::iupac::without_unlocated_tokens(&tok)?;
+    let d = name_to_structure(&plain)?;
+    crate::iupac::label_whole(&d, &loose).filter(shows).map(|d| (d, false))
 }
 
 /// "diethyl fumarate", "dimethyl maleate", "disodium fumarate": the esters and salts of the two
@@ -689,6 +766,38 @@ pub(crate) fn same_structure(a: &Doc, b: &Doc) -> bool {
         return a.atoms.len() == b.atoms.len() && same_structure_drawn(&fa, &fb);
     }
     false
+}
+
+/// `same_structure`, and the nuclides on the same atoms: an isotope label is part of what a
+/// name says (P-82), so "(1-¹³C)" and "(2-¹³C)" are not one compound.
+pub(crate) fn same_labelled(a: &Doc, b: &Doc) -> bool {
+    same_structure(a, b) && label_invariants(a) == label_invariants(b)
+}
+
+/// For each atom, what it is and what stands around it sphere by sphere, the nuclides counted
+/// in; sorted, so two drawings of one labelled compound give the same list.
+pub(crate) fn label_invariants(d: &Doc) -> Vec<u64> {
+    use std::hash::{Hash, Hasher};
+    let d = without_drawn_h(d).unwrap_or_else(|| d.clone());
+    let n = d.atoms.len();
+    let adj = d.adjacency();
+    let hash = |x: &dyn Fn(&mut std::collections::hash_map::DefaultHasher)| {
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        x(&mut h);
+        h.finish()
+    };
+    let mut inv: Vec<u64> = (0..n).map(|i| hash(&|h| (d.atoms[i].el, d.atoms[i].isotope, d.atoms[i].charge, adj[i].len()).hash(h))).collect();
+    for _ in 0..n.min(16) {
+        inv = (0..n)
+            .map(|i| {
+                let mut around: Vec<u64> = adj[i].iter().map(|x| inv[x.0]).collect();
+                around.sort();
+                hash(&|h| (inv[i], &around).hash(h))
+            })
+            .collect();
+    }
+    inv.sort();
+    inv
 }
 
 fn same_structure_inner(a: &Doc, b: &Doc) -> bool {

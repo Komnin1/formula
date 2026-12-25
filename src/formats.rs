@@ -123,6 +123,21 @@ fn parse_smiles_with(s: &str, orient: Option<&dyn Fn(&mut Doc)>) -> Result<Doc, 
                 let j = ch[i..].iter().position(|&x| x == ']').ok_or(tr("unclosed ["))? + i;
                 let inner: String = ch[i + 1..j].iter().collect();
                 i = j + 1;
+                // "[!13C]": no atom, but the nuclide of the atom it is written beside. The name
+                // reader's own notation for a nuclide descriptor ("(1-¹³C)"), which says what an
+                // atom is without knowing how many hydrogens it has.
+                if let Some(mark) = inner.strip_prefix('!') {
+                    let digits: String = mark.chars().take_while(|c| c.is_ascii_digit()).collect();
+                    let z = elements::by_symbol(&mark[digits.len()..]).ok_or(tr("unknown element"))?;
+                    let at = prev.ok_or(tr("branch before atom"))?;
+                    if d.atoms[at].el != z || d.atoms[at].isotope != 0 {
+                        return Err(tr("unknown element").into());
+                    }
+                    d.atoms[at].isotope = digits.parse().map_err(|_| tr("unknown element"))?;
+                    pending = None;
+                    pending_dir = None;
+                    continue;
+                }
                 let (z, is_arom, hcount, charge, iso, chirality) = parse_bracket(&inner)?;
                 let idx = d.add_atom(pos2(0.0, 0.0), z);
                 d.atoms[idx].charge = charge as i8;

@@ -2621,7 +2621,7 @@ fn split_at_bridges(d: &Doc) -> Vec<(Vec<Vec<usize>>, Vec<usize>, Vec<usize>)> {
 /// A number for each atom that is the same for atoms that stand alike in the structure: the
 /// atom's own kind, refined by its neighbours' numbers round after round. (Ring bonds count
 /// without their order, so that the two ways of drawing a benzene ring say the same.)
-fn atom_classes(d: &Doc) -> Vec<u64> {
+pub(crate) fn atom_classes(d: &Doc) -> Vec<u64> {
     use std::hash::{Hash, Hasher};
     let n = d.atoms.len();
     let adj = d.adjacency();

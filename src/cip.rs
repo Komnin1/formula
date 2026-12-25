@@ -34,6 +34,104 @@ struct Graph {
     z: Vec<u8>,
     adj: Vec<Vec<(usize, u8)>>,
     h: Vec<u8>,
+    /// What an implicit hydrogen counts as (its atomic number, 1; in `masses`, its rank).
+    hz: u8,
+    /// The same graph with each atom ranked by atomic number and then by mass number, for
+    /// rule 2: of two atoms alike by rule 1, the higher mass number comes first. Only where
+    /// the drawing has isotope labels.
+    masses: Option<Box<Graph>>,
+}
+
+/// A hydrogen isotope set aside while its compound is named: the atom it is on (by its place
+/// in the drawing, which every drawing cut from that one keeps), its mass number, where it was
+/// drawn and the bond it was drawn with.
+#[derive(Clone)]
+pub struct HydrogenIsotope {
+    pub on: (u32, u32),
+    pub mass: u16,
+    pub pos: egui::Pos2,
+    pub stereo: Stereo,
+    /// The bond was drawn from the atom to the hydrogen (its narrow end on the atom).
+    pub from_atom: bool,
+}
+
+/// The nuclides of the compound being named, which the namer works on without them: the
+/// hydrogen isotopes and, by the place of its atom, each other nuclide's mass number.
+#[derive(Clone, Default)]
+pub struct Nuclides {
+    pub hydrogens: Vec<HydrogenIsotope>,
+    pub others: Vec<((u32, u32), u16)>,
+}
+
+thread_local! {
+    /// The descriptors are still those of the labelled compound, which a nuclide may give a
+    /// stereocentre ("(1R)-(1-²H₁)ethan-1-ol").
+    static SET_ASIDE: std::cell::RefCell<Nuclides> = std::cell::RefCell::new(Nuclides::default());
+}
+
+pub fn place_key(p: egui::Pos2) -> (u32, u32) {
+    (p.x.to_bits(), p.y.to_bits())
+}
+
+/// Runs `f` with these nuclides set aside.
+pub fn with_nuclides_aside<T>(ns: Nuclides, f: impl FnOnce() -> T) -> T {
+    struct Back(Nuclides);
+    impl Drop for Back {
+        fn drop(&mut self) {
+            SET_ASIDE.with(|l| *l.borrow_mut() = std::mem::take(&mut self.0));
+        }
+    }
+    let _back = Back(SET_ASIDE.with(|l| std::mem::replace(&mut *l.borrow_mut(), ns)));
+    f()
+}
+
+/// The mass numbers of the hydrogen isotopes set aside from the atom drawn at `p`.
+pub fn hydrogen_isotopes_at(p: egui::Pos2) -> Vec<u16> {
+    let k = place_key(p);
+    SET_ASIDE.with(|l| l.borrow().hydrogens.iter().filter(|h| h.on == k).map(|h| h.mass).collect())
+}
+
+/// The mass number set aside from the atom drawn at `p`, 0 when it has none.
+pub fn nuclide_at(p: egui::Pos2) -> u16 {
+    let k = place_key(p);
+    SET_ASIDE.with(|l| l.borrow().others.iter().find(|x| x.0 == k).map_or(0, |x| x.1))
+}
+
+/// The drawing with the nuclides set aside from its atoms put back, the hydrogen isotopes
+/// drawn again after its own atoms. None when it has none of them.
+pub fn with_set_aside(d: &Doc) -> Option<Doc> {
+    let ns: Nuclides = SET_ASIDE.with(|l| l.borrow().clone());
+    if ns.hydrogens.is_empty() && ns.others.is_empty() {
+        return None;
+    }
+    let mut full = d.clone();
+    let mut any = false;
+    for (i, a) in d.atoms.iter().enumerate() {
+        let k = place_key(a.pos);
+        if let Some(x) = ns.others.iter().find(|x| x.0 == k).filter(|_| a.isotope == 0) {
+            full.atoms[i].isotope = x.1;
+            any = true;
+        }
+        for h in ns.hydrogens.iter().filter(|h| h.on == k) {
+            let j = full.add_atom(h.pos, 1);
+            full.atoms[j].isotope = h.mass;
+            let (x, y) = if h.from_atom { (i, j) } else { (j, i) };
+            full.add_bond(x, y, 1, h.stereo);
+            any = true;
+        }
+    }
+    any.then_some(full)
+}
+
+/// Twice the mass number of a labelled atom; for an unlabelled one, the same from its atomic
+/// weight, set just above or below the nearest mass number as the weight is.
+fn mass_rank(el: u8, isotope: u16) -> u16 {
+    if isotope != 0 {
+        return isotope * 2;
+    }
+    let w = crate::elements::ELEMENTS.get(el as usize).map_or(0.0, |e| e.mass);
+    let r = w.round();
+    (2.0 * r) as u16 + u16::from(w > r) - u16::from(w < r && r > 0.0)
 }
 
 #[derive(Clone)]
@@ -59,9 +157,20 @@ impl Graph {
             adj[b.a].push((b.b, o));
             adj[b.b].push((b.a, o));
         }
-        let z = d.atoms.iter().map(|a| a.el).collect();
-        let h = (0..n).map(|i| d.implicit_h(i).max(0) as u8).collect();
-        Graph { z, adj, h }
+        let z: Vec<u8> = d.atoms.iter().map(|a| a.el).collect();
+        let h: Vec<u8> = (0..n).map(|i| d.implicit_h(i).max(0) as u8).collect();
+        let mut masses = None;
+        if d.atoms.iter().any(|a| a.isotope != 0) {
+            let pair = |a: &crate::doc::Atom| (a.el, mass_rank(a.el, a.isotope));
+            let mut all: Vec<(u8, u16)> = d.atoms.iter().map(pair).chain(std::iter::once((1, mass_rank(1, 0)))).collect();
+            all.sort();
+            all.dedup();
+            if all.len() < 250 {
+                let rank = |p: (u8, u16)| all.iter().position(|x| *x == p).map_or(0, |k| k as u8 + 1);
+                masses = Some(Box::new(Graph { z: d.atoms.iter().map(|a| rank(pair(a))).collect(), adj: adj.clone(), h: h.clone(), hz: rank((1, mass_rank(1, 0))), masses: None }));
+            }
+        }
+        Graph { z, adj, h, hz: 1, masses }
     }
 
     fn children(&self, node: &Node) -> Vec<Node> {
@@ -92,7 +201,7 @@ impl Graph {
             }
         }
         for _ in 0..self.h[a] {
-            out.push(Node { atom: usize::MAX, z: 1, dup: false, path: Vec::new(), key: Vec::new() });
+            out.push(Node { atom: usize::MAX, z: self.hz, dup: false, path: Vec::new(), key: Vec::new() });
         }
         out.sort_by(|x, y| y.z.cmp(&x.z));
         out
@@ -101,9 +210,14 @@ impl Graph {
     /// Compare the branches starting at `a` and `b` (both attached to `centre`).
     /// `None` for a branch means an implicit hydrogen.
     fn compare(&self, centre: usize, a: Option<usize>, b: Option<usize>) -> Ordering {
+        // Rule 1 through the whole digraph; then rule 2, the mass numbers, in the same way.
+        self.compare_by(centre, a, b).then_with(|| self.masses.as_ref().map_or(Ordering::Equal, |g| g.compare_by(centre, a, b)))
+    }
+
+    fn compare_by(&self, centre: usize, a: Option<usize>, b: Option<usize>) -> Ordering {
         let root = |x: Option<usize>| match x {
             Some(x) => Node { atom: x, z: self.z[x], dup: false, path: vec![centre, x], key: Vec::new() },
-            None => Node { atom: usize::MAX, z: 1, dup: false, path: Vec::new(), key: Vec::new() },
+            None => Node { atom: usize::MAX, z: self.hz, dup: false, path: Vec::new(), key: Vec::new() },
         };
         let (ra, rb) = (root(a), root(b));
         if ra.z != rb.z {
@@ -174,6 +288,19 @@ impl Graph {
 
 /// Work out every R/S and E/Z descriptor the drawing defines.
 pub fn descriptors(d: &Doc) -> Descriptors {
+    // The drawing the namer works on stands for one with hydrogen isotopes: the descriptors
+    // are those of that one, for the atoms the two share.
+    if let Some(full) = with_set_aside(d) {
+        let n = d.atoms.len();
+        let mut out = descriptors_of(&full);
+        out.centres.retain(|&c, _| c < n);
+        out.bonds.retain(|&(a, b), _| a < n && b < n);
+        return out;
+    }
+    descriptors_of(d)
+}
+
+fn descriptors_of(d: &Doc) -> Descriptors {
     let g = Graph::new(d);
     let mut out = Descriptors::default();
     // Stereocentres: the narrow end of a wedged or hashed bond.

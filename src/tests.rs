@@ -771,7 +771,8 @@ fn names_found_wrong_by_the_full_check_of_the_multiplicative_names() {
         // Several anions with a multiplicative name are counted.
         ("[Na+].[Na+].[Na+].[Na+].CC(O)(P(=O)(O)O)P([O-])([O-])=O.CC(O)(P(=O)(O)O)P([O-])([O-])=O", "tetrasodium bis[dihydrogen (1-hydroxyethane-1,1-diyl)bis(phosphonate)]"),
         // An isotope label stands on the substitutive name, which numbers the whole structure.
-        ("[2H]c1ccc(cc1)C#Cc1ccccc1", "4-(2-phenylethynyl)(1-²H)benzene"),
+        // (Numbered as the unlabelled compound is, the nuclide last: P-82.5.)
+        ("[2H]c1ccc(cc1)C#Cc1ccccc1", "1-(2-phenylethynyl)(4-²H)benzene"),
         // Two charges on one atom cite its locant twice (P-72.2.2.1).
         ("[C-2](c1ccccc1)c1ccccc1", "diphenylmethanediide"),
         ("C[C-2]C", "propane-2,2-diide"),
@@ -785,8 +786,8 @@ fn names_found_wrong_by_the_full_check_of_the_multiplicative_names() {
         // group (P-31.1.4.3.4).
         ("OC1=C(C=C(C=C1OC(F)(F)F)C=1C=NC(=NC1)C#N)C=1C=NC(=NC1)C#N", "5,5′-[4-hydroxy-5-(trifluoromethoxy)-1,3-phenylene]di(pyrimidine-2-carbonitrile)"),
         ("OC(=O)c1ccc(cc1)-c1cc(O)cc(c1)-c1ccc(cc1)C(=O)O", "4,4′-(5-hydroxy-1,3-phenylene)dibenzoic acid"),
-        // A label outside the parent stands in front of the substitutive name.
-        ("[18O]=S(c1ccccc1)c1ccccc1", "(¹⁸O)(benzenesulfinyl)benzene"),
+        // A nuclide of the central unit stands before it (P-82.2.1).
+        ("[18O]=S(c1ccccc1)c1ccccc1", "1,1′-(¹⁸O)sulfinyldibenzene"),
     ] {
         let d = crate::formats::expand_labels(&crate::formats::parse_smiles(smiles).unwrap());
         assert_eq!(crate::names::structure_names(&d).0.as_deref(), Some(name), "{smiles}");
@@ -3225,7 +3226,8 @@ fn isotope_labelled_compounds_are_named() {
         ("CC[13CH2]C", "(2-¹³C)butane"),
         ("[13CH3]C(Cl)CCC", "2-chloro(1-¹³C)pentane"),
         ("[13CH3]CO", "(2-¹³C)ethan-1-ol"),
-        ("[13CH3][13CH2]O", "(1,2-¹³C₂)ethan-1-ol"),
+        // (Every carbon alike: no locants, P-82.6.1.3.)
+        ("[13CH3][13CH2]O", "(¹³C₂)ethanol"),
         ("CC[13CH2]C(=O)O", "(2-¹³C)butanoic acid"),
         ("C[13CH2]C(C)O", "(3-¹³C)butan-2-ol"),
         // The descriptor's parentheses count as a level for the marks around them, while the
@@ -3243,8 +3245,8 @@ fn isotope_labelled_compounds_are_named() {
     }
     // Labels this namer can't place yet (in the main group, or on groups that would be
     // multiplied): no name rather than one that leaves the label out.
-    assert_eq!(name("C[13CH2]C[15NH2]"), None);
-    assert_eq!(name("[18F]CC([18F])C(=O)O"), None);
+    assert_eq!(name("C[13CH2]C[15NH2]"), Some("(2-¹³C)propan-1-(¹⁵N)amine".into()));
+    assert_eq!(name("[18F]CC([18F])C(=O)O"), Some("2,3-di[(¹⁸F)fluoro]propanoic acid".into()));
     assert_eq!(name("CC[13CH3]"), Some("(1-¹³C)propane".into()));
     // The reader takes the older square-bracket descriptors as well as the parenthesised ones.
     let read = |n: &str| names::name_to_structure(n).and_then(|d| names::structure_to_name(&d));
@@ -3255,6 +3257,103 @@ fn isotope_labelled_compounds_are_named() {
     ] {
         assert_eq!(read(old).as_deref(), Some(want), "{old}");
     }
+}
+
+#[test]
+fn isotopic_descriptors_follow_p8() {
+    // IUPAC P-82: where the descriptor stands, when its locants and subscripts are cited, and
+    // which of two like groups is named as the suffix. Every name must read back to the
+    // structure it was made from, nuclides in place.
+    let name = |smi: &str| names::structure_to_name(&formats::parse_smiles(smi).unwrap());
+    let cases = [
+        // One nuclide on a parent whose places are all alike: no locant, and the subscript
+        // says that one atom of several is meant (P-82.6.1).
+        ("[2H]C1CCCC1", "(²H₁)cyclopentane"),
+        ("[14CH2]1CCCCC1", "(¹⁴C₁)cyclohexane"),
+        ("[3H]c1ccccc1", "(³H₁)benzene"),
+        ("[13CH3]C", "(¹³C₁)ethane"),
+        ("c1c[15n]ccn1", "(¹⁵N₁)pyrazine"),
+        ("[2H]c1cccc2ccccc12", "(1-²H)naphthalene"),
+        ("[2H]C1([2H])CCCC1", "(1,1-²H₂)cyclopentane"),
+        // A ring assembly and a mononuclear parent hydride keep their own names.
+        ("[2H]c1ccc(cc1)-c1ccccc1", "(4-²H)-1,1′-biphenyl"),
+        ("[2H]c1ccc(nc1)-c1ccccn1", "(5-²H)-2,2′-bipyridine"),
+        ("[2H][Si]([2H])([2H])c1ccccc1", "phenyl(²H₃)silane"),
+        // Labelled groups: a simple one keeps the multiplier of the unlabelled group
+        // (P-82.2.1), and is cited in the alphanumerical order of that group.
+        ("[13CH3]c1ccccc1[13CH3]", "1,2-di[(¹³C)methyl]benzene"),
+        ("OC(=O)CC(C([81Br])CC)C(C)C([81Br])C", "5-(⁸¹Br)bromo-3-[1-(⁸¹Br)bromopropyl]-4-methylhexanoic acid"),
+        ("CCCC(Br)COCC([81Br])CCC", "2-bromo-1-{[2-(⁸¹Br)bromopentyl]oxy}pentane"),
+        ("Clc1ccc(OCCCC([2H])C[2H])cc1", "1-chloro-4-[(4,5-²H₂)pentyloxy]benzene"),
+        // The suffix: the descriptor stands before it, and its carbon is the suffix's own.
+        ("[18OH]c1ccccc1", "phen(¹⁸O)ol"),
+        ("CO[13C](=O)c1ccccc1", "methyl benzene(¹³C)carboxylate"),
+        ("CN[13C](=O)c1ccccc1", "N-methylbenzene(¹³C)carboxamide"),
+        ("CC(C)(C)O[13C](=O)C1CCCCC1", "tert-butyl cyclohexane(¹³C)carboxylate"),
+        ("C[13C](=O)Cl", "(1-¹³C)acetyl chloride"),
+        ("N[13C](=O)N", "(¹³C)urea"),
+        ("CCS(=O)(=O)[18OH]", "ethane(¹⁸O₁)sulfonic acid"),
+        ("[O-][N+](=[18O])c1ccccc1", "(¹⁸O₁)nitrobenzene"),
+        // The oxygen atoms of an acid are alike; those of an ester are not, and the nuclide
+        // itself is the locant of the alkyl group on a labelled oxygen (P-82.6.4).
+        ("CC(=O)[18OH]", "(¹⁸O₁)acetic acid"),
+        ("CC(=[18O])O", "(¹⁸O₁)acetic acid"),
+        ("CC(=O)[18O-].[Na+]", "sodium (¹⁸O₁)acetate"),
+        ("CCC(=O)[18O]CC", "¹⁸O-ethyl propan(¹⁸O₁)oate"),
+        ("CCC(=[18O])OCC", "O-ethyl propan(¹⁸O₁)oate"),
+        ("CC(=O)[18O]CC", "¹⁸O-ethyl (¹⁸O₁)acetate"),
+        // A hydrogen nuclide on a heteroatom, with the atom's own nuclide (P-82.2.5).
+        ("CC(=O)[18O][2H]", "(¹⁸O-²H,¹⁸O)acetic acid"),
+        ("CC(=[18O])O[2H]", "(O-²H,¹⁸O)acetic acid"),
+        ("[2H][15NH]c1ccccc1", "(¹⁵N-²H₁,¹⁵N)aniline"),
+        // Like groups labelled unlike: the most modified one is the suffix, the others are
+        // prefixes (P-82.2.2.2); labelled alike, the suffix is multiplied with its descriptor.
+        ("OC(=O)C1(CCCCC1)C(=O)[18OH]", "1-carboxycyclohexane-1-(¹⁸O₁)carboxylic acid"),
+        ("OC(=O)CCC(=O)[18OH]", "3-carboxypropan(¹⁸O₁)oic acid"),
+        ("OC(=O)CCC(=O)O[2H]", "3-carboxypropan(²H)oic acid"),
+        ("OC(=O)CC(=O)[18OH]", "carboxy(¹⁸O₁)acetic acid"),
+        ("OCCC[18OH]", "3-hydroxypropan-1-(¹⁸O)ol"),
+        ("NCC[15NH2]", "2-aminoethan-1-(¹⁵N)amine"),
+        ("[18OH]C(=O)CCC(=[18O])[18OH]", "3-(¹⁸O₁)carboxypropan(¹⁸O₂)oic acid"),
+        ("OC(=O)c1ccc(cc1)S(=O)(=O)[18OH]", "4-(¹⁸O₁)sulfobenzoic acid"),
+        ("[18OH]C(=O)CCC(=O)[18OH]", "butanedi[(¹⁸O₁)oic acid]"),
+        ("[2H]OCCCO[2H]", "propane-1,3-di[(²H)ol]"),
+        ("[15NH2]CC[15NH2]", "ethane-1,2-di[(¹⁵N)amine]"),
+        ("[18OH]C(=O)c1ccc(cc1)C(=O)[18OH]", "benzene-1,4-di[(¹⁸O₁)carboxylic acid]"),
+        ("O[14C](=O)C1(CCCCC1)[14C](=O)O", "cyclohexane-1,1-di[(¹⁴C)carboxylic acid]"),
+        // The parent with more nuclides (P-44.4.1.11); then lowest locants for the labelled
+        // groups, for the nuclide of higher atomic number and of higher mass (P-45.4).
+        ("[13CH3]OC", "methoxy(¹³C)methane"),
+        ("OCC(CC(CCC)C[14CH3])CC(CCC)C[13CH3]", "4-(2-¹³C)ethyl-2-[2-(2-¹⁴C)ethylpentyl]heptan-1-ol"),
+        ("[13CH3]OCCNCC[18O]C", "2-(¹³C)methoxy-N-[2-(¹⁸O)methoxyethyl]ethan-1-amine"),
+        // A multiplicative name: in the unit, or before the central group.
+        ("[2H]c1ccc(cc1)S(=O)c1ccc([2H])cc1", "1,1′-sulfinyldi[(4-²H)benzene]"),
+        ("[13CH3]C(=O)OC(=O)[13CH3]", "(2-¹³C)acetic anhydride"),
+        // Stereodescriptors come first (P-82.4), and a heavier nuclide ranks above a lighter
+        // one of the same element, the unlabelled atom by its natural mass (P-92.3).
+        ("C/C=C/[2H]", "(1E)-(1-²H₁)prop-1-ene"),
+        ("C[C@@]([2H])(O)CC", "(2R)-(2-²H)butan-2-ol"),
+        ("[125I]C[C@@H](CI)O", "(2S)-1-(¹²⁵I)iodo-3-iodopropan-2-ol"),
+    ];
+    for (smi, want) in cases {
+        assert_eq!(name(smi).as_deref(), Some(want), "{smi}");
+        let back = names::name_to_structure(want).unwrap_or_else(|| panic!("couldn't read {want}"));
+        assert_eq!(names::structure_to_name(&back).as_deref(), Some(want), "{want} read back");
+    }
+    // Deuterium does not change which of two carbon groups ranks first (rule 1 comes before
+    // the masses), so this double bond is Z.
+    assert_eq!(name("C/C=C(\\C=C\\C(=O)O)/C([2H])([2H])[2H]").as_deref(), Some("(2E,4Z)-4-(²H₃)methylhexa-2,4-dienoic acid"));
+    // A configuration the name states is drawn whichever way the nuclides are written.
+    let read = |n: &str| names::name_to_structure(n).and_then(|d| names::structure_to_name(&d));
+    assert_eq!(read("(2S)-[2-²H]butan-2-ol").as_deref(), Some("(2S)-(2-²H)butan-2-ol"));
+    assert_eq!(read("(1Z)-(1-²H₁)prop-1-ene").as_deref(), Some("(1Z)-(1-²H₁)prop-1-ene"));
+    // Names that say too little are not read: two nuclides on a ring need locants, and so
+    // does one on a chain whose carbons differ.
+    for bad in ["(²H₂)benzene", "(¹³C₁)propane", "(¹³C)ethylbenzene"] {
+        assert!(names::name_to_structure(bad).is_none(), "{bad}");
+    }
+    // A substituted group is enclosed before "oxy", labelled or not (P-16.5.1).
+    assert_eq!(name("ClCCCCCOc1ccccc1").as_deref(), Some("[(5-chloropentyl)oxy]benzene"));
 }
 
 #[test]
@@ -7030,7 +7129,7 @@ fn names_of_published_compound_classes() {
         ("CC(C)S1(=O)=NC=Cc2cc(F)ccc21", "6-fluoro-1-(propan-2-yl)-1λ⁶,2-benzothiazin-1-one"),
         ("C1=CNSc2ccccc21", "2H-1,2-benzothiazine"),
         ("[2H]C(OC)c1ccccc1", "[methoxy(²H₁)methyl]benzene"),
-        ("OC(=O)c1ccc(OC([2H])([2H])[2H])cc1", "4-[(²H₃)methoxy]benzoic acid"),
+        ("OC(=O)c1ccc(OC([2H])([2H])[2H])cc1", "4-(²H₃)methoxybenzoic acid"),
         // A fusion name now that a ring iodine can be a component's heteroatom: the λ³ iodine
         // of a dibenzoiodole, with its indicated hydrogen (P-25.3.1.3, P-22.2.7.1).
         ("c1ccc2c(c1)I(OC(C)=O)c1ccccc12", "5-(acetyloxy)-5H-5λ³-dibenzo[b,d]iodole"),
@@ -8751,7 +8850,8 @@ fn p1_names_without_locants_and_heteroatom_halides() {
         // The centre of a multiplicative name keeps the locants it is read by.
         ("c1ccccc1C#Cc1ccccc1", "1,1′-(ethyne-1,2-diyl)dibenzene"),
         ("CN(C)P(N(C)C)N(C)C", "hexamethylphosphorous triamide"),
-        ("OCc1c([2H])c([2H])c([2H])c([2H])c1[2H]", "[(2,3,4,5,6-²H₅)phenyl]methanol"),
+        // (A group labelled throughout has no locants: P-82.6.1.3.)
+        ("OCc1c([2H])c([2H])c([2H])c([2H])c1[2H]", "(²H₅)phenylmethanol"),
     ] {
         let d = formats::parse_smiles(smi).unwrap();
         assert_eq!(crate::names::structure_names(&d).0.as_deref(), Some(want), "{smi}");

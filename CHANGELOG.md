@@ -13,6 +13,24 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.176
+
+Isotopically substituted compounds (P-82): a drawn structure with nuclides is named as the 2013 recommendations give it, and those names are read. All 103 labelled structures of the test set are named, 93 of them letter for letter; in the literature set 22 more structures get a name.
+
+- The nuclide descriptor stands before the part of the name it belongs to (P-82.2.1): before the parent ("(2-¹³C)butane"), a group ("4-(²H₃)methoxybenzoic acid", "2-(¹³C)methoxy-N-[2-(¹⁸O)methoxyethyl]ethan-1-amine"), the suffix ("phen(¹⁸O)ol", "(2-¹³C)propan-1-(¹⁵N)amine", "benzene(¹³C)carbonitrile", "N-methylbenzene(¹³C)carboxamide") or the central group of a multiplicative name ("1,1′-(¹⁸O)sulfinyldibenzene").
+- Locants and subscripts are cited only where they are needed (P-82.6.1): none where the parent has one atom of the element or every place is labelled ("(¹³C₂)ethanol"); one nuclide on a parent whose places are all alike takes the subscript and no locant ("(²H₁)cyclopentane", "(¹⁴C₁)cyclohexane", "(³H₁)benzene").
+- A hydrogen nuclide on a heteroatom is cited with that atom as its locant, and with the atom's own nuclide where it has one (P-82.2.5): "(O-²H)acetic acid", "(¹⁸O-²H,¹⁸O)acetic acid", "(N-²H₂)aniline".
+- The two oxygen atoms of an acid are one place ("(¹⁸O₁)acetic acid", "ethane(¹⁸O₁)sulfonic acid", "sodium (¹⁸O₁)acetate"). In an ester they differ, and the alkyl group is cited with its oxygen (P-82.6.4): "O-ethyl propan(¹⁸O₁)oate" for the carbonyl oxygen, "¹⁸O-ethyl propan(¹⁸O₁)oate" for the other.
+- Like groups labelled unlike: the most modified one is the suffix and the others become prefixes (P-82.2.2.2): "3-carboxypropan(¹⁸O₁)oic acid", "1-carboxycyclohexane-1-(¹⁸O₁)carboxylic acid", "3-hydroxypropan-1-(¹⁸O)ol", "2-aminoethan-1-(¹⁵N)amine". Labelled alike, the suffix is multiplied with its descriptor: "butanedi[(¹⁸O₁)oic acid]", "cyclohexane-1,1-di[(¹⁴C)carboxylic acid]", "ethane-1,2-di[(¹⁵N)amine]".
+- A labelled simple group keeps the multiplier of the unlabelled one and its place in alphanumerical order: "1,2-di[(¹³C)methyl]benzene", "2,3-di[(¹⁸F)fluoro]propanoic acid".
+- Numbering and the choice of parent: nuclides take low locants after everything else (P-82.5), "1-(2-phenylethynyl)(4-²H)benzene"; of like parents the one with more nuclides, then of higher atomic number, then of higher mass is chosen (P-44.4.1.11), "methoxy(¹³C)methane"; then lowest locants go to the labelled groups (P-45.4).
+- Configuration: a heavier nuclide ranks above a lighter one of the same element, and an unlabelled atom counts by its natural mass (P-92.3), so a configuration that exists only through a nuclide is named: "(1R)-(1-²H₁)ethan-1-ol", "(1E)-(1-²H₁)prop-1-ene", "(2S)-1-(¹²⁵I)iodo-3-iodopropan-2-ol". The stereodescriptor comes first (P-82.4). Fixed with it: a (²H₃)methyl group could change the E or Z of its double bond.
+- Ring assemblies, mononuclear parent hydrides and names made by their own rules take descriptors too: "(4-²H)-1,1′-biphenyl", "(5-²H)-2,2′-bipyridine", "phenyl(²H₃)silane", "(2-¹³C)acetic anhydride", "(1-¹³C)acetyl chloride", "(¹³C)urea". A benzene acid, ester, amide or nitrile with a nuclide in the group is named on benzene: "methyl benzene(¹³C)carboxylate".
+- Read: all the forms above, the older square brackets, a nuclide standing as a locant ("¹⁸O-ethyl …"), and the configuration a labelled name states, which used to be dropped. Names that say too little are not read: "(²H₂)benzene", "(¹³C₁)propane".
+- A substituted group is enclosed before "oxy", labelled or not: "[(5-chloropentyl)oxy]benzene" (was "(5-chloropentyloxy)benzene"), "2-bromo-1-{[2-(⁸¹Br)bromopentyl]oxy}pentane".
+- Fixed: a group drawn in one line with a double bond could not be given the E or Z that a name states; it is now turned so that it can.
+- Not done yet: labelled water, ammonia, hydrogen halides and carbon dioxide; a labelled central group ("oxy", "methylene") of a multiplicative name; urea with two unlike nuclides; labelled hydro prefixes (P-82.2.3); anhydrides with one acid labelled. The square-bracket names of isotopically labelled compounds (P-83) are read as the substituted compound, which is all a drawing can say. Labelled compounds take longer to name than unlabelled ones, and long labelled names with many stereodescriptors take seconds to read.
+
 ## 0.0.175
 
 The compounds of P-8 without their isotope labels: every structure of the chapter's examples is named in its unlabelled form and read back, which is the ground the labelled names will be built on.
