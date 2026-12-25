@@ -5231,7 +5231,11 @@ fn the_imines_and_other_parents_of_nitrogen() {
         ("CONC", "N-methoxymethanamine"),
         // Azoxy compounds are the oxides of diazenes (P-68.3.1.3.3.1).
         ("C1(=CC=CC=C1)N=[N+](C1=CC=CC=C1)[O-]", "(\u{39e})-diphenyldiazene oxide"),
-        ("ClC1=C(C=CC2=CC=CC=C12)N=[N+](C1=CC=CC=C1)[O-]", "(1\u{39e})-(1-chloronaphthalen-2-yl)(phenyl)diazene 2-oxide"),
+        // (Unlike sides: the oxide has a locant and so have the groups; a name without them
+        // says that the place of the oxygen is not known, P-68.3.1.3.3.1.)
+        ("ClC1=C(C=CC2=CC=CC=C12)N=[N+](C1=CC=CC=C1)[O-]", "(1\u{39e})-1-(1-chloronaphthalen-2-yl)-2-phenyldiazene 2-oxide"),
+        ("[O-][N+](=Nc1ccccc1)c1ccc2ccccc2c1Cl", "(1\u{39e})-1-(1-chloronaphthalen-2-yl)-2-phenyldiazene 1-oxide"),
+        ("C[N+]([O-])=NCC", "(1\u{39e})-1-ethyl-2-methyldiazene 2-oxide"),
         // Formazan, numbered along its chain (P-68.3.1.3.5).
         ("N=NC=NN", "formazan"),
         ("C1(=CC=CC=C1)C(N=N)=NNC1=CC=CC=C1", "3,5-diphenylformazan"),
@@ -6867,7 +6871,7 @@ fn names_of_published_compound_classes() {
         ("CC(=O)C[NH+](C)C.[Cl-]", "N,N-dimethyl-2-oxopropan-1-aminium chloride"),
         ("[NH3+]CC(=O)[O-]", "azaniumylacetate"),
         ("CC(=O)c1c([O-])cc(C)oc1=O.[Na+]", "sodium 3-acetyl-6-methyl-2-oxo-2H-pyran-4-olate"),
-        ("Cc1cc[n+]([O-])cc1", "4-methyl-1-oxidopyridin-1-ium"),
+        ("Cc1cc[n+]([O-])cc1", "4-methylpyridine 1-oxide"),
         ("NC(=N)Nc1ccccc1", "N-phenylguanidine"),
         ("CN(C)C(=N)NC(N)=N", "N′-carbamimidoyl-N,N-dimethylguanidine"),
         ("NC(=N)c1ccncc1", "pyridine-4-carboximidamide"),
@@ -9138,6 +9142,126 @@ fn parent_hydrides_of_p2_left_over_are_named() {
     let a = crate::names::name_to_structure("tribenzo[c,d′,e]benzo[1,2-a:4,5-a′]di[7]annulene").expect("reads");
     let b = crate::names::name_to_structure("tribenzo[c,d′,e]benzo[1,2-a:5,4-a′]di[7]annulene").expect("reads");
     assert!(!crate::names::same_structure(&crate::formats::expand_labels(&a), &crate::formats::expand_labels(&b)));
+    // The structures of the labelled compounds of P-8 without their labels. "Anisole" is the
+    // name of the unsubstituted ether only (P-34.1.1.4, P-63.2.3).
+    for (smiles, name) in [("COc1ccccc1", "anisole"), ("COc1ccc(Cl)cc1", "1-chloro-4-methoxybenzene"), ("COc1ccccc1OC", "1,2-dimethoxybenzene")] {
+        let d = crate::formats::expand_labels(&crate::formats::parse_smiles(smiles).unwrap());
+        assert_eq!(crate::names::structure_names(&d).0.as_deref(), Some(name), "{smiles}");
+        let back = crate::names::name_to_structure(name).unwrap_or_else(|| panic!("{name} does not read"));
+        assert!(crate::names::same_structure(&crate::formats::expand_labels(&back), &d), "{name} reads as another structure");
+    }
+    // The systematic names of the benzene acids and their relatives, which the labelled names
+    // are built on (P-82.6.3.2), are read; and an azoxy name without locants is read too.
+    for (name, smiles) in [
+        ("benzenecarboxylic acid", "OC(=O)c1ccccc1"),
+        ("benzenecarbonitrile", "N#Cc1ccccc1"),
+        ("benzenecarbaldehyde", "O=Cc1ccccc1"),
+        ("benzenecarboxamide", "NC(=O)c1ccccc1"),
+        ("benzenecarbohydrazide", "NNC(=O)c1ccccc1"),
+        ("methyl benzenecarboxylate", "COC(=O)c1ccccc1"),
+        ("4-methylbenzenecarboxylic acid", "Cc1ccc(C(=O)O)cc1"),
+        ("methoxybenzene", "COc1ccccc1"),
+        ("(2-chlorophenyl)(2,4-dichlorophenyl)diazene oxide", "[O-][N+](C1=C(Cl)C=CC=C1)=NC1=C(Cl)C=C(Cl)C=C1"),
+        ("1-(1-chloronaphthalen-2-yl)-2-phenyldiazene 2-oxide", "ClC1=C(C=CC2=CC=CC=C12)N=[N+](C1=CC=CC=C1)[O-]"),
+    ] {
+        let d = crate::formats::expand_labels(&crate::formats::parse_smiles(smiles).unwrap());
+        let back = crate::names::name_to_structure(name).unwrap_or_else(|| panic!("{name} does not read"));
+        assert!(crate::names::same_structure(&crate::formats::expand_labels(&back), &d), "{name} reads as another structure");
+    }
+    // The oxide of a ring nitrogen or of an imine is named by functional class (P-62.5,
+    // P-74.2.1.2): the zwitterion name is never the preferred one. The oxide is the senior
+    // class, so an acid is a prefix beside it (the example of P-83.1.2.2 without its label).
+    for (smiles, name) in [
+        ("[O-][n+]1ccccc1", "pyridine 1-oxide"),
+        ("C[N+]1([O-])CCOCC1", "4-methylmorpholine 4-oxide"),
+        ("[O-][n+]1ccc(cc1)[N+](=O)[O-]", "4-nitropyridine 1-oxide"),
+        ("CC(C(=O)O)Nc1cncc[n+]1[O-]", "2-[(1-carboxyethyl)amino]pyrazine 1-oxide"),
+        ("Cc1ccnc[n+]1[O-]", "6-methylpyrimidine 1-oxide"),
+        ("[O-][n+]1ccn(C)c1", "1-methyl-1H-imidazole 3-oxide"),
+        ("CC1(C)CCC=[N+]1[O-]", "2,2-dimethyl-3,4-dihydro-2H-pyrrole 1-oxide"),
+        ("[O-][N+]12CCC(CC1)CC2", "1-azabicyclo[2.2.2]octane 1-oxide"),
+        ("CC(C)=[N+](C)[O-]", "N-methylpropan-2-imine N-oxide"),
+        ("C=[N+](Cl)[O-]", "N-chloromethanimine N-oxide"),
+        // two oxides, and a betaine whose O⁻ is on carbon, keep their names
+        ("[O-][n+]1cc[n+]([O-])cc1", "1,4-dioxidopyrazine-1,4-diium"),
+        ("[O-]c1ccc[n+](C)c1", "1-methylpyridin-1-ium-3-olate"),
+    ] {
+        let d = crate::formats::expand_labels(&crate::formats::parse_smiles(smiles).unwrap());
+        assert_eq!(crate::names::structure_names(&d).0.as_deref(), Some(name), "{smiles}");
+        let back = crate::names::name_to_structure(name).unwrap_or_else(|| panic!("{name} does not read"));
+        assert!(crate::names::same_structure(&crate::formats::expand_labels(&back), &d), "{name} reads as another structure");
+    }
+    // The usual spellings of the same are read, and a suffix may stand before the oxide.
+    for (name, smiles) in [
+        ("pyridine N-oxide", "[O-][n+]1ccccc1"),
+        ("pyridine-N-oxide", "[O-][n+]1ccccc1"),
+        ("4-methylmorpholine N-oxide", "C[N+]1([O-])CCOCC1"),
+        ("trimethylamine N-oxide", "C[N+](C)(C)[O-]"),
+        ("quinoline N-oxide", "[O-][n+]1cccc2ccccc12"),
+        ("pyridine-4-carboxylic acid 1-oxide", "[O-][n+]1ccc(cc1)C(=O)O"),
+        ("quinolin-8-ol 1-oxide", "Oc1cccc2ccc[n+]([O-])c12"),
+        ("4-methylpyrimidine 3-oxide", "Cc1ccnc[n+]1[O-]"),
+        ("1-oxidopyridin-1-ium", "[O-][n+]1ccccc1"),
+    ] {
+        let d = crate::formats::expand_labels(&crate::formats::parse_smiles(smiles).unwrap());
+        let back = crate::names::name_to_structure(name).unwrap_or_else(|| panic!("{name} does not read"));
+        assert!(crate::names::same_structure(&crate::formats::expand_labels(&back), &d), "{name} reads as another structure");
+    }
+    // Spellings of the unlabelled forms of the P-8 examples, and their relatives: an acid ester
+    // with "hydrogen" and its salt (P-65.6.3.2.3), the retained names of the diacids, "O-" on a
+    // plain ester (P-82.6.4), "di(…) peroxide", groups on the nitrogen of an amino acid.
+    for (name, smiles) in [
+        ("ethyl hydrogen butanedioate", "CCOC(=O)CCC(=O)O"),
+        ("sodium ethyl butanedioate", "[Na+].CCOC(=O)CCC(=O)[O-]"),
+        ("sodium ethyl succinate", "[Na+].CCOC(=O)CCC(=O)[O-]"),
+        ("methyl dihydrogen benzene-1,3,5-tricarboxylate", "COC(=O)c1cc(cc(c1)C(=O)O)C(=O)O"),
+        ("diethyl succinate", "CCOC(=O)CCC(=O)OCC"),
+        ("dimethyl terephthalate", "COC(=O)c1ccc(cc1)C(=O)OC"),
+        ("methyl hydrogen phthalate", "COC(=O)c1ccccc1C(=O)O"),
+        ("diethyl oxalate", "CCOC(=O)C(=O)OCC"),
+        ("O-ethyl propanoate", "CCOC(=O)CC"),
+        ("O-ethyl O-methyl carbonate", "CCOC(=O)OC"),
+        ("di(benzoyl) peroxide", "O=C(OOC(=O)c1ccccc1)c1ccccc1"),
+        ("N-(pyrazin-2-yl)alanine", "CC(Nc1cnccn1)C(=O)O"),
+        ("N-phenylalanine", "CC(Nc1ccccc1)C(=O)O"),
+        ("N,N-dimethylglycine", "CN(C)CC(=O)O"),
+        ("N-acetyl-N-methylalanine", "CC(N(C)C(C)=O)C(=O)O"),
+        // these keep their own meaning
+        ("O-ethyl ethanethioate", "CCOC(C)=S"),
+        ("potassium hydrogen phthalate", "[K+].[O-]C(=O)c1ccccc1C(=O)O"),
+        ("ethyl methyl butanedioate", "CCOC(=O)CCC(=O)OC"),
+    ] {
+        let d = crate::formats::expand_labels(&crate::formats::parse_smiles(smiles).unwrap());
+        let back = crate::names::name_to_structure(name).unwrap_or_else(|| panic!("{name} does not read"));
+        assert!(crate::names::same_structure(&crate::formats::expand_labels(&back), &d), "{name} reads as another structure");
+    }
+    // A substituted methyl group written without its parentheses is one group, not a group at
+    // the locant and a methyl put where there is room.
+    for (name, smiles) in [
+        ("3-acetoxymethyl-5-nitropyridine", "CC(=O)OCc1cncc(c1)[N+](=O)[O-]"),
+        ("3-acetoxymethyl-5-nitropyridine-N-oxide", "CC(=O)OCc1c[n+]([O-])cc(c1)[N+](=O)[O-]"),
+        ("1-bromo-4-chloromethylbenzene", "ClCc1ccc(Br)cc1"),
+        ("4-hydroxymethylphenol", "OCc1ccc(O)cc1"),
+        ("3-chloromethylheptane", "CCCCC(CC)CCl"),
+        ("3-(4-hydroxymethylphenyl)propanoic acid", "OCc1ccc(CCC(=O)O)cc1"),
+        // and the forms with no locant at all still read
+        ("aminoacetic acid", "NCC(=O)O"),
+        ("chlorobenzene", "Clc1ccccc1"),
+        ("tetrachloroethene", "ClC(Cl)=C(Cl)Cl"),
+    ] {
+        let d = crate::formats::expand_labels(&crate::formats::parse_smiles(smiles).unwrap());
+        let back = crate::names::name_to_structure(name).unwrap_or_else(|| panic!("{name} does not read"));
+        assert!(crate::names::same_structure(&crate::formats::expand_labels(&back), &d), "{name} reads as another structure");
+    }
+    // A carbonate after two cations is the plain anion, not an ester of the second metal.
+    assert_eq!(crate::names::name_to_structure("rhodium(III) sodium carbonate").map(|d| d.atoms.iter().filter(|a| a.el == 11).count()), Some(1));
+    // The esters and salts of fumaric and maleic acid keep the configuration the name states.
+    for (name, want) in [("diethyl fumarate", "diethyl (2E)-but-2-enedioate"), ("dimethyl maleate", "dimethyl (2Z)-but-2-enedioate"), ("disodium fumarate", "disodium (2E)-but-2-enedioate")] {
+        let d = crate::names::name_to_structure(name).unwrap_or_else(|| panic!("{name} does not read"));
+        assert_eq!(crate::names::structure_names(&crate::formats::expand_labels(&d)).0.as_deref(), Some(want), "{name}");
+    }
+    // An oxide on sulfur is not this: the name is left to the other readers.
+    assert!(crate::names::name_to_structure("thiophene 1-oxide").is_none_or(|d| !d.atoms.iter().any(|a| a.el == 7)));
     // A spiro name whose locant runs overlap is no three-component name; it must not stop the
     // reader (it did, on a name printed with a stray space).
     let _ = crate::names::name_to_structure("5-benzyl-1',5-dimethyl-3-(trifluoromethyl)-2,3,3a,6a-tetrahydro-4H-spiro[cyclopenta[c] pyrrole-1,3'-indoline]-2',4,6(5H)-trione");

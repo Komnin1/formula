@@ -321,6 +321,21 @@ fn organic_anion(s: &str) -> Option<Anion> {
         (0, s)
     };
     let s_low = s.to_lowercase();
+    // The anion of an acid ester, "ethyl butanedioate" in "sodium ethyl butanedioate"
+    // (P-65.6.3.2.3): the ester that keeps its last hydrogen, "ethyl hydrogen butanedioate".
+    if keep == 0 && !s_low.ends_with(" phosphate") && !s_low.ends_with(" sulfate") && !s_low.ends_with("phosphonate") {
+        if let Some((head, last)) = s.rsplit_once(' ').filter(|(h, l)| l.to_lowercase().ends_with("ate") && !h.to_lowercase().ends_with("hydrogen")) {
+            if let Some(d) = crate::names::name_to_structure(&format!("{head} hydrogen {last}")) {
+                let d = formats::expand_labels(&d);
+                let sites = acid_sites(&d, false);
+                // (An ester, in one piece and with no charge: "sodium carbonate" after another
+                // cation is no ester of sodium.)
+                if sites.len() == 1 && d.atoms.iter().all(|a| a.charge == 0 && !is_metal(a.el)) {
+                    return Some(Anion::Organic(d, sites, 0));
+                }
+            }
+        }
+    }
     if s.contains(' ') && !s.contains(',') && !s.contains('-') && !s.ends_with(" phosphate") && !s.ends_with(" sulfate") && !s.ends_with("phosphonate") {
         return None;
     }

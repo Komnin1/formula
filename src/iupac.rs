@@ -2132,6 +2132,10 @@ fn read_poly_ester(words: &[&str]) -> Option<String> {
     // ("1-benzyl 2-tert-butyl"), written when the groups differ and the acid groups are not
     // alike, they go by the locant, lowest first, as the marks do.
     let one = |w: &str| -> Option<Vec<String>> {
+        // An acid group that keeps its hydrogen: "ethyl hydrogen butanedioate" (P-65.6.3.2.3).
+        if let Some(k) = ["hydrogen", "dihydrogen", "trihydrogen"].iter().position(|h| *h == w) {
+            return Some(vec![String::new(); k + 1]);
+        }
         let mut c = Cur::new(w);
         match substituent(&mut c, 0).filter(|_| c.done()) {
             Some((k, g)) => Some(vec![g; k]),
@@ -2158,7 +2162,7 @@ fn read_poly_ester(words: &[&str]) -> Option<String> {
             groups = with.into_iter().map(|p| p.1).collect();
         }
     }
-    if groups.len() < 2 {
+    if groups.len() < 2 || groups.iter().all(|g| g.is_empty()) {
         return None;
     }
     // The acid groups are marked, as they are for an anion named alone, and each mark
@@ -2549,18 +2553,14 @@ pub(crate) fn sulfine_oxide_structure(name: &str) -> Option<Doc> {
 
 /// The structure for a systematic name, checked for impossible valences.
 pub fn name_to_structure(name: &str) -> Option<Doc> {
-    // "… N-oxide": the amine with an O⁻ on its one tertiary N.
-    if let Some(base) = name.strip_suffix(" N-oxide").or_else(|| name.strip_suffix(" n-oxide")) {
-        let mut d = name_to_structure(base)?;
-        let [n] = tertiary_amines(&d)[..] else { return None };
-        d.atoms[n].charge = 1;
-        let p = d.atoms[n].pos;
-        let mut oxygen = crate::doc::Atom::new(p + egui::vec2(0.0, 1.0), 8);
-        oxygen.charge = -1;
-        d.atoms.push(oxygen);
-        let o = d.atoms.len() - 1;
-        d.bonds.push(crate::doc::Bond { a: n, b: o, order: 1, stereo: Default::default(), dbl: Default::default(), color: None, extra: None });
-        return Some(d);
+    // "… N-oxide", "… 1-oxide": the amine, imine or ring nitrogen with an O⁻ on it.
+    if name.to_lowercase().ends_with("-oxide") {
+        if let Some(d) = read_n_oxide(name) {
+            return Some(d);
+        }
+        if name.ends_with(" N-oxide") || name.ends_with(" n-oxide") {
+            return None;
+        }
     }
     // "…nitrile oxide": the nitrile with an O⁻ on its one nitrile nitrogen (P-66.5.4.1).
     if let Some(base) = name.strip_suffix(" oxide").filter(|b| b.ends_with("nitrile")) {
@@ -2746,6 +2746,14 @@ const BENZENE_PARENTS: &[(&str, &str)] = &[
     ("benzonitrile", "C#N"),
     ("benzamide", "C(N)=O"),
     ("benzohydrazide", "C(=O)NN"),
+    // The systematic names of the same, which a name takes where the retained one cannot be
+    // used: with an isotope label in the group ("benzene(13C)carboxylic acid", P-82.6.3.2).
+    ("benzenecarboxylic acid", "C(=O)O"),
+    ("benzenecarbaldehyde", "C=O"),
+    ("benzenecarbonitrile", "C#N"),
+    ("benzenecarboxamide", "C(N)=O"),
+    ("benzenecarbohydrazide", "C(=O)NN"),
+    ("benzenecarboxylate", "C(=O)O*"),
     ("benzenecarbothialdehyde", "C=S"),
     ("benzenecarboselenaldehyde", "C=[Se]"),
     ("benzenecarbotelluraldehyde", "C=[Te]"),
@@ -4615,6 +4623,11 @@ fn place_prefixes(sk: &mut Skel, list: &[Pref], first_taken: bool, held: Option<
                 x => locs.push(x.trim_end_matches('\'').parse().ok()?),
             }
         }
+        // One group with no locant beside groups that have theirs is no group of the parent:
+        // "1-bromo-4-chloromethylbenzene", "3-chloromethylheptane" mean the (chloromethyl) group.
+        if locs.is_empty() && n > 1 && p.count == 1 && list.iter().any(|q| !q.locs.is_empty() && q.locs.iter().all(|l| l.chars().all(|c| c.is_ascii_digit()))) {
+            return None;
+        }
         if locs.is_empty() {
             if n == 1 {
                 // All on the single carbon: "dichloromethane", "diphenylmethanone".
@@ -5604,6 +5617,11 @@ fn template_parse(t: &Template, full: bool, pre: &str, post: &str, yl: bool, est
             locs.push(at(l)?);
         }
         if locs.is_empty() {
+            // One group with no locant beside groups that have theirs is no group of the
+            // ring: "3-acetoxymethyl-5-nitropyridine" means the (acetoxymethyl) group.
+            if p.count == 1 && prefs.list.iter().any(|q| !q.locs.is_empty() && q.locs.iter().all(|l| l.chars().all(|c| c.is_ascii_digit()))) {
+                return None;
+            }
             // Without locants: the first ring atoms that can take a group.
             // (Not a fusion atom, which has no hydrogen to give.)
             let ring_bonds = |k: usize| t.bonds.iter().filter(|b| b.0 as usize == k || b.1 as usize == k).count();
@@ -10384,7 +10402,11 @@ fn read_anhydride_or_peroxide(name: &str) -> Option<String> {
         return join_two(&d1, o1, &d2, o2, link);
     }
     if let Some(head) = name.strip_suffix(" peroxide") {
-        let acyl = head.strip_prefix("bis(").and_then(|h| h.strip_suffix(')')).or_else(|| head.strip_prefix("di"))?;
+        // "dibenzoyl peroxide", "bis(4-chlorobenzoyl) peroxide", "di(benzoyl) peroxide".
+        let acyl = ["bis(", "di(", "bis[", "di["]
+            .iter()
+            .find_map(|p| head.strip_prefix(p).and_then(|h| h.strip_suffix([')', ']'])))
+            .or_else(|| head.strip_prefix("di"))?;
         let smi = name_to_smiles(&acid_of_acyl(acyl)?)?;
         let d = formats::parse_smiles(&smi).ok()?;
         let oh = (0..d.atoms.len()).find(|&o| d.atoms[o].el == 8 && d.neighbors(o).len() == 1 && d.find_bond(o, d.neighbors(o)[0]).is_some_and(|k| d.bonds[k].order == 1) && d.atoms[d.neighbors(o)[0]].el == 6 && d.neighbors(d.neighbors(o)[0]).iter().any(|&z| d.atoms[z].el == 8 && z != o))?;
@@ -12627,10 +12649,11 @@ pub fn structure_to_name_with(d: &Doc, change: impl Fn(String) -> String) -> Opt
 
 /// Retained names the systematic name is turned into at the end: "adamantane" and "cubane"
 /// (P-23.7, same numbering as the von Baeyer names), and "toluene", which is preferred only
-/// unsubstituted (P-22.1.3), as are the xylenes.
+/// unsubstituted (P-22.1.3), as are the xylenes and "anisole" (P-34.1.1.4, P-63.2.3).
 fn retained_parents(name: &str) -> String {
     match name {
         "methylbenzene" => return "toluene".into(),
+        "methoxybenzene" => return "anisole".into(),
         "1,2-dimethylbenzene" => return "1,2-xylene".into(),
         "1,3-dimethylbenzene" => return "1,3-xylene".into(),
         "1,4-dimethylbenzene" => return "1,4-xylene".into(),
@@ -12880,6 +12903,217 @@ fn amine_oxide_name(d: &Doc) -> Option<String> {
     }
     let name = structure_to_name_any(&amine)?;
     Some(format!("{} N-oxide", name))
+}
+
+/// An imine oxide R₂C=N⁺(R′)–O⁻ outside rings, by functional class on its imine (P-62.5,
+/// P-74.2.2.1.9): "N-methylpropan-2-imine N-oxide", "N-chloromethanimine N-oxide". Only where
+/// the double bond has no configuration to state, and the nitrogen is the one an oxide can be on.
+fn imine_oxide_name(d: &Doc) -> Option<String> {
+    let rings = crate::chem::sssr(d);
+    let oxides: Vec<(usize, usize, usize)> = (0..d.atoms.len())
+        .filter(|&i| d.atoms[i].el == 7 && d.atoms[i].charge == 1 && d.neighbors(i).len() == 3 && !rings.iter().any(|r| r.contains(&i)))
+        .filter_map(|i| {
+            let o = d.neighbors(i).into_iter().find(|&o| d.atoms[o].el == 8 && d.atoms[o].charge == -1 && d.neighbors(o).len() == 1)?;
+            let c = d.neighbors(i).into_iter().find(|&c| d.atoms[c].el == 6 && d.find_bond(i, c).is_some_and(|b| d.bonds[b].order == 2))?;
+            Some((i, o, c))
+        })
+        .collect();
+    let [(n, o, c)] = oxides[..] else { return None };
+    if d.atoms.iter().enumerate().any(|(i, a)| i != n && i != o && a.charge != 0) || d.atoms.iter().any(|a| a.isotope != 0) {
+        return None;
+    }
+    if crate::cip::descriptors(d).bond(c, n).is_some() {
+        return None;
+    }
+    // (With an oxygen on the nitrogen it is an azinic acid or its ester, P-67.1.6.)
+    if d.neighbors(n).into_iter().any(|x| x != o && d.atoms[x].el == 8) {
+        return None;
+    }
+    let mut imine = d.clone();
+    imine.atoms[n].charge = 0;
+    let keep: std::collections::BTreeSet<usize> = (0..d.atoms.len()).filter(|&i| i != o).collect();
+    let imine = imine.extract(&crate::doc::Selection { atoms: keep, ..Default::default() });
+    if oxide_nitrogens(&imine).len() != 1 {
+        return None;
+    }
+    let name = structure_to_name_any(&imine)?;
+    if !name.ends_with("imine") || without_descriptors(&name) != name {
+        return None;
+    }
+    let cand = format!("{} N-oxide", name);
+    let back = name_to_structure(&cand)?;
+    crate::names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(d)).then_some(cand)
+}
+
+/// The N⁺–O⁻ pairs of a structure whose nitrogen is a ring atom: (nitrogen, oxygen).
+fn ring_nitrogen_oxides(d: &Doc) -> Vec<(usize, usize)> {
+    let rings = crate::chem::sssr(d);
+    (0..d.atoms.len())
+        .filter(|&i| d.atoms[i].el == 7 && d.atoms[i].charge == 1 && rings.iter().any(|r| r.contains(&i)))
+        .filter_map(|i| {
+            let o = d.neighbors(i).into_iter().find(|&o| d.atoms[o].el == 8 && d.atoms[o].charge == -1 && d.neighbors(o).len() == 1)?;
+            Some((i, o))
+        })
+        .collect()
+}
+
+/// The oxide of a ring nitrogen by functional class (P-62.5; a zwitterion name is never the
+/// preferred one, P-74.2.1.2): "pyridine 1-oxide", "4-methylmorpholine 4-oxide",
+/// "2-[(1-carboxyethyl)amino]pyrazine 1-oxide". The oxide is the senior class, so everything
+/// else is a prefix and its nitrogen has the lowest locant the ring allows, which is what the
+/// zwitterion name "…-1-oxido…-1-ium" has already: this is that name written the other way.
+/// One oxide only, with nothing else charged but nitro groups; kept only if it reads back.
+fn ring_oxide_name(d: &Doc, name: &str) -> Option<String> {
+    if NAME_DEPTH.with(|c| c.get()) > 1 || UNIT_LOCANTS.with(|x| x.get()) || NO_SUFFIX.with(|x| x.get()) || !PARENT_SITES.with(|p| p.borrow().0.is_empty()) {
+        return None;
+    }
+    let [(n, o)] = ring_nitrogen_oxides(d)[..] else { return None };
+    let nitro = |i: usize| {
+        let of = |x: usize| {
+            d.atoms[x].el == 7
+                && d.neighbors(x).into_iter().any(|y| d.atoms[y].el == 8 && d.find_bond(x, y).is_some_and(|b| d.bonds[b].order == 2))
+                && d.neighbors(x).into_iter().any(|y| d.atoms[y].el == 8 && d.atoms[y].charge == -1)
+        };
+        of(i) || (d.atoms[i].el == 8 && d.neighbors(i).len() == 1 && of(d.neighbors(i)[0]))
+    };
+    if (0..d.atoms.len()).any(|i| i != n && i != o && d.atoms[i].charge != 0 && !nitro(i)) || d.atoms.iter().any(|a| a.isotope != 0) {
+        return None;
+    }
+    // "…STEM-k-ium": the locant of the nitrogen, and the name before it.
+    let (front, k) = name.strip_suffix("-ium")?.rsplit_once('-')?;
+    if k.is_empty() || !k.chars().all(|c| c.is_ascii_digit()) || front.ends_with([')', ']', '}']) {
+        return None;
+    }
+    // "k-oxido" among the prefixes of the parent, outside every enclosing mark, once.
+    let word = format!("{k}-oxido");
+    let mut depth = 0i32;
+    let mut at = None;
+    for (i, c) in front.char_indices() {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth -= 1,
+            _ => {}
+        }
+        if depth == 0 && front[i..].starts_with(&word) && (i == 0 || front[..i].ends_with('-')) {
+            if at.is_some() {
+                return None;
+            }
+            at = Some(i);
+        }
+    }
+    let at = at?;
+    let before = &front[..at];
+    let after = &front[at + word.len()..];
+    let after = after.strip_prefix('-').unwrap_or(after);
+    // The hyphen that stood before the locant stays before another locant or an enclosing
+    // mark, and goes before a letter: "3-methyl-4-phenyl…", "2-amino" + "pyrazine".
+    let before = if after.starts_with(|c: char| c.is_ascii_alphabetic()) { before.trim_end_matches('-') } else { before };
+    let cand = format!("{before}{after}e {k}-oxide");
+    let back = name_to_structure(&cand)?;
+    crate::names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(d)).then_some(cand)
+}
+
+/// Puts an O⁻ on the nitrogen `n` and a charge on it: the oxide of an amine or of a ring nitrogen.
+fn add_n_oxide(d: &mut Doc, n: usize) {
+    let p = d.atoms[n].pos;
+    let nb = d.neighbors(n);
+    // Away from the neighbours, at the length of a bond.
+    let mut dir = egui::vec2(0.0, 1.0);
+    let mut len = 1.0;
+    if !nb.is_empty() {
+        let sum = nb.iter().fold(egui::Vec2::ZERO, |v, &x| v + (d.atoms[x].pos - p));
+        len = (d.atoms[nb[0]].pos - p).length().max(1e-3);
+        if sum.length() > 1e-3 {
+            dir = -sum.normalized();
+        }
+    }
+    d.atoms[n].charge = 1;
+    let mut oxygen = crate::doc::Atom::new(p + dir * len, 8);
+    oxygen.charge = -1;
+    d.atoms.push(oxygen);
+    let o = d.atoms.len() - 1;
+    d.bonds.push(crate::doc::Bond { a: n, b: o, order: 1, stereo: Default::default(), dbl: Default::default(), color: None, extra: None });
+}
+
+/// The nitrogens that can carry an oxide: a tertiary amine (three single bonds to carbon, in a
+/// ring or not, no C=O, C=S or C=N next to it) or an imine nitrogen with no hydrogen (in a ring,
+/// as in pyridine, or in a chain).
+fn oxide_nitrogens(d: &Doc) -> Vec<usize> {
+    (0..d.atoms.len())
+        .filter(|&i| {
+            let a = &d.atoms[i];
+            if a.el != 7 || a.charge != 0 || d.implicit_h(i) != 0 {
+                return false;
+            }
+            let nb = d.neighbors(i);
+            let orders: Vec<u8> = d.bonds.iter().filter(|b| b.a == i || b.b == i).map(|b| b.order).collect();
+            let amine = nb.len() == 3
+                && orders.iter().all(|&x| x == 1)
+                && nb.iter().all(|&c| d.atoms[c].el == 6 && !d.bonds.iter().any(|b| (b.a == c || b.b == c) && b.order == 2 && matches!(d.atoms[b.other(c)].el, 7 | 8 | 16)));
+            let imine = nb.len() == 2 && orders.iter().filter(|&&x| x == 2).count() == 1 && orders.iter().all(|&x| x <= 2) && nb.iter().any(|&c| d.atoms[c].el == 6 && d.find_bond(i, c).is_some_and(|b| d.bonds[b].order == 2));
+            amine || imine
+        })
+        .collect()
+}
+
+/// "… N-oxide", "… 1-oxide": the oxide of an amine, an imine or a ring nitrogen named by
+/// functional class (P-62.5), as the rules write it and as it is usually written
+/// ("pyridine N-oxide", "4-methylmorpholine N-oxide", "pyridine-4-carboxylic acid 1-oxide").
+fn read_n_oxide(name: &str) -> Option<Doc> {
+    let low = name.to_lowercase();
+    let cut = low.strip_suffix("-oxide")?;
+    // The locant: "N", or the number of a ring atom; after a space or a hyphen.
+    let start = cut.rfind([' ', '-'])?;
+    let loc = &name[start + 1..cut.len()];
+    let base = name[..start].trim_end();
+    let numbered = !loc.is_empty() && loc.chars().all(|c| c.is_ascii_digit());
+    if !(numbered || loc.eq_ignore_ascii_case("n")) || base.is_empty() || base.to_lowercase().ends_with("diazene") {
+        return None;
+    }
+    let on_nitrogen = |d: &Doc| {
+        let ox: Vec<usize> = (0..d.atoms.len()).filter(|&i| d.atoms[i].el == 8 && d.atoms[i].charge == -1 && d.neighbors(i).len() == 1).collect();
+        ox.iter().any(|&o| d.atoms[d.neighbors(o)[0]].el == 7 && d.atoms[d.neighbors(o)[0]].charge == 1)
+    };
+    // A parent with nothing after it: the same as the zwitterion name with "oxido" and "ium"
+    // at that locant, which tells the atom.
+    if numbered {
+        let (desc, rest) = split_descriptors(base);
+        if let Some(stem) = rest.strip_suffix('e') {
+            let join = if rest.starts_with(|c: char| c.is_ascii_alphabetic()) { "" } else { "-" };
+            let cand = format!("{desc}{loc}-oxido{join}{stem}-{loc}-ium");
+            if let Some(d) = name_to_structure(&cand).filter(on_nitrogen) {
+                return Some(d);
+            }
+        }
+    }
+    let mut d = crate::names::name_to_structure(base)?;
+    let all = oxide_nitrogens(&d);
+    let n = if numbered {
+        // The atom that has this locant in the name, where the name is the one Formula gives
+        // the structure; otherwise the one nitrogen there is.
+        let own = keep_numbering(|| structure_to_name_raw(&d)).filter(|(text, _)| {
+            let plain = |t: &str| t.to_lowercase().replace(['[', '{'], "(").replace([']', '}'], ")").replace(' ', "");
+            plain(text) == plain(base)
+        });
+        match own {
+            Some((_, map)) => *all.iter().find(|&&a| map.get(&a).is_some_and(|l| l == loc))?,
+            None => {
+                let [a] = all[..] else { return None };
+                a
+            }
+        }
+    } else {
+        // "N-oxide": the one tertiary amine outside rings, as before, or the one nitrogen.
+        match tertiary_amines(&d)[..] {
+            [a] => a,
+            _ => {
+                let [a] = all[..] else { return None };
+                a
+            }
+        }
+    };
+    add_n_oxide(&mut d, n);
+    Some(d)
 }
 
 /// The nitrile nitrogens of a structure: triply bonded to a carbon and to nothing else.
@@ -13577,6 +13811,9 @@ pub(crate) fn structure_to_name_any(d: &Doc) -> Option<String> {
     if let Some(n) = amine_oxide_name(d) {
         return Some(n);
     }
+    if let Some(n) = imine_oxide_name(d) {
+        return Some(n);
+    }
     if let Some(n) = nitrile_oxide_name(d) {
         return Some(n);
     }
@@ -13585,7 +13822,7 @@ pub(crate) fn structure_to_name_any(d: &Doc) -> Option<String> {
     }
     NAME_DEPTH.with(|c| c.set(c.get() + 1));
     let r = match structure_to_name_core(d) {
-        Some(n) => Some(n),
+        Some(n) => Some(ring_oxide_name(d, &n).unwrap_or(n)),
         None => {
             if multiplied.is_some() {
                 LAST_NUMBERING.with(|l| *l.borrow_mut() = None);
@@ -16371,16 +16608,39 @@ fn diazene_oxide_name(m: &Mol, d: &Doc) -> Option<String> {
     if !inner.ends_with("diazene") {
         return None;
     }
-    // "oxide" with no locant where the two sides are alike, and otherwise the locant of the
-    // nitrogen that carries it, which only the reading back can tell.
-    for cand in [format!("{} oxide", inner), format!("{} 1-oxide", inner), format!("{} 2-oxide", inner)] {
-        if let Some(back) = name_to_structure(&cand) {
-            if crate::names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(d)) {
+    let reads = |cand: &str| name_to_structure(cand).map(|back| formats::expand_labels(&back));
+    let whole = formats::expand_labels(d);
+    // "oxide" with no locant only where the two sides are alike: on unlike sides a name without
+    // one says that the place of the oxygen is not known.
+    let (one, two) = (reads(&format!("{} 1-oxide", inner)), reads(&format!("{} 2-oxide", inner)));
+    let alike = matches!((&one, &two), (Some(a), Some(b)) if crate::names::same_structure(a, b));
+    if alike {
+        let cand = format!("{} oxide", inner);
+        if reads(&cand).is_some_and(|back| crate::names::same_structure(&back, &whole)) {
+            return Some(cand);
+        }
+    }
+    // Otherwise the locant of the nitrogen that carries it, which only the reading back can
+    // tell, and with it the locants of the groups on the two nitrogens.
+    let located = CHAIN_LOCANTS.with(|x| {
+        x.set(true);
+        let r = structure_to_name(&plain);
+        x.set(false);
+        r
+    });
+    for body in located.iter().chain(std::iter::once(&inner)) {
+        for cand in [format!("{} 1-oxide", body), format!("{} 2-oxide", body)] {
+            if reads(&cand).is_some_and(|back| crate::names::same_structure(&back, &whole)) {
                 return Some(cand);
             }
         }
     }
     None
+}
+
+thread_local! {
+    /// Set while the diazene of an azoxy compound is named: the groups keep their locants.
+    static CHAIN_LOCANTS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// The reverse of `diazene_oxide_name`: the diazene with its oxygen put back on.
@@ -22690,7 +22950,9 @@ impl<'a> Namer<'a> {
             // nitrogens the places differ and the locant is written ("1-methyltetraazane").
             // Where the chain carries a cation the places differ, so the locants are written
             // ("1,2,3-trimethyltrisulfan-2-ium").
-            let omit = nb.ium.is_empty() && (!matches!(el, 7 | 15 | 33 | 51) || slots <= 2 || (n_subs <= 1 && count == 0 && n == 2));
+            // (An oxide named after the chain says which atom carries it, so the groups need
+            // their locants too: "1-(1-chloronaphthalen-2-yl)-2-phenyldiazene 2-oxide".)
+            let omit = !CHAIN_LOCANTS.with(|x| x.get()) && nb.ium.is_empty() && (!matches!(el, 7 | 15 | 33 | 51) || slots <= 2 || (n_subs <= 1 && count == 0 && n == 2));
             let Some(kind) = kind else {
                 // "1,2,3-trimethyltrisulfan-2-ium", "tetramethyldiazene-1,2-diium": the hydrons
                 // the chain took, by their locants, with the final "e" kept before a consonant.

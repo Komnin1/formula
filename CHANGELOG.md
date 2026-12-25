@@ -13,6 +13,21 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.175
+
+The compounds of P-8 without their isotope labels: every structure of the chapter's examples is named in its unlabelled form and read back, which is the ground the labelled names will be built on.
+
+- The oxide of a ring nitrogen is named by functional class (P-62.5, P-74.2.1.2; a zwitterion name is never the preferred one): "pyridine 1-oxide", "4-methylmorpholine 4-oxide", "4-nitropyridine 1-oxide", "2-[(1-carboxyethyl)amino]pyrazine 1-oxide", "1-methyl-1H-imidazole 3-oxide". They were "1-oxidopyridin-1-ium" and the like, which are still read. Two oxides in one ring keep the older name for now.
+- Imine oxides outside rings likewise, where the double bond has no configuration to state: "N-methylpropan-2-imine N-oxide", "N-chloromethanimine N-oxide".
+- The usual spellings of nitrogen oxides are read: "pyridine N-oxide", "pyridine-N-oxide", "4-methylmorpholine N-oxide", "trimethylamine N-oxide", "quinoline N-oxide", and with a suffix before the oxide, "pyridine-4-carboxylic acid 1-oxide", "quinolin-8-ol 1-oxide".
+- Anisole is the preferred name of the unsubstituted ether only (P-34.1.1.4, P-63.2.3): "anisole", but "1-chloro-4-methoxybenzene".
+- Azoxy compounds cite the groups with their locants where the place of the oxygen is known (P-68.3.1.3.3.1): "(1Ξ)-1-(1-chloronaphthalen-2-yl)-2-phenyldiazene 2-oxide", "(1Ξ)-1-ethyl-2-methyldiazene 2-oxide". With like groups on both sides the name stays "… oxide".
+- Read: the systematic names of the benzene acids and their relatives, which the labelled names are built on (P-82.6.3.2): "benzenecarboxylic acid", "benzenecarbonitrile", "benzenecarbaldehyde", "benzenecarboxamide", "methyl benzenecarboxylate".
+- Read: acid esters with "hydrogen" and their salts (P-65.6.3.2.3): "ethyl hydrogen butanedioate", "methyl dihydrogen benzene-1,3,5-tricarboxylate", "sodium ethyl butanedioate".
+- Read: the retained names of the dicarboxylic acids as esters and salts: "diethyl succinate", "dimethyl phthalate", "dimethyl terephthalate", "diethyl oxalate", "diethyl adipate", "sodium ethyl succinate"; "diethyl fumarate" and "dimethyl maleate" with the configuration their names state.
+- Read: "O-ethyl propanoate", "O-ethyl O-methyl carbonate" (the locant O on a plain ester, P-82.6.4), "di(benzoyl) peroxide", and amino acids with groups on the nitrogen: "N-methylalanine", "N-(pyrazin-2-yl)alanine", "N,N-dimethylglycine", "N-acetyl-N-methylalanine".
+- Fixed: a substituted methyl group written without its parentheses ("3-acetoxymethyl-5-nitropyridine", "1-bromo-4-chloromethylbenzene", "4-hydroxymethylphenol") was read as two groups, the methyl put wherever there was room. It is read as one group now; a name that gives one group a locant and another none is no longer guessed at.
+
 ## 0.0.174
 
 The parent hydrides of P-2 that were still parked: all fifteen are now named as the 2013 recommendations give them, and read back.

@@ -226,6 +226,10 @@ pub fn name_to_structure(name: &str) -> Option<Doc> {
             return Some(d);
         }
     }
+    // (Before the salts' own reading, which would draw the acid without its configuration.)
+    if let Some(d) = retained_diacid_ester(name) {
+        return Some(d);
+    }
     // Where a name does not read with its descriptors in place, it is read without them; they
     // are drawn afterwards all the same.
     let d = name_to_structure_plain(name).or_else(|| {
@@ -242,9 +246,112 @@ pub fn name_to_structure(name: &str) -> Option<Doc> {
     .or_else(|| crate::iupac::carbonimidoyl_prefix_structure(name))
     .or_else(|| crate::iupac::polycarbonic_structure(name))
     .or_else(|| crate::iupac::anhydride_structure(name))
-    .or_else(|| crate::iupac::methane_suffixes_structure(name))?;
+    .or_else(|| crate::iupac::methane_suffixes_structure(name))
+    .or_else(|| plain_o_ester(name))
+    .or_else(|| n_amino_acid(name))?;
     // The configuration the name states, drawn onto what it describes (P-91).
     Some(crate::iupac::apply_name_descriptors(&d, name))
+}
+
+/// "diethyl fumarate", "dimethyl maleate", "disodium fumarate": the esters and salts of the two
+/// butenedioic acids, whose names say the configuration (P-65.1.1.2.2).
+fn retained_diacid_ester(name: &str) -> Option<Doc> {
+    let low = name.to_ascii_lowercase();
+    for (old, new) in [("fumarate", "(2E)-but-2-enedioate"), ("maleate", "(2Z)-but-2-enedioate")] {
+        // The unsubstituted acid only: a substituent may change which letter it is.
+        if let Some(head) = low.strip_suffix(old).filter(|h| h.ends_with(' ')) {
+            return name_to_structure(&format!("{}{}", &name[..head.len()], new));
+        }
+    }
+    None
+}
+
+/// "O-ethyl propanoate", "O-ethyl O-methyl carbonate": an ester group cited with the locant O
+/// where the acid has no other atom it could be on. The rules write it so in names that tell
+/// two oxygens apart by their nuclides (P-82.6.4); without a label it says nothing more.
+fn plain_o_ester(name: &str) -> Option<Doc> {
+    let low = name.to_ascii_lowercase();
+    if !name.contains(' ') || ["thio", "seleno", "telluro", "imid", "hydraz", "amid", "peroxo"].iter().any(|w| low.contains(w)) {
+        return None;
+    }
+    let words: Vec<&str> = name.split(' ').collect();
+    if !words[..words.len() - 1].iter().any(|w| w.starts_with("O-")) {
+        return None;
+    }
+    let plain: Vec<&str> = words.iter().enumerate().map(|(i, w)| if i + 1 < words.len() { w.strip_prefix("O-").unwrap_or(w) } else { w }).collect();
+    let d = name_to_structure(&plain.join(" "))?;
+    // Only an ester of an oxygen acid: every group cited went onto an oxygen.
+    let esters = (0..d.atoms.len()).filter(|&o| d.atoms[o].el == 8 && d.neighbors(o).len() == 2).count();
+    (esters + 1 >= words.len()).then_some(d)
+}
+
+/// "N-methylglycine", "N-(pyrazin-2-yl)alanine", "N,N-dimethylglycine", "N-acetyl-N-methylalanine":
+/// an amino acid named by its retained name with groups on its nitrogen (P-103.1).
+fn n_amino_acid(name: &str) -> Option<Doc> {
+    // Longest first where one ends in another.
+    const ACIDS: &[(&str, &str)] = &[
+        ("phenylalanine", "2-{}-3-phenylpropanoic acid"),
+        ("β-alanine", "3-{}propanoic acid"),
+        ("beta-alanine", "3-{}propanoic acid"),
+        ("isoleucine", "2-{}-3-methylpentanoic acid"),
+        ("norleucine", "2-{}hexanoic acid"),
+        ("norvaline", "2-{}pentanoic acid"),
+        ("alanine", "2-{}propanoic acid"),
+        ("glycine", "2-{}acetic acid"),
+        ("valine", "2-{}-3-methylbutanoic acid"),
+        ("leucine", "2-{}-4-methylpentanoic acid"),
+        ("serine", "2-{}-3-hydroxypropanoic acid"),
+        ("threonine", "2-{}-3-hydroxybutanoic acid"),
+        ("cysteine", "2-{}-3-sulfanylpropanoic acid"),
+        ("methionine", "2-{}-4-(methylsulfanyl)butanoic acid"),
+        ("tyrosine", "2-{}-3-(4-hydroxyphenyl)propanoic acid"),
+        ("aspartic acid", "2-{}butanedioic acid"),
+        ("glutamic acid", "2-{}pentanedioic acid"),
+    ];
+    // ("N-phenylalanine" is alanine with a phenyl group, not phenylalanine with none.)
+    ACIDS.iter().filter(|(a, _)| name.ends_with(a)).find_map(|(acid, form)| n_amino_acid_on(&name[..name.len() - acid.len()], form))
+}
+
+fn n_amino_acid_on(prefix: &str, form: &str) -> Option<Doc> {
+    // The groups, each after its own "N-", or two alike after "N,N-".
+    let mut groups: Vec<String> = Vec::new();
+    if let Some(both) = prefix.strip_prefix("N,N-") {
+        if !(both.starts_with("di") || both.starts_with("bis")) {
+            return None;
+        }
+        groups.push(both.to_string());
+    } else {
+        let mut depth = 0i32;
+        let mut start = 0;
+        let rest = prefix.strip_prefix("N-")?;
+        let bytes = rest.as_bytes();
+        let mut i = 0;
+        while i < bytes.len() {
+            match bytes[i] {
+                b'(' | b'[' | b'{' => depth += 1,
+                b')' | b']' | b'}' => depth -= 1,
+                b'-' if depth == 0 && rest[i..].starts_with("-N-") => {
+                    groups.push(rest[start..i].to_string());
+                    start = i + 3;
+                    i += 2;
+                }
+                _ => {}
+            }
+            i += 1;
+        }
+        groups.push(rest[start..].to_string());
+    }
+    if groups.is_empty() || groups.len() > 2 || groups.iter().any(|g| g.is_empty() || g.ends_with('-')) {
+        return None;
+    }
+    let enclosed = |g: &str| if g.starts_with(['(', '[', '{']) { g.to_string() } else { format!("({g})") };
+    let amino = match &groups[..] {
+        [g] if prefix.starts_with("N,N-") => format!("[{g}amino]"),
+        [g] => format!("[{}amino]", enclosed(g)),
+        [a, b] => format!("[{}{}amino]", enclosed(a), enclosed(b)),
+        _ => return None,
+    };
+    name_to_structure(&form.replace("{}", &amino))
 }
 
 /// "propanethial", "hexanedithial" (P-66.6.3): the aldehyde of the same name with sulfur for the

@@ -48,6 +48,7 @@ pub fn rewrite(name: &str) -> Option<String> {
     s = ethynyl_locant(&s);
     s = amido_groups(&s);
     s = oxime(&s);
+    s = compound_methyl(&s);
     s = substituted_benzyl(&s);
     s = biphenyl(&s);
     s = urea_locants(&s);
@@ -180,6 +181,15 @@ const WORDS: &[(&str, &str)] = &[
     ("diethyl malonate", "diethyl propanedioate"),
     ("dimethyl malonate", "dimethyl propanedioate"),
     ("malonate", "propanedioate"),
+    // The other retained names of dicarboxylic acids, as anions and esters ("diethyl succinate",
+    // "dimethyl terephthalate", "sodium ethyl succinate").
+    ("terephthalate", "benzene-1,4-dicarboxylate"),
+    ("isophthalate", "benzene-1,3-dicarboxylate"),
+    ("phthalate", "benzene-1,2-dicarboxylate"),
+    ("succinate", "butanedioate"),
+    ("oxalate", "ethanedioate"),
+    ("glutarate", "pentanedioate"),
+    ("adipate", "hexanedioate"),
     ("malonic acid", "propanedioic acid"),
     ("malononitrile", "propanedinitrile"),
     ("isobutyrate", "2-methylpropanoate"),
@@ -202,6 +212,43 @@ const WORDS: &[(&str, &str)] = &[
     ("valeryl", "pentanoyl"),
     ("acetamido", "acetylamino"),
 ];
+
+/// "3-acetoxymethyl-5-nitropyridine", "4-hydroxymethylphenol": a substituted methyl group
+/// written without its parentheses, as the older rules allowed. A group with a locant followed
+/// at once by "methyl" is one group, "(acetoxymethyl)": two groups would each have a locant.
+fn compound_methyl(s: &str) -> String {
+    const HEADS: &[&str] = &[
+        "acetoxy", "benzyloxy", "phenoxy", "methoxy", "ethoxy", "hydroxy", "mercapto", "sulfanyl", "dimethylamino", "diethylamino", "amino", "chloro", "bromo",
+        "fluoro", "iodo", "cyano", "azido", "nitro",
+    ];
+    let mut out = String::new();
+    let mut rest = s;
+    'next: while !rest.is_empty() {
+        // At the start of a prefix: the name's start or after a hyphen, with a locant.
+        let at_start = out.is_empty() || out.ends_with(['-', '(', '[', ' ']);
+        let digits = rest.chars().take_while(|c| c.is_ascii_digit()).count();
+        if at_start && digits > 0 && rest[digits..].starts_with('-') {
+            let body = &rest[digits + 1..];
+            for h in HEADS {
+                if let Some(after) = body.strip_prefix(h).and_then(|a| a.strip_prefix("methyl")) {
+                    // Not "…methylene", "…methylidene", "…methyl)" and the like.
+                    if after.starts_with(|c: char| c == '-' || c.is_ascii_alphabetic()) && !after.starts_with("ene") && !after.starts_with("idene") && !after.starts_with("idyne") {
+                        out.push_str(&rest[..digits + 1]);
+                        out.push('(');
+                        out.push_str(h);
+                        out.push_str("methyl)");
+                        rest = after;
+                        continue 'next;
+                    }
+                }
+            }
+        }
+        let c = rest.chars().next().unwrap();
+        out.push(c);
+        rest = &rest[c.len_utf8()..];
+    }
+    out
+}
 
 /// "(methylthio)", "4-(phenylthio)": the group "-ylthio" or ")thio" is "-ylsulfanyl".
 fn thio_prefixes(s: &str) -> String {
