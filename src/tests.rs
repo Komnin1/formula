@@ -668,6 +668,133 @@ fn two_centres_are_named_as_p73_has_them() {
 }
 
 #[test]
+fn carbanions_are_named_on_the_parent_hydride_with_prefixes() {
+    // An "ide" anion is named on its anionic parent hydride; every characteristic group is a
+    // prefix there, and the anionic centres take the lowest locants (P-72.2.2.1, P-72.7).
+    for (smiles, name) in [
+        ("[CH2-]C#N", "cyanomethanide"),
+        ("N#C[CH-]C#N", "dicyanomethanide"),
+        ("N#C[C-](C#N)C#N", "tricyanomethanide"),
+        ("C[CH-]C#N", "1-cyanoethan-1-ide"),
+        ("CC[C-](C)C#N", "2-cyanobutan-2-ide"),
+        ("C[C-](C)C(C)=O", "2-methyl-3-oxobutan-2-ide"),
+        ("[CH2-]C=O", "2-oxoethan-1-ide"),
+        ("[CH2-]C(C)=O", "2-oxopropan-1-ide"),
+        ("C[C-]=O", "1-oxoethan-1-ide"),
+        ("[CH2-]C(=O)OC", "2-methoxy-2-oxoethan-1-ide"),
+        ("CC(=O)[CH-]C(C)=O", "2,4-dioxopentan-3-ide"),
+        ("[CH2-]CCl", "2-chloroethan-1-ide"),
+        ("ClC[CH-]CCl", "1,3-dichloropropan-2-ide"),
+        ("Cl[C-](Cl)Cl", "trichloromethanide"),
+        ("Cl[CH-]Br", "bromo(chloro)methanide"),
+        ("N#C[CH-]c1ccccc1", "cyano(phenyl)methanide"),
+        ("N#C[C-](C#N)c1ccccc1", "dicyano(phenyl)methanide"),
+        ("N#C[C-](C#N)S(=O)(=O)C(F)(F)F", "dicyano(trifluoromethanesulfonyl)methanide"),
+        ("[CH-](c1ccccc1)c1ccccc1", "diphenylmethanide"),
+        ("[C-](c1ccccc1)(c1ccccc1)c1ccccc1", "triphenylmethanide"),
+        ("C[CH-]c1ccccc1", "1-phenylethan-1-ide"),
+        ("N#C[C-](C#N)CC[C-](C#N)C#N", "1,1,4,4-tetracyanobutane-1,4-diide"),
+        ("C[C-](C)N=[N+]=[N-]", "2-azidopropan-2-ide"),
+        ("C[C-](C)[N+](=O)[O-]", "2-nitropropan-2-ide"),
+        // Unchanged: the hydrocarbon anions and the ylides.
+        ("[CH3-]", "methanide"),
+        ("[CH2-]C=C", "prop-2-en-1-ide"),
+        ("[C-]#C", "ethynide"),
+        ("C[C-](C)[P+](C)(C)C", "2-(trimethylphosphaniumyl)propan-2-ide"),
+    ] {
+        let d = crate::formats::expand_labels(&crate::formats::parse_smiles(smiles).unwrap());
+        assert_eq!(crate::names::structure_names(&d).0.as_deref(), Some(name), "{smiles}");
+        let back = crate::names::name_to_structure(name).unwrap_or_else(|| panic!("{name} does not read"));
+        let back = crate::formats::expand_labels(&back);
+        assert!(crate::names::same_structure(&back, &d), "{name} reads as another structure");
+        assert_eq!(back.atoms.iter().map(|a| a.charge as i32).sum::<i32>(), d.atoms.iter().map(|a| a.charge as i32).sum::<i32>(), "{name}");
+    }
+    // A structure with a charged carbon gets no name that drops the charge: two carbanion
+    // centres beside a carboxylate have no name yet, and must not be named as the neutral acid.
+    let d = crate::formats::parse_smiles("[O-]C(=O)CCC(CC[C-](C#N)C#N)C[C-](C#N)C#N").unwrap();
+    if let Some(name) = crate::names::structure_names(&d).0 {
+        let back = crate::names::name_to_structure(&name).unwrap_or_else(|| panic!("{name} does not read"));
+        assert_eq!(back.atoms.iter().map(|a| a.charge as i32).sum::<i32>(), -3, "{name}");
+    }
+    // Radical centres have the first claim to low locants in a radical ion (P-75.2).
+    for (smiles, name) in [
+        ("[CH-]1c2ccccc2[CH]c2ccccc12", "9,10-dihydroanthracen-10-id-9-yl"),
+        ("C[CH]C[CH2-]", "butan-4-id-2-yl"),
+        ("[CH2]CC[CH-]C", "pentan-4-id-1-yl"),
+    ] {
+        let d = crate::formats::expand_labels(&crate::formats::parse_smiles(smiles).unwrap());
+        assert_eq!(crate::names::structure_names(&d).0.as_deref(), Some(name), "{smiles}");
+    }
+}
+
+#[test]
+fn enclosing_marks_are_placed_again_on_a_name_that_has_them() {
+    // A name comes through the marks' pass more than once (a unit inside a multiplicative
+    // name, an anion inside "bis(…)"): parentheses, square brackets, braces, then parentheses
+    // again, counted from the innermost group (P-16.5.1), and a ring's descriptor is no mark.
+    for (given, want) in [
+        ("2,2′-(1,2-phenylenebis(azanediyl))bis{N-[(2R)-1-hydroxy-3-methylbutan-2-yl]benzamide}", "2,2′-[1,2-phenylenebis(azanediyl)]bis{N-[(2R)-1-hydroxy-3-methylbutan-2-yl]benzamide}"),
+        ("bis(dihydrogen ({1-[(3Ξ)-4,8-dimethylnona-3,7-dien-1-yl]-1H-1,2,3-triazol-4-yl}(hydroxy)methylene)bis(phosphonate))", "bis[dihydrogen ({1-[(3Ξ)-4,8-dimethylnona-3,7-dien-1-yl]-1H-1,2,3-triazol-4-yl}(hydroxy)methylene)bis(phosphonate)]"),
+        ("tetrakis(1-[(2Ξ)-3,7-dimethylocta-2,6-dien-1-yl]-1H-1,2,3-triazole-4-carboxylate)", "tetrakis{1-[(2Ξ)-3,7-dimethylocta-2,6-dien-1-yl]-1H-1,2,3-triazole-4-carboxylate}"),
+        ("2,2′,2″-{10-{2-oxo-2-[(prop-2-yn-1-yl)amino]ethyl}-1,4,7,10-tetraazacyclododecane-1,4,7-triyl}triacetic acid", "2,2′,2″-(10-{2-oxo-2-[(prop-2-yn-1-yl)amino]ethyl}-1,4,7,10-tetraazacyclododecane-1,4,7-triyl)triacetic acid"),
+        // Right already, and left alone.
+        ("4-{[bicyclo[2.2.1]heptan-2-yl(methyl)amino]methyl}phenol", "4-{[bicyclo[2.2.1]heptan-2-yl(methyl)amino]methyl}phenol"),
+        ("([1,1′-bi(bicyclo[1.1.1]pentane)]-3-yl)methanol", "([1,1′-bi(bicyclo[1.1.1]pentane)]-3-yl)methanol"),
+        ("2-phenyl-2H,4H-[1,3,2]dioxaborolo[4,5-d]imidazole", "2-phenyl-2H,4H-[1,3,2]dioxaborolo[4,5-d]imidazole"),
+        ("1-[amino(¹⁴C)methyl]cyclopentan-1-ol", "1-[amino(¹⁴C)methyl]cyclopentan-1-ol"),
+    ] {
+        assert_eq!(crate::iupac::nest_enclosures(given), want);
+        assert_eq!(crate::iupac::nest_enclosures(want), want, "a second pass changes it");
+    }
+}
+
+#[test]
+fn names_found_wrong_by_the_full_check_of_the_multiplicative_names() {
+    for (smiles, name) in [
+        // An acid of phosphorus in the central group, or its ester, is the compound's class
+        // (P-41, P-67.1.3.2); the rings are not multiplied past it.
+        ("O=P(OC(c1ccccn1)c1ccccn1)(c1ccccc1)c1ccccc1", "[di(pyridin-2-yl)methyl] diphenylphosphinate"),
+        ("COP(=O)(OC(c1ccccc1)c1ccccc1)OC(c1ccccc1)c1ccccc1", "bis(diphenylmethyl) methyl phosphate"),
+        ("OP(=O)(O)OC(c1ccccc1)c1ccccc1", "diphenylmethyl dihydrogen phosphate"),
+        // A central group is a prefix, and so is every group on it.
+        ("CC(O)(P(=O)(O)O)P(=O)(O)O", "(1-hydroxyethane-1,1-diyl)bis(phosphonic acid)"),
+        ("OCC(O)(P(=O)(O)O)P(=O)(O)O", "(1,2-dihydroxyethane-1,1-diyl)bis(phosphonic acid)"),
+        // Several anions with a multiplicative name are counted.
+        ("[Na+].[Na+].[Na+].[Na+].CC(O)(P(=O)(O)O)P([O-])([O-])=O.CC(O)(P(=O)(O)O)P([O-])([O-])=O", "tetrasodium bis[dihydrogen (1-hydroxyethane-1,1-diyl)bis(phosphonate)]"),
+        // An isotope label stands on the substitutive name, which numbers the whole structure.
+        ("[2H]c1ccc(cc1)C#Cc1ccccc1", "4-(2-phenylethynyl)(1-²H)benzene"),
+        // Two charges on one atom cite its locant twice (P-72.2.2.1).
+        ("[C-2](c1ccccc1)c1ccccc1", "diphenylmethanediide"),
+        ("C[C-2]C", "propane-2,2-diide"),
+        ("CN1[C-2]C=CC=CC2=C1C=CC=C2", "1-methyl-1,2-dihydro-1-benzazocine-2,2-diide"),
+        // The group on the other carbon of ethyne is cited with the centre (P-14.3.3).
+        ("[C-]#Cc1ccccc1", "2-phenylethyn-1-ide"),
+        ("[C-]#CC1CCCCC1", "2-cyclohexylethyn-1-ide"),
+        // A group in front of the place the unit is joined at keeps its hyphen.
+        ("Nc1[nH]c(=C(C#N)C#N)c(C#N)c(c1C#N)-c1ccc(Oc2ccc(cc2)-c2c(C#N)c(N)[nH]c(=C(C#N)C#N)c2C#N)cc1", "4,4′-[oxydi(4,1-phenylene)]bis[6-amino-2-(dicyanomethylidene)-1,2-dihydropyridine-3,5-dicarbonitrile]"),
+        // The free valences of a central group take the lowest locants, before its hydroxy
+        // group (P-31.1.4.3.4).
+        ("OC1=C(C=C(C=C1OC(F)(F)F)C=1C=NC(=NC1)C#N)C=1C=NC(=NC1)C#N", "5,5′-[4-hydroxy-5-(trifluoromethoxy)-1,3-phenylene]di(pyrimidine-2-carbonitrile)"),
+        ("OC(=O)c1ccc(cc1)-c1cc(O)cc(c1)-c1ccc(cc1)C(=O)O", "4,4′-(5-hydroxy-1,3-phenylene)dibenzoic acid"),
+        // A label outside the parent stands in front of the substitutive name.
+        ("[18O]=S(c1ccccc1)c1ccccc1", "(¹⁸O)(benzenesulfinyl)benzene"),
+    ] {
+        let d = crate::formats::expand_labels(&crate::formats::parse_smiles(smiles).unwrap());
+        assert_eq!(crate::names::structure_names(&d).0.as_deref(), Some(name), "{smiles}");
+        let back = crate::names::name_to_structure(name).unwrap_or_else(|| panic!("{name} does not read"));
+        let back = crate::formats::expand_labels(&back);
+        assert!(crate::names::same_structure(&back, &d), "{name} reads as another structure");
+        assert_eq!(back.atoms.iter().map(|a| a.charge as i32).sum::<i32>(), d.atoms.iter().map(|a| a.charge as i32).sum::<i32>(), "{name}");
+    }
+    // The older form with one locant is still read.
+    for (name, smiles) in [("propane-2-diide", "C[C-2]C"), ("diphenylmethane-1-diide", "[C-2](c1ccccc1)c1ccccc1")] {
+        let d = crate::formats::parse_smiles(smiles).unwrap();
+        let back = crate::names::name_to_structure(name).unwrap_or_else(|| panic!("{name} does not read"));
+        assert!(crate::names::same_structure(&crate::formats::expand_labels(&back), &crate::formats::expand_labels(&d)), "{name}");
+    }
+}
+
+#[test]
 fn radical_ions_name_the_ion_first_as_p75_has_it() {
     // A radical ion names its ionic centre first and its radical centre after, with the final
     // "e" of the ion's name elided: radicals are senior to ions for the low locants, and the
@@ -676,7 +803,7 @@ fn radical_ions_name_the_ion_first_as_p75_has_it() {
         ("[CH2+]", "methyliumyl"),
         ("C[B-](C)C", "trimethylboranuidyl"),
         ("[CH2][CH2-]", "ethan-2-id-1-yl"),
-        ("C[CH-]", "ethan-1-id-2-yl"),
+        ("C[CH-]", "ethan-1-id-1-yl"),
         ("C[N-]", "methanaminidyl"),
         ("CC(=O)[N-]", "acetylazanidyl"),
         ("CCC[OH+]", "propyloxidaniumyl"),

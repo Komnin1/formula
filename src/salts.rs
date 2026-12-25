@@ -416,7 +416,7 @@ fn organic_anion(s: &str) -> Option<Anion> {
             let named: Vec<usize> = named_sites(&d, &sites, s);
             if keep == 0 && named.len() == 1 {
                 sites = named;
-            } else if let Some((_, map)) = crate::iupac::structure_to_name_raw(&d) {
+            } else if let Some((_, map)) = crate::iupac::structure_to_name_raw_plain(&d) {
                 let on_parent: Vec<usize> = sites.iter().copied().filter(|&o| d.neighbors(o).first().is_some_and(|c| map.contains_key(c))).collect();
                 if !on_parent.is_empty() {
                     sites = on_parent;
@@ -951,7 +951,9 @@ fn structure_name_with(d: &Doc, multiply: bool) -> Option<String> {
             organic_anions &= (0..p.atoms.len()).any(|i| p.atoms[i].el == elements::C && (p.implicit_h(i) > 0 || p.neighbors(i).iter().any(|&j| p.atoms[j].el == elements::C)));
             let n = name_anion(&p, -q)?;
             // Acids only: alkoxides and oxalate keep the plain form.
-            organic_anions &= n.ends_with("ate") && !n.ends_with("olate") && n != "oxalate";
+            // (The ending may stand inside the marks of a multiplied unit: "…bis(phosphonate)".)
+            let ending = n.trim_end_matches([')', ']', '}']);
+            organic_anions &= ending.ends_with("ate") && !ending.ends_with("olate") && n != "oxalate";
             anions.push(n);
         }
     }
