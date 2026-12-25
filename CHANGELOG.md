@@ -13,6 +13,14 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.167
+
+- Multiplicative names with central groups that have atoms of their own: `4,4′-carbonyldibenzoic acid`, `1,1′-sulfinyldibenzene`, `1,1′-sulfonyldibenzene`, `4,4′-triselanediyldibenzoic acid`, `4,4′-diselenoxanediyldiphenol`.
+- Tin, lead, phosphorus, arsenic and antimony hydrides as multiplied units: `(thiophene-2,5-diyl)bis(trimethylstannane)`, `(ethane-1,2-diyl)bis(dimethylphosphane)`, `(1,2-phenylene)bis(arsane)`.
+- Central groups with arms: `1,1′-[1,4-phenylenebis(oxy)]dibenzene`, `1,1′-[methylenebis(oxy)]dibenzene`, `2,2′-[ethane-1,2-diylbis(oxy)]diacetic acid`, `7,7′-[carbonylbis(azanediyl)]di(naphthalene-2-sulfonic acid)`. An arm no longer splits a carbon chain: `[hexane-1,6-diylbis(oxy)]`.
+- One-atom central groups with a substituent: `4,4′-(hydroxyphosphoryl)dibenzoic acid`, `4,4′-(acetylazanediyl)dibenzoic acid`, `2,2′-(methylazanediyl)di(ethan-1-ol)`.
+- Added hydrogen is not counted as a level of enclosing marks: `1,1′-carbonothioyldi(pyridin-2(1H)-one)`; a unit that holds a bracketed group is enclosed in braces.
+
 ## 0.0.166
 
 - Multiplicative names (P-15.3.2): the place where the central group is attached takes the lowest locant the unit allows, "1,1′-methylenebis[3-bromo-4-(chloromethyl)benzene]".

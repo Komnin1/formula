@@ -7926,6 +7926,42 @@ fn second_order_peri_prefixes_and_spiro_leftovers() {
 
 /// Multiplicative names (P-15.3.2): the attachment numbered first, units named as they stand
 /// alone, chain units on ring centres (P-15.6.1.4), a substituted silicon centre.
+/// Central groups with atoms of their own, centres with arms and one-atom centres that carry a
+/// small group (P-15.3.1.2), and the structures that are a class of their own instead.
+#[test]
+fn multiplicative_names_central_groups() {
+    for (smiles, want) in [
+        ("C(=O)(C1=CC=C(C(=O)O)C=C1)C1=CC=C(C(=O)O)C=C1", "4,4′-carbonyldibenzoic acid"),
+        ("S(=O)(C1=CC=CC=C1)C1=CC=CC=C1", "1,1′-sulfinyldibenzene"),
+        ("O=S(=O)(c1ccccc1)c1ccccc1", "1,1′-sulfonyldibenzene"),
+        ("[Se]([Se][Se]C1=CC=C(C(=O)O)C=C1)C1=CC=C(C(=O)O)C=C1", "4,4′-triselanediyldibenzoic acid"),
+        ("S1C(=CC=C1[Sn](C)(C)C)[Sn](C)(C)C", "(thiophene-2,5-diyl)bis(trimethylstannane)"),
+        ("C1(=C(C=CC=C1)[AsH2])[AsH2]", "(1,2-phenylene)bis(arsane)"),
+        ("C(CP(C)C)P(C)C", "(ethane-1,2-diyl)bis(dimethylphosphane)"),
+        ("C(COCC(=O)O)OCC(=O)O", "2,2′-[ethane-1,2-diylbis(oxy)]diacetic acid"),
+        ("C1(=CC=C(C=C1)OC1=CC=CC=C1)OC1=CC=CC=C1", "1,1′-[1,4-phenylenebis(oxy)]dibenzene"),
+        ("C(OC1=CC=CC=C1)OC1=CC=CC=C1", "1,1′-[methylenebis(oxy)]dibenzene"),
+        ("c1ccccc1OCCCOc1ccccc1", "1,1′-[propane-1,3-diylbis(oxy)]dibenzene"),
+        ("OP(=O)(C1=CC=C(C(=O)O)C=C1)C1=CC=C(C(=O)O)C=C1", "4,4′-(hydroxyphosphoryl)dibenzoic acid"),
+        ("C(C)(=O)N(C1=CC=C(C(=O)O)C=C1)C1=CC=C(C(=O)O)C=C1", "4,4′-(acetylazanediyl)dibenzoic acid"),
+        ("CN(CCO)CCO", "2,2′-(methylazanediyl)di(ethan-1-ol)"),
+        ("C(=S)(N1C(C=CC=C1)=O)N1C(C=CC=C1)=O", "1,1′-carbonothioyldi(pyridin-2(1H)-one)"),
+        // Not multiplied: a ketone, a parent hydride, esters and amides of the centre's acid, an amine.
+        ("O=C(c1ccccc1)c1ccccc1", "diphenylmethanone"),
+        ("c1ccccc1[Se][Se][Se]c1ccccc1", "diphenyltriselane"),
+        ("P(OC1=CC=CC=C1)(OC1=CC=CC=C1)OC1=CC=CC=C1", "triphenyl phosphite"),
+        ("C[Si](C)(C)OS(=O)(=O)O[Si](C)(C)C", "bis(trimethylsilyl) sulfate"),
+        ("c1ccccc1OC(=O)Oc1ccccc1", "diphenyl carbonate"),
+        ("C(#N)C1=CC=C(C=C1)NC(=S)NC1=CC=C(C=C1)C#N", "N,N′-bis(4-cyanophenyl)thiourea"),
+        ("CN(c1ccccc1)c1ccccc1", "N-methyl-N-phenylaniline"),
+    ] {
+        let d = formats::parse_smiles(smiles).unwrap();
+        assert_eq!(crate::iupac::structure_to_name(&d).as_deref(), Some(want), "{smiles}");
+        let back = crate::names::name_to_structure(want).unwrap_or_else(|| panic!("{want} is not read"));
+        assert!(crate::names::same_structure(&d, &back), "{want} reads as another structure");
+    }
+}
+
 #[test]
 fn multiplicative_names_units_and_centres() {
     for (smi, want) in [

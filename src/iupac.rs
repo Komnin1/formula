@@ -12408,6 +12408,19 @@ pub(crate) fn nest_enclosures(name: &str) -> String {
                 // they count as that level for the marks around it: "1-[amino(¹⁴C)methyl]…",
                 // "3-[1-(⁸¹Br)bromopropyl]…" (P-16.5.4.1.4).
                 match ch[i + 1..].iter().position(|&c| c == ')' || c == '(') {
+                    // Added hydrogen after a locant is no level of its own:
+                    // "1-(3,4-dihydroquinolin-1(2H)-yl)ethan-1-one" (P-31.1.4.3.4).
+                    Some(k)
+                        if ch[i + 1 + k] == ')'
+                            && i > 0
+                            && ch[i - 1].is_ascii_alphanumeric()
+                            && k >= 2
+                            && ch[i + k] == 'H'
+                            && ch[i + 1].is_ascii_digit()
+                            && ch[i + 1..i + k].iter().all(|c| c.is_ascii_digit() || c.is_ascii_lowercase() || *c == ',' || *c == '\u{2032}') =>
+                    {
+                        i += k + 1;
+                    }
                     Some(k) if ch[i + 1 + k] == ')' && is_nuclide_text(&ch[i + 1..i + 1 + k]) => {
                         if let Some(top) = stack.last_mut() {
                             top.1 = top.1.max(1);
