@@ -689,6 +689,7 @@ pub fn name_system(atoms: &[usize], el: &dyn Fn(usize) -> u8, nbs: &dyn Fn(usize
 
 /// A component as read, with its numberings: (elements, bonds, maps from own numbering to
 /// atoms, labels). A monocycle has all its own numberings; a named pair its template's.
+#[derive(Clone)]
 pub(crate) struct ReadPart {
     pub els: Vec<u8>,
     pub bonds: Vec<(usize, usize)>,

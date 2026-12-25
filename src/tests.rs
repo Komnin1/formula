@@ -11,14 +11,23 @@ fn interior_atoms_of_a_fused_system_are_numbered_by_distance() {
     // P-25.3.3.3.1: an interior carbon takes the locant of the nearest atom on the periphery
     // with a superscript for the number of bonds, and P-25.3.3.2.1: an interior heteroatom
     // carries on the number sequence. Names written that way must read back.
-    for (name, smiles) in [
-        ("2a,2a\u{b9},3,4,5,5a,6,7a-octahydro-2H-furo[2,3,4-cd][2]benzofuran", "O1C2OCC3CCCC(C1)C23"),
-        ("3,3a,3a\u{b9},4,5,6,8,9,10,10a-decahydro-1H,2H-pyrido[3,2,1-ij][1,6]naphthyridine", "C1NCC2CCCN3CCCC1C23"),
+    // A system saturated at every position is named without the locants (P-14.3.4.5) and read
+    // with them as well.
+    for (name, smiles, given) in [
+        ("2a,2a\u{b9},3,4,5,5a,6,7a-octahydro-2H-furo[2,3,4-cd][2]benzofuran", "O1C2OCC3CCCC(C1)C23", "octahydro-2H-furo[2,3,4-cd][2]benzofuran"),
+        ("3,3a,3a\u{b9},4,5,6,8,9,10,10a-decahydro-1H,2H-pyrido[3,2,1-ij][1,6]naphthyridine", "C1NCC2CCCN3CCCC1C23", "decahydro-1H,2H-pyrido[3,2,1-ij][1,6]naphthyridine"),
+        ("2a,2a\u{b9},3,5a,6,7a-hexahydro-2H-furo[2,3,4-cd][2]benzofuran", "O1C2OCC3CC=CC(C1)C23", ""),
+        ("3,3a,3a\u{b9},4,5,6,10,10a-octahydro-1H,2H-pyrido[3,2,1-ij][1,6]naphthyridine", "C1NCC2CC=CN3CCCC1C23", ""),
     ] {
         let want = crate::formats::expand_labels(&crate::formats::parse_smiles(smiles).unwrap());
-        let got = crate::names::name_to_structure(name).unwrap_or_else(|| panic!("{name} does not read"));
-        assert!(crate::names::same_structure(&crate::formats::expand_labels(&got), &want), "{name} reads as another structure");
-        assert_eq!(crate::names::structure_names(&want).0.as_deref(), Some(name));
+        for read in [name, given] {
+            if read.is_empty() {
+                continue;
+            }
+            let got = crate::names::name_to_structure(read).unwrap_or_else(|| panic!("{read} does not read"));
+            assert!(crate::names::same_structure(&crate::formats::expand_labels(&got), &want), "{read} reads as another structure");
+        }
+        assert_eq!(crate::names::structure_names(&want).0.as_deref(), Some(if given.is_empty() { name } else { given }));
     }
 }
 
@@ -1756,7 +1765,7 @@ fn bridged_caged_and_fused_ring_names() {
     assert_eq!(iupac("C1CO1"), "oxirane");
     assert_eq!(iupac("O=C1CCCCCN1"), "azepan-2-one");
     assert_eq!(iupac("COC(=O)C1C(OC(=O)c2ccccc2)CC2CCC1N2C"), "methyl 3-(benzoyloxy)-8-methyl-8-azabicyclo[3.2.1]octane-2-carboxylate");
-    assert_eq!(iupac("OC(=O)CCCCC1SCC2NC(=O)NC12"), "5-(2-oxo-2,3,3a,4,6,6a-hexahydro-1H-thieno[3,4-d]imidazol-4-yl)pentanoic acid");
+    assert_eq!(iupac("OC(=O)CCCCC1SCC2NC(=O)NC12"), "5-(2-oxohexahydro-1H-thieno[3,4-d]imidazol-4-yl)pentanoic acid");
     assert!(iupac("C[C@]12CC[C@H]3[C@@H](CC=C4C[C@@H](O)CC[C@]34C)[C@@H]1CC[C@@H]2O").contains("tetradecahydro-1H-cyclopenta[a]phenanthrene-3,17-diol"));
     // Both names for a well-known compound.
     let (i, t) = crate::names::structure_names(&formats::parse_smiles("CC(=O)Oc1ccccc1C(=O)O").unwrap());
@@ -3337,7 +3346,7 @@ fn bridged_and_spiro_names_follow_iupac_2013() {
         ("C1CC2=C1C=CC=C2", "bicyclo[4.2.0]octa-1,3,5-triene"),
         ("OC1Cc2ccccc21", "bicyclo[4.2.0]octa-1,3,5-trien-7-ol"),
         // Fusion names where allowed
-        ("C1CCC2CCCCC2C1", "1,2,3,4,4a,5,6,7,8,8a-decahydronaphthalene"),
+        ("C1CCC2CCCCC2C1", "decahydronaphthalene"),
         ("C1CCC2CC2C1", "bicyclo[4.1.0]heptane"),
         // Spiro
         ("C1CCC2(C1)CCCCO2", "6-oxaspiro[4.5]decane"),
@@ -3490,7 +3499,8 @@ fn heteromonocycles_follow_iupac_2013() {
         ("[SiH2]1CCCCCCC[SiH2]CCC1", "1,5-disilacyclododecane"),
         // and as replacement prefixes in bridged and spiro systems
         ("C1CC2CCC1[Se]2", "7-selenabicyclo[2.2.1]heptane"),
-        ("C1C2CC3CC1[SiH2]C(C2)C3", "2-silatricyclo[3.3.1.1³,⁷]decane"),
+        // (on adamantane, as the book's "…-tetrasilaadamantane", P-23.7 and P-52.1.6.2)
+        ("C1C2CC3CC1[SiH2]C(C2)C3", "2-silaadamantane"),
         ("C1CC[Se]C12CCCCC2", "1-selenaspiro[4.5]decane"),
         ("[Se]1CCCC12C=Cc1ccccc12", "spiro[indene-1,2′-selenolane]"),
     ];
@@ -8430,8 +8440,8 @@ fn acyl_groups_on_heteroatoms_are_pseudoketones() {
         ("CC(=O)P(=O)(OCC)OCC", "diethyl acetylphosphonate"),
         ("CC(=O)[Si](C)(C)CC(O)=O", "[acetyldi(methyl)silyl]acetic acid"),
         // "3a" is a locant: the group sorts under "methyl", after "methoxy".
-        ("COc1c(CC2CC3CCCCC3(C)C2)cccc1C(=O)OC", "methyl 2-methoxy-3-[(3a-methyl-2,3,3a,4,5,6,7,7a-octahydro-1H-inden-2-yl)methyl]benzoate"),
-        ("COc1c(CB2OC3CCCCC3(C)O2)cccc1C(=O)OC", "methyl 2-methoxy-3-[(3a-methyl-3a,4,5,6,7,7a-hexahydro-2H-1,3,2-benzodioxaborol-2-yl)methyl]benzoate"),
+        ("COc1c(CC2CC3CCCCC3(C)C2)cccc1C(=O)OC", "methyl 2-methoxy-3-[(3a-methyloctahydro-1H-inden-2-yl)methyl]benzoate"),
+        ("COc1c(CB2OC3CCCCC3(C)O2)cccc1C(=O)OC", "methyl 2-methoxy-3-[(3a-methylhexahydro-2H-1,3,2-benzodioxaborol-2-yl)methyl]benzoate"),
     ] {
         let d = formats::parse_smiles(smiles).unwrap();
         assert_eq!(names::structure_names(&d).0.as_deref(), Some(want), "{smiles}");
@@ -9035,6 +9045,125 @@ fn acid_prefixes_on_rings_and_replaced_imidic_and_peroxy_acids() {
 
 /// The chalcogen analogues of the carboxylic acid (P-65.1.5.1), and the suffixes that may sit
 /// on a ring nitrogen (P-66.1.2.1, P-66.3.1): both ways round.
+#[test]
+fn parent_hydrides_of_p2_left_over_are_named() {
+    // Rows of P-2 that had no name or another one: fusion names through an atom in three or
+    // four rings, multiparent names with further components, three bridges, replacement
+    // prefixes on a bridged hydrocarbon, "metheno", three components on one spiro atom, and
+    // replacement prefixes inside a spiro component. Each is named as given and read back.
+    for (smiles, name) in [
+        // P-25.3.1.3: an atom in three rings may be a λ heteroatom
+        ("C1=CC=CP=23C1=CC=CC3=CC=CC2", "5λ⁵-phosphinino[2,1-d]phosphinolizine"),
+        // P-25.3.3.2.3
+        ("C1=CC=C2C=CC=C3P2C1=C1C=CC=C2C=CC=C3N12", "phosphinolizino[4′,5′,6′:3,4,5][1,4]azaphosphinino[2,1,6-de]quinolizine"),
+        // P-25.3.1.3: a fusion atom with four ring bonds
+        ("O1C=2C3(C=C1)OC=CC3=CC2", "cyclopenta[1,2-b:5,1-b′]difuran"),
+        ("N1=C2C13C=CC=CC3=CC=C2", "naphtho[1,8a-b]azirine"),
+        // P-25.5.2
+        ("C1=C2C=CC3=CC4=CC=5C=C6C=CC=NC6=CC5C=C4C1=C23", "10-azacyclobuta[1,7]indeno[5,6-b]anthracene"),
+        // P-25.6
+        ("S1S2=C(C=C1)C=CS2", "7λ⁴-[1,2]dithiolo[5,1-e][1,2]dithiole"),
+        // P-25.3.7.1: more components on a multiparent name
+        ("C=1OC=C2C1C1=NC=3C(=CC1=CC=1C2=NC=CC1)C=C1C3SC=C1", "thieno[2′,3′:3,4]cyclopenta[1,2-e]furo[3′,4′:6,7]cyclohepta[1,2-b:5,4-b′]dipyridine"),
+        // P-25.3.7.2
+        ("C1=CC=CC=2C1=C1C(C=C3C2C=CC=C3)=CC=3C(C=CC2=C(C3)C=CC=C2)=C1", "tribenzo[c,d′,e]benzo[1,2-a:4,5-a′]di[7]annulene"),
+        // P-25.3.7.3: three interparent components
+        ("O1C2=C(C=C1)C=1C2=CC2=C(C3=COC=C32)C1", "benzo[1′′,2′′:3,4;4′′,5′′:3′,4′]dicyclobuta[1,2-b:1′,2′-c′]difuran"),
+        // P-52.2.4.3
+        ("C1=C2C3=C(C2=CO1)C=C1C=2C(=COC=2)C1=C3", "benzo[1′′,2′′:3,4;4′′,5′′:3′,4′]dicyclobuta[1,2-c:1′,2′-c′]difuran"),
+        // P-23.2.6.3: three bridges, the fused system with more rings in a row
+        ("C1C2CCCC3C1C(C1C4C5C(C3C1)CCCC(C5)CCC4)CCC2", "octadecahydro-6,13-methano-2,14:7,9-dipropanodicyclohepta[a,e][8]annulene"),
+        // P-25.5.1.2: replacement prefixes in front of a bridged hydrocarbon
+        ("C=1OC2=C3C(C4=CC=C(C13)O4)=CO2", "2,3,9-trioxa-5,8-methanocyclopenta[cd]azulene"),
+        ("C1=CC2=C3C(C4=CC=C(C13)C4)=CC2", "2,4a-dihydro-5,8-methanocyclopenta[cd]azulene"),
+        // P-25.5.3: metheno bridges, and the orientation of the parent
+        ("C1=CC=2C=C3C=CC=4C=C5C=CC6=C7C5=CC4C3=CC2C2=C1C=C1C=CC3=C(C1=C2)C=C2C(C=CC(=C6)C2=C7)=C3", "12,19:13,18-di(metheno)dinaphtho[2,3-a:2′,3′-o]pentaphene"),
+        ("C1=CC=CC=2C=C3C(C=4C(C=C3)=CC3=C(C5=C(C=C3)C=C3C(C6=CC=7C=CC=CC=7C=C6C=C3)=C5)C=4)=CC=21", "dinaphtho[2,3-a:2′,3′-o]pentaphene"),
+        // P-24.8.3: three components on one spiro atom
+        ("O1S23(OC4=C1C=CC=C4)(OC4=C(O2)C=CC=C4)OC4=C(O3)C=CC=C4", "2λ⁶,2′,2″-spiroter[[1,3,2]benzodioxathiole]"),
+        // P-24.8.4.2
+        ("C1=CC=CC=2S34(C5=C(C21)C=CC=C5)(OC5=C(S3)C=CC=C5)OC5=C(O4)C=CC=C5", "2λ⁶-spiro[[1,3,2]benzodioxathiole-2,2′-([1,2,3]benzoxadithiole)-2,5″-dibenzo[b,d]thiophene]"),
+        // P-24.8.4.3
+        ("O1S23(OC4=C1C=CC=C4)(OC4=C(O2)C=CC=C4)OC4=C(S3)C=CC=C4", "2λ⁶-spiro[bis([1,3,2]benzodioxathiole)-2,2″:2′,2″-[1,2,3]benzoxadithiole]"),
+        // P-24.8.4.1: replacement prefixes inside the component
+        ("P123(OC4CC(CC(O1)C4)O2)OC=NC3", "3H-1′λ⁵-spiro[[1,4,2]oxazaphosphole-2,1′-[2,8,9]trioxa[1]phosphaadamantane]"),
+        ("S12(CCCC1)C1CC(CC1)C2", "1′λ⁴-spiro[[2]thiabicyclo[2.2.1]heptane-2,1′-thiolane]"),
+        // P-23.7: replacement names on adamantane
+        ("O1P2OC3CC(CC1C3)O2", "2,8,9-trioxa-1-phosphaadamantane"),
+        ("C1C2CC3CC1CC(C2)O3", "2-oxaadamantane"),
+        ("C1N2CN3CN1CN(C2)C3", "1,3,5,7-tetraazaadamantane"),
+        // in the alphabetical order of the names as written
+        ("C1CCC2(CC1)C1CC3CC(C1)CC2C3", "spiro[adamantane-2,1′-cyclohexane]"),
+        ("C1CCC2(CC1)C1OC3CC(C1)CC2O3", "4,9-dioxaspiro[adamantane-2,1′-cyclohexane]"),
+        // P-14.3.4.5: no locants when every position is saturated alike
+        ("C1CCC2CCCCC2C1", "decahydronaphthalene"),
+        ("C1CC2CCC1C1CCCC21", "octahydro-1H-4,7-ethanoindene"),
+        ("C1CCC2NCCC2C1", "octahydro-1H-indole"),
+        ("O=C1NC(=O)C2CCCCC12", "hexahydro-2H-isoindole-1,3-dione"),
+        ("OC1CCC2CCCCC2C1", "decahydronaphthalen-2-ol"),
+        ("OC(=O)C1CCC2C(=O)OC(=O)C2C1C(O)=O", "1,3-dioxooctahydro-2-benzofuran-4,5-dicarboxylic acid"),
+        // locants stay where a bridge saturates the fusion atoms
+        ("O=C1OC(=O)C23CCCC12C3", "5,6-dihydro-1H,3H,4H-3a,6a-methanocyclopenta[c]furan-1,3-dione"),
+        // and where the system is only partly saturated
+        ("C1CCC2CC=CCC2C1", "1,2,3,4,4a,5,8,8a-octahydronaphthalene"),
+        // morphine: a fusion atom with four ring bonds
+        ("CN1CC[C@]23c4c5ccc(O)c4O[C@H]2[C@@H](O)C=C[C@H]3[C@H]1C5", "(4R,4aR,7S,7aR,12bS)-3-methyl-2,3,4,4a,7,7a-hexahydro-1H-4,12-methano[1]benzofuro[3,2-e]isoquinoline-7,9-diol"),
+        ("c1cc2ccc3cccc4ccc(c1)c2c34", "pyrene"),
+    ] {
+        let d = crate::formats::expand_labels(&crate::formats::parse_smiles(smiles).unwrap());
+        assert_eq!(crate::names::structure_names(&d).0.as_deref(), Some(name), "{smiles}");
+        let back = crate::names::name_to_structure(name).unwrap_or_else(|| panic!("{name} does not read"));
+        assert!(crate::names::same_structure(&crate::formats::expand_labels(&back), &d), "{name} reads as another structure");
+    }
+    // Other spellings that are read: the grouped multiparent form (P-25.3.7.3), the older
+    // letters of a λ fusion name, "dimetheno" without parentheses, every hydro locant written
+    // out, replacement prefixes written the plain way, and the von Baeyer order of citation.
+    for (name, smiles) in [
+        ("benzo[1′′,2′′:3,4;4′′,5′′:3′,4′]bis(cyclobuta[1,2-c]furan)", "C1=C2C3=C(C2=CO1)C=C1C=2C(=COC=2)C1=C3"),
+        ("7λ4-[1,2]dithiolo[1,5-b][1,2]dithiole", "S1S2=C(C=C1)C=CS2"),
+        (
+            "12,19:13,18-dimethenodinaphtho[2,3-a:2′,3′-o]pentaphene",
+            "C1=CC=2C=C3C=CC=4C=C5C=CC6=C7C5=CC4C3=CC2C2=C1C=C1C=CC3=C(C1=C2)C=C2C(C=CC(=C6)C2=C7)=C3",
+        ),
+        ("1,2,3,4,4a,5,6,7,8,8a-decahydronaphthalene", "C1CCC2CCCCC2C1"),
+        ("1′λ4-spiro[2-thiabicyclo[2.2.1]heptane-2,1′-thiolane]", "S12(CCCC1)C1CC(CC1)C2"),
+        ("spiro[cyclohexane-1,2′-adamantane]", "C1CCC2(CC1)C1CC3CC(C1)CC2C3"),
+        ("2-oxatricyclo[3.3.1.1³,⁷]decane", "C1C2CC3CC1CC(C2)O3"),
+    ] {
+        let d = crate::formats::expand_labels(&crate::formats::parse_smiles(smiles).unwrap());
+        let back = crate::names::name_to_structure(name).unwrap_or_else(|| panic!("{name} does not read"));
+        assert!(crate::names::same_structure(&crate::formats::expand_labels(&back), &d), "{name} reads as another structure");
+    }
+    // The direction of a fusion counts: "[1,2-a:5,4-a′]" is another compound than "[1,2-a:4,5-a′]".
+    let a = crate::names::name_to_structure("tribenzo[c,d′,e]benzo[1,2-a:4,5-a′]di[7]annulene").expect("reads");
+    let b = crate::names::name_to_structure("tribenzo[c,d′,e]benzo[1,2-a:5,4-a′]di[7]annulene").expect("reads");
+    assert!(!crate::names::same_structure(&crate::formats::expand_labels(&a), &crate::formats::expand_labels(&b)));
+    // A spiro name whose locant runs overlap is no three-component name; it must not stop the
+    // reader (it did, on a name printed with a stray space).
+    let _ = crate::names::name_to_structure("5-benzyl-1',5-dimethyl-3-(trifluoromethyl)-2,3,3a,6a-tetrahydro-4H-spiro[cyclopenta[c] pyrrole-1,3'-indoline]-2',4,6(5H)-trione");
+    // "Hexadecahydro" without locants on a parent that keeps a numbering of its own: the
+    // locant of the free valence is that of the steroid numbering, not of a fusion numbering.
+    for (name, smiles) in [
+        ("hexadecahydro-1H-cyclopenta[a]phenanthren-3-yl acetate", "CC(=O)OC1CCC2C3CCC4CCCC4C3CCC2C1"),
+        ("hexadecahydro-1H-cyclopenta[a]phenanthren-17-yl acetate", "CC(=O)OC1CCC2C1CCC1C2CCC2CCCCC12"),
+    ] {
+        let d = crate::formats::expand_labels(&crate::formats::parse_smiles(smiles).unwrap());
+        assert_eq!(crate::names::structure_names(&d).0.as_deref(), Some(name), "{smiles}");
+        let back = crate::names::name_to_structure(name).unwrap_or_else(|| panic!("{name} does not read"));
+        assert!(crate::names::same_structure(&crate::formats::expand_labels(&back), &d), "{name} reads as another structure");
+    }
+    // A multiplicative name on a large centre with descriptors is read without trying every
+    // choice of atoms (it took twenty seconds).
+    let t = std::time::Instant::now();
+    let name = "2,2',2''-((4R)-4-((5S,8R,9S,10S,13R,14S,17R)-10,13-dimethylhexadecahydro-1H-cyclopenta[a]phenanthren-17-yl)pentane-1,1,2-triyl)tris(4,4,5,5-tetramethyl-1,3,2-dioxaborolane)";
+    let d = crate::formats::expand_labels(
+        &crate::formats::parse_smiles("C[C@]12[C@H]3CC[C@@]4([C@H](CC[C@H]4[C@@H]3CC[C@@H]2CCCC1)[C@@H](CC(C(B1OC(C(O1)(C)C)(C)C)B1OC(C(O1)(C)C)(C)C)B1OC(C(O1)(C)C)(C)C)C)C").unwrap(),
+    );
+    let back = crate::names::name_to_structure(name).expect("reads");
+    assert!(crate::names::same_structure(&crate::formats::expand_labels(&back), &d), "{name} reads as another structure");
+    assert!(t.elapsed().as_secs() < 8, "slow: {:?}", t.elapsed());
+}
+
 #[test]
 fn thio_acids_and_suffixes_on_a_ring_nitrogen() {
     for (smi, want) in [

@@ -3871,7 +3871,9 @@ fn centre_from_prefix(central: &str, k: usize) -> Option<(Doc, Vec<usize>)> {
     let all: Vec<usize> = (0..parent.atoms.len()).collect();
     let free: Vec<usize> = all.iter().copied().filter(|&a| parent.implicit_h(a) >= 1).collect();
     // The two spellings of the divalent benzene group answer to each other.
-    let canon = |p: &str| phenylene_as_benzene(p).unwrap_or_else(|| p.to_string());
+    // (Which enclosing marks a group inside the prefix has says nothing: a name read with its
+    // descriptors taken off keeps the square brackets that stood around them.)
+    let canon = |p: &str| phenylene_as_benzene(p).unwrap_or_else(|| p.to_string()).replace(['[', '{'], "(").replace([']', '}'], ")");
     let wanted = canon(central);
     // (A configuration that the marked centre leaves unspecified is no part of the prefix.)
     let same = |pick: &[usize]| {
@@ -3910,8 +3912,16 @@ fn centre_from_prefix(central: &str, k: usize) -> Option<(Doc, Vec<usize>)> {
             // are read with a marker at each.
             if let Some((doc, places)) = marked_parent(parent_text, &locants, k, None) {
                 let whole: Vec<usize> = (0..doc.atoms.len()).collect();
-                if centre_prefix(&doc, &whole, &places).is_some_and(|p| canon(&crate::iupac::without_unspecified(&p).unwrap_or(p)).eq_ignore_ascii_case(&wanted)) {
+                let given = centre_prefix(&doc, &whole, &places).map(|p| canon(&crate::iupac::without_unspecified(&p).unwrap_or(p)));
+                if given.as_ref().is_some_and(|p| p.eq_ignore_ascii_case(&wanted)) {
                     return Some((doc, places));
+                }
+                // The places are these and no others where the two prefixes differ in their
+                // stereodescriptors alone: the prefix cites a configuration that the centre
+                // by itself does not have, and no other choice of atoms gives it one.
+                let bare = |t: &str| crate::iupac::without_descriptors(t).to_ascii_lowercase();
+                if given.is_some_and(|p| bare(&p) == bare(&wanted)) {
+                    return None;
                 }
             }
             // Trying every choice of atoms costs a naming each, so it is only worth it on a

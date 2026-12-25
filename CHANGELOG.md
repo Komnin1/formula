@@ -13,6 +13,25 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.174
+
+The parent hydrides of P-2 that were still parked: all fifteen are now named as the 2013 recommendations give them, and read back.
+
+- A fusion name may run through an atom that belongs to three or four rings (P-25.3.1.3): "cyclopenta[1,2-b:5,1-b′]difuran", "naphtho[1,8a-b]azirine", "5λ⁵-phosphinino[2,1-d]phosphinolizine", "phosphinolizino[4′,5′,6′:3,4,5][1,4]azaphosphinino[2,1,6-de]quinolizine". Such systems were von Baeyer names before, so many natural-product skeletons change: morphine is now "(4R,4aR,7S,7aR,12bS)-3-methyl-2,3,4,4a,7,7a-hexahydro-1H-4,12-methano[1]benzofuro[3,2-e]isoquinoline-7,9-diol".
+- A λ atom at a fusion position takes the locants the λ convention gives it (P-25.6): "7λ⁴-[1,2]dithiolo[5,1-e][1,2]dithiole"; the older "[1,5-b]" is still read.
+- Replacement names choose the senior hydrocarbon that can be formed (P-25.5.2): "10-azacyclobuta[1,7]indeno[5,6-b]anthracene".
+- Multiparent names take further components (P-25.3.7): on the parents ("thieno[2′,3′:3,4]cyclopenta[1,2-e]furo[3′,4′:6,7]cyclohepta[1,2-b:5,4-b′]dipyridine", "tribenzo[c,d′,e]benzo[1,2-a:4,5-a′]di[7]annulene") and three components between the parents ("benzo[1′′,2′′:3,4;4′′,5′′:3′,4′]dicyclobuta[1,2-b:1′,2′-c′]difuran"). The grouped spelling "…bis(cyclobuta[1,2-c]furan)" is read.
+- Fixed: the reader took the two locants of a fusion in either direction, so "[1,2-a:5,4-a′]" and "[1,2-a:4,5-a′]" gave one structure. They are different compounds and now read as such.
+- Bridged fused systems (P-25.4, P-25.5): up to three bridges; the fused system to be bridged is the one with more rings in a horizontal row where the earlier criteria tie ("octadecahydro-6,13-methano-2,14:7,9-dipropanodicyclohepta[a,e][8]annulene"); the bridge "metheno" ("12,19:13,18-di(metheno)dinaphtho[2,3-a:2′,3′-o]pentaphene"); and replacement prefixes in front of a bridged hydrocarbon for a system that has no fusion name with its heteroatoms ("2,3,9-trioxa-5,8-methanocyclopenta[cd]azulene").
+- Orientation of a fused system (P-25.3.2.3.3): where two horizontal rows hold as many rings as each other, each is tried as the main row, rings that are not fused on to a row do not count in it, and the numbering starts in the uppermost ring furthest to the right also when that ring lies in the middle of a bent chain of rings. "dinaphtho[2,3-a:2′,3′-o]pentaphene" is numbered as the book numbers it.
+- Three ring systems on one spiro atom (P-24.8.3, P-24.8.4): "2λ⁶,2′,2″-spiroter[[1,3,2]benzodioxathiole]", "2λ⁶-spiro[[1,3,2]benzodioxathiole-2,2′-([1,2,3]benzoxadithiole)-2,5″-dibenzo[b,d]thiophene]", "2λ⁶-spiro[bis([1,3,2]benzodioxathiole)-2,2″:2′,2″-[1,2,3]benzoxadithiole]".
+- A von Baeyer component whose spiro atom is phosphorus, arsenic, sulfur, selenium or tellurium carries its replacement prefixes in its own name, with the locants in square brackets (P-24.8.4.1): "3H-1′λ⁵-spiro[[1,4,2]oxazaphosphole-2,1′-[2,8,9]trioxa[1]phosphaadamantane]". A λ⁵ atom may be a bridgehead of its component.
+- Replacement names are built on adamantane and cubane (P-23.7, P-52.1.6.2): "2-oxaadamantane", "1,3,5,7-tetraazaadamantane", "2,8,9-trioxa-1-phosphaadamantane" (they were "…tricyclo[3.3.1.1³,⁷]decane", which is still read). Spiro names cite adamantane where the alphabet puts it: "spiro[adamantane-2,1′-cyclohexane]".
+- Hydro prefixes lose their locants when every position of the ring system is saturated in the same way (P-14.3.4.5, P-31.1.4.2.4): "decahydronaphthalene", "octahydro-1H-indole", "hexahydro-2H-isoindole-1,3-dione", "5-(2-oxohexahydro-1H-thieno[3,4-d]imidazol-4-yl)pentanoic acid" (biotin). A partly saturated system keeps them ("1,2,3,4,4a,5,8,8a-octahydronaphthalene"), and the names with every locant written out are still read. Until now Formula always wrote the locants.
+- Reading a fusion name is faster where many spellings have to be tried: a reading is worked out once and kept, and a hopeless one is given up sooner.
+- A name that keeps a numbering of its own is read with that numbering also when its hydro prefix has no locants: "hexadecahydro-1H-cyclopenta[a]phenanthren-3-yl acetate" has the ester at position 3 of the steroid numbering.
+- A multiplicative name on a large central group with stereodescriptors is read at once (one such name took twenty seconds, and was not read before): "2,2′,2″-{(4R)-4-[(5S,8R,9S,10S,13R,14S,17R)-10,13-dimethylhexadecahydro-1H-cyclopenta[a]phenanthren-17-yl]pentane-1,1,2-triyl}tris(4,4,5,5-tetramethyl-1,3,2-dioxaborolane)" is read; Formula itself still gives this compound its substitutive name.
+
 ## 0.0.173
 
 - Multiplicative names take rings inside the arms of a composite central group (P-15.3.1.2.2.2, P-15.3.2.1): "2,2′-[oxydi(4,1-phenylene)]diacetic acid", "2,2′-[propane-2,2-diylbis(4,1-phenyleneoxy)]diacetic acid", "2,2′-[sulfonylbis(4,1-phenyleneoxy)]di(ethan-1-ol)", "3,3′-[oxydi(pyridine-2,5-diyl)]dipropanoic acid". A ring that carries two units is a "triyl" arm: "[oxydi(pyridazine-5,3,4-triyl)]tetramethanol". They were long substitutive names before.

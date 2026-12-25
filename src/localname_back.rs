@@ -159,9 +159,10 @@ pub fn check(code: &str, english: &dyn Fn(&str) -> Vec<String>, skip: &dyn Fn(&s
         if std::env::var_os("FORMULA_LANG_SHOW").is_some() {
             println!("SHOW\t{code}\t{en}\t{local}");
         }
-        // A multiplicative name the language has no words for yet is shown in English, and that
-        // name reads as it is (checked above).
-        if local == en && en.contains('\u{2032}') {
+        // A name the language has no words for yet is shown in English, and that name reads as
+        // it is (checked above): a multiplicative name, a bridged fusion name
+        // ("…-4,12-methano[1]benzofuro[3,2-e]isoquinoline-7,9-diol").
+        if local == en && (en.contains('\u{2032}') || english(&local).is_empty()) {
             read += 1;
             continue;
         }

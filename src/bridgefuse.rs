@@ -32,6 +32,8 @@ const BRIDGES: &[(&str, &[u8], bool)] = &[
     ("heptano", &[C, C, C, C, C, C, C], true),
     ("octano", &[C, C, C, C, C, C, C, C], true),
     ("etheno", &[C, C], false),
+    // One carbon atom with a double bond to one of its bridgeheads (P-25.4.2.1.1).
+    ("metheno", &[C], false),
     ("prop(1)eno", &[C, C, C], false),
     ("prop(2)eno", &[C, C, C], false),
     ("but(1)eno", &[C, C, C, C], false),
@@ -265,7 +267,9 @@ fn read_bridges(s: &str) -> Option<(Vec<Bridge>, usize)> {
 /// which tells a saturated bridge apart from a path of the ring it spans.
 pub fn is_bridged(name: &str) -> bool {
     let low = crate::fused::normalized(name);
-    read_bridges(&low).is_some_and(|(_, k)| parent_of(low[k..].trim_start_matches('-')).is_some())
+    let plain = |low: &str| read_bridges(low).is_some_and(|(_, k)| parent_of(low[k..].trim_start_matches('-')).is_some());
+    // With replacement prefixes in front: "2,3,9-trioxa-5,8-methanocyclopenta[cd]azulene".
+    plain(&low) || (1..low.len()).any(|k| low.is_char_boundary(k) && low[..k].ends_with('-') && low[k..].starts_with(|c: char| c.is_ascii_digit()) && crate::spirofused::read_replacement(&low, k).0 == 0 && plain(&low[k..]))
 }
 
 pub fn make(text: &str, shown: &str) -> Option<&'static Template> {
@@ -306,7 +310,7 @@ pub fn read(s: &str) -> Vec<crate::bridged::Reading> {
                 let Some(parent) = parent_of(&word) else { continue };
                 let Some((els, bonds, labels, fixed)) = build(parent, &bridges) else { continue };
                 let name = format!("{}{}{}", &s[start..start + at], if off == 1 { "-" } else { "" }, word);
-                let Some(t) = crate::spirofused::keep(crate::fused::normalized(&name), &els, &labels, &bonds, fixed, Vec::new()) else { continue };
+                let Some(t) = crate::spirofused::keep(crate::fused::normalized(&name), &els, &labels, &bonds, fixed.clone(), Vec::new()) else { continue };
                 out.push(crate::bridged::Reading {
                     start,
                     end: start + at + off + end,
@@ -315,6 +319,32 @@ pub fn read(s: &str) -> Vec<crate::bridged::Reading> {
                     doubles: Vec::new(),
                     triples: Vec::new(),
                 });
+                // Replacement prefixes in front of a bridged hydrocarbon, for the heteroatoms of
+                // the fused system and of the bridges alike (P-25.5.1.2):
+                // "2,3,9-trioxa-5,8-methanocyclopenta(cd)azulene".
+                let (from, repl) = crate::spirofused::read_replacement(s, start);
+                if from < start && !repl.is_empty() && els.iter().all(|&e| e == C) {
+                    let mut hels = els.clone();
+                    let placed = repl.iter().all(|(l, el)| match labels.iter().position(|x| x == l) {
+                        Some(k) if hels[k] == C => {
+                            hels[k] = *el;
+                            true
+                        }
+                        _ => false,
+                    });
+                    if placed {
+                        if let Some(ht) = crate::fusedn::replacement_text(&hels, &labels, t.name).and_then(|name| crate::spirofused::keep(name, &hels, &labels, &bonds, fixed, Vec::new())) {
+                            out.push(crate::bridged::Reading {
+                                start: from,
+                                end: start + at + off + end,
+                                template: ht,
+                                full,
+                                doubles: Vec::new(),
+                                triples: Vec::new(),
+                            });
+                        }
+                    }
+                }
                 break;
             }
             if out.last().is_some_and(|r| r.start == start) {
@@ -331,7 +361,7 @@ pub fn read(s: &str) -> Vec<crate::bridged::Reading> {
 /// P-25.4.2.1.1, whose names carry the locant of their own double bond, are read but not
 /// written: the saturated name and "etheno" cover what Formula draws.
 fn bridge_word(els: &[u8], saturated: bool) -> Option<&'static str> {
-    if !saturated && !(els == [C, C]) {
+    if !saturated && !(els == [C, C] || els == [C]) {
         return None;
     }
     BRIDGES
@@ -343,6 +373,52 @@ fn bridge_word(els: &[u8], saturated: bool) -> Option<&'static str> {
 /// Name a ring system as a fused one with a bridge across it: the bridge is a chain of atoms
 /// whose removal leaves a fused ring system with a name of its own (P-25.4.3.4).
 pub fn name_system(atoms: &[usize], el: &dyn Fn(usize) -> u8, ring_nbs: &dyn Fn(usize) -> Vec<usize>, saturated_at: &dyn Fn(usize) -> bool, order: &dyn Fn(usize, usize) -> u8) -> Option<(&'static Template, Vec<Vec<usize>>)> {
+    name_plain(atoms, el, ring_nbs, saturated_at, order).or_else(|| name_replaced(atoms, el, ring_nbs, saturated_at, order))
+}
+
+/// A bridged system whose fused part can only be named by replacement (P-25.5.1.1): the bridged
+/// hydrocarbon is named, and every heteroatom, in the fused system or in a bridge, is a
+/// replacement prefix in front of it with the lowest locants the hydrocarbon's numbering
+/// allows — "2,3,9-trioxa-5,8-methanocyclopenta[cd]azulene" (P-25.5.1.2).
+fn name_replaced(atoms: &[usize], el: &dyn Fn(usize) -> u8, ring_nbs: &dyn Fn(usize) -> Vec<usize>, saturated_at: &dyn Fn(usize) -> bool, order: &dyn Fn(usize, usize) -> u8) -> Option<(&'static Template, Vec<Vec<usize>>)> {
+    if atoms.iter().all(|&a| el(a) == C) || atoms.iter().any(|&a| !matches!(el(a), C | N | O | S | SE | TE | P)) {
+        return None;
+    }
+    // An oxygen or sulfur atom between two bridgeheads stands for a saturated carbon here.
+    let sat = |a: usize| saturated_at(a) || (matches!(el(a), O | S | SE | TE) && ring_nbs(a).len() == 2);
+    let (h, maps) = name_plain(atoms, &|_| C, ring_nbs, &sat, order)?;
+    let fixed = crate::spirofused::fixed(h).unwrap_or_default();
+    // Only where the fused system itself has no fusion name with its heteroatoms.
+    let map = maps.first()?;
+    let rest: Vec<usize> = (0..map.len()).filter(|k| !fixed.contains(k)).map(|k| map[k]).collect();
+    if rest.iter().all(|&a| el(a) == C) {
+        return None;
+    }
+    let rest_nbs = |a: usize| ring_nbs(a).into_iter().filter(|b| rest.contains(b)).collect::<Vec<_>>();
+    let parent = crate::fused::name_system(&rest, el, &rest_nbs);
+    if !parent.is_some_and(|(t, _)| crate::fusedn::was_replaced(t.name)) {
+        return None;
+    }
+    let key = |m: &Vec<usize>| -> Vec<Vec<u32>> {
+        let locs = |f: &dyn Fn(u8) -> bool| -> Vec<u32> {
+            let mut v: Vec<u32> = m.iter().enumerate().filter(|(_, a)| f(el(**a))).map(|(k, _)| crate::hetero::locant_key(h.atoms[k].1)).collect();
+            v.sort();
+            v
+        };
+        // All heteroatoms together first, then in the order of the replacement prefixes.
+        vec![locs(&|e| e != C), locs(&|e| e == O), locs(&|e| e == S), locs(&|e| e == SE), locs(&|e| e == TE), locs(&|e| e == N), locs(&|e| e == P)]
+    };
+    let low = maps.iter().map(key).min()?;
+    let maps: Vec<Vec<usize>> = maps.into_iter().filter(|m| key(m) == low).collect();
+    let t_els: Vec<u8> = maps.first()?.iter().map(|&a| el(a)).collect();
+    let labels: Vec<String> = h.atoms.iter().map(|a| a.1.to_string()).collect();
+    let name = crate::fusedn::replacement_text(&t_els, &labels, h.name)?;
+    let bonds: Vec<(usize, usize)> = h.bonds.iter().map(|&(a, b)| (a as usize, b as usize)).collect();
+    let t = crate::spirofused::keep(name, &t_els, &labels, &bonds, fixed, Vec::new())?;
+    Some((t, maps))
+}
+
+fn name_plain(atoms: &[usize], el: &dyn Fn(usize) -> u8, ring_nbs: &dyn Fn(usize) -> Vec<usize>, saturated_at: &dyn Fn(usize) -> bool, order: &dyn Fn(usize, usize) -> u8) -> Option<(&'static Template, Vec<Vec<usize>>)> {
     let n = atoms.len();
     if n < 7 || n > 40 {
         return None;
@@ -397,7 +473,9 @@ pub fn name_system(atoms: &[usize], el: &dyn Fn(usize) -> u8, ring_nbs: &dyn Fn(
             let sat = inner.iter().all(|&k| sat_at(k));
             // "etheno" is a double bond between the bridge's two atoms; a triple bond there is
             // no bridge this module names.
-            if !sat && !(inner.len() == 2 && matches!(order(atoms[inner[0]], atoms[inner[1]]), 2 | 4)) {
+            // "metheno" is one carbon atom with a double bond to a bridgehead.
+            let metheno = inner.len() == 1 && els == [C];
+            if !sat && !metheno && !(inner.len() == 2 && matches!(order(atoms[inner[0]], atoms[inner[1]]), 2 | 4)) {
                 return;
             }
             let Some(word) = bridge_word(&els, sat) else { return };
@@ -414,6 +492,16 @@ pub fn name_system(atoms: &[usize], el: &dyn Fn(usize) -> u8, ring_nbs: &dyn Fn(
         if rest_bonds + 1 < rest_atoms.len() + 2 {
             return;
         }
+        // What three bridges leave must be a fused system at all, which is quick to tell,
+        // before a name is looked for.
+        let shape = {
+            let at = |a: usize| rest_atoms.iter().position(|&x| x == a);
+            let radj: Vec<Vec<usize>> = rest_atoms.iter().map(|&a| rest_nbs(a).into_iter().filter_map(at).collect()).collect();
+            crate::fusedn::shape_of(&radj)
+        };
+        if bridges.len() > 2 && shape.is_none() {
+            return;
+        }
         // Saturated positions of the fused system are carried by the name as indicated
         // hydrogen and hydro prefixes (P-25.7.1.3, P-58.2.3.1): the writer places them.
         // The fused system that is left, with the name and numbering it has of its own.
@@ -425,6 +513,11 @@ pub fn name_system(atoms: &[usize], el: &dyn Fn(usize) -> u8, ring_nbs: &dyn Fn(
         if ptpl.atoms.len() < 8 {
             return;
         }
+        // A fused system that has only a replacement name takes the bridges' heteroatoms into
+        // that name too (P-25.5.1.2): see `name_replaced`.
+        if crate::fusedn::was_replaced(ptpl.name) {
+            return;
+        }
         // The fused system to be bridged has as many rings and as many atoms as can be and as
         // few heteroatoms (P-25.4.3.4.2 (a)-(c)), and keeps as many of its double bonds as it
         // can, so that a saturated bridge is preferred to a ring made saturated by "hydro"
@@ -432,6 +525,14 @@ pub fn name_system(atoms: &[usize], el: &dyn Fn(usize) -> u8, ring_nbs: &dyn Fn(
         let rings = (rest_bonds + 1 - rest_atoms.len()) as i64;
         let hetero = rest_atoms.iter().filter(|&&a| el(a) != C).count() as i64;
         let sp3 = rest_atoms.iter().filter(|&&a| saturated_at(a)).count() as i64;
+        // Then the most senior ring system (d): of carbocycles, the one with the larger rings,
+        // then with more rings in a row (P-44.2.2.2.3) — "dicyclohepta[a,e][8]annulene", not
+        // "dicyclohepta[a,d][8]annulene".
+        let mut senior: Vec<i64> = Vec::new();
+        if let (0, Some((sizes, row))) = (hetero, &shape) {
+            senior.extend(sizes.iter().map(|&x| -(x as i64)));
+            senior.push(-(*row as i64));
+        }
         for map in &pmaps {
             let label = |a: usize| map.iter().position(|&x| x == a).map(|k| ptpl.atoms[k].1.to_string());
             // Each bridge with its two locants; divalent symmetric bridges cite them in
@@ -453,7 +554,9 @@ pub fn name_system(atoms: &[usize], el: &dyn Fn(usize) -> u8, ring_nbs: &dyn Fn(
             let mut set: Vec<i64> = cited.iter().flat_map(|c| [c.1 as i64, c.2 as i64]).collect();
             let in_order = set.clone();
             set.sort();
-            let mut key = vec![-rings, -(ptpl.atoms.len() as i64), hetero, sp3];
+            let mut key = vec![-rings, -(ptpl.atoms.len() as i64), hetero];
+            key.extend(senior.iter().copied());
+            key.push(sp3);
             key.extend(set);
             key.extend(in_order);
             if best.as_ref().is_some_and(|b| b.0 <= key) {
@@ -467,7 +570,10 @@ pub fn name_system(atoms: &[usize], el: &dyn Fn(usize) -> u8, ring_nbs: &dyn Fn(
                 if !name.is_empty() {
                     name.push('-');
                 }
-                name.push_str(&format!("{}-{}{}", pairs.join(":"), ["", "di", "tri"][(same - 1).min(2)], cited[k].0));
+                // (The book sets "metheno" in parentheses after a multiplying prefix:
+                // "12,19:13,18-di(metheno)dinaphtho[2,3-a:2′,3′-o]pentaphene", P-25.5.3.)
+                let word = if same > 1 && cited[k].0 == "metheno" { "(metheno)".to_string() } else { cited[k].0.to_string() };
+                name.push_str(&format!("{}-{}{}", pairs.join(":"), ["", "di", "tri"][(same - 1).min(2)], word));
                 k += same;
             }
             // A benzo heterocycle keeps its locants as it has them, after a hyphen:
@@ -486,7 +592,7 @@ pub fn name_system(atoms: &[usize], el: &dyn Fn(usize) -> u8, ring_nbs: &dyn Fn(
         consider(&[c], &mut best);
     }
     // Failing one bridge, two: the fused system keeps as many rings as it can (P-25.4.3.4.2 (a)).
-    if best.is_none() && n <= 32 {
+    if best.is_none() && n <= 40 {
         let mut seen: Vec<Vec<usize>> = Vec::new();
         'two: for c1 in &first {
             for c2 in chains(&c1.2) {
@@ -503,6 +609,34 @@ pub fn name_system(atoms: &[usize], el: &dyn Fn(usize) -> u8, ring_nbs: &dyn Fn(
                     break 'two;
                 }
                 consider(&[c1, &c2], &mut best);
+            }
+        }
+    }
+    // Failing two, three, in a system of rings enough to leave a fused one:
+    // "6,13-methano-2,14:7,9-dipropanodicyclohepta[a,e][8]annulene".
+    if best.is_none() && n <= 32 && bonds + 1 >= n + 5 {
+        let mut seen: Vec<Vec<usize>> = Vec::new();
+        'three: for c1 in &first {
+            for c2 in chains(&c1.2) {
+                if c2.2.iter().any(|k| c1.2.contains(k)) {
+                    continue;
+                }
+                let two: Vec<usize> = c1.2.iter().chain(c2.2.iter()).copied().collect();
+                for c3 in chains(&two) {
+                    if c3.2.iter().any(|k| two.contains(k)) {
+                        continue;
+                    }
+                    let mut all: Vec<usize> = two.iter().chain(c3.2.iter()).copied().collect();
+                    all.sort();
+                    if seen.contains(&all) {
+                        continue;
+                    }
+                    seen.push(all);
+                    if seen.len() > 400 {
+                        break 'three;
+                    }
+                    consider(&[c1, &c2, &c3], &mut best);
+                }
             }
         }
     }

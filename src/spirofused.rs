@@ -493,6 +493,12 @@ fn cite(name: &str) -> String {
     name.to_string()
 }
 
+/// A component's name as the finished name writes it: the retained names "adamantane" and
+/// "cubane" for their von Baeyer names (P-23.7), which is what the order of citation goes by.
+fn shown(name: &str) -> String {
+    name.replace("tricyclo[3.3.1.1³,⁷]decan", "adamantan").replace("pentacyclo[4.2.0.0²,⁵.0³,⁸.0⁴,⁷]octan", "cuban")
+}
+
 /// Letters only, for citing the components in alphanumerical order.
 fn alpha(name: &str) -> String {
     // The italic fusion letters in brackets count only after the Roman letters:
@@ -633,6 +639,25 @@ fn core_name(chain: &[Comp], joins: &[Join]) -> Option<String> {
     let first = |c: &Comp| if c.name.contains("spiro[") { c.name.clone() } else { cite(&c.name) };
     let (o, cl) = if unit { ('{', '}') } else { ('[', ']') };
     let same = chain.iter().all(|c| c.name == chain[0].name);
+    // Three components on one spiro atom (P-24.8.3, P-24.8.4.2, P-24.8.4.3).
+    if n == 3 && joins.len() == 2 && joins[0].0 == 0 && joins[1].0 == 0 && joins[0].1 == joins[1].1 && joins[0].2 == 1 && joins[1].2 == 2 {
+        let l0 = primed(&chain[0].labels[joins[0].1], level(&chain[0], 0));
+        let l1 = primed(&chain[1].labels[joins[0].3], level(&chain[0], 1));
+        let l2 = primed(&chain[2].labels[joins[1].3], level(&chain[0], 2));
+        if same {
+            // "2λ⁶,2′,2″-spiroter[[1,3,2]benzodioxathiole]"
+            return Some(format!("{},{},{}-spiro{}{}{}{}", l0, l1, l2, SAME.get(3)?, o, first(&chain[0]), cl));
+        }
+        if chain[0].name == chain[1].name {
+            // "spiro[bis([1,3,2]benzodioxathiole)-2,2″:2′,2″-[1,2,3]benzoxadithiole]"
+            return Some(format!("spiro{}{}({})-{},{}:{},{}-{}{}", o, MULT_GROUP[2], first(&chain[0]), l0, l2, l1, l2, cite(&chain[2].name), cl));
+        }
+        if chain[1].name == chain[2].name {
+            return Some(format!("spiro{}{}-{},{}:{},{}-{}({}){}", o, first(&chain[0]), l0, l1, l0, l2, MULT_GROUP[2], cite(&chain[1].name), cl));
+        }
+        // The second component in parentheses: "spiro[A-2,2′-(B)-2,5″-C]".
+        return Some(format!("spiro{}{}-{},{}-({})-{},{}-{}{}", o, first(&chain[0]), l0, l1, cite(&chain[1].name), l0, l2, cite(&chain[2].name), cl));
+    }
     let linear = joins.iter().all(|j| j.2 == j.0 + 1);
     let join_to = |i: usize| joins.iter().find(|j| j.2 == i);
     if linear {
@@ -862,11 +887,56 @@ fn drawn(atoms: &[usize], spiros: &[usize], el: &dyn Fn(usize) -> u8, nbs: &dyn 
         if !t.name.contains("cyclo[") {
             return None;
         }
+        // A spiro atom with a bonding number of its own: the component's replacement prefixes
+        // are part of its name (P-24.8.4.1).
+        if spiros.iter().any(|&s| matches!(el(s), 15 | 33 | 16 | 34 | 52)) {
+            return replaced_drawn(from_template(t), maps, spiros, el, rings);
+        }
         (from_template(t), maps)
     } else {
         return None;
     };
     lowest_spiros(comp, maps, spiros, rings)
+}
+
+/// A von Baeyer component with its replacement prefixes in its own name, their locants in
+/// square brackets: "[2,8,9]trioxa[1]phosphaadamantane" (P-24.8.4.1). The spiro atoms get the
+/// lowest locants first, then the heteroatoms all together, then in the order of the prefixes.
+fn replaced_drawn(comp: Comp, maps: Vec<Vec<usize>>, spiros: &[usize], el: &dyn Fn(usize) -> u8, rings: usize) -> Option<Drawn> {
+    let d = lowest_spiros(comp, maps, spiros, rings)?;
+    let key = |m: &Vec<usize>| -> Vec<Vec<u32>> {
+        let locs = |f: &dyn Fn(u8) -> bool| -> Vec<u32> {
+            let mut v: Vec<u32> = m.iter().enumerate().filter(|(_, a)| f(el(**a))).map(|(k, _)| locant_key(&d.comp.labels[k])).collect();
+            v.sort();
+            v
+        };
+        let mut key = vec![locs(&|e| e != 6)];
+        key.extend(HETERO.iter().map(|h| locs(&|e| e == h.0)));
+        key
+    };
+    let low = d.maps.iter().map(key).min()?;
+    let mut maps: Vec<Vec<usize>> = d.maps.iter().filter(|m| key(m) == low).cloned().collect();
+    let els: Vec<u8> = maps.first()?.iter().map(|&a| el(a)).collect();
+    maps.retain(|m| m.iter().map(|&a| el(a)).eq(els.iter().copied()));
+    let name = replaced_name(&els, &d.comp.labels, &d.comp.name)?;
+    Some(Drawn { comp: Comp { name, els, ..d.comp }, maps, rings })
+}
+
+/// "[2,8,9]trioxa[1]phospha" in front of a carbon ring's name.
+fn replaced_name(els: &[u8], labels: &[String], carbon: &str) -> Option<String> {
+    if els.iter().any(|&e| e != 6 && !HETERO.iter().any(|h| h.0 == e)) {
+        return None;
+    }
+    let mut t = String::new();
+    for (el, word) in HETERO {
+        let mut at: Vec<&String> = (0..els.len()).filter(|&k| els[k] == el).map(|k| &labels[k]).collect();
+        if at.is_empty() {
+            continue;
+        }
+        at.sort_by_key(|l| locant_key(l));
+        t.push_str(&format!("[{}]{}{}", at.iter().map(|l| l.as_str()).collect::<Vec<_>>().join(","), MULT.get(at.len())?, word));
+    }
+    Some(format!("{}{}", t, carbon))
 }
 
 /// Keep the numberings with the spiro atoms as low as the component's numbering allows (the
@@ -956,7 +1026,11 @@ pub fn name_system(atoms: &[usize], el: &dyn Fn(usize) -> u8, nbs: &dyn Fn(usize
     // the atoms shared by two blocks.
     let blocks = blocks(atoms, nbs);
     let spiros: Vec<usize> = atoms.iter().copied().filter(|a| blocks.iter().filter(|b| b.contains(a)).count() >= 2).collect();
-    if spiros.is_empty() || spiros.len() + 1 >= SAME.len() || spiros.iter().any(|&s| nbs(s).len() != 4) {
+    // One atom shared by three components (P-24.8.3, P-24.8.4.2): a λ⁶ atom with six ring bonds.
+    let star = spiros.len() == 1 && blocks.len() == 3 && nbs(spiros[0]).len() == 6;
+    // A spiro atom has two ring bonds in each component; a λ⁵ atom at the bridgehead of a von
+    // Baeyer component has three there (P-24.8.4.1).
+    if spiros.is_empty() || spiros.len() + 1 >= SAME.len() || spiros.iter().any(|&s| !matches!(nbs(s).len(), 4 | 5) && !star) {
         return None;
     }
     fn root(g: &mut [usize], mut i: usize) -> usize {
@@ -970,7 +1044,7 @@ pub fn name_system(atoms: &[usize], el: &dyn Fn(usize) -> u8, nbs: &dyn Fn(usize
         (b, touching)
     }).collect();
     // Each spiro atom joins two components.
-    if comps.len() != spiros.len() + 1 || spiros.iter().any(|s| comps.iter().filter(|c| c.1.contains(s)).count() != 2) {
+    if !star && (comps.len() != spiros.len() + 1 || spiros.iter().any(|s| comps.iter().filter(|c| c.1.contains(s)).count() != 2)) {
         return None;
     }
     // A branched system with further components (P-24.7.4 a): monocyclic components
@@ -1138,7 +1212,10 @@ fn name_parts(comps: Vec<(Vec<usize>, Vec<usize>)>, kinds: Vec<Kind>, el: &dyn F
         let pos_in = |i: usize, s: usize| map(i).iter().position(|&x| x == s);
         let label_key = |i: usize, s: usize| pos_in(i, s).map(|p| locant_key(&parts[i].comp.labels[p]));
         let mut orders: Vec<Vec<usize>> = Vec::new();
-        if linear {
+        if n == 3 && comps.iter().all(|c| c.1.len() == 1 && c.1 == comps[0].1) {
+            // Three components on one spiro atom: any order of citation.
+            orders = vec![vec![0, 1, 2], vec![0, 2, 1], vec![1, 0, 2], vec![1, 2, 0], vec![2, 0, 1], vec![2, 1, 0]];
+        } else if linear {
             for &e in &ends {
                 orders.push(walk_from(e));
             }
@@ -1212,7 +1289,8 @@ fn name_parts(comps: Vec<(Vec<usize>, Vec<usize>)>, kinds: Vec<Kind>, el: &dyn F
                 }
             }
             ene_keys.sort();
-            let names: Vec<String> = ids.iter().map(|&i| parts[i].comp.name.clone()).collect();
+            // (In the order of the names as they are written: "adamantane" for its von Baeyer name.)
+            let names: Vec<String> = ids.iter().map(|&i| shown(&parts[i].comp.name)).collect();
             let sig: Sig = (names.iter().map(|x| alpha(x)).collect(), names, spiro_keys, repl_keys, ene_keys);
             match &mut best {
                 Some(b) if b.0 < sig => {}
@@ -1245,6 +1323,9 @@ fn read_comp(name: &str) -> Option<Comp> {
             return cycloalkane(n);
         }
     }
+    if let Some(c) = read_replaced(name) {
+        return Some(c);
+    }
     // "(1,3)dioxolane", as cited, is "1,3-dioxolane".
     let unbracketed;
     let name = match name.strip_prefix('(').and_then(|r| r.split_once(')')) {
@@ -1259,6 +1340,14 @@ fn read_comp(name: &str) -> Option<Comp> {
         // A von Baeyer component is carbon; a spiro unit may carry "oxa" prefixes.
         if r.template.atoms.iter().all(|a| a.0 == 6) || name.contains("spiro(") {
             return Some(from_template(r.template));
+        }
+        // With its replacement prefixes written the plain way: "3-azabicyclo(3.2.2)nonane".
+        let mut c = from_template(r.template);
+        if let Some(at) = ["bicyclo[", "tricyclo[", "tetracyclo[", "pentacyclo[", "hexacyclo["].iter().filter_map(|w| c.name.find(w)).min() {
+            if c.carbon {
+                c.name = replaced_name(&c.els, &c.labels, &c.name[at..])?;
+                return Some(c);
+            }
         }
     }
     let plain = |n: &str| n.replace('[', "(").replace(']', ")").replace('′', "'");
@@ -1351,7 +1440,96 @@ fn unit_pos(c: &Comp, l: &str, primes: usize) -> Option<usize> {
 
 fn spiro_ok(c: &Comp, p: usize) -> Option<usize> {
     let deg = c.bonds.iter().filter(|b| b.0 == p || b.1 == p).count();
-    (matches!(c.els[p], 6 | 7 | 14 | 32 | 50 | 15 | 33 | 16 | 34 | 52) && deg == 2).then_some(p)
+    // (A λ⁵ phosphorus or arsenic atom may be a bridgehead of its component, P-24.8.4.1.)
+    (matches!(c.els[p], 6 | 7 | 14 | 32 | 50 | 15 | 33 | 16 | 34 | 52) && (deg == 2 || (deg == 3 && matches!(c.els[p], 15 | 33)))).then_some(p)
+}
+
+/// A von Baeyer component cited with its replacement prefixes, their locants in brackets:
+/// "(2,8,9)trioxa(1)phosphatricyclo(3.3.1.1³,⁷)decane" (P-24.8.4.1).
+fn read_replaced(name: &str) -> Option<Comp> {
+    let mut rest = name;
+    let mut repl: Vec<(String, u8)> = Vec::new();
+    while let Some((locs, after)) = rest.strip_prefix('(').and_then(|r| r.split_once(')')) {
+        if !locs.starts_with(|c: char| c.is_ascii_digit()) || locs.contains('(') {
+            break;
+        }
+        let list: Vec<&str> = locs.split(',').collect();
+        let Some(mult) = MULT.get(list.len()) else { break };
+        let Some((el, used)) = HETERO.iter().find_map(|(el, w)| after.strip_prefix(mult).and_then(|a| a.strip_prefix(w)).map(|_| (*el, mult.len() + w.len()))) else { break };
+        repl.extend(list.iter().map(|l| (l.to_string(), el)));
+        rest = &after[used..];
+    }
+    if repl.is_empty() {
+        return None;
+    }
+    let r = crate::bridged::read(rest).into_iter().find(|r| r.start == 0 && r.end == rest.len() && r.full && r.doubles.is_empty())?;
+    if r.template.atoms.iter().any(|a| a.0 != 6) {
+        return None;
+    }
+    let mut c = from_template(r.template);
+    for (l, el) in repl {
+        let k = c.labels.iter().position(|x| *x == l)?;
+        if c.els[k] != 6 {
+            return None;
+        }
+        c.els[k] = el;
+    }
+    c.name = replaced_name(&c.els, &c.labels, &c.name)?;
+    Some(c)
+}
+
+/// Three components on one spiro atom, as the separators of the name give them (P-24.8.4.2,
+/// P-24.8.4.3): "A-2,2'-(B)-2,5''-C", "bis(A)-2,2'':2',2''-B".
+#[allow(clippy::type_complexity)]
+fn read_star(inner: &str, seps: &[(usize, usize, Vec<((String, usize), (String, usize))>)]) -> Option<(Vec<Comp>, Vec<Join>, bool)> {
+    let mut texts: Vec<&str> = Vec::new();
+    let mut from = 0;
+    for i in 0..=seps.len() {
+        // (Two runs of locants may overlap in a name that is not of this kind: no reading then.)
+        texts.push(inner.get(from..seps.get(i).map_or(inner.len(), |x| x.0))?);
+        from = seps.get(i).map_or(0, |x| x.1);
+    }
+    // One locant for each of the three components.
+    let mut loc: [Option<&str>; 3] = [None; 3];
+    for (a, b) in seps.iter().flat_map(|x| x.2.iter()) {
+        for l in [a, b] {
+            match loc.get(l.1)? {
+                Some(x) if *x != l.0 => return None,
+                _ => loc[l.1] = Some(&l.0),
+            }
+        }
+    }
+    let strip = |t: &'_ str| -> String {
+        if t.starts_with('(') && close_of(t, 0) == Some(t.len() - 1) {
+            t[1..t.len() - 1].to_string()
+        } else {
+            t.to_string()
+        }
+    };
+    let (chain, full): (Vec<Comp>, bool) = match texts.len() {
+        3 => {
+            let (a, m, _) = read_item(texts[0], false)?;
+            let b = read_comp(&strip(texts[1]))?;
+            let (c, f) = comp_and_form(texts[2])?;
+            if m != 1 {
+                return None;
+            }
+            (vec![a, b, c], f)
+        }
+        2 => {
+            let (a, ma, _) = read_item(texts[0], false)?;
+            let (b, mb, f) = read_item(texts[1], true)?;
+            match (ma, mb) {
+                (2, 1) => (vec![a.clone(), a, b], f),
+                (1, 2) => (vec![a, b.clone(), b], f),
+                _ => return None,
+            }
+        }
+        _ => return None,
+    };
+    let p0 = spiro_pos(&chain[0], loc[0]?)?;
+    let joins = vec![(0, p0, 1, spiro_pos(&chain[1], loc[1]?)?), (0, p0, 2, spiro_pos(&chain[2], loc[2]?)?)];
+    Some((chain, joins, full))
 }
 
 /// The component in `body`, also in its short form before an ending ("inden").
@@ -1513,6 +1691,33 @@ pub fn read(s: &str) -> Vec<Reading> {
             found(&vec![c; k], &joins, from, close, full, &mut out);
         }
     }
+    // Three identical components on one spiro atom: "2,2',2''-spiroter(…)" (P-24.8.3).
+    for (at, _) in s.match_indices("spiroter(") {
+        if s[..at].ends_with(|c: char| c.is_ascii_alphabetic()) {
+            continue;
+        }
+        let Some(head) = s[..at].strip_suffix('-') else { continue };
+        let from = head.char_indices().rev().find(|(_, c)| !(c.is_ascii_alphanumeric() || *c == ',' || *c == '\'' || matches!(c, '′' | '″' | '‴'))).map_or(0, |(i, c)| i + c.len_utf8());
+        let open = at + "spiroter(".len() - 1;
+        let Some(close) = close_of(s, open) else { continue };
+        let Some((c, full)) = comp_and_form(&s[open + 1..close]) else { continue };
+        let text = &head[from..];
+        let mut locs: Vec<(String, usize)> = Vec::new();
+        let mut i = 0;
+        while let Some(l) = locant_at(&text[i..]) {
+            locs.push((l.0, l.1));
+            i += l.2;
+            match text[i..].strip_prefix(',') {
+                Some(_) => i += 1,
+                None => break,
+            }
+        }
+        if i != text.len() || locs.len() != 3 || locs.iter().enumerate().any(|(k, l)| l.1 != k) {
+            continue;
+        }
+        let (Some(p0), Some(p1), Some(p2)) = (spiro_pos(&c, &locs[0].0), spiro_pos(&c, &locs[1].0), spiro_pos(&c, &locs[2].0)) else { continue };
+        found(&vec![c; 3], &[(0, p0, 1, p1), (0, p0, 2, p2)], from, close, full, &mut out);
+    }
     for (at, _) in s.match_indices("spiro(") {
         let open = at + 5;
         let Some(close) = close_of(s, open) else { continue };
@@ -1536,6 +1741,13 @@ pub fn read(s: &str) -> Vec<Reading> {
                 }
                 _ => {}
             }
+        }
+        // "spiro" with two pairs of locants: three components on one spiro atom.
+        if k == 1 && seps.iter().map(|x| x.2.len()).sum::<usize>() == 2 {
+            if let Some((chain, joins, full)) = read_star(inner, &seps) {
+                found(&chain, &joins, start, close, full, &mut out);
+            }
+            continue;
         }
         if seps.iter().map(|x| x.2.len()).sum::<usize>() != k || seps.is_empty() {
             continue;

@@ -36,6 +36,22 @@ pub(crate) fn allowed(e: u8) -> bool {
 
 /// A ring's elements in every numbering of its own that puts the heteroatoms lowest
 /// (`order[k]` = the position in `ring` of the atom numbered k + 1).
+thread_local! {
+    /// The atoms of the structure being named whose bonding number is not the standard one
+    /// (the λ atoms, P-14.1.3). A fusion name states them only for the whole system, but where
+    /// a component has two atoms that are otherwise alike, the one with the higher bonding
+    /// number takes the lower locant in it (P-25.6): "7λ⁴-[1,2]dithiolo[5,1-e][1,2]dithiole".
+    static LAMBDA: std::cell::RefCell<Vec<usize>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Runs `f` with these atoms known as λ atoms.
+pub(crate) fn with_lambda<T>(atoms: Vec<usize>, f: impl FnOnce() -> T) -> T {
+    let old = LAMBDA.with(|l| std::mem::replace(&mut *l.borrow_mut(), atoms));
+    let r = f();
+    LAMBDA.with(|l| *l.borrow_mut() = old);
+    r
+}
+
 pub(crate) fn own_numberings(els: &[u8]) -> Vec<Vec<usize>> {
     let n = els.len();
     let mut all = Vec::new();
@@ -231,7 +247,7 @@ fn numberings(els: &[u8], a: &[usize], b: &[usize], f: (usize, usize)) -> Vec<(N
 }
 
 /// The fusion name of the system, or None.
-fn system_name(els: &[u8], a: &[usize], b: &[usize], f: (usize, usize), best: &Numbering) -> Option<String> {
+fn system_name(els: &[u8], a: &[usize], b: &[usize], f: (usize, usize), best: &Numbering, lam: &[bool]) -> Option<String> {
     let ring_els = |r: &[usize]| r.iter().map(|&p| els[p]).collect::<Vec<u8>>();
     let (ea, eb) = (ring_els(a), ring_els(b));
     let carbo = |e: &[u8]| e.iter().all(|&x| x == 6);
@@ -279,7 +295,13 @@ fn system_name(els: &[u8], a: &[usize], b: &[usize], f: (usize, usize), best: &N
     let na = aels.len();
     // Every base numbering: the letter of the fusion bond and which fusion atom comes first.
     let mut best: Option<(usize, Vec<usize>, Vec<usize>)> = None;
-    for bo in own_numberings(&bels) {
+    // Of a component's own numberings, those that give its λ atoms the lowest locants (P-25.6).
+    let lam_low = |ring: &[usize], all: Vec<Vec<usize>>| -> Vec<Vec<usize>> {
+        let key = |o: &Vec<usize>| -> Vec<usize> { (0..o.len()).filter(|&k| lam.get(ring[o[k]]).copied().unwrap_or(false)).collect() };
+        let Some(low) = all.iter().map(key).min() else { return all };
+        all.into_iter().filter(|o| key(o) == low).collect()
+    };
+    for bo in lam_low(base, own_numberings(&bels)) {
         let loc = |p: usize| bo.iter().position(|&x| x == p).map(|k| k + 1);
         let (l1, l2) = (loc(bf1)?, loc(bf2)?);
         // The bond from locant k to k+1 is letter k ("a" for 1-2); from n to 1 is letter n.
@@ -297,7 +319,7 @@ fn system_name(els: &[u8], a: &[usize], b: &[usize], f: (usize, usize), best: &N
         let attached: Vec<Vec<usize>> = if carbo(&aels) {
             vec![Vec::new()]
         } else {
-            own_numberings(&aels)
+            lam_low(att, own_numberings(&aels))
                 .into_iter()
                 .filter_map(|ao| {
                     let aloc = |p: usize| ao.iter().position(|&x| x == p).map(|k| k + 1);
@@ -340,7 +362,8 @@ pub fn name_system(atoms: &[usize], el: &dyn Fn(usize) -> u8, nbs: &dyn Fn(usize
     let low = all.first()?.1.clone();
     let allowed_n: Vec<&Numbering> = all.iter().filter(|x| x.1 == low).map(|x| &x.0).collect();
     let best = allowed_n[0];
-    let name = system_name(&els, &ra, &rb, f, best)?;
+    let lam: Vec<bool> = atoms.iter().map(|a| LAMBDA.with(|l| l.borrow().contains(a))).collect();
+    let name = system_name(&els, &ra, &rb, f, best, &lam)?;
     let (order, labels) = best;
     let pos_of = |p: usize| order.iter().position(|&x| x == p);
     let t_els: Vec<u8> = order.iter().map(|&p| els[p]).collect();
@@ -617,7 +640,20 @@ pub(crate) fn construct_benzo(locs: &str, stem: &str, text: &str) -> Option<&'st
 pub(crate) fn named_as(els: &[u8], bonds: &[(usize, usize)], text: &str) -> Option<&'static Template> {
     let atoms: Vec<usize> = (0..els.len()).collect();
     let nbs = |i: usize| -> Vec<usize> { bonds.iter().filter_map(|&(a, b)| if a == i { Some(b) } else if b == i { Some(a) } else { None }).collect() };
-    let (t, _) = name_system(&atoms, &|i| els[i], &nbs)?;
+    // (The atoms here are those of the name being read, not of a structure being named: λ atoms
+    // known for that one say nothing about these.)
+    let (t, _) = with_lambda(Vec::new(), || name_system(&atoms, &|i| els[i], &nbs))?;
+    if normalized(t.name) == text || name_key(&normalized(t.name)) == name_key(text) {
+        return Some(t);
+    }
+    // A sulfur, selenium or tellurium atom common to both rings has three ring bonds, so it is a
+    // λ atom unless it is charged, and the components may be numbered for it (P-25.6): the name
+    // of the λ compound is read too.
+    let lam: Vec<usize> = atoms.iter().copied().filter(|&i| matches!(els[i], 16 | 34 | 52) && nbs(i).len() > 2).collect();
+    if lam.is_empty() {
+        return None;
+    }
+    let (t, _) = with_lambda(lam, || name_system(&atoms, &|i| els[i], &nbs))?;
     (normalized(t.name) == text || name_key(&normalized(t.name)) == name_key(text)).then_some(t)
 }
 
@@ -708,6 +744,8 @@ pub fn read(s: &str) -> Vec<Reading> {
         "iso", "anthra", "phenanthr", "acridin", "carbazol", "xanthen", "pyren", "fluoren", "phenazin", "phenothiazin", "phenoxazin", "pentalen", "cyclobuta", "cyclopropa", "cycloocta", "cyclonona", "indolizin", "chromen", "chrom",
         // Rings with phosphorus, arsenic, silicon or germanium: "phosphinino(3,2-b)pyran".
         "phosph", "ars", "sil", "germ", "bor", "as-indacen", "s-indacen",
+        // Three of one component: "tribenzo(a,c,e)(7)annulene".
+        "tribenz",
     ];
     // Also the primed letter of a multiparent name: "benzo(1,2-b:4,5-c')difuran".
     // A large ring has letters past "n": "dibenzo(g,p)(1,3,6,9,12,15,18)heptaoxacycloicosine".
@@ -773,13 +811,15 @@ pub fn read(s: &str) -> Vec<Reading> {
         if !has_descriptor || lead_digit {
             continue;
         }
-        for end in st + 8..=s.len().min(st + 70) {
+        // (The longest fusion names of the book run to some hundred characters:
+        // "thieno(2',3':3,4)cyclopenta(1,2-e)furo(3',4':6,7)cyclohepta(1,2-b:5,4-b')dipyridine".)
+        for end in st + 8..=s.len().min(st + 110) {
             if !s.is_char_boundary(end) {
                 continue;
             }
             let text = &s[st..end];
             // "…bis((1,4)oxathiine)" ends at its parenthesis.
-            let bis = multi_end && text.ends_with("e)") && (text.contains(")bis(") || text.contains(")tris("));
+            let bis = multi_end && text.ends_with(')') && text[..text.len() - 1].ends_with(|c: char| c.is_ascii_lowercase()) && (text.contains(")bis(") || text.contains(")tris("));
             if !(text.ends_with(|c: char| c.is_ascii_alphabetic()) || bis) || !text.contains(')') {
                 continue;
             }

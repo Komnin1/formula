@@ -5159,6 +5159,16 @@ fn template_compound(s: &str, yl: bool, ester: Option<&str>, depth: usize) -> Op
     }
     // Fused bicycles named by fusion nomenclature: "pyrazolo(1,5-a)pyrimidine".
     for r in crate::fused::read(s).into_iter().rev() {
+        // A name that is kept with a numbering of its own is read from its template further on:
+        // "cyclopenta[a]phenanthrene" is numbered as the steroids are, not as the fusion rules
+        // would number it, and a name without telling locants must not land on the latter.
+        let text = &s[r.start..r.end];
+        if hetero::TEMPLATES.iter().any(|t| {
+            let n = t.name.replace('[', "(").replace(']', ")");
+            n == text || hetero::stem(&n) == text
+        }) {
+            continue;
+        }
         if let Some(r) = template_parse(r.template, r.full, &s[..r.start], &s[r.end..], yl, ester, depth, &[]) {
             return Some(r);
         }
@@ -5664,9 +5674,10 @@ fn template_parse(t: &Template, full: bool, pre: &str, post: &str, yl: bool, est
     // "tetrahydro" without locants: every remaining position that could carry a double bond.
     if hydro_count > 0 && hydro.is_empty() {
         let free: Vec<usize> = (0..n).filter(|&k| !sat[k]).collect();
-        // "Hexahydro" with no locants: every position left is saturated (a C=O carbon may
-        // already be among those counted).
-        if free.len() > hydro_count || free.len() + 1 < hydro_count {
+        // "Hexahydro" with no locants: every position left is saturated (the C=O carbons may
+        // already be among those counted: "1,3-dioxooctahydro-2-benzofuran").
+        let doubly = (0..n).filter(|&k| sk.branches[k].iter().any(|b| b.starts_with('='))).count().max(1);
+        if free.len() > hydro_count || free.len() + doubly < hydro_count {
             return None;
         }
         for k in free {
@@ -6167,7 +6178,23 @@ impl Mol {
                     .any(|&a| ring_nbs(a).iter().any(|&b| adj[a].iter().any(|x| x.0 == b && x.1 == 3)));
                 // Two rings sharing a bond, with no retained name: "pyrazolo[1,5-a]pyrimidine".
                 let boron_off = NO_BORON_FUSION.with(|c| c.get()) && atoms.iter().any(|&a| el[a] == 5);
-                let fused = || (!ring_triple && !boron_off).then(|| crate::fused::name_system(&atoms, &|i| el[i], &ring_nbs)).flatten();
+                // (The atoms with a nonstandard bonding number are told to it: a component's
+                // numbering may turn on them, P-25.6.)
+                let lambda_atoms = || -> Vec<usize> {
+                    atoms
+                        .iter()
+                        .copied()
+                        .filter(|&a| {
+                            let std = match el[a] {
+                                15 | 33 => 3,
+                                16 | 34 | 52 => 2,
+                                _ => return false,
+                            };
+                            chg[a] == 0 && adj[a].iter().map(|x| x.1 as i32).sum::<i32>() + d.implicit_h(a) as i32 > std
+                        })
+                        .collect()
+                };
+                let fused = || (!ring_triple && !boron_off).then(|| crate::fused::with_lambda(lambda_atoms(), || crate::fused::name_system(&atoms, &|i| el[i], &ring_nbs))).flatten();
                 // A fused ring system with a bridge across it: "1,4-epoxynaphthalene".
                 let sat_at = |a: usize| ring_nbs(a).iter().all(|&b| adj[a].iter().any(|x| x.0 == b && x.1 == 1) && !aro.contains(&(a.min(b), a.max(b))));
                 let bridge_fused = || (!ring_triple).then(|| crate::bridgefuse::name_system(&atoms, &|i| el[i], &ring_nbs, &sat_at, &order)).flatten();
@@ -12613,8 +12640,9 @@ fn retained_parents(name: &str) -> String {
     for (long, short) in [("tricyclo[3.3.1.1³,⁷]decan", "adamantan"), ("pentacyclo[4.2.0.0²,⁵.0³,⁸.0⁴,⁷]octan", "cuban")] {
         let mut from = 0;
         while let Some(k) = out[from..].find(long).map(|k| k + from) {
-            // Not after a replacement prefix ("2-oxatricyclo…") and not a longer stem ("decano").
-            let before_ok = !["oxa", "thia", "selena", "tellura", "aza", "phospha", "arsa", "sila", "germa", "stanna", "bora"].iter().any(|a| out[..k].ends_with(a));
+            // Also after a replacement prefix: "2,4,6,8,9,10-hexathia-1,3,5,7-tetrasilaadamantane"
+            // (P-23.7, Table 2.6). Not a longer stem ("decano").
+            let before_ok = true;
             let after = &out[k + long.len()..];
             let after_ok = after.starts_with('e') || after.starts_with('-') || after.starts_with("yl") || after.starts_with("ol") || after.starts_with("amine") || after.starts_with("one");
             if before_ok && after_ok {
@@ -22303,7 +22331,8 @@ impl<'a> Namer<'a> {
                 None => {
                     // A ring assembly's name is enclosed before the free valence as before a
                     // suffix: "[1,1′-biphenyl]-4-yl" (P-29.3.5).
-                    let pre = cat(&cat(&hydro_text_for(m, t, mp, &hy, &labels), t.fixed_prefix.unwrap_or("")), &indicated_text(t, &indicated, &labels));
+                    let others: Vec<usize> = indicated.iter().chain(added.iter()).copied().collect();
+                    let pre = cat(&cat(&hydro_text_for(m, t, mp, &hy, &others, &labels), t.fixed_prefix.unwrap_or("")), &indicated_text(t, &indicated, &labels));
                     // A skeletal atom with a nonstandard bonding number carries its mark here as
                     // it does in a parent name: "1λ⁴-thian-3-yl" (P-45.2.1), "1λ⁶,2-benzothiazol-5-yl".
                     let rs = with_lambda_marks(&ring_system_text(m, t, mp, &labels), &pre, m, mp, &labels);
@@ -22429,7 +22458,8 @@ impl<'a> Namer<'a> {
                 let base = if "aeiouy".contains(first) { hetero::stem(nm) } else { nm.into() };
                 return Some(ParentText { text: format!("{}-{}-{}{}", base, plocs, mult, w), omit_prefix_locants: false });
             }
-            let mut text = hydro_text_for(m, t, &nb.atoms, &nb.hydro, &nb.labels);
+            let others: Vec<usize> = nb.indicated.iter().chain(nb.added.iter()).copied().collect();
+            let mut text = hydro_text_for(m, t, &nb.atoms, &nb.hydro, &others, &nb.labels);
             if let Some(fp) = t.fixed_prefix {
                 text = cat(&text, fp);
             }
@@ -23246,9 +23276,24 @@ fn cat(a: &str, b: &str) -> String {
     }
 }
 
-/// The hydro prefixes of a ring system, always with their locants, also when no double bond
-/// is left ("2,3,4,5,6,7-hexahydro-1H-indole", IUPAC P-31.1.4.2.4).
-fn hydro_text_for(_m: &Mol, _t: &Template, _atoms: &[usize], hydro: &[usize], labels: &[String]) -> String {
+/// The hydro prefixes of a ring system with their locants ("2,3,4,5,6,7-hexahydro-1H-indole",
+/// P-31.1.4.2.4) — without them where every position of the fused system is saturated the same
+/// way, so that there is nothing to tell apart: "decahydronaphthalene", "octahydro-1H-indole",
+/// "octahydro-1H-4,7-methanoindene", "hexahydro-2H-isoindole-1,3-dione" (P-14.3.4.5).
+/// `others` are the positions of indicated and added hydrogen. A position that a bridge
+/// saturates is not one of them: "5,6-dihydro-1H,3H,4H-3a,6a-methanocyclopenta[c]furan-1,3-dione".
+fn hydro_text_for(m: &Mol, t: &Template, atoms: &[usize], hydro: &[usize], others: &[usize], labels: &[String]) -> String {
+    let fixed = crate::spirofused::fixed(t).unwrap_or_default();
+    // The ring bonds of a position in the fused system itself, the bridges left out.
+    let deg = |k: usize| t.bonds.iter().filter(|b| (b.0 as usize == k && !fixed.contains(&(b.1 as usize))) || (b.1 as usize == k && !fixed.contains(&(b.0 as usize)))).count();
+    let outside = |k: usize| m.adj[atoms[k]].iter().any(|&(x, o)| o == 2 && !atoms.contains(&x));
+    let every = (0..atoms.len().min(t.atoms.len())).all(|k| fixed.contains(&k) || hydro.contains(&k) || others.contains(&k) || outside(k) || !crate::spirofused::needs_double(t.atoms[k].0, deg(k)));
+    // (The components of a spiro system or a ring assembly are told apart by primed locants;
+    // a charged ring atom is left to its own rules.)
+    let plain = !crate::assembly::is_assembly(t) && labels.iter().all(|l| !l.contains('\u{2032}')) && atoms.iter().all(|&a| m.chg[a] == 0);
+    if hydro.len() > 1 && every && plain {
+        return format!("{}hydro", MANY[hydro.len().min(20)]);
+    }
     hydro_text(hydro, labels)
 }
 
