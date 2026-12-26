@@ -6891,7 +6891,7 @@ fn check_published_configuration() {
                     let Ok(d) = formats::parse_smiles(smiles) else { continue };
                     let want = letters(&formats::expand_labels(&d));
                     let t0 = std::time::Instant::now();
-                    let b = names::name_to_structure(published).map(|b| formats::expand_labels(&b));
+                    let b = names::name_to_structure_copied(published).map(|b| formats::expand_labels(&b));
                     let ms = t0.elapsed().as_millis();
                     let got_name = b.as_ref().and_then(|b| names::structure_names(b).0).unwrap_or_default();
                     let got = b.as_ref().map(letters).unwrap_or_default();
@@ -7015,7 +7015,8 @@ fn check_names_of_published_compounds() {
                 let printed_status = if printed.is_empty() {
                     String::new()
                 } else {
-                    match names::name_to_structure(printed) {
+                    // (As the app reads a name that is typed or pasted.)
+                    match names::name_to_structure_copied(printed) {
                         None => "unread".to_string(),
                         Some(b) => if names::same_structure(&formats::expand_labels(&b), &formats::expand_labels(&d)) { "same".to_string() } else { "differs".to_string() },
                     }
@@ -10914,4 +10915,62 @@ fn drawn_carbohydrates_get_usual_names() {
         given += 1;
     }
     assert!(given > 300, "{given}");
+}
+
+/// A name copied from a page is read without the damage of the copying: a line break inside
+/// it, invisible hyphenation marks, spaces in a fusion name's brackets or a list of locants,
+/// the number its compound has in the paper. Only a name that is not read as it stands is
+/// repaired.
+#[test]
+fn names_damaged_in_copying_are_read() {
+    let name = |written: &str| names::structure_names(&names::name_to_structure_copied(written).unwrap_or_else(|| panic!("{written} doesn't read"))).0.unwrap_or_default();
+    for (damaged, whole) in [
+        // A break after a hyphen, an invisible hyphenation mark.
+        ("4-(pyridin-2- yl)phenol", "4-(pyridin-2-yl)phenol"),
+        ("5-chloro-2- methyl-1H- indole", "5-chloro-2-methyl-1H-indole"),
+        ("4-(pyri\u{ad}midin-2-yl)\u{ad}aniline", "4-(pyrimidin-2-yl)aniline"),
+        ("4-chloro-N- (4-fluorobenzyl)aniline", "4-chloro-N-(4-fluorobenzyl)aniline"),
+        // A break inside a word, or between a locant and what it belongs to.
+        ("2-chloro ethanol", "2-chloroethanol"),
+        ("imida zolidine", "imidazolidine"),
+        ("3-(2,2-dichloro vinyl)phenol", "3-(2,2-dichlorovinyl)phenol"),
+        ("4-(pyrimidin-2 yl)aniline", "4-(pyrimidin-2-yl)aniline"),
+        ("7 - fluoroindole", "7-fluoroindole"),
+        ("2, 3-dimethyl butane", "2,3-dimethylbutane"),
+        ("N-(4-fluoro phenyl) acetamide", "N-(4-fluorophenyl)acetamide"),
+        ("4-methylbenzene sulfonamide", "4-methylbenzenesulfonamide"),
+        ("vinyl phosphonic acid", "vinylphosphonic acid"),
+        ("(3-phenylpropyl) trimethylphosphonium bromide", "(3-phenylpropyl)trimethylphosphonium bromide"),
+        ("ethyl (2Z, 4E) -2-azido-5-(4-methoxyphenyl) penta-2,4-dienoate", "ethyl (2Z,4E)-2-azido-5-(4-methoxyphenyl)penta-2,4-dienoate"),
+        ("1,1′-(1,4-phenylene) bis (N, N-dimethylmethanamine)", "1,1′-(1,4-phenylene)bis(N,N-dimethylmethanamine)"),
+        // Square brackets of fusion and von Baeyer names.
+        ("benzo[b] [1,4] dioxine", "benzo[b][1,4]dioxine"),
+        ("6,6-dimethyl-3-azabicyclo [3.1.0] hexane", "6,6-dimethyl-3-azabicyclo[3.1.0]hexane"),
+        // A stray hyphen after a space.
+        ("methyl -4-bromobenzoate", "methyl 4-bromobenzoate"),
+        ("methyl 2 -(4-methoxyphenyl)acetate", "methyl 2-(4-methoxyphenyl)acetate"),
+        // The compound's number, parentheses around the name, labels of the picture before it.
+        ("ethyl 4-bromobenzoate 12a", "ethyl 4-bromobenzoate"),
+        ("propyl 3-nitrobenzoate (3b)", "propyl 3-nitrobenzoate"),
+        ("butyl acetate – 12", "butyl acetate"),
+        ("(propyl 4-chlorobenzoate)", "propyl 4-chlorobenzoate"),
+        ("OH O OEt F F ethyl 2,2-difluoro-3-hydroxy-3-phenylpropanoate", "ethyl 2,2-difluoro-3-hydroxy-3-phenylpropanoate"),
+    ] {
+        assert_eq!(name(damaged), name(whole), "{damaged}");
+    }
+    // The words of an ester or a salt are not joined: the group of an ester does not become
+    // a group on the acid.
+    for ester in ["diethyl 3-aminobenzylphosphonate", "tert-butyl furan-2-carboperoxoate", "(5-bromopyrimidin-2-yl) thiobenzoate"] {
+        let read = names::name_to_structure_copied(ester).and_then(|d| names::structure_names(&d).0);
+        let group = ester.split(' ').next().unwrap().trim_matches(|c| c == '(' || c == ')');
+        assert!(read.as_deref().is_none_or(|n| n.starts_with(group) || n.starts_with(&format!("({group}"))), "{ester}: {read:?}");
+    }
+    // A name of two words that can be one compound or another when joined stays unread.
+    assert!(names::name_to_structure_copied("phenyl formamide").is_none());
+    // Names that are read as they stand are not touched.
+    assert_eq!(name("sodium acetate"), "sodium acetate");
+    assert_eq!(name("ethyl acetate"), "ethyl acetate");
+    // (A thio acid's anion the reader does not know ended in endless recursion.)
+    assert!(names::name_to_structure("benzylferrocenylphosphonofluoridodithioate").is_none());
+    assert_eq!(name("ethanethioate"), "ethanethioate");
 }

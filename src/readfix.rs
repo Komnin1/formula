@@ -5,6 +5,274 @@
 //! Used only when a name can't be read as written, so names that read already never change.
 
 /// The name in lower case, rewritten; None when nothing changed.
+// A name copied from a page often arrives damaged: broken at the end of a line ("…-3- yl)…",
+// "imida zolidine"), with invisible hyphenation marks in it, with a space inside the square
+// brackets of a fusion name, or with the number the compound has in the paper after it. Such
+// a name is not read as it is written; the readings below are then tried in turn.
+
+fn is_hyphen(c: char) -> bool {
+    matches!(c, '-' | '‐' | '‑' | '‒' | '–' | '−')
+}
+
+/// The content of square brackets that are fusion letters or locants ("b", "2,1-a", "1,4",
+/// "3′,2′:3,4"), not a group.
+fn descriptor(content: &[char]) -> bool {
+    let mut letters = 0;
+    !content.is_empty()
+        && content.len() <= 14
+        && content.iter().all(|&c| {
+            letters = if c.is_ascii_lowercase() { letters + 1 } else { 0 };
+            (c.is_ascii_digit() || c.is_ascii_lowercase() || matches!(c, ',' | '-' | ':' | '.' | '′' | '\'')) && letters <= 3
+        })
+}
+
+/// The name without the marks of its damage that can only be damage: invisible characters,
+/// spaces after a hyphen or an opening bracket, before a closing one, and around the square
+/// brackets of a fusion name.
+fn mended(name: &str) -> String {
+    let cs: Vec<char> = name
+        .chars()
+        .filter(|c| !matches!(c, '\u{ad}' | '\u{200b}' | '\u{200c}' | '\u{200d}' | '\u{2060}' | '\u{feff}'))
+        .map(|c| if c.is_whitespace() { ' ' } else { c })
+        .collect();
+    let mut out: Vec<char> = Vec::new();
+    for i in 0..cs.len() {
+        if cs[i] != ' ' {
+            out.push(cs[i]);
+            continue;
+        }
+        let (Some(&p), Some(&n)) = (out.last(), cs[i + 1..].iter().find(|c| **c != ' ')) else { continue };
+        if p == ' ' {
+            continue;
+        }
+        // "[1,4] dioxine", "indolo [2,1-a]isoquinoline"
+        let after_descriptor = p == ']' && (n == '[' || n.is_ascii_lowercase()) && out.iter().rposition(|c| *c == '[').is_some_and(|k| descriptor(&out[k + 1..out.len() - 1]));
+        let before_descriptor = n == '['
+            && matches!(p, 'o' | 'a' | ']')
+            && cs[i + 1..].iter().position(|c| *c == '[').is_some_and(|a| cs[i + 1 + a..].iter().position(|c| *c == ']').is_some_and(|b| descriptor(&cs[i + 2 + a..i + 1 + a + b])));
+        // A space before a hyphen: after a locant, a prime or a closing bracket ("7 - fluoro…",
+        // "…phenoxy) -2-chloro…"), or before a locant ("methyl - 4-…" is left to the variants).
+        let after_hyphen = cs[i + 1..].iter().filter(|c| **c != ' ').nth(1).copied();
+        let locant = |c: char| c.is_ascii_digit() || matches!(c, '′' | '\'');
+        let spaced = is_hyphen(n) && after_hyphen.is_some_and(|c| c.is_alphanumeric() || matches!(c, '(' | '[' | '{')) && (locant(p) || matches!(p, ')' | ']' | '}'))
+            || is_hyphen(p) && out.len() > 1 && (locant(out[out.len() - 2]) || matches!(out[out.len() - 2], ')' | ']' | '}')) && (n.is_alphanumeric() || matches!(n, '(' | '[' | '{'));
+        // A space inside a list of locants: "2, 3-dimethyl", "(2Z, 4E)", "3a, 4", "[3′,4′: 6,7]".
+        let before = if out.len() > 1 { out[out.len() - 2] } else { ' ' };
+        let listed = matches!(p, ',' | ':') && n.is_ascii_digit() && (locant(before) || before.is_ascii_alphabetic() && out.len() > 2 && out[out.len() - 3].is_ascii_digit())
+            || p == ',' && n == 'N' && before == 'N';
+        let drop = is_hyphen(p) && !is_hyphen(n) && out.len() > 1 && out[out.len() - 2] != ' '
+            || spaced
+            || matches!(p, '(' | '[' | '{')
+            || matches!(n, ')' | ']' | '}' | ',')
+            || listed
+            || after_descriptor
+            || before_descriptor;
+        if !drop {
+            out.push(' ');
+        }
+    }
+    out.into_iter().collect::<String>().trim().to_string()
+}
+
+/// The name without the number its compound has in the paper ("… acetate 12a", "… (3b)",
+/// "… ((E)-20v)"), without a dash left at its end, and without parentheses around the whole.
+fn without_label(name: &str) -> Option<String> {
+    let cs: Vec<char> = name.chars().collect();
+    // Parentheses around the whole name.
+    if cs.first() == Some(&'(') && cs.last() == Some(&')') {
+        let mut depth = 0;
+        let whole = cs.iter().enumerate().all(|(i, c)| {
+            match c {
+                '(' => depth += 1,
+                ')' => depth -= 1,
+                _ => {}
+            }
+            depth > 0 || i == cs.len() - 1
+        });
+        if whole && depth == 0 && cs.len() > 2 && cs.contains(&' ') {
+            return Some(cs[1..cs.len() - 1].iter().collect());
+        }
+    }
+    let (head, tail) = name.rsplit_once(' ')?;
+    // (A dash between the name and its number: "… acetate – 12".)
+    let head = match head.rsplit_once(' ') {
+        Some((h, dash)) if !dash.is_empty() && dash.chars().all(|c| is_hyphen(c) || c == '—') => h,
+        _ => head,
+    };
+    if head.ends_with(|c: char| is_hyphen(c) || c == ',') || head.is_empty() {
+        return None;
+    }
+    if tail.chars().all(|c| is_hyphen(c) || c == '—') {
+        return Some(head.to_string());
+    }
+    let mut t = tail;
+    while let Some(inner) = t.strip_prefix('(').and_then(|x| x.strip_suffix(')')).or_else(|| t.strip_prefix('[').and_then(|x| x.strip_suffix(']'))) {
+        t = inner;
+    }
+    for pre in ["(E)-", "(Z)-", "(R)-", "(S)-", "(±)-", "(+)-", "(-)-", "(−)-", "rac-", "ent-", "cis-", "trans-", "syn-", "anti-", "E-", "Z-", "R-", "S-"] {
+        if let Some(r) = t.strip_prefix(pre) {
+            t = r;
+            break;
+        }
+    }
+    let core: Vec<char> = t.chars().collect();
+    let caps = core.iter().take_while(|c| c.is_ascii_uppercase()).count();
+    let digits = core[caps..].iter().take_while(|c| c.is_ascii_digit()).count();
+    let rest = &core[caps + digits..];
+    (caps <= 2 && (1..=4).contains(&digits) && rest.len() <= 3 && rest.iter().all(|c| c.is_ascii_lowercase() || matches!(c, '′' | '\''))).then(|| head.to_string())
+}
+
+/// The name without the atom labels of its structure's picture before it
+/// ("OH O OEt F F Ethyl 2,2-difluoro-…").
+fn without_lead(name: &str) -> Option<String> {
+    const LABELS: &[&str] = &[
+        "OH", "HO", "O", "N", "H", "F", "Cl", "Br", "I", "S", "P", "B", "Si", "Me", "MeO", "OMe", "OEt", "EtO", "Et", "Ph", "NH", "NH2", "HN", "H2N", "Boc", "Bn", "Ts", "Ac", "OAc", "AcO", "CF3", "F3C",
+        "CN", "NC", "NO2", "O2N", "CO2Me", "CO2Et", "MeO2C", "EtO2C", "tBu", "t-Bu", "iPr", "i-Pr", "+", "–", "-",
+    ];
+    let words: Vec<&str> = name.split(' ').collect();
+    let k = words.iter().take_while(|w| LABELS.contains(w) || w.chars().all(|c| c.is_ascii_digit())).count();
+    (k >= 2 && k < words.len()).then(|| words[k..].join(" "))
+}
+
+/// The readings to try for a name that is not read as it is written, the likeliest first.
+pub fn repairs(name: &str) -> Vec<String> {
+    let written = name.trim();
+    let mut out: Vec<String> = Vec::new();
+    let mut add = |s: String, out: &mut Vec<String>| {
+        if !s.is_empty() && s != written && !out.contains(&s) && out.len() < 24 {
+            out.push(s);
+        }
+    };
+    let base = mended(written);
+    add(base.clone(), &mut out);
+    // The number of the compound, the labels of its picture.
+    let mut cut = base.clone();
+    for _ in 0..2 {
+        match without_label(&cut) {
+            Some(c) => cut = mended(&c),
+            None => break,
+        }
+    }
+    if let Some(c) = without_lead(&cut) {
+        cut = c;
+    }
+    add(cut.clone(), &mut out);
+    // A hyphen after a space: the space or the hyphen came with the break ("methyl -4-…").
+    let cs: Vec<char> = cut.chars().collect();
+    let stray: Vec<usize> = (1..cs.len().saturating_sub(1)).filter(|&i| cs[i - 1] == ' ' && is_hyphen(cs[i]) && (cs[i + 1].is_ascii_alphanumeric() || matches!(cs[i + 1], '(' | '[' | '{'))).collect();
+    if !stray.is_empty() {
+        let no_hyphen: String = cs.iter().enumerate().filter(|(i, _)| !stray.contains(i)).map(|(_, c)| *c).collect();
+        let no_space: String = cs.iter().enumerate().filter(|(i, _)| !stray.contains(&(i + 1))).map(|(_, c)| *c).collect();
+        add(no_hyphen, &mut out);
+        add(no_space, &mut out);
+    }
+    // A word broken without a hyphen ("imida zolidine", "2-chloro ethanol", "(ethoxy carbonyl)"):
+    // the spaces that can be such a break taken out, all at once, then each in turn. Between
+    // the words of a name (outside all brackets) a space after a whole word is left alone:
+    // after the group of an ester ("diethyl …phosphonate"), a cation, "acid", and before a
+    // class word. A locant never follows a letter directly, so a space before one stays too.
+    let words: Vec<String> = cut.split(' ').map(|w| w.to_lowercase()).collect();
+    let last = words.last().cloned().unwrap_or_default();
+    const CLASS: &[&str] = &["oxide", "sulfide", "selenide", "sulfoxide", "sulfone", "ether", "ketone", "anhydride", "hydrochloride", "hydrobromide", "hydrate", "chloride", "bromide", "iodide", "fluoride", "cyanide", "azide"];
+    let ester = ["ate", "ite"].iter().any(|e| last.ends_with(e)) || CLASS.contains(&last.as_str());
+    let mut depth = 0i32;
+    let mut breaks: Vec<usize> = Vec::new();
+    let mut hyphens: Vec<usize> = Vec::new();
+    let mut word = 0;
+    for (i, &c) in cs.iter().enumerate() {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth -= 1,
+            ' ' => {
+                word += 1;
+                let (left, right) = (words[word - 1].as_str(), words[word].as_str());
+                let next = words.get(word + 1).map(|w| w.as_str()).unwrap_or("");
+                if depth > 0 {
+                    if right.starts_with(|c: char| c.is_alphabetic() || matches!(c, '(' | '[' | '{')) {
+                        breaks.push(i);
+                    }
+                    continue;
+                }
+                // "bis (…)": a multiplying prefix before its bracket.
+                if ["bis", "tris", "tetrakis"].iter().any(|m| left.ends_with(m)) && right.starts_with(|c: char| matches!(c, '(' | '[' | '{')) {
+                    breaks.push(i);
+                    continue;
+                }
+                // What stands outside the brackets of the word before: with a locant in it the
+                // word is a list of prefixes, not the group of an ester.
+                let outside: String = {
+                    let mut d = 0;
+                    left.chars()
+                        .filter(|c| {
+                            match c {
+                                '(' | '[' | '{' => d += 1,
+                                ')' | ']' | '}' => d -= 1,
+                                _ => {}
+                            }
+                            d == 0 && !matches!(c, ')' | ']' | '}')
+                        })
+                        .collect()
+                };
+                let o: Vec<char> = outside.chars().collect();
+                let located = (0..o.len().saturating_sub(1)).any(|k| o[k].is_ascii_digit() && o[k + 1] == '-') || outside.starts_with("n-") || outside.contains("-n-") || outside.starts_with("o-");
+                // A locant after a whole prefix: its hyphen was lost ("N,N-diphenyl 2-(…)…").
+                if right.starts_with(|c: char| c.is_ascii_digit()) && right.chars().skip_while(|c| c.is_ascii_digit() || matches!(c, ',' | '′' | '\'')).next() == Some('-') {
+                    if !ester && located && left.ends_with(|c: char| c.is_alphabetic() || c == ')') {
+                        hyphens.push(i);
+                    }
+                    continue;
+                }
+                if !right.starts_with(|c: char| c.is_alphabetic()) || CLASS.contains(&right) || ["acid", "ester", "salt"].contains(&right) {
+                    continue;
+                }
+                let ends = |es: &[&str]| es.iter().any(|e| left.ends_with(e));
+                let allowed = if ends(&["ate", "ite", "ium", "acid", "ester", "salt", "ide"]) {
+                    // A whole word: the cation or the acid of a salt, an amide.
+                    false
+                } else if ends(&["yl)", "yl]", "yl}"]) {
+                    // A group in brackets: a prefix of the last word, of a cation, of a
+                    // phosphane oxide; before the acid of an ester it is the ester's group.
+                    right.ends_with("ium") || !ester || word > 1 && located || ["phosphine", "phosphane", "arsine", "arsane", "stibine"].iter().any(|e| right.ends_with(e)) && ["oxide", "sulfide", "selenide"].contains(&next)
+                } else if ends(&["yl"]) {
+                    // A group without brackets: with its locant ("…-5-vinyl cyclopentane…"),
+                    // or before an acid that takes it as a prefix ("vinyl phosphonic acid").
+                    !ester && (located || right.ends_with("ic") && next == "acid")
+                } else if ends(&["amine", "ane", "ene", "ol", "one"]) {
+                    // A parent hydride before its suffix ("benzene sulfonamide").
+                    ["sulfon", "sulfin", "carbox", "carbonitrile", "carbaldehyde", "carbonyl", "boronic"].iter().any(|w| right.starts_with(w))
+                } else {
+                    true
+                };
+                if allowed {
+                    breaks.push(i);
+                }
+            }
+            _ => {}
+        }
+    }
+    // (A locant keeps its hyphen: "pyrimidin-2 yl" is "pyrimidin-2-yl".)
+    let joined = |ks: &[usize]| -> String {
+        let mut t = String::new();
+        for (i, &c) in cs.iter().enumerate() {
+            if !ks.contains(&i) {
+                t.push(c);
+            } else if i > 0 && cs[i - 1].is_ascii_digit() || hyphens.contains(&i) {
+                t.push('-');
+            }
+        }
+        t
+    };
+    breaks.extend(hyphens.iter().copied());
+    breaks.sort_unstable();
+    if breaks.len() > 1 {
+        add(joined(&breaks), &mut out);
+    }
+    for &k in breaks.iter().take(8) {
+        add(joined(&[k]), &mut out);
+    }
+    out
+}
+
 /// Letter locants before the name of a nucleobase: a ring nitrogen atom is its number
 /// ("N9-ethyladenine" is 9-ethyladenine), the amino group is "N" ("N6-benzyladenine",
 /// "6-N-benzoyladenine", "N4-acetylcytosine", "N2-acetylguanine").

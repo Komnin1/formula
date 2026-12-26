@@ -13,6 +13,21 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.185
+
+Name to Structure reads names that were damaged on their way from a page. A name copied from a paper or its supporting information often arrives broken at the end of a line, with invisible hyphenation marks in it, or with the number of the compound after it; such a name was not read at all. This was the largest single group among the published names the app could not read: in the collection of published names 3,181 more are read (22,863 to 26,044, of 35,382), none reads worse, and seven more names of the Blue Book test set are read. Only a name that is not read as it stands is repaired, so names that were read before are read exactly as before. Structure to Name is unchanged.
+
+- A break after a hyphen: "4-(pyridin-2- yl)phenol", "5-chloro-2- methyl-1H- indole", "4-chloro-N- (4-fluorobenzyl)aniline".
+- Invisible characters: soft hyphens, zero-width spaces and non-breaking spaces inside a name.
+- A break inside a word: "2-chloro ethanol", "imida zolidine", "3-(2,2-dichloro vinyl)phenol", "N-(4-fluoro phenyl) acetamide", "4-methylbenzene sulfonamide", "vinyl phosphonic acid". A locant keeps its hyphen: "4-(pyrimidin-2 yl)aniline" is 4-(pyrimidin-2-yl)aniline.
+- Spaces in a list of locants and around a hyphen beside a locant: "2, 3-dimethylbutane", "(2Z, 4E)-…", "7 - fluoroindole".
+- Spaces at the square brackets of fusion and von Baeyer names: "benzo[b] [1,4] dioxine", "3-azabicyclo [3.1.0] hexane".
+- A stray hyphen after a space: "methyl -4-bromobenzoate", "methyl 2 -(4-methoxyphenyl)acetate".
+- What stands around the name: the compound's number ("ethyl 4-bromobenzoate 12a", "propyl 3-nitrobenzoate (3b)", "butyl acetate – 12"), parentheses around the whole name, and atom labels of the structure's picture before it.
+- The words of an ester or a salt are never joined: "diethyl …phosphonate" stays an ester and "sodium acetate" a salt. A name of two words that would be one compound or another when joined ("phenyl formamide") is left unread.
+- Fixed: a name of a thio acid anion that the reader does not know (for one, a "…phosphonofluoridodithioate" with two groups written as one word) sent Name to Structure into endless recursion, which closed the app.
+- Not done: a number broken in two ("7,8,9,1 1,12"), names with a letter missing, and the Greek letter λ set apart from its number.
+
 ## 0.0.184
 
 Carbohydrate names (P-102). Name to Structure reads the names of sugars with their configuration: D and L for the whole chain, α and β for the anomeric centre of a ring form. Structure to Name gives a monosaccharide drawn with its configuration its usual name. Until now a sugar name was read without configuration ("D-glucose" gave the flat ring of the table), or not at all. In the collection of published names 202 more are read (22,661 to 22,863) and none reads worse.

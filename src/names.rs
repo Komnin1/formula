@@ -154,7 +154,16 @@ pub fn all_names() -> impl Iterator<Item = &'static (&'static str, &'static str)
 /// ethanethioate"), each of the esters it may be, with "and/or" between them. The acids
 /// themselves interconvert and are drawn in one form; the esters do not (P-65.6.3.3.7).
 pub fn name_to_drawing(name: &str) -> Option<Doc> {
-    ester_alternatives(name).or_else(|| name_to_structure(name))
+    let drawn = |n: &str| ester_alternatives(n).or_else(|| name_to_structure(n));
+    // A name damaged in copying (a line break in it, the compound's number after it) is read
+    // without the damage, where it is not read as it stands.
+    drawn(name).or_else(|| crate::readfix::repairs(name).iter().find_map(|n| drawn(n)))
+}
+
+/// The structure of a name as it was typed or pasted: read as it stands (`name_to_structure`,
+/// which the app's own steps use), or, where that fails, without the damage of copying.
+pub fn name_to_structure_copied(name: &str) -> Option<Doc> {
+    name_to_structure(name).or_else(|| crate::readfix::repairs(name).iter().find_map(|n| name_to_structure(n)))
 }
 
 /// The esters an unlettered name may stand for, side by side. None when the name says the
@@ -860,7 +869,16 @@ fn n_amino_acid_on(prefix: &str, form: &str) -> Option<Doc> {
 fn thial_structure(name: &str) -> Option<Doc> {
     // A thio acid's anion by itself: read as its sodium salt would be, without the sodium.
     if ["thioate", "selenoate", "telluroate"].iter().any(|e| name.ends_with(e)) && !name.contains(' ') {
-        let salt = crate::salts::name_to_structure(&format!("sodium {name}"))?;
+        // (The salt reader asks for the anion by its own name again: once is enough.)
+        thread_local! {
+            static AS_SALT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+        }
+        if AS_SALT.with(|a| a.replace(true)) {
+            return None;
+        }
+        let salt = crate::salts::name_to_structure(&format!("sodium {name}"));
+        AS_SALT.with(|a| a.set(false));
+        let salt = salt?;
         let keep: std::collections::BTreeSet<usize> = (0..salt.atoms.len()).filter(|&a| salt.atoms[a].el != 11).collect();
         return (keep.len() + 1 == salt.atoms.len()).then(|| salt.extract(&crate::doc::Selection { atoms: keep, ..Default::default() }));
     }
