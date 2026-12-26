@@ -174,7 +174,7 @@ pub static TEMPLATES: &[Template] = &[
     // Five- and six-membered rings sharing a nitrogen
     t!("imidazo[1,2-a]pyrazine", &[(N, "1"), (C, "2"), (C, "3"), (N, "4"), (C, "5"), (C, "6"), (N, "7"), (C, "8"), (C, "8a")], F56N, 0),
     t!("imidazo[1,2-a]pyridine", &[(N, "1"), (C, "2"), (C, "3"), (N, "4"), (C, "5"), (C, "6"), (C, "7"), (C, "8"), (C, "8a")], F56N, 0),
-    t!("imidazo[1,2-a]pyrimidine", &[(N, "1"), (C, "2"), (C, "3"), (N, "4"), (C, "5"), (C, "6"), (N, "7"), (C, "8"), (C, "8a")], F56N, 0),
+    t!("imidazo[1,2-a]pyrimidine", &[(N, "1"), (C, "2"), (C, "3"), (N, "4"), (C, "5"), (C, "6"), (C, "7"), (N, "8"), (C, "8a")], F56N, 0),
     t!("indolizine", &[(C, "1"), (C, "2"), (C, "3"), (N, "4"), (C, "5"), (C, "6"), (C, "7"), (C, "8"), (C, "8a")], F56N, 0),
     t!("phosphindolizine", &[(C, "1"), (C, "2"), (C, "3"), (P, "4"), (C, "5"), (C, "6"), (C, "7"), (C, "8"), (C, "8a")], F56N, 0),
     t!("arsindolizine", &[(C, "1"), (C, "2"), (C, "3"), (AS, "4"), (C, "5"), (C, "6"), (C, "7"), (C, "8"), (C, "8a")], F56N, 0),

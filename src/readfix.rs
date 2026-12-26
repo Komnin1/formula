@@ -9,6 +9,7 @@ pub fn rewrite(name: &str) -> Option<String> {
     let mut s = name.to_lowercase().replace('\'', "′");
     let before = s.clone();
     s = ester_space(&s);
+    s = greek_chain_locants(&s);
     s = omitted_locants(&s);
     // Word for word.
     for (from, to) in WORDS {
@@ -62,6 +63,52 @@ pub fn rewrite(name: &str) -> Option<String> {
     s = biphenyl(&s);
     s = urea_locants(&s);
     (s != before).then_some(s)
+}
+
+/// Greek letters for the places on the chain of a carboxylic acid, the carbon atom next to the
+/// carboxy group being α, as numbers: "γ-aminobutyric acid" → "4-aminobutyric acid",
+/// "ethyl α-bromoisobutyrate" → "ethyl 2-bromoisobutyrate". Only where the name ends in a
+/// chain acid, its anion, amide, nitrile or aldehyde, and only letters that are not inside
+/// enclosing marks (there the letter belongs to a group: "α-methylbenzyl").
+fn greek_chain_locants(s: &str) -> String {
+    const CHAINS: [&str; 46] = [
+        "acetic acid", "propionic acid", "propanoic acid", "isobutyric acid", "butyric acid", "butanoic acid", "isovaleric acid", "valeric acid",
+        "pentanoic acid", "caproic acid", "hexanoic acid", "heptanoic acid", "octanoic acid", "succinic acid", "glutaric acid", "adipic acid",
+        "pimelic acid", "acrylic acid", "crotonic acid", "levulinic acid", "acetate", "propionate", "propanoate", "isobutyrate",
+        "butyrate", "butanoate", "isovalerate", "valerate", "pentanoate", "caproate", "hexanoate", "succinate", "glutarate", "adipate", "acrylate",
+        "acetamide", "propionamide", "propanamide", "butyramide", "butanamide", "acetonitrile", "propionitrile", "butyronitrile",
+        "acetaldehyde", "propionaldehyde", "butyraldehyde",
+    ];
+    const LETTERS: [(char, &str); 6] = [('\u{3b1}', "2"), ('\u{3b2}', "3"), ('\u{3b3}', "4"), ('\u{3b4}', "5"), ('\u{3b5}', "6"), ('\u{3b6}', "7")];
+    let Some(chain) = CHAINS.iter().find(|c| s.ends_with(*c)) else { return s.to_string() };
+    // The word that ends in the acid's name.
+    let end = s.len() - chain.len();
+    let start = s[..end].rfind(' ').map_or(0, |k| k + 1);
+    let word: Vec<char> = s[start..end].chars().collect();
+    let mut out = String::new();
+    let mut depth = 0i32;
+    let mut changed = false;
+    for (i, &c) in word.iter().enumerate() {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth -= 1,
+            _ => {}
+        }
+        let number = LETTERS.iter().find(|l| l.0 == c).map(|l| l.1);
+        let before = i == 0 || matches!(word[i - 1], '-' | ',');
+        let after = matches!(word.get(i + 1), Some('-') | Some(','));
+        match number {
+            Some(n) if depth == 0 && before && after => {
+                out.push_str(n);
+                changed = true;
+            }
+            _ => out.push(c),
+        }
+    }
+    if !changed {
+        return s.to_string();
+    }
+    format!("{}{out}{}", &s[..start], &s[end..])
 }
 
 /// Locants the Blue Book leaves out of names on retained stems (P-14.3.4.5, P-14.3.4.6), put
@@ -209,6 +256,31 @@ const WORDS: &[(&str, &str)] = &[
     ("oxalate", "ethanedioate"),
     ("glutarate", "pentanedioate"),
     ("adipate", "hexanedioate"),
+    // Retained names of acids with groups on them ("4-aminobutyric acid", "2-chloropropionic
+    // acid"), and their amides, nitriles and aldehydes.
+    ("isobutyric acid", "2-methylpropanoic acid"),
+    ("butyric acid", "butanoic acid"),
+    ("propionic acid", "propanoic acid"),
+    ("isovaleric acid", "3-methylbutanoic acid"),
+    ("valeric acid", "pentanoic acid"),
+    ("caproic acid", "hexanoic acid"),
+    ("succinic acid", "butanedioic acid"),
+    ("glutaric acid", "pentanedioic acid"),
+    ("adipic acid", "hexanedioic acid"),
+    ("levulinic acid", "4-oxopentanoic acid"),
+    ("levulinate", "4-oxopentanoate"),
+    ("isovalerate", "3-methylbutanoate"),
+    ("caproate", "hexanoate"),
+    ("isobutyramide", "2-methylpropanamide"),
+    ("butyramide", "butanamide"),
+    ("propionamide", "propanamide"),
+    ("isobutyronitrile", "2-methylpropanenitrile"),
+    ("butyronitrile", "butanenitrile"),
+    ("propionitrile", "propanenitrile"),
+    ("isobutyraldehyde", "2-methylpropanal"),
+    ("butyraldehyde", "butanal"),
+    ("propionaldehyde", "propanal"),
+    ("-keto", "-oxo"),
     ("malonic acid", "propanedioic acid"),
     ("malononitrile", "propanedinitrile"),
     ("isobutyrate", "2-methylpropanoate"),

@@ -229,6 +229,11 @@ pub fn name_to_structure(name: &str) -> Option<Doc> {
     if crate::iupac::reading_relative() {
         return name_to_structure_written(name);
     }
+    // A peptide written with the three-letter symbols of its amino acids (P-103.3.3):
+    // "Gly-Gly-Gly", "Boc-D-Ala-OMe".
+    if let Some(d) = crate::peptide::read(name) {
+        return Some(d);
+    }
     // D, L and DL before the name of an amino acid (P-103.1.3): "L-alanine", "DL-leucine".
     if let Some(d) = crate::aminoacid::read(name, &|n, pairs| crate::iupac::read_relative(pairs, || name_to_structure_written(n))) {
         return Some(d);

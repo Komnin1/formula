@@ -10452,8 +10452,7 @@ fn names_built_on_amino_acids() {
     ] {
         assert_eq!(name(written), want, "{written}");
     }
-    // A locant is a position on the amino acid itself: such names are not read yet.
-    assert!(names::name_to_structure("4-chloro-L-phenylalanine").is_none());
+    // (A locant is a position on the amino acid itself: `places_on_amino_acids`.)
     // "benzyloxy" is a group on a group, written in parentheses (P-16.5.1).
     assert_eq!(name("2-benzyloxyethan-1-ol"), "2-(benzyloxy)ethan-1-ol");
 }
@@ -10523,4 +10522,185 @@ fn sulfur_acid_prefixes_and_hydroxylamines() {
     // The other languages keep the vowel.
     let d = formats::expand_labels(&formats::parse_smiles("O=C1C(=O)C(=O)C1=O").unwrap());
     assert_eq!(crate::localname::names(crate::localname::grammar("ru"), || names::structure_names(&d)).0.as_deref(), Some("циклобутан-1,2,3,4-тетраон"));
+}
+
+/// "imidazo[1,2-a]pyrimidine" has its ring nitrogen atoms at 1, 4 and 8; it was read with the
+/// last at 7, which is imidazo[1,2-a]pyrazine.
+#[test]
+fn imidazo_pyrimidine_is_not_read_as_the_pyrazine() {
+    let name = |written: &str| names::structure_names(&names::name_to_structure(written).unwrap_or_else(|| panic!("{written} doesn't read"))).0.unwrap_or_default();
+    for written in ["imidazo[1,2-a]pyrimidine", "2-methylimidazo[1,2-a]pyrimidine", "7-methylimidazo[1,2-a]pyrimidine", "imidazo[1,2-a]pyrimidin-3-amine", "imidazo[1,2-a]pyrazine", "6-chloroimidazo[1,2-a]pyrazine"] {
+        assert_eq!(name(written), written);
+    }
+    let d = formats::parse_smiles("Cc1cn2cccnc2n1").unwrap();
+    assert_eq!(names::structure_names(&d).0.as_deref(), Some("2-methylimidazo[1,2-a]pyrimidine"));
+    let d = formats::parse_smiles("Cc1cn2ccncc2n1").unwrap();
+    assert_eq!(names::structure_names(&d).0.as_deref(), Some("2-methylimidazo[1,2-a]pyrazine"));
+}
+
+/// A cage with a three-membered ring on a nitrogen atom that three rings share: naming its
+/// parts as fusion components used to come back to the same part without end.
+#[test]
+fn aza_cage_with_a_three_membered_ring_is_named() {
+    for smiles in ["C1C2C3N4C3CC(CC14)C2", "C1C2C3N4C3CC(CC14)C2=O"] {
+        let d = formats::parse_smiles(smiles).unwrap();
+        let name = names::structure_names(&d).0.unwrap_or_else(|| panic!("{smiles} has no name"));
+        let back = names::name_to_structure(&name).unwrap_or_else(|| panic!("{name} doesn't read"));
+        assert_eq!(names::structure_names(&back).0.as_deref(), Some(name.as_str()), "{smiles}");
+    }
+    assert!(names::name_to_structure("2-azatetracyclo[4.3.1.0²,⁴.0³,⁸]decan-7-one").is_some());
+}
+
+/// Numbers and Greek letters before an amino acid's name are places on the amino acid
+/// (P-103.1.2, P-103.2.1, P-103.2.3); the acyl groups of aspartic and glutamic acid
+/// (P-103.2.5) and esters of one of their carboxy groups (P-103.2.6).
+#[test]
+fn places_on_amino_acids() {
+    let name = |written: &str| names::structure_names(&names::name_to_structure(written).unwrap_or_else(|| panic!("{written} doesn't read"))).0.unwrap_or_default();
+    for (written, want) in [
+        // The rings of phenylalanine, tyrosine, tryptophan and histidine are numbered.
+        ("4-bromo-L-phenylalanine", "(2S)-2-amino-3-(4-bromophenyl)propanoic acid"),
+        ("3-nitro-L-tyrosine", "(2S)-2-amino-3-(4-hydroxy-3-nitrophenyl)propanoic acid"),
+        ("3,5-dibromo-D-tyrosine", "(2R)-2-amino-3-(3,5-dibromo-4-hydroxyphenyl)propanoic acid"),
+        ("6-fluoro-L-tryptophan", "(2S)-2-amino-3-(6-fluoro-1H-indol-3-yl)propanoic acid"),
+        ("1-methyl-D-tryptophan", "(2R)-2-amino-3-(1-methyl-1H-indol-3-yl)propanoic acid"),
+        ("N-acetyl-4-bromo-L-phenylalanine", "(2S)-2-acetamido-3-(4-bromophenyl)propanoic acid"),
+        ("glycyl-4-bromo-L-phenylalanine", "(2S)-2-(2-aminoacetamido)-3-(4-bromophenyl)propanoic acid"),
+        ("methyl 4-nitro-L-phenylalaninate", "methyl (2S)-2-amino-3-(4-nitrophenyl)propanoate"),
+        // The chain by numbers or Greek letters; the letter of C-2 follows the structure.
+        ("3-hydroxy-L-leucine", "(2S)-2-amino-3-hydroxy-4-methylpentanoic acid"),
+        ("β-hydroxy-L-leucine", "(2S)-2-amino-3-hydroxy-4-methylpentanoic acid"),
+        ("3-chloro-L-alanine", "(2R)-2-amino-3-chloropropanoic acid"),
+        ("β-chloro-D-alanine", "(2S)-2-amino-3-chloropropanoic acid"),
+        ("4-fluoro-L-proline", "(2S)-4-fluoropyrrolidine-2-carboxylic acid"),
+        ("(4S)-4-fluoro-L-proline", "(2S,4S)-4-fluoropyrrolidine-2-carboxylic acid"),
+        ("(βS)-β-hydroxy-L-phenylalanine", "(2S,3S)-2-amino-3-hydroxy-3-phenylpropanoic acid"),
+        ("4-methylleucine", "2-amino-4,4-dimethylpentanoic acid"),
+        // A group in place of the hydrogen atom of C-2.
+        ("α-methyl-L-leucine", "(2S)-2-amino-2,4-dimethylpentanoic acid"),
+        ("2-methyl-D-serine", "(2R)-2-amino-3-hydroxy-2-methylpropanoic acid"),
+        ("2-methyl-L-cysteine", "(2R)-2-amino-2-methyl-3-sulfanylpropanoic acid"),
+        ("α-methyl-L-proline", "(2S)-2-methylpyrrolidine-2-carboxylic acid"),
+        ("α-methyl-DL-phenylalanine", "rac-(2R)-2-amino-2-methyl-3-phenylpropanoic acid"),
+        ("2-methylalanine", "2-amino-2-methylpropanoic acid"),
+        ("2-(4-fluorophenyl)-D-glycine", "(2R)-amino(4-fluorophenyl)acetic acid"),
+        // Letter locants of the other nitrogen atoms.
+        ("Nω-nitro-L-arginine", "(2S)-2-amino-5-{[imino(nitroamino)methyl]amino}pentanoic acid"),
+        ("Nτ-benzyl-L-histidine", "(2S)-2-amino-3-(1-benzyl-1H-imidazol-4-yl)propanoic acid"),
+        ("Nπ-benzyl-L-histidine", "(2S)-2-amino-3-(3-benzyl-3H-imidazol-4-yl)propanoic acid"),
+        ("Nα,Nτ-diethyl-L-histidine", "(2S)-3-(1-ethyl-1H-imidazol-4-yl)-2-(ethylamino)propanoic acid"),
+        ("N5-propyl-L-glutamine", "(2S)-2-amino-5-oxo-5-(propylamino)pentanoic acid"),
+        ("N4-benzyl-D-asparagine", "(2R)-2-amino-4-(benzylamino)-4-oxobutanoic acid"),
+        ("Nin-acetyl-L-tryptophan", "(2S)-3-(1-acetyl-1H-indol-3-yl)-2-aminopropanoic acid"),
+        // The acyl groups of aspartic and glutamic acid.
+        ("L-γ-glutamyl-L-alanine", "(2S)-2-amino-5-{[(1S)-1-carboxyethyl]amino}-5-oxopentanoic acid"),
+        ("γ-L-glutamylglycine", "(2S)-2-amino-5-[(carboxymethyl)amino]-5-oxopentanoic acid"),
+        ("L-α-glutamylglycine", "(4S)-4-amino-5-[(carboxymethyl)amino]-5-oxopentanoic acid"),
+        ("L-aspartylglycine", "(3S)-3-amino-4-[(carboxymethyl)amino]-4-oxobutanoic acid"),
+        ("β-D-aspartylglycine", "(2R)-2-amino-4-[(carboxymethyl)amino]-4-oxobutanoic acid"),
+        // An ester of one carboxy group.
+        ("1-ethyl L-aspartate", "(3S)-3-amino-4-ethoxy-4-oxobutanoic acid"),
+        ("4-benzyl D-aspartate", "(2R)-2-amino-4-(benzyloxy)-4-oxobutanoic acid"),
+        ("γ-ethyl L-glutamate", "(2S)-2-amino-5-ethoxy-5-oxopentanoic acid"),
+        ("L-glutamic acid 5-benzyl ester", "(2S)-2-amino-5-(benzyloxy)-5-oxopentanoic acid"),
+        ("α-ethyl γ-benzyl L-glutamate", "5-benzyl 1-ethyl (2S)-2-aminopentanedioate"),
+        // A number inside a group's own name stays with the group.
+        ("N-prop-2-enyl-L-alanine", "(2S)-2-[(prop-2-en-1-yl)amino]propanoic acid"),
+        // A Greek letter alone before the name is the place of the amino group.
+        ("L-α-alanine", "(2S)-2-aminopropanoic acid"),
+        ("β-leucine", "3-amino-4-methylpentanoic acid"),
+        ("β-phenylalanine", "3-amino-3-phenylpropanoic acid"),
+        ("N-acetyl-β-leucine", "3-acetamido-4-methylpentanoic acid"),
+        // ...and before a group, the place of the group.
+        ("β-phenyl-L-alanine", "(2S)-2-amino-3-phenylpropanoic acid"),
+        // The natural hydroxyproline and its mirror image.
+        ("L-hydroxyproline", "(2S,4R)-4-hydroxypyrrolidine-2-carboxylic acid"),
+        ("D-hydroxyproline", "(2R,4S)-4-hydroxypyrrolidine-2-carboxylic acid"),
+    ] {
+        assert_eq!(name(written), want, "{written}");
+    }
+    // The two forms cannot be told apart where the group is the side chain's twin.
+    assert!(names::name_to_structure("α-methyl-L-alanine").is_none());
+    // D and L are not defined for the isomer with the amino group on C-3.
+    assert!(names::name_to_structure("L-β-leucine").is_none());
+}
+
+/// Retained names of chain acids with groups on them, the places as numbers or as Greek
+/// letters (α is the carbon atom next to the carboxy group).
+#[test]
+fn greek_letters_on_chain_acids() {
+    let name = |written: &str| names::structure_names(&names::name_to_structure(written).unwrap_or_else(|| panic!("{written} doesn't read"))).0.unwrap_or_default();
+    for (written, want) in [
+        ("γ-aminobutyric acid", "4-aminobutanoic acid"),
+        ("ε-aminocaproic acid", "6-aminohexanoic acid"),
+        ("δ-aminovaleric acid", "5-aminopentanoic acid"),
+        ("α-aminoisobutyric acid", "2-amino-2-methylpropanoic acid"),
+        ("D-α-aminobutyric acid", "(2R)-2-aminobutanoic acid"),
+        ("β-hydroxybutyric acid", "3-hydroxybutanoic acid"),
+        ("α-ketoglutaric acid", "2-oxopentanedioic acid"),
+        ("α,β-dichloropropionic acid", "2,3-dichloropropanoic acid"),
+        ("ethyl α-bromoisobutyrate", "ethyl 2-bromo-2-methylpropanoate"),
+        ("β-aminopropionitrile", "3-aminopropanenitrile"),
+        ("3-phenylbutyric acid", "3-phenylbutanoic acid"),
+        ("2-methylsuccinic acid", "2-methylbutanedioic acid"),
+        ("5-aminolevulinic acid", "5-amino-4-oxopentanoic acid"),
+    ] {
+        assert_eq!(name(written), want, "{written}");
+    }
+}
+
+/// Peptides and amino acids written with three-letter symbols (P-103.3.3, P-103.3.4): a
+/// symbol is the L form, "D-" before it the D form; the group before the first symbol is on
+/// the nitrogen atom, the one after the last on the carbonyl group.
+#[test]
+fn peptides_in_three_letter_symbols() {
+    let name = |written: &str| names::structure_names(&names::name_to_structure(written).unwrap_or_else(|| panic!("{written} doesn't read"))).0.unwrap_or_default();
+    // The same drawing as the name written out.
+    for (symbols, long) in [
+        ("Ala", "L-alanine"),
+        ("D-Leu", "D-leucine"),
+        ("Gly-Gly", "glycylglycine"),
+        ("H-Val-Pro-OH", "L-valyl-L-proline"),
+        ("Val-D-Pro", "L-valyl-D-proline"),
+        ("H-Ser-OMe", "methyl L-serinate"),
+        ("H-Phe-NH2", "L-phenylalaninamide"),
+        ("Ac-Leu-OH", "N-acetyl-L-leucine"),
+        ("Boc-D-Val-OH", "N-(tert-butoxycarbonyl)-D-valine"),
+        ("Z-Gly-Ala-OEt", "ethyl N-[(benzyloxy)carbonyl]glycyl-L-alaninate"),
+        ("H-Lys(Ac)-OH", "N6-acetyl-L-lysine"),
+        ("H-Ser(Bzl)-OH", "O-benzyl-L-serine"),
+        ("H-Cys(Me)-OH", "S-methyl-L-cysteine"),
+        ("H-Asp(OEt)-OH", "4-ethyl L-aspartate"),
+        ("H-Glu(OBzl)-OH", "L-glutamic acid 5-benzyl ester"),
+        ("H-MeVal-OH", "N-methyl-L-valine"),
+        ("H-aIle-OH", "L-alloisoleucine"),
+        ("H-allo-Thr-OH", "L-allothreonine"),
+        ("H-Orn-OH", "L-ornithine"),
+        ("H-Hyp-OH", "(4R)-4-hydroxy-L-proline"),
+        ("H-His(Bzl)-OH", "Nτ-benzyl-L-histidine"),
+        ("H-Arg(NO2)-OH", "Nω-nitro-L-arginine"),
+        ("H-Trp(Ac)-OH", "Nin-acetyl-L-tryptophan"),
+        // The residues of a ring by the names of their acyl groups.
+        ("cyclo(Leu-Gly)", "cyclo(L-leucyl-glycyl)"),
+        ("cyclo(D-Ala-Pro)", "Cyclo(D-alanyl-L-prolyl)"),
+    ] {
+        assert_eq!(name(symbols), name(long), "{symbols} and {long}");
+    }
+    for (symbols, want) in [
+        ("H-Ile-OH", "(2S,3S)-2-amino-3-methylpentanoic acid"),
+        ("H-D-Thr-OH", "(2R,3S)-2-amino-3-hydroxybutanoic acid"),
+        ("DL-Val", "rac-(2R)-2-amino-3-methylbutanoic acid"),
+        ("cyclo(Val-Gly)", "(3S)-3-(propan-2-yl)piperazine-2,5-dione"),
+        ("cyclo(-Pro-Gly-)", "(8aS)-hexahydropyrrolo[1,2-a]pyrazine-1,4-dione"),
+        ("Boc-Leu-ol", "tert-butyl [(2S)-1-hydroxy-4-methylpentan-2-yl]carbamate"),
+        ("Z-Pro-OH", "(2S)-1-(benzyloxycarbonyl)pyrrolidine-2-carboxylic acid"),
+        ("H-His(Trt)-OH", "(2S)-2-amino-3-[1-(triphenylmethyl)-1H-imidazol-4-yl]propanoic acid"),
+        ("Fmoc-Cys(Trt)-OH", "(2R)-2-{[(9H-fluoren-9-yl)methoxy]carboxamido}-3-[(triphenylmethyl)sulfanyl]propanoic acid"),
+    ] {
+        assert_eq!(name(symbols), want, "{symbols}");
+    }
+    // Not symbols: no residue, a residue with no centre given as D, small letters.
+    for not in ["H-OH", "Boc-OH", "Me", "D-Gly", "ala-ala", "DL-Ala-DL-Val"] {
+        assert!(crate::peptide::read(not).is_none(), "{not}");
+    }
 }

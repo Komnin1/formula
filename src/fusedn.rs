@@ -1727,9 +1727,21 @@ fn component_uncached(c: &Cata, g: &[usize], els: &[u8], adj: &[Vec<usize>], bas
 /// A benzo heterocycle as an attached component: it counts as one component (P-25.2.2.4, P-25.5),
 /// "[1,3]benzodioxino[6′,5′,4′:10,5,6]anthra[2,3-b]azepine".
 fn benzo_attached(atoms: &[usize], els: &[u8], adj: &[Vec<usize>]) -> Option<crate::fused3::Part> {
+    thread_local! {
+        /// How deep the naming of such components is nested.
+        static DEPTH: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
     let set: Vec<usize> = atoms.to_vec();
     let nbs = |i: usize| -> Vec<usize> { adj[i].iter().copied().filter(|x| set.contains(x)).collect() };
-    let (t, maps) = crate::fused::name_system(&set, &|i| els[i], &nbs)?;
+    // Naming the component as a system of its own can come back to the same component (a
+    // cage with a three-membered ring): no benzo heterocycle is nested this deep.
+    if DEPTH.get() >= 3 {
+        return None;
+    }
+    DEPTH.set(DEPTH.get() + 1);
+    let named = crate::fused::name_system(&set, &|i| els[i], &nbs);
+    DEPTH.set(DEPTH.get() - 1);
+    let (t, maps) = named?;
     if !t.name.starts_with(|ch: char| ch.is_ascii_digit()) || !t.name.contains("-benzo") || t.name.contains('[') || !t.name.ends_with('e') {
         return None;
     }
