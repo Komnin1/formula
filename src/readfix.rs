@@ -30,7 +30,21 @@ fn descriptor(content: &[char]) -> bool {
 /// spaces after a hyphen or an opening bracket, before a closing one, and around the square
 /// brackets of a fusion name.
 fn mended(name: &str) -> String {
-    let cs: Vec<char> = name
+    // The marks that stand for a prime after a locant: "2,2’-bipyridine", "N´-benzyl",
+    // "4ʹ-cyano", "3”-methyl".
+    let raw: Vec<char> = name.chars().collect();
+    let like = |c: char| matches!(c, '’' | '‘' | 'ʹ' | '´' | '`' | 'ʼ' | '′' | '\'' | '”' | '″' | 'ʺ');
+    let mut primed = String::new();
+    for (i, &c) in raw.iter().enumerate() {
+        let after_locant = i > 0 && (raw[i - 1].is_ascii_alphanumeric() || like(raw[i - 1]));
+        let ends = raw.get(i + 1).is_none_or(|n| !n.is_alphabetic());
+        match c {
+            '’' | '‘' | 'ʹ' | '´' | '`' | 'ʼ' if after_locant && ends => primed.push('\''),
+            '”' | '″' | 'ʺ' if after_locant && ends => primed.push_str("''"),
+            _ => primed.push(c),
+        }
+    }
+    let cs: Vec<char> = primed
         .chars()
         .filter(|c| !matches!(c, '\u{ad}' | '\u{200b}' | '\u{200c}' | '\u{200d}' | '\u{2060}' | '\u{feff}'))
         .map(|c| if c.is_whitespace() { ' ' } else { c })
@@ -342,11 +356,17 @@ fn nucleobase_locants(s: &str) -> String {
 
 pub fn rewrite(name: &str) -> Option<String> {
     let mut s = name.to_lowercase().replace('\'', "′");
+    // A whole name in common use.
+    if let Some(known) = crate::readwords::known(&s) {
+        return Some(known.to_string());
+    }
     let before = s.clone();
     s = ester_space(&s);
     s = greek_chain_locants(&s);
     s = omitted_locants(&s);
     s = nucleobase_locants(&s);
+    // Older names of groups, rings and acids.
+    s = crate::readwords::older(&s);
     // Word for word.
     for (from, to) in WORDS {
         if s.contains(from) {
@@ -379,6 +399,7 @@ pub fn rewrite(name: &str) -> Option<String> {
             s = format!("{}{bare}", &s[..s.len() - group.len()]);
         }
     }
+    s = crate::readwords::bare_words(&s);
     s = fusion_locants(&s);
     s = anamido(&s);
     // "cis-"/"trans-" at the start: the graph is the same without them.
@@ -882,7 +903,7 @@ fn oxime(s: &str) -> String {
 }
 
 /// The text of a prefix that ends at `end` (exclusive) in `s`: letters, or one enclosure.
-fn prefix_start(s: &str, end: usize) -> usize {
+pub(crate) fn prefix_start(s: &str, end: usize) -> usize {
     let b = s.as_bytes();
     let mut i = end;
     if i > 0 && matches!(b[i - 1], b')' | b']') {
@@ -960,7 +981,24 @@ fn biphenyl(s: &str) -> String {
                 let map = |l: usize| ((n as i32 - l as i32).rem_euclid(6) + 1) as usize;
                 let mut a: Vec<(Vec<usize>, String)> = a_list.iter().map(|(ls, g)| (ls.iter().map(|&l| map(l)).collect(), g.clone())).collect();
                 a.push((vec![map(1)], ring_b));
-                let tail_word = tail.strip_prefix("yl").map(|t| format!("phenyl{}", t)).unwrap_or_else(|| format!("benzen-1-{}", tail));
+                // "-4-amine" on the first ring: the benzene with that suffix, by the name it has.
+                const SUFFIXED: &[(&str, &str)] = &[
+                    ("amine", "aniline"),
+                    ("ol", "phenol"),
+                    ("carboxylic acid", "benzoic acid"),
+                    ("carboxylate", "benzoate"),
+                    ("carbonitrile", "benzonitrile"),
+                    ("carbaldehyde", "benzaldehyde"),
+                    ("carboxaldehyde", "benzaldehyde"),
+                    ("carboxamide", "benzamide"),
+                    ("thiol", "benzenethiol"),
+                    ("sulfonic acid", "benzenesulfonic acid"),
+                    ("sulfonamide", "benzenesulfonamide"),
+                    ("sulfonyl", "benzenesulfonyl"),
+                    ("carbonyl", "benzoyl"),
+                ];
+                let named = SUFFIXED.iter().find_map(|(x, w)| tail.strip_prefix(x).filter(|t| !t.starts_with(|c: char| c.is_ascii_lowercase())).map(|t| format!("{w}{t}")));
+                let tail_word = tail.strip_prefix("yl").map(|t| format!("phenyl{}", t)).or(named).unwrap_or_else(|| format!("benzen-1-{}", tail));
                 format!("{}{}", join_prefixes(&a), tail_word)
             }
             None if tail.is_empty() || tail.starts_with(' ') || tail.starts_with(')') || tail.starts_with(']') => {
@@ -978,7 +1016,7 @@ fn biphenyl(s: &str) -> String {
 
 /// Where the run of prefixes ending at the end of `head` starts: after the last space or
 /// unmatched opening bracket.
-fn top_start(head: &str) -> usize {
+pub(crate) fn top_start(head: &str) -> usize {
     let b = head.as_bytes();
     let mut depth = 0i32;
     let mut i = b.len();
@@ -1001,7 +1039,7 @@ fn top_start(head: &str) -> usize {
 
 /// "4′-chloro-4-methoxy" → ([(4, methoxy)], [(4, chloro)]); "4,4′-dimethoxy" is split.
 #[allow(clippy::type_complexity)]
-fn split_primed(p: &str) -> Option<(Vec<(Vec<usize>, String)>, Vec<(Vec<usize>, String)>)> {
+pub(crate) fn split_primed(p: &str) -> Option<(Vec<(Vec<usize>, String)>, Vec<(Vec<usize>, String)>)> {
     let (mut a, mut b) = (Vec::new(), Vec::new());
     if p.is_empty() {
         return Some((a, b));
@@ -1059,7 +1097,7 @@ fn split_primed(p: &str) -> Option<(Vec<(Vec<usize>, String)>, Vec<(Vec<usize>, 
 }
 
 /// Groups with their locants as prefixes, in the order given: "4-methoxy-3-(4-chlorophenyl)".
-fn join_prefixes(list: &[(Vec<usize>, String)]) -> String {
+pub(crate) fn join_prefixes(list: &[(Vec<usize>, String)]) -> String {
     let mut out = String::new();
     for (ls, g) in list {
         if !out.is_empty() {

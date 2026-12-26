@@ -6803,25 +6803,19 @@ fn check_configuration_reads_back() {
     let Ok(path) = std::env::var("FORMULA_STEREO_CHECK") else { return };
     let text = std::fs::read_to_string(&path).expect("the check output");
     // (FORMULA_PUBCFG_OLD=1: the names are read the older way, for comparison.)
-    crate::iupac::TAGS_OFF.with(|c| c.set(std::env::var("FORMULA_PUBCFG_OLD").is_ok()));
+    let old = std::env::var("FORMULA_PUBCFG_OLD").is_ok();
     let letters = |d: &crate::doc::Doc| -> Vec<char> {
         let c = crate::cip::descriptors(d);
         let mut v: Vec<char> = c.centres.values().copied().chain(c.bonds.values().copied()).collect();
         v.sort_unstable();
         v
     };
-    let (mut flat, mut same, mut fewer, mut conflict, mut lost) = (0, 0, 0, 0, 0);
-    for line in text.lines() {
-        let f: Vec<&str> = line.split('\t').collect();
-        if f.len() < 5 || f[0] != "ok" {
-            continue;
-        }
-        let Ok(d) = formats::parse_smiles(f[3]) else { continue };
-        let d = formats::expand_labels(&d);
+    let rows: Vec<Vec<&str>> = text.lines().map(|l| l.split('\t').collect::<Vec<&str>>()).filter(|f| f.len() >= 5 && f[0] == "ok").collect();
+    let judge = |f: &[&str]| -> Option<(&'static str, String)> {
+        let d = formats::expand_labels(&formats::parse_smiles(f[3]).ok()?);
         let want = letters(&d);
         if want.is_empty() {
-            flat += 1;
-            continue;
+            return Some(("flat", String::new()));
         }
         let got = names::name_to_structure(f[4]).map(|b| letters(&formats::expand_labels(&b))).unwrap_or_default();
         // Fewer: everything the name gave back is in the drawing's own letters, but not all of
@@ -6834,20 +6828,41 @@ fn check_configuration_reads_back() {
             }
             None => false,
         });
-        if got == want {
-            same += 1;
+        Some(if got == want {
+            ("same", String::new())
         } else if got.is_empty() {
-            lost += 1;
+            ("lost", String::new())
         } else if subset {
-            fewer += 1;
+            ("fewer", String::new())
         } else {
-            conflict += 1;
-            if std::env::var("FORMULA_STEREO_SHOW").is_ok_and(|v| v == "all" || conflict <= 20) {
-                println!("conflict\t{}\t{}\t{:?} -> {:?}", f[3], f[4], want, got);
-            }
+            ("conflict", format!("conflict\t{}\t{}\t{:?} -> {:?}", f[3], f[4], want, got))
+        })
+    };
+    let threads: usize = std::env::var("FORMULA_NAME_THREADS").ok().and_then(|v| v.parse().ok()).unwrap_or(10);
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let results: std::sync::Mutex<Vec<(usize, &'static str, String)>> = std::sync::Mutex::new(Vec::new());
+    std::thread::scope(|sc| {
+        for _ in 0..threads {
+            sc.spawn(|| {
+                crate::iupac::TAGS_OFF.with(|c| c.set(old));
+                loop {
+                    let k = next.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                    let Some(f) = rows.get(k) else { break };
+                    if let Some((what, line)) = judge(f) {
+                        results.lock().unwrap().push((k, what, line));
+                    }
+                }
+            });
         }
+    });
+    let mut results = results.into_inner().unwrap();
+    results.sort_by_key(|r| r.0);
+    let show = if std::env::var("FORMULA_STEREO_SHOW").is_ok_and(|v| v == "all") { usize::MAX } else { 20 };
+    for r in results.iter().filter(|r| r.1 == "conflict").take(show) {
+        println!("{}", r.2);
     }
-    println!("stereo: {} rows without descriptors, {same} same, {fewer} fewer, {conflict} conflicting, {lost} lost", flat);
+    let count = |what: &str| results.iter().filter(|r| r.1 == what).count();
+    println!("stereo: {} rows without descriptors, {} same, {} fewer, {} conflicting, {} lost", count("flat"), count("same"), count("fewer"), count("conflict"), count("lost"));
 }
 
 /// Whether a published name is read with the configuration it states: for each row of a
@@ -10973,4 +10988,134 @@ fn names_damaged_in_copying_are_read() {
     // (A thio acid's anion the reader does not know ended in endless recursion.)
     assert!(names::name_to_structure("benzylferrocenylphosphonofluoridodithioate").is_none());
     assert_eq!(name("ethanethioate"), "ethanethioate");
+}
+
+/// Names in the forms chemists write besides the systematic one are read: names of classes
+/// of compounds, older names of groups, rings and acids, positions written the CAS way,
+/// amines named after their groups, common names of reagents. Each is the structure of the
+/// systematic name beside it.
+#[test]
+fn names_in_common_use_are_read() {
+    let name = |written: &str| names::structure_names(&names::name_to_structure(written).unwrap_or_else(|| panic!("{written} doesn't read"))).0.unwrap_or_default();
+    for (common, systematic) in [
+        // Classes of compounds.
+        ("ethyl phenyl ether", "ethoxybenzene"),
+        ("allyl alcohol", "prop-2-en-1-ol"),
+        ("benzyl mercaptan", "phenylmethanethiol"),
+        ("methyl vinyl ketone", "but-3-en-2-one"),
+        ("diphenyl disulfide", "1,1′-disulfanediyldibenzene"),
+        ("phenyl disulfide", "1,1′-disulfanediyldibenzene"),
+        ("diisopropylcarbodiimide", "N,N′-di(propan-2-yl)methanediimine"),
+        ("(3-iodopropyl)phenyl sulfone", "(3-iodopropane-1-sulfonyl)benzene"),
+        ("(R)-1-phenylethyl chloride", "[(1R)-1-chloroethyl]benzene"),
+        ("cyclohexanone oxime", "N-cyclohexylidenehydroxylamine"),
+        ("benzyl trihydrogen diphosphate", "({[hydroxy(phosphonooxy)phosphoryl]oxy}methyl)benzene"),
+        // Amines named after their groups.
+        ("cyclohexylamine", "cyclohexanamine"),
+        ("dibenzylamine", "N-benzyl-1-phenylmethanamine"),
+        ("methyl(phenyl)amine", "N-methylaniline"),
+        ("N,N-dimethylbenzylamine", "N,N-dimethyl-1-phenylmethanamine"),
+        ("benzyl-methyl-amine", "N-methyl-1-phenylmethanamine"),
+        ("N-benzyl-4-phenyl-but-2-ynylamine", "N-benzyl-4-phenylbut-2-yn-1-amine"),
+        // Older names of groups, rings and acids.
+        ("2-(thien-2-yl)ethanol", "2-(thiophen-2-yl)ethan-1-ol"),
+        ("p-tolyl acetate", "4-methylphenyl acetate"),
+        ("m-cresol", "3-methylphenol"),
+        ("o-toluidine", "2-methylaniline"),
+        ("terephthalic acid", "benzene-1,4-dicarboxylic acid"),
+        ("lauric acid", "dodecanoic acid"),
+        ("cetyl alcohol", "hexadecan-1-ol"),
+        ("phenylacetylene", "ethynylbenzene"),
+        ("dibenzofuran", "dibenzo[b,d]furan"),
+        ("2-diphenylphosphinobenzaldehyde", "2-(diphenylphosphanyl)benzaldehyde"),
+        ("4-(diphenylphosphinomethyl)pyridine", "diphenyl[(pyridin-4-yl)methyl]phosphane"),
+        ("3-methoxybenzoic acid hydrazide", "3-methoxybenzohydrazide"),
+        // Positions written before the parent, an "e" kept before a suffix, heteroatom
+        // locants in square brackets.
+        ("2-pyridinecarboxylic acid", "pyridine-2-carboxylic acid"),
+        ("4-pyridinemethanol", "(pyridin-4-yl)methanol"),
+        ("3-pyridinol", "pyridin-3-ol"),
+        ("5-hexenol", "hex-5-en-1-ol"),
+        ("2-cyclohexenone", "cyclohex-2-en-1-one"),
+        ("1,5-cyclooctadiene", "cycloocta-1,5-diene"),
+        ("2(1H)-quinoxalinone", "quinoxalin-2(1H)-one"),
+        ("pyridine-2-amine", "pyridin-2-amine"),
+        ("1-benzyl-1H-[1,2,3]triazole", "1-benzyl-1H-1,2,3-triazole"),
+        ("benzo[1,3]dioxole", "2H-1,3-benzodioxole"),
+        ("6-chloro-2-picolinic acid", "6-chloropyridine-2-carboxylic acid"),
+        // The nitrogen atoms of a diamine by letters.
+        ("N,N′-diethylethane-1,2-diamine", "N1,N2-diethylethane-1,2-diamine"),
+        ("N-benzyl-N′-propylbenzene-1,3-diamine", "N1-benzyl-N3-propylbenzene-1,3-diamine"),
+        ("N,N′-diphenylbenzene-1,4-diamine", "N1,N4-diphenylbenzene-1,4-diamine"),
+        ("N,N-dimethyl-1,4-butanediamine", "N1,N1-dimethylbutane-1,4-diamine"),
+        ("N-benzyl-N′-pentyl-1,3,5-triazine-2,4-diamine", "N2-benzyl-N4-pentyl-1,3,5-triazine-2,4-diamine"),
+        // Two rings and what joins them.
+        ("4-nitrobenzophenone", "(4-nitrophenyl)(phenyl)methanone"),
+        ("4,4′-dichlorobenzophenone", "bis(4-chlorophenyl)methanone"),
+        ("trans-stilbene", "1,1′-[(E)-ethene-1,2-diyl]dibenzene"),
+        ("4′-methylbiphenyl-4-amine", "4′-methyl[1,1′-biphenyl]-4-amine"),
+        // Multiplicative names without the marks of the centre, and with a locant that the
+        // name of the unit does not give.
+        ("butane-1,1-diyldibenzene", "1,1′-(butane-1,1-diyl)dibenzene"),
+        ("6,6′-methylenebis(2-ethoxyphenol)", "2,2′-methylenebis(6-ethoxyphenol)"),
+        // Oxides and sulfides of ring atoms by functional class.
+        ("thiane 1-oxide", "1λ4-thian-1-one"),
+        ("thiane 1,1-dioxide", "1λ6-thiane-1,1-dione"),
+        ("thiomorpholine S,S-dioxide", "1λ6-thiomorpholine-1,1-dione"),
+        ("1-ethylphospholane 1-sulfide", "1-ethyl-1λ5-phospholane-1-thione"),
+        // Esters of a diol with a sulfonic acid, of a substituted phenylene.
+        ("butane-1,4-diyl dimethanesulfonate", "4-[(methanesulfonyl)oxy]butyl methanesulfonate"),
+        ("2-chloro-1,4-phenylene diacetate", "4-(acetyloxy)-3-chlorophenyl acetate"),
+        // Salts named with the word "salt".
+        ("propan-1-amine hydrochloride salt", "propan-1-amine hydrochloride"),
+        ("butanoic acid sodium salt", "sodium butanoate"),
+        // Whole names in common use.
+        ("methylene chloride", "dichloromethane"),
+        ("oxalyl chloride", "oxalyl dichloride"),
+        ("pinacol", "2,3-dimethylbutane-2,3-diol"),
+        ("norbornene", "bicyclo[2.2.1]hept-2-ene"),
+        ("putrescine", "butane-1,4-diamine"),
+        ("diethyl phosphite", "diethyl phosphonate"),
+        ("geranyl acetate", "(2E)-3,7-dimethylocta-2,6-dien-1-yl acetate"),
+        ("oleyl alcohol", "(9Z)-octadec-9-en-1-ol"),
+        ("dimethylcarbonate", "dimethyl carbonate"),
+        ("n-butyl acetate", "butyl acetate"),
+        ("di-iso-propyl ether", "2-[(propan-2-yl)oxy]propane"),
+        // The acid of a salt by its formula or its letters; hydrazine with an acyl group.
+        ("piperazine 2HCl", "piperazine dihydrochloride"),
+        ("pyridine·HCl", "pyridine hydrochloride"),
+        ("benzylamine TFA salt", "phenylmethanaminium trifluoroacetate"),
+        ("tosyl hydrazide", "(4-methylbenzene-1-sulfonyl)hydrazine"),
+        ("benzoyl hydrazine", "benzohydrazide"),
+        // A xanthine that leaves its hydro prefixes unsaid.
+        ("ethyl 2-(1,3-dimethyl-2,6-dioxopurin-7-yl)acetate", "ethyl (1,3-dimethyl-2,6-dioxo-2,3,6,7-tetrahydro-1H-purin-7-yl)acetate"),
+        // o-, m-, p- forms as groups, also in the centre of a multiplicative name.
+        ("1-(m-toluenesulfonyloxymethyl)naphthalene", "(naphthalen-1-yl)methyl 3-methylbenzene-1-sulfonate"),
+        ("[2-(vinylsulfonyl)ethyl]benzene", "[2-(ethenylsulfonyl)ethyl]benzene"),
+        ("2,2′-(1-p-tolyl-1H-pyrrole-2,5-diyl)dipyridine", "2,2′-[1-(4-methylphenyl)-1H-pyrrole-2,5-diyl]dipyridine"),
+    ] {
+        assert_eq!(name(common), name(systematic), "{common}");
+    }
+    // The configuration a class name states for its groups is drawn.
+    assert_eq!(name("(1R)-1-phenylethyl diphosphate"), "((1R)-1-{[oxido(phosphonatooxy)phosphoryl]oxy}ethyl)benzene");
+    assert_eq!(name("[(2R,3S)-3-hydroxyoxolan-2-yl]methyl phenyl sulfide"), "(2R,3S)-2-[(phenylsulfanyl)methyl]oxolan-3-ol");
+    // The rings whose names have "phosphino" in them are no phosphino groups.
+    assert_eq!(name("isophosphinoline"), "isophosphinoline");
+    // A ring phosphorus atom takes the indicated hydrogen that a name leaves out.
+    assert_eq!(name("1-phenylphosphindole"), "1-phenyl-1H-phosphindole");
+    // "perfluoro" covers the group it stands before.
+    assert_eq!(name("perfluorobutyl iodide"), name("1,1,1,2,2,3,3,4,4-nonafluoro-4-iodobutane"));
+    // A name that does not say where a group is stays unread, and so does a word that is
+    // no name.
+    for unread in ["perfluorohexylethyl iodide", "sea salt", "5-phenyl(1-tosyl-1H-indol-3-yl)methanol"] {
+        assert!(names::name_to_structure(unread).is_none(), "{unread}");
+    }
+    // Names that were read before are read as before; a word in square brackets is no
+    // typed formula.
+    assert_eq!(name("thionyl chloride"), "thionyl chloride");
+    assert_eq!(name("sodium chloride"), "sodium chloride");
+    assert_eq!(name("[Na+].[Cl-]"), "sodium chloride");
+    assert_eq!(name("[benzyl] chloride"), "(chloromethyl)benzene");
+    assert_eq!(name("4-methylmorpholine 4-oxide"), "4-methylmorpholine 4-oxide");
+    assert_eq!(name("1,1,5-trimethyl-1λ5-phosphindole"), name("1,1,5-trimethyl-1H-1λ5-phosphindole"));
 }

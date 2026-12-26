@@ -45,6 +45,7 @@ mod nmrlearn;
 mod ole;
 mod props;
 mod readfix;
+mod readwords;
 mod recover;
 mod relative;
 mod render;

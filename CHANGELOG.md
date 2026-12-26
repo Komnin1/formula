@@ -13,6 +13,22 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.186
+
+Name to Structure knows many more of the words chemists use. The published names the app still could not read were mostly not damaged but written in another vocabulary: class names, older group and acid names, CAS habits, common names of reagents and solvents. In the collection of published names 3,302 more are read (26,044 to 29,346, of 35,382), none reads worse, and nine more names of the Blue Book test set are read back. Names in another structure than the published one fell from 491 to 176. Structure to Name is unchanged, but for one compound with two oxane rings, which is now "…bis(oxane)" and no longer "…dioxane".
+
+- Classes of compounds: "ethyl phenyl ether", "allyl alcohol", "benzyl mercaptan", "methyl vinyl ketone", "phenyl disulfide", "cyclohexanone oxime", "diisopropylcarbodiimide", "benzyl pyrophosphate". The configuration stated for a group is drawn: "(1R)-1-phenylethyl diphosphate".
+- Amines named by their groups: "dibenzylamine", "N-methyl-1-phenylethylamine".
+- About a hundred common names: "putrescine", "phloroglucinol", "triphosgene", "diglyme", "hexamethyldisilazane", "bis(pinacolato)diboron", "Meldrum's acid", and the fatty, dicarboxylic and peroxy acids.
+- Older words for groups and rings: "geranyl", "oleyl", "cetyl", "phthalimido", "thien-2-yl", "naphth-1-yl", "tolyl", "anisyl", "tosyl hydrazide", o-, m- and p- forms.
+- Locants where CAS or older practice puts them, or leaves them out: "5-hexenol", "1,3-butadiene", "1,4-butanediamine", "6-chloro-9-methylpurine", "[1,2,3]triazol-1-yl", "1,3-dimethyl-2,6-dioxopurin-7-yl".
+- Perfluoro groups ("perfluorobutyl iodide"), oxides and sulfides of ring sulfur and phosphorus ("thiophene 1,1-dioxide", "1-phenylphospholane 1-sulfide"), sulfonic esters of diols ("propane-1,3-diyl dimethanesulfonate").
+- Salts said in words: "methylamine hydrochloride salt", "benzoic acid sodium salt", "piperazine 2HCl", "pyridine·HCl", "benzylamine TFA salt".
+- Primes typed as quotation marks or accents: "2,2’-bipyridine".
+- Fixed: a diamine or triamine of a ring with N, N′ locants lost a group ("N,N′-dibenzylbenzene-1,3-diamine" was read with one benzyl group); "4-(diphenylphosphinomethyl)pyridine" was read with the phosphorus atom in the wrong place; "1-phenylphosphindole" was read as a λ⁵ compound; a word in square brackets could be taken for a typed formula.
+- How some words are read: "diethyl phosphite" is (EtO)₂P(O)H; "benzyl diphosphate" is the anion, and "benzyl trihydrogen diphosphate" the acid; "anisyl" is methoxyphenyl, but "anisyl alcohol" is methoxybenzyl alcohol; a borane adduct is drawn as two molecules.
+- Not done: abbreviations (Boc, Fmoc) inside other names, fusion names written without their indicated hydrogen, nucleotides, and mixed esters of bis(phosphonic) acids.
+
 ## 0.0.185
 
 Name to Structure reads names that were damaged on their way from a page. A name copied from a paper or its supporting information often arrives broken at the end of a line, with invisible hyphenation marks in it, or with the number of the compound after it; such a name was not read at all. This was the largest single group among the published names the app could not read: in the collection of published names 3,181 more are read (22,863 to 26,044, of 35,382), none reads worse, and seven more names of the Blue Book test set are read. Only a name that is not read as it stands is repaired, so names that were read before are read exactly as before. Structure to Name is unchanged.

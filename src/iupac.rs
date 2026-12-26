@@ -3402,11 +3402,14 @@ fn chain_smiles(s: &str, yl: bool, depth: usize) -> Option<String> {
 }
 
 /// Mononuclear parent hydrides read from names: (ending, symbol, standard bonding number).
-const HYDRIDES: [(&str, &str, usize); 9] = [
+const HYDRIDES: [(&str, &str, usize); 11] = [
     // "trimethylborane", "chlorodi(methyl)borane" (P-68.1.5.2.1).
     ("borane", "B", 3),
     // "methyl(phenyl)sulfane" (ChemDraw).
     ("sulfane", "S", 2),
+    // "methyl(phenyl)selane", "diphenyltellane".
+    ("selane", "Se", 2),
+    ("tellane", "Te", 2),
     ("silane", "Si", 4),
     ("germane", "Ge", 4),
     ("stannane", "Sn", 4),
@@ -3537,6 +3540,10 @@ pub fn name_to_structure(name: &str) -> Option<Doc> {
         if name.ends_with(" N-oxide") || name.ends_with(" n-oxide") {
             return None;
         }
+    }
+    // "thiolane 1-oxide", "thiophene 1,1-dioxide", "1-phenylphospholane 1-sulfide".
+    if let Some(d) = read_hetero_oxide(name) {
+        return Some(d);
     }
     // "…nitrile oxide": the nitrile with an O⁻ on its one nitrile nitrogen (P-66.5.4.1).
     if let Some(base) = name.strip_suffix(" oxide").filter(|b| b.ends_with("nitrile")) {
@@ -6551,6 +6558,17 @@ fn template_compound(s: &str, yl: bool, ester: Option<&str>, depth: usize) -> Op
                 let post = &s[i + f.len()..];
                 if inside_longer_name(pre, f) {
                     continue;
+                }
+                // A ring phosphorus or arsenic atom takes the indicated hydrogen a name leaves
+                // out ("1-phenylphosphindole" is the 1H compound, not a λ⁵ one).
+                if t.indicated == 1 && !pre.ends_with("h-") && !pre.contains('λ') {
+                    let nbs = |k: usize| t.bonds.iter().filter(|b| b.0 as usize == k || b.1 as usize == k).count();
+                    for k in (0..t.atoms.len()).filter(|&k| matches!(t.atoms[k].0, 15 | 33) && nbs(k) == 2) {
+                        let sep = if pre.is_empty() || pre.ends_with('-') || pre.ends_with(')') { "" } else { "-" };
+                        if let Some(r) = template_parse(t, *is_full, &format!("{}{}{}h-", pre, sep, t.atoms[k].1), post, yl, ester, depth, &[]) {
+                            return Some(r);
+                        }
+                    }
                 }
                 if let Some(r) = template_parse(t, *is_full, pre, post, yl, ester, depth, &[]) {
                     return Some(r);
@@ -9981,10 +9999,16 @@ pub(crate) fn group_fragment(word: &str) -> Option<String> {
 
 /// The groups a word names ("dibenzyl"), each as SMILES from its free valence.
 pub(crate) fn group_fragments(word: &str) -> Option<Vec<String>> {
+    let gs = group_fragments_marked(word)?;
+    gs.iter().all(|g| !g.contains('!')).then_some(gs)
+}
+
+/// The same with the marks of the name's stereodescriptors left in ("[!3*]"), for a reader
+/// that parses what it builds as SMILES, where the marks go to their atoms.
+pub(crate) fn group_fragments_marked(word: &str) -> Option<Vec<String>> {
     let w = normalize(word);
     // (A group with groups of its own is read in enclosing marks: "tert-butyldimethylsilyl".)
-    let gs = ester_word_groups(&w).or_else(|| ester_word_groups(&format!("({w})")))?;
-    gs.iter().all(|g| !g.contains('!')).then_some(gs)
+    ester_word_groups(&w).or_else(|| ester_word_groups(&format!("({w})")))
 }
 
 /// `d` with nuclides put on: `heavy` as (atom, mass), `hyd` as (atom, mass) for each hydrogen
@@ -12560,13 +12584,20 @@ fn read_polyol_ester(name: &str) -> Option<String> {
         .filter(|&o| acid.atoms[o].el == 8 && acid.atoms[o].charge == 0 && acid.neighbors(o).len() == 1)
         .filter(|&o| {
             let c = acid.neighbors(o)[0];
-            order(&acid, o, c) == Some(1) && acid.atoms[c].el == 6 && acid.neighbors(c).iter().any(|&z| acid.atoms[z].el == 8 && order(&acid, c, z) == Some(2))
+            // (A carboxylic acid, or a sulfonic or sulfinic acid: "propane-1,3-diyl
+            // dimethanesulfonate".)
+            order(&acid, o, c) == Some(1) && matches!(acid.atoms[c].el, 6 | 16) && acid.neighbors(c).iter().any(|&z| acid.atoms[z].el == 8 && order(&acid, c, z) == Some(2))
         })
         .collect();
     let [oh] = ohs[..] else { return None };
     // The group, in the spelling the radical reader takes.
     let word = if let Some(locs) = head.strip_suffix("-phenylene") {
-        format!("benzene-{locs}-diyl")
+        // "2-bromo-1,4-phenylene": the prefixes before the locants of the free valences.
+        let at = locs.len() - (locs.len() - locs.trim_end_matches(|c: char| c.is_ascii_digit() || c == ',').len());
+        match &locs[..at] {
+            "" => format!("benzene-{locs}-diyl"),
+            pre => format!("{}benzene-{}-diyl", pre.strip_suffix('-')?, &locs[at..]),
+        }
     } else if head == "methylene" {
         "methylidene".to_string()
     } else if let Some((chain, locs)) = head.strip_suffix("-diyl").and_then(|h| h.rsplit_once('-')).filter(|(_, l)| l.split_once(',').is_some_and(|(a, b)| a == b)) {
@@ -16413,6 +16444,89 @@ fn read_n_oxide(name: &str) -> Option<Doc> {
         }
     };
     add_n_oxide(&mut d, n);
+    Some(d)
+}
+
+/// "thiolane 1-oxide", "thiophene 1,1-dioxide", "1-phenylphospholane 1-sulfide", "thiomorpholine
+/// S,S-dioxide": a sulfur, selenium, phosphorus or arsenic atom of the parent with =O, =S or
+/// =Se on it, named by functional class with the locant of the atom. The atom is the one
+/// that has the locant in the name Formula gives the parent, or the one such atom there is.
+fn read_hetero_oxide(name: &str) -> Option<Doc> {
+    let low = name.to_lowercase();
+    if low.len() != name.len() {
+        return None;
+    }
+    let (cut, el) = [("oxide", 8u8), ("sulfide", 16), ("selenide", 34)].iter().find_map(|(w, el)| low.strip_suffix(w).map(|c| (c, *el)))?;
+    let (cut, count) = [("tetra", 4usize), ("tri", 3), ("di", 2)].iter().find_map(|(m, n)| cut.strip_suffix(m).map(|c| (c, *n))).unwrap_or((cut, 1));
+    let cut = cut.strip_suffix('-')?;
+    let start = cut.rfind([' ', '-'])?;
+    let locs: Vec<&str> = cut[start + 1..].split(',').collect();
+    let base = name[..start].trim_end();
+    let numbered = locs.iter().all(|l| !l.is_empty() && l.chars().all(|c| c.is_ascii_digit()));
+    let lettered = match locs[0] {
+        "s" => Some(16u8),
+        "se" => Some(34),
+        "p" => Some(15),
+        _ => None,
+    }
+    .filter(|_| locs.iter().all(|l| *l == locs[0]));
+    if locs.len() != count || !(numbered || lettered.is_some()) || base.is_empty() {
+        return None;
+    }
+    let mut d = crate::names::name_to_structure(base)?;
+    let cands: Vec<usize> = (0..d.atoms.len())
+        .filter(|&i| {
+            let a = &d.atoms[i];
+            let single = d.bonds.iter().filter(|b| b.a == i || b.b == i).all(|b| b.order == 1);
+            a.charge == 0
+                && single
+                && lettered.is_none_or(|e| e == a.el)
+                && match a.el {
+                    16 | 34 => el == 8 && d.neighbors(i).len() == 2,
+                    15 | 33 => d.neighbors(i).len() == 3,
+                    _ => false,
+                }
+        })
+        .collect();
+    // Each locant with the number of times it is cited.
+    let mut want: Vec<(&str, usize)> = Vec::new();
+    for l in &locs {
+        match want.iter_mut().find(|(x, _)| x == l) {
+            Some(w) => w.1 += 1,
+            None => want.push((l, 1)),
+        }
+    }
+    let plain = |t: &str| t.to_lowercase().replace(['[', '{'], "(").replace([']', '}'], ")").replace(' ', "");
+    let own = if numbered { keep_numbering(|| structure_to_name_raw(&d)).filter(|(text, _)| plain(text) == plain(base)) } else { None };
+    let atoms: Vec<usize> = match own {
+        Some((_, map)) => want.iter().map(|(l, _)| cands.iter().copied().find(|a| map.get(a).is_some_and(|x| x == l))).collect::<Option<Vec<_>>>()?,
+        None => {
+            if cands.len() != want.len() || want.iter().any(|w| w.1 != want[0].1) {
+                return None;
+            }
+            cands.clone()
+        }
+    };
+    for (k, &a) in atoms.iter().enumerate() {
+        let n = want[k].1;
+        if n > 2 || (n == 2 && !matches!(d.atoms[a].el, 16 | 34)) {
+            return None;
+        }
+        // Away from the neighbours, at the length of a bond; two of them to either side.
+        let p = d.atoms[a].pos;
+        let nb = d.neighbors(a);
+        let sum = nb.iter().fold(egui::Vec2::ZERO, |v, &x| v + (d.atoms[x].pos - p));
+        let len = nb.first().map_or(1.0, |&x| (d.atoms[x].pos - p).length().max(1e-3));
+        let dir = if sum.length() > 1e-3 { -sum.normalized() } else { egui::vec2(0.0, 1.0) };
+        for j in 0..n {
+            let turn: f32 = if n == 1 { 0.0 } else if j == 0 { 0.6 } else { -0.6 };
+            let (sin, cos) = turn.sin_cos();
+            let v = egui::vec2(dir.x * cos - dir.y * sin, dir.x * sin + dir.y * cos);
+            d.atoms.push(crate::doc::Atom::new(p + v * len, el));
+            let o = d.atoms.len() - 1;
+            d.bonds.push(crate::doc::Bond { a, b: o, order: 2, stereo: Default::default(), dbl: Default::default(), color: None, extra: None });
+        }
+    }
     Some(d)
 }
 

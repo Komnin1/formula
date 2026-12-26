@@ -234,6 +234,37 @@ fn ester_alternatives(name: &str) -> Option<Doc> {
 /// "(1R*,2R*)-…", "(1RS,2RS)-…", "(±)-…", "trans-" for two groups on a ring) gives one
 /// enantiomer with the words "or enantiomer" or "and enantiomer" under it (P-93.1.2, P-93.1.3).
 pub fn name_to_structure(name: &str) -> Option<Doc> {
+    // Deuterium written after the name of what carries it ("quinoline-2-d"), where the name
+    // is not read as it stands: as the nuclide descriptor of the rules.
+    name_to_structure_stated(name)
+        .or_else(|| crate::readwords::deuterium(name).iter().find_map(|n| name_to_structure_stated(n)))
+        // "geranyl acetate", "trans-stilbene": words that carry a configuration.
+        .or_else(|| crate::readwords::configured(name).and_then(|n| name_to_structure_stated(&n)))
+        // "… hydrochloride salt", "… acid sodium salt".
+        .or_else(|| crate::readwords::salt_words(name).and_then(|n| name_to_structure(&n)))
+}
+
+thread_local! {
+    /// How many names were read in another spelling than their own.
+    static RESPELLED: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// A reading made from another spelling of the name, counted where there is one.
+fn respelled(d: Option<Doc>) -> Option<Doc> {
+    if d.is_some() {
+        RESPELLED.with(|c| c.set(c.get().wrapping_add(1)));
+    }
+    d
+}
+
+/// The count of names read in another spelling than their own: where it grows over a
+/// reading, the name read is not written as the rules write it.
+pub(crate) fn respelled_count() -> u32 {
+    RESPELLED.with(|c| c.get())
+}
+
+/// The name as it stands.
+fn name_to_structure_stated(name: &str) -> Option<Doc> {
     // (A name read on the way to another is read as it is written.)
     if crate::iupac::reading_relative() {
         return name_to_structure_written(name);
@@ -917,6 +948,10 @@ fn name_to_structure_plain(name: &str) -> Option<Doc> {
     if let Some(plain) = crate::iupac::without_unspecified(name) {
         return name_to_structure_plain(&plain);
     }
+    // "5-hexenol", "6-chloro-9-methylpurine": what the name leaves unsaid, said.
+    if let Some(said) = crate::readwords::before(name) {
+        return respelled(name_to_structure_plain(&said));
+    }
     // A labelled metal or one-atom ion, in any language: "хлорид [⁶⁴Cu]меди(II)".
     if name.contains(['[', '(']) && name.chars().any(|c| "⁰¹²³⁴⁵⁶⁷⁸⁹".contains(c)) && !name.contains("²H") && !name.contains("³H") {
         if let Some(d) = labelled_ion_structure(name) {
@@ -1022,12 +1057,45 @@ fn name_to_structure_plain(name: &str) -> Option<Doc> {
     }
     // Published spellings the reader doesn't know ("p-tolyl", "4-fluorobenzyl", "benzo[d]thiazol").
     if let Some(r) = crate::readfix::rewrite(&plain) {
-        if let Some(d) = crate::salts::name_to_structure(&r).or_else(|| crate::iupac::name_to_structure(&r)) {
+        if let Some(d) = respelled(crate::salts::name_to_structure(&r).or_else(|| crate::iupac::name_to_structure(&r))) {
             return Some(d);
         }
     }
+    // "n-butyl", "iso-propyl", "tert.-butyl": the alkyl groups as the reader knows them.
+    if let Some(d) = respelled(crate::readwords::spelled(name).and_then(|n| name_to_structure_plain(&n))) {
+        return Some(d);
+    }
+    // The name of a class after the names of its groups: "ethyl phenyl ether", "allyl alcohol",
+    // "acetophenone oxime"; an amine after the groups on its nitrogen atom: "dibenzylamine".
+    if let Some(d) = respelled(crate::readwords::class_structure(&plain).or_else(|| crate::readwords::amine_structure(&plain))) {
+        return Some(d);
+    }
     // Plain SMILES typed into the name box.
-    formats::parse_smiles(name.trim()).ok()
+    smiles_like(name.trim()).then(|| formats::parse_smiles(name.trim()).ok()).flatten()
+}
+
+/// Whether the text can be SMILES at all: one word, and in its square brackets one atom each
+/// ("[benzyl] chloride" is a name).
+fn smiles_like(t: &str) -> bool {
+    if t.contains(char::is_whitespace) {
+        return false;
+    }
+    let mut rest = t;
+    while let Some(k) = rest.find('[') {
+        let Some(e) = rest[k..].find(']') else { return false };
+        let atom = rest[k + 1..k + e].trim_start_matches(|c: char| c.is_ascii_digit());
+        let mut cs = atom.chars();
+        if !cs.next().is_some_and(|c| c.is_ascii_alphabetic() || c == '*') {
+            return false;
+        }
+        let tail = cs.as_str();
+        let tail = tail.strip_prefix(|c: char| c.is_ascii_lowercase()).unwrap_or(tail);
+        if !tail.chars().all(|c| matches!(c, '@' | 'H' | '+' | '-' | ':') || c.is_ascii_digit()) {
+            return false;
+        }
+        rest = &rest[k + e + 1..];
+    }
+    true
 }
 
 /// The E/Z descriptors of a name, in order: "(2E,4Z)-…" → ["2E", "4Z"].

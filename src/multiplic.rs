@@ -1458,7 +1458,9 @@ fn own_name(unit: &Doc, marked: &str) -> String {
 
 /// The atom of `unit` that carries the centre, for a name that says its locant: the atom whose
 /// marked name gives that locant and leaves this very unit name (the reverse of `marked_unit`).
-fn attachment(unit: &Doc, unit_text: &str, locant: Option<&str>) -> Option<usize> {
+/// Both answers: the atom at the stated locant, and the first one that leaves this unit name at
+/// another locant.
+fn attachments(unit: &Doc, unit_text: &str, locant: Option<&str>) -> (Option<usize>, Option<usize>) {
     let mut fallback = None;
     for a in 0..unit.atoms.len() {
         if free_places(unit, a) < 1 {
@@ -1474,14 +1476,36 @@ fn attachment(unit: &Doc, unit_text: &str, locant: Option<&str>) -> Option<usize
             }
             match locant {
                 // (The name may have come in lower case: "n" for the locant "N".)
-                Some(l) if l.eq_ignore_ascii_case(&loc) => return Some(a),
+                Some(l) if l.eq_ignore_ascii_case(&loc) => return (Some(a), None),
                 Some(_) => {}
-                None => return Some(a),
+                None => return (Some(a), None),
             }
             fallback.get_or_insert(a);
         }
     }
-    fallback
+    (None, fallback)
+}
+
+/// The unit and its atom at a locant by the name's own numbering, where that is not the
+/// numbering the unit's name would have with the centre on it: the 6 of "6,6′-methylenebis(2-
+/// methoxyphenol)" is the ring atom next to the hydroxy group and away from the methoxy
+/// group. The unit's name is read with a halogen at the locant, which is then taken off.
+fn stated_attachment(base: &Doc, unit_text: &str, locant: Option<&str>) -> Option<(Doc, usize)> {
+    let l = locant.filter(|l| !l.is_empty() && l.chars().all(|c| c.is_ascii_digit()))?;
+    let (word, el) = [("bromo", 35u8), ("iodo", 53), ("chloro", 17), ("fluoro", 9)].into_iter().find(|w| !unit_text.contains(w.0))?;
+    let sep = if unit_text.starts_with(|c: char| c.is_ascii_digit() || "([{".contains(c)) { "-" } else { "" };
+    let full = crate::names::name_to_structure(&format!("{l}-{word}{sep}{unit_text}"))?;
+    let markers: Vec<usize> = (0..full.atoms.len()).filter(|&a| full.atoms[a].el == el && full.neighbors(a).len() == 1).collect();
+    let [m] = markers[..] else { return None };
+    let a = full.neighbors(m)[0];
+    let keep: std::collections::BTreeSet<usize> = (0..full.atoms.len()).filter(|&x| x != m).collect();
+    let unit = full.extract(&crate::doc::Selection { atoms: keep, ..Default::default() });
+    // (The unit as it reads by itself, with the halogen where a hydrogen atom was.)
+    let formula = |d: &Doc| { let mut e: Vec<u8> = d.atoms.iter().map(|x| x.el).collect(); e.sort(); e };
+    if unit.bonds.len() != base.bonds.len() || formula(&unit) != formula(base) {
+        return None;
+    }
+    Some((unit, if a > m { a - 1 } else { a }))
 }
 
 /// P-15.3.1.1: which parent structures may be multiplied. A ring, a parent hydride with a
@@ -2137,8 +2161,14 @@ fn read_unit(unit_text: &str, locant: Option<&str>) -> Option<(Doc, usize, Optio
             }
         }
         let unit = unit_structure(unit_text, locant)?;
-        let attach = attachment(&unit, unit_text, locant)?;
-        return Some((unit, attach, None));
+        let (stated, other) = attachments(&unit, unit_text, locant);
+        if let Some(attach) = stated {
+            return Some((unit, attach, None));
+        }
+        if let Some((unit, attach)) = stated_attachment(&unit, unit_text, locant) {
+            return Some((unit, attach, None));
+        }
+        return Some((unit, other?, None));
     };
     let locant = locant.filter(|l| l.chars().all(|c| c.is_ascii_digit()))?;
     let mask = FLIP.with(|f| f.get());
@@ -3924,10 +3954,14 @@ fn centre_from_prefix(central: &str, k: usize) -> Option<(Doc, Vec<usize>)> {
     if locants.split(',').count() != k || parent_text.is_empty() {
         return None;
     }
+    let spellings = crate::names::respelled_count();
     let parent = crate::names::name_to_structure(parent_text)?;
     if parent.fragments().len() != 1 {
         return None;
     }
+    // A parent read in another spelling than its own ("di-p-tolyl…") is not written as the
+    // prefix made here is, letter for letter, whichever atoms are chosen: no search for it.
+    let search = crate::names::respelled_count() == spellings;
     let all: Vec<usize> = (0..parent.atoms.len()).collect();
     let free: Vec<usize> = all.iter().copied().filter(|&a| parent.implicit_h(a) >= 1).collect();
     // The two spellings of the divalent benzene group answer to each other.
@@ -3964,6 +3998,19 @@ fn centre_from_prefix(central: &str, k: usize) -> Option<(Doc, Vec<usize>)> {
     // atoms tried, which costs a naming each.
     let numbering = crate::iupac::with_unit_locants(|| crate::iupac::structure_to_name_raw(&parent)).map(|x| x.1).unwrap_or_default();
     let direct: Option<Vec<usize>> = locants.split(',').map(|l| numbering.iter().find(|(_, v)| v.as_str() == l).map(|(a, _)| *a)).collect();
+    // Whichever atoms are chosen, the prefix is made of the same words, in one order or
+    // another (the indicated hydrogen apart): where the prefix made for one choice has other
+    // letters than this one ("dioctylpentane-1,5-diyl", which says no place for its groups),
+    // no choice gives it, and the search is not made.
+    let letters = |t: &str| {
+        let mut v: Vec<char> = crate::iupac::without_descriptors(t).chars().filter(|c| c.is_ascii_alphabetic() && !matches!(c, 'h' | 'H')).map(|c| c.to_ascii_lowercase()).collect();
+        v.sort_unstable();
+        v
+    };
+    let words_agree = || {
+        let sample = direct.clone().or_else(|| picks().into_iter().next());
+        sample.and_then(|p| centre_prefix(&parent, &all, &p)).map_or(true, |p| letters(&canon(&p)) == letters(&wanted))
+    };
     let found = match direct.clone().filter(|p| same(p)) {
         Some(p) => Some(p),
         None => {
@@ -3986,7 +4033,7 @@ fn centre_from_prefix(central: &str, k: usize) -> Option<(Doc, Vec<usize>)> {
             }
             // Trying every choice of atoms costs a naming each, so it is only worth it on a
             // small parent; on a large one the numbering above is the only answer.
-            if parent.atoms.len() <= 24 { picks().into_iter().find(|pick| same(pick)) } else { None }
+            if parent.atoms.len() <= 24 && search && words_agree() { picks().into_iter().find(|pick| same(pick)) } else { None }
         }
     };
     // A prefix numbered with its free valences among the substituents
@@ -3994,7 +4041,7 @@ fn centre_from_prefix(central: &str, k: usize) -> Option<(Doc, Vec<usize>)> {
     // give, but it says plainly where the units go: it is read by the same search.
     let places = match found {
         Some(p) => p,
-        None if parent_text.contains(|c: char| c.is_ascii_digit()) && parent.atoms.len() <= 24 => {
+        None if search && parent_text.contains(|c: char| c.is_ascii_digit()) && parent.atoms.len() <= 24 && words_agree() => {
             MARKER_NUMBERING.with(|m| m.set(true));
             let old = direct.filter(|p| same(p)).or_else(|| picks().into_iter().find(|pick| same(pick)));
             MARKER_NUMBERING.with(|m| m.set(false));
