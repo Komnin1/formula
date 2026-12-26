@@ -1,0 +1,57 @@
+# Builds the Linux .deb packages, x86-64 (amd64) and ARM64 (arm64), on GitHub's Linux machines.
+# On GitHub: Actions → "Linux packages" → Run workflow. To build a released version, type its tag
+# (such as v0.0.177) in the box. When it finishes, download "formula-deb-amd64" and
+# "formula-deb-arm64" from the run's Artifacts. Pushing a tag such as v0.0.2 also runs it.
+name: Linux packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Tag or branch to build (empty: the branch chosen above)"
+        required: false
+        default: ""
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  deb:
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      # Debian 12, as in installer/linux/build-deb.sh, so the packages also run on Ubuntu 22.04.
+      - name: Build the package
+        run: docker run --rm -v "$PWD":/src -w /src rust:1-bookworm sh installer/linux/make-deb.sh
+      - name: Check that it installs and runs
+        run: |
+          deb="$(cd installer/linux/Output && ls *_${{ matrix.arch }}.deb)"
+          for image in debian:12 ubuntu:22.04; do
+            echo "== $image"
+            docker run --rm -v "$PWD/installer/linux/Output":/deb:ro -e DEB="$deb" "$image" sh -ec '
+              apt-get update -qq
+              DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "/deb/$DEB" >/dev/null
+              cd /tmp
+              echo "c1ccccc1O" > in.smi
+              formula --convert in.smi out.cdxml
+              grep -q "<fragment" out.cdxml
+              dpkg-query -W formula
+              echo "formula runs"'
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: formula-deb-${{ matrix.arch }}
+          path: installer/linux/Output/*.deb
+          if-no-files-found: error
