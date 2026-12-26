@@ -76,6 +76,13 @@ bicyclo | bicyclo | bicyclo | biciclo | biciclo
 spiro | spiro | spiro | espiro | espiro
 bi | bi | bi | bi | bi
 ter | ter | ter | ter | ter
+quater | quater | quater | cuater | quater
+quinque | quinque | quinque | quinque | quinque
+sexi | sexi | sexi | sexi | sexi
+septi | septi | septi | septi | septi
+octi | octi | octi | octi | octi
+novi | novi | novi | novi | novi
+deci | deci | déci | deci | deci
 di | di | di | di | di
 tri | tri | tri | tri | tri
 tetra | tetra | tétra | tetra | tetra

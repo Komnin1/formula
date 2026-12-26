@@ -286,6 +286,10 @@ fn ester_alternatives(name: &str) -> Option<Doc> {
 /// "(1R*,2R*)-…", "(1RS,2RS)-…", "(±)-…", "trans-" for two groups on a ring) gives one
 /// enantiomer with the words "or enantiomer" or "and enantiomer" under it (P-93.1.2, P-93.1.3).
 pub fn name_to_structure(name: &str) -> Option<Doc> {
+    // The composite locants of a ring assembly ("1⁴"), written as primed ones.
+    if let Some(primed) = crate::assembly::with_primes(name) {
+        return name_to_structure(&primed);
+    }
     // Deuterium written after the name of what carries it ("quinoline-2-d"), where the name
     // is not read as it stands: as the nuclide descriptor of the rules.
     crate::readwords::hydroxy_acids(name)
@@ -999,6 +1003,9 @@ fn thial_structure(name: &str) -> Option<Doc> {
 }
 
 fn name_to_structure_plain(name: &str) -> Option<Doc> {
+    if let Some(primed) = crate::assembly::with_primes(name) {
+        return name_to_structure_plain(&primed);
+    }
     if let Some(plain) = crate::iupac::without_unspecified(name) {
         return name_to_structure_plain(&plain);
     }

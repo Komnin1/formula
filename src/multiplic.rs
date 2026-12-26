@@ -547,7 +547,18 @@ fn gate(d: &Doc, centre: &[usize], central: Option<&str>, nb: &[usize], parts: &
     if centre.iter().any(|&a| d.atoms[a].charge != 0) {
         return false;
     }
-        // Boron on an oxygen or sulfur of the centre is an ester or anhydride of a boron acid
+    // A row of like rings is one parent, senior to its single rings and holding the groups of
+    // two units at least (P-28.3, P-44.1.1, P-44.2): "[1¹,2¹:2⁴,3¹-terphenyl]-1⁴,3⁴-
+    // dicarboxylic acid", not "4,4′-(1,4-phenylene)dibenzoic acid". No unit ends inside it.
+    if centre.len() >= 5 && parts.iter().all(|p| p.len() >= 5) {
+        let rings = crate::chem::sssr(d);
+        let ringed = |a: usize| rings.iter().any(|r| r.contains(&a));
+        let joint = nb.iter().any(|&u| ringed(u) && d.neighbors(u).into_iter().any(|y| centre.contains(&y) && ringed(y)));
+        if joint && crate::iupac::assembly_rows(d, false).iter().any(|row| nb.iter().any(|&u| row.contains(&u) && d.neighbors(u).into_iter().any(|y| centre.contains(&y) && row.contains(&y)))) {
+            return false;
+        }
+    }
+    // Boron on an oxygen or sulfur of the centre is an ester or anhydride of a boron acid
     // (P-68.1.4.1), not a borane unit.
     if nb.iter().any(|&u| d.atoms[u].el == 5 && d.neighbors(u).into_iter().any(|y| centre.contains(&y) && matches!(d.atoms[y].el, 8 | 16 | 34 | 52))) {
         return false;
@@ -772,7 +783,8 @@ fn unit_gate(d: &Doc, centre: &[usize], nb: &[usize], part: &[usize], ring_atoms
     }
     let on_ring = d.neighbors(attach).into_iter().filter(|y| centre.contains(y)).all(|y| ring_atoms.contains(&y));
     let site_carbon = d.neighbors(attach).into_iter().filter(|y| centre.contains(y)).all(|y| d.atoms[y].el == 6);
-    let chain_unit = site_carbon && d.atoms[c].el == 6 && unit.atoms[index].el == 6 && unit_rings.is_empty();
+    // (Whatever rings the unit has elsewhere: "N¹,N⁶-diphenylhexanediamide".)
+    let chain_unit = site_carbon && d.atoms[c].el == 6 && unit.atoms[index].el == 6 && !unit_rings.contains(&index);
     (!(chain_unit && !on_ring), false)
 }
 
@@ -834,7 +846,7 @@ fn make(d: &Doc, centre: &[usize], central: &str, nb: &[usize], parts: &[Vec<usi
             let on_ring = d.neighbors(attach).into_iter().filter(|y| centre.contains(y)).all(|y| ring_atoms.contains(&y));
             // (Judged at the atom the unit is on: the oxygen of "[ethane-1,2-diylbis(oxy)]" ends a chain too.)
             let site_carbon = d.neighbors(attach).into_iter().filter(|y| centre.contains(y)).all(|y| d.atoms[y].el == 6);
-            let chain_unit = site_carbon && d.atoms[c].el == 6 && unit.atoms[index].el == 6 && crate::chem::sssr(&unit).is_empty();
+            let chain_unit = site_carbon && d.atoms[c].el == 6 && unit.atoms[index].el == 6 && !unit_rings.contains(&index);
             if chain_unit && !on_ring {
                 let _ = (&centre, attach);
                 return None;
@@ -2800,6 +2812,9 @@ fn marked_centre_prefix(d: &Doc, centre: &[usize], attach: &[usize], pos: Option
     let places: Vec<usize> = attach.iter().map(|a| centre.iter().position(|c| c == a)).collect::<Option<_>>()?;
     let k = places.len();
     let ending = ["", "yl", "diyl", "triyl", "tetrayl"].get(k)?;
+    if let Some(word) = assembly_centre(&core, &places, ending) {
+        return Some(word);
+    }
     for marker in ["azido", "bromo", "chloro", "fluoro", "iodo", "methyl"] {
         if matches!(marker, "bromo" | "chloro" | "fluoro" | "iodo") && core.atoms.iter().any(|a| a.el == element_of(marker)) {
             continue;
@@ -2926,10 +2941,61 @@ fn marked_centre_prefix(d: &Doc, centre: &[usize], attach: &[usize], pos: Option
     None
 }
 
+/// A name with the locants of every list in it in one order.
+fn sorted_locants(name: &str) -> String {
+    let mut out = String::new();
+    let mut list = String::new();
+    let flush = |list: &mut String, out: &mut String| {
+        let mut v: Vec<&str> = list.split(',').collect();
+        if v.len() > 1 && v.iter().all(|l| !l.is_empty()) {
+            v.sort_unstable();
+        }
+        out.push_str(&v.join(","));
+        list.clear();
+    };
+    for c in name.chars() {
+        if c.is_ascii_digit() || matches!(c, ',' | '′') {
+            list.push(c);
+        } else {
+            flush(&mut list, &mut out);
+            out.push(c);
+        }
+    }
+    flush(&mut list, &mut out);
+    out
+}
+
 thread_local! {
     /// Set while the reader looks for a prefix numbered the way the marked centre is, with the
     /// free valences counted among the substituents: the form older versions wrote.
     static MARKER_NUMBERING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// A ring assembly with groups of its own as the centre, "(2-methyl[1,1′-biphenyl]-4,4′-diyl)",
+/// or one of three and more rings, "([1¹,2¹:2⁴,3¹-terphenyl]-1⁴,3⁴-diyl)": named with a thiol
+/// group on each place, which the numbering serves as it serves a free valence (P-31.1.4.3.4).
+fn assembly_centre(core: &Doc, places: &[usize], ending: &str) -> Option<String> {
+    let k = places.len();
+    if core.atoms.len() < 6 || places.iter().any(|&p| core.atoms[p].el != 6) || crate::iupac::has_principal_group(core) {
+        return None;
+    }
+    let row = crate::iupac::assembly_rows(core, true).into_iter().find(|r| places.iter().all(|p| r.contains(p)))?;
+    if row.len() == core.atoms.len() && crate::iupac::assembly_rows(core, false).is_empty() {
+        return None;
+    }
+    let mut marked = core.clone();
+    for &p in places {
+        if free_places(&marked, p) < 1 {
+            return None;
+        }
+        let x = marked.add_atom(core.atoms[p].pos, 16);
+        marked.add_bond(p, x, 1, Default::default())?;
+    }
+    let name = without(|| crate::iupac::with_unit_locants(|| crate::iupac::structure_to_name(&marked)))?;
+    let suffix = format!("{}thiol", if k == 1 { "" } else { crate::rules::MULT.get(k).copied()? });
+    let head = name.strip_suffix(&suffix)?.strip_suffix('-')?;
+    let (stem, locants) = head.rsplit_once('-')?;
+    (stem.ends_with(']') && locants.split(',').count() == k && !stem.contains("sulfanyl") && !stem.starts_with('(')).then(|| format!("{stem}-{locants}-{ending}"))
 }
 
 /// The centre's name and the locants of its free valences as a suffix would be numbered: a
@@ -3566,6 +3632,10 @@ fn ring_arm_prefixes(d: &Doc, centre: &[usize], sites: &[usize]) -> Vec<String> 
             continue;
         }
         let firsts: Vec<usize> = arms.iter().map(|a| if m > 0 { a.run[m - 1] } else { a.exit }).collect();
+        // (A row of three or more like rings is one centre, and is not cut into arms.)
+        if m == 0 && crate::iupac::assembly_rows(d, false).iter().any(|row| firsts.iter().any(|x| row.contains(x)) && core.iter().any(|x| row.contains(x))) {
+            continue;
+        }
         let Some(core_text) = composite_core(d, &core, &firsts, k) else { continue };
         let ring = &arms[0].ring;
         let hyphen = if !inner_text.is_empty() && ring.starts_with(|c: char| c.is_ascii_digit()) { "-" } else { "" };
@@ -3900,6 +3970,10 @@ fn enclosed(text: &str) -> Option<(&str, &str)> {
 /// carry the free valences: those whose own marked name gives the prefix back, so that the
 /// reader and the namer agree.
 fn centre_from_prefix(central: &str, k: usize) -> Option<(Doc, Vec<usize>)> {
+    // (An assembly's composite locants are compared as primed ones.)
+    if let Some(primed) = crate::assembly::with_primes(central) {
+        return centre_from_prefix(&primed, k);
+    }
     if let Some(r) = one_atom_from_prefix(central, k) {
         return Some(r);
     }
@@ -3967,11 +4041,19 @@ fn centre_from_prefix(central: &str, k: usize) -> Option<(Doc, Vec<usize>)> {
     // The two spellings of the divalent benzene group answer to each other.
     // (Which enclosing marks a group inside the prefix has says nothing: a name read with its
     // descriptors taken off keeps the square brackets that stood around them.)
-    let canon = |p: &str| phenylene_as_benzene(p).unwrap_or_else(|| p.to_string()).replace(['[', '{'], "(").replace([']', '}'], ")");
+    let canon = |p: &str| crate::assembly::with_primes(p).or_else(|| phenylene_as_benzene(p)).unwrap_or_else(|| p.to_string()).replace(['[', '{'], "(").replace([']', '}'], ")").replace('‴', "′′′").replace('″', "′′").replace('\'', "′").replace("-(", "(");
+    // (The places of groups alike in any order: "2′,3,3″-trimethyl" is "3,2′,3″-trimethyl".)
+    let canon = |p: &str| sorted_locants(&canon(p));
     let wanted = canon(central);
     // (A configuration that the marked centre leaves unspecified is no part of the prefix.)
+    // (Nor does it matter from which end the rings of an assembly are counted:
+    // "2′-methyl[1,1′-biphenyl]-3,3′-diyl".)
+    let other_way = crate::assembly::turned(&wanted).map(|t| sorted_locants(&t));
     let same = |pick: &[usize]| {
-        centre_prefix(&parent, &all, pick).is_some_and(|p| canon(&crate::iupac::without_unspecified(&p).unwrap_or(p)).eq_ignore_ascii_case(&wanted))
+        centre_prefix(&parent, &all, pick).is_some_and(|p| {
+            let p = canon(&crate::iupac::without_unspecified(&p).unwrap_or(p));
+            p.eq_ignore_ascii_case(&wanted) || other_way.as_ref().is_some_and(|w| p.eq_ignore_ascii_case(w))
+        })
     };
     // Only the choices that repeat an atom where the locants repeat one are worth a naming
     // ("1,1,1" is one atom three times, "1,2" two atoms).
@@ -3997,7 +4079,9 @@ fn centre_from_prefix(central: &str, k: usize) -> Option<(Doc, Vec<usize>)> {
     // The parent's own numbering usually answers it outright; only then is every choice of
     // atoms tried, which costs a naming each.
     let numbering = crate::iupac::with_unit_locants(|| crate::iupac::structure_to_name_raw(&parent)).map(|x| x.1).unwrap_or_default();
-    let direct: Option<Vec<usize>> = locants.split(',').map(|l| numbering.iter().find(|(_, v)| v.as_str() == l).map(|(a, _)| *a)).collect();
+    let numbering: Vec<(usize, String)> = numbering.into_iter().map(|(a, l)| (a, crate::assembly::primed(&l).unwrap_or(l))).collect();
+    let plain = |l: &str| l.replace('‴', "′′′").replace('″', "′′").replace('\'', "′");
+    let direct: Option<Vec<usize>> = locants.split(',').map(plain).map(|l| numbering.iter().find(|(_, v)| plain(v) == l).map(|(a, _)| *a)).collect();
     // Whichever atoms are chosen, the prefix is made of the same words, in one order or
     // another (the indicated hydrogen apart): where the prefix made for one choice has other
     // letters than this one ("dioctylpentane-1,5-diyl", which says no place for its groups),

@@ -203,6 +203,192 @@ fn name_system_as(d: &Doc, a: &[usize], b: &[usize], ja: usize, jb: usize, stric
     Some((tpl, maps))
 }
 
+/// The numerals of assemblies of three and more ring systems (P-14.2.3).
+const NUMERALS: [&str; 11] = ["", "", "bi", "ter", "quater", "quinque", "sexi", "septi", "octi", "novi", "deci"];
+
+/// The longest assembly named: P-28.5 leaves those of more than six ring systems to phane
+/// nomenclature in preferred names, and keeps these numerals for general ones.
+pub(crate) const LONGEST: usize = 10;
+
+/// A composite locant: the ring's number and, raised, the place in that ring (P-28.3.1).
+fn composite(ring: usize, at: &str) -> Option<String> {
+    let mut out = (ring + 1).to_string();
+    for c in at.chars() {
+        match c.to_digit(10) {
+            Some(d) => out.push("⁰¹²³⁴⁵⁶⁷⁸⁹".chars().nth(d as usize)?),
+            None => out.push(crate::hetero::SUP_LETTERS.iter().find(|x| x.0 == c)?.1),
+        }
+    }
+    Some(out)
+}
+
+/// What makes two ring systems components of one assembly: the same name, the same numbering,
+/// the same degree of unsaturation.
+pub(crate) fn kind_of(d: &Doc, atoms: &[usize]) -> Option<String> {
+    if atoms.len() < 3 || atoms.len() > 30 || OFF.with(|o| o.get()) {
+        return None;
+    }
+    let p = component(d, atoms, false, true)?;
+    Some(format!("{}|{}|{}|{}", p.name, p.locs.join(","), p.saturated, p.replaced))
+}
+
+/// An unbranched assembly of three or more ring systems, with the key its junction locants are
+/// compared by.
+pub(crate) struct Chain {
+    pub template: &'static Template,
+    pub maps: Vec<Vec<usize>>,
+    /// The junction locants: all together in ascending order, then as they are cited.
+    pub key: (Vec<u32>, Vec<u32>),
+}
+
+/// The template and the numberings of ring systems joined in a row by single bonds: "1¹,2¹:2⁴,3¹-
+/// terphenyl", "1²,2²:2⁶,3²-terpyridine" (P-28.3). `rings` in their order along the row, `joints`
+/// the atoms each is joined to the next by.
+pub(crate) fn name_chain(d: &Doc, rings: &[Vec<usize>], joints: &[(usize, usize)]) -> Option<Chain> {
+    let k = rings.len();
+    if k < 3 || k > LONGEST || joints.len() + 1 != k || OFF.with(|o| o.get()) {
+        return None;
+    }
+    let parts: Vec<Part> = rings.iter().map(|r| component(d, r, false, true)).collect::<Option<_>>()?;
+    let first = &parts[0];
+    if parts.iter().any(|p| p.name != first.name || p.locs != first.locs || p.saturated != first.saturated) || parts.iter().any(|p| p.replaced) {
+        return None;
+    }
+    let (n, sat) = (first.locs.len(), first.saturated);
+    let place = |m: &[usize], a: usize| m.iter().position(|&x| x == a).map(|p| locant_key(&first.locs[p]));
+    // One direction along the row: for each ring the numberings that give its junctions the
+    // lowest locants, together first and then in the order they are cited.
+    let way = |back: bool| -> Option<((Vec<u32>, Vec<u32>), Vec<Vec<Vec<usize>>>)> {
+        let order: Vec<usize> = if back { (0..k).rev().collect() } else { (0..k).collect() };
+        let enter = |x: usize| -> Option<usize> {
+            let r = order[x];
+            (x > 0).then(|| if back { joints[r].0 } else { joints[r - 1].1 })
+        };
+        let leave = |x: usize| -> Option<usize> {
+            let r = order[x];
+            (x + 1 < k).then(|| if back { joints[r - 1].1 } else { joints[r].0 })
+        };
+        let (mut set, mut cited, mut maps) = (Vec::new(), Vec::new(), Vec::new());
+        for x in 0..k {
+            let at: Vec<usize> = enter(x).into_iter().chain(leave(x)).collect();
+            let keyed: Vec<((Vec<u32>, Vec<u32>), &Vec<usize>)> = parts[order[x]]
+                .maps
+                .iter()
+                .filter_map(|m| {
+                    let c: Vec<u32> = at.iter().map(|&a| place(m, a)).collect::<Option<_>>()?;
+                    let mut s = c.clone();
+                    s.sort();
+                    Some(((s, c), m))
+                })
+                .collect();
+            let best = keyed.iter().map(|x| &x.0).min()?.clone();
+            let mut mine: Vec<Vec<usize>> = Vec::new();
+            for (key, m) in &keyed {
+                if *key == best && !mine.contains(m) {
+                    mine.push((*m).clone());
+                }
+            }
+            // A ring with nothing on it but its neighbours reads the same whichever way round.
+            let bare = |a: usize| {
+                let own = &rings[order[x]];
+                d.atoms[a].el == 6 && d.atoms[a].isotope == 0 && d.atoms[a].charge == 0 && (at.contains(&a) || d.neighbors(a).iter().all(|b| own.contains(b)))
+            };
+            if !sat && rings[order[x]].iter().all(|&a| bare(a)) {
+                mine.truncate(1);
+            }
+            let ring = |v: &Vec<u32>| -> Vec<u32> { v.iter().map(|q| (x as u32 + 1) * 128 * 32 + q).collect() };
+            set.extend(ring(&best.0));
+            cited.extend(ring(&best.1));
+            maps.push(mine);
+        }
+        Some(((set, cited), maps))
+    };
+    let (one, two) = (way(false)?, way(true)?);
+    let key = one.0.clone().min(two.0.clone());
+    let mut whole: Vec<Vec<usize>> = Vec::new();
+    for (own, per_ring) in [one, two] {
+        if own != key {
+            continue;
+        }
+        let mut all: Vec<Vec<usize>> = vec![Vec::new()];
+        for ring in &per_ring {
+            all = all.iter().flat_map(|head| ring.iter().map(move |m| head.iter().chain(m.iter()).copied().collect::<Vec<usize>>())).take(256).collect();
+        }
+        for m in all {
+            if !whole.contains(&m) {
+                whole.push(m);
+            }
+        }
+    }
+    let lead = whole.first()?.clone();
+    let locants: Vec<String> = (0..k).flat_map(|r| first.locs.iter().map(move |l| composite(r, l))).collect::<Option<_>>()?;
+    let mut links: Vec<(usize, usize)> = joints
+        .iter()
+        .map(|&(a, b)| {
+            let (x, y) = (lead.iter().position(|&q| q == a)?, lead.iter().position(|&q| q == b)?);
+            Some((x.min(y), x.max(y)))
+        })
+        .collect::<Option<_>>()?;
+    links.sort();
+    let junctions = links.iter().map(|&(x, y)| format!("{},{}", locants[x], locants[y])).collect::<Vec<_>>().join(":");
+    let name = format!("{}-{}{}", junctions, NUMERALS[k], repeated(&first.name));
+    let mancude = parts.iter().any(|p| p.mancude);
+    let template = chain_template(d, &lead, n, &links, &name, &locants, sat, mancude)?;
+    Some(Chain { template, maps: whole, key })
+}
+
+/// The name of the ring as it follows the numeral: "phenyl" for benzene (P-28.3.2), "pyridine",
+/// "cyclohexane", and in enclosing marks a name that begins with locants of its own.
+fn repeated(name: &str) -> String {
+    if name == "benzene" {
+        "phenyl".to_string()
+    } else if name.starts_with(|c: char| c.is_ascii_digit()) {
+        format!("({name})")
+    } else {
+        name.to_string()
+    }
+}
+
+/// The template of an assembly of three or more rings, its atoms in the order of `whole` (each
+/// ring's `n` atoms together). `strict`: the drawing has to be the assembly itself, with no more
+/// saturated places than its indicated hydrogen.
+#[allow(clippy::too_many_arguments)]
+fn chain_template(d: &Doc, whole: &[usize], n: usize, links: &[(usize, usize)], name: &str, locants: &[String], sat: bool, strict: bool) -> Option<&'static Template> {
+    let els: Vec<u8> = whole.iter().map(|&i| d.atoms[i].el).collect();
+    let mut inner: Vec<(usize, usize)> = Vec::new();
+    for off in (0..whole.len()).step_by(n) {
+        for x in off..off + n {
+            for y in x + 1..off + n {
+                if d.find_bond(whole[x], whole[y]).is_some() {
+                    inner.push((x, y));
+                }
+            }
+        }
+    }
+    let bonds: Vec<(u8, u8)> = inner.iter().chain(links).map(|&(x, y)| (x as u8, y as u8)).collect();
+    let tdeg = |q: usize| bonds.iter().filter(|b| b.0 as usize == q || b.1 as usize == q).count();
+    let wants = |q: usize| crate::spirofused::needs_double(els[q], tdeg(q));
+    let indicated = if sat {
+        0
+    } else {
+        // (Ring by ring: no double bond goes from one to the next.)
+        let mut sum = 0;
+        for off in (0..whole.len()).step_by(n) {
+            let want: Vec<usize> = (off..off + n).filter(|&q| wants(q)).collect();
+            let own: Vec<(usize, usize)> = inner.iter().copied().filter(|b| b.0 >= off && b.0 < off + n).collect();
+            sum += crate::spirofused::indicated_for(&want, &own)?;
+        }
+        sum
+    };
+    if strict && !sat {
+        let unsat = |i: usize| d.bonds.iter().any(|bd| (bd.a == i || bd.b == i) && whole.contains(&bd.a) && whole.contains(&bd.b) && (bd.order == 2 || bd.stereo == crate::doc::Stereo::Dashed));
+        if (0..whole.len()).filter(|&q| wants(q) && !unsat(whole[q])).count() != indicated {
+            return None;
+        }
+    }
+    Some(kept(name, &els, locants, bonds, sat, indicated, None))
+}
+
 /// Whether the component ring has no double bonds of its own, so that the assembly takes no
 /// hydro prefixes either ("1,1′-bi(cyclopropane)", "1,1′-bipiperidine").
 fn saturated(d: &Doc, atoms: &[usize]) -> bool {
@@ -360,7 +546,7 @@ fn a_prefixes(s: &str, st: usize) -> (usize, Vec<(String, u8)>) {
 /// "2,2'-bipyridine", "1,1'-bi(cyclopropane)". The name comes in with its enclosing marks written
 /// as parentheses and its primes as apostrophes.
 pub fn read(s: &str) -> Vec<Reading> {
-    let mut out = Vec::new();
+    let mut out = read_chains(s);
     let b = s.as_bytes();
     for pos in s.match_indices("bi").map(|x| x.0) {
         // The junction locants stand before it: "1,1'-bi…", "2,3'-bi…".
@@ -464,6 +650,380 @@ pub fn read(s: &str) -> Vec<Reading> {
         }
     }
     out
+}
+
+/// The assemblies of three and more rings a name holds, with primed locants: "4-bromo-1,1':4',1''-
+/// terphenyl", "(2,2':6',2''-terpyridin)-4'-yl". (Composite locants are written as primed ones
+/// before a name comes here, `with_primes`.)
+fn read_chains(s: &str) -> Vec<Reading> {
+    let mut out: Vec<Reading> = Vec::new();
+    for (k, word) in NUMERALS.iter().enumerate().skip(3) {
+        for pos in s.match_indices(word).map(|x| x.0) {
+            let Some(h) = s[..pos].strip_suffix('-') else { continue };
+            // The junction locants: k − 1 pairs with a colon between them.
+            let st = h.len() - h.chars().rev().take_while(|c| c.is_ascii_digit() || matches!(c, '\'' | ',' | ':') || matches!(c, 'a'..='h')).count();
+            let joints: Option<Vec<((usize, String), (usize, String))>> = h[st..]
+                .split(':')
+                .map(|pair| {
+                    let (x, y) = pair.split_once(',')?;
+                    let one = |l: &str| -> Option<(usize, String)> {
+                        let at: String = l.chars().filter(|c| *c != '\'').collect();
+                        at.starts_with(|c: char| c.is_ascii_digit()).then(|| (l.matches('\'').count(), at))
+                    };
+                    Some((one(x)?, one(y)?))
+                })
+                .collect();
+            let Some(joints) = joints.filter(|j| j.len() + 1 == k && j.iter().enumerate().all(|(x, p)| p.0.0 == x && p.1.0 == x + 1)) else { continue };
+            let open = s[..st].ends_with('(');
+            let start = if open { st - 1 } else { st };
+            let tail = &s[pos + word.len()..];
+            // The ring's own name: in enclosing marks, or up to whatever is no part of it. A
+            // von Baeyer name has a bracket of its own.
+            let mut forms: Vec<(String, usize)> = Vec::new();
+            if tail.starts_with('(') {
+                if let Some(e) = closing(tail) {
+                    forms.push((tail[1..e].to_string(), e + 1));
+                }
+            } else {
+                let mut e = tail.find(|c: char| !c.is_ascii_alphabetic()).unwrap_or(tail.len());
+                if tail[..e].ends_with("cyclo") && tail[e..].starts_with('(') {
+                    if let Some(c) = closing(&tail[e..]) {
+                        let from = e + c + 1;
+                        e = from + tail[from..].find(|c: char| !c.is_ascii_alphabetic()).unwrap_or(tail.len() - from);
+                    }
+                }
+                forms.push((tail[..e].to_string(), e));
+            }
+            for (ring, len) in forms {
+                // As a parent hydride, without its final "e" before a suffix, and with it there
+                // all the same.
+                let mut tries = vec![(ring.clone(), true), (format!("{ring}e"), false)];
+                if ring.ends_with('e') {
+                    tries.push((ring.clone(), false));
+                }
+                if ring == "phenyl" {
+                    tries.push((ring.clone(), false));
+                }
+                for (cname, full) in tries {
+                    let cname = if cname == "phenyl" { "benzene".to_string() } else { cname };
+                    let mut end = pos + word.len() + len;
+                    if open {
+                        if !s[end..].starts_with(')') {
+                            continue;
+                        }
+                        end += 1;
+                    }
+                    if full && s[end..].starts_with(|c: char| c.is_ascii_alphabetic()) {
+                        continue;
+                    }
+                    let Some(template) = built_chain(&cname, &joints) else { continue };
+                    out.push(Reading { template, start, end, full, double: None });
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Where the mark closes that a text opens with.
+fn closing(s: &str) -> Option<usize> {
+    let mut depth = 0i32;
+    for (i, c) in s.char_indices() {
+        match c {
+            '(' => depth += 1,
+            ')' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(i);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// The template of an assembly of three or more of the named ring, joined where the name says
+/// and with the locants the name gives its rings: none, one, two primes.
+fn built_chain(cname: &str, joints: &[((usize, String), (usize, String))]) -> Option<&'static Template> {
+    let one = crate::names::name_to_structure(cname).or_else(|| ["1H-", "2H-", "3H-", "4H-"].iter().find_map(|h| crate::names::name_to_structure(&format!("{h}{cname}"))))?;
+    let one = crate::formats::expand_labels(&one);
+    let n = one.atoms.len();
+    if n < 3 || n > 30 || one.atoms.iter().any(|a| a.el == 1) || crate::chem::sssr(&one).is_empty() {
+        return None;
+    }
+    let (locs, maps) = crate::iupac::ring_numberings(&one)?;
+    let mp = maps.first().filter(|m| m.len() == n)?;
+    let k = joints.len() + 1;
+    let at = |r: usize, l: &str| locs.iter().position(|x| x == l).map(|p| r * n + p);
+    let mut d = Doc::default();
+    for r in 0..k {
+        for &a in mp {
+            let mut x = one.atoms[a].clone();
+            x.hydrogens = None;
+            d.atoms.push(x);
+        }
+        for bd in &one.bonds {
+            let mut nb = bd.clone();
+            nb.a = r * n + mp.iter().position(|&x| x == bd.a)?;
+            nb.b = r * n + mp.iter().position(|&x| x == bd.b)?;
+            d.bonds.push(nb);
+        }
+    }
+    let links: Vec<(usize, usize)> = joints.iter().map(|(x, y)| Some((at(x.0, &x.1)?, at(y.0, &y.1)?))).collect::<Option<_>>()?;
+    let atoms: Vec<usize> = (0..n).collect();
+    let sat = saturated(&d, &atoms);
+    let whole: Vec<usize> = (0..k * n).collect();
+    // The prime stands after the number and before a letter: "3''a".
+    let locants: Vec<String> = (0..k)
+        .flat_map(|r| {
+            locs.iter().map(move |l| {
+                let e = l.find(|c: char| !c.is_ascii_digit()).unwrap_or(l.len());
+                format!("{}{}{}", &l[..e], "'".repeat(r), &l[e..])
+            })
+        })
+        .collect();
+    let junctions = links.iter().map(|&(x, y)| format!("{},{}", locants[x], locants[y])).collect::<Vec<_>>().join(":");
+    chain_template(&d, &whole, n, &links, &format!("{}-{}{}", junctions, NUMERALS[k], repeated(cname)), &locants, sat, false)
+}
+
+/// A name with its composite locants written as primed ones, the way it is read: "[1¹,2¹:2⁴,3¹-
+/// terphenyl]-1⁴,3³-diol" → "[1,1′:4′,1″-terphenyl]-4,3″-diol", "N¹⁴,N³⁴-diphenyl…" →
+/// "N⁴,N⁴″-diphenyl…". None for a name with no such assembly.
+pub(crate) fn with_primes(name: &str) -> Option<String> {
+    const SUP: &str = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+    let c: Vec<char> = name.chars().collect();
+    // The numeral of an assembly, right after a composite locant and a hyphen.
+    let raised = |x: char| SUP.chars().position(|s| s == x).map(|d| char::from(b'0' + d as u8)).or_else(|| crate::hetero::SUP_LETTERS.iter().find(|l| l.1 == x).map(|l| l.0));
+    let lower = name.to_lowercase();
+    // (Not "N³-tert-butyl…" and "1¹-tert-butyl…": a butyl group.)
+    let numeral = |i: usize, w: &str| {
+        let head = lower[..i].trim_end_matches(|x| raised(x).is_some());
+        head.len() < i && head.ends_with(|x: char| x.is_ascii_digit()) && !lower[i + 1 + w.len()..].starts_with("t-")
+    };
+    let rings = NUMERALS.iter().enumerate().skip(3).filter_map(|(k, w)| lower.match_indices(&format!("-{w}")).any(|(i, _)| numeral(i, w)).then_some(k)).max()?;
+    let mut out = String::new();
+    let mut i = 0;
+    // Inside the descriptor of a von Baeyer or spiro name the raised numbers are bridgeheads.
+    let mut skip = 0i32;
+    while i < c.len() {
+        let x = c[i];
+        if skip > 0 {
+            skip += i32::from("[(".contains(x)) - i32::from("])".contains(x));
+            out.push(x);
+            i += 1;
+            continue;
+        }
+        if x == '[' && (out.ends_with("cyclo") || out.ends_with("spiro")) {
+            skip = 1;
+            out.push(x);
+            i += 1;
+            continue;
+        }
+        let digit = x.is_ascii_digit() && x != '0' && !(i > 0 && (c[i - 1].is_ascii_digit() || c[i - 1] == 'λ'));
+        let mut e = i + 1;
+        while e < c.len() && raised(c[e]).is_some() {
+            e += 1;
+        }
+        if digit && e > i + 1 && raised(c[i + 1]).is_some_and(|r| r.is_ascii_digit()) {
+            let ring = x.to_digit(10)? as usize;
+            if ring <= rings {
+                let at: String = c[i + 1..e].iter().filter_map(|&y| raised(y)).collect();
+                let n = at.find(|y: char| !y.is_ascii_digit()).unwrap_or(at.len());
+                out += &at[..n];
+                out.extend(std::iter::repeat_n('′', ring - 1));
+                out += &at[n..];
+                i = e;
+                continue;
+            }
+        }
+        // "N¹⁴": the nitrogen atom on place 4 of ring 1.
+        if x == 'N' && e > i + 2 && raised(c[i + 1]).is_some_and(|r| matches!(r, '1'..='9')) && raised(c[i + 1])?.to_digit(10)? as usize <= rings {
+            out.push('N');
+            out.extend(&c[i + 2..e]);
+            out.extend(std::iter::repeat_n('′', raised(c[i + 1])?.to_digit(10)? as usize - 1));
+            i = e;
+            continue;
+        }
+        out.push(x);
+        i += 1;
+    }
+    (out != name).then_some(out)
+}
+
+/// A name on an assembly with its rings counted from the other end, where the assembly is the
+/// same from both ends: "2′-methyl(1,1′-biphenyl)-3,3′-diyl" → "2-methyl(1,1′-biphenyl)-3′,3-diyl".
+/// (Only single primes, as many as the ring has.)
+pub(crate) fn turned(name: &str) -> Option<String> {
+    let (k, at) = NUMERALS.iter().enumerate().skip(2).find_map(|(k, w)| name.find(&format!("-{w}")).map(|i| (k, i)))?;
+    let from = name[..at].len() - name[..at].chars().rev().take_while(|c| c.is_ascii_digit() || matches!(c, ',' | ':' | '′')).map(char::len_utf8).sum::<usize>();
+    let flip = |l: &str| -> Option<String> {
+        let n = l.find('′').unwrap_or(l.len());
+        let primes = l[n..].chars().count();
+        (primes < k).then(|| format!("{}{}", &l[..n], "′".repeat(k - 1 - primes)))
+    };
+    let mut ends: Vec<Vec<String>> = Vec::new();
+    for joint in name[from..at].split(':') {
+        ends.push(joint.split(',').map(str::to_string).collect());
+    }
+    let mut other: Vec<Vec<String>> = Vec::new();
+    for joint in ends.iter().rev() {
+        other.push(joint.iter().rev().map(|l| flip(l)).collect::<Option<_>>()?);
+    }
+    if ends.len() + 1 != k || ends != other {
+        return None;
+    }
+    let mut out = String::new();
+    let mut depth = 0i32;
+    let mut run = String::new();
+    for (i, c) in name.char_indices().chain([(name.len(), ' ')]) {
+        if depth == 0 && !(from..at).contains(&i) && (c.is_ascii_digit() || (c == '′' && !run.is_empty())) {
+            run.push(c);
+            continue;
+        }
+        if !run.is_empty() {
+            out.push_str(&flip(&run)?);
+            run.clear();
+        }
+        depth += i32::from(matches!(c, '(' | '[' | '{')) - i32::from(matches!(c, ')' | ']' | '}'));
+        if i < name.len() {
+            out.push(c);
+        }
+    }
+    Some(out)
+}
+
+/// A composite locant written as the primed one the reader works with: "1⁴" → "4", "3³ᵃ" → "3″a".
+pub(crate) fn primed(label: &str) -> Option<String> {
+    let (ring, at) = crate::hetero::composite(label)?;
+    let n = at.find(|c: char| !c.is_ascii_digit()).unwrap_or(at.len());
+    Some(format!("{}{}{}", &at[..n], "′".repeat(ring as usize - 1), &at[n..]))
+}
+
+/// Usual words for assemblies, said with their locants: "p-terphenyl" → "1,1′:4′,1″-terphenyl",
+/// "terpyridine" → "2,2′:6′,2″-terpyridine", "terthiophene" → "2,2′:5′,2″-terthiophene"; and
+/// the locants of one put where they belong: "[2,2′:5′,2″]-terthiophene", "2,2′;6′,2″-…",
+/// "1(1),2(1):2(4),3(1)-terphenyl".
+pub(crate) fn words(name: &str) -> Option<String> {
+    let lower = name.to_lowercase();
+    if !NUMERALS[3..].iter().any(|w| lower.contains(w)) || lower.len() != name.len() {
+        return None;
+    }
+    const RINGS: [(&str, &str); 6] = [("phenyl", ""), ("pyridin", "26"), ("thiophen", "25"), ("thien", "25"), ("furan", "25"), ("pyrrol", "25")];
+    let mut out = name.to_string();
+    let mut changed = false;
+    for (k, numeral) in NUMERALS.iter().enumerate().skip(3) {
+        // The locants the wrong side of a mark, or with another sign between them.
+        let word = format!("-{numeral}");
+        let mut from = 0;
+        while let Some(i) = out.to_lowercase().get(from..).and_then(|t| t.find(&word)).map(|i| i + from) {
+            from = i + word.len();
+            // (A mark that closes round the locants, not round the last raised figure.)
+            let closed = out[..i].ends_with(']') || (out[..i].ends_with(')') && !out[..i - 1].rfind('(').is_some_and(|o| out[..o].ends_with(|c: char| c.is_ascii_digit())));
+            let stop = if closed { i - 1 } else { i };
+            let is = |c: char| c.is_ascii_digit() || matches!(c, ',' | ':' | ';' | '\'' | '′' | '″' | '‴' | '’' | '”' | '"') || matches!(c, '(' | ')');
+            let mut st = stop;
+            while let Some(c) = out[..st].chars().next_back().filter(|&c| is(c)) {
+                if closed && matches!(c, '(' | ')') {
+                    break;
+                }
+                st -= c.len_utf8();
+            }
+            let given = out[st..stop].to_string();
+            let mut given_at = st;
+            let mut text = given.clone();
+            // "1(1),2(1):2(4),3(1)-": the raised figures of composite locants in marks.
+            if !closed && given.contains('(') {
+                let t = given.trim_start_matches('(');
+                given_at += given.len() - t.len();
+                let plain: Option<Vec<String>> = t
+                    .split([',', ':', ';'])
+                    .map(|l| {
+                        let (r, at) = l.strip_suffix(')')?.split_once('(')?;
+                        let r: usize = r.parse().ok().filter(|r| (1..=k).contains(r))?;
+                        at.chars().all(|c| c.is_ascii_digit()).then(|| format!("{at}{}", "′".repeat(r - 1)))
+                    })
+                    .collect();
+                let Some(v) = plain.filter(|v| v.len() == 2 * (k - 1)) else { continue };
+                text = v.chunks(2).map(|p| p.join(",")).collect::<Vec<_>>().join(":");
+            }
+            text = text.replace(';', ":");
+            if text.matches(':').count() + 2 != k || text.matches(',').count() + 1 != k {
+                continue;
+            }
+            // "[2,2′:5′,2″]-terthiophene"
+            let open = closed && out[..given_at].ends_with(['[', '(']);
+            if closed && !open || text == given && !open {
+                continue;
+            }
+            let start = if open { given_at - 1 } else { given_at };
+            let new = format!("{}{text}{}", &out[..start], &out[i..]);
+            from = start + text.len() + word.len();
+            out = new;
+            changed = true;
+        }
+        for (ring, places) in RINGS {
+            let word = format!("{numeral}{ring}");
+            let mut from = 0;
+            while let Some(i) = out.to_lowercase().get(from..).and_then(|t| t.find(&word)).map(|i| i + from) {
+                from = i + word.len();
+                let before = &out[..i];
+                // ("quaterpyridine" is no "terpyridine".)
+                if *numeral == "ter" && before.to_lowercase().ends_with("qua") {
+                    continue;
+                }
+                // "tetraterphenyl", "terpyridine" in a longer word: only at the start of a name
+                // part, or after a prefix.
+                let bare = before.strip_suffix('-').unwrap_or(before);
+                let letter = ["o", "m", "p"].iter().copied().find(|l| before.ends_with('-') && bare.strip_suffix(l).is_some_and(|r| !r.ends_with(|c: char| c.is_alphanumeric()))).or_else(|| ["α", "alpha"].iter().copied().find(|l| before.ends_with('-') && bare.ends_with(l)));
+                let (first, second) = match (places, letter) {
+                    ("", Some("o")) => ("1", "2"),
+                    ("", Some("m")) => ("1", "3"),
+                    ("", Some("p")) => ("1", "4"),
+                    ("26", None) => ("2", "6"),
+                    ("25", None | Some("α" | "alpha")) => ("2", "5"),
+                    _ => continue,
+                };
+                let head = match letter {
+                    Some(l) => &bare[..bare.len() - l.len()],
+                    None => before,
+                };
+                // "2,2′:5′,2″-terthienyl": the word alone is another.
+                if ring == "thien" && letter.is_none() && head.ends_with('-') {
+                    if let Some(r) = out[i + word.len()..].strip_prefix("yl").filter(|r| !r.starts_with(|c: char| c.is_alphabetic())) {
+                        let new = format!("{head}{numeral}thiophene{r}");
+                        out = new;
+                        changed = true;
+                        continue;
+                    }
+                }
+                if letter.is_none() && head.ends_with('-') && !head[..head.len() - 1].ends_with(|c: char| c.is_alphabetic() || c == ')' || c == ']') || head.ends_with(|c: char| c.is_ascii_digit() || matches!(c, '\'' | '′' | '″' | '’')) {
+                    continue;
+                }
+                let joints: Vec<String> = (0..k - 1).map(|r| format!("{}{},{first}{}", if r == 0 { first } else { second }, "′".repeat(r), "′".repeat(r + 1))).collect();
+                let hyphen = if head.ends_with(|c: char| c.is_alphabetic() || c == ')' || c == ']') { "-" } else { "" };
+                // Before a suffix or "yl" the assembly stands in marks of its own.
+                let mut end = i + word.len();
+                let rest = &out[end..];
+                let suffixed = rest.starts_with("-") && rest[1..].starts_with(|c: char| c.is_ascii_digit()) && !head.ends_with('[');
+                let ring_text = if ring == "thien" { "terthiophen".replace("ter", numeral) } else { word.clone() };
+                // ("terthienyl" by itself is the compound; the group has a locant, "-5-yl".)
+                if ring == "thien" {
+                    match out[end..].strip_prefix("yl") {
+                        Some(r) if !r.starts_with(|c: char| c.is_alphabetic()) => end += 2,
+                        _ => continue,
+                    }
+                }
+                let ring_text = if ring == "thien" { format!("{ring_text}e") } else { ring_text };
+                let text = format!("{hyphen}{}{}-{ring_text}{}", if suffixed { "[" } else { "" }, joints.join(":"), if suffixed { "]" } else { "" });
+                let new = format!("{head}{text}{}", &out[end..]);
+                from = head.len() + text.len();
+                out = new;
+                changed = true;
+            }
+        }
+    }
+    changed.then_some(out)
 }
 
 /// The template for an assembly of the named ring joined at the given locants.

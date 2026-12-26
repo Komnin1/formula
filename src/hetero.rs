@@ -436,9 +436,34 @@ pub fn former_locant(system: &str, label: &str) -> Option<&'static str> {
     }
 }
 
+/// The two parts of a composite locant of a ring assembly, "2⁴" (ring 2, position 4) or "2³ᵃ"
+/// (P-28.3.1): the ring's number, and the position as it is written on one ring.
+pub fn composite(l: &str) -> Option<(u32, String)> {
+    const SUP: &str = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+    let k = l.find(|c: char| !c.is_ascii_digit()).filter(|&k| k > 0)?;
+    let mut out = String::new();
+    for c in l[k..].chars() {
+        if let Some(d) = SUP.chars().position(|x| x == c) {
+            out.push(char::from(b'0' + d as u8));
+        } else {
+            out.push(SUP_LETTERS.iter().find(|x| x.1 == c).filter(|_| !out.is_empty())?.0);
+        }
+    }
+    (!out.is_empty()).then(|| (l[..k].parse().unwrap_or(0), out))
+}
+
+/// The raised letters of a composite locant, "1³ᵃ".
+pub const SUP_LETTERS: [(char, char); 12] = [('a', 'ᵃ'), ('b', 'ᵇ'), ('c', 'ᶜ'), ('d', 'ᵈ'), ('e', 'ᵉ'), ('f', 'ᶠ'), ('g', 'ᵍ'), ('h', 'ʰ'), ('i', 'ⁱ'), ('j', 'ʲ'), ('k', 'ᵏ'), ('l', 'ˡ')];
+
 pub fn locant_key(l: &str) -> u32 {
     let digits: String = l.chars().take_while(|c| c.is_ascii_digit()).collect();
     let n: u32 = digits.parse().unwrap_or(0);
+    // "1⁶" < "2¹": the ring first, then the place in it.
+    if digits.len() < l.len() && l[digits.len()..].starts_with(|c: char| "⁰¹²³⁴⁵⁶⁷⁸⁹".contains(c)) {
+        if let Some((ring, at)) = composite(l) {
+            return ring * 128 * 32 + locant_key(&at);
+        }
+    }
     let letter = l.chars().find(|c| c.is_ascii_alphabetic()).map(|c| (c.to_ascii_lowercase() as u32).saturating_sub('a' as u32) + 1).unwrap_or(0);
     // Primed locants come right after the same unprimed one: 1 < 1′ < 2 (IUPAC P-14.3.5), and
     // so does an interior atom's superscript: 3a < 3a¹ < 3b (P-25.3.3.3.1).

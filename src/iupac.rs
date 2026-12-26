@@ -6893,7 +6893,7 @@ fn template_parse(t: &Template, full: bool, pre: &str, post: &str, yl: bool, est
             // ("N⁴′-methyl[1,1′-biphenyl]-4,4′-diamine").
             let num: Option<String> = if many {
                 let l = t.atoms[k].1;
-                l.chars().all(|c| c.is_ascii_digit() || c == '′').then(|| l.replace('′', "'"))
+                l.chars().all(|c| c.is_ascii_digit() || matches!(c, '′' | '\'')).then(|| l.replace('′', "'"))
             } else {
                 None
             };
@@ -7658,6 +7658,183 @@ struct Mol {
     h: Vec<i32>,
 }
 
+/// The atoms of every assembly of three or more ring systems the structure is named on; with
+/// `pairs`, of two as well.
+pub(crate) fn assembly_rows(d: &Doc, pairs: bool) -> Vec<Vec<usize>> {
+    let Some(m) = Mol::new(d) else { return Vec::new() };
+    m.systems.into_iter().filter(|s| matches!(&s.kind, SysKind::Tpl { tpl, .. } if (pairs || tpl.atoms.first().is_some_and(|a| hetero::composite(a.1).is_some())) && crate::assembly::is_assembly(tpl))).map(|s| s.atoms).collect()
+}
+
+/// How senior the group is that atom `b` makes on atom `a`, for the choice among the rows of a
+/// branched ring assembly: the order of the characteristic groups that end in a suffix (P-41).
+fn group_rank(el: &[u8], adj: &[Vec<(usize, u8)>], chg: &[i32], a: usize, b: usize) -> u8 {
+    let to = |x: usize, o: u8, e: u8| adj[x].iter().filter(|y| y.1 == o && el[y.0] == e).count();
+    let end = |x: usize| adj[x].len() == 1;
+    let double = adj[a].iter().any(|y| y.0 == b && y.1 == 2);
+    match el[b] {
+        8 if double => 45,
+        8 if end(b) => 40,
+        16 if double => 44,
+        16 if end(b) => 38,
+        7 if adj[b].iter().all(|y| y.1 == 1 && matches!(el[y.0], 6)) && chg[b] == 0 => 30,
+        6 if to(b, 3, 7) == 1 => 60,
+        6 if to(b, 2, 8) == 1 => {
+            let o = adj[b].iter().find(|y| y.1 == 1 && el[y.0] == 8).map(|y| y.0);
+            match o {
+                Some(o) if end(o) => 90,
+                Some(_) => 80,
+                None if to(b, 1, 7) > 0 => 70,
+                None if adj[b].iter().any(|y| matches!(el[y.0], 9 | 17 | 35 | 53)) => 78,
+                None if adj[b].len() == 2 => 50,
+                None => 0,
+            }
+        }
+        16 if to(b, 2, 8) > 0 => match adj[b].iter().find(|y| y.1 == 1 && el[y.0] == 8) {
+            Some(o) if end(o.0) => 88,
+            Some(_) => 79,
+            None if to(b, 1, 7) > 0 => 68,
+            None => 0,
+        },
+        15 => 84,
+        5 => 20,
+        _ => 0,
+    }
+}
+
+/// The row of three or more like rings that makes the parent of a branched assembly, as indices
+/// into `live`, with its name: the one with the most characteristic groups of the senior kind,
+/// or with the ring that leads to the senior part of the compound; then the longest; then the
+/// one with the most groups on it; then the lowest junction locants; then the lowest locants
+/// for its groups (P-28.6, P-44.1.1, P-45.2).
+fn longest_row(d: &Doc, live: &[Vec<usize>], near: &[(usize, usize, usize, usize)], el: &[u8], adj: &[Vec<(usize, u8)>], chg: &[i32]) -> Option<(Vec<usize>, crate::assembly::Chain)> {
+    let next = |k: usize| near.iter().filter_map(move |e| if e.0 == k { Some((e.1, e.2, e.3)) } else if e.1 == k { Some((e.0, e.3, e.2)) } else { None });
+    // The rings that hang together, from the first one that has two neighbours.
+    let seed = near.iter().flat_map(|e| [e.0, e.1]).filter(|&k| next(k).count() > 1).min()?;
+    let mut all = vec![seed];
+    let mut i = 0;
+    while i < all.len() {
+        for (y, _, _) in next(all[i]) {
+            if !all.contains(&y) {
+                all.push(y);
+            }
+        }
+        i += 1;
+    }
+    // Rings joined round in a circle are no assembly in a row.
+    if near.iter().filter(|e| all.contains(&e.0)).count() + 1 != all.len() {
+        return None;
+    }
+    // Every row between two rings of it.
+    let mut rows: Vec<Vec<(usize, usize, usize)>> = Vec::new();
+    for &from in &all {
+        let mut stack = vec![vec![(from, usize::MAX, usize::MAX)]];
+        while let Some(row) = stack.pop() {
+            let &(last, _, _) = row.last()?;
+            if row.len() >= 3 && row.len() <= crate::assembly::LONGEST && row[0].0 < last {
+                rows.push(row.clone());
+            }
+            if rows.len() > 400 {
+                break;
+            }
+            for (y, ja, jb) in next(last) {
+                if !row.iter().any(|x| x.0 == y) {
+                    let mut r = row.clone();
+                    r.push((y, ja, jb));
+                    stack.push(r);
+                }
+            }
+        }
+    }
+    let ring_of: std::collections::HashMap<usize, usize> = all.iter().flat_map(|&k| live[k].iter().map(move |&a| (a, k))).collect();
+    let mut outside: Vec<(usize, usize, usize)> = Vec::new();
+    for &k in &all {
+        for &a in &live[k] {
+            outside.extend(adj[a].iter().filter(|y| !ring_of.contains_key(&y.0)).map(|y| (k, a, y.0)));
+        }
+    }
+    // What makes a ring of the row wanted: the senior groups it carries itself, or that it is
+    // the way to them, or to a ring with heteroatoms.
+    let top = (0..el.len()).flat_map(|a| adj[a].iter().map(move |y| (a, y.0))).map(|(a, b)| if el[a] == 6 { group_rank(el, adj, chg, a, b) } else { 0 }).max().unwrap_or(0);
+    let mut want: std::collections::HashMap<usize, usize> = Default::default();
+    if rows.len() > 1 {
+        for &(k, a, b) in &outside {
+            if top > 0 && el[a] == 6 && group_rank(el, adj, chg, a, b) == top {
+                *want.entry(k).or_default() += 1;
+            }
+        }
+        if want.is_empty() {
+            let hetero_ring = |a: usize| el[a] != 6 && live.iter().any(|r| r.contains(&a));
+            for &(k, _, b) in &outside {
+                let mut seen = vec![b];
+                let mut i = 0;
+                while i < seen.len() {
+                    for y in &adj[seen[i]] {
+                        if !ring_of.contains_key(&y.0) && !seen.contains(&y.0) {
+                            seen.push(y.0);
+                        }
+                    }
+                    i += 1;
+                }
+                let leads = if top > 0 {
+                    seen.iter().any(|&a| el[a] == 6 && adj[a].iter().any(|y| group_rank(el, adj, chg, a, y.0) == top))
+                } else {
+                    seen.iter().any(|&a| hetero_ring(a))
+                };
+                if leads {
+                    want.insert(k, 1);
+                }
+            }
+        }
+    }
+    let on = |row: &[(usize, usize, usize)], k: usize| row.iter().any(|x| x.0 == k);
+    let weigh = |row: &Vec<(usize, usize, usize)>| -> (usize, usize, usize) {
+        let groups: usize = want.iter().filter(|w| on(row, *w.0)).map(|w| w.1).sum();
+        let own = outside.iter().filter(|x| on(row, x.0)).count();
+        let branches = near.iter().filter(|e| on(row, e.0) != on(row, e.1)).count();
+        (groups, row.len(), own + branches)
+    };
+    let best = rows.iter().map(weigh).max()?;
+    // A stable text for what stands on an atom, so that the choice doesn't hang on the order
+    // the atoms were drawn in.
+    fn branch(el: &[u8], adj: &[Vec<(usize, u8)>], from: usize, at: usize, depth: usize) -> String {
+        if depth > 12 {
+            return String::new();
+        }
+        let mut v: Vec<String> = adj[at].iter().filter(|y| y.0 != from).map(|y| format!("{}{}", y.1, branch(el, adj, at, y.0, depth + 1))).collect();
+        v.sort();
+        format!("({}{})", el[at], v.concat())
+    }
+    let mut picked: Option<((Vec<u32>, Vec<u32>), Vec<u32>, Vec<(u32, String)>, Vec<usize>, crate::assembly::Chain)> = None;
+    for row in rows.iter().filter(|r| weigh(r) == best).take(24) {
+        let rings: Vec<Vec<usize>> = row.iter().map(|x| live[x.0].clone()).collect();
+        let joints: Vec<(usize, usize)> = row[1..].iter().map(|x| (x.1, x.2)).collect();
+        let Some(chain) = crate::assembly::name_chain(d, &rings, &joints) else { continue };
+        let single = rows.len() == 1;
+        let (locs, texts) = chain
+            .maps
+            .iter()
+            .take(if single { 1 } else { 256 })
+            .map(|m| {
+                let mut v: Vec<(u32, String)> = Vec::new();
+                for (p, &a) in m.iter().enumerate() {
+                    for y in &adj[a] {
+                        if !m.contains(&y.0) && !single {
+                            v.push((locant_key(chain.template.atoms[p].1), branch(el, adj, a, y.0, 0)));
+                        }
+                    }
+                }
+                v.sort();
+                (v.iter().map(|x| x.0).collect::<Vec<u32>>(), v)
+            })
+            .min()?;
+        let better = picked.as_ref().is_none_or(|p| (&chain.key, &locs, &texts) < (&p.0, &p.1, &p.2));
+        if better {
+            picked = Some((chain.key.clone(), locs, texts, row.iter().map(|x| x.0).collect(), chain));
+        }
+    }
+    picked.map(|p| (p.3, p.4))
+}
+
 impl Mol {
     fn new(d: &Doc) -> Option<Mol> {
         let n = d.atoms.len();
@@ -7750,14 +7927,43 @@ impl Mol {
             };
             g.len() == h.len() && (key(g) == key(h) || (by_replacement(g) && by_replacement(h)))
         };
-        let junctions = |k: usize, live: &[Vec<usize>]| -> usize {
-            (0..live.len()).filter(|&m| m != k && alike(&live[k], &live[m]) && !links_of(&live[k], &live[m]).is_empty()).count()
-        };
         let mut found: Vec<(Vec<usize>, &'static Template, Vec<Vec<usize>>)> = Vec::new();
         let mut taken: Vec<bool> = vec![false; live.len()];
+        // Three and more of them in a row (P-28.3), the row chosen out of a branched assembly
+        // (P-28.6); what it leaves is looked through again.
+        let mut near: Vec<(usize, usize, usize, usize)> = Vec::new();
         for i in 0..live.len() {
             for j in i + 1..live.len() {
-                if taken[i] || taken[j] || junctions(i, &live) != 1 || junctions(j, &live) != 1 {
+                if alike(&live[i], &live[j]) {
+                    if let [(ja, jb)] = links_of(&live[i], &live[j])[..] {
+                        near.push((i, j, ja, jb));
+                    }
+                }
+            }
+        }
+        let crowded = |k: usize| near.iter().filter(|e| e.0 == k || e.1 == k).count() > 1;
+        if (0..live.len()).any(crowded) {
+            // (Only here are the rings weighed one by one: a neighbour counts where it is the
+            // same ring system, hydrogen and all.)
+            let kinds: Vec<Option<String>> = (0..live.len()).map(|k| near.iter().any(|e| e.0 == k || e.1 == k).then(|| crate::assembly::kind_of(d, &live[k])).flatten()).collect();
+            near.retain(|e| kinds[e.0].is_some() && kinds[e.0] == kinds[e.1]);
+            let single = |e: &(usize, usize, usize, usize)| adj[e.2].iter().any(|y| y.0 == e.3 && y.1 == 1);
+            loop {
+                let free: Vec<(usize, usize, usize, usize)> = near.iter().copied().filter(|e| !taken[e.0] && !taken[e.1] && single(e)).collect();
+                let Some((row, chain)) = longest_row(d, &live, &free, &el, &adj, &chg) else { break };
+                let mut atoms: Vec<usize> = Vec::new();
+                for &r in &row {
+                    taken[r] = true;
+                    atoms.extend(&live[r]);
+                }
+                found.push((atoms, chain.template, chain.maps));
+            }
+        }
+        // (A ring of a row that is taken is no longer in the way of the pairs left.)
+        let junctions = |k: usize, taken: &[bool]| -> usize { near.iter().filter(|e| (e.0 == k && !taken[e.1]) || (e.1 == k && !taken[e.0])).count() };
+        for i in 0..live.len() {
+            for j in i + 1..live.len() {
+                if taken[i] || taken[j] || !near.iter().any(|e| (e.0, e.1) == (i, j)) || junctions(i, &taken) != 1 || junctions(j, &taken) != 1 {
                     continue;
                 }
                 let [(ja, jb)] = links_of(&live[i], &live[j])[..] else { continue };
@@ -24724,6 +24930,10 @@ impl<'a> Namer<'a> {
                         Ok(n) if amine_ns.len() > 1 && primes.chars().all(|c| c == '′') => {
                             format!("N{}{}", crate::elements::superscript_number(n), primes)
                         }
+                        // On a longer assembly, whose locants are composite: "N¹⁴" on place 4 of ring 1.
+                        Ok(n) if amine_ns.len() > 1 && hetero::composite(&labels[k]).is_some() => {
+                            format!("N{}{}", crate::elements::superscript_number(n), primes)
+                        }
                         _ => "N".to_string(),
                     };
                     for &(x, _) in &m.adj[b] {
@@ -24764,9 +24974,12 @@ impl<'a> Namer<'a> {
             let Some(nn) = g.extra else { continue };
             // The atom the N hangs from: the C=O / C=S carbon, or the sulfonyl S.
             let head = if matches!(g.kind, Fg::Sulfonamide | Fg::Sulfinamide) { g.atoms[0] } else { g.c };
-            let nloc = match labels[p].parse::<u16>() {
-                Ok(n) if amides > 1 => format!("N{}", crate::elements::superscript_number(n)),
-                Err(_) if amides > 1 => return None,
+            // (On a ring assembly the place is primed or composite: "N⁴′", "N¹⁴".)
+            let (figure, primes) = labels[p].split_at(labels[p].find('′').unwrap_or(labels[p].len()));
+            let nloc = match figure.parse::<u16>() {
+                Ok(n) if amides > 1 && primes.chars().all(|c| c == '′') => format!("N{}{}", crate::elements::superscript_number(n), primes),
+                Err(_) if amides > 1 && hetero::composite(&labels[p]).is_some() => format!("N{}", composite_raised(&labels[p])),
+                _ if amides > 1 => return None,
                 _ => "N".to_string(),
             };
             for &(x, _) in &m.adj[nn] {
@@ -28321,6 +28534,12 @@ fn acyl_prefix(r: &str, word: &str) -> String {
             if loc.is_empty() || !loc.starts_with(|c: char| c.is_ascii_digit()) || loc.contains(['(', ')']) {
                 return None;
             }
+            // On a ring assembly the ending is inside its mark: "[2,2′-bipyridin]-4-yl" →
+            // "[2,2′-bipyridine]-4-", and "[1,1′-biphenyl]-4-" has none.
+            if let Some(inner) = stem.strip_suffix(']') {
+                let e = if ["phenyl", "furan", "pyran", ")"].iter().any(|w| inner.ends_with(w)) { "" } else { "e" };
+                return Some(format!("{inner}{e}]-{loc}-"));
+            }
             let e = if stem.ends_with("furan") || stem.ends_with("pyran") { "" } else { "e" };
             return Some(format!("{}{}-{}-", stem, e, loc));
         }
@@ -28470,6 +28689,15 @@ fn alpha_key(name: &str) -> String {
             let mut t = t;
             loop {
                 let r = t.trim_start_matches(|c: char| c == '(' || c == ')' || c.is_ascii_digit() || c == ',' || c == '-');
+                // The raised figures of a composite locant ("1⁴,3⁴-dimethyl"), and the primes
+                // and colons of an assembly's ("1,1′-biphenyl").
+                if t[..t.len() - r.len()].ends_with(|c: char| c.is_ascii_digit()) {
+                    let next = r.trim_start_matches(|c: char| "′″‴⁰¹²³⁴⁵⁶⁷⁸⁹".contains(c) || crate::hetero::SUP_LETTERS.iter().any(|l| l.1 == c));
+                    if next.len() < r.len() && next.starts_with([',', '-', ':', 'H']) {
+                        t = next.trim_start_matches(':');
+                        continue;
+                    }
+                }
                 // The letter of a fusion locant belongs to the locant: "3a,5,5-trimethyl…" sorts
                 // under "t", "(3aS,7aR)-3a-methyl…" under "m", "3aH-…" as "3H-…" does.
                 let after_digit = t[..t.len() - r.len()].ends_with(|c: char| c.is_ascii_digit());
@@ -28500,9 +28728,10 @@ fn alpha_key(name: &str) -> String {
             None => t,
         };
         // A nuclide descriptor ("[¹⁸F]fluoro" sorts under "f").
-        let t = match t.strip_prefix('[').and_then(|r| r.split_once(']')) {
+        let t = match t.strip_prefix('[').and_then(|r| r.split_once(']')).filter(|(inner, _)| is_nuclide_text(&inner.chars().collect::<Vec<char>>())) {
             Some((_, rest)) => rest,
-            None => t,
+            // (Or the mark of a ring assembly: "[1,1′-biphenyl]-4-yl" sorts under "b".)
+            None => t.trim_start_matches('['),
         };
         if t == s {
             break;
@@ -28523,16 +28752,18 @@ fn is_n_loc(l: &str) -> bool {
     // Primes as well as superscript figures, and any number of them ("N′′" of an
     // imidohydrazide): a letter left to the skeletal locants' own key is no locant of theirs.
     l.strip_prefix('N')
-        .is_some_and(|r| r.chars().all(|c| c == '′') || r.chars().all(|c| "⁰¹²³⁴⁵⁶⁷⁸⁹".contains(c)))
+        .is_some_and(|r| r.trim_start_matches(|c: char| "⁰¹²³⁴⁵⁶⁷⁸⁹".contains(c)).chars().all(|c| c == '′'))
+}
+
+/// A composite locant all in raised figures, as it stands on a nitrogen atom: "1⁴" → "¹⁴".
+fn composite_raised(label: &str) -> String {
+    label.chars().map(|c| c.to_digit(10).and_then(|v| "⁰¹²³⁴⁵⁶⁷⁸⁹".chars().nth(v as usize)).unwrap_or(c)).collect()
 }
 
 /// The number of an "N⁴" locant (0 for a plain "N").
 fn n_loc_key(l: &str) -> u32 {
     let primes = l.chars().filter(|&c| c == '′').count() as u32;
-    if primes > 0 {
-        return primes;
-    }
-    l.chars().filter_map(|c| "⁰¹²³⁴⁵⁶⁷⁸⁹".chars().position(|d| d == c)).fold(0, |v, d| v * 10 + d as u32)
+    l.chars().filter_map(|c| "⁰¹²³⁴⁵⁶⁷⁸⁹".chars().position(|d| d == c)).fold(0, |v, d| v * 10 + d as u32) * 16 + primes
 }
 
 /// Prefixes in alphabetical order, with multipliers and locants: "2-chloro-3,3-dimethyl".

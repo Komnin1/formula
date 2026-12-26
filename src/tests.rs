@@ -785,7 +785,7 @@ fn names_found_wrong_by_the_full_check_of_the_multiplicative_names() {
         // The free valences of a central group take the lowest locants, before its hydroxy
         // group (P-31.1.4.3.4).
         ("OC1=C(C=C(C=C1OC(F)(F)F)C=1C=NC(=NC1)C#N)C=1C=NC(=NC1)C#N", "5,5′-[4-hydroxy-5-(trifluoromethoxy)-1,3-phenylene]di(pyrimidine-2-carbonitrile)"),
-        ("OC(=O)c1ccc(cc1)-c1cc(O)cc(c1)-c1ccc(cc1)C(=O)O", "4,4′-(5-hydroxy-1,3-phenylene)dibenzoic acid"),
+        ("OC(=O)c1ccc(cc1)-c1cc(O)cc(c1)-c1ccc(cc1)C(=O)O", "2⁵-hydroxy[1¹,2¹:2³,3¹-terphenyl]-1⁴,3⁴-dicarboxylic acid"),
         // A nuclide of the central unit stands before it (P-82.2.1).
         ("[18O]=S(c1ccccc1)c1ccccc1", "1,1′-(¹⁸O)sulfinyldibenzene"),
     ] {
@@ -8917,8 +8917,8 @@ fn multiplicative_names_amine_seniority_and_cation_salts() {
         // A centre on a substituent of the unit's parent: no multiplicative name.
         ("FC(C(C=1NC=CC1)C1=CC(=CC=C1)C(C(F)[N+](=O)[O-])C=1NC=CC1)[N+](=O)[O-]", "2-(2-fluoro-1-{3-[2-fluoro-2-nitro-1-(1H-pyrrol-2-yl)ethyl]phenyl}-2-nitroethyl)-1H-pyrrole"),
         // Nitro groups do not make a unit senior to a like ring in the centre.
-        ("[O-][N+](=O)c1ccc(cc1)c1cccc(c1)c1ccc(cc1)[N+]([O-])=O", "1,3-bis(4-nitrophenyl)benzene"),
-        ("Clc1ccc(cc1)c1cccc(c1)c1ccc(Cl)cc1", "1,3-bis(4-chlorophenyl)benzene"),
+        ("[O-][N+](=O)c1ccc(cc1)c1cccc(c1)c1ccc(cc1)[N+]([O-])=O", "1⁴,3⁴-dinitro-1¹,2¹:2³,3¹-terphenyl"),
+        ("Clc1ccc(cc1)c1cccc(c1)c1ccc(Cl)cc1", "1⁴,3⁴-dichloro-1¹,2¹:2³,3¹-terphenyl"),
         ("[O-][N+](=O)c1ccc(cc1)CCc1ccc(cc1)[N+]([O-])=O", "1,1′-(ethane-1,2-diyl)bis(4-nitrobenzene)"),
         // Salts of a cation with a multiplicative name.
         ("[I-].[I-].C([N+]1=CC=CC=C1)[N+]1=CC=CC=C1", "1,1′-methylenedi(pyridin-1-ium) iodide"),
@@ -11300,5 +11300,67 @@ fn readings_put_right() {
         ("2-(pyrimidin-4yl)ethanol", "2-(pyrimidin-4-yl)ethan-1-ol"),
     ] {
         assert_eq!(copied(written), iupac, "{written}");
+    }
+}
+
+
+/// Three and more like rings in a row have one name, with composite locants (P-28.3), and are
+/// read with composite, primed or usual locants.
+#[test]
+fn assemblies_of_three_and_more_rings() {
+    for (smiles, want) in [
+        ("Fc1ccc(cc1)-c1ccc(cc1)-c1ccccc1", "1⁴-fluoro-1¹,2¹:2⁴,3¹-terphenyl"),
+        ("CCOc1ccc(cc1)-c1cccc(c1)-c1ccc(OCC)cc1", "1⁴,3⁴-diethoxy-1¹,2¹:2³,3¹-terphenyl"),
+        ("N#Cc1ccc(cc1)-c1ccc(cc1)-c1ccc(Br)cc1", "3⁴-bromo[1¹,2¹:2⁴,3¹-terphenyl]-1⁴-carbonitrile"),
+        ("Cc1cc(nc(c1)-c1ccccn1)-c1ccccn1", "2⁴-methyl-1²,2²:2⁶,3²-terpyridine"),
+        ("Clc1ccc(s1)-c1ccc(s1)-c1cccs1", "1⁵-chloro-1²,2²:2⁵,3²-terthiophene"),
+        ("C1CCCC1C1CCC(C1)C1CCCC1", "1¹,2¹:2³,3¹-tercyclopentane"),
+        ("c1ccccc1-c1ccc(cc1)-c1ccc(cc1)-c1ccc(cc1)-c1ccccc1", "1¹,2¹:2⁴,3¹:3⁴,4¹:4⁴,5¹-quinquephenyl"),
+        // Groups on the nitrogen atoms, and both ends of the row in one name.
+        ("CCNc1ccc(cc1)-c1ccc(cc1)-c1ccc(NC)cc1", "N¹⁴-ethyl-N³⁴-methyl[1¹,2¹:2⁴,3¹-terphenyl]-1⁴,3⁴-diamine"),
+        ("OCc1ccc(cc1)-c1ccc(cc1)-c1ccc(CO)cc1", "([1¹,2¹:2⁴,3¹-terphenyl]-1⁴,3⁴-diyl)dimethanol"),
+        ("OCc1ccc(cc1C)-c1cccc(c1)CO", "(3′-methyl[1,1′-biphenyl]-3,4′-diyl)dimethanol"),
+        // A branched assembly: the longest row, then the one with the senior group on it.
+        ("OC(=O)c1ccc(cc1)-c1cc(cc(c1)-c1ccccc1)-c1ccccc1", "2⁵-phenyl[1¹,2¹:2³,3¹-terphenyl]-1⁴-carboxylic acid"),
+        // Unlike rings make no assembly.
+        ("c1ccccc1-c1cncc(c1)-c1ccccc1", "3,5-diphenylpyridine"),
+        // A group on an assembly is sorted by its own first letter.
+        ("Clc1cc(ccn1)-c1ccc(cc1)-c1ccccc1", "4-([1,1′-biphenyl]-4-yl)-2-chloropyridine"),
+        ("CCNC(=O)c1ccc(cc1)-c1ccc(cc1)C(=O)NC", "N⁴-ethyl-N⁴′-methyl[1,1′-biphenyl]-4,4′-dicarboxamide"),
+        ("NCc1ccc(cc1)S(=O)(=O)c1ccc(cc1)-c1ccccc1", "[4-([1,1′-biphenyl]-4-sulfonyl)phenyl]methanamine"),
+    ] {
+        let d = formats::parse_smiles(smiles).unwrap();
+        assert_eq!(names::structure_names(&d).0.as_deref(), Some(want), "{smiles}");
+        let back = names::name_to_structure(want).unwrap_or_else(|| panic!("{want} is not read"));
+        assert!(names::same_structure(&formats::expand_labels(&back), &d), "{want}");
+    }
+    for (name, want) in [
+        ("4''-fluoro-1,1':4',1''-terphenyl", "1⁴-fluoro-1¹,2¹:2⁴,3¹-terphenyl"),
+        ("4-Fluoro-[1,1’:4’,1’’-terphenyl]", "1⁴-fluoro-1¹,2¹:2⁴,3¹-terphenyl"),
+        ("m-terphenyl", "1¹,2¹:2³,3¹-terphenyl"),
+        ("1(1),2(1):2(4),3(1)-terphenyl", "1¹,2¹:2⁴,3¹-terphenyl"),
+        ("4'-methylterpyridine", "2⁴-methyl-1²,2²:2⁶,3²-terpyridine"),
+        ("2,2';6',2''-terpyridine", "1²,2²:2⁶,3²-terpyridine"),
+        ("α-terthienyl", "1²,2²:2⁵,3²-terthiophene"),
+        ("[2,2':5',2'']-terthiophene", "1²,2²:2⁵,3²-terthiophene"),
+        ("quaterpyridine", "1²,2²:2⁶,3²:3⁶,4²-quaterpyridine"),
+        ("N4,N4''-dimethyl-[1,1':4',1''-terphenyl]-4,4''-diamine", "N¹⁴,N³⁴-dimethyl[1¹,2¹:2⁴,3¹-terphenyl]-1⁴,3⁴-diamine"),
+        ("(3,3''-difluoro-2'-methyl-[1,1':3',1''-terphenyl]-4,4''-diyl)dimethanol", "(1³,3³-difluoro-2²-methyl[1¹,2¹:2³,3¹-terphenyl]-1⁴,3⁴-diyl)dimethanol"),
+        // A centre put together shell by shell, and counted from its other end.
+        ("4,4'-(((1,3-phenylene)bis(methylene))bis(oxy))dibenzaldehyde", "4,4′-[1,3-phenylenebis(methyleneoxy)]dibenzaldehyde"),
+        ("(2'-chloro-[1,1'-biphenyl]-3,3'-diyl)dimethanol", "(2-chloro[1,1′-biphenyl]-3,3′-diyl)dimethanol"),
+        // Groups without the marks that set them off.
+        ("furan-2-ylmethanesulfonamide", "(furan-2-yl)methanesulfonamide"),
+        ("3-chloropyridine-4-methanol", "(3-chloropyridin-4-yl)methanol"),
+        // "tert-butyl" after a raised figure is no row of rings.
+        ("N³-tert-butylquinoline-3,4-diamine", "N³-tert-butylquinoline-3,4-diamine"),
+        ("1⁴-tert-butyl-1¹,2¹:2⁴,3¹-terphenyl", "1⁴-tert-butyl-1¹,2¹:2⁴,3¹-terphenyl"),
+        ("N,N'-diethyloxalamide", "N¹,N²-diethylethanediamide"),
+        ("N,N'-diphenyladipamide", "N¹,N⁶-diphenylhexanediamide"),
+        ("N-methyl-N'-phenylfumaramide", "(2E)-N¹-methyl-N⁴-phenylbut-2-enediamide"),
+        ("2,2'-[1,1'-biphenyl]-3,3'-diylbis[1,3-dioxolane]", "2,2′-([1,1′-biphenyl]-3,3′-diyl)bis(1,3-dioxolane)"),
+    ] {
+        let d = names::name_to_structure_copied(name).unwrap_or_else(|| panic!("{name} is not read"));
+        assert_eq!(names::structure_names(&formats::expand_labels(&d)).0.as_deref(), Some(want), "{name}");
     }
 }

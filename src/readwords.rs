@@ -1862,12 +1862,197 @@ pub(crate) fn hydroxy_acids(name: &str) -> Option<String> {
     None
 }
 
+/// The amides of the dicarboxylic acids by their usual names, and their two nitrogen atoms as
+/// N and N′: "N,N′-diphenylmalonamide" → "N1,N3-diphenylpropanediamide".
+fn diamide(name: &str) -> Option<String> {
+    const USUAL: [(&str, &str, u32); 13] = [
+        ("oxalamide", "ethanediamide", 2),
+        ("oxamide", "ethanediamide", 2),
+        ("malonamide", "propanediamide", 3),
+        ("succinamide", "butanediamide", 4),
+        ("glutaramide", "pentanediamide", 5),
+        ("adipamide", "hexanediamide", 6),
+        ("pimelamide", "heptanediamide", 7),
+        ("suberamide", "octanediamide", 8),
+        ("azelamide", "nonanediamide", 9),
+        ("sebacamide", "decanediamide", 10),
+        ("dodecanediamide", "dodecanediamide", 12),
+        ("fumaramide", "(2E)-but-2-enediamide", 4),
+        ("maleamide", "(2Z)-but-2-enediamide", 4),
+    ];
+    let low = name.to_ascii_lowercase();
+    let (old, new, last) = USUAL.iter().copied().find(|u| low.ends_with(u.0)).or_else(|| USUAL.iter().copied().map(|u| (u.1, u.1, u.2)).find(|u| low.ends_with(u.0)))?;
+    let head = &name[..name.len() - old.len()];
+    // (A whole word: "sulfoxamide" is another.)
+    if head.ends_with(|c: char| c.is_ascii_alphabetic()) && !["yl", "oxy", "o"].iter().any(|e| head.ends_with(e)) {
+        return None;
+    }
+    let ch: Vec<char> = head.chars().collect();
+    let mut out = String::new();
+    let mut depth = 0i32;
+    let mut i = 0;
+    while i < ch.len() {
+        let c = ch[i];
+        depth += i32::from(matches!(c, '(' | '[' | '{')) - i32::from(matches!(c, ')' | ']' | '}'));
+        out.push(c);
+        i += 1;
+        if c == 'N' && depth == 0 && (i == 1 || matches!(ch[i - 2], ',' | '-' | ' ' | ')')) {
+            let primed = matches!(ch.get(i), Some('\'' | '′' | '’'));
+            if matches!(ch.get(i + usize::from(primed)), Some(',' | '-')) {
+                out.push_str(&if primed { last.to_string() } else { "1".to_string() });
+                i += usize::from(primed);
+            }
+        }
+    }
+    // (A configuration stands in front of the whole name.)
+    let made = match new.split_once(")-") {
+        Some((mark, parent)) => format!("{mark})-{out}{parent}"),
+        None => format!("{out}{new}"),
+    };
+    (made != name).then_some(made)
+}
+
+/// Groups written without the marks that would set them off: "pyridin-4-ylmethanesulfonic
+/// acid", "2,2′-[1,1′-biphenyl]-4,4′-diylbis[…]", "[1,1′-biphenyl]-4-methanol"; and two
+/// acid's older word, "propiolonitrile".
+fn bare_groups(name: &str) -> Option<String> {
+    let low = name.to_ascii_lowercase();
+    // (The two with a configuration are read with it, `configured`.)
+    if let Some(new) = diamide(name).filter(|n| !n.starts_with("(2")) {
+        return Some(new);
+    }
+    for (old, new) in [("propiolonitrile", "prop-2-ynenitrile"), ("propiolaldehyde", "prop-2-ynal"), ("propiolamide", "prop-2-ynamide"), ("propioloyl", "prop-2-ynoyl"), ("propiolyl", "prop-2-ynoyl")] {
+        if let Some(i) = low.find(old) {
+            return Some(format!("{}{new}{}", &name[..i], &name[i + old.len()..]));
+        }
+    }
+    // The part a mark, a space or the name itself opens, up to `end`.
+    let part = |end: usize| -> usize {
+        let mut depth = 0i32;
+        for (k, c) in name[..end].char_indices().rev() {
+            match c {
+                ')' | ']' | '}' => depth += 1,
+                '(' | '[' | '{' => {
+                    depth -= 1;
+                    if depth < 0 {
+                        return k + 1;
+                    }
+                }
+                ' ' if depth == 0 => return k + 1,
+                _ => {}
+            }
+        }
+        0
+    };
+    if let Some(i) = low.find("-ylmethanesulfon") {
+        let end = i + "-yl".len();
+        let from = part(i);
+        // (Without groups of the methane's own in front, whose places it would take.)
+        if from < i && !name[from..i].contains("yl)") {
+            return Some(format!("{}({}){}", &name[..from], &name[from..end], &name[end..]));
+        }
+    }
+    for word in ["-diylbis", "-diyldi"] {
+        let Some(i) = low.find(word) else { continue };
+        let end = i + "-diyl".len();
+        let from = part(i);
+        let stretch = &name[from..end];
+        // "2,2′-" and then the centre.
+        let locs = stretch.len() - stretch.trim_start_matches(|c: char| c.is_ascii_digit() || matches!(c, ',' | '\'' | '′' | '″' | 'N')).len();
+        let centre = stretch[locs..].strip_prefix('-');
+        if let Some(centre) = centre.filter(|c| locs >= 3 && stretch[..locs].matches(',').count() == 1 && stretch[..locs].contains(['\'', '′']) && c.len() > 8) {
+            return Some(format!("{}{}-({centre}){}", &name[..from], &stretch[..locs], &name[end..]));
+        }
+    }
+    // The CAS way of joining a ring and a chain with its suffix (P-15.6): "pyridine-4-methanol".
+    for (tail, new) in [("-methanol", "methanol"), ("-ethanol", "ethan-1-ol"), ("-methanamine", "methanamine"), ("-ethanamine", "ethan-1-amine"), ("-acetonitrile", "acetonitrile"), ("-acetic acid", "acetic acid"), ("-acetamide", "acetamide"), ("-propanoic acid", "propanoic acid"), ("-methanesulfonic acid", "methanesulfonic acid"), ("-methanethiol", "methanethiol")] {
+        let Some(head) = low.strip_suffix(tail) else { continue };
+        let (ring, loc) = name[..head.len()].rsplit_once('-')?;
+        let place = loc.trim_end_matches(['\'', '′', '″']);
+        if ring.contains(' ') || place.is_empty() || !place.chars().all(|c| c.is_ascii_digit() || matches!(c, 'a'..='h')) || !place.starts_with(|c: char| c.is_ascii_digit()) {
+            return None;
+        }
+        let shut = ring.ends_with(']');
+        let bare = ring.trim_end_matches(']').to_string();
+        let rings = ["ine", "ole", "ene", "furan", "pyran", "ane", "biphenyl", "terphenyl", "one"];
+        if !rings.iter().any(|w| bare.to_ascii_lowercase().ends_with(w)) {
+            return None;
+        }
+        let stem = if bare.ends_with('e') { &bare[..bare.len() - 1] } else { &bare[..] };
+        let at = if tail == "-ethanol" || tail == "-ethanamine" || tail == "-propanoic acid" { if tail.starts_with("-prop") { "3-" } else { "2-" } } else { "" };
+        return Some(format!("{at}({stem}{}-{loc}-yl){new}", if shut { "]" } else { "" }));
+    }
+    None
+}
+
+/// A centre put together shell by shell, "((1,4-phenylene)bis(methylene))bis(oxy)", with the
+/// parts of each arm in one mark, as the rules write it: "(1,4-phenylene)bis(methyleneoxy)".
+fn nested_centre(name: &str) -> Option<String> {
+    // (The acids of phosphorus read such centres themselves.)
+    if name.contains("phosph") {
+        return None;
+    }
+    let mut out = name.to_string();
+    let mut changed = false;
+    'again: for _ in 0..12 {
+        for (count, small) in [("bis", "di"), ("tris", "tri"), ("tetrakis", "tetra")] {
+            let word = format!("){count}(");
+            for (i, _) in out.match_indices(&word) {
+                // The mark that closes here, and what is multiplied after it.
+                let mut depth = 0i32;
+                let Some(open) = out[..=i].char_indices().rev().find_map(|(k, c)| {
+                    depth += i32::from(c == ')') - i32::from(c == '(');
+                    (depth == 0).then_some(k)
+                }) else { continue };
+                let inner = &out[open + 1..i];
+                let after = i + word.len() - 1;
+                let mut depth = 0i32;
+                let Some(end) = out[after..].char_indices().find_map(|(k, c)| {
+                    depth += i32::from(c == '(') - i32::from(c == ')');
+                    (depth == 0).then_some(after + k)
+                }) else { continue };
+                let outer = &out[after + 1..end];
+                // Inside: a centre of its own with one more shell, multiplied as often.
+                if !inner.ends_with(')') {
+                    continue;
+                }
+                let mut depth = 0i32;
+                let Some(from) = inner.char_indices().rev().find_map(|(k, c)| {
+                    depth += i32::from(c == ')') - i32::from(c == '(');
+                    (depth == 0).then_some(k)
+                }) else { continue };
+                let arm = &inner[from + 1..inner.len() - 1];
+                let Some(core) = inner[..from].strip_suffix(count).or_else(|| inner[..from].strip_suffix(small)) else { continue };
+                let links = |t: &str| ["diyl", "ylene", "oxy", "thio", "methylene", "carbonyl", "sulfonyl", "imino"].iter().any(|e| t.ends_with(e));
+                // (The next shell starts with the group it is, not with a substituent on it:
+                // "bis(p-tolylmethylene)".)
+                let plain = outer.starts_with(|c: char| c.is_ascii_digit() || c == '(') || ["oxy", "thio", "methylene", "carbonyl", "sulfonyl", "imino"].contains(&outer) || outer.strip_suffix("diyl").is_some_and(|h| {
+                        let stem = h.trim_end_matches(|c: char| c.is_ascii_digit() || matches!(c, ',' | '-'));
+                        ["ane", "ene", "ine", "ole", "furan"].iter().any(|e| stem.ends_with(e)) && stem.chars().all(|c| c.is_ascii_lowercase())
+                    });
+                if core.is_empty() || !links(arm) || !links(outer) || !plain || core.contains(' ') || outer.contains(' ') {
+                    continue;
+                }
+                let hyphen = if outer.starts_with(|c: char| c.is_ascii_digit()) { "-" } else { "" };
+                out = format!("{}{core}{count}({arm}{hyphen}{outer}){}", &out[..open], &out[end + 1..]);
+                changed = true;
+                continue 'again;
+            }
+        }
+        break;
+    }
+    changed.then_some(out)
+}
+
 /// What a name says in other letters before it is read at all: the place of a double or
 /// triple bond before a name whose suffix has no locant ("5-hexenol" is hex-5-en-1-ol,
 /// "2-cyclohexenone" cyclohex-2-en-1-one), and the hydrogen atom a substituted purine
 /// leaves unsaid ("6-chloro-9-methylpurine" is a 9H-purine).
 pub(crate) fn before(name: &str) -> Option<String> {
     const STEMS: [&str; 12] = ["undec", "dodec", "tridec", "tetradec", "prop", "but", "pent", "hex", "hept", "oct", "non", "dec"];
+    if let Some(new) = crate::assembly::words(name).or_else(|| nested_centre(name)).or_else(|| bare_groups(name)) {
+        return Some(new);
+    }
     if let Some(new) = amine_letters(name).or_else(|| two_alkyl_amine(name)) {
         return Some(new);
     }
@@ -2851,6 +3036,9 @@ pub(crate) fn configured(name: &str) -> Option<String> {
         ("fumaryl chloride", "(2E)-but-2-enedioyl dichloride"),
         ("fumaroyl chloride", "(2E)-but-2-enedioyl dichloride"),
     ];
+    if let Some(new) = diamide(name).filter(|n| n.starts_with("(2")) {
+        return Some(new);
+    }
     let mut out = name.trim().to_string();
     for (word, new) in WORDS {
         let mut from = 0;

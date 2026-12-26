@@ -79,6 +79,13 @@ bicyclo | ビシクロ | 바이사이클로
 spiro | スピロ | 스파이로
 bi | ビ | 바이
 ter | テル | 터
+quater | クアテル | 쿼터
+quinque | キンクエ | 퀸퀘
+sexi | セキシ | 섹시
+septi | セプチ | 셉티
+octi | オクチ | 옥티
+novi | ノビ | 노비
+deci | デシ | 데시
 di | ジ | 다이
 tri | トリ | 트라이
 tetra | テトラ | 테트라

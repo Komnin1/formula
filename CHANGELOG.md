@@ -13,6 +13,27 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.189
+
+Rows of three and more like rings (terphenyls, terpyridines, terthiophenes and so on) have one name now, as the IUPAC recommendations of 2013 give it, and are read in every usual spelling. In the collection of published names 145 more are read (32,305 to 32,450, of 35,382).
+
+Structure to Name:
+
+- Three to ten like rings in a row are named as one parent, with composite locants, in which the raised figure is the place and the figure before it is the number of the ring: "1¹,2¹:2⁴,3¹-terphenyl" (was "1,4-diphenylbenzene"), "2⁴-methyl-1²,2²:2⁶,3²-terpyridine", "1⁵-chloro-1²,2²:2⁵,3²-terthiophene", "[1¹,2¹:2⁴,3¹-terphenyl]-1⁴,3⁴-dicarboxylic acid" (was "4,4′-(1,4-phenylene)dibenzoic acid").
+- In a branched assembly the row with the senior groups is the parent, then the longest one: "2⁵-phenyl-1¹,2¹:2³,3¹-terphenyl" (was "1,3,5-triphenylbenzene").
+- Nitrogen atoms on such a row carry the ring and the place: "N¹⁴-ethyl-N³⁴-methyl[1¹,2¹:2⁴,3¹-terphenyl]-1⁴,3⁴-diamine".
+- A ring assembly with groups of its own can be the centre of a multiplicative name: "3,3′-(2,2′-dimethyl[1,1′-biphenyl]-4,4′-diyl)dipropanoic acid".
+- "[1,1′-Biphenyl]-4-yl" and groups like it are put in alphabetical order under "b" and no longer under "y": "4-([1,1′-biphenyl]-4-yl)-2-chloropyridine".
+- Two unlike amides on biphenyl are named together: "N⁴-ethyl-N⁴′-methyl[1,1′-biphenyl]-4,4′-dicarboxamide". Sulfonyl groups on biphenyl have lost a stray "e".
+- A chain with an amide or amine at each end is no longer cut in the middle: "N¹,N⁶-diphenylhexanediamide" (was "2,2′-(ethane-1,2-diyl)bis(N-phenylacetamide)").
+
+Name to Structure:
+
+- Ring assemblies with composite locants, also written "1(1),2(1):2(4),3(1)-", with primed locants, or with "o-", "m-" and "p-": "4″-fluoro-1,1′:4′,1″-terphenyl", "p-quaterphenyl", "4′-methylterpyridine", "α-terthienyl".
+- Centres put together shell by shell, as ChemDraw writes them: "4,4′-(((1,3-phenylene)bis(methylene))bis(oxy))dibenzaldehyde".
+- Amides of dicarboxylic acids by their usual names: "malonamide", "N,N′-diphenyladipamide", "N,N′-diethyloxalamide".
+- Rings joined to a chain the way Chemical Abstracts does it, "3-chloropyridine-4-methanol", and groups without their marks, "furan-2-ylmethanesulfonamide".
+
 ## 0.0.188
 
 Phosphorus names, nucleosides and phospholipids as papers write them. In the collection of published names 748 more are read (31,557 to 32,305, of 35,382). Some names that used to be read as another compound are put right. Structure to Name gives the same names as before.
