@@ -9,6 +9,7 @@ mod rules;
 mod multiplic;
 mod access;
 mod aminoacid;
+mod carbohydrate;
 mod peptide;
 mod app;
 mod arrange;

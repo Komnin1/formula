@@ -9970,6 +9970,23 @@ pub(crate) fn ester_word_groups(w: &str) -> Option<Vec<String>> {
     }
 }
 
+/// The one group a word names, as SMILES from its free valence, for the readers of other
+/// kinds of names: "acetyl", "tert-butyldimethylsilyl", "(4-methoxyphenyl)methyl", "azido".
+pub(crate) fn group_fragment(word: &str) -> Option<String> {
+    match group_fragments(word)?.as_slice() {
+        [g] => Some(g.clone()),
+        _ => None,
+    }
+}
+
+/// The groups a word names ("dibenzyl"), each as SMILES from its free valence.
+pub(crate) fn group_fragments(word: &str) -> Option<Vec<String>> {
+    let w = normalize(word);
+    // (A group with groups of its own is read in enclosing marks: "tert-butyldimethylsilyl".)
+    let gs = ester_word_groups(&w).or_else(|| ester_word_groups(&format!("({w})")))?;
+    gs.iter().all(|g| !g.contains('!')).then_some(gs)
+}
+
 /// `d` with nuclides put on: `heavy` as (atom, mass), `hyd` as (atom, mass) for each hydrogen
 /// isotope on that atom.
 pub(crate) fn doc_with_nuclides(d: &Doc, heavy: &[(usize, u16)], hyd: &[(usize, u16)]) -> Doc {

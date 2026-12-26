@@ -5,12 +5,80 @@
 //! Used only when a name can't be read as written, so names that read already never change.
 
 /// The name in lower case, rewritten; None when nothing changed.
+/// Letter locants before the name of a nucleobase: a ring nitrogen atom is its number
+/// ("N9-ethyladenine" is 9-ethyladenine), the amino group is "N" ("N6-benzyladenine",
+/// "6-N-benzoyladenine", "N4-acetylcytosine", "N2-acetylguanine").
+fn nucleobase_locants(s: &str) -> String {
+    let Some((_, amino)) = [("adenine", "6"), ("cytosine", "4"), ("guanine", "2"), ("uracil", ""), ("thymine", ""), ("hypoxanthine", "")].into_iter().find(|(base, _)| s.ends_with(base)) else {
+        return s.to_string();
+    };
+    let cs: Vec<char> = s.chars().collect();
+    let mut out = String::new();
+    let mut i = 0;
+    while i < cs.len() {
+        let start = i == 0 || matches!(cs[i - 1], '-' | '(' | '[' | '{' | ',');
+        // "n9-", "n⁹-"
+        if start && cs[i] == 'n' && i + 2 < cs.len() && cs[i + 2] == '-' {
+            let d = match cs[i + 1] {
+                '¹' => '1',
+                '²' => '2',
+                '³' => '3',
+                '⁴' => '4',
+                '⁶' => '6',
+                '⁷' => '7',
+                '⁹' => '9',
+                c => c,
+            };
+            if d.is_ascii_digit() {
+                if d.to_string() == amino {
+                    out.push('n');
+                } else {
+                    out.push(d);
+                }
+                i += 2;
+                continue;
+            }
+        }
+        // "6-n-"
+        if start && !amino.is_empty() && cs[i..].iter().collect::<String>().starts_with(&format!("{amino}-n-")) {
+            out.push('n');
+            i += amino.len() + 2;
+            continue;
+        }
+        out.push(cs[i]);
+        i += 1;
+    }
+    // A group on N-7 of a purine base: the base as its 7H form.
+    let seven = {
+        let mut depth = 0;
+        let o: Vec<char> = out.chars().collect();
+        (0..o.len()).any(|k| {
+            match o[k] {
+                '(' | '[' | '{' => depth += 1,
+                ')' | ']' | '}' => depth -= 1,
+                _ => {}
+            }
+            depth == 0 && o[k] == '7' && (k == 0 || matches!(o[k - 1], '-' | ',')) && matches!(o.get(k + 1), Some('-' | ','))
+        })
+    };
+    if seven {
+        for (base, form) in [("hypoxanthine", "-1,7-dihydro-6h-purin-6-one"), ("guanine", "-2-amino-1,7-dihydro-6h-purin-6-one"), ("adenine", "-7h-purin-6-amine")] {
+            if let Some(front) = out.strip_suffix(base) {
+                let form = if front.ends_with(|c: char| c.is_ascii_alphabetic() || c == ')' || c == ']') { form } else { &form[1..] };
+                return format!("{front}{form}");
+            }
+        }
+    }
+    out
+}
+
 pub fn rewrite(name: &str) -> Option<String> {
     let mut s = name.to_lowercase().replace('\'', "′");
     let before = s.clone();
     s = ester_space(&s);
     s = greek_chain_locants(&s);
     s = omitted_locants(&s);
+    s = nucleobase_locants(&s);
     // Word for word.
     for (from, to) in WORDS {
         if s.contains(from) {
@@ -174,7 +242,23 @@ const WORDS: &[(&str, &str)] = &[
     ("m-tolyl", "(3-methylphenyl)"),
     ("o-tolyl", "(2-methylphenyl)"),
     ("p-anisyl", "(4-methoxyphenyl)"),
+    ("p-toluenesulfonyl", "(4-methylbenzenesulfonyl)"),
+    ("p-toluenesulphonyl", "(4-methylbenzenesulfonyl)"),
+    ("4-toluenesulfonyl", "(4-methylbenzenesulfonyl)"),
     ("tosyl", "(4-methylbenzenesulfonyl)"),
+    ("phthalimido", "(1,3-dioxo-1,3-dihydro-2h-isoindol-2-yl)"),
+    ("4,4′-dimethoxytrityl", "[bis(4-methoxyphenyl)(phenyl)methyl]"),
+    ("dimethoxytrityl", "[bis(4-methoxyphenyl)(phenyl)methyl]"),
+    ("4-methoxytrityl", "[(4-methoxyphenyl)di(phenyl)methyl]"),
+    ("monomethoxytrityl", "[(4-methoxyphenyl)di(phenyl)methyl]"),
+    ("p-toluoyl", "(4-methylbenzoyl)"),
+    // The nucleobases, with groups on them ("1-methyluracil", "9-benzyladenine").
+    ("uracil", "pyrimidine-2,4(1h,3h)-dione"),
+    ("thymine", "5-methylpyrimidine-2,4(1h,3h)-dione"),
+    ("cytosine", "4-aminopyrimidin-2(1h)-one"),
+    ("adenine", "9h-purin-6-amine"),
+    ("guanine", "2-amino-1,9-dihydro-6h-purin-6-one"),
+    ("hypoxanthine", "1,9-dihydro-6h-purin-6-one"),
     ("mesyl", "(methanesulfonyl)"),
     ("trityl", "(triphenylmethyl)"),
     ("benzhydryl", "(diphenylmethyl)"),

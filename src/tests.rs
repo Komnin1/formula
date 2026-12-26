@@ -10704,3 +10704,214 @@ fn peptides_in_three_letter_symbols() {
         assert!(crate::peptide::read(not).is_none(), "{not}");
     }
 }
+
+/// Carbohydrate names (P-102): D and L give the configuration of the whole chain, α and β
+/// that of the anomeric centre of a ring form. The structures are checked by the systematic
+/// names of what is drawn.
+#[test]
+fn carbohydrate_names_are_read_with_configuration() {
+    let name = |written: &str| names::structure_names(&names::name_to_structure(written).unwrap_or_else(|| panic!("{written} doesn't read"))).0.unwrap_or_default();
+    for (written, systematic) in [
+        ("D-glucose", "(2R,3S,4R,5R)-2,3,4,5,6-pentahydroxyhexanal"),
+        ("L-glucose", "(2S,3R,4S,5S)-2,3,4,5,6-pentahydroxyhexanal"),
+        ("D-galactose", "(2R,3S,4S,5R)-2,3,4,5,6-pentahydroxyhexanal"),
+        ("D-mannose", "(2S,3S,4R,5R)-2,3,4,5,6-pentahydroxyhexanal"),
+        ("d-xylose", "(2R,3S,4R)-2,3,4,5-tetrahydroxypentanal"),
+        ("L-arabinose", "(2R,3S,4S)-2,3,4,5-tetrahydroxypentanal"),
+        ("D-threose", "(2S,3R)-2,3,4-trihydroxybutanal"),
+        ("L-glyceraldehyde", "(2S)-2,3-dihydroxypropanal"),
+        ("L-rhamnose", "(2R,3R,4S,5S)-2,3,4,5-tetrahydroxyhexanal"),
+        ("D-fructose", "(3S,4R,5R)-1,3,4,5,6-pentahydroxyhexan-2-one"),
+        // Ring forms.
+        ("α-D-glucopyranose", "(2S,3R,4S,5S,6R)-6-(hydroxymethyl)oxane-2,3,4,5-tetrol"),
+        ("β-D-glucopyranose", "(2R,3R,4S,5S,6R)-6-(hydroxymethyl)oxane-2,3,4,5-tetrol"),
+        ("beta-L-glucopyranose", "(2S,3S,4R,5R,6S)-6-(hydroxymethyl)oxane-2,3,4,5-tetrol"),
+        ("D-glucopyranose", "(3R,4S,5S,6R)-6-(hydroxymethyl)oxane-2,3,4,5-tetrol"),
+        ("β-D-glucose", "(2R,3R,4S,5S,6R)-6-(hydroxymethyl)oxane-2,3,4,5-tetrol"),
+        ("β-D-ribofuranose", "(2R,3R,4S,5R)-5-(hydroxymethyl)oxolane-2,3,4-triol"),
+        ("β-D-fructofuranose", "(2R,3S,4S,5R)-2,5-bis(hydroxymethyl)oxolane-2,3,4-triol"),
+        ("β-D-fructopyranose", "(2R,3S,4R,5R)-2-(hydroxymethyl)oxane-2,3,4,5-tetrol"),
+        ("α-L-fucopyranose", "(2R,3S,4R,5S,6S)-6-methyloxane-2,3,4,5-tetrol"),
+        // Systematic names: the configurational prefixes, the one next to the stem first.
+        ("D-arabino-hex-2-ulose", "(3S,4R,5R)-1,3,4,5,6-pentahydroxyhexan-2-one"),
+        ("2-deoxy-β-D-erythro-pentofuranose", "(2R,4S,5R)-5-(hydroxymethyl)oxolane-2,4-diol"),
+        ("L-glycero-D-manno-heptose", "(2S,3S,4R,5R,6S)-2,3,4,5,6,7-hexahydroxyheptanal"),
+        // Alditols and acids.
+        ("D-glucitol", "(2R,3R,4R,5S)-hexane-1,2,3,4,5,6-hexol"),
+        ("sorbitol", "(2R,3R,4R,5S)-hexane-1,2,3,4,5,6-hexol"),
+        ("D-mannitol", "(2R,3R,4R,5R)-hexane-1,2,3,4,5,6-hexol"),
+        ("meso-galactitol", "(2R,3S,4R,5S)-hexane-1,2,3,4,5,6-hexol"),
+        ("erythritol", "(2R,3S)-butane-1,2,3,4-tetrol"),
+        ("D-gluconic acid", "(2R,3S,4R,5R)-2,3,4,5,6-pentahydroxyhexanoic acid"),
+        ("D-galacturonic acid", "(2S,3R,4S,5R)-2,3,4,5-tetrahydroxy-6-oxohexanoic acid"),
+        ("D-glucaric acid", "(2R,3S,4S,5S)-2,3,4,5-tetrahydroxyhexanedioic acid"),
+        ("D-glucono-1,5-lactone", "(3R,4S,5S,6R)-3,4,5-trihydroxy-6-(hydroxymethyl)oxan-2-one"),
+        ("methyl D-gluconate", "methyl (2R,3S,4R,5R)-2,3,4,5,6-pentahydroxyhexanoate"),
+        // Deoxy and amino sugars, glycals.
+        ("2-deoxy-D-ribose", "(3S,4R)-3,4,5-trihydroxypentanal"),
+        ("6-deoxy-L-mannose", "(2R,3R,4S,5S)-2,3,4,5-tetrahydroxyhexanal"),
+        ("D-galactosamine", "(2R,3R,4R,5R)-2-amino-3,4,5,6-tetrahydroxyhexanal"),
+        ("2-amino-2-deoxy-D-glucose", "(2R,3R,4S,5R)-2-amino-3,4,5,6-tetrahydroxyhexanal"),
+        ("2-deoxy-2-fluoro-D-mannose", "(2S,3S,4R,5R)-2-fluoro-3,4,5,6-tetrahydroxyhexanal"),
+        ("N-acetyl-D-glucosamine", "N-[(2R,3R,4S,5R)-3,4,5,6-tetrahydroxy-1-oxohexan-2-yl]acetamide"),
+        ("D-galactal", "(2R,3R,4R)-2-(hydroxymethyl)-3,4-dihydro-2H-pyran-3,4-diol"),
+        // Names of single compounds.
+        ("sucrose", "(2R,3R,4S,5S,6R)-2-{[(2S,3S,4S,5R)-3,4-dihydroxy-2,5-bis(hydroxymethyl)oxolan-2-yl]oxy}-6-(hydroxymethyl)oxane-3,4,5-triol"),
+    ] {
+        assert_eq!(name(written), systematic, "{written}");
+    }
+    // Without D or L the relative configuration alone is known: the D form with the words
+    // "or enantiomer"; "DL" is the racemate. One centre and no letter: no configuration.
+    let words = |written: &str| names::name_to_structure(written).unwrap().captions.iter().map(|c| c.text.clone()).collect::<Vec<_>>().join("|");
+    assert_eq!(words("galactose"), "or enantiomer");
+    assert_eq!(words("DL-arabinose"), "and enantiomer");
+    assert_eq!(words("D-galactose"), "");
+    assert_eq!(words("xylitol"), "");
+    assert_eq!(name("galactose"), "rel-(2R,3S,4S,5R)-2,3,4,5,6-pentahydroxyhexanal");
+    assert_eq!(name("glyceraldehyde"), "2,3-dihydroxypropanal");
+    // Names that only look like those of sugars are read as before, or not at all.
+    assert_eq!(name("pentanal"), "pentanal");
+    assert_eq!(name("dithiothreitol"), "1,4-bis(sulfanyl)butane-2,3-diol");
+    for other in ["cellulose", "D-glucopyranosose", "3-O-acetyl-D-glucitolose", "7-deoxy-D-glucose", "2-O-methyl-2-deoxy-D-glucose", "β-D-glucitol 1-phosphate-x"] {
+        assert!(names::name_to_structure(other).is_none(), "{other}");
+    }
+}
+
+/// Groups on a sugar: on its oxygen atoms ("O-"), in place of a hydroxy group ("deoxy"), on
+/// carbon ("C-"), acetals on two oxygen atoms, and what stands on the anomeric carbon atom
+/// (the group of a glycoside, the class word after a glycosyl group).
+#[test]
+fn groups_on_carbohydrates() {
+    let name = |written: &str| names::structure_names(&names::name_to_structure(written).unwrap_or_else(|| panic!("{written} doesn't read"))).0.unwrap_or_default();
+    for (written, systematic) in [
+        ("methyl β-D-galactopyranoside", "(2R,3R,4S,5R,6R)-2-(hydroxymethyl)-6-methoxyoxane-3,4,5-triol"),
+        ("ethyl-α-D-mannopyranoside", "(2S,3S,4S,5S,6R)-2-ethoxy-6-(hydroxymethyl)oxane-3,4,5-triol"),
+        ("phenyl 1-thio-β-D-glucopyranoside", "(2R,3S,4S,5R,6S)-2-(hydroxymethyl)-6-(phenylsulfanyl)oxane-3,4,5-triol"),
+        ("2,3,4,6-tetra-O-acetyl-α-D-galactopyranosyl chloride", "(2R,3R,4S,5S,6R)-4,5-bis(acetyloxy)-6-[(acetyloxy)methyl]-2-chlorooxan-3-yl acetate"),
+        ("β-D-xylopyranosyl azide", "(2R,3R,4S,5R)-2-azidooxane-3,4,5-triol"),
+        ("β-D-galactopyranosylamine", "(2R,3R,4S,5R,6R)-2-amino-6-(hydroxymethyl)oxane-3,4,5-triol"),
+        // (The methoxy group on C-3 changes the rank of the ring branches at C-4, and so its letter.)
+        ("methyl 2,3-di-O-methyl-α-D-glucopyranoside", "(2R,3R,4S,5R,6S)-2-(hydroxymethyl)-4,5,6-trimethoxyoxan-3-ol"),
+        ("methyl 6-O-(tert-butyldimethylsilyl)-β-D-glucopyranoside", "(2R,3S,4S,5R,6R)-2-({[tert-butyldi(methyl)silyl]oxy}methyl)-6-methoxyoxane-3,4,5-triol"),
+        ("ethyl 4,6-O-benzylidene-β-D-galactopyranoside", "(4aR,6R,7R,8R,8aR)-6-ethoxy-2-phenylhexahydro-2H-pyrano[3,2-d][1,3]dioxine-7,8-diol"),
+        ("1,2:5,6-di-O-isopropylidene-α-D-glucofuranose", "(3aR,5S,6S,6aR)-5-[(4R)-2,2-dimethyl-1,3-dioxolan-4-yl]-2,2-dimethyltetrahydro-2H-furo[2,3-d][1,3]dioxol-6-ol"),
+        ("1,6-anhydro-β-D-mannopyranose", "(1R,2S,3S,4S,5R)-6,8-dioxabicyclo[3.2.1]octane-2,3,4-triol"),
+        ("methyl 2-azido-2-deoxy-β-D-glucopyranoside", "(2R,3S,4R,5R,6R)-5-azido-2-(hydroxymethyl)-6-methoxyoxane-3,4-diol"),
+        ("methyl 6-bromo-6-deoxy-α-D-glucopyranoside", "(2S,3S,4S,5R,6S)-2-(bromomethyl)-6-methoxyoxane-3,4,5-triol"),
+        ("2-C-methyl-D-erythritol", "(2S,3R)-2-methylbutane-1,2,3,4-tetrol"),
+        ("5-thio-D-glucopyranose", "(3R,4S,5S,6R)-6-(hydroxymethyl)thiane-2,3,4,5-tetrol"),
+        // Two like groups on one carbon atom: one in place of the hydroxy group, one of the
+        // hydrogen atom; the carbon atom is no centre of the configurational prefix.
+        ("2-deoxy-2,2-difluoro-β-D-erythro-pentofuranose", "(2R,4R,5R)-3,3-difluoro-5-(hydroxymethyl)oxolane-2,4-diol"),
+        ("D-mannose 6-phosphate", "(2R,3R,4S,5S)-2,3,4,5-tetrahydroxy-6-oxohexyl dihydrogen phosphate"),
+        ("α-D-galactopyranosyl phosphate", "(2R,3R,4S,5R,6R)-3,4,5-trihydroxy-6-(hydroxymethyl)oxan-2-yl dihydrogen phosphate"),
+        ("3,4-di-O-acetyl-L-rhamnal", "(2S,3S,4S)-3-(acetyloxy)-2-methyl-3,4-dihydro-2H-pyran-4-yl acetate"),
+    ] {
+        assert_eq!(name(written), systematic, "{written}");
+    }
+    // The same drawing from two ways of writing a name.
+    for (one, other) in [
+        ("4-O-β-D-galactopyranosyl-D-glucopyranose", "lactose"),
+        ("4-O-(β-D-galactopyranosyl)-D-glucopyranose", "lactose"),
+        ("α-D-glucopyranosyl α-D-glucopyranoside", "trehalose"),
+        ("2-acetamido-2-deoxy-β-D-glucopyranose", "2-(acetylamino)-2-deoxy-β-D-glucopyranose"),
+        ("methyl 2,3,4-tri-O-benzyl-α-D-glucopyranoside", "methyl 2,3,4-tris-O-(phenylmethyl)-α-D-glucopyranoside"),
+        ("methyl 2-O-tosyl-α-D-glucopyranoside", "methyl 2-O-(4-methylbenzenesulfonyl)-α-D-glucopyranoside"),
+        ("6-deoxy-α-L-galactopyranose", "α-L-fucopyranose"),
+        ("2-deoxy-D-arabino-hexose", "2-deoxy-D-glucose"),
+        ("D-glucitol", "L-gulitol"),
+        // A glycal as the anhydro alditol with its double bond.
+        ("1,5-anhydro-2-deoxy-D-lyxo-hex-1-enitol", "D-galactal"),
+    ] {
+        assert_eq!(name(one), name(other), "{one} and {other}");
+    }
+}
+
+/// A glycosyl group among the prefixes of another name: the rest of the name is read with
+/// the group's place marked, and the sugar is put there.
+#[test]
+fn glycosyl_groups_in_other_names() {
+    let name = |written: &str| names::structure_names(&names::name_to_structure(written).unwrap_or_else(|| panic!("{written} doesn't read"))).0.unwrap_or_default();
+    for (written, systematic) in [
+        ("1-(β-D-ribofuranosyl)uracil", "1-[(2R,3R,4S,5R)-3,4-dihydroxy-5-(hydroxymethyl)oxolan-2-yl]-1,3-dihydropyrimidine-2,4-dione"),
+        ("9-(β-D-ribofuranosyl)adenine", "(2R,3R,4S,5R)-2-(6-amino-9H-purin-9-yl)-5-(hydroxymethyl)oxolane-3,4-diol"),
+        ("9-β-D-arabinofuranosyladenine", "(2R,3S,4S,5R)-2-(6-amino-9H-purin-9-yl)-5-(hydroxymethyl)oxolane-3,4-diol"),
+        ("6-chloro-9-(β-D-ribofuranosyl)purine", "(2R,3R,4S,5R)-2-(6-chloro-9H-purin-9-yl)-5-(hydroxymethyl)oxolane-3,4-diol"),
+        ("N-(β-D-glucopyranosyl)acetamide", "N-[(2R,3R,4S,5S,6R)-3,4,5-trihydroxy-6-(hydroxymethyl)oxan-2-yl]acetamide"),
+        ("1-(β-D-galactopyranosyl)-1H-1,2,3-triazole", "(2R,3R,4S,5R,6R)-2-(hydroxymethyl)-6-(1H-1,2,3-triazol-1-yl)oxane-3,4,5-triol"),
+        // In a ring system that is still open where the sugar is written (the numbers of the
+        // ring bonds are kept apart).
+        ("1-[2-hydroxy-3-(2,3,4,6-tetra-O-benzyl-β-D-glucopyranosyl)phenyl]ethan-1-one", "1-(2-hydroxy-3-{(2S,3S,4R,5R,6R)-3,4,5-tris(benzyloxy)-6-[(benzyloxy)methyl]oxan-2-yl}phenyl)ethan-1-one"),
+    ] {
+        assert_eq!(name(written), systematic, "{written}");
+    }
+    for (one, other) in [
+        ("thymidine", "1-(2-deoxy-β-D-erythro-pentofuranosyl)thymine"),
+        ("cytidine", "1-(β-D-ribofuranosyl)cytosine"),
+        ("guanosine", "9-(β-D-ribofuranosyl)guanine"),
+        ("uridine", "1-(β-D-ribofuranos-1-yl)uracil"),
+    ] {
+        assert_eq!(name(one), name(other), "{one} and {other}");
+    }
+    // The nucleobases with groups on them.
+    assert_eq!(name("1-methyluracil"), "1-methyl-1,3-dihydropyrimidine-2,4-dione");
+    assert_eq!(name("9-ethyladenine"), "9-ethyl-9H-purin-6-amine");
+    // A letter locant: a ring nitrogen atom by its number, the amino group by "N".
+    assert_eq!(name("N9-propyladenine"), "9-propyl-9H-purin-6-amine");
+    assert_eq!(name("N6-propyladenine"), "N-propyl-9H-purin-6-amine");
+    assert_eq!(name("N3-ethyluracil"), "3-ethyl-1,3-dihydropyrimidine-2,4-dione");
+    assert_eq!(name("7-ethyladenine"), "7-ethyl-7H-purin-6-amine");
+}
+
+/// A sugar drawn with its configuration gets its usual name; of two names for one compound
+/// the first in the alphabet is given (P-102.4). A drawing with another configuration than
+/// the one a name of the table stands for does not get that name.
+#[test]
+fn drawn_carbohydrates_get_usual_names() {
+    let usual = |written: &str| names::structure_names(&names::name_to_structure(written).unwrap_or_else(|| panic!("{written} doesn't read"))).1;
+    for (written, given) in [
+        ("D-galactose", "D-galactose"),
+        ("L-xylose", "L-xylose"),
+        ("α-D-mannopyranose", "α-D-mannopyranose"),
+        ("β-L-arabinopyranose", "β-L-arabinopyranose"),
+        ("D-galactopyranose", "D-galactopyranose"),
+        ("β-D-ribofuranose", "β-D-ribofuranose"),
+        ("α-D-fructofuranose", "α-D-fructofuranose"),
+        ("D-tagatose", "D-tagatose"),
+        ("6-deoxy-L-mannose", "L-rhamnose"),
+        ("D-mannitol", "D-mannitol"),
+        ("L-gulitol", "D-glucitol"),
+        ("D-lyxitol", "D-arabinitol"),
+        ("galactitol", "meso-galactitol"),
+        ("D-mannonic acid", "D-mannonic acid"),
+        ("D-galacturonic acid", "D-galacturonic acid"),
+        ("L-gularic acid", "D-glucaric acid"),
+        ("L-glyceraldehyde", "L-glyceraldehyde"),
+        // With the words beside the drawing.
+        ("mannose", "mannose"),
+        ("DL-mannose", "DL-mannose"),
+        ("β-DL-galactopyranose", "β-DL-galactopyranose"),
+        ("sucrose", "sucrose"),
+    ] {
+        assert_eq!(usual(written).as_deref(), Some(given), "{written}");
+    }
+    let of = |smiles: &str| names::structure_names(&formats::parse_smiles(smiles).unwrap()).1;
+    // Without configuration the table's name stays; with another configuration it goes.
+    assert_eq!(of("Nc1ncnc2n(cnc12)C1OC(CO)C(O)C1O").as_deref(), Some("adenosine"));
+    assert_eq!(of("Nc1ncnc2n(cnc12)[C@@H]1O[C@H](CO)[C@@H](O)[C@H]1O").as_deref(), Some("adenosine"));
+    assert_eq!(of("Nc1ncnc2n(cnc12)[C@H]1O[C@H](CO)[C@@H](O)[C@H]1O"), None);
+    // (A pyranose with one centre left open is no sugar by name.)
+    assert_eq!(of("OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)C1O"), None);
+    // The pentitols with a plane of symmetry differ in a centre the systematic name does not
+    // tell (r or s), so they get no usual name.
+    assert_eq!(usual("xylitol"), None);
+    // Every name given is read back as the structure it was given to.
+    let systematic = |written: &str| names::name_to_structure(written).and_then(|d| names::structure_names(&d).0);
+    let mut given = 0;
+    for written in crate::carbohydrate::candidate_names() {
+        let Some(u) = usual(&written) else { continue };
+        assert_eq!(systematic(&u), systematic(&written), "{u}, given to {written}");
+        given += 1;
+    }
+    assert!(given > 300, "{given}");
+}

@@ -234,6 +234,10 @@ pub fn name_to_structure(name: &str) -> Option<Doc> {
     if let Some(d) = crate::peptide::read(name) {
         return Some(d);
     }
+    // A carbohydrate name (P-102): "β-D-glucopyranose", "methyl α-D-mannopyranoside".
+    if let Some(d) = crate::carbohydrate::read(name) {
+        return Some(d);
+    }
     // D, L and DL before the name of an amino acid (P-103.1.3): "L-alanine", "DL-leucine".
     if let Some(d) = crate::aminoacid::read(name, &|n, pairs| crate::iupac::read_relative(pairs, || name_to_structure_written(n))) {
         return Some(d);
@@ -2390,7 +2394,7 @@ fn structure_names_whole(d: &Doc) -> (Option<String>, Option<String>) {
         plain.captions.retain(|c| crate::relative::kind_of_words(&c.text).is_none());
         return match crate::relative::cited(&plain, &|x| structure_names(x).0) {
             // (An amino acid keeps a usual name: "DL-alanine".)
-            Some((_, n)) => (Some(format!("{}-{}", kind.prefix(), n)), structure_names(&plain).1.and_then(|t| crate::aminoacid::usual_with_words(&t, kind))),
+            Some((_, n)) => (Some(format!("{}-{}", kind.prefix(), n)), structure_names(&plain).1.and_then(|t| crate::aminoacid::usual_with_words(&t, kind).or_else(|| crate::carbohydrate::usual_with_words(&t, kind)))),
             None => structure_names(&plain),
         };
     }
@@ -2535,6 +2539,8 @@ fn structure_names_plain(d: &Doc) -> (Option<String>, Option<String>) {
         .map(|(name, _)| name.to_string());
     // An amino acid drawn with its configuration: "L-alanine" (P-103.1.3).
     let trivial = trivial.and_then(|t| crate::aminoacid::usual(&d, t));
+    // A monosaccharide drawn with its configuration: "D-glucose", "β-D-glucopyranose" (P-102).
+    let trivial = crate::carbohydrate::usual(&d, iupac.as_deref(), trivial);
     let trivial = trivial.or_else(|| (iupac.as_deref() == Some(crate::complex::FERROCENE)).then(|| "ferrocene".to_string()));
     // A trivial name that is the systematic name itself ("benzene", "naphthalene") is shown once.
     let trivial = trivial.filter(|t| iupac.as_deref().is_none_or(|i| !i.eq_ignore_ascii_case(t)));
