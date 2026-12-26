@@ -252,7 +252,7 @@ fn cation_word_or_base(w: &str, basey: bool) -> Option<CatWord> {
         return Some(CatWord { cat, count: None, q });
     }
     // An organic cation: "1-methylpyridin-1-ium", "1-ethyl-3-methyl-1H-imidazol-3-ium".
-    if q.is_none() && base.len() > 6 && (base.ends_with("ium") || basey || (base.starts_with(|c: char| c.is_ascii_digit() || c == 'n') && base.trim_end_matches([')', ']', '}']).ends_with("ium"))) {
+    if q.is_none() && base.len() > 6 && (base.ends_with("ium") || basey || base.trim_end_matches([')', ']', '}']).ends_with("ium")) {
         if let Some((smi, charge)) = organic_cation(base, basey) {
             return Some(CatWord { cat: Cat::Organic(smi, charge), count: None, q: Some(charge) });
         }
@@ -314,6 +314,9 @@ fn anion_words(s: &str, orig: &str) -> Option<Anion> {
 /// The acid (or alcohol) an organic anion comes from: "benzoate" → benzoic acid,
 /// "hexanoate" → hexanoic acid, "phenolate" / "phenoxide" → phenol.
 fn organic_anion(s: &str) -> Option<Anion> {
+    // ("ethane-1,2-bis(olate)" is read as "ethane-1,2-diolate", P-72.2.2.2.2.)
+    let plain = crate::iupac::ion_suffix_plain(s);
+    let s: &str = &plain;
     let low = s.to_lowercase();
     let (keep, s) = if low.starts_with("dihydrogen ") {
         (2, &s[11..])
@@ -1161,7 +1164,8 @@ fn name_cation(p: &Doc, q: i32) -> Option<String> {
     // An organic cation by its "-ium" name.
     if p.atoms.len() > 1 && p.atoms.iter().any(|a| a.el == elements::C) {
         // (Also a multiplicative name of cation units: "1,1′-methylenedi(pyridin-1-ium)".)
-        return crate::iupac::structure_to_name(p).filter(|n| n.ends_with("ium") || (n.contains('′') && n.trim_end_matches([')', ']', '}']).ends_with("ium")));
+        // (And a suffix multiplied with "bis": "ethane-1,2-bis(aminium)", P-73.1.2.2.)
+        return crate::iupac::structure_to_name(p).filter(|n| n.trim_end_matches([')', ']', '}']).ends_with("ium"));
     }
     if p.atoms.len() == 1 {
         let z = p.atoms[0].el;
@@ -1333,7 +1337,7 @@ fn name_anion(p: &Doc, q: i32) -> Option<String> {
         (acid_sites(&acid, alcohol).len() + [16, 34, 52].iter().map(|&e| acid_sites_of(&acid, false, e).len()).sum::<usize>()) as i32 - q
     };
     if keep == 0 {
-        return Some(base);
+        return Some(crate::iupac::ion_suffix_multiplier(base));
     }
     // An acid salt of a polybasic organic acid, and a monosalt of a polyol: the group that keeps
     // its hydrogen is cited as a prefix on the anion's own name, which is the preferred form —

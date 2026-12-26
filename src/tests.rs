@@ -4081,10 +4081,10 @@ fn onium_centres_with_a_double_bond_and_protonated_nitriles() {
         let d = formats::expand_labels(&formats::parse_smiles(smiles).unwrap());
         assert_eq!(names::structure_names(&d).0.as_deref(), Some(name), "{smiles}");
     }
-    // Both charges of a doubly protonated acid would not show in one onium name, so that ion
-    // is left unnamed rather than named as if it carried one.
-    let d = formats::expand_labels(&formats::parse_smiles("[OH2+]C(C)=[OH+]").unwrap());
-    assert_eq!(names::structure_names(&d).0, None);
+    // Both charges of a doubly protonated acid show in the name: the second centre is a
+    // prefix on the first (P-73.7).
+    let d = formats::expand_labels(&formats::parse_smiles("[OH2+]C(CCC)=[OH+]").unwrap());
+    assert_eq!(names::structure_names(&d).0.as_deref(), Some("(1-oxidaniumylbutylidene)oxidanium"));
 }
 
 #[test]
@@ -10068,4 +10068,80 @@ fn names_in_other_styles_keep_their_configuration() {
     let d = crate::names::name_to_structure("N-((S)-1-phenylethyl)acetamide").unwrap();
     assert!(d.atoms.iter().all(|a| a.tags == 0));
     assert!(!formats::write_smiles_stereo(&d).contains('!'));
+}
+
+/// Ions (P-72 to P-75): anions and cations of λ hydrides, groups joined by a triple bond,
+/// acid anions and acylium ions, two charges on one atom, "-ium" beside "-ylium", ionic
+/// prefixes and the choice of the parent ion. Each name is also read back.
+#[test]
+fn ions_of_the_blue_book_chapter_seven() {
+    let name = |d: &crate::doc::Doc| crate::names::structure_names(d).0;
+    for (smiles, want) in [
+        // Ions of a λ hydride, and a halogen on an onium centre.
+        ("C[S+](Cl)(Cl)(Cl)Cl", "tetrachloro(methyl)-λ⁴-sulfanium"),
+        ("C[Cl+]Br", "bromo(methyl)chloranium"),
+        ("CC[S-]=O", "ethyl(oxo)-λ⁴-sulfanide"),
+        // A group joined by a triple bond.
+        ("CC#[SiH]", "ethylidynesilane"),
+        ("CC#P", "ethylidynephosphane"),
+        ("CCC#[O+]", "propylidyneoxidanium"),
+        // The anion of an acid takes the acid's name.
+        ("CCCC(=O)O[O-]", "butaneperoxoate"),
+        ("c1ccccc1P([O-])c1ccccc1", "diphenylphosphinite"),
+        ("CC(=N)[O-]", "ethanimidate"),
+        // Anions of a chain of chalcogens and of hydrazine.
+        ("CCOOO[O-]", "ethyltetraoxidanide"),
+        ("CN[NH-]", "2-methylhydrazin-1-ide"),
+        ("CCC(=O)N[N-2]", "2-propanoylhydrazine-1,1-diide"),
+        // Cations short of a bond: in a ring, twice on one atom, on two atoms.
+        ("C1CCC[As+]12CCCCC2", "5λ⁵-arsaspiro[4.5]decan-5-ylium"),
+        ("O=C1CCCC(=O)[N+]1", "2,6-dioxopiperidin-1-ylium"),
+        ("CCN([N+2])CC", "2,2-diethylhydrazine-1,1-bis(ylium)"),
+        ("CCC[N+2]", "propylazanebis(ylium)"),
+        ("[CH+]1[CH+]C=CC1", "cyclopent-3-ene-1,2-bis(ylium)"),
+        ("CC(=O)N[NH+]", "2-acetylhydrazin-1-ylium"),
+        ("[I+]1C=CC=C1", "1λ³-iodol-1-ylium"),
+        ("Cc1ccc2cc3ccccc3[o+]c2c1", "3-methylxanthylium"),
+        // A cationic suffix cited twice.
+        ("N#[N+]c1cccc(c1)[N+]#N", "benzene-1,3-bis(diazonium)"),
+        ("[O-][N+](=O)c1cccc(c1)[N+]#N", "3-nitrobenzene-1-diazonium"),
+        ("[NH+]#CCCCC#[NH+]", "pentanebis(nitrilium)"),
+        ("[NH+]#Cc1cccc(c1)C#[NH+]", "benzene-1,3-bis(carbonitrilium)"),
+        ("[NH3+]CCC[NH3+]", "propane-1,3-bis(aminium)"),
+        ("[O-]CCC[O-]", "propane-1,3-bis(olate)"),
+        ("[O-]CCC[O-].[Na+].[Na+]", "disodium propane-1,3-bis(olate)"),
+        // "-ium" and "-ylium" in one name; a cation as a prefix on a senior one or on a radical.
+        ("CC[N+]1(CC)CC[N+]CC1", "4,4-diethylpiperazin-4-ium-1-ylium"),
+        ("CC[O+]=C1CC[C+](C)CC1", "4-(ethyloxidaniumylidene)-1-methylcyclohexylium"),
+        ("[OH2+]C(CC)=[OH+]", "(1-oxidaniumylpropylidene)oxidanium"),
+        ("[O+]#CC[CH2]", "3-(oxidaniumylidyne)propyl"),
+        ("CC[S+](CC)CCCC[N+](C)(C)C", "4-(diethylsulfaniumyl)-N,N,N-trimethylbutan-1-aminium"),
+        ("C[S+](C)CCCC[P+](C)(C)C", "[4-(dimethylsulfaniumyl)butyl]tri(methyl)phosphanium"),
+        // Acylium ions of sulfur and phosphorus acids.
+        ("CC[S+]=O", "ethanesulfinylium"),
+        ("C[S+](=O)=O", "methanesulfonylium"),
+        ("CC[P+](=O)CC", "diethylphosphinoylium"),
+        // An anion as a prefix on a senior anion.
+        ("[SiH2-]CCC[PH-]", "(3-silanidylpropyl)phosphanide"),
+        ("[PH-]CCC[AsH3-]", "(3-phosphanidylpropyl)arsanuide"),
+        ("[O-]C(=O)CCc1ccccc1C(=O)[O-]", "2-(2-carboxylatoethyl)benzoate"),
+        // A radical on the anion of a hydrazine.
+        ("CS(=O)(=O)N[N-]", "2-(methanesulfonyl)hydrazin-1-id-1-yl"),
+    ] {
+        let d = formats::parse_smiles(smiles).unwrap();
+        assert_eq!(name(&d).as_deref(), Some(want), "{smiles}");
+        let back = crate::names::name_to_structure(want).unwrap_or_else(|| panic!("{want} is not read"));
+        assert_eq!(name(&back).as_deref(), Some(want), "{want} read back");
+    }
+    // Spellings the reader takes besides the ones written.
+    for (other, want) in [
+        ("propane-1,3-diolate", "propane-1,3-bis(olate)"),
+        ("propane-1,3-diaminium", "propane-1,3-bis(aminium)"),
+        ("disodium propane-1,3-diolate", "disodium propane-1,3-bis(olate)"),
+        ("1H-1λ³-iodol-1-ylium", "1λ³-iodol-1-ylium"),
+        ("3-methyl-10λ⁴-xanthen-10-ylium", "3-methylxanthylium"),
+    ] {
+        let d = crate::names::name_to_structure(other).unwrap_or_else(|| panic!("{other} is not read"));
+        assert_eq!(name(&d).as_deref(), Some(want), "{other}");
+    }
 }

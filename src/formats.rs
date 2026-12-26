@@ -259,6 +259,12 @@ fn parse_smiles_with(s: &str, orient: Option<&dyn Fn(&mut Doc)>) -> Result<Doc, 
                 d.atoms[k].hydrogens = Some(*h as u8);
                 continue;
             }
+            // Two charges on one atom that is short of two bonds, four hydrogens fewer than
+            // its count: "CC[N+2]" is the ethylazanebis(ylium) ion (P-73.2.3.4).
+            if imp - *h == 4 && d.atoms[k].charge == 2 && d.atoms[k].radical == 0 && d.atoms[k].label.is_none() && (0..=4).contains(h) && matches!(d.atoms[k].el, 7 | 15 | 33) {
+                d.atoms[k].hydrogens = Some(*h as u8);
+                continue;
+            }
             if imp > *h && d.atoms[k].label.is_none() {
                 let diff = imp - h;
                 if d.atoms[k].el == elements::C || d.atoms[k].el == elements::N || d.atoms[k].el == elements::O || (diff == 1 && !elements::valences(d.atoms[k].el).is_empty()) {

@@ -13,6 +13,25 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.179
+
+Ions (P-72 to P-75): anions, cations, zwitterions and radical ions. Of the 316 ion structures in the local Blue Book test set, 296 are now named (270 before) and 222 get exactly the preferred name (186 before); 268 of the book's own names are read (240 before).
+
+- Ions of a λ hydride, and halogens on an onium centre: "tetrachloro(methyl)-λ⁴-sulfanium", "bromo(methyl)chloranium", "ethyl(oxo)-λ⁴-sulfanide".
+- A group joined by a triple bond is a prefix ending in "ylidyne", in names and in the reader: "ethylidynesilane", "ethylidynephosphane", "propylidyneoxidanium".
+- The anion of an acid takes the acid's name (P-72.2.2.2.1): "butaneperoxoate", "diphenylphosphinite", "ethanimidate".
+- Anions of a chain of chalcogens and of hydrazine: "ethyltetraoxidanide", "2-methylhydrazin-1-ide", "2-propanoylhydrazine-1,1-diide", and the radical "2-(methanesulfonyl)hydrazin-1-id-1-yl".
+- Cations that have lost a hydride ion (P-73.2): a ring nitrogen with two bonds is "-ylium", not "-ium" ("2,6-dioxopiperidin-1-ylium"); "2-acetylhydrazin-1-ylium"; "5λ⁵-arsaspiro[4.5]decan-5-ylium"; two charges on two atoms or on one, "cyclopent-3-ene-1,2-bis(ylium)", "propylazanebis(ylium)", "2,2-diethylhydrazine-1,1-bis(ylium)". A SMILES atom written "[N+2]" keeps the hydrogen count it states.
+- "-ium" and "-ylium" in one name (P-73.5.2): "4,4-diethylpiperazin-4-ium-1-ylium".
+- A cationic suffix cited more than once: "benzene-1,3-bis(diazonium)", "pentanebis(nitrilium)", "benzene-1,3-bis(carbonitrilium)". A doubly protonated dinitrile was named as the neutral dinitrile; that wrong name is gone.
+- Acylium ions of sulfur, phosphorus and arsenic acids (P-73.2.3.1): "ethanesulfinylium", "methanesulfonylium", "diethylphosphinoylium".
+- Of two unlike onium centres the parent is the one that comes first in the order N, P, As, Sb, Bi, O, S, Se, Te, and the other is a prefix on it (P-73.7): "4-(diethylsulfaniumyl)-N,N,N-trimethylbutan-1-aminium", "[4-(dimethylsulfaniumyl)butyl]tri(methyl)phosphanium". These were named on the sulfur centre.
+- A cation as a prefix on a senior cation or on a radical: "(1-oxidaniumylpropylidene)oxidanium", "4-(ethyloxidaniumylidene)-1-methylcyclohexylium", "3-(oxidaniumylidyne)propyl". The doubly protonated acid had no name.
+- An anion as a prefix on a senior anion (P-72.7): "(3-silanidylpropyl)phosphanide", "(3-phosphanidylpropyl)arsanuide", "2-(2-carboxylatoethyl)benzoate".
+- The suffixes "olate", "thiolate", "selenolate", "tellurolate" and "aminium" are multiplied with "bis", "tris" (P-72.2.2.2.2, P-73.1.1.2): "propane-1,3-bis(olate)", "propane-1,3-bis(aminium)", and in salts "disodium propane-1,3-bis(olate)". The names "…diolate" and "…diaminium", which Formula gave until now, are still read.
+- Retained names of Table 7.5: "xanthylium" and "thioxanthylium" are given ("3-methylxanthylium"); "selenoxanthylium" and "telluroxanthylium" are read. The "-ylium" cation of a λ ring atom is named without the indicated hydrogen it has lost: "1λ³-iodol-1-ylium", not "1H-1λ³-iodol-1-ylium", which is still read.
+- Not done yet: an anionic centre in the parent beside an anionic suffix ("…-1-ide-4-sulfonate"), λ ring anions, a few dipolar compounds named as oxides, sulfides or imides of a parent, tellurium ring cations, and the amidium and uronium names, which are not read.
+
 ## 0.0.178
 
 Name to Structure keeps the configuration of names written in other styles than Formula's own. Until now a stereodescriptor was placed through the name and numbering Formula itself gives the structure, so a name as ChemDraw, CAS or a journal writes it, "(E)-1-chloro-4-(prop-1-en-1-yl)benzene" or "N-((S)-1-phenylethyl)acetamide", was drawn without its configuration. The reader now carries each descriptor to the atoms it speaks of by the name's own numbering. Of 3,832 published names that state a configuration, 1,768 were drawn so that Formula gives the published structure's name; 3,752 are now, 25 more have the same descriptors under another name, and no name in the set is drawn with letters other than those of the published structure.
