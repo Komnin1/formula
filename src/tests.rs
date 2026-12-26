@@ -10457,3 +10457,70 @@ fn names_built_on_amino_acids() {
     // "benzyloxy" is a group on a group, written in parentheses (P-16.5.1).
     assert_eq!(name("2-benzyloxyethan-1-ol"), "2-(benzyloxy)ethan-1-ol");
 }
+
+/// Acid groups of sulfur and selenium as prefixes beside a senior group, their acid halides,
+/// and hydroxylamine with groups on its oxygen (P-65.3.2, P-65.5.1, P-66.1.1.4.2, P-66.3.2.1,
+/// P-68.3.1.1.1); thiols of silane and germane (P-68.2.5); the vowel a multiplying prefix
+/// loses before "-ol", "-one" and "-amine" (P-16.7.1 c).
+#[test]
+fn sulfur_acid_prefixes_and_hydroxylamines() {
+    for (smiles, name) in [
+        ("CN(C)S(=O)c1ccc(cc1)C(O)=O", "4-[(dimethylamino)sulfinyl]benzoic acid"),
+        ("NS(=O)c1ccc(cc1)S(O)(=O)=O", "4-(aminosulfinyl)benzene-1-sulfonic acid"),
+        ("NNS(=O)c1ccc(cc1)C(O)=O", "4-(hydrazinesulfinyl)benzoic acid"),
+        ("CNNS(=O)(=O)CC(O)=O", "(2-methylhydrazine-1-sulfonyl)acetic acid"),
+        ("CS(=S)N(C)CC(O)=O", "[(methanesulfinothioyl)(methyl)amino]acetic acid"),
+        ("COS(=S)c1ccc(cc1)C(O)=O", "4-(methoxysulfinothioyl)benzoic acid"),
+        ("CCS(=O)(=S)c1ccc(cc1)C(O)=O", "4-(ethanesulfonothioyl)benzoic acid"),
+        ("CS(=S)c1ccccc1", "(methanesulfinothioyl)benzene"),
+        ("CCSS(=O)(=O)c1ccc(cc1)C(=O)OC", "methyl 4-[(ethylsulfanyl)sulfonyl]benzoate"),
+        ("CCOS(=O)OCCC(O)=O", "3-[(ethoxysulfinyl)oxy]propanoic acid"),
+        ("C[Se](=O)Cl", "methaneseleninyl chloride"),
+        ("c1ccccc1[Te](=O)Br", "benzenetellurinyl bromide"),
+        // Hydroxylamine: acyl groups of sulfur acids on the oxygen; a carbon acyl group there
+        // makes a ketone; a second nitrogen makes an amine.
+        ("CCS(=O)ON", "O-(ethanesulfinyl)hydroxylamine"),
+        ("Cc1ccc(cc1)S(=O)(=O)ON", "O-(4-methylbenzene-1-sulfonyl)hydroxylamine"),
+        ("NOC(=O)CC", "1-(aminooxy)propan-1-one"),
+        ("CC(=O)ONCC", "1-[(ethylamino)oxy]ethan-1-one"),
+        // Beside a senior group the acyloxy group is a prefix on the nitrogen.
+        ("CC(=O)ONC(=O)OC", "methyl (acetyloxy)carbamate"),
+        ("COC(=O)N(C)OC(=O)c1ccccc1", "methyl (benzoyloxy)(methyl)carbamate"),
+        ("CC(=O)ON(C)CC(O)=O", "[(acetyloxy)(methyl)amino]acetic acid"),
+        ("CC(=O)ONc1ccc(cc1)C(=O)OC", "methyl 4-[(acetyloxy)amino]benzoate"),
+        ("NONCC", "N-(aminooxy)ethanamine"),
+        ("SNC(=O)CC", "N-sulfanylpropanamide"),
+        ("CCSN", "S-ethyl(thiohydroxylamine)"),
+        // A ring nitrogen keeps the ester name, an oxime its imine name.
+        ("CC(=O)ON1C(=O)CCC1=O", "2,5-dioxopyrrolidin-1-yl acetate"),
+        ("CC(=O)ON=C(C)C", "N-(acetyloxy)propan-2-imine"),
+        ("CP(=[Te])(C)C", "trimethyl-λ⁵-phosphanetellone"),
+        ("C[SiH2]S", "methylsilanethiol"),
+        ("C[Si](C)(S)S", "dimethylsilanedithiol"),
+        ("C[Sn](C)(C)S", "trimethylstannanethiol"),
+        ("O=C1C(=O)C(=O)C1=O", "cyclobutane-1,2,3,4-tetrone"),
+        ("OC1C(O)C(O)C(O)C1O", "cyclopentane-1,2,3,4,5-pentol"),
+        ("NC1C(N)C(N)C1N", "cyclobutane-1,2,3,4-tetramine"),
+        ("O=C1CC(=O)CC(=O)C1", "cyclohexane-1,3,5-trione"),
+    ] {
+        let d = formats::expand_labels(&formats::parse_smiles(smiles).unwrap());
+        assert_eq!(names::structure_names(&d).0.as_deref(), Some(name), "{smiles}");
+        let back = names::name_to_structure(name).unwrap_or_else(|| panic!("{name} doesn't read"));
+        assert!(names::same_structure(&formats::expand_labels(&back), &d), "{name} reads as another structure");
+    }
+    // The reader takes the forms with the vowel as well, and the older group names.
+    for (typed, smiles) in [
+        ("cyclobutane-1,2,3,4-tetraone", "O=C1C(=O)C(=O)C1=O"),
+        ("cyclopentane-1,2,3,4,5-pentaol", "OC1C(O)C(O)C(O)C1O"),
+        ("(hydrazinylsulfonyl)acetic acid", "NNS(=O)(=O)CC(O)=O"),
+        ("(methoxycarbonyl)amino acetate", "CC(=O)ONC(=O)OC"),
+        ("dimethylamino acetate", "CC(=O)ON(C)C"),
+    ] {
+        let d = formats::expand_labels(&formats::parse_smiles(smiles).unwrap());
+        let back = names::name_to_structure(typed).unwrap_or_else(|| panic!("{typed} doesn't read"));
+        assert!(names::same_structure(&formats::expand_labels(&back), &d), "{typed} reads as another structure");
+    }
+    // The other languages keep the vowel.
+    let d = formats::expand_labels(&formats::parse_smiles("O=C1C(=O)C(=O)C1=O").unwrap());
+    assert_eq!(crate::localname::names(crate::localname::grammar("ru"), || names::structure_names(&d)).0.as_deref(), Some("циклобутан-1,2,3,4-тетраон"));
+}

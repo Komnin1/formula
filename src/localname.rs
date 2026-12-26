@@ -150,6 +150,12 @@ pub fn spelling(prefix: &str) -> String {
 /// the systematic one can't be written in `g`. `name` works the two names out.
 pub fn names(g: Option<&'static Grammar>, name: impl Fn() -> (Option<String>, Option<String>)) -> (Option<String>, Option<String>) {
     let Some(g) = g else { return name() };
+    // The other languages are written from the English name with every "a" of its multiplying
+    // prefixes in place ("tetraone"), which English itself elides (P-16.7.1 c).
+    let name = || {
+        let (i, u) = name();
+        (i.map(|n| crate::iupac::restore_suffix_a(&n)), u)
+    };
     // The English form with counted anions ("calcium diacetate") has no settled form in the
     // other languages yet.
     let name = || crate::salts::with_uncounted_anions(&name);

@@ -1,6 +1,6 @@
 [package]
 name = "formula"
-version = "0.0.181"
+version = "0.0.182"
 edition = "2024"
 description = "A desktop editor for chemical structures and reactions"
 authors = ["Arkadiy Bazhin"]

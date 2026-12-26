@@ -2368,6 +2368,13 @@ pub fn italic_positions(name: &str) -> Vec<usize> {
 /// structure, and the trivial name when it is a well-known compound ("2-acetoxybenzoic acid",
 /// "aspirin"). Either may be missing.
 pub fn structure_names(d: &Doc) -> (Option<String>, Option<String>) {
+    // The finished name elides the "a" of a multiplying prefix before a suffix that begins
+    // with "a" or "o": "tetrone", "hexol", "tetramine" (P-16.7.1 c).
+    let (iupac, usual) = structure_names_whole(d);
+    (iupac.map(|n| crate::iupac::elide_suffix_a(&n)), usual)
+}
+
+fn structure_names_whole(d: &Doc) -> (Option<String>, Option<String>) {
     if d.atoms.is_empty() {
         return (None, None);
     }

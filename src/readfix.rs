@@ -85,6 +85,9 @@ fn omitted_locants(s: &str) -> String {
 /// a missing space after an ester's alkyl group ("methyl-4-(…)benzoate"), and ChemDraw's
 /// "1,1-dioxido" for a ring S(=O)₂ or P=O in a name with no cation ("1,1-dioxo").
 pub fn pre(name: &str) -> String {
+    // "tetrone", "hexol", "tetramine": the "a" a multiplying prefix loses before a suffix that
+    // begins with "a" or "o" is put back (P-16.7.1 c); the reader's own forms keep it.
+    let name = &crate::iupac::restore_suffix_a(name);
     let s = ester_space(name);
     if s.contains("ium") || s.contains(' ') && !s.ends_with("oate") && !s.ends_with("sulfonate") && !s.ends_with("carboxylate") {
         return s;

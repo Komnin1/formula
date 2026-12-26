@@ -2074,7 +2074,7 @@ pub fn name_to_smiles(name: &str) -> Option<String> {
             return Some(smi);
         }
     }
-    if norm.ends_with("hydroxylamine") {
+    if norm.ends_with("hydroxylamine") || norm.ends_with("(thiohydroxylamine)") {
         if let Some(smi) = read_hydroxylamine(&norm) {
             return Some(smi);
         }
@@ -2943,7 +2943,17 @@ fn name_to_smiles_inner(name: &str) -> Option<String> {
     for (end, sym, val) in HYDRIDES {
         // With OH on the atom: "methyl(diphenyl)silanol", "dimethylsilanediol".
         let stem = end.strip_suffix('e').unwrap_or(end);
-        for (suffix, oh) in [(end.to_string(), 0), (format!("{}ol", stem), 1), (format!("{}diol", end), 2), (format!("{}triol", end), 3)] {
+        // And with SH, SeH or TeH on silicon, germanium, tin or lead: "methylgermanethiol",
+        // "dimethylsilanedithiol" (P-68.2.5).
+        let mut forms = vec![(end.to_string(), 0, "(O)"), (format!("{}ol", stem), 1, "(O)"), (format!("{}diol", end), 2, "(O)"), (format!("{}triol", end), 3, "(O)")];
+        if matches!(sym, "Si" | "Ge" | "Sn" | "Pb") {
+            for (word, atom) in [("thiol", "(S)"), ("selenol", "([SeH])"), ("tellurol", "([TeH])")] {
+                for (k, mult) in ["", "di", "tri"].iter().enumerate() {
+                    forms.push((format!("{end}{mult}{word}"), k + 1, atom));
+                }
+            }
+        }
+        for (suffix, oh, atom) in forms {
             if let Some(head_text) = s.strip_suffix(suffix.as_str()) {
                 // A name this does not fit is left to the rest ("dimethyldisulfane" is a chain
                 // of two sulfurs, not one bearing a "dimethyldi" group).
@@ -2954,7 +2964,7 @@ fn name_to_smiles_inner(name: &str) -> Option<String> {
                 if (k == 0 && oh == 0 && !bare) || k + oh > val {
                     continue;
                 }
-                return Some(format!("{}{}{}", bracket_atom(sym, val - k - oh), groups, "(O)".repeat(oh)));
+                return Some(format!("{}{}{}", bracket_atom(sym, val - k - oh), groups, atom.repeat(oh)));
             }
         }
     }
@@ -5071,7 +5081,15 @@ fn one_group(c: &mut Cur, depth: usize) -> Option<String> {
 }
 
 /// Acid-derived prefixes of S, Se and Te with their SMILES heads.
-const ACYL_WORDS: [(&str, &str); 12] = [
+const ACYL_WORDS: [(&str, &str); 19] = [
+    // The replaced forms, =S, =Se or =Te for an oxygen (P-65.3.2.2.2).
+    ("sulfonodithioyl", "S(=S)(=S)"),
+    ("sulfonothioyl", "S(=O)(=S)"),
+    ("sulfonoselenoyl", "S(=O)(=[Se])"),
+    ("sulfonotelluroyl", "S(=O)(=[Te])"),
+    ("sulfinothioyl", "S(=S)"),
+    ("sulfinoselenoyl", "S(=[Se])"),
+    ("sulfinotelluroyl", "S(=[Te])"),
     ("sulfonodihydrazonoyl", "S(=NN)(=NN)"),
     ("sulfonohydrazonoyl", "S(=O)(=NN)"),
     ("sulfinohydrazonoyl", "S(=NN)"),
@@ -5105,6 +5123,9 @@ fn acyl_group(w: &str, depth: usize) -> Option<String> {
         }
     } else if let Some(pre) = parent.strip_suffix("benzene") {
         format!("{}phenyl", pre)
+    } else if parent == "hydrazine" {
+        // "hydrazinesulfonyl", "hydrazinesulfinyl" (P-66.3.2.1).
+        "hydrazinyl".to_string()
     } else {
         format!("{}yl", parent.strip_suffix("ane")?)
     };
@@ -8216,7 +8237,10 @@ fn find_groups(m: &Mol) -> Option<Vec<Group>> {
                 // "N-sulfanylmethanamine" (P-68.3.1.1.1). One such group, on a neutral nitrogen.
                 let chalcogen = |x: usize| {
                     m.chg[i] == 0 && m.chg[x] == 0 && m.sys_of[x].is_none() && m.iso[x] == 0
-                        && ((m.el[x] == 8 && m.adj[x].iter().all(|y| y.0 == i || (y.1 == 1 && m.is_c(y.0) && m.double_o(y.0).is_none() && !m.adj[y.0].iter().any(|z| z.1 == 2 && !m.is_c(z.0))))) || (m.el[x] == 16 && m.deg(x) == 1))
+                        && ((m.el[x] == 8 && m.adj[x].iter().all(|y| y.0 == i || (y.1 == 1 && m.is_c(y.0) && m.double_o(y.0).is_none() && !m.adj[y.0].iter().any(|z| z.1 == 2 && !m.is_c(z.0))))) || (m.el[x] == 16 && m.deg(x) == 1)
+                            // O–NH₂ on a nitrogen that carries carbon: "N-(aminooxy)methanamine",
+                            // not a diazoxane (P-68.3.1.1.1.2).
+                            || (m.el[x] == 8 && m.deg(x) == 2 && m.deg(i) > 1 && m.adj[x].iter().all(|y| y.0 == i || (y.1 == 1 && m.el[y.0] == 7 && m.deg(y.0) == 1 && m.chg[y.0] == 0 && m.iso[y.0] == 0))))
                         && m.adj[i].iter().filter(|y| !m.is_c(y.0)).count() == 1
                 };
                 if m.adj[i].iter().any(|x| (x.1 != 1 && !ylide_p(x)) || (!m.is_c(x.0) && !ylide_p(x) && !chalcogen(x.0) && !matches!(m.el[x.0], 9 | 17 | 35 | 53 | 14 | 32 | 50) && !(m.el[x.0] == 5 && m.chg[x.0] == 0))) || m.sys_of[i].is_some() || !m.adj[i].iter().any(|x| m.is_c(x.0)) {
@@ -8315,7 +8339,7 @@ fn find_groups(m: &Mol) -> Option<Vec<Group>> {
                             && m.adj[x].iter().all(|y| (y.1 == 2 && m.el[y.0] == 15 && m.chg[y.0] == 0 && m.deg(y.0) == 4 && m.sys_of[y.0].is_none())
                                 // N=S of a sulfoximine or sulfilimine: "N-[methyl(oxo)phenyl-λ⁶-sulfanylidene]acetamide".
                                 || (y.1 == 2 && m.el[y.0] == 16 && m.chg[y.0] == 0 && m.sys_of[y.0].is_none() && ((m.deg(y.0) == 4 && m.adj[y.0].iter().filter(|z| m.el[z.0] == 8 && z.1 == 2 && m.deg(z.0) == 1).count() == 1 && m.adj[y.0].iter().filter(|z| z.1 == 1 && (m.is_c(z.0) || (m.el[z.0] == 7 && z.0 != x && m.chg[z.0] == 0 && m.sys_of[z.0].is_none() && m.adj[z.0].iter().all(|w| w.1 == 1 && (w.0 == y.0 || m.is_c(w.0)))))).count() == 2 && m.adj[y.0].iter().any(|z| m.is_c(z.0) && z.1 == 1)) || (m.deg(y.0) == 3 && m.adj[y.0].iter().filter(|z| m.is_c(z.0) && z.1 == 1).count() == 2)))
-                                || y.1 == 1 && (m.is_c(y.0) || (m.el[y.0] == 8 && m.chg[y.0] == 0 && m.sys_of[y.0].is_none() && m.adj[y.0].iter().all(|z| z.0 == x || m.is_c(z.0))) || (m.el[y.0] == 7 && m.chg[y.0] == 0 && m.sys_of[x].is_none() && m.sys_of[y.0].is_some() && m.adj[y.0].iter().all(|z| z.1 == 1)) || (matches!(m.el[y.0], 9 | 17 | 35 | 53) && m.deg(y.0) == 1) || (m.el[y.0] == 16 && m.chg[y.0] == 0 && m.deg(y.0) == 2 && m.sys_of[y.0].is_none() && m.adj[y.0].iter().all(|z| z.0 == x || m.is_c(z.0)))))
+                                || y.1 == 1 && (m.is_c(y.0) || (m.el[y.0] == 8 && m.chg[y.0] == 0 && m.sys_of[y.0].is_none() && m.adj[y.0].iter().all(|z| z.0 == x || m.is_c(z.0))) || (m.el[y.0] == 7 && m.chg[y.0] == 0 && m.sys_of[x].is_none() && m.sys_of[y.0].is_some() && m.adj[y.0].iter().all(|z| z.1 == 1)) || (matches!(m.el[y.0], 9 | 17 | 35 | 53) && m.deg(y.0) == 1) || (m.el[y.0] == 16 && m.chg[y.0] == 0 && m.deg(y.0) <= 2 && m.sys_of[y.0].is_none() && m.adj[y.0].iter().all(|z| z.0 == x || m.is_c(z.0)))))
                             && m.adj[x].iter().filter(|y| matches!(m.el[y.0], 7 | 8 | 16 | 17 | 35 | 53)).count() <= 1 => {
                             if amide_n.is_none_or(|n: usize| m.sys_of[n].is_some()) {
                                 amide_n = Some(x);
@@ -8383,6 +8407,12 @@ fn find_groups(m: &Mol) -> Option<Vec<Group>> {
                     } else if let Some((es, r)) = sr.filter(|_| carbons <= 1 && m.deg(i) == carbons + 2) {
                         // R–C(=O)–S–R′: "S-ethyl hexanethioate", "S-methyl benzenecarbothioate".
                         out.push(Group { kind: Fg::ThioEster, c: i, atoms: vec![o, es], extra: Some(r) });
+                    } else if let Some((_, r)) = or.filter(|&(_, r)| m.el[r] == 7 && m.sys_of[r].is_none() && m.chg[r] == 0 && m.adj[r].iter().all(|y| y.1 == 1) && carbons == 1 && m.deg(i) == 3) {
+                        // R–CO–O–N of an acyclic nitrogen is no ester: a pseudoketone with the
+                        // nitrogen's group as a prefix, "aminooxy(phenyl)methanone",
+                        // "1-[(dimethylamino)oxy]ethan-1-one" (P-65.6.3.4.1, P-68.3.1.1.1.2).
+                        let _ = r;
+                        out.push(Group { kind: Fg::Ketone, c: i, atoms: vec![o], extra: None });
                     } else if let Some((eo, r)) = or {
                         // An anhydride or carbonate is named by prefixes ("[(methoxycarbonyl)oxy]").
                         if !(m.double_o(r).is_some() || m.adj[i].iter().filter(|x| m.el[x.0] == 8).count() > 2) {
@@ -8759,7 +8789,10 @@ fn find_groups(m: &Mol) -> Option<Vec<Group>> {
                 // Two of them, each with its own oxygens, are a di- or polysulfoxide, named by
                 // the "one" suffix on the chain hydride ("1,2-dimethyl-1λ⁴,2λ⁴-disulfane-1,2-dione",
                 // P-68.4.3.2).
-                if m.adj[i].iter().any(|x| m.el[x.0] == 16 && !(plain(i) && plain(x.0)) && !same_ring(x.0) && !(plain(i) && sulfonyl(x.0)) && !(sulfonyl(i) && plain(x.0)) && !(sulfonyl(i) && sulfonyl(x.0))) {
+                // A terminal =S on a sulfur that stands in place of a sulfoxide's or sulfone's
+                // oxygen: "(methanesulfinothioyl)", "(phenoxysulfinothioyl)" (P-65.3.2.2.2).
+                let thio_end = |x: &(usize, u8)| x.1 == 2 && m.sys_of[i].is_none() && m.sys_of[x.0].is_none() && m.chg[i] == 0 && m.chg[x.0] == 0 && (m.deg(i) == 1 || m.deg(x.0) == 1);
+                if m.adj[i].iter().any(|x| m.el[x.0] == 16 && !thio_end(x) && !(plain(i) && plain(x.0)) && !same_ring(x.0) && !(plain(i) && sulfonyl(x.0)) && !(sulfonyl(i) && plain(x.0)) && !(sulfonyl(i) && sulfonyl(x.0))) {
                     return None;
                 }
             }
@@ -8800,7 +8833,9 @@ fn find_groups(m: &Mol) -> Option<Vec<Group>> {
             34 | 52 => {
                 // C=Se of a selenourea, named by urea_name.
                 // C=Se elsewhere is the prefix "selanylidene".
-                let seleno_urea = !m.adj[i].is_empty() && (m.el[i] == 34 || (m.el[i] == 52 && m.is_c(m.adj[i][0].0) && m.adj[m.adj[i][0].0].iter().all(|y| y.0 == i || m.is_c(y.0) || m.sys_of[y.0].is_some()))) && m.deg(i) == 1 && m.adj[i][0].1 == 2 && m.chg[i] == 0 && (m.is_c(m.adj[i][0].0) || matches!(m.el[m.adj[i][0].0], 15 | 33));
+                let seleno_urea = !m.adj[i].is_empty() && (m.el[i] == 34 || (m.el[i] == 52 && m.is_c(m.adj[i][0].0) && m.adj[m.adj[i][0].0].iter().all(|y| y.0 == i || m.is_c(y.0) || m.sys_of[y.0].is_some()))
+                    // (Te on phosphorus or arsenic, a tellone of the hydride: "trimethyl-λ⁵-arsanetellone", P-68.3.2.3.1.)
+                    || (m.el[i] == 52 && matches!(m.el[m.adj[i][0].0], 15 | 33) && m.sys_of[m.adj[i][0].0].is_none() && m.adj[m.adj[i][0].0].iter().all(|y| y.0 == i || (y.1 == 1 && m.is_c(y.0))))) && m.deg(i) == 1 && m.adj[i][0].1 == 2 && m.chg[i] == 0 && (m.is_c(m.adj[i][0].0) || matches!(m.el[m.adj[i][0].0], 15 | 33));
                 if seleno_urea {
                     continue;
                 }
@@ -8868,7 +8903,9 @@ fn find_groups(m: &Mol) -> Option<Vec<Group>> {
                 let group14x = |e: u8| matches!(e, 14 | 32 | 50 | 82);
                 let chain_x = |y: usize, e: u8| m.el[y] == e && m.chg[y] == 0 && m.sys_of[y].is_none() && m.deg(y) <= 2 && m.adj[y].iter().all(|z| z.1 == 1);
                 let alkoxy = |o: usize| (m.el[o] == 8 && m.chg[o] == 0 && (m.deg(o) == 1 || (m.deg(o) == 2 && m.adj[o].iter().all(|y| y.0 == i || m.is_c(y.0) || acid_atom(y.0) || (group14x(m.el[i]) && m.sys_of[o].is_none() && chain_x(y.0, 8))))))
-                    || (m.el[o] == 16 && m.chg[o] == 0 && m.deg(o) == 2 && m.sys_of[o].is_none() && m.adj[o].iter().all(|y| y.0 == i || m.is_c(y.0) || (group14x(m.el[i]) && chain_x(y.0, 16))));
+                    || (m.el[o] == 16 && m.chg[o] == 0 && m.deg(o) == 2 && m.sys_of[o].is_none() && m.adj[o].iter().all(|y| y.0 == i || m.is_c(y.0) || (group14x(m.el[i]) && chain_x(y.0, 16))))
+                    // –SH, –SeH, –TeH on the centre: "methylgermanethiol" (P-68.2.5).
+                    || (matches!(m.el[o], 16 | 34 | 52) && group14x(m.el[i]) && m.chg[o] == 0 && m.deg(o) == 1 && m.iso[o] == 0 && m.sys_of[i].is_none());
                 // And chains: Si–Si, Si–O–Si ("hexamethyldisilane", "hexamethyldisiloxane").
                 // Also Si–Ge, Si–Sn ("trimethyl(trimethylgermyl)silane"), Si–N ("N-(trimethylsilyl)"),
                 // Si–O–N ("[(tert-butyldimethylsilyl)oxy]amino").
@@ -13670,9 +13707,10 @@ fn read_acyl_halide(name: &str) -> Option<String> {
     // A thio acid is read with the mark that says where its hydrogen sits; for a halide that
     // place is the halogen's, so the O-acid is the one to start from.
     let o_acid = acid.strip_suffix(" acid").filter(|a| !a.ends_with("dithioic") && ["thioic", "selenoic", "telluroic"].iter().any(|w| a.ends_with(w))).map(|a| format!("{a} O-acid"));
+    // (The selenium and tellurium acids are read a level above: "benzeneseleninyl chloride".)
     let smi = match o_acid {
         Some(o) => name_to_smiles(&o),
-        None => name_to_smiles(&acid),
+        None => name_to_smiles(&acid).or_else(|| CHALC_ACIDS.iter().any(|w| acid.ends_with(&format!("{w} acid"))).then(|| chalc_acid_structure(&acid)).flatten().map(|d| formats::write_smiles(&d))),
     }?;
     let mut d = formats::parse_smiles(&smi).ok()?;
     // The OH atoms of the acid groups: those that would be an acid halide group as a halogen.
@@ -15565,6 +15603,65 @@ pub(crate) fn principal_group_atoms(d: &Doc) -> Vec<usize> {
 
 pub(crate) fn has_principal_group(d: &Doc) -> bool {
     Mol::new(d).and_then(|m| find_groups(&m)).is_some_and(|g| !g.is_empty())
+}
+
+/// The multiplying prefixes that end in "a" and the suffixes that begin with "a" or "o": between
+/// them the "a" is elided, "tetrone", "hexol", "tetramine" (P-16.7.1 c). Prefixes keep it
+/// ("tetraoxo", "tetraamino"), and so do separate words ("diphosphoric tetraamide").
+const A_MULTIPLIERS: [&str; 9] = ["tetra", "penta", "hexa", "hepta", "octa", "nona", "deca", "undeca", "dodeca"];
+const AO_SUFFIXES: [&str; 5] = ["olate", "ol", "one", "aminium", "amine"];
+
+/// A finished English name with that "a" elided: "cyclobutane-1,2,3,4-tetrone".
+pub(crate) fn elide_suffix_a(name: &str) -> String {
+    suffix_a(name, true)
+}
+
+/// The same name with the "a" back, the form the other languages are written from.
+pub(crate) fn restore_suffix_a(name: &str) -> String {
+    suffix_a(name, false)
+}
+
+fn suffix_a(name: &str, elide: bool) -> String {
+    let mut out = String::with_capacity(name.len() + 2);
+    let mut i = 0;
+    while i < name.len() {
+        let rest = &name[i..];
+        let hit = A_MULTIPLIERS.iter().find_map(|m| {
+            let stem = if elide { *m } else { &m[..m.len() - 1] };
+            let after = rest.strip_prefix(stem)?;
+            // (Not a longer multiplier's tail: "dodeca" is tried as itself.)
+            if name[..i].ends_with("un") || name[..i].ends_with("do") {
+                return None;
+            }
+            let w = AO_SUFFIXES.iter().find(|w| after.starts_with(**w) && !after[w.len()..].starts_with(|c: char| c.is_alphabetic()))?;
+            Some((stem.len(), *m, *w))
+        });
+        match hit {
+            Some((len, m, w)) => {
+                out.push_str(if elide { &m[..m.len() - 1] } else { m });
+                out.push_str(w);
+                i += len + w.len();
+            }
+            None => {
+                let ch = rest.chars().next().unwrap_or(' ');
+                out.push(ch);
+                i += ch.len_utf8();
+            }
+        }
+    }
+    out
+}
+
+/// For the tests: the characteristic groups the namer sees in a drawing, or why it sees none.
+#[cfg(test)]
+pub(crate) fn group_kinds(d: &Doc) -> String {
+    match Mol::new(d) {
+        None => "no molecule".into(),
+        Some(m) => match find_groups(&m) {
+            None => "the group finder refuses the structure".into(),
+            Some(g) => format!("{:?}", g.iter().map(|x| x.kind).collect::<Vec<_>>()),
+        },
+    }
 }
 
 /// The name of a piece drawn on its own, taken in the middle of naming something else: the
@@ -19981,12 +20078,26 @@ fn structure_to_name_core_inner(d: &Doc) -> Option<String> {
                     let blocked = HashSet::from([p]);
                     let mut names = Vec::new();
                     let mut oh = 0;
+                    // –SH, –SeH or –TeH on silicon, germanium, tin or lead is a suffix as –OH
+                    // is, where it is the only kind there: "methylgermanethiol" (P-68.2.5).
+                    let ends: Vec<u8> = m.adj[p].iter().filter(|x| x.1 == 1 && matches!(m.el[x.0], 8 | 16 | 34 | 52) && m.deg(x.0) == 1 && m.chg[x.0] == 0).map(|x| m.el[x.0]).collect();
+                    let thiol = (matches!(m.el[p], 14 | 32 | 50 | 82) && !ends.is_empty() && ends[0] != 8 && ends.iter().all(|&e| e == ends[0])).then(|| ends[0]);
                     for &(x, k) in &m.adj[p] {
-                        if m.el[x] == 8 && m.deg(x) == 1 && k == 1 {
+                        if (m.el[x] == 8 || Some(m.el[x]) == thiol) && m.deg(x) == 1 && k == 1 {
                             oh += 1;
                             continue;
                         }
                         names.push(namer.sub_name(p, x, &blocked)?);
+                    }
+                    if let Some(e) = thiol {
+                        let word = hydride_word(m.el[p], false)?;
+                        let end = match e {
+                            16 => "thiol",
+                            34 => "selenol",
+                            _ => "tellurol",
+                        };
+                        let mult = ["", "", "di", "tri"].get(oh)?;
+                        return Some(format!("{}{}{}{}", mononuclear(&names), word, mult, end));
                     }
                     // Arsonic and arsinic acids: "phenylarsonic acid", "diphenylarsinic acid"
                     // (P-67.1.1.1), not "phenyl-λ⁵-arsanetriol".
@@ -20458,21 +20569,28 @@ fn hydroxylamine_name(m: &Mol, namer: &Namer, d: &Doc) -> Option<String> {
     if m.chg[n] != 0 || m.iso[n] != 0 || m.sys_of[n].is_some() || m.adj[n].iter().any(|x| x.1 != 1) {
         return None;
     }
-    // Only the amine group of the nitrogen itself; anything more senior names the parent.
-    if namer.groups.iter().any(|g| !matches!(g.kind, Fg::Amine)) {
+    // The oxygen, or the sulfur of a thiohydroxylamine (P-68.3.1.1.1.6).
+    let o = m.adj[n].iter().find(|x| matches!(m.el[x.0], 8 | 16)).map(|x| x.0)?;
+    if m.chg[o] != 0 || m.iso[o] != 0 || m.deg(o) != 2 || m.sys_of[o].is_some() || m.adj[o].iter().any(|x| x.1 != 1) {
         return None;
     }
-    let o = m.adj[n].iter().find(|x| m.el[x.0] == 8).map(|x| x.0)?;
-    if m.chg[o] != 0 || m.iso[o] != 0 || m.deg(o) != 2 || m.sys_of[o].is_some() {
+    let thio = m.el[o] == 16;
+    // On the oxygen, the acyl group of a sulfinic or a sulfonic acid as well as a carbon group:
+    // "O-(methanesulfinyl)hydroxylamine" (P-68.3.1.1.1.2).
+    let acyl_s = |x: usize| {
+        !thio && m.el[x] == 16 && m.chg[x] == 0 && m.sys_of[x].is_none() && m.adj[x].iter().all(|y| y.0 == o || (y.1 == 2 && m.el[y.0] == 8 && m.deg(y.0) == 1) || (y.1 == 1 && m.is_c(y.0))) && m.adj[x].iter().filter(|y| m.is_c(y.0)).count() == 1
+    };
+    // Only the amine group of the nitrogen itself; anything more senior names the parent.
+    if namer.groups.iter().any(|g| !matches!(g.kind, Fg::Amine) && !g.atoms.iter().any(|&a| acyl_s(a))) {
         return None;
     }
     let mut items: Vec<(String, String)> = Vec::new();
-    for (centre, letter) in [(n, "N"), (o, "O")] {
+    for (centre, letter) in [(n, "N"), (o, if thio { "S" } else { "O" })] {
         for &(x, _) in &m.adj[centre] {
             if x == n || x == o {
                 continue;
             }
-            if !m.is_c(x) {
+            if !m.is_c(x) && !(centre == o && acyl_s(x)) {
                 return None;
             }
             items.push((letter.to_string(), namer.sub_name(centre, x, &HashSet::from([n, o]))?));
@@ -20483,25 +20601,30 @@ fn hydroxylamine_name(m: &Mol, namer: &Namer, d: &Doc) -> Option<String> {
     if items.is_empty() || items.iter().any(|x| x.0 == "N") {
         return None;
     }
-    let cand = format!("{}hydroxylamine", locant_head(&items));
+    let cand = if thio { format!("{}(thiohydroxylamine)", locant_head(&items)) } else { format!("{}hydroxylamine", locant_head(&items)) };
     let back = name_to_structure(&cand)?;
     crate::names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(d)).then_some(cand)
 }
 
 /// The reverse of `hydroxylamine_name`.
 fn read_hydroxylamine(name: &str) -> Option<String> {
-    let head = name.strip_suffix("hydroxylamine")?;
+    // The sulfur analogue, in parentheses after its groups: "S-methyl(thiohydroxylamine)",
+    // "thiohydroxylamine" (P-68.3.1.1.1.6).
+    let (head, letter, atom) = match name.strip_suffix("(thiohydroxylamine)").or_else(|| name.strip_suffix("thiohydroxylamine")) {
+        Some(h) => (h, "s", "S"),
+        None => (name.strip_suffix("hydroxylamine")?, "o", "O"),
+    };
     let head = head.strip_suffix('-').unwrap_or(head);
     let mut on_n = String::new();
     let mut on_o = String::new();
-    for (loc, g) in locant_prefixes(head, &["n", "o"])? {
+    for (loc, g) in locant_prefixes(head, &["n", letter])? {
         match loc.as_str() {
             "n" => on_n.push_str(&format!("({})", g)),
-            "o" => on_o.push_str(&format!("({})", g)),
+            l if l == letter => on_o.push_str(&format!("({})", g)),
             _ => return None,
         }
     }
-    Some(format!("N{}O{}", on_n, on_o))
+    Some(format!("N{}{}{}", on_n, atom, on_o))
 }
 
 /// The mononuclear hydride parents that take the imine suffix: the element, its hydride name,
@@ -21037,8 +21160,10 @@ fn chalcogen_suffix(count: usize, chal: u8) -> String {
     }
 }
 
+/// (The "a" of "tetraone" is elided where the finished name leaves the namer, `elide_suffix_a`,
+/// and put back where a typed name comes in.)
 fn one_suffix(count: usize) -> String {
-    format!("{}one", MULT.get(count).copied().unwrap_or("").trim_end_matches('a'))
+    format!("{}one", MULT.get(count).copied().unwrap_or(""))
 }
 
 /// The bonding number a λ mark writes, its digits as typed ("λ⁴") or as the reader keeps them
@@ -25198,11 +25323,14 @@ impl<'a> Namer<'a> {
                 // Their =O may be =NH or =N–NH₂: "(ethanesulfonodiimidamido)",
                 // "(benzenesulfinohydrazonamido)" (P-66.4.1.3.5, P-66.4.2.3.5).
                 let sulfonyl = |x: usize| {
-                    let oxo = m.adj[x].iter().filter(|y| y.1 == 2 && (m.el[y.0] == 8 || (m.el[y.0] == 7 && m.chg[y.0] == 0 && m.sys_of[y.0].is_none() && (m.deg(y.0) == 1 || amino_tail(m, y.0, x))))).count();
+                    // (Or =S, =Se, =Te: "[(methanesulfinothioyl)amino]", P-66.1.4.4.)
+                    let oxo = m.adj[x].iter().filter(|y| y.1 == 2 && (m.el[y.0] == 8 || (matches!(m.el[y.0], 16 | 34 | 52) && m.deg(y.0) == 1 && m.chg[y.0] == 0) || (m.el[y.0] == 7 && m.chg[y.0] == 0 && m.sys_of[y.0].is_none() && (m.deg(y.0) == 1 || amino_tail(m, y.0, x))))).count();
                     m.el[x] == 16 && m.chg[x] == 0 && m.sys_of[x].is_none() && ((oxo == 2 && m.deg(x) == 4) || (oxo == 1 && m.deg(x) == 3))
                 };
                 // Also one OH or OR: "(hydroxyamino)", "[methoxy(methyl)amino]".
-                let oxy_on_n = |x: usize| m.el[x] == 8 && m.chg[x] == 0 && m.sys_of[x].is_none() && m.adj[x].iter().all(|y| y.0 == b || (m.is_c(y.0) && m.double_o(y.0).is_none()) || (matches!(m.el[y.0], 14 | 32 | 50) && m.chg[y.0] == 0));
+                // And an acyloxy group, the acyl carbon a ketone's when the nitrogen is not in a
+                // ring: "[(acetyloxy)amino]", "[(benzoyloxy)(methyl)amino]" (P-65.6.3.4).
+                let oxy_on_n = |x: usize| m.el[x] == 8 && m.chg[x] == 0 && m.sys_of[x].is_none() && m.adj[x].iter().all(|y| y.0 == b || (m.is_c(y.0) && (m.double_o(y.0).is_none() || (m.sys_of[b].is_none() && m.sys_of[y.0].is_none()))) || (matches!(m.el[y.0], 14 | 32 | 50) && m.chg[y.0] == 0));
                 // And silyl groups: "bis(trimethylsilyl)amino".
                 let silyl = |x: usize| matches!(m.el[x], 14 | 32 | 50) && m.chg[x] == 0 && m.order(b, x) == 1;
                 // And R–S–N: "{[(2-nitrophenyl)sulfanyl]amino}" (a sulfenamide).
@@ -25223,7 +25351,9 @@ impl<'a> Namer<'a> {
                     let n = self.sub_name(b, x, &bl)?;
                     // "{[(2-nitrophenyl)sulfanyl]amino}": a compound prefix stays enclosed; so does
                     // "{[tert-butyl(dimethyl)silyl]oxy}".
-                    let n = if (sulfanyl_on_n(x) || (oxy_on_n(x) && n.contains(['(', '[']))) && strip_paren(&n) == n { format!("({})", n) } else { n };
+                    // So does an acyloxy group: "(acetyloxy)(methyl)amino".
+                    let acyloxy = oxy_on_n(x) && m.adj[x].iter().any(|y| y.0 != b && m.is_c(y.0) && m.double_o(y.0).is_some());
+                    let n = if (sulfanyl_on_n(x) || acyloxy || (oxy_on_n(x) && n.contains(['(', '[']))) && strip_paren(&n) == n { format!("({})", n) } else { n };
                     names.push(n);
                 }
                 // An acyl group alone on the nitrogen: "acetamido", "benzamido",
@@ -25387,6 +25517,37 @@ impl<'a> Namer<'a> {
                         return Some(format!("(N-{}{}{})", g, dash, acyl));
                     }
                 }
+                // The acyl groups of the replaced sulfinic and sulfonic acids, with =S, =Se or =Te
+                // on the sulfur: "(methanesulfinothioyl)", "(ethanesulfonothioyl)",
+                // "(benzenesulfinoselenoyl)" (P-65.3.2.2.2); with an ester's O–R in place of the
+                // carbon group the name is built up: "(phenoxysulfinothioyl)" (P-65.6.3.2.3).
+                if m.chg[b] == 0 && oth.iter().any(|x| x.1 == 2 && matches!(m.el[x.0], 16 | 34 | 52)) {
+                    let ends: Vec<u8> = oth.iter().filter(|x| x.1 == 2).map(|x| m.el[x.0]).collect();
+                    let single: Vec<usize> = oth.iter().filter(|x| x.1 == 1).map(|x| x.0).collect();
+                    let terminal = oth.iter().filter(|x| x.1 == 2).all(|x| matches!(m.el[x.0], 8 | 16 | 34 | 52) && m.deg(x.0) == 1 && m.chg[x.0] == 0 && m.iso[x.0] == 0);
+                    if let (true, [x], 1 | 2) = (terminal, &single[..], ends.len()) {
+                        let infix = |e: u8| match e {
+                            16 => "thio",
+                            34 => "seleno",
+                            _ => "telluro",
+                        };
+                        let mut rep: Vec<&str> = ends.iter().filter(|&&e| e != 8).map(|&e| infix(e)).collect();
+                        rep.sort();
+                        let rep = match &rep[..] {
+                            [p, q] if p == q => format!("di{}", p),
+                            _ => rep.concat(),
+                        };
+                        let word = format!("{}{}yl", if ends.len() == 1 { "sulfino" } else { "sulfono" }, rep);
+                        if m.is_c(*x) {
+                            let r = self.sub_name(b, *x, &bl)?;
+                            return Some(acyl_prefix(&r, &word));
+                        }
+                        if m.el[*x] == 8 && m.chg[*x] == 0 && m.deg(*x) == 2 && m.sys_of[*x].is_none() && m.adj[*x].iter().all(|y| y.0 == b || m.is_c(y.0)) {
+                            let r = self.sub_name(b, *x, &bl)?;
+                            return Some(format!("({}{})", paren_if_complex(strip_paren(&r)), word));
+                        }
+                    }
+                }
                 // S=N, S=C (sulfilimines, sulfoximines, ylides) aren't named here.
                 if oth.iter().any(|x| x.1 != 1 && !(m.el[x.0] == 8 && x.1 == 2)) {
                     return None;
@@ -25438,8 +25599,15 @@ impl<'a> Namer<'a> {
                     if m.el[x] == 7 && m.deg(x) == 1 {
                         return Some("sulfamoyl".into());
                     }
-                    // S(=O)₂–N–N: "(hydrazinylsulfonyl)", "{[2-(1,3-thiazol-2-yl)hydrazinyl]sulfonyl}".
+                    // S(=O)₂–N–N: the acyl group of hydrazinesulfonic acid, "(hydrazinesulfonyl)",
+                    // "[2-(1,3-thiazol-2-yl)hydrazine-1-sulfonyl]" (P-66.3.2.1).
                     if m.el[x] == 7 && m.chg[x] == 0 && m.sys_of[x].is_none() && m.adj[x].iter().any(|y| m.el[y.0] == 7 && m.sys_of[y.0].is_none()) {
+                        let r = self.sub_name(b, x, &bl)?;
+                        return Some(acyl_prefix(&r, "sulfonyl"));
+                    }
+                    // S(=O)₂–S–R, a thiosulfonate's S-ester seen from the carbon of the acid:
+                    // "[(phenylsulfanyl)sulfonyl]" (P-65.6.3.2.3).
+                    if m.el[x] == 16 && m.chg[x] == 0 && m.sys_of[x].is_none() && m.deg(x) == 2 && m.adj[x].iter().all(|y| y.1 == 1 && (y.0 == b || m.is_c(y.0))) {
                         let r = self.sub_name(b, x, &bl)?;
                         return Some(format!("({}sulfonyl)", paren_if_complex(strip_paren(&r))));
                     }
@@ -25484,6 +25652,22 @@ impl<'a> Namer<'a> {
                 // "sulfino": S(=O)OH.
                 if dbl_os == 1 && singles.len() == 1 && m.el[singles[0]] == 8 && m.deg(singles[0]) == 1 {
                     return Some("sulfino".into());
+                }
+                // S(=O)–N: "(aminosulfinyl)", "[(methylamino)sulfinyl]" — there is no word like
+                // "sulfamoyl" for it (P-66.1.1.4.2). With N–N, the acyl group of hydrazinesulfinic
+                // acid: "(hydrazinesulfinyl)" (P-66.3.2.1).
+                if dbl_os == 1 && singles.len() == 1 && m.chg[b] == 0 && m.el[singles[0]] == 7 && m.chg[singles[0]] == 0 && m.sys_of[singles[0]].is_none() && m.adj[singles[0]].iter().all(|y| y.1 == 1) {
+                    let x = singles[0];
+                    let r = self.sub_name(b, x, &bl)?;
+                    if m.adj[x].iter().any(|y| m.el[y.0] == 7 && m.sys_of[y.0].is_none()) {
+                        return Some(acyl_prefix(&r, "sulfinyl"));
+                    }
+                    return Some(format!("({}sulfinyl)", paren_if_complex(strip_paren(&r))));
+                }
+                // S(=O)–O–R, a sulfite's or sulfinate's ester end: "(methoxysulfinyl)" (P-65.3.2.3).
+                if dbl_os == 1 && singles.len() == 1 && m.chg[b] == 0 && m.el[singles[0]] == 8 && m.chg[singles[0]] == 0 && m.deg(singles[0]) == 2 && m.sys_of[singles[0]].is_none() && m.adj[singles[0]].iter().all(|y| y.0 == b || m.is_c(y.0)) {
+                    let r = self.sub_name(b, singles[0], &bl)?;
+                    return Some(format!("({}sulfinyl)", paren_if_complex(strip_paren(&r))));
                 }
                 // S–SO₂R: "[(methanesulfonyl)sulfanyl]".
                 if dbl_os == 0 && singles.len() == 1 && m.el[singles[0]] == 16 && matches!(m.adj[singles[0]].iter().filter(|y| m.el[y.0] == 8 && y.1 == 2).count(), 1 | 2) {
@@ -26870,6 +27054,8 @@ impl<'a> Namer<'a> {
                         format!("{mult}{stem}{}-{}-{}en", if nb.doubles.len() > 1 { "a" } else { "" }, locs(&nb.doubles), MULT[nb.doubles.len()])
                     }
                 }
+                // A double bond between chalcogen atoms is no chain of a hydride.
+                8 | 16 | 34 | 52 if !nb.doubles.is_empty() => return None,
                 8 => format!("{}oxidan", mult),
                 15 => format!("{}phosphan", mult),
                 16 => format!("{}sulfan", mult),
@@ -27719,6 +27905,8 @@ fn acyl_prefix(r: &str, word: &str) -> String {
             "sec-butyl" => Some("butane-2-"),
             "isobutyl" => Some("2-methylpropane-1-"),
             "tert-butyl" => Some("2-methylpropane-2-"),
+            // The acyl groups of hydrazinesulfonic and hydrazinesulfinic acid (P-66.3.2.1).
+            "hydrazinyl" => Some("hydrazine"),
             _ => None,
         };
         if let Some(p) = special {
