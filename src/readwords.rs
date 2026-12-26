@@ -2050,7 +2050,7 @@ fn nested_centre(name: &str) -> Option<String> {
 /// leaves unsaid ("6-chloro-9-methylpurine" is a 9H-purine).
 pub(crate) fn before(name: &str) -> Option<String> {
     const STEMS: [&str; 12] = ["undec", "dodec", "tridec", "tetradec", "prop", "but", "pent", "hex", "hept", "oct", "non", "dec"];
-    if let Some(new) = crate::assembly::words(name).or_else(|| nested_centre(name)).or_else(|| bare_groups(name)) {
+    if let Some(new) = crate::assembly::words(name).or_else(|| crate::thiocarbonic::older_words(name)).or_else(|| nested_centre(name)).or_else(|| bare_groups(name)) {
         return Some(new);
     }
     if let Some(new) = amine_letters(name).or_else(|| two_alkyl_amine(name)) {
@@ -2350,7 +2350,15 @@ fn carbonyl_derivative(plain: &str) -> Option<Doc> {
     } else if last == "semicarbazone" {
         (head, "NC(N)=O".to_string())
     } else if last == "thiosemicarbazone" {
+        // ("benzaldehyde 4-phenylthiosemicarbazone": 4 is the amide's nitrogen atom.)
         (head, "NC(N)=S".to_string())
+    } else if let Some((w, x)) = last.strip_suffix("thiosemicarbazone").map(|w| (w, "S")).or_else(|| last.strip_suffix("semicarbazone").map(|w| (w, "O"))) {
+        let w = w.strip_suffix("-3-").unwrap_or(w).trim_end_matches('-');
+        let on = match w.strip_prefix("4,4-") {
+            Some(w) => crate::phosphorus::groups(w, Some(2)).filter(|g| g.len() == 2)?,
+            None => vec![one(w.strip_prefix("4-").or_else(|| w.strip_prefix("n-"))?)?],
+        };
+        (head, format!("NC(N{})={x}", on.iter().map(|g| format!("({g})")).collect::<String>()))
     } else if let Some(w) = last.strip_suffix("hydrazone") {
         let w = w.strip_prefix("n,n-").or_else(|| w.strip_prefix("n-")).unwrap_or(w);
         if w.is_empty() {

@@ -48,7 +48,7 @@ type Ester = (Option<char>, Option<String>);
 
 /// `text` cut at the letter locants that stand outside brackets: "o,o-diethyl", "n-methyl-p-
 /// phenyl". Each piece with its letters (primes kept), the pieces without any first.
-fn lettered(text: &str) -> Vec<(Vec<String>, String)> {
+pub(crate) fn lettered(text: &str) -> Vec<(Vec<String>, String)> {
     let run = |t: &str| -> Option<(Vec<String>, usize)> {
         let k = t.find('-')?;
         let ls: Vec<&str> = t[..k].split(',').map(str::trim).collect();
@@ -100,7 +100,7 @@ fn lettered(text: &str) -> Vec<(Vec<String>, String)> {
 
 /// The groups a run of prefixes names, `want` of them where the run can be cut in more ways
 /// than one ("ethylphenyl" on phosphinic acid is two groups).
-fn groups(text: &str, want: Option<usize>) -> Option<Vec<String>> {
+pub(crate) fn groups(text: &str, want: Option<usize>) -> Option<Vec<String>> {
     // (Marks of the whole: "(2-cyanoethyl)".)
     let whole = || groups_of(text);
     let cut = || {
@@ -270,7 +270,7 @@ fn core(word: &str) -> Option<Core> {
 }
 
 /// The groups of one word before the acid: "o,o-diethyl", "bis(2-ethylhexyl)", "hydrogen".
-fn ester_word(word: &str) -> Option<Vec<Ester>> {
+pub(crate) fn ester_word(word: &str) -> Option<Vec<Ester>> {
     if let Some(n) = ["hydrogen", "dihydrogen", "trihydrogen"].iter().position(|h| *h == word) {
         return Some(vec![(None, None); n + 1]);
     }
@@ -411,7 +411,7 @@ pub(crate) fn rings_moved(smi: &str, by: u32) -> (String, u32) {
 
 /// `smi` with `piece` in every open place, the pieces taken in turn. A place at the beginning
 /// is moved behind the atom it is on.
-fn hang(smi: &str, pieces: &[String]) -> Option<String> {
+pub(crate) fn hang(smi: &str, pieces: &[String]) -> Option<String> {
     let most = pieces.iter().map(|p| rings_moved(p, 0).1).max().unwrap_or(0);
     let mut s = rings_moved(smi, most).0;
     let mut next = pieces.iter();
@@ -467,7 +467,7 @@ pub(crate) fn bare(t: &str) -> &str {
 
 /// "…bis(x)", "…tris(x)": what stands before, how many, and what is multiplied. The last such
 /// multiplication of the text, outside brackets and reaching its end.
-fn multiplied(t: &str) -> Option<(&str, usize, &str)> {
+pub(crate) fn multiplied(t: &str) -> Option<(&str, usize, &str)> {
     if !t.ends_with([')', ']', '}']) {
         return None;
     }
@@ -544,6 +544,20 @@ pub(crate) fn centre(t: &str, k: usize) -> Option<String> {
     if t.is_empty() || t.contains("phosph") || t.contains(' ') {
         return None;
     }
+    // A linking atom or group alone: "oxy", "sulfanediyl", "nitrilo".
+    if let Some(x) = [("oxy", "O"), ("sulfanediyl", "S"), ("thio", "S"), ("disulfanediyl", "SS"), ("dithio", "SS"), ("sulfonyl", "S(=O)(=O)"), ("carbonyl", "C(=O)"), ("azanediyl", "N"), ("imino", "N")].iter().find(|x| k == 2 && x.0 == t) {
+        return Some(format!("{OPEN}{}{OPEN}", x.1));
+    }
+    if k == 3 && matches!(t, "nitrilo" | "azanetriyl") {
+        return Some(format!("{OPEN}N({OPEN}){OPEN}"));
+    }
+    // "oxydi(ethane-2,1-diyl)", as the rules write it.
+    let as_bis = ["di", "tri", "tetra"].iter().zip(["bis", "tris", "tetrakis"]).find_map(|(m, b)| {
+        let i = t.find(&format!("{m}("))?;
+        let word = &t[..i];
+        (["oxy", "sulfanediyl", "azanediyl", "nitrilo", "methylene", "carbonyl", "sulfonyl", "thio", "imino", "-diyl)", "-diyl"].iter().any(|w| word.ends_with(w))).then(|| format!("{word}{b}{}", &t[i + m.len()..]))
+    });
+    let t = as_bis.as_deref().unwrap_or(t);
     if let Some((inner, n, unit)) = multiplied(t).filter(|m| !m.0.is_empty()) {
         if n != k {
             return None;

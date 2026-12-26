@@ -222,6 +222,9 @@ fn ester_without_space(name: &str) -> Option<Doc> {
 /// atom, or names one structure only.
 fn ester_alternatives(name: &str) -> Option<Doc> {
     let t = name.trim();
+    // "ethyl phenylthiocarbamate" as "ethyl phenylcarbamothioate".
+    let now = crate::thiocarbonic::older_words(t);
+    let t = now.as_deref().unwrap_or(t);
     let (words, acid) = t.rsplit_once(' ')?;
     let low = acid.to_lowercase();
     if !["thioate", "selenoate", "telluroate"].iter().any(|e| low.contains(e)) {
@@ -232,8 +235,8 @@ fn ester_alternatives(name: &str) -> Option<Doc> {
         return None;
     }
     let mut alts: Vec<Doc> = Vec::new();
-    for l in ["O", "S", "Se", "Te"] {
-        if let Some(d) = name_to_structure(&format!("{l}-{t}")).map(|d| formats::expand_labels(&d)) {
+    for t in crate::thiocarbonic::lettered_diesters(t).unwrap_or_else(|| ["O", "S", "Se", "Te"].iter().map(|l| format!("{l}-{t}")).collect()) {
+        if let Some(d) = name_to_structure(&t).map(|d| formats::expand_labels(&d)) {
             if d.fragments().len() == 1 && !alts.iter().any(|a| same_structure(a, &d)) {
                 alts.push(d);
             }
@@ -1041,6 +1044,10 @@ fn name_to_structure_plain(name: &str) -> Option<Doc> {
     }
     let n = crate::readfix::pre(&name.trim().to_lowercase());
     let plain = n.replace(['\u{2010}', '\u{2011}', '\u{2013}'], "-");
+    // The acids of carbon with sulfur in place of oxygen: "S-ethyl phenylcarbamothioate".
+    if let Some(d) = crate::thiocarbonic::structure(&plain) {
+        return Some(d);
+    }
     let lookup = |k: &str| all_names().chain(crate::inorganic::READ.iter()).chain(crate::aminoacid::NAMES.iter()).chain(crate::aminoacid::READ.iter()).chain(crate::aminoacid::LETTERED.iter()).find(|(name, _)| *name == k).map(|x| x.1);
     // Also without leading stereo or optical-rotation marks ("(-)-menthol", "l-tyrosine").
     let bare = plain

@@ -1146,8 +1146,6 @@ fn marked_unit(unit: &Doc, index: usize, pos: Option<egui::Pos2>) -> Option<(Str
         let plain = unit.atoms.iter().all(|a| a.el == 6 || a.el == e) && unit.atoms.iter().filter(|a| a.el == e).count() == 1 && unit.atoms.iter().all(|a| a.charge == 0);
         if plain && free_places(unit, index) >= 1 {
             let name = crate::iupac::structure_to_name(unit)?;
-            let bare: String = name.chars().filter(|c| !matches!(c, '(' | ')')).collect();
-            let name = if !bare.contains(|c: char| c.is_ascii_digit()) && crate::names::name_to_structure(&bare).is_some() { bare } else { name };
             return (name.ends_with(word) && !name.contains(' ') && !name.contains('\u{3bb}')).then_some(("1".to_string(), name, 1));
         }
     }
@@ -1418,10 +1416,11 @@ fn marked_name(marked: &Doc, index: usize, marker: &str) -> Option<(String, Stri
     let mono = hydrides.iter().any(|&(e, w)| text.ends_with(w) && marked.atoms.iter().filter(|a| a.el == e).count() == 1 && marked.atoms[index].el == e);
     // (So is a carbanion of one carbon atom: "dicyanomethanide", P-72.5.1.1.)
     let mono = mono || (text.ends_with("methanide") && marked.atoms[index].el == 6 && marked.atoms[index].charge == -1);
-    if mono {
-        let bare: String = text.chars().filter(|c| !matches!(c, '(' | ')')).collect();
-        if !bare.contains(|c: char| c.is_ascii_digit()) && crate::names::name_to_structure(&bare).is_some() {
-            text = bare;
+    // Without the marker in front of it the first simple prefix has no marks of its own:
+    // "chloro(methyl)silane", "tert-butoxydi(methyl)silane", "3-methyltrisulfane" (P-16.5.1.3).
+    if head.is_empty() {
+        if let Some(open) = crate::iupac::first_prefix_open(&text).filter(|t| !t.contains(|c: char| c.is_ascii_digit()) && crate::names::name_to_structure(t).is_some()) {
+            text = open;
         }
     }
     // A ring named by replacement keeps the locant of its one heteroatom in a name that has

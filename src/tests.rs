@@ -7277,7 +7277,7 @@ fn names_of_published_compound_classes() {
         ("C[Si](C)(C)Nc1ccccc1", "1,1,1-trimethyl-N-phenylsilanamine"),
         ("c1ccc(cc1)-c1c2ccc(n2)c(-c2ccccc2)c2ccc([nH]2)c(-c2ccccc2)c2ccc(n2)c(-c2ccccc2)c2ccc1[nH]2", "5,10,15,20-tetraphenyl-21H,23H-porphyrin"),
         ("CCSC(N)=[NH2+].[Br-]", "[amino(ethylsulfanyl)methylidene]azanium bromide"),
-        ("CCOC(=S)[S-].[K+]", "potassium ethoxy(sulfanylidene)methanethiolate"),
+        ("CCOC(=S)[S-].[K+]", "potassium O-ethyl carbonodithioate"),
         ("CCOP(OCC)OCC", "triethyl phosphite"),
         ("c1ccccc1P(c1ccccc1)(c1ccccc1)=NC(=O)c1ccccc1", "N-(triphenyl-λ⁵-phosphanylidene)benzamide"),
         ("CCOP(=Nc1ccccc1)(OCC)OCC", "triethyl N-phenylphosphorimidate"),
@@ -7322,7 +7322,7 @@ fn names_of_published_compound_classes() {
         // The two neutral nitrogens are the parent; the charged ones of the azide are not.
         ("CNN=[N+]=[N-]", "1-diazo-2-methylhydrazine"),
         ("CCOC(=O)[N-][n+]1ccccc1", "(ethoxycarbonyl)(pyridin-1-ium-1-yl)azanide"),
-        ("CN(C)C(=S)[S-]", "(dimethylamino)(sulfanylidene)methanethiolate"),
+        ("CN(C)C(=S)[S-]", "dimethylcarbamodithioate"),
         ("C[Si](C)(C)CCCCCCCCCCCCCCCCCCCCC", "henicosyltri(methyl)silane"),
         // 0.0.33.
         ("C1=N[N-]C=N1", "1H-1,2,4-triazol-1-ide"),
@@ -10710,9 +10710,9 @@ fn peptides_in_three_letter_symbols() {
         ("cyclo(Val-Gly)", "(3S)-3-(propan-2-yl)piperazine-2,5-dione"),
         ("cyclo(-Pro-Gly-)", "(8aS)-hexahydropyrrolo[1,2-a]pyrazine-1,4-dione"),
         ("Boc-Leu-ol", "tert-butyl [(2S)-1-hydroxy-4-methylpentan-2-yl]carbamate"),
-        ("Z-Pro-OH", "(2S)-1-(benzyloxycarbonyl)pyrrolidine-2-carboxylic acid"),
+        ("Z-Pro-OH", "(2S)-1-[(benzyloxy)carbonyl]pyrrolidine-2-carboxylic acid"),
         ("H-His(Trt)-OH", "(2S)-2-amino-3-[1-(triphenylmethyl)-1H-imidazol-4-yl]propanoic acid"),
-        ("Fmoc-Cys(Trt)-OH", "(2R)-2-{[(9H-fluoren-9-yl)methoxy]carboxamido}-3-[(triphenylmethyl)sulfanyl]propanoic acid"),
+        ("Fmoc-Cys(Trt)-OH", "(2R)-2-({[(9H-fluoren-9-yl)methoxy]carbonyl}amino)-3-[(triphenylmethyl)sulfanyl]propanoic acid"),
     ] {
         assert_eq!(name(symbols), want, "{symbols}");
     }
@@ -11303,6 +11303,151 @@ fn readings_put_right() {
     }
 }
 
+
+/// Thiocarbamates and their relatives are esters of carbamic and carbonic acids with infixes
+/// (P-65.2.1.2, P-65.6.3.3), their halides and cyanides acid classes, and each name is read back.
+#[test]
+fn thiocarbamates_and_thiocarbonates_are_named_as_esters() {
+    for (smiles, want) in [
+        // Esters: the letter is there only where two atoms could carry the group.
+        ("CCSC(=O)Nc1ccc(Cl)cc1", "S-ethyl (4-chlorophenyl)carbamothioate"),
+        ("CCOC(=S)Nc1ccc(Cl)cc1", "O-ethyl (4-chlorophenyl)carbamothioate"),
+        ("CCCSC(=S)N(C)C", "propyl dimethylcarbamodithioate"),
+        ("CC(C)[Se]C(=O)Nc1ccccc1", "Se-(propan-2-yl) phenylcarbamoselenoate"),
+        ("C[C@@H](NC(=O)SCC)c1ccccc1", "S-ethyl [(1R)-1-phenylethyl]carbamothioate"),
+        // The nitrogen atom of a ring.
+        ("CCSC(=O)N1CCOCC1", "S-ethyl morpholine-4-carbothioate"),
+        ("CCSC(=S)N1CCCC1", "ethyl pyrrolidine-1-carbodithioate"),
+        // Acids and salts.
+        ("CCNC(=O)S", "ethylcarbamothioic S-acid"),
+        ("CCN(C)C(=S)S", "ethyl(methyl)carbamodithioic acid"),
+        ("CCCN(CCC)C(=S)[S-].[Na+]", "sodium dipropylcarbamodithioate"),
+        // Two at once: on a common centre, and as esters of one diol.
+        ("COC(=O)NCCCNC(=O)OC", "dimethyl (propane-1,3-diyl)dicarbamate"),
+        ("CSC(=S)NCCCNC(=S)SC", "dimethyl (propane-1,3-diyl)bis(carbamodithioate)"),
+        ("CCOC(=O)NCCOCCNC(=O)OCC", "diethyl [oxydi(ethane-2,1-diyl)]dicarbamate"),
+        ("CN(C)C(=O)OCCCOC(=O)N(C)C", "propane-1,3-diyl bis(dimethylcarbamate)"),
+        // Not on a common centre: one of them becomes a prefix (and the namer ends).
+        ("COC(=O)NC1CCN(C(=O)OC)CC1", "methyl [1-(methoxycarbonyl)piperidin-4-yl]carbamate"),
+        // Anhydrides of carbamic acids: diamides of dicarbonic acid.
+        ("CCN(CC)C(=S)SSC(=S)N(CC)CC", "N¹,N¹,N³,N³-tetraethyl-2-dithioperoxy-1,3-dithiodicarbonic diamide"),
+        // Carbonic acids.
+        ("CCOC(=S)SC", "O-ethyl S-methyl carbonodithioate"),
+        ("CCSC(=S)SCC", "diethyl carbonotrithioate"),
+        ("CCCOC(=S)[S-].[K+]", "potassium O-propyl carbonodithioate"),
+        ("CCOC(=S)SCC(=O)OC", "methyl [(ethoxycarbonothioyl)sulfanyl]acetate"),
+        // Halides, cyanides, azides.
+        ("CCCOC(=O)Cl", "propyl carbonochloridate"),
+        ("O=C(Cl)OCCCOC(=O)Cl", "propane-1,3-diyl bis(carbonochloridate)"),
+        ("CCN(CC)C(=O)Cl", "N,N-diethylcarbonochloridic amide"),
+        ("CCN(CC)C(=S)Cl", "N,N-diethylcarbonochloridothioic amide"),
+        ("O=C(Cl)N1CCOCC1", "morpholine-4-carbonyl chloride"),
+        ("S=C(C#N)Nc1ccc(C)cc1", "(4-methylphenyl)carbamothioyl cyanide"),
+        ("CCOC(=O)N=[N+]=[N-]", "ethyl carbonazidate"),
+        // Imidic forms.
+        ("CCSC(=N)Nc1ccccc1", "ethyl N-phenylcarbamimidothioate"),
+        ("CSC(=N)NCS(N)(=O)=O", "methyl N-(sulfamoylmethyl)carbamimidothioate"),
+        ("CCSC(SCC)=NC#N", "diethyl N-cyanocarbonimidodithioate"),
+        ("ClC(Cl)=Nc1ccc(C)cc1", "N-(4-methylphenyl)carbonimidoyl dichloride"),
+        // The groups as prefixes.
+        ("CC(C)(C)OC(=O)NCCC(=O)O", "3-[(tert-butoxycarbonyl)amino]propanoic acid"),
+        ("O=C(OCc1ccccc1)NCCC(=O)O", "3-{[(benzyloxy)carbonyl]amino}propanoic acid"),
+        ("CN(C)C(=S)SCCC(=O)O", "3-[(dimethylcarbamothioyl)sulfanyl]propanoic acid"),
+        ("O=P(OCc1ccccc1)(OCc1ccccc1)CCC(=O)O", "3-[bis(benzyloxy)phosphoryl]propanoic acid"),
+        // Every simple prefix after the first is enclosed, a multiplier outside (P-16.5.1.3).
+        ("CN(C)C(=S)OC(F)c1ccccc1", "O-[fluoro(phenyl)methyl] dimethylcarbamothioate"),
+        ("OC(=O)C(Cl)F", "chloro(fluoro)acetic acid"),
+        ("OC(=O)C(F)(F)Br", "bromodi(fluoro)acetic acid"),
+        ("FC(F)(Cl)Oc1ccccc1", "[chlorodi(fluoro)methoxy]benzene"),
+        ("Cc1ccc(cc1)C(Cl)c1ccccc1", "1-[chloro(phenyl)methyl]-4-methylbenzene"),
+        ("C[SiH](Cl)CC[SiH](Cl)C", "(ethane-1,2-diyl)bis[chloro(methyl)silane]"),
+        ("CP(c1ccccc1)CCP(C)c1ccccc1", "(ethane-1,2-diyl)bis[methyl(phenyl)phosphane]"),
+    ] {
+        let d = formats::parse_smiles(smiles).unwrap();
+        assert_eq!(names::structure_names(&d).0.as_deref(), Some(want), "{smiles}");
+        let back = names::name_to_structure(want).unwrap_or_else(|| panic!("{want} is not read"));
+        assert!(names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(&d)), "{want}");
+    }
+}
+
+/// The older words for the same compounds, and names in which the letter is not given.
+#[test]
+fn older_names_of_thiocarbamates_are_read() {
+    for (name, smiles) in [
+        ("S-ethyl N-phenylthiocarbamate", "CCSC(=O)Nc1ccccc1"),
+        ("O-ethyl N-phenylthiocarbamate", "CCOC(=S)Nc1ccccc1"),
+        ("ethyl N,N-dimethyldithiocarbamate", "CCSC(=S)N(C)C"),
+        ("sodium diethyldithiocarbamate", "CCN(CC)C(=S)[S-].[Na+]"),
+        ("sodium N,N-dimethyldithiocarbamate", "CN(C)C(=S)[S-].[Na+]"),
+        ("tetraethylthiuram disulfide", "CCN(CC)C(=S)SSC(=S)N(CC)CC"),
+        ("potassium ethyl xanthate", "CCOC(=S)[S-].[K+]"),
+        ("dimethylthiocarbamoyl chloride", "CN(C)C(=S)Cl"),
+        ("diethylcarbamoyl chloride", "CCN(CC)C(=O)Cl"),
+        ("phenyl chloroformate", "O=C(Cl)Oc1ccccc1"),
+        ("dibenzyl trithiocarbonate", "S=C(SCc1ccccc1)SCc1ccccc1"),
+        ("di-tert-butyl ethane-1,2-diyldicarbamate", "CC(C)(C)OC(=O)NCCNC(=O)OC(C)(C)C"),
+        ("methyl dithiocarbazate", "CSC(=S)NN"),
+        // In a semicarbazide the carbon atom is 3 and the amide nitrogen atom 4.
+        ("4-phenylthiosemicarbazide", "NNC(=S)Nc1ccccc1"),
+        ("4-phenylsemicarbazide", "NNC(=O)Nc1ccccc1"),
+        ("1-phenylsemicarbazide", "NC(=O)NNc1ccccc1"),
+        ("S-methylisothiourea", "CSC(N)=N"),
+        ("dimethyl N-cyanodithioiminocarbonate", "CSC(SC)=NC#N"),
+        ("dimethyl cyanoimidodithiocarbonate", "CSC(SC)=NC#N"),
+        ("diphenyl N-cyanoimidocarbonate", "N#CN=C(Oc1ccccc1)Oc1ccccc1"),
+        // Simple prefixes run together, as many papers write them.
+        ("bromodifluoroacetic acid", "OC(=O)C(F)(F)Br"),
+        ("(chlorodifluoromethoxy)benzene", "FC(F)(Cl)Oc1ccccc1"),
+        ("fluorophenylmethanol", "OC(F)c1ccccc1"),
+        // The space after the ester groups is missing.
+        ("dibenzyl(hexane-1,6-diyl)dicarbamate", "O=C(OCc1ccccc1)NCCCCCCNC(=O)OCc1ccccc1"),
+        ("bis(2-chloroethyl)pentane-1,5-diyldicarbamate", "ClCCOC(=O)NCCCCCNC(=O)OCCCl"),
+    ] {
+        let d = formats::parse_smiles(smiles).unwrap();
+        let back = names::name_to_structure(name).unwrap_or_else(|| panic!("{name} is not read"));
+        assert!(names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(&d)), "{name} reads as {}", formats::write_smiles(&back));
+    }
+    // Without a letter either atom may carry the group, so both esters are drawn.
+    for (name, want) in [
+        ("ethyl phenylcarbamothioate", vec!["O-ethyl phenylcarbamothioate", "S-ethyl phenylcarbamothioate"]),
+        ("ethyl phenylthiocarbamate", vec!["O-ethyl phenylcarbamothioate", "S-ethyl phenylcarbamothioate"]),
+        ("ethyl carbonochloridothioate", vec!["O-ethyl carbonochloridothioate", "S-ethyl carbonochloridothioate"]),
+        ("diethyl carbonothioate", vec!["O,O-diethyl carbonothioate", "O,S-diethyl carbonothioate"]),
+    ] {
+        let d = names::name_to_drawing(name).unwrap_or_else(|| panic!("{name} not drawn"));
+        let mut got: Vec<String> = d
+            .fragments()
+            .iter()
+            .map(|f| names::structure_names(&d.extract(&crate::doc::Selection { atoms: f.iter().copied().collect(), ..Default::default() })).0.unwrap_or_default())
+            .collect();
+        got.sort();
+        assert_eq!(got, want, "{name}");
+        assert_eq!(d.captions.iter().filter(|c| c.text == "and/or").count(), want.len() - 1, "{name}");
+    }
+}
+
+/// The names of this family in Russian; the other languages keep their usual words for the
+/// chloroformates and carbamoyl chlorides.
+#[test]
+fn thiocarbamates_in_russian() {
+    for (code, smiles, want) in [
+        ("ru", "CCSC(=O)Nc1ccccc1", "S-этилфенилкарбамотиоат"),
+        ("ru", "CCN(CC)C(=S)[S-].[Na+]", "диэтилкарбамодитиоат натрия"),
+        ("ru", "CCSC(=O)N1CCCCC1", "S-этилпиперидин-1-карботиоат"),
+    ] {
+        let d = formats::parse_smiles(smiles).unwrap();
+        let g = crate::localname::grammar(code);
+        assert_eq!(crate::localname::names(g, || names::structure_names(&d)).0.as_deref(), Some(want), "{smiles}");
+    }
+    for code in ["ru", "de", "fr", "es", "pt-BR", "ja", "ko", "zh-CN"] {
+        let g = crate::localname::grammar(code);
+        for smiles in ["COC(=O)Cl", "CN(C)C(=O)Cl"] {
+            let d = formats::parse_smiles(smiles).unwrap();
+            let name = crate::localname::names(g, || names::structure_names(&d)).0.unwrap_or_default();
+            assert!(!name.is_empty() && !name.contains("carbonochlorid"), "{code} {smiles}: {name}");
+        }
+    }
+}
 
 /// Three and more like rings in a row have one name, with composite locants (P-28.3), and are
 /// read with composite, primed or usual locants.

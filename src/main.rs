@@ -13,6 +13,7 @@ mod carbohydrate;
 mod nucleic;
 mod peptide;
 mod phosphorus;
+mod thiocarbonic;
 mod app;
 mod arrange;
 mod arrows;

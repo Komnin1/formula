@@ -154,7 +154,7 @@ pub fn names(g: Option<&'static Grammar>, name: impl Fn() -> (Option<String>, Op
     // prefixes in place ("tetraone"), which English itself elides (P-16.7.1 c).
     let name = || {
         let (i, u) = name();
-        (i.map(|n| crate::iupac::restore_suffix_a(&n)), u)
+        (i.map(|n| crate::iupac::restore_suffix_a(&crate::thiocarbonic::usual_words(&n))), u)
     };
     // The English form with counted anions ("calcium diacetate") has no settled form in the
     // other languages yet.

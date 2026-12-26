@@ -3690,6 +3690,11 @@ fn acyl_of_amido(word: &str) -> Option<String> {
 /// (P-66.1.1.4.2.1). None where the acyl group has no such name.
 fn acylamino_word(acyl: &str) -> Option<String> {
     let word = if let Some(b) = acyl.strip_suffix("carbonyl") {
+        // (No carboxamide has a chalcogen atom on its carbonyl group: "[(benzyloxy)carbonyl]amino".)
+        let last = b.trim_end_matches([')', ']', '}']);
+        if ["oxy", "sulfanyl", "selanyl", "tellanyl"].iter().any(|w| last.ends_with(w)) {
+            return None;
+        }
         format!("{b}carboxamido")
     } else if let Some(b) = acyl.strip_suffix("imidoyl") {
         format!("{b}imidamido")
@@ -12323,7 +12328,7 @@ fn descs(d: &Doc) -> crate::cip::Descriptors {
 
 /// Name a part of `whole` with the whole's descriptors. `kept` are the whole's atoms the part
 /// is made of, in the part's order.
-fn name_part(whole: &Doc, part: &Doc, kept: &[usize]) -> Option<String> {
+pub(crate) fn name_part(whole: &Doc, part: &Doc, kept: &[usize]) -> Option<String> {
     let all = descs(whole);
     let at = |a: usize| kept.iter().position(|&k| k == a);
     let mine = crate::cip::Descriptors {
@@ -12355,7 +12360,7 @@ fn name_any_as(d: &Doc, parent: &Doc) -> Option<String> {
 }
 
 /// A group's name inside the next enclosing marks: ( ), then [ ], then { }.
-fn enclosed(name: &str) -> String {
+pub(crate) fn enclosed(name: &str) -> String {
     if !name.contains('(') {
         format!("({name})")
     } else if !name.contains('[') {
@@ -12383,7 +12388,7 @@ fn is_descriptor_list(inner: &str) -> bool {
 }
 
 /// How many descriptors a name cites.
-fn cited_descriptors(name: &str) -> usize {
+pub(crate) fn cited_descriptors(name: &str) -> usize {
     let mut n = 0;
     let mut rest = name;
     while let Some(i) = rest.find('(') {
@@ -12406,6 +12411,16 @@ fn checked_class_name(d: &Doc, cand: String, cited: usize) -> Option<String> {
     let back = name_to_structure(&without_descriptors(&cand))?;
     let same = crate::names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(d));
     same.then_some(cand)
+}
+
+/// Whether the name being made is that of a unit of a larger name.
+pub(crate) fn names_a_unit() -> bool {
+    UNIT_LOCANTS.with(|x| x.get())
+}
+
+/// How many stereodescriptors a structure asks for.
+pub(crate) fn descriptor_count(d: &Doc) -> usize {
+    descs(d).count()
 }
 
 /// The acyl group an open-chain imide's nitrogen is the amide of: the one of the senior amide,
@@ -13054,7 +13069,7 @@ fn read_polyol_ester(name: &str) -> Option<String> {
 }
 
 /// The atoms on each side of the bond a–b, when taking it away parts the structure in two.
-fn sides_of(d: &Doc, a: usize, b: usize) -> Option<(Vec<usize>, Vec<usize>)> {
+pub(crate) fn sides_of(d: &Doc, a: usize, b: usize) -> Option<(Vec<usize>, Vec<usize>)> {
     let walk = |from: usize, not: usize| -> Vec<usize> {
         let mut seen = vec![false; d.atoms.len()];
         let mut f = vec![from];
@@ -13139,6 +13154,26 @@ fn replaced_ester_name(d: &Doc) -> Option<String> {
 /// Esters of carbamimidic and carbamimidothioic acid (P-66.1.6.1.2, P-66.1.6.1.3.2): "ethyl
 /// N-phenylcarbamimidate", "ethyl N,N-dimethylcarbamimidothioate". N is the amino nitrogen and
 /// N′ the imino one. Hydrocarbon groups only.
+/// Whether an acid, or an ester of a carbon acid, stands beside the atoms of an imidic ester:
+/// it is senior, and names the compound.
+pub(crate) fn beside_senior_acid(d: &Doc, core: &[usize]) -> bool {
+    let order = |a: usize, b: usize| d.find_bond(a, b).map(|k| d.bonds[k].order);
+    (0..d.atoms.len()).any(|i| match d.atoms[i].el {
+        _ if core.contains(&i) => false,
+        6 => {
+            let nb = d.neighbors(i);
+            nb.iter().any(|&j| d.atoms[j].el != 6 && order(i, j) == Some(2)) && nb.iter().any(|&j| matches!(d.atoms[j].el, 8 | 16 | 34 | 52) && order(i, j) == Some(1))
+        }
+        5 | 15 | 16 | 33 | 34 => d.neighbors(i).iter().any(|&j| matches!(d.atoms[j].el, 8 | 16) && d.neighbors(j).len() == 1 && order(i, j) == Some(1)),
+        _ => false,
+    })
+}
+
+/// The descriptor of a double bond, where it has one.
+pub(crate) fn bond_descriptor(d: &Doc, a: usize, b: usize) -> Option<char> {
+    descs(d).bond(a, b)
+}
+
 fn carbamimidate_name(d: &Doc) -> Option<String> {
     if d.fragments().len() != 1 || d.atoms.len() > 80 || d.atoms.iter().any(|a| a.charge != 0 || a.isotope != 0 || a.radical != 0) || UNIT_LOCANTS.with(|x| x.get()) {
         return None;
@@ -13157,8 +13192,7 @@ fn carbamimidate_name(d: &Doc) -> Option<String> {
         })
         .collect();
     let [[c, x, a, y]] = sites[..] else { return None };
-    let core = [c, x, a, y];
-    if (0..d.atoms.len()).any(|i| !core.contains(&i) && !matches!(d.atoms[i].el, 6 | 9 | 17 | 35 | 53)) {
+    if beside_senior_acid(d, &[c, x, a, y]) {
         return None;
     }
     let group = |from: usize, to: usize| -> Option<String> {
@@ -13174,16 +13208,15 @@ fn carbamimidate_name(d: &Doc) -> Option<String> {
     let mut prefixes: Vec<(String, String)> = Vec::new();
     for (loc, n) in [("N", a), ("N′", x)] {
         for r in d.neighbors(n).into_iter().filter(|&r| r != c) {
-            prefixes.push((loc.to_string(), group(n, r)?));
+            prefixes.push((loc.to_string(), if order(n, r) == Some(1) { crate::thiocarbonic::on_nitrogen(d, n, r)? } else { return None }));
         }
     }
     prefixes.sort_by(|p, q| alpha_cmp(&p.1, &q.1).then(p.0.cmp(&q.0)));
     let word = if d.atoms[y].el == 16 { "carbamimidothioate" } else { "carbamimidate" };
     // The C=N bond's own configuration stands before the acid's word.
     let ez = descs(d).bond(c, x).map(|l| format!("({})-", l)).unwrap_or_default();
-    let cand = format!("{alkyl} {ez}{}{word}", assemble_list(&prefixes, false));
-    let cited = cited_descriptors(&cand);
-    checked_class_name(d, cand, cited)
+    let cand = nest_enclosures(&format!("{alkyl} {ez}{}{word}", assemble_list(&prefixes, false)));
+    crate::thiocarbonic::checked(d, cand)
 }
 
 /// The reverse of `carbamimidate_name`.
@@ -13796,7 +13829,9 @@ fn anhydride_name_of(d: &Doc) -> Option<String> {
             if substituted_acid(&without_nuclides(s1)) { format!("bis({s1}) {word}") } else { format!("{s1} {word}") }
         } else {
             // A mixed anhydride cites both acids in alphanumerical order (P-65.7.1.2.1).
-            let swap = !alpha_cmp(s1, s2).is_le();
+            // (By their letters: "diethylcarbamothioic di(propan-2-yl)stibinous thioanhydride".)
+            let letters = |s: &str| without_descriptors(&without_nuclides(s)).chars().filter(|c| c.is_alphabetic()).collect::<String>().to_lowercase();
+            let swap = !letters(s1).cmp(&letters(s2)).then_with(|| alpha_cmp(s1, s2)).is_le();
             let (f, l) = if swap { (s2, s1) } else { (s1, s2) };
             if els.len() == 2 && els[0] != els[1] {
                 // Unlike atoms in the link: each acid is marked with the one it is on,
@@ -14946,7 +14981,7 @@ pub(crate) fn polycarbonic_structure(name: &str) -> Option<Doc> {
 }
 
 /// Whether an atom is in a ring: two of its neighbours are joined by a path that avoids it.
-fn atom_in_ring(d: &Doc, a: usize) -> bool {
+pub(crate) fn atom_in_ring(d: &Doc, a: usize) -> bool {
     let nb = d.neighbors(a);
     nb.iter().any(|&s| {
         let side = side_atoms(d, s, a);
@@ -15119,7 +15154,7 @@ fn chalc_carbon_groups(d: &Doc) -> Vec<(usize, usize, usize, bool)> {
 
 /// The replacement infixes of a pair of chalcogens, in alphabetical order, oxygen having none:
 /// "seleno", "selenothio", "diseleno" (P-65.1.5.1).
-fn chalc_pair_infix(a: u8, b: u8) -> String {
+pub(crate) fn chalc_pair_infix(a: u8, b: u8) -> String {
     let word = |e: u8| match e {
         16 => "thio",
         34 => "seleno",
@@ -16274,6 +16309,9 @@ fn structure_to_name_plain(d: &Doc) -> Option<String> {
         return Some(n);
     }
     if let Some(n) = acyl_class_name(d) {
+        return Some(n);
+    }
+    if let Some(n) = crate::thiocarbonic::name(d) {
         return Some(n);
     }
     if let Some(n) = polyol_ester_name(d) {
@@ -20872,7 +20910,7 @@ fn ring_seniority(m: &Mol, p: &Parent) -> (usize, usize, usize) {
 }
 
 /// Alkyl words in alphabetical order, alike ones multiplied: "diethyl", "bis[(…)methyl]".
-fn ester_words(mut alkyls: Vec<String>) -> Vec<String> {
+pub(crate) fn ester_words(mut alkyls: Vec<String>) -> Vec<String> {
     alkyls.sort_by(|a, b| alpha_cmp(a, b));
     let mut words: Vec<String> = Vec::new();
     let mut i = 0;
@@ -23204,7 +23242,7 @@ const CARBONIC_INFIXES: &[(&str, bool, &str)] = &[
 /// The infixes of a name, joined as the recommendations write them: a linking "o" where the next
 /// part begins with a consonant, none where it begins with a vowel or the last one ends in "o"
 /// ("carbonochloridimidic", "carbonohydrazonodiselenoic", "carbonazidic").
-fn join_infixes(stem: &str, parts: &[String]) -> String {
+pub(crate) fn join_infixes(stem: &str, parts: &[String]) -> String {
     let mut out = stem.to_string();
     for p in parts {
         if !p.starts_with(['a', 'e', 'i', 'o', 'u', 'y']) && !out.ends_with('o') {
@@ -26615,13 +26653,13 @@ impl<'a> Namer<'a> {
                     let r = g.extra?;
                     bl.insert(o);
                     let alk = self.sub_name(o, r, &bl)?;
-                    // "(methoxycarbonyl)", "[(2-chloroethoxy)carbonyl]".
+                    // "(methoxycarbonyl)", "[(2-chloroethoxy)carbonyl]", "[(benzyloxy)carbonyl]".
                     let ox = oxy(&alk);
                     // Enclosed unless already one bracketed group: "{[(9H-fluoren-9-yl)methoxy]carbonyl}".
                     let inner = strip_paren(&ox);
                     let one_group = inner.starts_with('(') && strip_paren(inner) != inner;
                     // (A group that came enclosed stays so: "[(pentafluorophenoxy)carbonyl]".)
-                    let ox = if (is_complex(inner) || inner != ox) && !one_group { format!("({})", inner) } else { inner.to_string() };
+                    let ox = if (is_complex(inner) || inner != ox || inner.ends_with("yloxy")) && !one_group { format!("({})", inner) } else { inner.to_string() };
                     return Some(format!("({}carbonyl)", ox));
                 }
                 Fg::Aldehyde if carbons_besides == 0 => return Some("formyl".into()),
@@ -28335,7 +28373,7 @@ fn group_on(names: &[String], word: &str) -> String {
             format!("({})", n0)
         } else if names.len() == 1 {
             n0.clone()
-        } else if is_complex(n0) || MULT.iter().any(|m| m.len() > 1 && strip_paren(n0).starts_with(m)) {
+        } else if is_complex(n0) || n0.ends_with("yloxy") || MULT.iter().any(|m| m.len() > 1 && strip_paren(n0).starts_with(m)) {
             // "bis(diphenylphosphanyl)": a group that starts with a multiplier is enclosed.
             format!("{}({})", mult_enclosed(names.len().min(20), n0), strip_paren(n0))
         } else {
@@ -28357,7 +28395,7 @@ fn group_on(names: &[String], word: &str) -> String {
         let one = |(x, k): &(String, usize)| -> String {
             if *k == 1 {
                 x.clone()
-            } else if is_complex(x) {
+            } else if is_complex(x) || x.ends_with("yloxy") {
                 format!("{}({})", mult_enclosed((*k).min(20), x), strip_paren(x))
             } else {
                 format!("{}{}", MULT[(*k).min(30)], x)
@@ -28658,12 +28696,22 @@ fn unsubstituted_group(name: &str) -> bool {
     found
 }
 
+/// A list of prefixes whose first one is simple, without the marks it had behind another:
+/// "(methyl)silane" → "methylsilane", "di(methyl)silane" → "dimethylsilane".
+pub(crate) fn first_prefix_open(text: &str) -> Option<String> {
+    let mult = MULT.iter().filter(|m| m.len() > 1).find(|m| text.strip_prefix(**m).is_some_and(|r| r.starts_with('('))).copied().unwrap_or("");
+    let (inner, rest) = text[mult.len()..].strip_prefix('(')?.split_once(')')?;
+    let simple = !inner.is_empty() && inner.chars().all(|c| c.is_ascii_lowercase() || c == '-') && !is_compound_prefix(inner) && !chalcogen_word(inner);
+    let hyphen = if !mult.is_empty() && (inner.starts_with("tert-") || inner.starts_with("sec-")) { "-" } else { "" };
+    simple.then(|| format!("{mult}{hyphen}{inner}{rest}"))
+}
+
 fn chalcogen_word(name: &str) -> bool {
     // Also a group whose own name opens with a multiplying syllable: "bis(diazenyl)".
     matches!(name, "sulfanyl" | "selanyl" | "tellanyl" | "diazenyl")
 }
 
-fn paren_if_complex(name: &str) -> String {
+pub(crate) fn paren_if_complex(name: &str) -> String {
     // "(trimethylsilyl)oxy" starts with a bracket but is not enclosed by it. A compound group
     // ("cyclopentanecarbonyl") is enclosed too: "(cyclopentanecarbonyl)sulfanyl".
     if (is_complex(name) || (is_compound_prefix(name) && !name.starts_with('('))) && strip_paren(name) == name {
@@ -28743,7 +28791,7 @@ fn alpha_key(name: &str) -> String {
 
 /// Alphabetical order of prefixes. Of two that differ only in an isotope label, the labelled
 /// one comes first (IUPAC P-82.2.2.1: "2-(¹³C)methyl-3-methylpyridine").
-fn alpha_cmp(a: &str, b: &str) -> std::cmp::Ordering {
+pub(crate) fn alpha_cmp(a: &str, b: &str) -> std::cmp::Ordering {
     alpha_key(a).cmp(&alpha_key(b)).then(has_nuclide(b).cmp(&has_nuclide(a)))
 }
 
@@ -28787,7 +28835,7 @@ fn without_nuclides(name: &str) -> String {
     out
 }
 
-fn assemble_list(prefixes: &[(String, String)], omit_locants: bool) -> String {
+pub(crate) fn assemble_list(prefixes: &[(String, String)], omit_locants: bool) -> String {
     assemble_list_with(prefixes, omit_locants, true)
 }
 
@@ -28833,9 +28881,10 @@ fn assemble_list_with(prefixes: &[(String, String)], omit_locants: bool, wrap_mu
                 format!("{}{}{}", MULT.get(k).copied().unwrap_or(""), hy, name)
             };
             if omit_locants && locs.iter().all(|l| !is_n_loc(l)) {
-                // After another prefix a multiplied hydrocarbon group is written "di(methyl)",
-                // "tri(phenyl)": "hydroxydi(phenyl)acetic acid", "chlorotri(methyl)phosphanium".
-                let after = (k > 1 && hydrocarbyl_word(&name)).then(|| format!("{}({})", MULT.get(k).copied().unwrap_or(""), name));
+                // After another prefix a multiplied simple group is written "di(methyl)",
+                // "di(fluoro)": "hydroxydi(phenyl)acetic acid", "chlorotri(methyl)phosphanium",
+                // "chlorodi(fluoro)acetic acid" (P-16.5.1.3).
+                let after = (k > 1 && !is_complex(&name) && !chalcogen_word(&name)).then(|| format!("{}({})", MULT.get(k).copied().unwrap_or(""), name));
                 (multiplied, after)
             } else {
                 (format!("{}-{}", locs.join(","), multiplied), None)
@@ -28843,11 +28892,10 @@ fn assemble_list_with(prefixes: &[(String, String)], omit_locants: bool, wrap_mu
         })
         .collect();
     let parts: Vec<String> = both.iter().map(|x| x.0.clone()).collect();
-    // Without locants the prefixes run together ("trifluorosulfomethane"). A group that
-    // follows one able to carry it goes in parentheses, so the two can't be read as one:
-    // "cyclohexyl(phenyl)methoxy", not "cyclohexylphenylmethoxy".
+    // Without locants the prefixes run together, and each one after the first goes in
+    // parentheses, so that no two can be read as one (P-16.5.1.3): "cyclohexyl(phenyl)methoxy",
+    // "bromo(chloro)acetic acid", "fluoro(phenyl)methanol".
     if omit_locants {
-        let ends = ["fluoro", "chloro", "bromo", "iodo", "oxo", "nitro", "nitroso", "cyano", "sulfo", "carboxy", "azido", "formyl"];
         let mut out = String::new();
         // Groups on N keep their locant and hyphens: "N-ethyl-N-methylformamide".
         let located = |p: &str| p.split_once('-').is_some_and(|(l, _)| l.split(',').all(is_n_loc));
@@ -28864,10 +28912,7 @@ fn assemble_list_with(prefixes: &[(String, String)], omit_locants: bool, wrap_mu
             // A multiplied group can't join the one before ("(…phenyl)triphenylphosphonium").
             // "bis(…)" is enclosed already; "diphenyl" is wrapped only on carbon.
             let multiplied = MULT_COMPLEX.iter().chain(MULT.iter()).any(|m| m.len() > 1 && p.starts_with(m) && p[m.len()..].starts_with('(')) || (!wrap_multiplied && MULT.iter().any(|m| m.len() > 1 && p.starts_with(m)));
-            // "cyano(sulfanylidene)methyl": "cyanosulfanyl…" would read as an NC–S– group.
-            let chalcogen_after = ["sulfanyl", "selanyl", "tellanyl"].iter().any(|w| p.starts_with(w));
-            let prev_open = k > 0 && !multiplied && (!ends.iter().any(|e| parts[k - 1].ends_with(e)) || chalcogen_after);
-            if prev_open && !p.starts_with('(') && !p.starts_with('[') && !p.starts_with('{') {
+            if k > 0 && !multiplied && !p.starts_with('(') && !p.starts_with('[') && !p.starts_with('{') {
                 out.push_str(&format!("({})", p));
             } else {
                 out.push_str(p);

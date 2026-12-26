@@ -13,6 +13,33 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.190
+
+Thiocarbamates, dithiocarbamates, xanthates and their relatives have their IUPAC names of 2013 now, as esters, salts, halides and amides of carbamic and carbonic acids, and are read under their older names too. In the collection of published names 25 more are read (32,450 to 32,475, of 35,382).
+
+Structure to Name:
+
+- Thio, dithio and seleno esters of carbamic acids: "S-ethyl phenylcarbamothioate", "O-ethyl phenylcarbamothioate", "ethyl dimethylcarbamodithioate", "S-ethyl piperidine-1-carbothioate" (these were named as derivatives of the hydrocarbon, for example "[(ethoxycarbonothioyl)(methyl)amino]benzene"). The letter is given where two different atoms could carry the group, and left out where both are alike.
+- Their acids and salts: "dimethylcarbamothioic S-acid", "sodium diethylcarbamodithioate".
+- Two or three carbamates on a common centre are named together: "dimethyl (ethane-1,2-diyl)dicarbamate", "di-tert-butyl [oxydi(ethane-2,1-diyl)]dicarbamate", "diethyl (ethane-1,2-diyl)bis(carbamodithioate)"; and the esters of a diol: "ethane-1,2-diyl bis(dimethylcarbamodithioate)".
+- Thiuram sulfides are diamides of dicarbonic acid: "N¹,N¹,N³,N³-tetraethyl-2-dithioperoxy-1,3-dithiodicarbonic diamide".
+- Esters and salts of thiocarbonic acids: "O,S-diethyl carbonodithioate", "dimethyl carbonotrithioate", "potassium O-ethyl carbonodithioate" (a xanthate).
+- Chloroformates are "ethyl carbonochloridate", carbamoyl chlorides "N,N-dimethylcarbonochloridic amide", and the matching thio compounds, fluorides, cyanides and azides go the same way: "O-ethyl carbonochloridothioate", "phenylcarbamothioyl cyanide", "tert-butyl carbonazidate". A chloride on the nitrogen atom of a ring stays "piperidine-1-carbonyl chloride".
+- Imidic forms: "benzyl carbamimidothioate" (an S-benzylisothiourea) with any group on nitrogen, "dimethyl N-cyanocarbonimidodithioate", "N-phenylcarbonimidoyl dichloride", "N,N,N′-trimethylcarbamimidoyl chloride".
+- A carbamate that has to be a prefix is written "[(tert-butoxycarbonyl)amino]" and no longer "(tert-butoxycarboxamido)".
+- "[(Benzyloxy)carbonyl]", "[bis(benzyloxy)phosphoryl]": the benzyloxy group is enclosed (were "benzyloxycarbonyl" and "dibenzyloxyphosphoryl").
+- Simple groups that stand side by side without numbers are each enclosed after the first one, halogens included, with "di" and "tri" outside the marks: "chloro(fluoro)acetic acid", "[bromodi(fluoro)methyl]benzene", "fluoro(phenyl)methanol" (was "fluorophenylmethanol", which could also mean a ring with the fluorine atom on it).
+- The two acids of a mixed anhydride are put in order by their letters alone.
+
+Name to Structure:
+
+- The older words are read: thiocarbamate and dithiocarbamate, thiono- and thiolocarbamate, xanthate, dithio- and trithiocarbonate, thiuram disulfide, thiocarbamoyl chloride, chlorothioformate, dithiocarbazate, dithioimidocarbonate, isothiourea.
+- A thiocarbamate or thiocarbonate named without O or S gives both esters, with "and/or" between them.
+- "4-Phenylsemicarbazide" and "4-phenylthiosemicarbazide" are read with the phenyl group on the amide nitrogen atom. They came out as the 1-phenyl compounds before.
+- Dicarbamates are read with the ester groups and the centre written together: "dibenzyl(hexane-1,6-diyl)dicarbamate".
+
+Other languages: the Russian names of these compounds are translated ("S-этилфенилкарбамотиоат"). The other seven languages keep their usual words for chloroformates and carbamoyl chlorides, and show the thio names in English for now.
+
 ## 0.0.189
 
 Rows of three and more like rings (terphenyls, terpyridines, terthiophenes and so on) have one name now, as the IUPAC recommendations of 2013 give it, and are read in every usual spelling. In the collection of published names 145 more are read (32,305 to 32,450, of 35,382).

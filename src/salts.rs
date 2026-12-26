@@ -72,7 +72,7 @@ const ANIONS: &[(&[&str], &str, i32)] = &[
     (&["peroxide"], "[O-][O-]", 2),
     (&["hydroxide"], "[OH-]", 1),
     (&["amide", "azanide"], "[NH2-]", 1),
-    (&["trithiocarbonate"], "[S-]C(=S)[S-]", 2),
+    (&["carbonotrithioate", "trithiocarbonate"], "[S-]C(=S)[S-]", 2),
     (&["sulfamate", "amidosulfate"], "NS(=O)(=O)[O-]", 1),
     (&["chlorosulfamate"], "ClNS(=O)(=O)[O-]", 1),
     (&["hydride"], "[H-]", 1),
@@ -332,7 +332,8 @@ fn organic_anion(s: &str) -> Option<Anion> {
         if let Some((head, last)) = s.rsplit_once(' ').filter(|(h, l)| l.to_lowercase().ends_with("ate") && !h.to_lowercase().ends_with("hydrogen")) {
             if let Some(d) = crate::names::name_to_structure(&format!("{head} hydrogen {last}")) {
                 let d = formats::expand_labels(&d);
-                let sites = acid_sites(&d, false);
+                // ("O-ethyl hydrogen carbonodithioate": the hydrogen atom is on sulfur.)
+                let sites = [8u8, 16, 34, 52].into_iter().map(|e| acid_sites_of(&d, false, e)).find(|v| !v.is_empty()).unwrap_or_default();
                 // (An ester, in one piece and with no charge: "sodium carbonate" after another
                 // cation is no ester of sodium.)
                 if sites.len() == 1 && d.atoms.iter().all(|a| a.charge == 0 && !is_metal(a.el)) {
@@ -1107,7 +1108,7 @@ pub(crate) fn counted_anion(words: &str) -> Option<(u32, &str)> {
 /// The reverse of `multiplied_anion`, for one metal: "calcium diacetate", "germanium
 /// tetraacetate", "antimony tris(3-carboxypropanoate)". The number of anions gives the metal
 /// its charge.
-fn multiplied_anion_salt(cats: &[CatWord], words: &str) -> Option<String> {
+pub(crate) fn multiplied_anion_salt(cats: &[CatWord], words: &str) -> Option<String> {
     let &[c] = cats else { return None };
     let Cat::Element(z) = c.cat else { return None };
     let (k, inner) = counted_anion(words)?;
@@ -1252,6 +1253,13 @@ fn name_anion(p: &Doc, q: i32) -> Option<String> {
         return None;
     }
     let (iupac, trivial) = crate::names::structure_names(&acid);
+    // The half esters of the thiocarbonic acids: "O-ethyl hydrogen carbonodithioate" gives
+    // "potassium O-ethyl carbonodithioate" (P-65.6.2.2).
+    if let Some((head, last)) = iupac.as_deref().filter(|_| q == 1).and_then(|n| n.rsplit_once(' ')).filter(|(_, l)| l.starts_with("carbono") && l.ends_with("ate")) {
+        if let Some(h) = ["", "O-", "S-", "Se-", "Te-"].iter().find_map(|l| head.strip_suffix(&format!(" {l}hydrogen"))) {
+            return Some(format!("{h} {last}"));
+        }
+    }
     // A thio suffix set off in parentheses, "propane(dithioic acid)", is read here without the
     // closing one, which goes back on the anion: "propane(dithioate)".
     let set_off = iupac.as_deref().is_some_and(|n| n.ends_with("ic acid)"));

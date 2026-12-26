@@ -904,6 +904,24 @@ fn ester_space(s: &str) -> String {
             }
         }
     }
+    // "dibenzyl(hexane-1,6-diyl)dicarbamate", "bis(2-chloroethyl)pentane-1,5-diyldicarbamate".
+    if s.ends_with("diyldicarbamate") || s.ends_with("diyl)dicarbamate") {
+        for alkyl in ["di-tert-butyl", "dibenzyl", "dimethyl", "diethyl", "dipropyl", "diisopropyl", "dibutyl", "diallyl", "diphenyl"] {
+            if let Some(rest) = s.strip_prefix(alkyl).map(|r| r.trim_start_matches('-')).filter(|r| !r.starts_with("ene")) {
+                return format!("{alkyl} {rest}");
+            }
+        }
+        if let Some(rest) = s.strip_prefix("bis(") {
+            let mut depth = 1;
+            let end = rest.char_indices().find(|&(_, c)| {
+                depth += match c { '(' | '[' | '{' => 1, ')' | ']' | '}' => -1, _ => 0 };
+                depth == 0
+            });
+            if let Some((k, _)) = end.filter(|&(k, _)| rest[..k].ends_with("yl")) {
+                return format!("bis({}) {}", &rest[..k], rest[k + 1..].trim_start_matches('-'));
+            }
+        }
+    }
     s.to_string()
 }
 
