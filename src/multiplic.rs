@@ -1919,6 +1919,62 @@ pub(crate) fn read(name: &str) -> Option<String> {
     if std::env::var_os("FORMULA_NO_MULT").is_some() {
         return None;
     }
+    let out = crate::iupac::without_marks(|| read_marked(name));
+    if out.is_some() {
+        LAST_READ.with(|l| {
+            let mut l = l.borrow_mut();
+            let k = key(name);
+            if !l.contains(&k) {
+                if l.len() >= 16 {
+                    l.remove(0);
+                }
+                l.push(k);
+            }
+        });
+    }
+    out
+}
+
+thread_local! {
+    /// The names this reader read last, by their letters and digits.
+    static LAST_READ: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// (Without the stereodescriptors, which the name may have lost on its way here, and which
+/// come here in small letters.)
+fn key(name: &str) -> String {
+    let ch: Vec<char> = name.chars().collect();
+    let item = |t: &str| {
+        let t = t.trim_end_matches('*');
+        let mut c = t.chars().rev();
+        c.next().is_some_and(|l| "rsezRSEZ\u{39e}\u{3be}".contains(l)) && c.all(|x| x.is_ascii_digit() || "′″‴'".contains(x) || ('a'..='h').contains(&x))
+    };
+    let (mut out, mut i) = (String::new(), 0);
+    while i < ch.len() {
+        if ch[i] == '(' {
+            if let Some(len) = ch[i + 1..].iter().position(|&c| c == ')') {
+                let inner: String = ch[i + 1..i + 1 + len].iter().collect();
+                if !inner.is_empty() && inner.split(',').all(item) && ch.get(i + len + 2) == Some(&'-') {
+                    i += len + 3;
+                    continue;
+                }
+            }
+        }
+        if ch[i].is_alphanumeric() {
+            out.extend(ch[i].to_lowercase());
+        }
+        i += 1;
+    }
+    out
+}
+
+/// Whether the name just read was read here, as a multiplicative name. (Its units and centre
+/// are read through helper names, which do not carry the reader's marks.)
+pub(crate) fn read_this(name: &str) -> bool {
+    LAST_READ.with(|l| l.borrow().contains(&key(name)))
+}
+
+fn read_marked(name: &str) -> Option<String> {
     let lower: String = name.trim().replace("''", "″").replace('\'', "′");
     // (A name comes here in lower case, and a unit is read by its own name, descriptors and all.)
     let lower = if lower.chars().any(|c| c.is_ascii_uppercase()) { lower } else { upper_descriptors(&lower) };
@@ -1958,10 +2014,12 @@ fn upper_descriptors(name: &str) -> String {
                     let letter = item.chars().last()?;
                     let head = &item[..item.len() - letter.len_utf8()];
                     let loc = head.trim_end_matches(['′', '″', '‴']);
-                    (matches!(letter, 'r' | 's' | 'e' | 'z') && !loc.is_empty() && loc.chars().all(|c| c.is_ascii_digit())).then(|| (head.to_string(), letter.to_ascii_uppercase()))
+                    (matches!(letter, 'r' | 's' | 'e' | 'z') && loc.chars().all(|c| c.is_ascii_digit())).then(|| (head.to_string(), letter.to_ascii_uppercase()))
                 };
                 let items: Vec<Option<(String, char)>> = inner.split(',').map(split).collect();
-                if !inner.is_empty() && items.iter().all(|x| x.is_some()) {
+                // (One without a locant, "(r)-", is a descriptor where a hyphen follows it.)
+                let bare = items.iter().flatten().any(|x| x.0.is_empty());
+                if !inner.is_empty() && items.iter().all(|x| x.is_some()) && (!bare || ch.get(i + len + 2) == Some(&'-')) {
                     let text: Vec<String> = items.into_iter().flatten().map(|(h, l)| format!("{h}{l}")).collect();
                     out.push('(');
                     out.push_str(&text.join(","));
@@ -2053,13 +2111,15 @@ fn read_unit(unit_text: &str, locant: Option<&str>) -> Option<(Doc, usize, Optio
         // A descriptor inside the unit's name, "4-[(2R)-butan-2-yl]benzene": the unit's name
         // with a halogen where the centre goes is a name of its own, which is read with its
         // configuration.
-        if let Some(l) = locant.filter(|l| l.chars().all(|c| c.is_ascii_digit())).filter(|_| !descriptor_letters(unit_text).is_empty()) {
+        // (The unit's letters are checked in the finished compound, so the name may be in any
+        // style: "4-((R)-butan-2-yl)benzene", "N-((R)-1-phenylethyl)acetamide" on its nitrogen.)
+        if let Some(l) = locant.filter(|l| l.chars().all(|c| c.is_ascii_digit()) || l.eq_ignore_ascii_case("n")).filter(|_| !descriptor_letters(unit_text).is_empty()) {
             for (word, el) in [("bromo", 35u8), ("iodo", 53), ("chloro", 17), ("fluoro", 9)] {
                 if unit_text.contains(word) {
                     continue;
                 }
                 let sep = if unit_text.starts_with(|c: char| c.is_ascii_digit() || "([{".contains(c)) { "-" } else { "" };
-                let Some(full) = crate::names::name_to_structure(&format!("{l}-{word}{sep}{unit_text}")) else { continue };
+                let Some(full) = crate::iupac::with_marks(|| crate::names::name_to_structure(&format!("{l}-{word}{sep}{unit_text}"))) else { continue };
                 let markers: Vec<usize> = (0..full.atoms.len()).filter(|&a| full.atoms[a].el == el && full.neighbors(a).len() == 1).collect();
                 let [m] = markers[..] else { continue };
                 let a = full.neighbors(m)[0];
@@ -2093,7 +2153,7 @@ fn read_unit(unit_text: &str, locant: Option<&str>) -> Option<(Doc, usize, Optio
     let desc = built.iter().map(|(l, c)| format!("{l}{c}")).collect::<Vec<_>>().join(",");
     let (word, el) = [("bromo", 35u8), ("iodo", 53), ("chloro", 17), ("fluoro", 9)].into_iter().find(|w| !bare.contains(w.0))?;
     let sep = if bare.starts_with(|c: char| c.is_ascii_digit() || "([{".contains(c)) { "-" } else { "" };
-    let full = crate::names::name_to_structure(&format!("({desc})-{locant}-{word}{sep}{bare}"))?;
+    let full = crate::iupac::with_marks(|| crate::names::name_to_structure(&format!("({desc})-{locant}-{word}{sep}{bare}")))?;
     let markers: Vec<usize> = (0..full.atoms.len()).filter(|&a| full.atoms[a].el == el && full.neighbors(a).len() == 1).collect();
     let [m] = markers[..] else { return None };
     let a = full.neighbors(m)[0];

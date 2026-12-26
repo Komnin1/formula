@@ -13,6 +13,23 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.178
+
+Name to Structure keeps the configuration of names written in other styles than Formula's own. Until now a stereodescriptor was placed through the name and numbering Formula itself gives the structure, so a name as ChemDraw, CAS or a journal writes it, "(E)-1-chloro-4-(prop-1-en-1-yl)benzene" or "N-((S)-1-phenylethyl)acetamide", was drawn without its configuration. The reader now carries each descriptor to the atoms it speaks of by the name's own numbering. Of 3,832 published names that state a configuration, 1,768 were drawn so that Formula gives the published structure's name; 3,752 are now, 25 more have the same descriptors under another name, and no name in the set is drawn with letters other than those of the published structure.
+
+- A descriptor with a locant names an atom of the parent or of the group it stands before, whatever numbering the name uses: "(2S,3R)-…", "N-((1S,2R,4R)-2,3,3-trimethylbicyclo[2.2.1]heptan-2-yl)methanesulfonamide".
+- A descriptor without a locant in front of a group in enclosing marks is that group's one centre or double bond: "N-((S)-1-phenylethyl)acetamide", "4-((R)-1-hydroxyethyl)-N-((S)-1-phenylethyl)benzamide". At the front of a name it is the parent's, or the one the whole compound has: "(R)-1-(1-chloroethyl)-4-methylbenzene", "(R,E)-4-phenylbut-3-en-2-ol".
+- A descriptor group written before the first word of an ester's name is the acid's: "(E)-ethyl but-2-enoate", "(2E)-ethyl 2-(4-oxo-3-phenylthiazolidin-5-ylidene)acetate". Starred descriptors are read as the letters they carry.
+- Salts, hydrochlorides and esters of polyols keep the configuration of their parts: "sodium (1R,2R,5S)-6,6-dimethyl-3-azabicyclo[3.1.0]hexane-2-sulfonate", "(2R,3R,4S,5R,6R)-2-(acetoxymethyl)-6-fluorotetrahydro-2H-pyran-3,4,5-triyl triacetate".
+- Multiplicative names with descriptors inside their units, in any style: "1,1′-oxybis(4-((R)-1-chloroethyl)benzene)", "N,N′-(ethane-1,2-diyl)bis(N-((R)-1-phenylethyl)acetamide)", "((1E,1′E)-sulfonylbis(ethene-2,1-diyl))dibenzene".
+- "cis-" for two groups on a ring is drawn where the compound is its own mirror image: "cis-cyclohexane-1,2-diol" is (1R,2S)-cyclohexane-1,2-diol. Where "cis-" or "trans-" names a pair of mirror images the structure is still drawn without configuration: Formula cannot yet draw a relative configuration.
+- Hyphens typed as U+2010 to U+2013 or as a minus sign are read as hyphens around descriptors.
+- Nothing is drawn where the name does not say which centre it means: one descriptor without a locant where there are two centres ("tert-butyl (S)-[1-hydroxy-1-(thiazol-2-yl)propan-2-yl]carbamate"), or a compound with a stereogenic phosphorus, sulfur or silicon atom, a hindered biaryl bond or an allene, to which Formula gives no descriptors.
+- Formula's own names are read back with their configuration more often: 9,181 of 9,213 names in the test corpus, against 8,248 before; 9 come back with another configuration, against 174.
+- In a ring that is a substituent, R takes the lower locant where the numbering is open, as it already did in a parent (P-31.1.4.3.4), whichever way round the ring is drawn: "(2R,6S)-2,6-dimethylmorpholin-4-yl", "(1R,5S)-8-oxa-3-azabicyclo[3.2.1]octan-3-yl". These came out as "(2S,6R)" or "(1S,5R)" for some drawings.
+- A compound with a configuration is given a multiplicative name where the same compound without one had it: "1,1′-[(1E,3E)-2-hexylbuta-1,3-diene-1,4-diyl]dibenzene", "(2S,2′S)-N,N′-(ethane-1,2-diyl)bis[…propanamide]". (The name was refused before because it could not be read back with its descriptors.)
+- A check for this is kept with the tests: `check_published_configuration` reads every published name of the corpus that states a configuration and compares the result with the published structure.
+
 ## 0.0.177
 
 Isotopically substituted compounds, the rest of P-82: small molecules, salts, anhydrides, carbonates, the central groups of multiplicative names and hydro prefixes. Labelled structures that had no name now have one, and several that were named by a roundabout substitutive name get the form the recommendations give.

@@ -128,6 +128,17 @@ fn parse_smiles_with(s: &str, orient: Option<&dyn Fn(&mut Doc)>) -> Result<Doc, 
                 // atom is without knowing how many hydrogens it has.
                 if let Some(mark) = inner.strip_prefix('!') {
                     let digits: String = mark.chars().take_while(|c| c.is_ascii_digit()).collect();
+                    // "[!3*]": the atom is one that the name's stereodescriptor number 3 names.
+                    if &mark[digits.len()..] == "*" {
+                        let at = prev.ok_or(tr("branch before atom"))?;
+                        let k: u32 = digits.parse().map_err(|_| tr("unknown element"))?;
+                        if k < 32 {
+                            d.atoms[at].tags |= 1 << k;
+                        }
+                        pending = None;
+                        pending_dir = None;
+                        continue;
+                    }
                     let z = elements::by_symbol(&mark[digits.len()..]).ok_or(tr("unknown element"))?;
                     let at = prev.ok_or(tr("branch before atom"))?;
                     if d.atoms[at].el != z || d.atoms[at].isotope != 0 {
@@ -1036,6 +1047,12 @@ fn write_smiles_with(d0: &Doc, stereo: bool, chir: &HashMap<usize, &'static str>
                     out.push_str(bond_sym(d.bonds[b].order));
                     out.push_str(&ring_label(dg));
                 }
+            }
+            // The name reader's own marks stay with the atom when a part of a compound is
+            // written out to be put together with others (a salt's ions, a name's units).
+            let tags = d.atoms[u].tags;
+            for k in (0..32).filter(|k| tags >> k & 1 == 1) {
+                out.push_str(&format!("([!{k}*])"));
             }
             let kids: Vec<(usize, usize)> = adj[u].iter().copied().filter(|&(v, b)| tree[b] && !done[v]).collect();
             for (k, (v, b)) in kids.iter().enumerate() {

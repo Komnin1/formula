@@ -174,6 +174,10 @@ pub struct Atom {
     pub charge: i8,
     #[serde(default)]
     pub isotope: u16,
+    /// The name reader's own marks: which stereodescriptors of the name being read point at
+    /// this atom, one bit each. They live only while a name is read and are never saved.
+    #[serde(skip)]
+    pub tags: u32,
     #[serde(default)]
     pub radical: u8,
     /// Group label such as "OMe" or "CO2H" (formula comes from the label).
@@ -309,7 +313,7 @@ impl Atom {
     }
 
     pub fn new(pos: Pos2, el: u8) -> Self {
-        Atom { pos, el, charge: 0, isotope: 0, radical: 0, label: None, color: None, extra: None, hydrogens: None, show: false, monomer: None, size: 1.0, charge_off: [0.0; 2], iso_off: [0.0; 2], grouped: 0, font: 1.0 }
+        Atom { pos, el, charge: 0, isotope: 0, tags: 0, radical: 0, label: None, color: None, extra: None, hydrogens: None, show: false, monomer: None, size: 1.0, charge_off: [0.0; 2], iso_off: [0.0; 2], grouped: 0, font: 1.0 }
     }
 
     /// A label that only names one element and its hydrogens ("CH3", "H3C", "CH2", "NH2",

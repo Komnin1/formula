@@ -6800,6 +6800,8 @@ fn clean_up_hides_carbon_labels() {
 fn check_configuration_reads_back() {
     let Ok(path) = std::env::var("FORMULA_STEREO_CHECK") else { return };
     let text = std::fs::read_to_string(&path).expect("the check output");
+    // (FORMULA_PUBCFG_OLD=1: the names are read the older way, for comparison.)
+    crate::iupac::TAGS_OFF.with(|c| c.set(std::env::var("FORMULA_PUBCFG_OLD").is_ok()));
     let letters = |d: &crate::doc::Doc| -> Vec<char> {
         let c = crate::cip::descriptors(d);
         let mut v: Vec<char> = c.centres.values().copied().chain(c.bonds.values().copied()).collect();
@@ -6844,6 +6846,107 @@ fn check_configuration_reads_back() {
         }
     }
     println!("stereo: {} rows without descriptors, {same} same, {fewer} fewer, {conflict} conflicting, {lost} lost", flat);
+}
+
+/// Whether a published name is read with the configuration it states: for each row of a
+/// check run's output (FORMULA_PUBCFG_CHECK=out.tsv) that is "ok", whose published name reads
+/// as the same structure and states a configuration, the published name is read and the
+/// structure named again. "same" is the name Formula gave the drawn structure, letter for
+/// letter: every descriptor on its own atom. Otherwise the descriptors are compared by letter
+/// and count as in `check_configuration_reads_back`. FORMULA_PUBCFG_OUT=file lists the rows
+/// that are not the same; FORMULA_PUBCFG_OLD=1 reads the older way, for comparison.
+/// Not part of the usual tests.
+#[test]
+#[ignore]
+fn check_published_configuration() {
+    use std::io::Write;
+    let Ok(path) = std::env::var("FORMULA_PUBCFG_CHECK") else { return };
+    let text = std::fs::read_to_string(&path).expect("the check output");
+    let rows: Vec<(String, String, String)> = text
+        .lines()
+        .filter_map(|line| {
+            let f: Vec<&str> = line.split('\t').collect();
+            (f.len() >= 6 && f[0] == "ok" && f[1] == "same" && !f[5].contains('|') && crate::iupac::states_configuration(f[5])).then(|| (f[3].to_string(), f[4].to_string(), f[5].to_string()))
+        })
+        .collect();
+    let old = std::env::var("FORMULA_PUBCFG_OLD").is_ok();
+    let letters = |d: &crate::doc::Doc| -> Vec<char> {
+        let c = crate::cip::descriptors(d);
+        let mut v: Vec<char> = c.centres.values().copied().chain(c.bonds.values().copied()).filter(|c| matches!(c, 'R' | 'S' | 'E' | 'Z')).collect();
+        v.sort_unstable();
+        v
+    };
+    let threads: usize = std::env::var("FORMULA_NAME_THREADS").ok().and_then(|v| v.parse().ok()).unwrap_or(10);
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let results: std::sync::Mutex<Vec<(usize, &'static str, String, u128)>> = std::sync::Mutex::new(Vec::new());
+    std::thread::scope(|sc| {
+        for _ in 0..threads {
+            sc.spawn(|| {
+                crate::iupac::TAGS_OFF.with(|c| c.set(old));
+                loop {
+                    let k = next.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                    let Some((smiles, own, published)) = rows.get(k) else { break };
+                    let Ok(d) = formats::parse_smiles(smiles) else { continue };
+                    let want = letters(&formats::expand_labels(&d));
+                    let t0 = std::time::Instant::now();
+                    let b = names::name_to_structure(published).map(|b| formats::expand_labels(&b));
+                    let ms = t0.elapsed().as_millis();
+                    let got_name = b.as_ref().and_then(|b| names::structure_names(b).0).unwrap_or_default();
+                    let got = b.as_ref().map(letters).unwrap_or_default();
+                    let mut rest = want.clone();
+                    let subset = got.iter().all(|c| match rest.iter().position(|x| x == c) {
+                        Some(k) => {
+                            rest.remove(k);
+                            true
+                        }
+                        None => false,
+                    });
+                    let status = if got_name == *own {
+                        "same"
+                    } else if got == want {
+                        "letters"
+                    } else if got.is_empty() {
+                        "lost"
+                    } else if subset {
+                        "fewer"
+                    } else {
+                        "conflict"
+                    };
+                    let got_name = match (status, &b) {
+                        ("same", _) | (_, None) => got_name,
+                        (_, Some(b)) => format!("{got_name}\t{}", crate::iupac::mark_report(b, published)),
+                    };
+                    results.lock().unwrap().push((k, status, got_name, ms));
+                }
+            });
+        }
+    });
+    let mut results = results.into_inner().unwrap();
+    results.sort_by_key(|r| r.0);
+    let count = |s: &str| results.iter().filter(|r| r.1 == s).count();
+    let slow = results.iter().map(|r| r.3).max().unwrap_or(0);
+    let total: u128 = results.iter().map(|r| r.3).sum();
+    println!(
+        "published configuration: {} names, {} same, {} same letters, {} fewer, {} conflicting, {} lost; reading {} ms in all, slowest {} ms",
+        results.len(),
+        count("same"),
+        count("letters"),
+        count("fewer"),
+        count("conflict"),
+        count("lost"),
+        total,
+        slow
+    );
+    if let Ok(out) = std::env::var("FORMULA_PUBCFG_OUT") {
+        let mut f = std::fs::File::create(out).unwrap();
+        for (k, status, got, ms) in &results {
+            // (The slow ones as well, whatever came of them.)
+            if *status != "same" || *ms > 2000 {
+                let (smiles, own, published) = &rows[*k];
+                writeln!(f, "{status}\t{ms}\t{smiles}\t{own}\t{published}\t{got}").unwrap();
+            }
+        }
+    }
 }
 
 /// Names every structure of a table (SMILES, printed name, source) and reads the names back:
@@ -9900,4 +10003,69 @@ fn drawings_follow_the_iupac_drawing_recommendations() {
     assert!(at(&v, "H").0 < at(&v, "O").0, "{v:?}");
     let v = texts(&read("[OH-]"));
     assert!(at(&v, "H").0 > at(&v, "O").0, "{v:?}");
+}
+
+/// A name written in another style than Formula's own keeps its configuration: the reader
+/// carries each descriptor to the atoms it speaks of by the name's own numbering.
+#[test]
+fn names_in_other_styles_keep_their_configuration() {
+    let read = |n: &str| crate::names::name_to_structure(n).and_then(|d| crate::names::structure_names(&d).0).unwrap_or_default();
+    for (name, want) in [
+        // A descriptor in front, without a locant: the parent's, or the one the compound has.
+        ("(E)-1-chloro-4-(prop-1-en-1-yl)benzene", "1-chloro-4-[(1E)-prop-1-en-1-yl]benzene"),
+        ("[(E)-prop-1-enyl]benzene", "[(1E)-prop-1-en-1-yl]benzene"),
+        ("(R)-1-(1-chloroethyl)-4-methylbenzene", "1-[(1R)-1-chloroethyl]-4-methylbenzene"),
+        ("(S)-2-amino-3-phenylpropanoic acid", "(2S)-2-amino-3-phenylpropanoic acid"),
+        ("(R,E)-4-phenylbut-3-en-2-ol", "(2R,3E)-4-phenylbut-3-en-2-ol"),
+        // Inside a group, in parentheses.
+        ("N-((S)-1-phenylethyl)acetamide", "N-[(1S)-1-phenylethyl]acetamide"),
+        ("4-((R)-1-hydroxyethyl)-N-((S)-1-phenylethyl)benzamide", "4-[(1R)-1-hydroxyethyl]-N-[(1S)-1-phenylethyl]benzamide"),
+        ("(R)-2-((1R,2S)-2-Chlorocyclohexyl)-2-(p-fluorophenylthio)ethanol", "(2R)-2-[(1R,2S)-2-chlorocyclohexyl]-2-[(4-fluorophenyl)sulfanyl]ethan-1-ol"),
+        ("N-((1S,2R,4R)-2,3,3-trimethylbicyclo[2.2.1]heptan-2-yl)methanesulfonamide", "N-[(1S,2R,4R)-2,3,3-trimethylbicyclo[2.2.1]heptan-2-yl]methanesulfonamide"),
+        // With nuclides, and with the hyphens some programs write.
+        ("(E)-1-chloro-4-(prop-1-en-1-yl)(2-²H)benzene", "1-chloro-4-[(1E)-prop-1-en-1-yl](2-²H)benzene"),
+        ("(E)\u{2010}1\u{2010}chloro\u{2010}4\u{2010}(prop\u{2010}1\u{2010}en\u{2010}1\u{2010}yl)benzene", "1-chloro-4-[(1E)-prop-1-en-1-yl]benzene"),
+        // Before the first word of an ester's name, for the acid.
+        ("(E)-ethyl but-2-enoate", "ethyl (2E)-but-2-enoate"),
+        ("(2E)-Ethyl 2-(4-oxo-3-phenylthiazolidin-5-ylidene)acetate", "ethyl [(E)-4-oxo-3-phenyl-1,3-thiazolidin-5-ylidene]acetate"),
+        ("(1S*,6S*)-Ethyl 2-oxo-3-oxabicyclo[4.2.0]oct-7-ene-8-carboxylate", "ethyl (1S,6S)-2-oxo-3-oxabicyclo[4.2.0]oct-7-ene-8-carboxylate"),
+        ("(1R,2S)-2-methylcyclohexyl (E)-but-2-enoate", "(1R,2S)-2-methylcyclohexyl (2E)-but-2-enoate"),
+        // Salts and esters of polyols, which are put together from parts.
+        ("Sodium (1R,2R,5S)-6,6-dimethyl-3-azabicyclo[3.1.0]hexane-2-sulfonate", "sodium (1R,2R,5S)-6,6-dimethyl-3-azabicyclo[3.1.0]hexane-2-sulfonate"),
+        ("3-(3-(trifluoromethyl)phenyl)-N-((R)-1-(naphthalen-1-yl)ethyl)propan-1-amine hydrochloride", "N-[(1R)-1-(naphthalen-1-yl)ethyl]-3-[3-(trifluoromethyl)phenyl]propan-1-amine hydrochloride"),
+        ("(2R,3R,4S,5R,6R)-2-(Acetoxymethyl)-6-fluorotetrahydro-2H-pyran-3,4,5-triyl triacetate", "[(2R,3R,4S,5R,6R)-3,4,5-tris(acetyloxy)-6-fluorooxan-2-yl]methyl acetate"),
+        // Multiplicative names.
+        ("1,1'-oxybis(4-((R)-1-chloroethyl)benzene)", "1,1′-oxybis{4-[(1R)-1-chloroethyl]benzene}"),
+        ("N,N'-(ethane-1,2-diyl)bis(N-((R)-1-phenylethyl)acetamide)", "N,N′-(ethane-1,2-diyl)bis{N-[(1R)-1-phenylethyl]acetamide}"),
+        ("((1E,1'E)-sulfonylbis(ethene-2,1-diyl))dibenzene", "((1E)-2-{[(1E)-2-phenylethenyl]sulfonyl}ethenyl)benzene"),
+        // "cis-" on a ring where it says all there is to say; "trans-" there names a pair of
+        // mirror images, which a drawing of one of them would not be.
+        ("cis-cyclohexane-1,2-diol", "(1R,2S)-cyclohexane-1,2-diol"),
+        ("trans-cyclohexane-1,2-diol", "cyclohexane-1,2-diol"),
+        ("cis-but-2-ene", "(2Z)-but-2-ene"),
+        // Nothing is drawn where the name does not say which centre it means: one descriptor
+        // and two centres, or a phosphorus centre that may be the one meant.
+        ("tert-butyl (S)-[1-hydroxy-1-(thiazol-2-yl)propan-2-yl]carbamate", "tert-butyl [1-hydroxy-1-(1,3-thiazol-2-yl)propan-2-yl]carbamate"),
+        ("(R)-methyl phenyl (1-phenylethyl)phosphonate", "methyl phenyl (1-phenylethyl)phosphonate"),
+        ("methyl phenyl ((R)-1-phenylethyl)phosphonate", "methyl phenyl [(1R)-1-phenylethyl]phosphonate"),
+    ] {
+        assert_eq!(read(name), want, "{name}");
+    }
+    // R takes the lower locant in a ring that is a substituent, as in a parent (P-31.1.4.3.4),
+    // whichever way round the ring is drawn.
+    for (smiles, want) in [
+        ("OCCN1[C@@H](C)CCC[C@H]1C", "2-[(2R,6S)-2,6-dimethylpiperidin-1-yl]ethan-1-ol"),
+        ("OCCN1[C@H](C)CCC[C@@H]1C", "2-[(2R,6S)-2,6-dimethylpiperidin-1-yl]ethan-1-ol"),
+        ("OCCC1[C@@H](C)CCC[C@H]1C", "2-[(2R,6S)-2,6-dimethylcyclohexyl]ethan-1-ol"),
+        ("OCCC1[C@H](C)CCC[C@@H]1C", "2-[(2R,6S)-2,6-dimethylcyclohexyl]ethan-1-ol"),
+        ("OCCN1C[C@H]2CC[C@@H](C1)O2", "2-[(1R,5S)-8-oxa-3-azabicyclo[3.2.1]octan-3-yl]ethan-1-ol"),
+        ("OCCN1C[C@@H]2CC[C@H](C1)O2", "2-[(1R,5S)-8-oxa-3-azabicyclo[3.2.1]octan-3-yl]ethan-1-ol"),
+    ] {
+        let d = formats::parse_smiles(smiles).unwrap();
+        assert_eq!(crate::names::structure_names(&d).0.as_deref(), Some(want), "{smiles}");
+    }
+    // The reader's marks are its own: they are not written into a SMILES that leaves the program.
+    let d = crate::names::name_to_structure("N-((S)-1-phenylethyl)acetamide").unwrap();
+    assert!(d.atoms.iter().all(|a| a.tags == 0));
+    assert!(!formats::write_smiles_stereo(&d).contains('!'));
 }

@@ -648,6 +648,17 @@ fn labelled_centre_structure(name: &str) -> Option<Doc> {
     Some(crate::iupac::doc_with_nuclides(&d, &heavy, &hyd))
 }
 
+/// A name whose stereodescriptors are written as the reader's marks, read without drawing any
+/// configuration: the atoms the descriptors speak of carry the marks (`Atom::tags`).
+pub(crate) fn read_tagged(tok: &str) -> Option<Doc> {
+    if !crate::iupac::p8() {
+        if let Some((d, _)) = labelled_structure_plain(tok) {
+            return Some(d);
+        }
+    }
+    name_to_structure_plain(tok)
+}
+
 fn labelled_structure(name: &str) -> Option<Doc> {
     let (d, drawn) = labelled_structure_plain(name)?;
     // The configuration the name states, which may be there only by the nuclides: drawn once
