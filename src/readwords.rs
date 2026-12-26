@@ -599,6 +599,8 @@ const WORDS: &[(&str, &str)] = &[
     ("thiazolium", "1,3-thiazol-3-ium"),
     ("pyrrolidinium", "pyrrolidin-1-ium"),
     ("piperidinium", "piperidin-1-ium"),
+    ("phospholanium", "phospholan-1-ium"),
+    ("phosphinanium", "phosphinan-1-ium"),
     ("morpholinium", "morpholin-4-ium"),
     ("piperazinium", "piperazin-1-ium"),
     ("pyrimidinium", "pyrimidin-1-ium"),
@@ -1701,6 +1703,165 @@ fn two_alkyl_amine(name: &str) -> Option<String> {
     })
 }
 
+/// Whether the name of a group (in small letters) is that of a ring: "phenyl", "cyclohexyl",
+/// "4-chlorophenyl", "pyridin-4-yl", "1h-imidazol-2-yl", "2-pyridinyl".
+fn ring_group(t: &str) -> bool {
+    const CHAINS: [&str; 10] = ["meth", "eth", "prop", "but", "pent", "hex", "hept", "oct", "non", "dec"];
+    if t.starts_with("n-") || t.starts_with("n,") || t.contains(' ') {
+        return false;
+    }
+    if ["phenyl", "naphthyl", "pyridyl", "furyl", "thienyl", "furanyl", "thiophenyl", "pyridinyl", "indolyl", "imidazolyl", "pyrimidinyl", "pyrazinyl", "thiazolyl", "oxazolyl", "isoxazolyl", "pyrazolyl", "quinolinyl", "adamantyl", "norbornyl"].iter().any(|w| t.ends_with(w)) {
+        return true;
+    }
+    if t.rfind("cyclo").is_some_and(|k| CHAINS.iter().any(|c| t[k + 5..].strip_prefix(c) == Some("yl"))) {
+        return true;
+    }
+    // "…-4-yl": the parent before the locant is no chain.
+    let Some(head) = t.strip_suffix("-yl") else { return false };
+    let head = match head.strip_suffix("h)") {
+        Some(h) => h.trim_end_matches(|c: char| c.is_ascii_digit()).trim_end_matches('('),
+        None => head,
+    };
+    let stem = head.trim_end_matches(|c: char| c.is_ascii_digit() || matches!(c, 'a' | 'b'));
+    let Some(stem) = stem.strip_suffix('-').filter(|_| stem.len() < head.len()) else { return false };
+    let chain = ["an", "en", "yn"].iter().any(|e| stem.strip_suffix(e).is_some_and(|x| x.ends_with(|c: char| c == '-' || c.is_ascii_digit()) || CHAINS.iter().any(|c| x.ends_with(c)))) || CHAINS.iter().any(|c| stem.ends_with(c));
+    !chain || stem.contains("cyclo")
+}
+
+/// "(pyridin-4-ylmethylamino)", "[(4-chlorophenyl)methylamino]", "(cyclohexylmethylcarbamoyl)":
+/// a ring group written before "methyl" is on that carbon atom, not beside it on the nitrogen
+/// atom, which has "cyclohexyl(methyl)amino".
+pub(crate) fn ring_methyl(name: &str) -> Option<String> {
+    let mut out = name.to_string();
+    let mut changed = false;
+    for w in ["methylamino", "methylcarbamoyl"] {
+        let mut from = 0;
+        while let Some(k) = out.to_ascii_lowercase()[from..].find(w).map(|k| k + from) {
+            from = k + w.len();
+            let low = out.to_ascii_lowercase();
+            let (head, after) = (&low[..k], &low[k + w.len()..]);
+            let (start, inner) = if head.ends_with([')', ']']) {
+                let mut depth = 0i32;
+                let open = head.char_indices().rev().find_map(|(i, c)| {
+                    match c {
+                        ')' | ']' | '}' => depth += 1,
+                        '(' | '[' | '{' => depth -= 1,
+                        _ => {}
+                    }
+                    (depth == 0).then_some(i)
+                });
+                let Some(o) = open else { continue };
+                if !(o == 0 || matches!(low.as_bytes()[o - 1], b'-' | b'(' | b'[' | b'{' | b' ')) || low[..o].ends_with("n-") {
+                    continue;
+                }
+                (o, &head[o + 1..k - 1])
+            } else {
+                let t = top_start(head);
+                let enclosed = t > 0 && matches!(low.as_bytes()[t - 1], b'(' | b'[' | b'{') && after.starts_with([')', ']', '}']);
+                let alone = head.rfind('-').map(|h| h + 1).filter(|&h| h > 1 && low.as_bytes()[h - 2].is_ascii_digit() && head[h..].chars().all(|c| c.is_ascii_lowercase()));
+                match (enclosed, alone) {
+                    (true, _) => (t, &head[t..]),
+                    (false, Some(h)) if !head.ends_with("-yl") => (h, &head[h..]),
+                    _ => continue,
+                }
+            };
+            if !ring_group(inner) {
+                continue;
+            }
+            let end = k + 6;
+            let group = out[start..k].to_string();
+            let new = format!("{}[({group}methyl){}]{}", &out[..start], &out[end..k + w.len()], &out[k + w.len()..]);
+            from = start + group.len() + 9 + w.len() - 6;
+            out = new;
+            changed = true;
+        }
+    }
+    let low = out.to_ascii_lowercase();
+    // "(4-chlorophenyl)methylamine".
+    if let Some(h) = low.strip_suffix("methylamine").filter(|h| h.starts_with('(') && h.len() > 2 && level_end(h, 1) == h.len() - 1) {
+        if ring_group(&h[1..h.len() - 1]) {
+            return Some(format!("1-{}methanamine", &out[..h.len()]));
+        }
+    }
+    // "N-cyclohexylmethylbenzamide".
+    if let Some(r) = low.strip_prefix("n-") {
+        if let Some(k) = r.find("methyl").filter(|&k| k > 0 && r[..k].chars().all(|c| c.is_ascii_lowercase()) && ring_group(&r[..k])) {
+            if ["benzamide", "acetamide", "nicotinamide", "isonicotinamide", "propanamide"].iter().any(|w| r[k + 6..].starts_with(w)) {
+                return Some(format!("{}({}){}", &out[..2], &out[2..k + 8], &out[k + 8..]));
+            }
+        }
+    }
+    changed.then_some(out)
+}
+
+/// "N-(hydroxyethyl)aniline", "aminoethanol", "phenylethyl acetate": the group on the ethyl
+/// chain without its place is on the atom away from the free valence or the suffix.
+fn ethyl_places(name: &str) -> Option<String> {
+    const GROUPS: &[&str] = &[
+        "dimethylamino", "diethylamino", "diisopropylamino", "methylamino", "ethylamino", "trifluoroacetamido", "acetamido", "benzamido", "amino", "hydroxy", "methoxy", "ethoxy", "phenoxy", "benzyloxy", "acetoxy", "chloro", "bromo", "iodo",
+        "fluoro", "cyano", "mercapto", "sulfanyl", "azido", "nitro", "phenyl",
+    ];
+    let mut out = name.to_string();
+    let mut changed = false;
+    let mut from = 0;
+    while let Some(k) = out.to_ascii_lowercase()[from..].find("eth").map(|k| k + from) {
+        from = k + 3;
+        let low = out.to_ascii_lowercase();
+        let after = &low[k + 3..];
+        // The free valence of the group, or the suffix of the whole name.
+        let group = after.strip_prefix("yl").is_some_and(|t| t.is_empty() || t.starts_with([')', ']', '}', ' ', '(']) || ["amino", "oxy", "phosph", "carbam", "thio", "sulf"].iter().any(|w| t.starts_with(w)));
+        let parent = ["anol", "an-1-ol", "ylamine", "anamine", "an-1-amine", "anethiol", "ane-1-thiol"].contains(&after);
+        if !group && !parent {
+            continue;
+        }
+        let Some(g) = GROUPS.iter().find(|g| low[..k].ends_with(**g)) else { continue };
+        let start = k - g.len();
+        let head = &low[..start];
+        if !(head.is_empty() || head.ends_with(['(', '[', '{', ' ']) || head.ends_with("n-")) || parent && (!head.is_empty() || *g == "phenyl") {
+            continue;
+        }
+        let new = if g.ends_with("amino") && g.len() > 5 || g.ends_with("amido") || g.ends_with("oxy") && *g != "hydroxy" { format!("2-({})", &out[start..k]) } else { format!("2-{}", &out[start..k]) };
+        // ("n-hydroxyethyl…": in brackets of its own.)
+        let (open, close) = if head.ends_with("n-") && group { ("(", ")") } else { ("", "") };
+        let end = if group { k + 5 } else { k + 3 };
+        out = format!("{}{open}{new}{}{close}{}", &out[..start], &out[k..end], &out[end..]);
+        from = start + new.len() + 5;
+        changed = true;
+    }
+    changed.then_some(out)
+}
+
+/// The hydroxy acids that are named with D and L ("L-tartaric acid", "diethyl L-(+)-tartrate",
+/// "sodium L-lactate"), by their systematic names with the configuration.
+pub(crate) fn hydroxy_acids(name: &str) -> Option<String> {
+    const ACIDS: &[(&str, &str, &str, &str, &str)] = &[
+        ("tartar", "tartr", "2R,3R", "2S,3S", "2,3-dihydroxybutanedio"),
+        ("lact", "lact", "2S", "2R", "2-hydroxypropano"),
+        ("mal", "mal", "2S", "2R", "2-hydroxybutanedio"),
+        ("mandel", "mandel", "2S", "2R", "2-hydroxy-2-phenylacet"),
+        ("glycer", "glycer", "2S", "2R", "2,3-dihydroxypropano"),
+    ];
+    let low = name.to_ascii_lowercase().replace('−', "-");
+    if low.len() != name.len() {
+        return None;
+    }
+    for (acid, ate, l, d, stem) in ACIDS {
+        for (word, end) in [(acid, "ic acid"), (ate, "ate")] {
+            for (letter, config) in [("l-", l), ("d-", d)] {
+                for sign in ["", "(+)-", "(-)-"] {
+                    let w = format!("{letter}{sign}{word}{end}");
+                    let Some(k) = low.find(&w).filter(|&k| k == 0 || low[..k].ends_with([' ', '('])) else { continue };
+                    if low[k + w.len()..].starts_with(|c: char| c.is_ascii_alphabetic()) {
+                        continue;
+                    }
+                    return Some(format!("{}({config})-{stem}{end}{}", &name[..k], &name[k + w.len()..]));
+                }
+            }
+        }
+    }
+    None
+}
+
 /// What a name says in other letters before it is read at all: the place of a double or
 /// triple bond before a name whose suffix has no locant ("5-hexenol" is hex-5-en-1-ol,
 /// "2-cyclohexenone" cyclohex-2-en-1-one), and the hydrogen atom a substituted purine
@@ -1710,7 +1871,7 @@ pub(crate) fn before(name: &str) -> Option<String> {
     if let Some(new) = amine_letters(name).or_else(|| two_alkyl_amine(name)) {
         return Some(new);
     }
-    if let Some(new) = phosphino_groups(name) {
+    if let Some(new) = phosphino_groups(name).or_else(|| ring_methyl(name)).or_else(|| ethyl_places(name)) {
         return Some(new);
     }
     let mut out = name.to_string();
@@ -1843,7 +2004,7 @@ pub(crate) fn spelled(name: &str) -> Option<String> {
     for (a, b) in [("tert.-", "tert-"), ("Tert.-", "tert-"), ("tert.", "tert-"), ("sec.-", "sec-"), ("tertbutyl", "tert-butyl"), ("iso-", "iso"), ("Iso-", "iso"), ("di-iso", "diiso"), ("Di-iso", "diiso"), ("tri-iso", "triiso"), ("Tri-iso", "triiso")] {
         out = out.replace(a, b);
     }
-    for (a, b) in [("i-propyl", "isopropyl"), ("i-butyl", "isobutyl"), ("i-Propyl", "isopropyl"), ("i-Butyl", "isobutyl"), ("s-butyl", "sec-butyl")] {
+    for (a, b) in [("i-propyl", "isopropyl"), ("i-butyl", "isobutyl"), ("i-Propyl", "isopropyl"), ("i-Butyl", "isobutyl"), ("s-butyl", "sec-butyl"), ("t-butyl", "tert-butyl"), ("t-Butyl", "tert-butyl"), ("t-butoxy", "tert-butoxy"), ("t-Butoxy", "tert-butoxy"), ("t-pentyl", "tert-pentyl")] {
         let mut from = 0;
         while let Some(k) = out[from..].find(a).map(|k| k + from) {
             from = k + a.len();
@@ -1868,7 +2029,7 @@ pub(crate) fn spelled(name: &str) -> Option<String> {
         let mut cut = k;
         if let Some(h) = out[..k].strip_suffix('-') {
             let low = h.to_ascii_lowercase();
-            if ["di", "tri", "tetra"].iter().any(|m| low.strip_suffix(m).is_some_and(|x| !x.ends_with(|c: char| c.is_ascii_alphabetic()))) {
+            if ["di", "tri", "tetra"].iter().any(|m| low.strip_suffix(m).is_some_and(|x| !x.ends_with(|c: char| c.is_ascii_alphabetic()) || x.ends_with("yl"))) {
                 cut -= 1;
             }
         }
@@ -2162,6 +2323,48 @@ pub(crate) fn known(s: &str) -> Option<&'static str> {
 /// → "(naphthalen-1-yl)acetate".
 fn other_forms(s: &str) -> String {
     let mut s = s.to_string();
+    // "1,3-dichloroacetone", "1,3-bis(diphenylphosphoryl)acetone": acetone with groups on it.
+    if let Some(h) = s.strip_suffix("acetone").filter(|h| h.starts_with(|c: char| c.is_ascii_digit()) && h.ends_with([')', ']', 'o', 'y', 'l'])) {
+        return format!("{h}propan-2-one");
+    }
+    for (a, b) in [("hydrazinocarbonyl", "hydrazinecarbonyl"), ("methylammonio", "methylazaniumyl"), ("ethylammonio", "ethylazaniumyl"), ("carbonochloridoyl", "chlorocarbonyl")] {
+        s = s.replace(a, b);
+    }
+    // "2,2′-dimethylbiphenyl-3,3′-diol": the assembly by its full name.
+    if let Some(k) = s.find("biphenyl-").filter(|&k| !s[..k].ends_with(',') && !s[..k].ends_with("1′-")) {
+        let r = &s[k + 9..];
+        let locs = &r[..r.len() - r.trim_start_matches(|c: char| c.is_ascii_digit() || matches!(c, ',' | '′')).len()];
+        if locs.contains(',') && locs.contains('′') && r[locs.len()..].starts_with('-') {
+            s = format!("{}[1,1′-biphenyl]{}", s[..k].trim_end_matches('-'), &s[k + 8..]);
+        }
+    }
+    // "N-(2-nitrophenyl)-4-aminobutyl": the group on the nitrogen atom of the amino group.
+    if let Some(r) = s.strip_prefix("n-(") {
+        let close = level_end(r, 0);
+        if let Some(t) = r.get(close..).and_then(|t| t.strip_prefix(")-")) {
+            let d = &t[..t.len() - t.trim_start_matches(|c: char| c.is_ascii_digit()).len()];
+            if let Some(chain) = t[d.len()..].strip_prefix("-amino").filter(|c| !d.is_empty() && ["ethyl", "propyl", "butyl", "pentyl", "hexyl"].iter().any(|w| c.starts_with(w))) {
+                s = format!("{d}-[({})amino]{chain}", &r[..close]);
+            }
+        }
+    }
+    // "6-(bis(tert-butoxycarbonyl))amino-9h-purine" → "6-[bis(tert-butoxycarbonyl)amino]-…".
+    if let Some(k) = s.find("))amino") {
+        if let Some(o) = s[..k].rfind("(bis(").or_else(|| s[..k].rfind("(di(")).filter(|&o| level_end(&s, o + 1) == k + 1) {
+            s = format!("{}[{}amino]{}", &s[..o], &s[o + 1..k + 1], &s[k + 7..]);
+        }
+    }
+    // "3-(diphenylphosphino)-1-propylamine": the place of the amino group before the word.
+    for (w, stem) in [("ethylamine", "ethan"), ("propylamine", "propan"), ("butylamine", "butan"), ("pentylamine", "pentan"), ("hexylamine", "hexan")] {
+        let Some(h) = s.strip_suffix(w).and_then(|h| h.strip_suffix('-')) else { continue };
+        let front = h.trim_end_matches(|c: char| c.is_ascii_digit());
+        if front.len() < h.len() && front.ends_with('-') && front.len() > 3 && !front.starts_with("n-") && !front.starts_with("n,") {
+            let loc = h[front.len()..].to_string();
+            let front = front.trim_end_matches('-').to_string();
+            s = format!("{front}{stem}-{loc}-amine");
+            break;
+        }
+    }
     let ws: Vec<&str> = s.split(' ').collect();
     if let [groups, "phosphite"] = ws[..] {
         if groups.starts_with("di") || groups.starts_with("bis(") {
@@ -2620,8 +2823,12 @@ pub(crate) fn salt_words(name: &str) -> Option<String> {
     if !matches!(&cation[..cation.len() - metal.len()], "" | "mono" | "di" | "tri" | "tetra") {
         return None;
     }
-    let stem = acid.strip_suffix("ic acid")?;
     let cation = cation.strip_prefix("mono").unwrap_or(cation);
+    // "diphenyl phosphate sodium salt": the anion's own name is there already.
+    if acid.ends_with("ate") {
+        return Some(format!("{cation} {}", &t[..acid.len()]));
+    }
+    let stem = acid.strip_suffix("ic acid")?;
     Some(format!("{cation} {}ate", &t[..stem.len()]))
 }
 
@@ -2880,9 +3087,73 @@ fn fusion_words(s: &str) -> String {
     s
 }
 
+/// "3,3-dimethylbut-2-yl" → "3,3-dimethylbutan-2-yl", "prop-2-yl" → "propan-2-yl".
+fn chain_groups(s: &str) -> String {
+    let mut s = s.to_string();
+    for stem in ["prop-", "but-", "pent-", "hex-", "hept-", "oct-", "non-", "dec-"] {
+        let mut from = 0;
+        while let Some(k) = s[from..].find(stem).map(|k| k + from + stem.len()) {
+            from = k;
+            let r = s[k..].trim_start_matches(|c: char| c.is_ascii_digit());
+            if r.len() < s.len() - k && r.starts_with("-yl") {
+                s.insert_str(k - 1, "an");
+                from = k + 2;
+            }
+        }
+    }
+    s
+}
+
+/// "1,4,7,10-tetraazacyclododecane-1,4,7,10-tetraacetic acid" → "2,2′,2″,2‴-(…-1,4,7,10-
+/// tetrayl)tetraacetic acid": the acids named after a ring and the chains on it.
+fn ring_acids(s: &str) -> String {
+    for (m, n, primes) in [("di", 2, "2,2′"), ("tri", 3, "2,2′,2″"), ("tetra", 4, "2,2′,2″,2‴")] {
+        let Some(h) = s.strip_suffix("acetic acid").and_then(|h| h.strip_suffix(m)).and_then(|h| h.strip_suffix('-')) else { continue };
+        let ring = h.trim_end_matches(|c: char| c.is_ascii_digit() || c == ',');
+        let Some(parent) = ring.strip_suffix('-') else { continue };
+        if h[ring.len()..].split(',').filter(|x| !x.is_empty()).count() == n && ["ane", "ene", "ine", "ole"].iter().any(|e| parent.ends_with(e)) && !parent.contains(' ') {
+            let valence = if n == 4 { "tetrayl".to_string() } else { format!("{m}yl") };
+            return format!("{primes}-({h}-{valence}){m}acetic acid");
+        }
+    }
+    s.to_string()
+}
+
+/// "5-(adenin-9-yl)pentyl" → "5-(6-amino-9h-purin-9-yl)pentyl": the groups of the bases of
+/// nucleic acids.
+fn nucleobase_groups(s: &str) -> String {
+    const BASES: &[(&str, &str)] = &[
+        ("adenine-9-yl", "6-amino-9h-purin-9-yl"),
+        ("adenin-9-yl", "6-amino-9h-purin-9-yl"),
+        ("guanine-9-yl", "2-amino-6-oxo-1,6-dihydro-9h-purin-9-yl"),
+        ("guanin-9-yl", "2-amino-6-oxo-1,6-dihydro-9h-purin-9-yl"),
+        ("cytosin-1-yl", "4-amino-2-oxopyrimidin-1(2h)-yl"),
+        ("thymin-1-yl", "5-methyl-2,4-dioxo-3,4-dihydropyrimidin-1(2h)-yl"),
+        ("uracil-1-yl", "2,4-dioxo-3,4-dihydropyrimidin-1(2h)-yl"),
+    ];
+    let mut s = s.to_string();
+    for (a, b) in BASES {
+        let mut from = 0;
+        while let Some(k) = s[from..].find(a).map(|k| k + from) {
+            from = k + a.len();
+            if !(k == 0 || matches!(s.as_bytes()[k - 1], b'-' | b'(' | b'[' | b'{' | b' ')) {
+                continue;
+            }
+            let whole = k > 0 && matches!(s.as_bytes()[k - 1], b'(' | b'[' | b'{') && s[from..].starts_with([')', ']', '}']);
+            let new = if whole { b.to_string() } else { format!("({b})") };
+            s = format!("{}{new}{}", &s[..k], &s[k + a.len()..]);
+            from = k + new.len();
+        }
+    }
+    s
+}
+
 /// The older words of a name (in small letters) put into those the reader knows.
 pub(crate) fn older(s: &str) -> String {
-    let mut s = fusion_words(&acid_ester(s));
+    let mut s = fusion_words(&crate::phosphorus::spelled(&acid_ester(s)));
+    s = chain_groups(&s);
+    s = ring_acids(&s);
+    s = nucleobase_groups(&s);
     s = protecting(&s);
     s = spaced_phosphine(&s);
     s = lettered_amino(&s);
@@ -2923,7 +3194,7 @@ const N_GROUPS: &[&str] = &[
 
 /// Where the text at one level of brackets that begins at `k` ends: at the bracket that closes
 /// it, at a space, or with the name.
-fn level_end(s: &str, k: usize) -> usize {
+pub(crate) fn level_end(s: &str, k: usize) -> usize {
     let mut depth = 0i32;
     for (i, c) in s[k..].char_indices() {
         match c {
@@ -2938,7 +3209,7 @@ fn level_end(s: &str, k: usize) -> usize {
 }
 
 /// The first place outside brackets in `t` where one of `words` stands.
-fn outside(t: &str, words: &[&str]) -> Option<usize> {
+pub(crate) fn outside(t: &str, words: &[&str]) -> Option<usize> {
     let mut depth = 0i32;
     t.char_indices().find_map(|(i, c)| {
         match c {
@@ -3078,7 +3349,7 @@ pub(crate) fn bare_words(s: &str) -> String {
 }
 
 /// The groups a word of a class name stands for, each as SMILES from its free valence.
-fn groups_of(word: &str) -> Option<Vec<String>> {
+pub(crate) fn groups_of(word: &str) -> Option<Vec<String>> {
     // (With the marks of the name's stereodescriptors: what is built of the groups is parsed
     // as SMILES, and the configuration is drawn by them afterwards.)
     let gs = crate::iupac::group_fragments_marked(word).or_else(|| crate::iupac::group_fragments_marked(&crate::readfix::rewrite(word)?))?;

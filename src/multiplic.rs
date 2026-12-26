@@ -4011,6 +4011,10 @@ fn centre_from_prefix(central: &str, k: usize) -> Option<(Doc, Vec<usize>)> {
         let sample = direct.clone().or_else(|| picks().into_iter().next());
         sample.and_then(|p| centre_prefix(&parent, &all, &p)).map_or(true, |p| letters(&canon(&p)) == letters(&wanted))
     };
+    // What the name says word for word, for a centre the namer writes no prefix for: one with a
+    // group of its own that is cited as a suffix ("2-amino-1,4-phenylene",
+    // "4-(phosphonomethyl)-…-1,7-diyl").
+    let mut literal: Option<(Doc, Vec<usize>)> = None;
     let found = match direct.clone().filter(|p| same(p)) {
         Some(p) => Some(p),
         None => {
@@ -4027,8 +4031,11 @@ fn centre_from_prefix(central: &str, k: usize) -> Option<(Doc, Vec<usize>)> {
                 // stereodescriptors alone: the prefix cites a configuration that the centre
                 // by itself does not have, and no other choice of atoms gives it one.
                 let bare = |t: &str| crate::iupac::without_descriptors(t).to_ascii_lowercase();
-                if given.is_some_and(|p| bare(&p) == bare(&wanted)) {
+                if given.as_ref().is_some_and(|p| bare(p) == bare(&wanted)) {
                     return None;
+                }
+                if ["amino", "hydroxy", "phosph", "sulfanyl", "carb", "sulf"].iter().any(|w| wanted.contains(w)) && !wanted.contains("(1") && !wanted.contains("(2r") && !wanted.contains("(2s") {
+                    literal = Some((doc, places));
                 }
             }
             // Trying every choice of atoms costs a naming each, so it is only worth it on a
@@ -4045,9 +4052,12 @@ fn centre_from_prefix(central: &str, k: usize) -> Option<(Doc, Vec<usize>)> {
             MARKER_NUMBERING.with(|m| m.set(true));
             let old = direct.filter(|p| same(p)).or_else(|| picks().into_iter().find(|pick| same(pick)));
             MARKER_NUMBERING.with(|m| m.set(false));
-            old?
+            match old {
+                Some(p) => p,
+                None => return literal,
+            }
         }
-        None => return None,
+        None => return literal,
     };
     Some((parent, places))
 }

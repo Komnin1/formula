@@ -35,6 +35,17 @@ pub const NAMES: &[(&str, &str)] = &[
     ("histidine", "NC(Cc1cnc[nH]1)C(O)=O"),
 ];
 
+/// Other natural compounds whose usual name says the configuration with a letter.
+pub const LETTERED: &[(&str, &str)] = &[
+    ("l-ascorbic acid", "C([C@@H]([C@@H]1C(=C(C(=O)O1)O)O)O)O"),
+    ("l-menthol", "C[C@@H]1CC[C@H]([C@@H](C1)O)C(C)C"),
+    ("d-camphor", "CC1(C)[C@@H]2CC[C@@]1(C)C(=O)C2"),
+    ("d-limonene", "CC1=CC[C@@H](CC1)C(C)=C"),
+    ("d-biotin", "OC(=O)CCCC[C@@H]1SC[C@@H]2NC(=O)N[C@H]12"),
+    ("l-carnitine", "C[N+](C)(C)C[C@H](O)CC(=O)[O-]"),
+    ("d-pantothenic acid", "CC(C)(CO)[C@@H](O)C(=O)NCCC(O)=O"),
+];
+
 /// Names that are read only: other spellings, the "allo" names (given with D or L, never
 /// alone for a drawing without configuration), and names that are no longer recommended.
 pub const READ: &[(&str, &str)] = &[

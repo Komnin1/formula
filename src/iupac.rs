@@ -1057,14 +1057,18 @@ fn place_marks(d: &Doc, items: &[StereoItem], tags: &[u32], sites: &(Vec<usize>,
     (want_c, want_b, found)
 }
 
-/// "cis-" or "trans-" for two groups on a ring: the compound's two stereocentres stand in one
+/// "cis-" or "trans-" for two groups on a ring: the two stereocentres of the compound's rings stand in one
 /// ring and each carries one group and a hydrogen. The groups are drawn on the same side, or
 /// on opposite sides. That is a relative configuration, so it is drawn only where it says all
 /// there is to say: where the mirror image is the same compound ("cis-cyclohexane-1,2-diol").
 fn ring_pair_drawn(d: &Doc, centres: &[usize], taken: &[(usize, char)], cis: bool) -> Option<Doc> {
-    let free: Vec<usize> = centres.iter().copied().filter(|a| !taken.iter().any(|x| x.0 == *a)).collect();
-    let [a, b] = free[..] else { return None };
+    let mut free: Vec<usize> = centres.iter().copied().filter(|a| !taken.iter().any(|x| x.0 == *a)).collect();
     let rings = crate::chem::sssr(d);
+    // A centre in a chain beside the two of the ring has no part in "cis": it stays unspecified.
+    if free.len() > 2 {
+        free.retain(|a| rings.iter().any(|r| r.contains(a)));
+    }
+    let [a, b] = free[..] else { return None };
     let ring_bonds = crate::chem::ring_bonds(d, &rings);
     if !rings.iter().any(|r| r.contains(&a) && r.contains(&b)) {
         return None;
@@ -10211,6 +10215,23 @@ pub(crate) fn group_fragments_marked(word: &str) -> Option<Vec<String>> {
     let w = normalize(word);
     // (A group with groups of its own is read in enclosing marks: "tert-butyldimethylsilyl".)
     ester_word_groups(&w).or_else(|| ester_word_groups(&format!("({w})")))
+}
+
+/// The groups written one after another on one atom ("(4-methoxyphenyl)(phenyl)", "ethylphenyl",
+/// "diphenyl"), each as SMILES from its free valence, with the marks of their stereodescriptors.
+pub(crate) fn atom_fragments(text: &str) -> Option<Vec<String>> {
+    let w = normalize(text);
+    let mut c = Cur::new(&w);
+    let mut out = Vec::new();
+    while !c.done() {
+        c.eat("-");
+        if c.done() {
+            break;
+        }
+        let (count, g) = substituent(&mut c, 0)?;
+        out.extend(std::iter::repeat_n(g, count));
+    }
+    Some(out)
 }
 
 /// `d` with nuclides put on: `heavy` as (atom, mass), `hyd` as (atom, mass) for each hydrogen

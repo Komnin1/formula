@@ -129,7 +129,7 @@ const ANIONS: &[(&[&str], &str, i32)] = &[
     (&["borate", "orthoborate"], "[O-]B([O-])[O-]", 3),
     (&["tetrafluoroborate"], "F[B-](F)(F)F", 1),
     (&["triiodide"], "I[I-]I", 1),
-    (&["bis(trifluoromethanesulfonyl)azanide", "bis(trifluoromethanesulfonyl)imide", "triflimide"], "FC(F)(F)S(=O)(=O)[N-]S(=O)(=O)C(F)(F)F", 1),
+    (&["bis(trifluoromethanesulfonyl)azanide", "bis(trifluoromethanesulfonyl)imide", "triflimide", "bis(trifluoromethanesulfonyl)amide", "bis(trifluoromethylsulfonyl)amide", "bis(trifluoromethylsulfonyl)imide", "bis((trifluoromethyl)sulfonyl)amide", "bis((trifluoromethyl)sulfonyl)imide", "bis[(trifluoromethyl)sulfonyl]amide", "bis[(trifluoromethyl)sulfonyl]imide"], "FC(F)(F)S(=O)(=O)[N-]S(=O)(=O)C(F)(F)F", 1),
     (&["trifluoromethanesulfonate", "triflate"], "[O-]S(=O)(=O)C(F)(F)F", 1),
     (&["aluminate"], "[O-][Al]=O", 1),
     (&["silicate", "metasilicate"], "[O-][Si](=O)[O-]", 2),
@@ -669,7 +669,10 @@ pub fn name_smiles(name: &str) -> Option<String> {
             let head = w[..i].join(" ");
             let Some(acid) = crate::names::name_to_structure(&head).map(|d| formats::expand_labels(&d)) else { continue };
             let alcohol = !head.ends_with(" acid");
-            let sites = acid_sites(&acid, alcohol);
+            // (The hydrogen of an acid goes before that of an alcohol: "2-hydroxyethyl
+            // dihydrogen phosphate sodium salt".)
+            let sites = acid_sites(&acid, false);
+            let sites = if sites.is_empty() && alcohol { acid_sites(&acid, true) } else { sites };
             // As many hydrogens gone as the cations ask for: the whole salt first.
             for keep in 0..sites.len() as u32 {
                 let an = Anion::Organic(acid.clone(), sites.clone(), keep);
@@ -821,7 +824,7 @@ fn ionic(cats: &[CatWord], an: &Anion) -> Option<String> {
         for &i in sites.iter().take(n_minus as usize) {
             d.atoms[i].charge = -1;
         }
-        Some(formats::write_smiles(&d))
+        Some(formats::write_smiles_stereo(&d))
     };
     let (asmi, aq): (String, u32) = match an {
         Anion::Ion(smi, q) => (smi.to_string(), *q as u32),
@@ -1134,7 +1137,7 @@ fn multiplied_anion_salt(cats: &[CatWord], words: &str) -> Option<String> {
             for &i in sites.iter().take(sites.len() - *keep as usize) {
                 d.atoms[i].charge = -1;
             }
-            formats::write_smiles(&d)
+            formats::write_smiles_stereo(&d)
         }
         Anion::Ion(smi, _) => smi.to_string(),
         Anion::Atomic(..) => return None,

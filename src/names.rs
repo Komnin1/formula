@@ -288,7 +288,9 @@ fn ester_alternatives(name: &str) -> Option<Doc> {
 pub fn name_to_structure(name: &str) -> Option<Doc> {
     // Deuterium written after the name of what carries it ("quinoline-2-d"), where the name
     // is not read as it stands: as the nuclide descriptor of the rules.
-    name_to_structure_stated(name)
+    crate::readwords::hydroxy_acids(name)
+        .and_then(|n| name_to_structure_stated(&n))
+        .or_else(|| name_to_structure_stated(name))
         .or_else(|| crate::readwords::deuterium(name).iter().find_map(|n| name_to_structure_stated(n)))
         // "geranyl acetate", "trans-stilbene": words that carry a configuration.
         .or_else(|| crate::readwords::configured(name).and_then(|n| name_to_structure_stated(&n)))
@@ -1032,7 +1034,7 @@ fn name_to_structure_plain(name: &str) -> Option<Doc> {
     }
     let n = crate::readfix::pre(&name.trim().to_lowercase());
     let plain = n.replace(['\u{2010}', '\u{2011}', '\u{2013}'], "-");
-    let lookup = |k: &str| all_names().chain(crate::inorganic::READ.iter()).chain(crate::aminoacid::NAMES.iter()).chain(crate::aminoacid::READ.iter()).find(|(name, _)| *name == k).map(|x| x.1);
+    let lookup = |k: &str| all_names().chain(crate::inorganic::READ.iter()).chain(crate::aminoacid::NAMES.iter()).chain(crate::aminoacid::READ.iter()).chain(crate::aminoacid::LETTERED.iter()).find(|(name, _)| *name == k).map(|x| x.1);
     // Also without leading stereo or optical-rotation marks ("(-)-menthol", "l-tyrosine").
     let bare = plain
         .trim_start_matches("(+)-")
@@ -1119,7 +1121,7 @@ fn name_to_structure_plain(name: &str) -> Option<Doc> {
     }
     // The name of a class after the names of its groups: "ethyl phenyl ether", "allyl alcohol",
     // "acetophenone oxime"; an amine after the groups on its nitrogen atom: "dibenzylamine".
-    if let Some(d) = respelled(crate::readwords::class_structure(&plain).or_else(|| crate::readwords::amine_structure(&plain))) {
+    if let Some(d) = respelled(crate::readwords::class_structure(&plain).or_else(|| crate::readwords::amine_structure(&plain)).or_else(|| crate::phosphorus::structure(&plain.replace('\'', "′"))).or_else(|| crate::nucleic::structure(&plain.replace('\'', "′")))) {
         return Some(d);
     }
     // Plain SMILES typed into the name box.

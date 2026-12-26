@@ -10411,7 +10411,8 @@ fn amino_acids_with_d_and_l() {
     assert_eq!(both(&read("(2S)-2-amino-3-methylpentanoic acid")).1, "isoleucine");
     // A name that is not an amino acid's is read as before.
     assert_eq!(wedges(&read("L-glycine")), 0);
-    assert_eq!(wedges(&read("l-menthol")), 0);
+    // Other natural compounds named with a letter have the configuration it stands for.
+    assert_eq!(both(&read("l-menthol")).0, "(1R,2S,5R)-5-methyl-2-(propan-2-yl)cyclohexan-1-ol");
     // Group names of common usage, read in any name.
     assert_eq!(both(&read("N-tritylaniline")).0, "N-(triphenylmethyl)aniline");
     assert_eq!(both(&read("N-isonicotinoylaniline")).0, "N-phenylpyridine-4-carboxamide");
@@ -11199,5 +11200,105 @@ fn fusion_names_in_other_styles() {
         let d = crate::formats::expand_labels(&crate::formats::parse_smiles(smiles).unwrap());
         let back = name_to_structure_copied(name).unwrap_or_else(|| panic!("{name} does not read"));
         assert!(same_structure(&crate::formats::expand_labels(&back), &d), "{name} reads as {:?}", own(&crate::formats::write_smiles_stereo(&back)));
+    }
+}
+
+/// The names of phosphorus compounds in the forms papers write them, read as the systematic
+/// ones (0.0.188).
+#[test]
+fn phosphorus_names_of_papers() {
+    let own = |n: &str| crate::names::name_to_structure(n).and_then(|d| crate::names::structure_names(&d).0).unwrap_or_else(|| "unread".into());
+    for (written, iupac) in [
+        ("diisopropyl (4-bromobenzyl)phosphonate", "di(propan-2-yl) [(4-bromophenyl)methyl]phosphonate"),
+        ("diethyl 1-hydroxypropylphosphonate", "diethyl (1-hydroxypropyl)phosphonate"),
+        ("diethyl α-hydroxybenzylphosphonate", "diethyl [hydroxy(phenyl)methyl]phosphonate"),
+        ("diethyl pyridine-3-phosphonate", "diethyl (pyridin-3-yl)phosphonate"),
+        ("triethyl phosphonoacetate", "ethyl (diethoxyphosphoryl)acetate"),
+        ("2-cyanoethyl N,N-diisopropylchlorophosphoramidite", "(2-cyanoethyl) N,N-di(propan-2-yl)phosphoramidochloridite"),
+        ("bis(2-bromoethyl)phosphoramidic dichloride", "N,N-bis(2-bromoethyl)phosphoramidic dichloride"),
+        ("ethyl phenyl(vinyl)phosphinate", "ethyl ethenyl(phenyl)phosphinate"),
+        ("1,2-phenylenebis(diphenylphosphine)", "(1,2-phenylene)bis(diphenylphosphane)"),
+        ("(4-bromobutyl)triphenylphosphonium bromide", "(4-bromobutyl)tri(phenyl)phosphanium bromide"),
+        ("1-butyl-1-ethylphospholanium iodide", "1-butyl-1-ethylphospholan-1-ium iodide"),
+        ("[(propylimino)bis(methylene)]bis(phosphonic acid)", "{[(phosphonomethyl)(propyl)amino]methyl}phosphonic acid"),
+        ("3-chloro-2,2-diphenyl-1-oxa-2-phosphoniaspiro[4.4]non-3-ene chloride", "3-chloro-2,2-diphenyl-1-oxa-2-phosphaspiro[4.4]non-3-en-2-ium chloride"),
+        // The rings of the groups and the ring they stand on keep apart.
+        ("hexaphenoxycyclotriphosphazene", "2,2,4,4,6,6-hexaphenoxy-1,3,5,2λ⁵,4λ⁵,6λ⁵-triazatriphosphinine"),
+    ] {
+        assert_eq!(own(written), iupac, "{written}");
+    }
+}
+
+/// Nucleosides, nucleotides and phospholipids by the names built on their usual ones.
+#[test]
+fn nucleosides_and_phospholipids_by_name() {
+    let own = |n: &str| crate::names::name_to_structure(n).and_then(|d| crate::names::structure_names(&d).0).unwrap_or_else(|| "unread".into());
+    for (written, iupac) in [
+        ("5′-O-trityluridine", "1-{(2R,3R,4S,5R)-3,4-dihydroxy-5-[(triphenylmethoxy)methyl]oxolan-2-yl}-1,3-dihydropyrimidine-2,4-dione"),
+        ("3′-O-acetylthymidine", "(2R,3S,5R)-2-(hydroxymethyl)-5-(5-methyl-2,4-dioxo-1,2,3,4-tetrahydropyrimidin-1-yl)oxolan-3-yl acetate"),
+        ("2-iodoadenosine 5'-monophosphate", "[(2R,3S,4R,5R)-5-(6-amino-2-iodo-9H-purin-9-yl)-3,4-dihydroxyoxolan-2-yl]methyl dihydrogen phosphate"),
+        ("7-deaza-2′-deoxyadenosine", "(2R,3S,5R)-5-(4-amino-7H-pyrrolo[2,3-d]pyrimidin-7-yl)-2-(hydroxymethyl)oxolan-3-ol"),
+        ("N6-cyclopentyladenosine", "(2R,3R,4S,5R)-2-[6-(cyclopentylamino)-9H-purin-9-yl]-5-(hydroxymethyl)oxolane-3,4-diol"),
+        ("3′-amino-3′-deoxythymidine", "1-[(2R,4S,5S)-4-amino-5-(hydroxymethyl)oxolan-2-yl]-5-methyl-1,3-dihydropyrimidine-2,4-dione"),
+        ("1,2-dimyristoyl-sn-glycero-3-phosphocholine", "[2-({[(2R)-2,3-bis(tetradecanoyloxy)propoxy](oxido)phosphoryl}oxy)ethyl]tri(methyl)azanium"),
+    ] {
+        assert_eq!(own(written), iupac, "{written}");
+    }
+    // A place the base does not have, and a group put twice on one atom.
+    for no in ["9-chloroadenosine", "5-bromoadenosine", "4′-O-methyluridine", "2′-deoxy-2′-O-methyluridine"] {
+        assert_eq!(own(no), "unread", "{no}");
+    }
+}
+
+/// Names that were read as another compound before 0.0.188.
+#[test]
+fn readings_put_right() {
+    let own = |n: &str| crate::names::name_to_structure(n).and_then(|d| crate::names::structure_names(&d).0).unwrap_or_else(|| "unread".into());
+    for (written, iupac) in [
+        // A ring group before "methylamino" is on the carbon atom.
+        ("4-(pyridin-4-ylmethylamino)butanoic acid", "4-{[(pyridin-4-yl)methyl]amino}butanoic acid"),
+        ("4-[(4-chlorophenyl)methylamino]butanoic acid", "4-{[(4-chlorophenyl)methyl]amino}butanoic acid"),
+        ("4-(p-chlorobenzylamino)benzoic acid", "4-{[(4-chlorophenyl)methyl]amino}benzoic acid"),
+        ("4-(cyclohexylmethylcarbamoyl)benzoic acid", "4-[(cyclohexylmethyl)carbamoyl]benzoic acid"),
+        ("4-(ethylmethylamino)butanoic acid", "4-[ethyl(methyl)amino]butanoic acid"),
+        ("4-(methylphenylamino)butanoic acid", "4-(N-methylanilino)butanoic acid"),
+        ("N-cyclohexylmethylamine", "N-methylcyclohexanamine"),
+        // An ethyl group whose substituent has no locant has it at the far end.
+        ("hydroxyethyl methacrylate", "2-hydroxyethyl 2-methylprop-2-enoate"),
+        ("dimethylaminoethanol", "2-(dimethylamino)ethan-1-ol"),
+        ("N-(chloroethyl)aniline", "N-(2-chloroethyl)aniline"),
+        ("1-phenylethanol", "1-phenylethan-1-ol"),
+        // Salts keep the configuration of the acid, and the acid gives up the hydrogen.
+        ("sodium oleate", "sodium (9Z)-octadec-9-enoate"),
+        ("maleic acid sodium salt", "disodium (2Z)-but-2-enedioate"),
+        ("sodium but-2-enoate", "sodium (2Ξ)-but-2-enoate"),
+        ("2-hydroxyethyl dihydrogen phosphate disodium salt", "disodium 2-hydroxyethyl phosphate"),
+        // Hydroxy acids with D and L.
+        ("diethyl L-(+)-tartrate", "diethyl (2R,3R)-2,3-dihydroxybutanedioate"),
+        ("sodium L-lactate", "sodium (2S)-2-hydroxypropanoate"),
+        ("D-malic acid", "(2R)-2-hydroxybutanedioic acid"),
+    ] {
+        assert_eq!(own(written), iupac, "{written}");
+    }
+    // "cis" speaks of the two groups on the ring, whatever other centre the chain has.
+    assert_eq!(own("cis-1-(1-hydroxyethyl)-4-methoxycyclopent-2-ene"), "rel-1-[(1R,4S)-4-methoxycyclopent-2-en-1-yl]ethan-1-ol");
+    // Forms that were not read.
+    for (written, iupac) in [
+        ("N-(but-2-yl)benzamide", "N-(butan-2-yl)benzamide"),
+        ("piperazine-1,4-diacetic acid", "2,2′-(piperazine-1,4-diyl)diacetic acid"),
+        ("2,2′-(2-amino-1,4-phenylene)diacetic acid", "[3-amino-4-(carboxymethyl)phenyl]acetic acid"),
+        ("5-(adenin-9-yl)pentanoic acid", "5-(6-amino-9H-purin-9-yl)pentanoic acid"),
+        ("3,3′-dimethylbiphenyl-4,4′-diol", "3,3′-dimethyl[1,1′-biphenyl]-4,4′-diol"),
+        ("4-(hydrazinocarbonyl)benzoic acid", "4-(hydrazinecarbonyl)benzoic acid"),
+    ] {
+        assert_eq!(own(written), iupac, "{written}");
+    }
+    let copied = |n: &str| crate::names::name_to_structure_copied(n).and_then(|d| crate::names::structure_names(&d).0).unwrap_or_else(|| "unread".into());
+    for (written, iupac) in [
+        ("2-(tetra-hydrofuran-2-yl)ethanol", "2-(oxolan-2-yl)ethan-1-ol"),
+        ("2-(methyl-phenyl-amino)-ethanol", "2-(N-methylanilino)ethan-1-ol"),
+        ("2-(pyrimidin-4yl)ethanol", "2-(pyrimidin-4-yl)ethan-1-ol"),
+    ] {
+        assert_eq!(copied(written), iupac, "{written}");
     }
 }

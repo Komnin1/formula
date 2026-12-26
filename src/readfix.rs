@@ -182,6 +182,100 @@ fn without_lead(name: &str) -> Option<String> {
     (k >= 2 && k < words.len()).then(|| words[k..].join(" "))
 }
 
+/// "(ethyl-phenyl-amino)" → "((ethyl)(phenyl)amino)", "(methoxy-phenoxy-phosphoryl)": two groups
+/// on one atom, with hyphens between them.
+fn separated(name: &str) -> String {
+    let mut s = name.to_string();
+    for w in ["-amino", "-phosphoryl", "-phosphanyl", "-phosphinyl"] {
+        let mut from = 0;
+        while let Some(k) = s[from..].to_lowercase().find(w).map(|k| k + from) {
+            from = k + w.len();
+            if !s.is_char_boundary(k) || !s.is_char_boundary(from) || !s[from..].starts_with([')', ']', '}']) {
+                continue;
+            }
+            // Back to the bracket this one closes, with the hyphens outside others.
+            let mut depth = 0i32;
+            let mut cuts: Vec<usize> = Vec::new();
+            let mut open = None;
+            for (i, c) in s[..k].char_indices().rev() {
+                match c {
+                    ')' | ']' | '}' => depth += 1,
+                    '(' | '[' | '{' if depth == 0 => {
+                        open = Some(i + 1);
+                        break;
+                    }
+                    '(' | '[' | '{' => depth -= 1,
+                    '-' if depth == 0 => {
+                        let before = s[..i].chars().next_back().is_some_and(|c| c.is_ascii_lowercase() || matches!(c, ')' | ']' | '}'));
+                        let next = s[i + 1..].chars().next().is_some_and(|c| c.is_ascii_alphabetic() || matches!(c, '(' | '[' | '{'));
+                        let own = ["tert", "sec", "cis", "trans", "iso", "n"].iter().any(|w| s[..i].to_lowercase().ends_with(w));
+                        if before && next && !own && !s[i + 1..].starts_with("yl") {
+                            cuts.push(i);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            let (Some(open), [cut]) = (open, cuts.as_slice()) else { continue };
+            let (a, b) = (s[open..*cut].to_string(), s[*cut + 1..k].to_string());
+            let group = |t: &str| {
+                let t = t.to_lowercase();
+                (t.ends_with("yl") || t.ends_with("oxy") || t.ends_with("amino") || t.ends_with([')', ']'])) && !["carbonyl", "sulfonyl", "sulfinyl", "oxy", "thio"].contains(&t.as_str())
+            };
+            if !group(&a) || !group(&b) || a.to_lowercase().ends_with("oxy") && w == "-amino" {
+                continue;
+            }
+            let new = format!("({a})({b})");
+            s = format!("{}{new}{}", &s[..open], &s[k + 1..]);
+            from = open + new.len() + w.len() - 1;
+        }
+    }
+    s
+}
+
+/// "pyrimidin-4yl", "1oxopentan-2-yl": a locant without its hyphen.
+fn separated_digits(name: &str) -> String {
+    let cs: Vec<char> = name.chars().collect();
+    let mut out = String::new();
+    for (i, &c) in cs.iter().enumerate() {
+        out.push(c);
+        let small = |k: usize| cs.get(k).is_some_and(|c| c.is_ascii_lowercase());
+        if c.is_ascii_digit() && small(i + 1) && small(i + 2) {
+            let start = cs[..i].iter().rposition(|c| !c.is_ascii_digit());
+            if start.is_none_or(|k| matches!(cs[k], '-' | '(' | '[' | '{' | ' ' | ',')) {
+                out.push('-');
+            }
+        }
+    }
+    out
+}
+
+/// The name without the hyphens between two small letters, which is where a word broken at the
+/// end of a line keeps one; not those a prefix is written with ("tert-butyl", "cis-…"). `all`:
+/// without those between a closing bracket and a small letter as well.
+fn without_breaks(name: &str, all: bool) -> String {
+    const OWN: &[&str] = &[
+        "tert", "sec", "iso", "neo", "cis", "trans", "syn", "anti", "exo", "endo", "alpha", "beta", "gamma", "delta", "meso", "rac", "ent", "rel", "para", "meta", "ortho", "all", "threo", "erythro", "myo", "nido", "closo", "arachno", "ribo", "arabino",
+        "xylo", "lyxo", "gluco", "manno", "galacto", "allo", "altro", "gulo", "ido", "talo", "glycero", "bis", "tris", "poly", "ter", "bi", "di", "tri",
+    ];
+    let cs: Vec<char> = name.chars().collect();
+    let mut out = String::new();
+    for (i, &c) in cs.iter().enumerate() {
+        let small = |k: usize| cs.get(k).is_some_and(|c| c.is_ascii_lowercase());
+        if is_hyphen(c) && i > 0 && small(i + 1) && small(i + 2) {
+            let word: String = {
+                let from = cs[..i].iter().rposition(|c| !c.is_ascii_alphabetic()).map_or(0, |k| k + 1);
+                cs[from..i].iter().collect::<String>().to_lowercase()
+            };
+            if word.len() > 1 && small(i - 1) && !OWN.iter().any(|w| word == *w || w.len() > 3 && word.ends_with(w)) || all && matches!(cs[i - 1], ')' | ']' | '}') {
+                continue;
+            }
+        }
+        out.push(c);
+    }
+    out
+}
+
 /// The readings to try for a name that is not read as it is written, the likeliest first.
 pub fn repairs(name: &str) -> Vec<String> {
     let written = name.trim();
@@ -205,6 +299,18 @@ pub fn repairs(name: &str) -> Vec<String> {
         cut = c;
     }
     add(cut.clone(), &mut out);
+    // A hyphen where the word was broken at the end of a line ("tetra-hydrofuran",
+    // "(ethyl-amino)"), and then also after a group in brackets ("(ethyl(phenyl)-amino)").
+    // First the groups of one atom, which older programs set apart in the same way
+    // ("(methyl-phenyl-amino)").
+    add(separated(&cut), &mut out);
+    if !cut.contains("yl-methylamino") {
+        for all in [false, true] {
+            add(without_breaks(&cut, all), &mut out);
+            add(separated_digits(&without_breaks(&cut, all)), &mut out);
+        }
+    }
+    add(separated_digits(&cut), &mut out);
     // A hyphen after a space: the space or the hyphen came with the break ("methyl -4-…").
     let cs: Vec<char> = cut.chars().collect();
     let stray: Vec<usize> = (1..cs.len().saturating_sub(1)).filter(|&i| cs[i - 1] == ' ' && is_hyphen(cs[i]) && (cs[i + 1].is_ascii_alphanumeric() || matches!(cs[i + 1], '(' | '[' | '{'))).collect();
@@ -459,6 +565,10 @@ pub fn rewrite(name: &str) -> Option<String> {
     s = substituted_benzyl(&s);
     s = biphenyl(&s);
     s = urea_locants(&s);
+    // ("(p-chlorobenzylamino)" has become "((4-chlorophenyl)methylamino)" by now.)
+    if let Some(new) = crate::readwords::ring_methyl(&s) {
+        s = new;
+    }
     (s != before).then_some(s)
 }
 

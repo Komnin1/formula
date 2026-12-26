@@ -13,6 +13,38 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.188
+
+Phosphorus names, nucleosides and phospholipids as papers write them. In the collection of published names 748 more are read (31,557 to 32,305, of 35,382). Some names that used to be read as another compound are put right. Structure to Name gives the same names as before.
+
+Name to Structure, phosphorus:
+
+- Phosphonates, phosphinates, phosphates, phosphites, phosphoramidates and phosphoramidites, with their sulfur and selenium forms and their chlorides, whichever way the ester groups are written: "diisopropyl (4-bromobenzyl)phosphonate", "diethyl α-hydroxybenzylphosphonate", "2-cyanoethyl N,N-diisopropylchlorophosphoramidite".
+- Several acids on one group: "tetraethyl propane-1,3-diylbisphosphonate", "[(propylimino)bis(methylene)]bis(phosphonic acid)".
+- Phosphines, their oxides and sulfides, phosphonium salts, cyclotriphosphazenes, and rings such as "phospholanium" and "2-phosphoniaspiro[4.4]nonene".
+
+Name to Structure, nucleosides and lipids:
+
+- Names built on adenosine, guanosine, cytidine, uridine, thymidine and their relatives, with groups on the sugar and the base, deoxy, deaza and aza forms, and phosphates: "5′-O-trityluridine", "2-iodoadenosine 5′-monophosphate", "7-deaza-2′-deoxyadenosine". The configuration of the sugar is drawn.
+- Glycerophospholipids: "1,2-dimyristoyl-sn-glycero-3-phosphocholine".
+- The bases as groups: "5-(adenin-9-yl)pentanoic acid".
+
+Name to Structure, names that were read as another compound:
+
+- "4-(pyridin-4-ylmethylamino)butanoic acid" has the ring on a CH₂ group; it was read with the ring and a methyl group both on the nitrogen atom.
+- "Aminoethanol", "hydroxyethyl methacrylate" and "N-(chloroethyl)aniline" have their group at the far end of the ethyl chain; it was put on the near carbon atom.
+- Salts keep the configuration of their acid: "sodium oleate", "maleic acid sodium salt". In a compound with an acid and an alcohol, the acid gives up the hydrogen atom.
+- D and L are drawn for tartaric, lactic, malic, mandelic and glyceric acid with their esters and salts, and for menthol, camphor, limonene, biotin, carnitine, ascorbic acid and pantothenic acid. They were left out without a word.
+- "cis" and "trans" for two groups on a ring are drawn when a chain has a stereocentre too.
+
+Name to Structure, other forms:
+
+- Acids named with the ring first: "piperazine-1,4-diacetic acid".
+- Multiplicative names with an amino or phosphonic acid group on the middle part: "2,2′-(2-amino-1,4-phenylene)diacetic acid".
+- "But-2-yl", "biphenyl-4,4′-diol", "hydrazinocarbonyl", "trimethylammonio", and more names of the triflimide ion.
+- Names with a hyphen left over from the end of a line ("tetra-hydrofuran"), with hyphens between the groups of an amine ("methyl-phenyl-amino"), or without the hyphen after a locant ("pyrimidin-4yl").
+- Not done: thiocarbamic acids and their esters; terphenyl and terpyridine with primed locants; sulfoximines; the configuration of a phosphorus atom.
+
 ## 0.0.187
 
 Fusion names in other styles, and a numbering fault in Formula's own names. Name to Structure reads fusion names written with other components, another order of prefixes, another numbering or without their indicated hydrogen. In the collection of published names 2,211 more are read (29,346 to 31,557, of 35,382), and sixteen more names of the Blue Book test set. On the way three faults of Structure to Name came to light and are put right, so some of its names change. Naming a structure and reading a name take about 30 % less time together.
