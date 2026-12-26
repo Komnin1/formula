@@ -312,6 +312,8 @@ acridin(e) | 吖啶
 carbazol(e) | 咔唑
 xanthen(e) | 呫吨
 thioxanthen(e) | 噻吨
+selenoxanthen(e) | 硒杂蒽
+telluroxanthen(e) | 碲杂蒽
 phenothiazin(e) | 吩噻嗪
 phenoxazin(e) | 吩噁嗪
 phenazin(e) | 吩嗪

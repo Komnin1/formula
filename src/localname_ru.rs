@@ -58,7 +58,7 @@ const RINGS: &[(&str, &str)] = &[
     ("morpholin(e)", "морфолин"), ("thiomorpholin(e)", "тиоморфолин"), ("indol(e)", "индол"), ("isoindol(e)", "изоиндол"), ("indolizin(e)", "индолизин"), ("indazol(e)", "индазол"),
     ("benzimidazol(e)", "бензимидазол"), ("purin(e)", "пурин"), ("quinolin(e)", "хинолин"), ("isoquinolin(e)", "изохинолин"), ("quinazolin(e)", "хиназолин"), ("quinoxalin(e)", "хиноксалин"),
     ("quinolizin(e)", "хинолизин"), ("cinnolin(e)", "циннолин"), ("phthalazin(e)", "фталазин"), ("naphthyridin(e)", "нафтиридин"), ("pteridin(e)", "птеридин"), ("pyrrolizin(e)", "пирролизин"),
-    ("acridin(e)", "акридин"), ("carbazol(e)", "карбазол"), ("xanthen(e)", "ксантен"), ("thioxanthen(e)", "тиоксантен"), ("phenothiazin(e)", "фенотиазин"), ("porphyrin", "порфирин"), ("phenoxazin(e)", "феноксазин"),
+    ("acridin(e)", "акридин"), ("carbazol(e)", "карбазол"), ("xanthen(e)", "ксантен"), ("thioxanthen(e)", "тиоксантен"), ("selenoxanthen(e)", "селеноксантен"), ("telluroxanthen(e)", "теллуроксантен"), ("phenothiazin(e)", "фенотиазин"), ("porphyrin", "порфирин"), ("phenoxazin(e)", "феноксазин"),
     ("phenazin(e)", "феназин"), ("oxanthren(e)", "оксантрен"), ("thianthren(e)", "тиантрен"), ("phenanthridin(e)", "фенантридин"), ("phenanthrolin(e)", "фенантролин"),
     ("benzo", "бензо"), ("benz", "бенз"), ("furo", "фуро"), ("thieno", "тиено"), ("pyrrolo", "пирроло"), ("imidazo", "имидазо"), ("pyrazolo", "пиразоло"), ("pyrido", "пиридо"),
     ("pyrimido", "пиримидо"), ("pyrazino", "пиразино"), ("pyridazino", "пиридазино"), ("naphtho", "нафто"), ("indeno", "индено"), ("indolo", "индоло"), ("quinolino", "хинолино"),

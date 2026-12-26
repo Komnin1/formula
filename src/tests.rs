@@ -146,7 +146,7 @@ fn annulene_bases_of_three_ring_systems() {
     // an annulene — the dibenzosuberane and dibenzosuberone skeletons among them.
     for (smiles, name) in [
         ("C1=CC=C2C(=C1)C=CC1=CC=CC=C1C2", "5H-dibenzo[a,d][7]annulene"),
-        ("C1CCC2=CC=CC=C2C2=CC=CC=C12", "10,11-dihydro-9H-dibenzo[a,c][7]annulene"),
+        ("C1CCC2=CC=CC=C2C2=CC=CC=C12", "6,7-dihydro-5H-dibenzo[a,c][7]annulene"),
     ] {
         let d = crate::formats::expand_labels(&crate::formats::parse_smiles(smiles).unwrap());
         assert_eq!(crate::names::structure_names(&d).0.as_deref(), Some(name), "{smiles}");
@@ -3933,7 +3933,7 @@ fn catafused_systems_are_numbered_by_the_rules() {
     // Pyrene is not among them: its numbering falls out of the rules once the system is drawn.
     // Chrysene is: the rules as written orient it with its upper terminal ring to the right,
     // which numbers it the other way round, while the book itself writes "chrysene-6,12-dione".
-    let retained = ["purine", "anthracene", "phenanthrene", "acridine", "acridophosphine", "acridarsine", "xanthene", "thioxanthene", "carbazole", "cyclopenta[a]phenanthrene", "chrysene"];
+    let retained = ["purine", "anthracene", "phenanthrene", "acridine", "acridophosphine", "acridarsine", "xanthene", "thioxanthene", "selenoxanthene", "telluroxanthene", "carbazole", "cyclopenta[a]phenanthrene", "chrysene"];
     let (mut checked, mut kept) = (0, 0);
     for t in crate::hetero::TEMPLATES {
         let n = t.atoms.len();
@@ -7348,7 +7348,7 @@ fn names_of_published_compound_classes() {
         ("C1=CC2=CC=CC=CC2=C1C", "1-methylazulene"),
         // 0.0.39.
         ("N(=[N+]=[N-])C=1C(=[N+](ON1)[O-])C1=N[N-]C=N1", "3-(4-azido-2-oxido-1,2,5-oxadiazol-2-ium-3-yl)-1H-1,2,4-triazol-1-ide"),
-        ("CCOC(=O)C=2C=[N+]3N(C=4C(=NC=CN4)[N-]3)C2", "4-(ethoxycarbonyl)-2,6,7,9,12-pentaazatricyclo[6.4.0.0²,⁶]dodeca-1(12),3,5,8,10-pentaen-6-ium-7-ide"),
+        ("CCOC(=O)C=2C=[N+]3N(C=4C(=NC=CN4)[N-]3)C2", "8-(ethoxycarbonyl)-5H-pyrazolo[1′,2′:1,2][1,2,3]triazolo[4,5-b]pyrazin-6-ium-5-ide"),
         ("CC(=O)OI1N(C)C(=O)c2ccccc21", "1-(acetyloxy)-2-methyl-1,2-dihydro-1λ³,2-benziodazol-3-one"),
         ("COSC", "(methoxysulfanyl)methane"),
         ("CCOSSOCC", "[(ethoxydisulfanyl)oxy]ethane"),
@@ -11118,4 +11118,86 @@ fn names_in_common_use_are_read() {
     assert_eq!(name("[benzyl] chloride"), "(chloromethyl)benzene");
     assert_eq!(name("4-methylmorpholine 4-oxide"), "4-methylmorpholine 4-oxide");
     assert_eq!(name("1,1,5-trimethyl-1λ5-phosphindole"), name("1,1,5-trimethyl-1H-1λ5-phosphindole"));
+}
+
+#[test]
+fn fusion_names_in_other_styles() {
+    use crate::names::{name_to_structure_copied, same_structure, structure_names};
+    let own = |s: &str| structure_names(&crate::formats::expand_labels(&crate::formats::parse_smiles(s).unwrap())).0;
+    // Three rings in an angle about a seven-membered one: the drawing settles where the
+    // numbering starts, before low locants for the heteroatoms (P-25.3.2.3, P-25.3.3.1.1).
+    for (smiles, name) in [
+        ("CCc1nnc2CN=C(c3ccccc3)c3cc(F)ccc3n12", "1-ethyl-8-fluoro-6-phenyl-4H-[1,2,4]triazolo[4,3-a][1,4]benzodiazepine"),
+        ("Cc1ncc2CN=C(C)c3cc(Br)ccc3n12", "8-bromo-1,6-dimethyl-4H-imidazo[1,5-a][1,4]benzodiazepine"),
+        ("C1CCC2=CC=CC=C2C2=CC=CC=C12", "6,7-dihydro-5H-dibenzo[a,c][7]annulene"),
+        // Purine as a component, and rings that share a nitrogen atom.
+        ("c1nc2c([nH]1)ncn1ccnc21", "3H-imidazo[2,1-i]purine"),
+        // Two unlike heteroatoms between two benzene rings (P-25.2.2.3), and the xanthenes of
+        // selenium and tellurium.
+        ("Cc1ccc2c(c1)Sc1ccccc1O2", "2-methylphenoxathiine"),
+        ("C[Si]1(CC)c2ccccc2Oc2ccccc12", "10-ethyl-10-methyl-10H-phenoxasiline"),
+        ("CN1c2ccccc2B(C)c2ccccc12", "5,10-dimethyl-5,10-dihydrophenazaborinine"),
+        ("c1ccc2c(c1)Nc1ccccc1[Se]2", "10H-phenoselenazine"),
+        ("OC1c2ccccc2[Se]c2ccccc12", "9H-selenoxanthen-9-ol"),
+        ("C1=CC=CC2=[Te+]C3=CC=CC=C3C=C12", "telluroxanthylium"),
+        ("CCc1cc2ccccc2[Te]1", "2-ethyl-1-benzotellurophene"),
+        ("O[Bi]1Oc2ccccc2O1", "2-hydroxy-2H-1,3,2-benzodioxabismole"),
+        ("C1=C2C(=O)c3ccccc3S(=O)(=O)N2CCCO1", "4,5-dihydro-3H-7λ⁶-benzo[5,6][1,2]thiazino[3,2-c][1,4]oxazepine-7,7,12-trione"),
+    ] {
+        assert_eq!(own(smiles).as_deref(), Some(name), "{smiles}");
+        let d = crate::formats::expand_labels(&crate::formats::parse_smiles(smiles).unwrap());
+        let back = name_to_structure_copied(name).unwrap_or_else(|| panic!("{name} does not read"));
+        assert!(same_structure(&crate::formats::expand_labels(&back), &d), "{name} reads as another structure");
+    }
+    // Names in other styles: each reads as the structure beside it.
+    for (name, smiles) in [
+        // Other numberings and spellings of the ring, and the hydrogen a name leaves out.
+        ("8-bromo-1-methyl-6-phenyl-4H-benzo[f][1,2,4]triazolo[4,3-a][1,4]diazepine", "Cc1nnc2CN=C(c3ccccc3)c3cc(Br)ccc3n12"),
+        ("6-phenylimidazo[2,1-b]thiazole", "c1ccc(cc1)c1cn2ccsc2n1"),
+        // The hydrogen at a place the name gives to another atom than its group.
+        ("2-ethyl-1H-benzotriazole", "CCn1nc2ccccc2n1"),
+        ("5-methylpyrrolo-[2,3-b]pyridine", "Cc1cnc2[nH]ccc2c1"),
+        ("3-ethyl-4H-thieno[3,2-c]chromene", "CCc1csc2c1COc1ccccc12"),
+        ("1-bromofluorene", "Brc1cccc2c1Cc1ccccc12"),
+        ("2-chloro-4H-benzo[d][1,3,2]dioxaphosphinine", "ClP1OCc2ccccc2O1"),
+        ("6-bromobenzo[d](1,2,3)triazole", "Brc1ccc2nn[nH]c2c1"),
+        ("quinazolin-2,4(1H,3H)-dione", "O=c1[nH]c(=O)c2ccccc2[nH]1"),
+        // Hydro prefixes before the others.
+        ("1,2,3,4-tetrahydro-1-ethylquinoline", "CCN1CCCc2ccccc12"),
+        ("2,3-dihydro-2-methyl-4H-1-benzopyran-4-one", "CC1CC(=O)c2ccccc2O1"),
+        // Former names of the "pheno…ine" rings.
+        ("5,10-dihydro-10-methylphenarsazine", "C[As]1c2ccccc2Nc2ccccc12"),
+        ("10,10-diethyl-10H-phenoxasilin", "CC[Si]1(CC)c2ccccc2Oc2ccccc12"),
+        ("phenoxathiin-2-carboxylic acid", "OC(=O)c1ccc2Oc3ccccc3Sc2c1"),
+        // P=O and P=S written as "oxido" and "sulfido".
+        ("2-ethyl-2-oxido-1,3,2-dioxaphosphinane", "CCP1(=O)OCCCO1"),
+        ("2-ethyl-2-sulfidohexahydrobenzo[d][1,3,2]oxathiaphosphole", "CCP1(=S)OC2CCCCC2S1"),
+        // An ester with a hyphen for its space, or with nothing.
+        ("ethyl-4-(pyridin-3-yl)benzoate", "CCOC(=O)c1ccc(cc1)c1cccnc1"),
+        ("quinolin-8-yl-2-chloroacetate", "ClCC(=O)Oc1cccc2cccnc12"),
+        // Groups on benzyl and allyl.
+        ("4-(5-bromo-2-methoxybenzyl)morpholine", "COc1ccc(Br)cc1CN1CCOCC1"),
+        ("1-(1,1-difluoro-2-phenylallyl)-1H-benzimidazole", "C=C(c1ccccc1)C(F)(F)n1cnc2ccccc12"),
+        ("3-[pyridin-3-yl(methyl)amino]benzoic acid", "CN(c1cccnc1)c1cccc(c1)C(=O)O"),
+        ("2-{4-[2,5-dimethyl-1-(4-trifluoromethoxyphenyl)-1H-pyrrol-3-yl]thiazol-2-yl}acetamide", "Cc1cc(c2csc(n2)CC(N)=O)c(C)n1c1ccc(cc1)OC(F)(F)F"),
+        ("tetralin-1,4-dicarboxylic acid", "OC(=O)C1CCC(C(=O)O)c2ccccc12"),
+        ("2-oxido-2-oxo-1,3,2-dioxaphosphinane", "O=P1([O-])OCCCO1"),
+        ("N,N-diphenyl-S-(p-tolyl)thiohydroxylamine", "Cc1ccc(cc1)SN(c1ccccc1)c1ccccc1"),
+        // Groups with the letter of their nitrogen atom.
+        ("tert-butyl N-ethyl-N-(pyridin-3-yl)carbamate", "CCN(c1cccnc1)C(=O)OC(C)(C)C"),
+        ("3-(N,N-diethylsulfamoyl)benzoic acid", "CCN(CC)S(=O)(=O)c1cccc(c1)C(=O)O"),
+        ("1-(N,N-diethylamino)naphthalene", "CCN(CC)c1cccc2ccccc12"),
+        ("4-((N-ethylpyridine-4-carboxamido)methyl)benzoic acid", "CCN(Cc1ccc(cc1)C(=O)O)C(=O)c1ccncc1"),
+        ("N-benzyl-N-ethylamine", "CCNCc1ccccc1"),
+        ("N-ethyl-N-benzylaminoacetic acid", "CCN(Cc1ccccc1)CC(=O)O"),
+        ("4-(N,N-diethylaminomethyl)phenol", "CCN(CC)Cc1ccc(O)cc1"),
+        ("butylmethylamine", "CCCCNC"),
+        // Spaces inside a phosphine, and hyphens a name lost.
+        ("diphenyl (thiophen-2-yl) phosphine oxide", "O=P(c1ccccc1)(c1ccccc1)c1cccs1"),
+        ("5-(3-nitrophenyl)2,3-dihydro-1H-indene", "O=[N+]([O-])c1cccc(c1)c1ccc2CCCc2c1"),
+    ] {
+        let d = crate::formats::expand_labels(&crate::formats::parse_smiles(smiles).unwrap());
+        let back = name_to_structure_copied(name).unwrap_or_else(|| panic!("{name} does not read"));
+        assert!(same_structure(&crate::formats::expand_labels(&back), &d), "{name} reads as {:?}", own(&crate::formats::write_smiles_stereo(&back)));
+    }
 }

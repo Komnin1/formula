@@ -311,6 +311,8 @@ acridin(e) | acridin | acridine | acridina | acridina
 carbazol(e) | carbazol | carbazole | carbazol | carbazol
 xanthen(e) | xanthen | xanthène | xanteno | xanteno
 thioxanthen(e) | thioxanthen | thioxanthène | tioxanteno | tioxanteno
+selenoxanthen(e) | selenoxanthen | sélénoxanthène | selenoxanteno | selenoxanteno
+telluroxanthen(e) | telluroxanthen | telluroxanthène | teluroxanteno | teluroxanteno
 phenothiazin(e) | phenothiazin | phénothiazine | fenotiazina | fenotiazina
 phenoxazin(e) | phenoxazin | phénoxazine | fenoxazina | fenoxazina
 phenazin(e) | phenazin | phénazine | fenazina | fenazina

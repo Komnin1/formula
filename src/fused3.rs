@@ -36,7 +36,9 @@ pub(crate) const BI_PREFIX: &[(&str, &str)] = &[
     ("pteridine", "pteridino"),
     ("indole", "indolo"),
     ("isoindole", "isoindolo"),
+    ("phosphindole", "phosphindolo"),
     ("indazole", "indazolo"),
+    ("purine", "purino"),
     ("benzimidazole", "benzimidazo"),
     ("indene", "indeno"),
     ("azulene", "azuleno"),
@@ -188,6 +190,10 @@ fn numberings(els: &[u8], t: &Tri) -> Vec<(Numbering, Vec<Vec<u32>>)> {
     // middle ring the three are drawn in a row, so either side may come first
     // ("9H-pyrimido[4,5-b]indole", "dibenzo[b,d]furan").
     let bay = t.rings[1].len() == 6 && (0..n).any(|k| fusion(cyc[k]) && fusion(cyc[(k + 1) % n]));
+    // A larger middle ring is drawn in one of its permitted shapes (P-25.3.2.3.1), and the
+    // drawing says where the numbering starts: the ring at the upper right, then the long side
+    // of the middle ring ("4H-[1,2,4]triazolo[4,3-a][1,4]benzodiazepine").
+    let drawn = (t.rings[1].len() > 6).then(|| crate::fusedn::shape_starts(&crate::fusedn::Cata { cyc: cyc.clone(), chords: t.chords.to_vec(), rings: t.rings.to_vec(), interior: Vec::new() })).flatten();
     let mut out = Vec::new();
     for i in 0..n {
         if fusion(cyc[i]) {
@@ -196,6 +202,9 @@ fn numberings(els: &[u8], t: &Tri) -> Vec<(Numbering, Vec<Vec<u32>>)> {
         for d in [1, n - 1] {
             let back = cyc[(i + n - d) % n];
             if !fusion(back) {
+                continue;
+            }
+            if drawn.as_ref().is_some_and(|ok| !ok.contains(&(cyc[i], d == 1))) {
                 continue;
             }
             // In an end ring, next to its fusion atom (at the bay, if the row is angular).
@@ -284,7 +293,7 @@ fn named_pair(atoms: &[usize], els: &[u8], adj: &[Vec<usize>]) -> Option<(&'stat
     }
     let n = t.atoms.len();
     let bonded = |a: usize, b: usize| t.bonds.iter().any(|&(x, y)| (x as usize, y as usize) == (a, b) || (x as usize, y as usize) == (b, a));
-    if t.saturated || !(0..n).all(|k| bonded(k, (k + 1) % n)) {
+    if t.saturated || !(t.name == "purine" || (0..n).all(|k| bonded(k, (k + 1) % n))) {
         return None;
     }
     Some((t, maps))
@@ -314,6 +323,10 @@ pub(crate) struct Part {
     pub name: Option<&'static Template>,
 }
 
+/// The atoms of purine in the order they stand round its periphery, 1, 2, 3, 4, 9, 8, 7, 5, 6:
+/// its sides are lettered in that order ("pyrido[2,1-f]purine" is fused at N-7 and C-8).
+const PURINE_ROUND: [usize; 9] = [0, 1, 2, 3, 8, 7, 6, 4, 5];
+
 pub(crate) fn mono_part(ring: &[usize], els: &[u8]) -> Part {
     let re: Vec<u8> = ring.iter().map(|&p| els[p]).collect();
     let maps = own_numberings(&re).into_iter().map(|o| o.iter().map(|&i| ring[i]).collect()).collect();
@@ -322,6 +335,11 @@ pub(crate) fn mono_part(ring: &[usize], els: &[u8]) -> Part {
 
 pub(crate) fn pair_part(atoms: &[usize], els: &[u8], adj: &[Vec<usize>]) -> Option<Part> {
     let (t, maps) = named_pair(atoms, els, adj)?;
+    if t.name == "purine" {
+        // Its numbering does not follow its periphery, which the letters do.
+        let maps = maps.iter().map(|m| PURINE_ROUND.iter().map(|&k| m[k]).collect()).collect();
+        return Some(Part { els: PURINE_ROUND.iter().map(|&k| t.atoms[k].0).collect(), maps, labels: PURINE_ROUND.iter().map(|&k| t.atoms[k].1.to_string()).collect(), name: Some(t) });
+    }
     Some(Part { els: t.atoms.iter().map(|a| a.0).collect(), maps, labels: t.atoms.iter().map(|a| a.1.to_string()).collect(), name: Some(t) })
 }
 
@@ -443,6 +461,12 @@ enum Cand {
     Pair(usize),
 }
 
+thread_local! {
+    // Set while a structure is named again without the names of a row of rings that share a
+    // nitrogen atom.
+    pub(crate) static SHARED_N_OFF: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 /// A row named on an end ring, with the middle ring attached to it and the far ring attached to
 /// the middle (P-25.3.3.1.2): "cyclopenta[4,5]pyrrolo[2,3-c]pyridine",
 /// "furo[3′,2′:5,6]pyrido[3,4-a]carbazole". The far component's own locants come first, primed,
@@ -452,12 +476,7 @@ fn series_name(els: &[u8], t: &Tri, adj: &[Vec<usize>], i: usize) -> Option<Stri
     let [r1, r2, r3] = &t.rings;
     let [c1, c2] = t.chords;
     let _ = adj;
-    if i == 1 {
-        return None;
-    }
-    // Only where the rings meet at carbon: a nitrogen shared by two rings takes a locant of its
-    // own, which these descriptors have no room for.
-    if [c1.0, c1.1, c2.0, c2.1].iter().any(|&p| els[p] != C) {
+    if i == 1 || SHARED_N_OFF.with(|c| c.get()) && [c1.0, c1.1, c2.0, c2.1].iter().any(|&p| els[p] != C) {
         return None;
     }
     let (base_ring, mid_chord, far_ring, far_chord) = if i == 0 { (r1, c1, r3, c2) } else { (r3, c2, r1, c1) };
@@ -710,9 +729,52 @@ fn read_mono(name: &str, prefix: bool) -> Option<ReadPart> {
     Some(ReadPart { bonds: (0..n).map(|k| (k, (k + 1) % n)).collect(), labels: (1..=n).map(|k| k.to_string()).collect(), els, numberings, carbo })
 }
 
+/// The templates by their names as a reader sees them (each as cited in a fusion name and as it
+/// stands; the first of two that share a name), and the names behind the fusion prefixes. A
+/// name being read asks for hundreds of its pieces, so the comparison is made once for all.
+fn by_name() -> &'static (std::collections::HashMap<String, &'static Template>, std::collections::HashMap<String, &'static str>) {
+    static INDEX: std::sync::OnceLock<(std::collections::HashMap<String, &'static Template>, std::collections::HashMap<String, &'static str>)> = std::sync::OnceLock::new();
+    INDEX.get_or_init(|| {
+        let mut names = std::collections::HashMap::new();
+        for t in hetero::TEMPLATES.iter() {
+            for n in [normalized(&cite(t.name)), normalized(t.name)] {
+                names.entry(n).or_insert(t);
+            }
+        }
+        let mut prefixes = std::collections::HashMap::new();
+        for x in BI_PREFIX.iter() {
+            prefixes.entry(normalized(x.1)).or_insert(x.0);
+        }
+        (names, prefixes)
+    })
+}
+
 fn read_pair(name: &str, prefix: bool) -> Option<ReadPart> {
-    let tname = if prefix { BI_PREFIX.iter().find(|x| normalized(x.1) == name)?.0.to_string() } else { name.to_string() };
-    let t = hetero::TEMPLATES.iter().find(|t| normalized(&cite(t.name)) == normalized(&tname) || normalized(t.name) == normalized(&tname))?;
+    let (names, prefixes) = by_name();
+    // (The pieces of a name being read are written as the index is.)
+    let plain = !name.chars().any(|c| c.is_uppercase() || matches!(c, '[' | ']' | '{' | '}' | '′'));
+    let t = *match (prefix, plain) {
+        (true, _) => names.get(&normalized(prefixes.get(name)?))?,
+        (false, true) => names.get(name)?,
+        (false, false) => names.get(&normalized(name))?,
+    };
+    let n = t.atoms.len();
+    let round: Vec<usize> = if t.name == "purine" { PURINE_ROUND.to_vec() } else { (0..n).collect() };
+    Some(ReadPart {
+        els: t.atoms.iter().map(|a| a.0).collect(),
+        bonds: t.bonds.iter().map(|&(a, b)| (a as usize, b as usize)).collect(),
+        labels: round.iter().map(|&k| t.atoms[k].1.to_string()).collect(),
+        numberings: vec![round],
+        carbo: false,
+    })
+}
+
+/// "(1,5)benzodiazepine" as the base of a fusion name: a benzo heterocycle counts as one
+/// component (P-25.2.2.4), whether or not it is one Formula keeps.
+fn read_benzo(name: &str) -> Option<ReadPart> {
+    let (locs, word) = name.trim_start_matches('-').strip_prefix('(')?.split_once(')')?;
+    let stem = word.strip_prefix("benzo").filter(|x| !x.starts_with('(')).or_else(|| word.strip_prefix("benz"))?;
+    let t = crate::fused::construct_benzo(locs, stem, &format!("{locs}-{word}"))?;
     let n = t.atoms.len();
     Some(ReadPart {
         els: t.atoms.iter().map(|a| a.0).collect(),
@@ -724,7 +786,7 @@ fn read_pair(name: &str, prefix: bool) -> Option<ReadPart> {
 }
 
 pub(crate) fn read_part(name: &str, prefix: bool) -> Option<ReadPart> {
-    read_mono(name, prefix).or_else(|| read_pair(name, prefix))
+    read_mono(name, prefix).or_else(|| read_pair(name, prefix)).or_else(|| if prefix { None } else { read_benzo(name) })
 }
 
 /// Fuse `att` onto the system (els, bonds) at system atoms (p, q) with attached atoms (x, y).
@@ -921,9 +983,15 @@ fn construct_series(text: &str) -> Option<&'static Template> {
     // The two descriptors are a neighbouring pair of brackets; the others belong to the component
     // names themselves ("benzo[3,4]cyclohepta[1,2-d][1,2,3]triazole").
     for k in 0..brackets.len().saturating_sub(1) {
-        let ((o1, c1), (o2, c2)) = (brackets[k], brackets[k + 1]);
-        if let Some(t) = series_at(text, o1, c1, o2, c2) {
-            return Some(t);
+        let (o1, c1) = brackets[k];
+        // (Or with the heteroatoms of the middle component between them:
+        // "benzo[5,6][1,2]thiazino[3,2-c][1,4]oxazepine".)
+        let next = if brackets[k + 1].0 == c1 + 1 { k + 2 } else { k + 1 };
+        for at in [k + 1, next] {
+            let Some(&(o2, c2)) = brackets.get(at) else { continue };
+            if let Some(t) = series_at(text, o1, c1, o2, c2) {
+                return Some(t);
+            }
         }
     }
     None
@@ -1026,7 +1094,7 @@ pub fn construct(text: &str) -> Option<&'static Template> {
         }
         atts.push((part, l, x.map(|(a, b)| (a.to_string(), b.to_string()))));
     }
-    let rings = |p: &ReadPart| if p.labels.iter().any(|l| l.ends_with('a')) { 2 } else { 1 };
+    let rings = |p: &ReadPart| p.bonds.len() + 1 - p.els.len();
     if rings(&base) + atts.iter().map(|a| rings(&a.0)).sum::<usize>() != 3 {
         return None;
     }

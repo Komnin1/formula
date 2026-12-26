@@ -1326,6 +1326,26 @@ fn read_comp(name: &str) -> Option<Comp> {
     if let Some(c) = read_replaced(name) {
         return Some(c);
     }
+    // Rings with a name of their own for the partly saturated form: "spiro(indoline-3,2'-
+    // oxirane)". Its saturated atoms take no hydro prefixes.
+    const PARTLY: [(&str, &str, &[&str]); 9] = [
+        ("indoline", "indole", &["1", "2", "3"]),
+        ("isoindoline", "isoindole", &["1", "2", "3"]),
+        ("indane", "indene", &["1", "2", "3"]),
+        ("chromane", "1-benzopyran", &["2", "3", "4"]),
+        ("isochromane", "2-benzopyran", &["1", "3", "4"]),
+        ("thiochromane", "1-benzothiopyran", &["2", "3", "4"]),
+        ("isothiochromane", "2-benzothiopyran", &["1", "3", "4"]),
+        ("tetralin", "naphthalene", &["1", "2", "3", "4"]),
+        ("tetraline", "naphthalene", &["1", "2", "3", "4"]),
+    ];
+    if let Some((_, full, at)) = PARTLY.iter().find(|x| x.0 == name) {
+        let mut c = read_comp(full)?;
+        let fixed = c.labels.iter().enumerate().filter(|(k, l)| at.contains(&l.as_str()) || c.els[*k] != 6).map(|(k, _)| k).collect();
+        c.name = name.to_string();
+        c.own = Some(Info { fixed, ene: Vec::new() });
+        return Some(c);
+    }
     // "(1,3)dioxolane", as cited, is "1,3-dioxolane".
     let unbracketed;
     let name = match name.strip_prefix('(').and_then(|r| r.split_once(')')) {

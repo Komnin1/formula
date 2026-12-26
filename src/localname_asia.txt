@@ -317,6 +317,8 @@ acridin(e) | アクリジn | 아크리딘
 carbazol(e) | カルバゾール | 카바졸
 xanthen(e) | キサンテn | 잔텐
 thioxanthen(e) | チオキサンテn | 싸이오잔텐
+selenoxanthen(e) | セレノキサンテn | 셀레노잔텐
+telluroxanthen(e) | テルロキサンテn | 텔루로잔텐
 phenothiazin(e) | フェノチアジn | 페노싸이아진
 phenoxazin(e) | フェノキサジn | 페녹사진
 phenazin(e) | フェナジn | 페나진

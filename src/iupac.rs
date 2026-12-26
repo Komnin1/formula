@@ -2421,14 +2421,9 @@ fn read_ring_ylium(name: &str) -> Option<String> {
         }
     }
     // The xanthylium cations of the same table, the chalcogen analogues first (their names end
-    // in "xanthylium" too). The selenium and tellurium ones are read on their own only.
-    match name {
-        "selenoxanthylium" => return Some("C1=CC=CC2=[Se+]C3=CC=CC=C3C=C12".to_string()),
-        "telluroxanthylium" => return Some("C1=CC=CC2=[Te+]C3=CC=CC=C3C=C12".to_string()),
-        _ => {}
-    }
-    for (word, ring) in [("thioxanthylium", "thioxanthen"), ("xanthylium", "xanthen")] {
-        if let Some(head) = name.strip_suffix(word).filter(|h| !h.ends_with("seleno") && !h.ends_with("telluro")) {
+    // in "xanthylium" too).
+    for (word, ring) in [("selenoxanthylium", "selenoxanthen"), ("telluroxanthylium", "telluroxanthen"), ("thioxanthylium", "thioxanthen"), ("xanthylium", "xanthen")] {
+        if let Some(head) = name.strip_suffix(word) {
             let sep = if head.is_empty() || head.ends_with('-') { "" } else { "-" };
             return name_to_smiles(&format!("{head}{sep}10λ⁴-{ring}-10-ylium"));
         }
@@ -4726,6 +4721,7 @@ const GROUPS: &[(&str, &str)] = &[
     ("hydroxy", "O"),
     ("oxo", "=O"),
     ("oxido", "[O-]"),
+    ("sulfido", "[S-]"),
     ("amino", "N"),
     ("azaniumyl", "[NH3+]"),
     // The other onium centres as prefixes on their own (P-73.6).
@@ -6531,21 +6527,31 @@ fn template_compound(s: &str, yl: bool, ester: Option<&str>, depth: usize) -> Op
             }
         }
     }
-    for t in hetero::TEMPLATES {
-        // Names are read with square brackets turned into round ones ("benzo(d)thiazole"),
-        // under the current name and any older one ("thiazole", "benzo(d)thiazole").
-        let names: Vec<String> = std::iter::once(t.name).chain(hetero::OLDER_NAMES.iter().filter(|x| x.0 == t.name).map(|x| x.1)).map(|n| lambda_digits(&n.replace('[', "(").replace(']', ")").replace('′', "'"))).collect();
-        let mut forms: Vec<(String, bool)> = Vec::new();
-        for full in &names {
-            let short = hetero::stem(full).to_string();
-            forms.push((full.clone(), true));
-            if short != *full {
-                forms.push((short, false));
+    // Names are read with square brackets turned into round ones ("benzo(d)thiazole"), under the
+    // current name and any older one ("thiazole", "benzo(d)thiazole"). The spellings are the same
+    // for every name read, so they are written once.
+    static FORMS: std::sync::OnceLock<Vec<(&'static hetero::Template, Vec<(String, bool)>)>> = std::sync::OnceLock::new();
+    let all = FORMS.get_or_init(|| {
+        let mut all = Vec::new();
+        for t in hetero::TEMPLATES {
+            let names: Vec<String> = std::iter::once(t.name).chain(hetero::OLDER_NAMES.iter().filter(|x| x.0 == t.name).map(|x| x.1)).map(|n| lambda_digits(&n.replace('[', "(").replace(']', ")").replace('′', "'"))).collect();
+            let mut forms: Vec<(String, bool)> = Vec::new();
+            for full in &names {
+                let short = hetero::stem(full).to_string();
+                forms.push((full.clone(), true));
+                if short != *full {
+                    forms.push((short, false));
+                }
             }
+            // Longer forms first, so "1,3-thiazole" is found before the "thiazole" inside it.
+            forms.sort_by_key(|f| std::cmp::Reverse(f.0.len()));
+            all.push((t, forms));
         }
-        // Longer forms first, so "1,3-thiazole" is found before the "thiazole" inside it.
-        forms.sort_by_key(|f| std::cmp::Reverse(f.0.len()));
-        for (f, is_full) in &forms {
+        all
+    });
+    for (t, forms) in all {
+        let t = *t;
+        for (f, is_full) in forms {
             let f = f.as_str();
             let mut from = 0;
             let mut hits = Vec::new();
@@ -6755,6 +6761,19 @@ fn template_parse(t: &Template, full: bool, pre: &str, post: &str, yl: bool, est
                 rest = body;
             }
             break;
+        }
+    }
+    // The older order, the hydro prefixes among the others by the alphabet or before them:
+    // "1,2,3,4-tetrahydro-1-methylquinoline".
+    let moved;
+    if hydro_count == 0 {
+        if let Some((without, ls)) = early_hydro(rest) {
+            hydro_count = ls.len();
+            for l in ls {
+                hydro.push(at(&l)?);
+            }
+            moved = without;
+            rest = &moved;
         }
     }
     labelled_hydro(&mut rest, &mut hydro_iso)?;
@@ -7005,6 +7024,24 @@ fn template_parse(t: &Template, full: bool, pre: &str, post: &str, yl: bool, est
         for l in &p.locs {
             locs.push(at(l)?);
         }
+        // "2-oxido" on a ring phosphorus that has its three bonds, in a name with no charge and
+        // no bonding number for it, is the older way to write the phosphoryl oxygen
+        // ("2-oxido-1,3,2-dioxaphosphinan-2-yl").
+        let on_phosphorus = |k: usize| matches!(t.atoms[k].0, 15 | 33) && sk.atoms[k] == crate::elements::symbol(t.atoms[k].0) && !lam.iter().any(|x| x.0 == k);
+        // (With an oxo group or two others beside it the atom has no bond left for that:
+        // "2-oxido-2-oxo-1,3,2-dioxaphosphinane" is the anion.)
+        let room = |k: usize| {
+            let ring = sk.bonds.iter().filter(|b| b.0 == k || b.1 == k).count();
+            let others: usize = prefs.list.iter().filter(|q| !std::ptr::eq(*q, p)).map(|q| q.locs.iter().filter(|l| at(l) == Some(k)).count() * if q.smiles.starts_with('=') { 2 } else { 1 }).sum();
+            ring + others <= 3
+        };
+        if matches!(p.smiles.as_str(), "[O-]" | "[S-]") && !locs.is_empty() && locs.len() == p.count && locs.iter().all(|&k| on_phosphorus(k) && room(k)) {
+            for k in locs {
+                sat[k] = true;
+                sk.branches[k].push(if p.smiles == "[O-]" { "=O" } else { "=S" }.to_string());
+            }
+            continue;
+        }
         // The mark of a nuclide is written beside its atom; without locants it goes on every
         // ring atom of its element ("(2,4-²H₂,¹⁵N)pyridine", P-82.6.1.2).
         if let Some(z) = nuclide_mark_el(&p.smiles) {
@@ -7127,6 +7164,18 @@ fn template_parse(t: &Template, full: bool, pre: &str, post: &str, yl: bool, est
         return None;
     }
     // "tetrahydro" without locants: every remaining position that could carry a double bond.
+    let explicit = !indicated.is_empty() || !added.is_empty();
+    if hydro_count > 0 && hydro.is_empty() {
+        let mut free: Vec<usize> = (0..n).filter(|&k| !sat[k]).collect();
+        // The hydrogen of the parent ring left out, everything else being saturated by the count:
+        // "tetrahydrofuro[3,4-d][1,3]dioxole", "hexahydrobenzo[d][1,3,2]oxathiaphosphole".
+        if free.len() > hydro_count && free.len() == hydro_count + unpaired(&free, &sk.bonds, n) {
+            for k in free.drain(..) {
+                sat[k] = true;
+            }
+            hydro_count = 0;
+        }
+    }
     if hydro_count > 0 && hydro.is_empty() {
         let free: Vec<usize> = (0..n).filter(|&k| !sat[k]).collect();
         // "Hexahydro" with no locants: every position left is saturated (the C=O carbons may
@@ -7139,9 +7188,95 @@ fn template_parse(t: &Template, full: bool, pre: &str, post: &str, yl: bool, est
             sat[k] = true;
         }
     }
+    // More groups on a carbon or a nitrogen than it has room for: another numbering is meant.
+    for k in (0..n).filter(|&k| matches!(t.atoms[k].0, 6 | 7) && sk.atoms[k] == crate::elements::symbol(t.atoms[k].0)) {
+        let tdeg = t.bonds.iter().filter(|b| b.0 as usize == k || b.1 as usize == k).count();
+        let branches: usize = sk.branches[k].iter().map(|b| if b.starts_with('=') { 2 } else { 1 }).sum();
+        if tdeg + branches + usize::from(yl && held && k == root) > if t.atoms[k].0 == 6 { 4 } else { 3 } {
+            return None;
+        }
+    }
     // Double bonds: a perfect pairing of the remaining atoms along ring bonds.
     if !t.saturated {
-        let free: Vec<usize> = (0..n).filter(|&k| !sat[k]).collect();
+        let mut free: Vec<usize> = (0..n).filter(|&k| !sat[k]).collect();
+        // Whether the groups on an atom leave no room for a double bond.
+        let full = |k: usize| {
+            if lam.iter().any(|x| x.0 == k) || sk.atoms[k].contains(['+', '-', '[']) {
+                return false;
+            }
+            let branches: i32 = sk.branches[k].iter().map(|b| if b.starts_with('=') { 2 } else { 1 }).sum();
+            let v = match t.atoms[k].0 {
+                6 | 14 | 32 | 50 => 4,
+                5 | 7 => 3,
+                15 | 33 | 51 | 83 => if sk.branches[k].iter().any(|b| b.starts_with('=')) { 5 } else { 3 },
+                _ => return false,
+            };
+            let tdeg = t.bonds.iter().filter(|b| b.0 as usize == k || b.1 as usize == k).count() as i32;
+            v - tdeg - branches - i32::from(held && k == root) <= 0
+        };
+        // One hydrogen given at a ring nitrogen that is free, while a group takes the place of the
+        // double bond at another: the hydrogen belongs there ("2-ethyl-1H-benzotriazole" is the
+        // 2H-compound).
+        if let ([k], true, true) = (&indicated[..], hydro.is_empty(), added.is_empty()) {
+            let open: Vec<usize> = free.iter().copied().filter(|&x| !full(x)).collect();
+            if open.len() + 1 == free.len() && t.atoms[*k].0 == 7 && sk.branches[*k].is_empty() && !(held && *k == root) {
+                let mut moved = open;
+                moved.push(*k);
+                moved.sort_unstable();
+                if unpaired(&moved, &sk.bonds, n) == 0 {
+                    free = moved;
+                }
+            }
+        }
+        // (A template that fixes a double bond of its own leaves no hydrogen out.)
+        if t.name != "1λ⁶,2-benzothiazine" && unpaired(&free, &sk.bonds, n) > 0 {
+            // Hydrogen the name leaves out because it can be in one place only: on an atom
+            // whose groups leave no room for a double bond ("2-chloro-4H-benzo[d][1,3,2]-
+            // dioxaphosphinine", "…-3a(1H)-carboxamide") or that has nothing to pair with
+            // ("benzo[d][1,3]dithiole").
+            free.retain(|&k| !full(k));
+            let alone = |k: usize, free: &[usize]| !sk.bonds.iter().any(|b| b.0 == k && free.contains(&b.1) || b.1 == k && free.contains(&b.0));
+            if unpaired(&free, &sk.bonds, n) > 0 {
+                let was = free.clone();
+                free.retain(|&k| !alone(k, &was));
+            }
+            // Or on the one carbon between two fusion atoms: "1-chlorofluorene".
+            if unpaired(&free, &sk.bonds, n) == 1 && !explicit {
+                let nbs = |k: usize| t.bonds.iter().filter_map(move |b| if b.0 as usize == k { Some(b.1 as usize) } else if b.1 as usize == k { Some(b.0 as usize) } else { None });
+                let between: Vec<usize> = free.iter().copied().filter(|&k| t.atoms[k].0 == 6 && nbs(k).count() == 2 && nbs(k).all(|x| t.atoms[x].0 == 6 && nbs(x).count() == 3)).collect();
+                if let [k] = between[..] {
+                    let rest: Vec<usize> = free.iter().copied().filter(|&x| x != k).collect();
+                    if unpaired(&rest, &sk.bonds, n) == 0 {
+                        free = rest;
+                    }
+                }
+            }
+            // With no hydrogen given at all, the usual place: a ring nitrogen.
+            let short = unpaired(&free, &sk.bonds, n);
+            // (A λ atom takes ring double bonds the element alone does not.)
+            if (1..=2).contains(&short) && !explicit && lam.is_empty() {
+                let doubly = |k: usize| sk.branches[k].iter().any(|b| b.starts_with('='));
+                let ketone = (0..n).any(doubly);
+                let nbs = |k: usize| t.bonds.iter().filter_map(move |b| if b.0 as usize == k { Some(b.1 as usize) } else if b.1 as usize == k { Some(b.0 as usize) } else { None });
+                let rings = small_rings(&(0..n).map(|k| nbs(k).collect()).collect::<Vec<Vec<usize>>>());
+                let mut ns: Vec<usize> = free.iter().copied().filter(|&k| t.atoms[k].0 == 7 && nbs(k).count() == 2).collect();
+                ns.sort_by_key(|&k| (!(ketone && nbs(k).any(doubly)), !rings.iter().any(|r| r.len() == 5 && r.contains(&k)), locant_key(t.atoms[k].1)));
+                let fits = |take: &[usize]| {
+                    let rest: Vec<usize> = free.iter().copied().filter(|k| !take.contains(k)).collect();
+                    (unpaired(&rest, &sk.bonds, n) == 0).then_some(rest)
+                };
+                let sets: Vec<Vec<usize>> = if short == 1 {
+                    ns.iter().map(|&k| vec![k]).filter(|x| fits(x).is_some()).collect()
+                } else {
+                    (0..ns.len()).flat_map(|i| (i + 1..ns.len()).map(move |j| (i, j))).map(|(i, j)| vec![ns[i], ns[j]]).filter(|x| fits(x).is_some()).collect()
+                };
+                // Beside a C=O, only the nitrogen next to it or the one there is.
+                let one = sets.first().filter(|x| !ketone || sets.len() == 1 || x.iter().all(|&k| nbs(k).any(doubly)));
+                if let Some(rest) = one.and_then(|x| fits(x)) {
+                    free = rest;
+                }
+            }
+        }
         let pairs = best_pairing(&free, &sk.bonds, t)?;
         for (a, b) in pairs {
             for bd in sk.bonds.iter_mut() {
@@ -7309,6 +7444,73 @@ fn best_pairing(free: &[usize], bonds: &[(usize, usize, u8)], t: &Template) -> O
     // Too many ways to try them all: the first pairing found will do.
     let mut pairs = Vec::new();
     pair_up(free, bonds, &mut vec![false; n], &mut pairs).then_some(pairs)
+}
+
+/// A hydro prefix with its locants that other prefixes of the same parent follow
+/// ("1,2,3,4-tetrahydro-1-methyl"): those prefixes without it, and its locants.
+fn early_hydro(s: &str) -> Option<(String, Vec<String>)> {
+    let mut depth = 0i32;
+    for (k, c) in s.char_indices() {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth -= 1,
+            _ => {}
+        }
+        if depth != 0 || !s[k..].starts_with("hydro-") {
+            continue;
+        }
+        let head = &s[..k];
+        let Some((count, word)) = MANY.iter().copied().enumerate().skip(2).filter(|w| head.ends_with(w.1)).max_by_key(|w| w.1.len()) else { continue };
+        let Some(head) = head[..head.len() - word.len()].strip_suffix('-') else { continue };
+        let start = head.rfind(['-', ')', ']', '}']).map_or(0, |x| x + 1);
+        let Some(ls) = ring_locants(&head[start..]).filter(|ls| ls.len() == count) else { continue };
+        return Some((format!("{}{}", &s[..start], &s[k + 6..]), ls));
+    }
+    None
+}
+
+/// How many atoms of `free` are left without a partner however they are paired along bonds.
+fn unpaired(free: &[usize], bonds: &[(usize, usize, u8)], n: usize) -> usize {
+    let mut on = vec![false; n];
+    for &k in free {
+        on[k] = true;
+    }
+    let mut adj = vec![Vec::new(); n];
+    for &(a, b, _) in bonds {
+        if on[a] && on[b] {
+            adj[a].push(b);
+            adj[b].push(a);
+        }
+    }
+    // The least number left over, the first open atom going without a partner or with each of
+    // its neighbours in turn; the search stops at the best so far.
+    fn go(adj: &[Vec<usize>], free: &[usize], used: &mut [bool], from: usize, left: usize, best: &mut usize, budget: &mut usize) {
+        if left >= *best || *budget == 0 {
+            return;
+        }
+        *budget -= 1;
+        let Some(i) = (from..free.len()).find(|&i| !used[free[i]]) else {
+            *best = left;
+            return;
+        };
+        let a = free[i];
+        used[a] = true;
+        for &b in &adj[a] {
+            if !used[b] {
+                used[b] = true;
+                go(adj, free, used, i + 1, left, best, budget);
+                used[b] = false;
+                if *best == 0 {
+                    break;
+                }
+            }
+        }
+        go(adj, free, used, i + 1, left + 1, best, budget);
+        used[a] = false;
+    }
+    let mut best = free.len() + 1;
+    go(&adj, free, &mut vec![false; n], 0, 0, &mut best, &mut 20_000);
+    best.min(free.len())
 }
 
 /// Pair every atom in `free` with a neighbour in `free` (a Kekulé structure).
@@ -15957,9 +16159,9 @@ fn retained_ylium(name: &str) -> String {
             }
         }
     }
-    // "xanthylium" and "thioxanthylium" for "10λ⁴-xanthen-10-ylium" and its sulfur analogue
+    // "xanthylium" for "10λ⁴-xanthen-10-ylium", and the same for its chalcogen analogues
     // (Table 7.5).
-    for (word, ring) in [("xanthylium", "xanthen"), ("thioxanthylium", "thioxanthen")] {
+    for (word, ring) in [("xanthylium", "xanthen"), ("thioxanthylium", "thioxanthen"), ("selenoxanthylium", "selenoxanthen"), ("telluroxanthylium", "telluroxanthen")] {
         let long = format!("10λ⁴-{ring}-10-ylium");
         if let Some(head) = name.strip_suffix(&long).filter(|h| h.is_empty() || h.ends_with('-') || h.ends_with(')') || h.ends_with(']')) {
             return format!("{}{}", head.trim_end_matches('-'), word);
@@ -16390,6 +16592,26 @@ fn oxide_nitrogens(d: &Doc) -> Vec<usize> {
 /// "… N-oxide", "… 1-oxide": the oxide of an amine, an imine or a ring nitrogen named by
 /// functional class (P-62.5), as the rules write it and as it is usually written
 /// ("pyridine N-oxide", "4-methylmorpholine N-oxide", "pyridine-4-carboxylic acid 1-oxide").
+/// The atom of `d` that has the locant `loc` in the name `d` was read from: the reader is asked
+/// to mark it. None where it cannot say.
+fn atom_with_locant(d: &Doc, name: &str, loc: &str) -> Option<usize> {
+    let token = nuc_char(&vec![NucItem { locs: vec![loc.to_string()], el: TAG_EL, mass: 0, count: 1, suffix: false }])?;
+    // In front of the parent's word: "ethyl …-3-carboxylate" has its group before it.
+    let mut depth = 0i32;
+    let word = name.char_indices().filter_map(|(i, c)| {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth -= 1,
+            _ => {}
+        }
+        (c == ' ' && depth == 0).then_some(i + 1)
+    }).last().unwrap_or(0);
+    let tags = read_marks(d, &format!("{}{}{}", &name[..word], token, &name[word..]))?;
+    let mut on = (0..tags.len()).filter(|&a| tags[a] & 1 == 1);
+    let a = on.next()?;
+    on.next().is_none().then_some(a)
+}
+
 fn read_n_oxide(name: &str) -> Option<Doc> {
     let low = name.to_lowercase();
     let cut = low.strip_suffix("-oxide")?;
@@ -16402,8 +16624,13 @@ fn read_n_oxide(name: &str) -> Option<Doc> {
         return None;
     }
     let on_nitrogen = |d: &Doc| {
+        // (Not the nitrogen atom of a nitro group.)
+        let oxygens = |n: usize| d.neighbors(n).iter().filter(|&&x| d.atoms[x].el == 8 && d.neighbors(x).len() == 1).count();
         let ox: Vec<usize> = (0..d.atoms.len()).filter(|&i| d.atoms[i].el == 8 && d.atoms[i].charge == -1 && d.neighbors(i).len() == 1).collect();
-        ox.iter().any(|&o| d.atoms[d.neighbors(o)[0]].el == 7 && d.atoms[d.neighbors(o)[0]].charge == 1)
+        ox.iter().any(|&o| {
+            let n = d.neighbors(o)[0];
+            d.atoms[n].el == 7 && d.atoms[n].charge == 1 && oxygens(n) == 1
+        })
     };
     // A parent with nothing after it: the same as the zwitterion name with "oxido" and "ium"
     // at that locant, which tells the atom.
@@ -16428,10 +16655,13 @@ fn read_n_oxide(name: &str) -> Option<Doc> {
         });
         match own {
             Some((_, map)) => *all.iter().find(|&&a| map.get(&a).is_some_and(|l| l == loc))?,
-            None => {
-                let [a] = all[..] else { return None };
-                a
-            }
+            None => match atom_with_locant(&d, base, loc) {
+                Some(a) => *all.iter().find(|&&x| x == a)?,
+                None => {
+                    let [a] = all[..] else { return None };
+                    a
+                }
+            },
         }
     } else {
         // "N-oxide": the one tertiary amine outside rings, as before, or the one nitrogen.
@@ -16501,10 +16731,17 @@ fn read_hetero_oxide(name: &str) -> Option<Doc> {
     let atoms: Vec<usize> = match own {
         Some((_, map)) => want.iter().map(|(l, _)| cands.iter().copied().find(|a| map.get(a).is_some_and(|x| x == l))).collect::<Option<Vec<_>>>()?,
         None => {
-            if cands.len() != want.len() || want.iter().any(|w| w.1 != want[0].1) {
-                return None;
+            let found: Option<Vec<usize>> = if numbered { want.iter().map(|(l, _)| atom_with_locant(&d, base, l)).collect() } else { None };
+            match found {
+                Some(v) if v.iter().all(|a| cands.contains(a)) => v,
+                Some(_) => return None,
+                None => {
+                    if cands.len() != want.len() || want.iter().any(|w| w.1 != want[0].1) {
+                        return None;
+                    }
+                    cands.clone()
+                }
             }
-            cands.clone()
         }
     };
     for (k, &a) in atoms.iter().enumerate() {
@@ -17214,6 +17451,19 @@ fn wants_replacement(d: &Doc) -> bool {
 }
 
 pub(crate) fn structure_to_name_any(d: &Doc) -> Option<String> {
+    let name = name_any(d);
+    // A charge the fusion name of three rings sharing a nitrogen atom has no place for: the
+    // von Baeyer name of the same rings says it.
+    if name.is_some() || crate::fused3::SHARED_N_OFF.with(|c| c.get()) || !d.atoms.iter().any(|a| a.charge > 0 && a.el == 7) {
+        return name;
+    }
+    crate::fused3::SHARED_N_OFF.with(|c| c.set(true));
+    let name = name_any(d);
+    crate::fused3::SHARED_N_OFF.with(|c| c.set(false));
+    name
+}
+
+fn name_any(d: &Doc) -> Option<String> {
     // Identical parents linked by a symmetrical central group (P-15.3): the multiplicative name
     // is the preferred one, unless a chain of four or more heterounits runs through them, which
     // skeletal replacement names instead (P-51.4.1.1).
@@ -24860,7 +25110,7 @@ impl<'a> Namer<'a> {
         r.sort_by_key(|&k| locant_key(t.atoms[k].1));
         // A fusion N⁺ with a ring double bond takes the place of the indicated hydrogen:
         // "4H-quinolizine", but "quinolizin-5-ium".
-        let fusion_cations = (0..atoms.len()).filter(|&k| ((t.atoms[k].0 == 7 && tdeg(k) == 3) || (matches!(t.atoms[k].0, 8 | 16 | 34) && tdeg(k) == 2)) && m.chg[atoms[k]] == 1 && m.ring_unsaturated(atoms[k])).count();
+        let fusion_cations = (0..atoms.len()).filter(|&k| ((t.atoms[k].0 == 7 && tdeg(k) == 3) || (matches!(t.atoms[k].0, 8 | 16 | 34 | 52) && tdeg(k) == 2)) && m.chg[atoms[k]] == 1 && m.ring_unsaturated(atoms[k])).count();
         // It changes how many ring atoms need a double bond by one: "quinolizin-5-ium" needs
         // none, "1H-imidazo[1,2-a]pyridin-4-ium" one more than the neutral parent.
         // A λ atom of this drawing is not in the template's own count, which knows the elements

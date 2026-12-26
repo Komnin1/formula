@@ -163,7 +163,59 @@ pub fn name_to_drawing(name: &str) -> Option<Doc> {
 /// The structure of a name as it was typed or pasted: read as it stands (`name_to_structure`,
 /// which the app's own steps use), or, where that fails, without the damage of copying.
 pub fn name_to_structure_copied(name: &str) -> Option<Doc> {
-    name_to_structure(name).or_else(|| crate::readfix::repairs(name).iter().find_map(|n| name_to_structure(n)))
+    let read = name_to_structure(name);
+    // "ethylacetate", "ethyl{[…]sulfanyl}acetate", "methyl-4-nitrobenzoate": an ester written
+    // without its space. Read as it stands such a name is an anion's.
+    if let Some(d) = read.as_ref().filter(|d| net_charge(d) < 0) {
+        if let Some(e) = ester_without_space(name).filter(|e| net_charge(e) == 0 && e.atoms.len() == d.atoms.len()) {
+            return Some(e);
+        }
+    }
+    read.or_else(|| ester_without_space(name)).or_else(|| crate::readfix::repairs(name).iter().find_map(|n| name_to_structure(n).filter(|d| net_charge(d) == 0 || !n.ends_with("ate")).or_else(|| ester_without_space(n)).or_else(|| name_to_structure(n))))
+}
+
+fn net_charge(d: &Doc) -> i32 {
+    d.atoms.iter().map(|a| a.charge as i32).sum()
+}
+
+/// An ester whose name was written without its space, or with a hyphen for it. The group is
+/// everything up to a "yl" outside all brackets; a name that is not read with it apart from the
+/// acid is none.
+fn ester_without_space(name: &str) -> Option<Doc> {
+    let plain = name.trim().replace(['\u{2010}', '\u{2011}', '\u{2012}', '\u{2013}', '\u{2212}'], "-");
+    let t = plain.as_str();
+    let low = t.to_lowercase();
+    if low.len() != t.len() || !low.ends_with("ate") {
+        return None;
+    }
+    let (mut depth, b) = (0i32, low.as_bytes());
+    for i in 0..b.len() {
+        match b[i] {
+            b'(' | b'[' | b'{' => depth += 1,
+            b')' | b']' | b'}' => depth -= 1,
+            _ => {}
+        }
+        if depth != 0 || !low.is_char_boundary(i + 1) || !low[..=i].ends_with("yl") {
+            continue;
+        }
+        let (group, rest) = (&t[..=i], &t[i + 1..]);
+        // Written on, only after a plain alkyl group at the front and before the acid's own
+        // name or its bracket: "methylbenzoate", not "methylidene…" or "ethylamino…".
+        let plain = ["methyl", "ethyl", "propyl", "isopropyl", "butyl", "isobutyl", "tert-butyl", "allyl", "benzyl", "dimethyl", "diethyl", "diisopropyl", "dibutyl", "diphenyl", "dibenzyl"].contains(&&low[..=i]);
+        let bare = rest.starts_with(['(', '[', '{']) || rest.chars().all(|c| c.is_ascii_lowercase()) && !["phosph", "sulf", "carbam", "carbonate", "xanth", "bor", "malon", "succin", "glutar"].iter().any(|w| rest.contains(w));
+        let acid = match rest.strip_prefix('-') {
+            Some(r) => r.trim_start(),
+            None if plain && bare => rest,
+            None => continue,
+        };
+        if acid.is_empty() {
+            continue;
+        }
+        if let Some(e) = name_to_structure(&format!("{group} {acid}")).filter(|e| net_charge(e) == 0) {
+            return Some(e);
+        }
+    }
+    None
 }
 
 /// The esters an unlettered name may stand for, side by side. None when the name says the

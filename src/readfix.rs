@@ -81,11 +81,36 @@ fn mended(name: &str) -> String {
             || listed
             || after_descriptor
             || before_descriptor;
-        if !drop {
+        // "17H cyclopenta[a]phenanthrene": the hyphen after an indicated hydrogen, lost.
+        if p == 'H' && before.is_ascii_digit() && (n.is_ascii_lowercase() || n == '[') {
+            out.push('-');
+        } else if !drop {
             out.push(' ');
         }
     }
-    out.into_iter().collect::<String>().trim().to_string()
+    lost_hyphens(out.into_iter().collect::<String>().trim())
+}
+
+/// The hyphens a name lost where they can only have been: after an indicated hydrogen
+/// ("1Hdibenzo[b,e]…"), between a bracket and the locants after it ("(3-nitrophenyl)8,9-
+/// dihydro…"), and between a locant and the bracket of its group ("4(trifluoromethyl)benzyl").
+fn lost_hyphens(name: &str) -> String {
+    let cs: Vec<char> = name.chars().collect();
+    let mut out = String::new();
+    for i in 0..cs.len() {
+        out.push(cs[i]);
+        let Some(&next) = cs.get(i + 1) else { break };
+        let digit = |k: usize| cs.get(k).is_some_and(|c| c.is_ascii_digit());
+        let after_h = cs[i] == 'H' && i > 0 && digit(i - 1) && next.is_ascii_lowercase() && cs[i + 1..].iter().take_while(|c| c.is_ascii_lowercase()).count() > 3;
+        let run = cs[i + 1..].iter().take_while(|c| c.is_ascii_digit() || **c == ',').count();
+        let after_bracket = matches!(cs[i], ')' | ']' | '}') && digit(i + 1) && cs.get(i + 1 + run).is_some_and(|c| is_hyphen(*c)) && cs.get(i + 2 + run).is_some_and(|c| c.is_alphabetic() || *c == '(');
+        let start = (0..=i).rev().take_while(|&k| digit(k)).last();
+        let before_group = matches!(next, '(' | '[') && start.is_some_and(|s| s == 0 || matches!(cs[s - 1], '(' | '[' | '-')) && cs.get(i + 2).is_some_and(|c| c.is_ascii_alphabetic()) && cs.get(i + 3).is_some_and(|c| c.is_ascii_lowercase());
+        if after_h || after_bracket || before_group {
+            out.push('-');
+        }
+    }
+    out
 }
 
 /// The name without the number its compound has in the paper ("… acetate 12a", "… (3b)",
@@ -143,6 +168,15 @@ fn without_lead(name: &str) -> Option<String> {
         "OH", "HO", "O", "N", "H", "F", "Cl", "Br", "I", "S", "P", "B", "Si", "Me", "MeO", "OMe", "OEt", "EtO", "Et", "Ph", "NH", "NH2", "HN", "H2N", "Boc", "Bn", "Ts", "Ac", "OAc", "AcO", "CF3", "F3C",
         "CN", "NC", "NO2", "O2N", "CO2Me", "CO2Et", "MeO2C", "EtO2C", "tBu", "t-Bu", "iPr", "i-Pr", "+", "–", "-",
     ];
+    // Words of the text before the name: "MHz", "From", "STEP 2".
+    const TEXT: &[&str] = &["MHz", "From", "Mass", "Step", "STEP", "Then", "Cage", "TFA"];
+    if let Some((_, rest)) = name.split_once(' ').filter(|(w, _)| TEXT.contains(w)) {
+        let rest = match rest.split_once(' ') {
+            Some((n, r)) if n.chars().all(|c| c.is_ascii_digit()) => r,
+            _ => rest,
+        };
+        return Some(rest.to_string());
+    }
     let words: Vec<&str> = name.split(' ').collect();
     let k = words.iter().take_while(|w| LABELS.contains(w) || w.chars().all(|c| c.is_ascii_digit())).count();
     (k >= 2 && k < words.len()).then(|| words[k..].join(" "))
@@ -377,6 +411,12 @@ pub fn rewrite(name: &str) -> Option<String> {
                 let mut rest = s.as_str();
                 while let Some(k) = rest.find(from) {
                     out.push_str(&rest[..k]);
+                    // (A component of a spiro name keeps its own: "spiro[indoline-3,2′-…]".)
+                    if out.rfind("spiro[").is_some_and(|at| out[at..].matches('[').count() > out[at..].matches(']').count()) {
+                        out.push_str(from);
+                        rest = &rest[k + from.len()..];
+                        continue;
+                    }
                     if out.ends_with(|c: char| c.is_ascii_alphabetic()) {
                         out.push('-');
                     }
@@ -605,6 +645,9 @@ const WORDS: &[(&str, &str)] = &[
     ("perfluorophenyl", "pentafluorophenyl"),
     ("perfluoroethyl", "pentafluoroethyl"),
     ("styryl", "(2-phenylethenyl)"),
+    ("1,1-dioxidothiomorpholino", "(1,1-dioxothiomorpholin-4-yl)"),
+    ("1,1-dioxothiomorpholino", "(1,1-dioxothiomorpholin-4-yl)"),
+    ("thiomorpholino", "(thiomorpholin-4-yl)"),
     ("morpholino", "(morpholin-4-yl)"),
     ("piperidino", "(piperidin-1-yl)"),
     ("pyrrolidino", "(pyrrolidin-1-yl)"),
@@ -715,6 +758,9 @@ fn compound_methyl(s: &str) -> String {
 
 /// "(methylthio)", "4-(phenylthio)": the group "-ylthio" or ")thio" is "-ylsulfanyl".
 fn thio_prefixes(s: &str) -> String {
+    // "benzylmercapto" is benzylsulfanyl.
+    let s = s.replace("ylmercapto", "ylsulfanyl");
+    let s = s.as_str();
     let mut out = String::new();
     let mut rest = s;
     while let Some(k) = rest.find("thio") {
@@ -758,6 +804,14 @@ fn allyl(s: &str) -> String {
     while let Some(k) = s[from..].find("allyl").map(|k| k + from) {
         let p = prefix_start(&s, k);
         let ls = s[..p].strip_suffix('-').map(|h| h.char_indices().rfind(|&(_, c)| !(c.is_ascii_digit() || c == ',')).map_or(0, |(i, c)| i + c.len_utf8()));
+        // All the groups an enclosed allyl has on its three carbon atoms:
+        // "(2-(4-chlorophenyl)-1,1-difluoroallyl)".
+        let run = top_start(&s[..k]);
+        let ls = ls.map(|ls| {
+            let places = split_primed(&s[run..k]).filter(|(a, b)| b.is_empty() && a.len() > 1).map(|(a, _)| a.into_iter().flat_map(|x| x.0).collect::<Vec<usize>>());
+            let enclosed = s[..run].ends_with(['(', '[', '{']) && s[k + 5..].starts_with([')', ']', '}']);
+            if enclosed && places.is_some_and(|l| l.iter().all(|x| (1..=3).contains(x))) { run } else { ls }
+        });
         let (start, inner) = match ls.filter(|&ls| p < k && ls + 1 < p) {
             Some(ls) => (ls, format!("{}prop-2-en-1-yl", &s[ls..k])),
             None if p == k => (k, "prop-2-en-1-yl".to_string()),
@@ -817,7 +871,7 @@ fn anamido(s: &str) -> String {
 /// ChemDraw's fusion prefixes without their locants: "thiazolo[3,2-a]" → "[1,3]thiazolo[3,2-a]".
 fn fusion_locants(s: &str) -> String {
     let mut s = s.to_string();
-    for (w, locs) in [("thiazolo[", "[1,3]"), ("oxazolo[", "[1,3]"), ("dioxolo[", "[1,3]"), ("oxadiazolo[", "[1,2,4]"), ("triazolo[", "[1,2,4]")] {
+    for (w, locs) in [("thiazolo[", "[1,3]"), ("oxazolo[", "[1,3]"), ("dioxolo[", "[1,3]"), ("dithiolo[", "[1,3]"), ("oxadiazolo[", "[1,2,4]"), ("triazolo[", "[1,2,4]")] {
         let mut from = 0;
         while let Some(k) = s[from..].find(w).map(|k| k + from) {
             let before = &s[..k];
@@ -825,6 +879,8 @@ fn fusion_locants(s: &str) -> String {
                 from = k + w.len();
                 continue;
             }
+            // (On its 4,5 side a triazole can only be the 1,2,3 one: "triazolo[4,5-d]…".)
+            let locs = if w == "triazolo[" && (s[k + w.len()..].starts_with("4,5-") || s[k + w.len()..].starts_with("5,4-")) { "[1,2,3]" } else { locs };
             s.insert_str(k, locs);
             from = k + locs.len() + w.len();
         }
@@ -933,7 +989,8 @@ pub(crate) fn prefix_start(s: &str, end: usize) -> usize {
     i
 }
 
-/// "4-fluorobenzyl" → "(4-fluorophenyl)methyl"; "3,5-bis(trifluoromethyl)benzyl" likewise.
+/// "4-fluorobenzyl" → "(4-fluorophenyl)methyl"; "3,5-bis(trifluoromethyl)benzyl" and
+/// "4-bromo-2-fluorobenzyl" likewise; "p-fluorobenzyl" is the 4-fluoro one.
 fn substituted_benzyl(s: &str) -> String {
     let mut s = s.to_string();
     let mut from = 0;
@@ -941,6 +998,20 @@ fn substituted_benzyl(s: &str) -> String {
         let p = prefix_start(&s, k);
         let ls = s[..p].strip_suffix('-').map(|h| h.char_indices().rfind(|&(_, c)| !(c.is_ascii_digit() || c == ',')).map_or(0, |(i, c)| i + c.len_utf8()));
         let multiplier = matches!(&s[p..k], "di" | "tri" | "tetra" | "bis" | "tris");
+        let lettered = ["o-", "m-", "p-"].iter().position(|m| s[..p].ends_with(m)).filter(|_| p < k && !multiplier && (p == 2 || !s.as_bytes()[p - 3].is_ascii_alphanumeric()));
+        if let Some(at) = lettered {
+            let new = format!("({}-{}phenyl)methyl", at + 2, &s[p..k]);
+            s = format!("{}{}{}", &s[..p - 2], new, &s[k + "benzyl".len()..]);
+            from = p - 2 + new.len();
+            continue;
+        }
+        // All the groups before it, where each has a place on the ring of its own.
+        let run = top_start(&s[..k]);
+        let ls = ls.map(|ls| {
+            let places = split_primed(&s[run..k]).filter(|(a, b)| b.is_empty() && a.len() > 1).map(|(a, _)| a.into_iter().flat_map(|x| x.0).collect::<Vec<usize>>());
+            let on_ring = places.is_some_and(|l| l.iter().enumerate().all(|(i, x)| (2..=6).contains(x) && !l[..i].contains(x)));
+            if on_ring { run } else { ls }
+        });
         if let Some(ls) = ls.filter(|&ls| p < k && ls + 1 < p && !multiplier) {
             let new = format!("({}phenyl)methyl", &s[ls..k]);
             s = format!("{}{}{}", &s[..ls], new, &s[k + "benzyl".len()..]);

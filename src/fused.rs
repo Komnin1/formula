@@ -26,12 +26,10 @@ const N: u8 = 7;
 const O: u8 = 8;
 const S: u8 = 16;
 
-/// The elements fusion names are made of here: C, N, O, S, Se, P, As, Si and Ge, and the halogens, which are
+/// The elements fusion names are made of here: C, N, O, S, Se, Te, P, As, Sb, Bi, Si, Ge and B, and the halogens, which are
 /// skeletal atoms only with a nonstandard bonding number ("1H-1λ³-benziodole", P-22.2.7.1).
-/// Tellurium is left out until a ring Te⁺ can be named: with it here the fusion name is the one
-/// tried, and a telluropyrylium would lose the von Baeyer name it has now.
 pub(crate) fn allowed(e: u8) -> bool {
-    matches!(e, 6 | 7 | 8 | 16 | 34 | 9 | 17 | 35 | 53 | 15 | 33 | 14 | 32 | 5)
+    matches!(e, 6 | 7 | 8 | 16 | 34 | 52 | 9 | 17 | 35 | 53 | 15 | 33 | 51 | 83 | 14 | 32 | 5)
 }
 
 /// A ring's elements in every numbering of its own that puts the heteroatoms lowest
@@ -440,6 +438,8 @@ pub(crate) fn read_component(name: &str, prefix: bool) -> Option<Vec<u8>> {
         "thiophene" => Some(vec![S, C, C, C, C]),
         "pyran" => Some(vec![O, C, C, C, C, C]),
         "thiopyran" => Some(vec![S, C, C, C, C, C]),
+        // (λ³-Iodine, whose bonding number the older names leave out.)
+        "1,2-iodaoxole" | "1,2-iodoxole" => Some(vec![53, O, C, C, C]),
         _ => None,
     };
     let els = match fixed {
@@ -515,6 +515,7 @@ fn construct_named(text: &str, shown: &str) -> Option<&'static Template> {
             cands.push((i, close, locs.map(str::to_string), letter.as_bytes()[0] - b'a' + 1));
         }
     }
+    let mut built: Option<(Vec<u8>, Vec<(usize, usize)>)> = None;
     for (i, close, locs, letter) in cands {
         let (pre, post) = (&text[..i], &text[close + 1..]);
         let (Some(aels), Some(bels)) = (read_component(pre, true), read_component(post, false)) else { continue };
@@ -548,9 +549,16 @@ fn construct_named(text: &str, shown: &str) -> Option<&'static Template> {
             if let Some(t) = named_as(&els, &bonds, shown) {
                 return Some(t);
             }
+            // The descriptor says which system it is whether or not Formula would write it so:
+            // "benzo[e][1,3]oxazine", "pyrrolo[5,4-b]pyridine". (Without locants the attached
+            // ring has to be a carbocycle, whose bonds are all alike.)
+            if built.is_none() && (locs.is_some() || aels.iter().all(|&e| e == C)) {
+                built = Some((els, bonds));
+            }
         }
     }
-    None
+    let (els, bonds) = built?;
+    named_any(&els, &bonds)
 }
 
 /// The heteroatoms a ring name without locants stands for, in the order O, S, Se, N
@@ -585,7 +593,7 @@ fn stem_ring(stem: &str) -> Option<(Vec<u8>, usize)> {
         9
     } else if stem.ends_with("ecine") || stem.ends_with("ecin") {
         10
-    } else if stem.ends_with("ole") || ["furan", "thiophene", "selenophene"].contains(&stem) {
+    } else if stem.ends_with("ole") || ["furan", "thiophene", "selenophene", "tellurophene"].contains(&stem) {
         5
     } else if stem.ends_with("ine") || stem.ends_with("pyran") {
         6
@@ -594,7 +602,7 @@ fn stem_ring(stem: &str) -> Option<(Vec<u8>, usize)> {
     };
     let mut els = Vec::new();
     // In the order the prefixes are cited (Table 2.4): the halogens, then O, S, Se, Te, N.
-    for (e, w) in [(9u8, "fluor"), (17u8, "chlor"), (35u8, "brom"), (53u8, "iod"), (O, "ox"), (S, "thi"), (34u8, "selen"), (52u8, "tellur"), (N, "az"), (15u8, "phosph"), (33u8, "ars"), (14u8, "sil"), (32u8, "germ"), (5u8, "bor")] {
+    for (e, w) in [(9u8, "fluor"), (17u8, "chlor"), (35u8, "brom"), (53u8, "iod"), (O, "ox"), (S, "thi"), (34u8, "selen"), (52u8, "tellur"), (N, "az"), (15u8, "phosph"), (33u8, "ars"), (51u8, "stib"), (83u8, "bism"), (14u8, "sil"), (32u8, "germ"), (5u8, "bor")] {
         let k = if stem.contains(&format!("tetr{}", w)) {
             4
         } else if stem.contains(&format!("tri{}", w)) {
@@ -739,9 +747,9 @@ pub fn read(s: &str) -> Vec<Reading> {
     let b = s.as_bytes();
     // Where a component name can begin (also right after a prefix: "dimethylpyrazolo…").
     let starts = [
-        "pyr", "fur", "thien", "imidaz", "benz", "cyclopenta", "cyclohepta", "selen", "ox", "thi", "az", "triaz", "tetraz", "di", "(", "naphth", "quin", "isoquin", "indol", "indaz", "inden", "cinnol", "phthalaz", "pterid", "azulen",
+        "pyr", "fur", "thien", "imidaz", "benz", "cyclopenta", "cyclohepta", "selen", "ox", "thi", "az", "triaz", "tetraz", "di", "(", "naphth", "quin", "isoquin", "indol", "indaz", "inden", "cinnol", "phthalaz", "pterid", "purin", "azulen",
         // The components of the bigger fusion names (P-25.3.2.2.2).
-        "iso", "anthra", "phenanthr", "acridin", "carbazol", "xanthen", "pyren", "fluoren", "phenazin", "phenothiazin", "phenoxazin", "pentalen", "cyclobuta", "cyclopropa", "cycloocta", "cyclonona", "indolizin", "chromen", "chrom",
+        "iso", "anthra", "phenanthr", "acridin", "carbazol", "xanthen", "pyren", "fluoren", "phenazin", "phenothiazin", "phenoxazin", "pheno", "phenaz", "phenarsa", "phenarsi", "pentalen", "cyclobuta", "cyclopropa", "cycloocta", "cyclonona", "indolizin", "chromen", "chrom",
         // Rings with phosphorus, arsenic, silicon or germanium: "phosphinino(3,2-b)pyran".
         "phosph", "ars", "sil", "germ", "bor", "as-indacen", "s-indacen",
         // Three of one component: "tribenzo(a,c,e)(7)annulene".

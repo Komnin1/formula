@@ -13,6 +13,31 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.187
+
+Fusion names in other styles, and a numbering fault in Formula's own names. Name to Structure reads fusion names written with other components, another order of prefixes, another numbering or without their indicated hydrogen. In the collection of published names 2,211 more are read (29,346 to 31,557, of 35,382), and sixteen more names of the Blue Book test set. On the way three faults of Structure to Name came to light and are put right, so some of its names change. Naming a structure and reading a name take about 30 % less time together.
+
+Structure to Name:
+
+- Fixed: the numbering of three fused rings in an angle about a ring of seven or more members, which includes many drugs of the benzodiazepine kind. The orientation of the drawing settles where the numbering starts, before low locants for the heteroatoms (P-25.3.2.3, P-25.3.3.1.1): "1-ethyl-8-fluoro-6-phenyl-4H-[1,2,4]triazolo[4,3-a][1,4]benzodiazepine", not "3-ethyl-7-fluoro-9-phenyl-11H-…"; "6,7-dihydro-5H-dibenzo[a,c][7]annulene", not "10,11-dihydro-9H-…".
+- Rings with two unlike heteroatoms between two benzene rings have their preferred names (P-25.2.2.3): "phenoxathiine", "10H-phenoselenazine", "10H-phenoxaphosphinine", "10H-phenoxasiline", "5,10-dihydrophenazaborinine", where the names were built on "dibenzo[b,e]…". Likewise "9H-selenoxanthene", "9H-telluroxanthene", "telluranthrene", and the cations "selenoxanthylium" and "telluroxanthylium".
+- Fusion names for rings that had none: three rings that share a nitrogen atom, purine as a component ("3H-imidazo[2,1-i]purine"), the other phenanthrolines, and benzo rings with tellurium, antimony, bismuth or germanium ("2-ethyl-1-benzotellurophene").
+
+Name to Structure:
+
+- Fusion names with their components in another order or of another kind ("4H-benzo[f][1,2,4]triazolo[4,3-a][1,4]diazepine" for a triazolobenzodiazepine), with older components ("4H-thieno[3,2-c]chromene"), with brackets, hyphens and locants set differently ("pyrrolo-[2,3-b]pyridine", "benzo[d](1,2,3)triazole"), and with numbers that belong to the name's own arrangement of the rings.
+- Indicated hydrogen left out where it can be in one place only ("1-bromofluorene", "2-chlorobenzo[d][1,3,2]dioxaphosphole"), or given at the wrong nitrogen atom: "2-ethyl-1H-benzotriazole" is the 2H compound. Such a name used to give a nitrogen atom with four bonds.
+- Hydro prefixes before the other prefixes, as older names and CAS have them: "1,2,3,4-tetrahydro-1-ethylquinoline".
+- Former names of the ring systems above: "phenarsazine", "phenoxaphosphine", "10H-phenoxasilin", "phenoxathiin".
+- Spiro names with "indoline", "isoindoline", "chromane" and "indane" as components.
+- Phosphorus groups: "2-oxido" and "2-sulfido" on a ring phosphorus atom are P=O and P=S, where they were read as anions; "diphenyl (thiophen-2-yl) phosphine oxide".
+- Esters written with a hyphen or nothing for the space: "ethyl-4-(pyridin-3-yl)benzoate", "quinolin-8-yl-2-chloroacetate", "ethylacetate".
+- Several groups on benzyl and allyl: "4-(5-bromo-2-methoxybenzyl)morpholine", "1-(1,1-difluoro-2-phenylallyl)-1H-benzimidazole".
+- Groups cited with the letter of their nitrogen atom: "tert-butyl N-ethyl-N-(pyridin-3-yl)carbamate", "3-(N,N-diethylsulfamoyl)benzoic acid", "N-benzyl-N-ethylamine"; and Boc, Cbz, Fmoc and Alloc as groups.
+- Fixed: "ethylmethylamine" was read as propan-1-amine and "benzylmethylamine" as 2-phenylethan-1-amine; both are amines with two groups on nitrogen.
+- A name that an earlier version of Formula gave to one of the wrongly numbered rings is no longer read: its locants do not fit the ring.
+- Not done: thiocarbamic acids and their esters, which have no name and are not read; terphenyl and terpyridine with primed locants; bis(phosphonate) esters; "didehydro" names.
+
 ## 0.0.186
 
 Name to Structure knows many more of the words chemists use. The published names the app still could not read were mostly not damaged but written in another vocabulary: class names, older group and acid names, CAS habits, common names of reagents and solvents. In the collection of published names 3,302 more are read (26,044 to 29,346, of 35,382), none reads worse, and nine more names of the Blue Book test set are read back. Names in another structure than the published one fell from 491 to 176. Structure to Name is unchanged, but for one compound with two oxane rings, which is now "…bis(oxane)" and no longer "…dioxane".
