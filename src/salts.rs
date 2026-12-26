@@ -534,7 +534,11 @@ fn organic_cation(name: &str, base: bool) -> Option<(&'static str, i32)> {
     }
     let found = IN_BASE.with(|f| {
         let was = f.replace(f.get() || base);
-        let got = crate::iupac::name_to_smiles(name);
+        let got = crate::iupac::name_to_smiles(name).or_else(|| {
+            // An amine's or amidine's usual name: "benzylamine sulfate", "formamidine acetate".
+            let usual = base && ["amine", "amidine", "imidamide", "guanidine"].iter().any(|e| name.ends_with(e));
+            usual.then(|| crate::names::name_to_structure(name)).flatten().map(|d| formats::write_smiles(&d))
+        });
         f.set(was);
         got
     })
@@ -589,7 +593,8 @@ fn basic_n(d: &Doc, i: usize) -> bool {
         return false;
     }
     let orders: Vec<u8> = ns.iter().filter_map(|&j| d.find_bond(i, j).map(|b| d.bonds[b].order)).collect();
-    orders.iter().all(|&o| o == 1) || (orders.len() == 2 && orders.contains(&2))
+    // (A bare =NH is one too: an amidine's, guanidine's.)
+    orders.iter().all(|&o| o == 1) || orders == [2] || (orders.len() == 2 && orders.contains(&2))
 }
 
 fn cation_smiles(c: Cat, q: i32) -> (String, i32) {
@@ -713,6 +718,10 @@ pub fn name_smiles(name: &str) -> Option<String> {
             // also the class word of a neutral compound: "phosphine oxide" and "dimethyl
             // sulfide" are no salts of a base.
             if basey {
+                // An amine beside a metal's salt is its ligand, not a second cation.
+                if cats.len() > 1 && cats.iter().any(|c| matches!(c.cat, Cat::Element(_))) {
+                    continue;
+                }
                 if let Anion::Atomic(k, _) = an {
                     if ATOMIC[k].3 != 1 {
                         continue;

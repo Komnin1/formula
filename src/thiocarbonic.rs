@@ -61,7 +61,7 @@ impl Site {
     }
 }
 
-fn order(d: &Doc, a: usize, b: usize) -> u8 {
+pub(crate) fn order(d: &Doc, a: usize, b: usize) -> u8 {
     d.find_bond(a, b).map_or(0, |k| d.bonds[k].order)
 }
 
@@ -109,7 +109,7 @@ fn site_at(d: &Doc, c: usize) -> Option<Site> {
 }
 
 /// The name of a group with one free valence: the side of the bond from–to that `to` is on.
-fn group_name(d: &Doc, from: usize, to: usize) -> Option<String> {
+pub(crate) fn group_name(d: &Doc, from: usize, to: usize) -> Option<String> {
     let (_, side) = sides_of(d, from, to)?;
     let mut g = d.extract(&crate::doc::Selection { atoms: side.iter().copied().collect(), ..Default::default() });
     g.atoms[side.iter().filter(|&&i| i < to).count()].radical = 1;
@@ -117,7 +117,7 @@ fn group_name(d: &Doc, from: usize, to: usize) -> Option<String> {
 }
 
 /// A group in enclosing marks, where it has a locant or a group of its own: "(chloromethyl)".
-fn marked(group: &str) -> String {
+pub(crate) fn marked(group: &str) -> String {
     let m = crate::iupac::paren_if_complex(group);
     let stem = group.trim_end_matches("yl");
     if m == group && ["yl", "fluoro", "chloro", "bromo", "iodo", "cyano", "nitro", "oxy", "amino", "azido"].iter().any(|w| stem.contains(w)) && group != "cyano" {
@@ -132,6 +132,19 @@ pub(crate) fn on_nitrogen(d: &Doc, from: usize, to: usize) -> Option<String> {
     let nb = d.neighbors(to);
     if d.atoms[to].el == 6 && nb.len() == 2 && nb.iter().any(|&n| order(d, to, n) == 3) && nb.iter().all(|&n| d.atoms[n].el == 7) {
         return Some("cyano".to_string());
+    }
+    if d.atoms[to].el != 6 {
+        // "hydroxy", "(benzoyloxy)", "(morpholin-4-yl)", "(trimethylsilyl)": as on the nitrogen
+        // atom of an amide.
+        let (_, side) = sides_of(d, from, to)?;
+        let mut g = d.extract(&crate::doc::Selection { atoms: side.iter().copied().collect(), ..Default::default() });
+        let (at, pos) = (side.iter().filter(|&&i| i < to).count(), d.atoms[from].pos);
+        let place = |k: f32| pos + egui::vec2(k * crate::doc::BOND_LEN, 0.0);
+        let [n, c, o, m] = [(1.0, 7u8), (2.0, 6), (3.0, 8), (4.0, 6)].map(|(k, el)| g.add_atom(place(k), el));
+        for (a, b, k) in [(at, n, 1), (n, c, 1), (c, o, 2), (c, m, 1)] {
+            g.add_bond(a, b, k, crate::doc::Stereo::None)?;
+        }
+        return name_part(d, &g, &side)?.strip_prefix("N-")?.strip_suffix("acetamide").map(str::to_string);
     }
     group_name(d, from, to).map(|g| marked(&g))
 }
@@ -184,7 +197,7 @@ pub(crate) fn name(d: &Doc) -> Option<String> {
 }
 
 /// Whether every charge stands beside its opposite, as in a nitro group.
-fn balanced(d: &Doc) -> bool {
+pub(crate) fn balanced(d: &Doc) -> bool {
     (0..d.atoms.len()).all(|i| d.atoms[i].charge == 0 || d.neighbors(i).iter().any(|&j| d.atoms[j].charge.signum() == -d.atoms[i].charge.signum()))
 }
 
@@ -559,7 +572,7 @@ fn imidate_name(d: &Doc) -> Option<String> {
         let kind = |y: usize| matches!(d.atoms[y].el, 8 | 16 | 34) && d.neighbors(y).len() == 2 && order(d, c, y) == 1;
         let hal = |y: usize| matches!(d.atoms[y].el, 9 | 17 | 35 | 53);
         let amino = |y: usize| d.atoms[y].el == 7 && d.atoms[y].charge == 0 && order(d, c, y) == 1 && !atom_in_ring(d, y);
-        (ys.iter().all(|&y| kind(y)) || ys.iter().any(|&y| hal(y)) && ys.iter().any(|&y| amino(y)) || ys.iter().all(|&y| hal(y)) && d.atoms[ys[0]].el == d.atoms[ys[1]].el).then(|| (x, [ys[0], ys[1]]))
+        (ys.iter().all(|&y| kind(y)) || ys.iter().any(|&y| hal(y)) && ys.iter().any(|&y| amino(y) || kind(y)) || ys.iter().all(|&y| crate::iupac::acyl_class_group(d, y, c).is_some())).then(|| (x, [ys[0], ys[1]]))
     };
     let found: Vec<(usize, (usize, [usize; 2]))> = (0..d.atoms.len()).filter_map(|c| at(c).map(|f| (c, f))).collect();
     let [(c, (x, ys))] = found[..] else { return None };
@@ -567,12 +580,14 @@ fn imidate_name(d: &Doc) -> Option<String> {
         return None;
     }
     // "N,N-dimethyl-N′-phenylcarbamimidoyl chloride".
+    let at_hal = |y: usize| [35u8, 17, 9, 53].iter().position(|&e| e == d.atoms[y].el);
+    let amino_group = |a: usize| d.atoms[a].el == 7 && !atom_in_ring(d, a) && d.neighbors(a).iter().all(|&r| order(d, a, r) == 1);
     if let [Some(n), Some(h)] = [ys.iter().find(|&&y| d.atoms[y].el == 7), ys.iter().find(|&&y| d.atoms[y].el != 7)] {
         let k = [35u8, 17, 9, 53].iter().position(|&e| e == d.atoms[*h].el)?;
         let mut prefixes: Vec<(String, String)> = Vec::new();
         for (l, a) in [("N", *n), ("N′", x)] {
             for r in d.neighbors(a).into_iter().filter(|&r| r != c) {
-                if d.atoms[r].el != 6 {
+                if amino_group(r) || order(d, a, r) != 1 {
                     return None;
                 }
                 prefixes.push((l.to_string(), on_nitrogen(d, a, r)?));
@@ -583,14 +598,39 @@ fn imidate_name(d: &Doc) -> Option<String> {
         return checked(d, crate::iupac::nest_enclosures(&format!("{ez}{}carbamimidoyl {}ide", assemble_list(&prefixes, false), HALIDES[k].0.trim_end_matches("id"))));
     }
     let on_n: Vec<usize> = d.neighbors(x).into_iter().filter(|&r| r != c).collect();
-    let front = match on_n[..] {
-        [] => String::new(),
-        // (An amino or hydroxy group there makes a hydrazonic or hydroximic acid.)
-        [r] if d.atoms[r].el == 6 => format!("N-{}", on_nitrogen(d, x, r)?),
+    // An amino group there makes a hydrazonic acid, whose groups are on that nitrogen atom.
+    let (holder, hydrazone) = match on_n[..] {
+        [r] if amino_group(r) => (r, true),
+        [] => (x, false),
+        [r] if order(d, x, r) == 1 => (x, false),
         _ => return None,
     };
-    if let Some(k) = [35u8, 17, 9, 53].iter().position(|&e| e == d.atoms[ys[0]].el) {
-        return checked(d, format!("{front}carbonimidoyl di{}ide", HALIDES[k].0.trim_end_matches("id")));
+    let mut prefixes: Vec<(String, String)> = Vec::new();
+    for r in d.neighbors(holder).into_iter().filter(|&r| r != c && r != x) {
+        prefixes.push(("N".to_string(), on_nitrogen(d, holder, r)?));
+    }
+    prefixes.sort_by(|p, q| crate::iupac::alpha_cmp(&p.1, &q.1));
+    let front = assemble_list(&prefixes, false);
+    let base = if hydrazone { "carbonohydrazon" } else { "carbonimid" };
+    let ez = crate::iupac::bond_descriptor(d, c, x).map(|l| format!("({l})-")).unwrap_or_default();
+    if let [Some((k, _)), Some((l, _))] = ys.map(|y| crate::iupac::acyl_class_group(d, y, c)) {
+        // A halogen and a pseudohalogen: the pseudohalogen is a part of the acid
+        // ("N-methylcarbonazidimidoyl fluoride").
+        let (k, l) = (k.min(l), k.max(l));
+        let cand = if k < 4 && l >= 4 {
+            let infix = crate::iupac::ACYL_CLASSES[l].1;
+            format!("{ez}{front}carbon{}{infix}{}oyl {}", if infix.starts_with(['a', 'i']) { "" } else { "o" }, if hydrazone { "ohydrazon" } else { "imid" }, crate::iupac::ACYL_CLASSES[k].0)
+        } else {
+            format!("{ez}{front}{base}oyl {}", crate::iupac::acyl_class_words(&[k, l]))
+        };
+        return checked(d, crate::iupac::nest_enclosures(&cand));
+    }
+    // "ethyl N-hydroxycarbonochloridimidate": the halogen is a part of the acid.
+    if let Some((h, y)) = [(ys[0], ys[1]), (ys[1], ys[0])].into_iter().find_map(|(h, y)| at_hal(h).map(|h| (h, y))) {
+        let r = d.neighbors(y).into_iter().find(|&r| r != c).filter(|&r| d.atoms[r].el == 6)?;
+        let infix = match d.atoms[y].el { 8 => "", 16 => "othio", _ => "oseleno" };
+        let word = if hydrazone { "ohydrazon" } else { "imid" };
+        return checked(d, crate::iupac::nest_enclosures(&format!("{} {ez}{front}carbono{}{word}{infix}ate", group_name(d, y, r)?, HALIDES[h].0)));
     }
     let mut gs: Vec<(String, u8)> = Vec::new();
     for y in ys {
@@ -603,7 +643,6 @@ fn imidate_name(d: &Doc) -> Option<String> {
     gs.sort_by_key(|g| g.1);
     let (a, b) = (gs[0].1, gs[1].1);
     let infix = if (a, b) == (8, 8) { String::new() } else { format!("o{}", chalc_pair_infix(a, b)) };
-    let ez = crate::iupac::bond_descriptor(d, c, x).map(|l| format!("({l})-")).unwrap_or_default();
     let alkyls = if gs[0].0 == gs[1].0 {
         let w = ester_words(vec![gs[0].0.clone(), gs[1].0.clone()]);
         if a == b { w.join(" ") } else { format!("{},{}-{}", letter(a), letter(b), w.join(" ")) }
@@ -612,7 +651,7 @@ fn imidate_name(d: &Doc) -> Option<String> {
         let words: Option<Vec<String>> = words.into_iter().map(|w| if a == b { Some(w) } else { gs.iter().find(|g| bare(&g.0) == bare(&w)).map(|g| after_letter(letter(g.1), bare(&w))) }).collect();
         words?.join(" ")
     };
-    checked(d, crate::iupac::nest_enclosures(&format!("{alkyls} {ez}{front}carbonimid{infix}ate")))
+    checked(d, crate::iupac::nest_enclosures(&format!("{alkyls} {ez}{front}{base}{infix}ate")))
 }
 
 fn chalc_word(el: u8, two: bool) -> Option<&'static str> {
@@ -860,9 +899,9 @@ fn core(word: &str, open: bool) -> Option<Core> {
 }
 
 /// One group of an ester: the letter it is cited with and its SMILES; none for hydrogen.
-type Ester = (Option<&'static str>, Option<String>);
+pub(crate) type Ester = (Option<&'static str>, Option<String>);
 
-fn esters_of(word: &str) -> Option<Vec<Ester>> {
+pub(crate) fn esters_of(word: &str) -> Option<Vec<Ester>> {
     for (l, x) in [("se", "[Se]"), ("te", "[Te]")] {
         if word == format!("{l}-hydrogen") {
             return Some(vec![(Some(x), None)]);
@@ -963,15 +1002,42 @@ fn imidic(t: &str) -> Option<String> {
     let mut words = split_words(t);
     let mut last = words.pop()?;
     let mut hal: Option<(&str, usize)> = None;
-    if let Some((h, n)) = [("chloride", "Cl"), ("fluoride", "F"), ("bromide", "Br"), ("iodide", "I")].iter().find_map(|(w, x)| match last.strip_suffix(w)? { "" => Some((*x, 1)), "di" => Some((*x, 2)), _ => None }) {
+    const HAL: [(&str, &str); 6] = [("chloride", "Cl"), ("fluoride", "F"), ("bromide", "Br"), ("iodide", "I"), ("azide", "N=[N+]=[N-]"), ("cyanide", "C#N")];
+    let mut second = None;
+    if let (Some(b), Some(a)) = (HAL.iter().find(|h| h.0 == last), words.last().and_then(|w| HAL.iter().find(|h| h.0 == *w))) {
+        second = Some(b.1);
+        last = a.0;
+        words.pop();
+    }
+    if let Some((h, n)) = HAL.iter().find_map(|(w, x)| match last.strip_suffix(w)? { "" => Some((*x, 1)), "di" => Some((*x, 2)), _ => None }) {
         hal = Some((h, n));
         last = words.pop()?;
         if !words.is_empty() {
             return None;
         }
     }
-    let k = last.rfind("carbamimid").or_else(|| last.rfind("carbonimid"))?;
-    let (head, rest) = (last[..k].trim_end_matches('-'), &last[k + 10..]);
+    // "carbonimid", "carbonohydrazon", "carbonochloridimid", "carbonochloridohydrazon".
+    let find = |w: &str| last.rfind(w).map(|k| (k, k + w.len()));
+    let mut on_acid: Option<&str> = None;
+    let mut hydrazone = false;
+    let (k, after) = find("carbamimid")
+        .or_else(|| find("carbonimid"))
+        .or_else(|| {
+            hydrazone = true;
+            find("carbonohydrazon")
+        })
+        .or_else(|| {
+            HALIDES.iter().find_map(|(w, g)| {
+                on_acid = Some(*g);
+                hydrazone = false;
+                let o = if w.starts_with('a') { "" } else { "o" };
+                find(&format!("carbon{o}{w}imid")).or_else(|| {
+                    hydrazone = true;
+                    find(&format!("carbon{o}{w}ohydrazon"))
+                })
+            })
+        })?;
+    let (head, rest) = (last[..k].trim_end_matches('-'), &last[after..]);
     let carbamic = last[k..].starts_with("carbam");
     let rest = if hal.is_some() { rest.strip_suffix("ic").or_else(|| rest.strip_suffix("oyl"))? } else { rest.strip_suffix("ate")? };
     let ys: Vec<&str> = match rest.strip_prefix('o').unwrap_or(rest) { "" => vec!["O", "O"], "thio" => vec!["O", "S"], "dithio" => vec!["S", "S"], "seleno" => vec!["O", "[Se]"], "diseleno" => vec!["[Se]", "[Se]"], _ => return None };
@@ -986,27 +1052,35 @@ fn imidic(t: &str) -> Option<String> {
                 Some("n′") if carbamic => imino.push(g),
                 Some("n") | None if carbamic => amino.push(g),
                 Some("n") | None => imino.push(g),
+                Some("n′") if hydrazone => imino.push(g),
                 _ => return None,
             }
         }
     }
-    if amino.len() > 2 || imino.len() > 1 {
+    if amino.len() > 2 || imino.len() > 1 + hydrazone as usize {
         return None;
     }
     let on = |v: &[String]| v.iter().map(|g| format!("({g})")).collect::<String>();
-    let c = format!("C(=N{})", on(&imino));
+    let c = format!("C(=N{}{})", if hydrazone { "N" } else { "" }, on(&imino));
     let n = if carbamic { format!("(N{})", on(&amino)) } else { String::new() };
+    let one = carbamic || on_acid.is_some();
     if let Some((x, m)) = hal {
+        if let Some(own) = on_acid {
+            return (rest.is_empty() && m == 1).then(|| format!("{c}({own})({x})"));
+        }
+        if let Some(y) = second {
+            return (rest.is_empty() && m == 1 && !carbamic).then(|| format!("{c}({x})({y})"));
+        }
         return (rest.is_empty() && m == if carbamic { 1 } else { 2 }).then(|| format!("{c}{n}{}", format!("({x})").repeat(m)));
     }
     let mut esters: Vec<Ester> = Vec::new();
     for w in &words {
         esters.extend(esters_of(w)?);
     }
-    if esters.iter().any(|e| e.1.is_none()) || esters.len() != if carbamic { 1 } else { 2 } {
+    if esters.iter().any(|e| e.1.is_none()) || esters.len() != if one { 1 } else { 2 } {
         return None;
     }
-    let mut pool: Vec<&str> = if carbamic { ys.into_iter().rev().take(1).collect() } else { ys };
+    let mut pool: Vec<&str> = if one { ys.into_iter().rev().take(1).collect() } else { ys };
     let mut put = String::new();
     esters.sort_by_key(|e| e.0.is_none());
     for (l, g) in &esters {
@@ -1017,7 +1091,8 @@ fn imidic(t: &str) -> Option<String> {
         };
         put += &format!("({}({}))", pool.remove(i), g.as_ref()?);
     }
-    Some(format!("{c}{n}{put}"))
+    let own = on_acid.map(|g| format!("({g})")).unwrap_or_default();
+    Some(format!("{c}{n}{own}{put}"))
 }
 
 /// "S-methylisothiourea", "2-ethyl-2-thiopseudourea": the esters of carbamimidothioic acid by
@@ -1105,7 +1180,7 @@ pub(crate) fn structure(plain: &str) -> Option<Doc> {
         return None;
     }
     let t = plain.replace(['\'', '’'], "′").replace('″', "′′");
-    let smi = if t.contains("carbamimid") || t.contains("carbonimid") { imidic(&t) } else { diamide(&t).or_else(|| smiles(&t)) }?;
+    let smi = if ["carbamimid", "carbonimid", "carbonohydrazon"].iter().any(|w| t.contains(w)) || t.contains("carbon") && (t.contains("idimid") || t.contains("idohydrazon")) { imidic(&t) } else { diamide(&t).or_else(|| smiles(&t)) }?;
     formats::parse_smiles(&smi).ok()
 }
 

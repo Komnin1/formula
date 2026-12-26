@@ -14,6 +14,7 @@ mod nucleic;
 mod peptide;
 mod phosphorus;
 mod thiocarbonic;
+mod imidic;
 mod app;
 mod arrange;
 mod arrows;

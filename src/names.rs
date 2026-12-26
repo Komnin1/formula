@@ -1048,6 +1048,10 @@ fn name_to_structure_plain(name: &str) -> Option<Doc> {
     if let Some(d) = crate::thiocarbonic::structure(&plain) {
         return Some(d);
     }
+    // The esters and halides of imidic acids: "ethyl N-phenylethanimidate".
+    if let Some(d) = crate::imidic::structure(&plain) {
+        return Some(d);
+    }
     let lookup = |k: &str| all_names().chain(crate::inorganic::READ.iter()).chain(crate::aminoacid::NAMES.iter()).chain(crate::aminoacid::READ.iter()).chain(crate::aminoacid::LETTERED.iter()).find(|(name, _)| *name == k).map(|x| x.1);
     // Also without leading stereo or optical-rotation marks ("(-)-menthol", "l-tyrosine").
     let bare = plain

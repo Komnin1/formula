@@ -4946,8 +4946,8 @@ fn class_names_carry_descriptors() {
         ("CC[C@H](C)OC(=O)c1cccc(Oc2cccc(C(=O)O[C@@H](C)CC)c2)c1", "bis[(2S)-butan-2-yl] 3,3′-oxydibenzoate"),
         // Unlike acids on a diol: by prefixes, each with its own descriptor.
         ("C[C@H](Cl)C(=O)OCCOC(=O)[C@@H](C)Cl", "2-{[(2R)-2-chloropropanoyl]oxy}ethyl (2S)-2-chloropropanoate"),
-        // An imidoyl halide with a group on the nitrogen keeps the name that cites its bond.
-        ("Cl/C(c1ccccc1)=N\\O", "{chloro[(Z)-hydroxyimino]methyl}benzene"),
+        // An imidoyl halide with a group on the nitrogen cites its bond before the class name.
+        ("Cl/C(c1ccccc1)=N\\O", "(Z)-N-hydroxybenzenecarboximidoyl chloride"),
     ] {
         let d = formats::parse_smiles(smi).unwrap();
         assert_eq!(name(smi), want, "{smi}");
@@ -11507,5 +11507,101 @@ fn assemblies_of_three_and_more_rings() {
     ] {
         let d = names::name_to_structure_copied(name).unwrap_or_else(|| panic!("{name} is not read"));
         assert_eq!(names::structure_names(&formats::expand_labels(&d)).0.as_deref(), Some(want), "{name}");
+    }
+}
+
+/// Esters and halides of imidic and hydrazonic acids, with groups on the nitrogen atom
+/// (P-65.1.3, P-65.5, P-65.6.3.3.7), and their prefixes; each name is read back.
+#[test]
+fn imidates_and_imidoyl_halides_are_named_by_class() {
+    for (smiles, want) in [
+        // Esters.
+        ("CCCOC(CC)=Nc1ccccc1", "propyl N-phenylpropanimidate"),
+        ("CSC(CC)=Nc1ccc(C)cc1", "methyl N-(4-methylphenyl)propanimidothioate"),
+        ("CC(C)OC(=NC#N)c1cccnc1", "propan-2-yl N-cyanopyridine-3-carboximidate"),
+        ("COC(=N)CCCCCC(=N)OC", "dimethyl heptanediimidate"),
+        ("CCOC(CCC(OCC)=Nc1ccccc1)=Nc1ccccc1", "diethyl N¹,N⁴-diphenylbutanediimidate"),
+        ("COC(=N)N1CCOCC1", "methyl morpholine-4-carboximidate"),
+        ("CCOC(CC)=NNc1ccccc1", "ethyl (Ξ)-N-phenylpropanehydrazonate"),
+        ("CCOC(CC)=N[Si](C)(C)C", "ethyl N-(trimethylsilyl)propanimidate"),
+        // Halides and pseudohalides, with the configuration of the C=N bond.
+        ("Cl/C(CC)=N\\O", "(Z)-N-hydroxypropanimidoyl chloride"),
+        ("ClC(c1ccc(F)cc1)=NO", "(Ξ)-4-fluoro-N-hydroxybenzene-1-carboximidoyl chloride"),
+        ("FC(C1CCCC1)=Nc1ccccc1", "(Ξ)-N-phenylcyclopentanecarboximidoyl fluoride"),
+        ("ClC(C(F)(F)C)=NNc1ccccc1", "(1Ξ)-2,2-difluoro-N-phenylpropanehydrazonoyl chloride"),
+        ("FC(N1CCOCC1)=Nc1ccccc1", "N-phenylmorpholine-4-carboximidoyl fluoride"),
+        // Of carbonic acid.
+        ("ClC(Cl)=NOCC", "N-ethoxycarbonimidoyl dichloride"),
+        ("CCSC(SCC)=NO", "diethyl N-hydroxycarbonimidodithioate"),
+        ("CCSC(Cl)=Nc1ccccc1", "ethyl N-phenylcarbonochloridimidothioate"),
+        ("BrC(Br)=NNc1ccccc1", "N-phenylcarbonohydrazonoyl dibromide"),
+        // A carboxylic ester and an amide are senior.
+        ("CCOC(=O)C(C#N)=NOC", "ethyl cyano[(Ξ)-methoxyimino]acetate"),
+        ("NC(=O)C(C#N)=NOCC", "2-cyano-2-[(Ξ)-ethoxyimino]acetamide"),
+        // The groups as prefixes.
+        ("OC(=O)c1cccc(C(=N)OCC)c1", "3-(C-ethoxycarbonimidoyl)benzoic acid"),
+        ("OC(=O)c1cccc(C(OC)=Nc2ccccc2)c1", "3-(C-methoxy-N-phenylcarbonimidoyl)benzoic acid"),
+        ("OC(=O)c1cccc(C(=N)Cl)c1", "3-carbonochloridimidoylbenzoic acid"),
+        ("CC(=N)c1cccc(C(=O)O)c1", "3-ethanimidoylbenzoic acid"),
+        // Silyl groups on nitrogen, and an imine of silicon's amine.
+        ("CCC(=O)N[Si](C)(C)C", "N-(trimethylsilyl)propanamide"),
+        ("C[Si](C)(C)NC(=O)N[Si](C)(C)C", "N,N′-bis(trimethylsilyl)urea"),
+        ("CCC(CC)=N[Si](C)(C)C", "1,1,1-trimethyl-N-(pentan-3-ylidene)silanamine"),
+    ] {
+        let d = formats::parse_smiles(smiles).unwrap();
+        assert_eq!(names::structure_names(&d).0.as_deref(), Some(want), "{smiles}");
+        let back = names::name_to_structure(want).unwrap_or_else(|| panic!("{want} is not read"));
+        assert!(names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(&d)), "{want}");
+    }
+}
+
+/// The older words for the same compounds: retained stems, "hydroximoyl", "thioimidate",
+/// amidines named on an acid's stem, and their salts.
+#[test]
+fn older_names_of_imidic_acid_derivatives_are_read() {
+    for (name, smiles) in [
+        ("ethyl N-phenylacetimidate", "CCOC(C)=Nc1ccccc1"),
+        ("methyl thiobenzimidate", "CSC(=N)c1ccccc1"),
+        ("S-ethyl N-phenylthioacetimidate", "CCSC(C)=Nc1ccccc1"),
+        ("ethyl nicotinimidate", "CCOC(=N)c1cccnc1"),
+        ("diethyl malonimidate", "CCOC(=N)CC(=N)OCC"),
+        ("methyl benzimidate hydrochloride", "COC(=N)c1ccccc1.Cl"),
+        ("4-chlorobenzohydroximoyl chloride", "ON=C(Cl)c1ccc(Cl)cc1"),
+        ("N-phenylbenzohydrazonoyl chloride", "ClC(=NNc1ccccc1)c1ccccc1"),
+        ("N-phenylacetimidoyl chloride", "ClC(C)=Nc1ccccc1"),
+        ("(Z)-N-hydroxycyclobutanecarbonimidoyl chloride", "O/N=C(\\Cl)C1CCC1"),
+        ("N,O-bis(trimethylsilyl)propanamide", "C[Si](C)(C)OC(CC)=N[Si](C)(C)C"),
+        ("S-methyl N-(ethylcarbamoyloxy)thioacetimidate", "CSC(C)=NOC(=O)NCC"),
+        ("4-(N-hydroxyethanimidoyl)benzoic acid", "CC(=NO)c1ccc(C(=O)O)cc1"),
+        ("4-(N-phenylbenzenecarboximidoyl)benzoic acid", "OC(=O)c1ccc(C(c2ccccc2)=Nc2ccccc2)cc1"),
+        // Amidines.
+        ("benzamidine", "NC(=N)c1ccccc1"),
+        ("N,N-dimethyl-N'-(4-bromophenyl)formamidine", "CN(C)C=Nc1ccc(Br)cc1"),
+        ("2-phenylacetimidamide", "NC(=N)Cc1ccccc1"),
+        ("N-phenylpicolinimidamide", "N=C(Nc1ccccc1)c1ccccn1"),
+        ("4-fluorobenzamidoxime", "NC(=NO)c1ccc(F)cc1"),
+        ("4-chlorobenzenecarbohydroxamic acid", "ONC(=O)c1ccc(Cl)cc1"),
+        ("4-[methyl(N-methyl-N-phenylcarbamimidoyl)amino]phenol", "CN(c1ccc(O)cc1)C(=N)N(C)c1ccccc1"),
+        ("acetamidine acetate", "CC(N)=[NH2+].CC(=O)[O-]"),
+        ("benzylamine sulfate", "[NH3+]Cc1ccccc1.[NH3+]Cc1ccccc1.[O-]S(=O)(=O)[O-]"),
+    ] {
+        let d = formats::parse_smiles(smiles).unwrap();
+        let back = names::name_to_structure(name).unwrap_or_else(|| panic!("{name} is not read"));
+        assert!(names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(&d)), "{name} reads as {}", formats::write_smiles(&back));
+    }
+}
+
+/// The names of this family in Russian.
+#[test]
+fn imidates_in_russian() {
+    let g = crate::localname::grammar("ru");
+    for (smiles, want) in [
+        ("CCOC(CC)=Nc1ccccc1", "этил-N-фенилпропанимидат"),
+        ("CSC(CC)=Nc1ccccc1", "метил-N-фенилпропанимидотиоат"),
+        ("ClC(Cl)=Nc1ccccc1", "N-фенилкарбонимидоилдихлорид"),
+        ("Cl/C(c1ccccc1)=N\\O", "(Z)-N-гидроксибензолкарбоксимидоилхлорид"),
+    ] {
+        let d = formats::parse_smiles(smiles).unwrap();
+        assert_eq!(crate::localname::names(g, || names::structure_names(&d)).0.as_deref(), Some(want), "{smiles}");
     }
 }

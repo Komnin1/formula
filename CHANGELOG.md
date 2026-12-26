@@ -13,6 +13,30 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.191
+
+Esters and halides of imidic and hydrazonic acids have their IUPAC names of 2013 now, whatever stands on the nitrogen atom, and are read under their older names too. In the collection of published names 85 more are read (32,475 to 32,560, of 35,382).
+
+Structure to Name:
+
+- Imidic esters with a group on nitrogen: "ethyl N-phenylethanimidate", "methyl N-(4-methylphenyl)propanimidothioate", "propan-2-yl N-cyanopyridine-3-carboximidate" (these were named as derivatives of the hydrocarbon). Two or more alike groups are named together: "diethyl N¹,N⁴-diphenylbutanediimidate". An acid on the nitrogen atom of a ring: "methyl morpholine-4-carboximidate".
+- Hydrazonic esters: "ethyl (Ξ)-N-phenylpropanehydrazonate".
+- Imidoyl halides, cyanides and azides, with the configuration of the C=N bond: "(Z)-N-hydroxypropanimidoyl chloride" (a hydroximoyl chloride; was "{chloro[(Z)-hydroxyimino]methyl}…" on a ring), "(Ξ)-N-phenylbenzenecarbohydrazonoyl chloride", "N-phenylmorpholine-4-carboximidoyl fluoride". Beside a carboxylic ester or an amide the cyanide stays a "cyano" group: "2-cyano-2-[(Ξ)-ethoxyimino]acetamide".
+- The same for carbonic acid: "N-hydroxycarbonimidoyl dibromide", "diethyl N-hydroxycarbonimidodithioate", "ethyl N-phenylcarbonochloridimidothioate", "N-phenylcarbonohydrazonoyl dichloride".
+- The groups as prefixes: "3-(C-methoxycarbonimidoyl)benzoic acid", "3-(C-methoxy-N-phenylcarbonimidoyl)benzoic acid", "3-carbonochloridimidoylbenzoic acid", and "ethanimidoyl" or "benzenecarboximidoyl" for a group with =NH on any atom (were "1-iminoethyl" and "imino(phenyl)methyl").
+- Silyl groups on an amide's, urea's or imine's nitrogen atom: "N-(trimethylsilyl)propanamide", "N,N′-bis(trimethylsilyl)urea", "trimethylsilyl N-(trimethylsilyl)ethanimidate" (known as BSA), "1,1,1-trimethyl-N-(propan-2-ylidene)silanamine". The last two had no name.
+- Russian names for this family: "этил-N-фенилэтанимидат", "N-фенилкарбонимидоилдихлорид". The other languages show these names in English for now.
+
+Name to Structure:
+
+- Names built on the usual names of the acids: "ethyl acetimidate", "methyl benzimidate hydrochloride", "ethyl nicotinimidate", "dimethyl adipimidate", "methyl thiobenzimidate", "S-ethyl N-phenylthioacetimidate".
+- "Benzohydroximoyl chloride", "acetohydroxamoyl chloride", "N-phenylbenzohydrazonoyl chloride", "N-phenylacetimidoyl chloride", "N-hydroxycyclopropanecarbonimidoyl chloride".
+- "N,O-bis(trimethylsilyl)acetamide" and its trifluoro form.
+- Amidines and amide oximes named on an acid's usual name: "benzamidine", "N,N-dimethyl-N′-phenylformamidine", "2-phenylacetimidamide", "N-phenylpicolinimidamide", "4-chlorobenzamidoxime".
+- Salts of an amine or amidine under its usual name: "benzylamine sulfate", "triethylamine acetate", "formamidine acetate".
+- Hydroxamic acids named on the parent: "4-chlorobenzenecarbohydroxamic acid", "propanehydroxamic acid".
+- "(Methylcarbamoyloxy)" inside a longer name.
+
 ## 0.0.190
 
 Thiocarbamates, dithiocarbamates, xanthates and their relatives have their IUPAC names of 2013 now, as esters, salts, halides and amides of carbamic and carbonic acids, and are read under their older names too. In the collection of published names 25 more are read (32,450 to 32,475, of 35,382).
