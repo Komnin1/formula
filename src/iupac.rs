@@ -1132,6 +1132,20 @@ pub(crate) fn read_relative<T>(pairs: bool, f: impl FnOnce() -> T) -> (T, bool) 
     (out, drawn)
 }
 
+/// The descriptor of a centre that is drawn with its configuration.
+pub(crate) fn centre_letter(d: &Doc, atom: usize) -> Option<char> {
+    descs(d).centres.get(&atom).copied().filter(|c| matches!(c, 'R' | 'S'))
+}
+
+/// The drawing with one more bond of `atom` drawn as a wedge or a hashed bond, so that the
+/// atom is `want` (R or S). None where that makes no centre of it.
+pub(crate) fn centre_drawn(d: &Doc, atom: usize, want: char) -> Option<Doc> {
+    [Stereo::Wedge, Stereo::Hash].into_iter().find_map(|mark| {
+        let mut t = d.clone();
+        (wedge_first(&mut t, atom, mark) && centre_letter(&t, atom) == Some(want)).then_some(t)
+    })
+}
+
 /// How many centres of a drawing have a configuration.
 pub(crate) fn drawn_centres(d: &Doc) -> usize {
     descs(d).centres.values().filter(|c| matches!(c, 'R' | 'S')).count()
@@ -27636,7 +27650,7 @@ fn join(v: &[usize]) -> String {
 /// "(methylsulfanyl)", "(pentyloxy)", "(diphenylphosphoryl)"); simple ones like "amino",
 /// "methoxy" or "acetamido" are not.
 fn is_compound_prefix(name: &str) -> bool {
-    let simple = ["phosphono", "phosphonato", "sulfonato", "carbamothioyl", "carbamimidoyl", "carbamimidamido", "silyl", "germyl", "stannyl", "plumbyl", "arsanyl", "stibanyl", "bismuthanyl", "selanyl", "tellanyl", "amino", "azaniumyl", "acetamido", "sulfanyl", "carbamoyl", "methoxy", "ethoxy", "propoxy", "butoxy", "phenoxy", "isopropoxy", "tert-butoxy", "benzyloxy", "phosphoryl", "phosphinoyl", "phosphanyl", "sulfamoyl", "hydrazinyl", "diazenyl"];
+    let simple = ["phosphono", "phosphonato", "sulfonato", "carbamothioyl", "carbamimidoyl", "carbamimidamido", "silyl", "germyl", "stannyl", "plumbyl", "arsanyl", "stibanyl", "bismuthanyl", "selanyl", "tellanyl", "amino", "azaniumyl", "acetamido", "sulfanyl", "carbamoyl", "methoxy", "ethoxy", "propoxy", "butoxy", "phenoxy", "isopropoxy", "tert-butoxy", "phosphoryl", "phosphinoyl", "phosphanyl", "sulfamoyl", "hydrazinyl", "diazenyl"];
     if simple.contains(&name) {
         return false;
     }

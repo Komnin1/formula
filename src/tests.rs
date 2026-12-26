@@ -10222,7 +10222,8 @@ fn relative_configuration_and_racemates() {
     assert_eq!(letters("rac-(2S)-pentan-2-ol"), vec!['S']);
     assert_eq!(letters("trans-2-methylcyclohexan-1-ol"), vec!['R', 'R']);
     assert_eq!(letters("(±)-pentan-2-ol"), vec!['R']);
-    assert_eq!(letters("DL-alanine"), vec!['R']);
+    // (An amino acid with DL: the L form is the one drawn.)
+    assert_eq!(letters("DL-alanine"), vec!['S']);
     // A set of centres of known relative configuration beside a centre that is known
     // (P-93.1.2.2) is not "rel": no words.
     assert_eq!(words(&read("(1R*,2R*)-2-{[(2S)-butan-2-yl]oxy}cyclohexan-1-ol")), "");
@@ -10314,4 +10315,145 @@ fn relative_configuration_and_racemates() {
     let d = read("trans-2-methylcyclohexan-1-ol");
     let local = crate::localname::names(ru, || names::structure_names(&d)).0.unwrap_or_default();
     assert!(local.starts_with("rel-(1R,2R)-2-") && !local.contains("cyclohexan"), "{local}");
+}
+
+/// D and L before the name of an amino acid (P-103.1.3): L is the configuration of the
+/// α-carbon atom of L-alanine, which is S, or R where the side chain comes before the carboxy
+/// group (cysteine). The systematic name has R and S; the usual name keeps D and L.
+#[test]
+fn amino_acids_with_d_and_l() {
+    let read = |n: &str| names::name_to_structure(n).unwrap_or_else(|| panic!("not read: {n}"));
+    let both = |d: &crate::doc::Doc| {
+        let (i, u) = names::structure_names(d);
+        (i.unwrap_or_default(), u.unwrap_or_default())
+    };
+    let words = |d: &crate::doc::Doc| d.captions.iter().map(|c| c.text.clone()).collect::<Vec<_>>().join("|");
+    let wedges = |d: &crate::doc::Doc| d.bonds.iter().filter(|b| matches!(b.stereo, crate::doc::Stereo::Wedge | crate::doc::Stereo::Hash)).count();
+    for (written, iupac, usual) in [
+        ("L-valine", "(2S)-2-amino-3-methylbutanoic acid", "L-valine"),
+        ("D-valine", "(2R)-2-amino-3-methylbutanoic acid", "D-valine"),
+        ("L-cysteine", "(2R)-2-amino-3-sulfanylpropanoic acid", "L-cysteine"),
+        ("D-selenocysteine", "(2S)-2-amino-3-selanylpropanoic acid", "D-selenocysteine"),
+        ("D-proline", "(2R)-pyrrolidine-2-carboxylic acid", "D-proline"),
+        ("L-ornithine", "(2S)-2,5-diaminopentanoic acid", "L-ornithine"),
+        ("L-histidine", "(2S)-2-amino-3-(1H-imidazol-4-yl)propanoic acid", "L-histidine"),
+        ("D-homoserine", "(2R)-2-amino-4-hydroxybutanoic acid", "D-homoserine"),
+        // The second centre of isoleucine and threonine, and "allo" for the other form of it.
+        ("D-isoleucine", "(2R,3R)-2-amino-3-methylpentanoic acid", "D-isoleucine"),
+        ("L-alloisoleucine", "(2S,3R)-2-amino-3-methylpentanoic acid", "L-alloisoleucine"),
+        ("D-threonine", "(2R,3S)-2-amino-3-hydroxybutanoic acid", "D-threonine"),
+        ("L-allothreonine", "(2S,3S)-2-amino-3-hydroxybutanoic acid", "L-allothreonine"),
+        ("D-allo-threonine", "(2R,3R)-2-amino-3-hydroxybutanoic acid", "D-allothreonine"),
+        // Two halves.
+        ("D-cystine", "(2S,2′S)-3,3′-disulfanediylbis(2-aminopropanoic acid)", "D-cystine"),
+        ("meso-cystine", "(2R)-2-amino-3-{[(2S)-2-amino-2-carboxyethyl]disulfanyl}propanoic acid", "meso-cystine"),
+        // R and S for another centre, D and L for the α-carbon atom.
+        ("cis-4-hydroxy-D-proline", "(2R,4R)-4-hydroxypyrrolidine-2-carboxylic acid", "(4R)-4-hydroxy-D-proline"),
+        ("(4S)-4-hydroxy-L-proline", "(2S,4S)-4-hydroxypyrrolidine-2-carboxylic acid", "(4S)-4-hydroxy-L-proline"),
+        ("levodopa", "(2S)-2-amino-3-(3,4-dihydroxyphenyl)propanoic acid", "levodopa"),
+        ("D-DOPA", "(2R)-2-amino-3-(3,4-dihydroxyphenyl)propanoic acid", "D-dopa"),
+        // Other ways of writing the descriptor.
+        ("\u{29f}-valine", "(2S)-2-amino-3-methylbutanoic acid", "L-valine"),
+        ("(D)-valine", "(2R)-2-amino-3-methylbutanoic acid", "D-valine"),
+        ("L-(+)-valine", "(2S)-2-amino-3-methylbutanoic acid", "L-valine"),
+        ("(\u{2212})-D-valine", "(2R)-2-amino-3-methylbutanoic acid", "D-valine"),
+        // Small letters, as small capitals often reach a text.
+        ("l-valine", "(2S)-2-amino-3-methylbutanoic acid", "L-valine"),
+        ("methyl benzoyl-d-valinate", "methyl (2R)-2-benzamido-3-methylbutanoate", ""),
+        // No configuration: the name alone.
+        ("valine", "2-amino-3-methylbutanoic acid", "valine"),
+        ("DOPA", "2-amino-3-(3,4-dihydroxyphenyl)propanoic acid", "dopa"),
+    ] {
+        let d = read(written);
+        assert_eq!(both(&d), (iupac.to_string(), usual.to_string()), "{written}");
+        assert_eq!(words(&d), "", "{written}");
+        assert_eq!(wedges(&d) > 0, iupac.contains("(2"), "{written}");
+        // The usual name is read back as the same drawing.
+        if !usual.is_empty() {
+            assert_eq!(both(&read(usual)).0, iupac, "{usual}");
+        }
+    }
+    // DL is the racemate: the L form is drawn, with the words. The names of isoleucine and
+    // threonine alone state the relative configuration of their two centres.
+    for (written, iupac, usual, said, drawn) in [
+        ("DL-valine", "rac-(2R)-2-amino-3-methylbutanoic acid", "DL-valine", "and enantiomer", "(2S)-2-amino-3-methylbutanoic acid"),
+        ("dl-valine", "rac-(2R)-2-amino-3-methylbutanoic acid", "DL-valine", "and enantiomer", "(2S)-2-amino-3-methylbutanoic acid"),
+        ("DL-cysteine", "rac-(2R)-2-amino-3-sulfanylpropanoic acid", "DL-cysteine", "and enantiomer", "(2R)-2-amino-3-sulfanylpropanoic acid"),
+        ("DL-allothreonine", "rac-(2R,3R)-2-amino-3-hydroxybutanoic acid", "DL-allothreonine", "and enantiomer", "(2S,3S)-2-amino-3-hydroxybutanoic acid"),
+        ("isoleucine", "rel-(2R,3R)-2-amino-3-methylpentanoic acid", "isoleucine", "or enantiomer", "(2S,3S)-2-amino-3-methylpentanoic acid"),
+        ("alloisoleucine", "rel-(2R,3S)-2-amino-3-methylpentanoic acid", "alloisoleucine", "or enantiomer", "(2S,3R)-2-amino-3-methylpentanoic acid"),
+        ("threonine", "rel-(2R,3S)-2-amino-3-hydroxybutanoic acid", "threonine", "or enantiomer", "(2S,3R)-2-amino-3-hydroxybutanoic acid"),
+    ] {
+        let d = read(written);
+        assert_eq!(both(&d), (iupac.to_string(), usual.to_string()), "{written}");
+        assert_eq!(words(&d), said, "{written}");
+        let mut alone = d.clone();
+        alone.captions.clear();
+        assert_eq!(both(&alone).0, drawn, "{written}");
+    }
+    // Half a configuration is not that of L-isoleucine: the name of the constitution stays.
+    assert_eq!(both(&read("(2S)-2-amino-3-methylpentanoic acid")).1, "isoleucine");
+    // A name that is not an amino acid's is read as before.
+    assert_eq!(wedges(&read("L-glycine")), 0);
+    assert_eq!(wedges(&read("l-menthol")), 0);
+    // Group names of common usage, read in any name.
+    assert_eq!(both(&read("N-tritylaniline")).0, "N-(triphenylmethyl)aniline");
+    assert_eq!(both(&read("N-isonicotinoylaniline")).0, "N-phenylpyridine-4-carboxamide");
+    // In the interface languages the descriptor stays before the name.
+    let d = read("D-valine");
+    assert_eq!(crate::localname::names(crate::localname::grammar("ru"), || names::structure_names(&d)).1.as_deref(), Some("D-валин"));
+}
+
+/// Names built on an amino acid's name (P-103.2): esters, salts, amides, acyl groups, and
+/// groups on the nitrogen, oxygen and sulfur atoms; a group without a letter locant is on the
+/// nitrogen atom. Each D or L is the configuration of its own residue.
+#[test]
+fn names_built_on_amino_acids() {
+    let name = |n: &str| names::structure_names(&names::name_to_structure(n).unwrap_or_else(|| panic!("not read: {n}"))).0.unwrap_or_default();
+    for (written, want) in [
+        ("methyl L-valinate", "methyl (2S)-2-amino-3-methylbutanoate"),
+        ("methyl valinate", "methyl 2-amino-3-methylbutanoate"),
+        ("L-valine methyl ester", "methyl (2S)-2-amino-3-methylbutanoate"),
+        ("D-valine ethyl ester hydrochloride", "ethyl (2R)-2-amino-3-methylbutanoate hydrochloride"),
+        ("sodium L-valinate", "sodium (2S)-2-amino-3-methylbutanoate"),
+        ("D-valinamide", "(2R)-2-amino-3-methylbutanamide"),
+        ("ethyl glycinate", "ethyl aminoacetate"),
+        ("diethyl L-glutamate", "diethyl (2S)-2-aminopentanedioate"),
+        ("D-aspartic acid dimethyl ester", "dimethyl (2R)-2-aminobutanedioate"),
+        ("methyl L-cysteinate", "methyl (2R)-2-amino-3-sulfanylpropanoate"),
+        ("methyl D-isoleucinate", "methyl (2R,3R)-2-amino-3-methylpentanoate"),
+        // Groups on the hetero atoms.
+        ("N-acetyl-D-leucine", "(2R)-2-acetamido-4-methylpentanoic acid"),
+        ("(R)-N-acetylleucine", "(2R)-2-acetamido-4-methylpentanoic acid"),
+        ("N,N-dimethyl-L-valine", "(2S)-2-(dimethylamino)-3-methylbutanoic acid"),
+        ("O-benzyl-L-serine", "(2S)-2-amino-3-(benzyloxy)propanoic acid"),
+        ("S-methyl-L-cysteine", "(2R)-2-amino-3-(methylsulfanyl)propanoic acid"),
+        ("N6-acetyl-L-lysine", "(2S)-6-acetamido-2-aminohexanoic acid"),
+        ("1-acetyl-D-proline", "(2R)-1-acetylpyrrolidine-2-carboxylic acid"),
+        ("O-methyl-N-benzoyl-L-tyrosine", "(2S)-2-benzamido-3-(4-methoxyphenyl)propanoic acid"),
+        // Without a letter locant: on the nitrogen atom.
+        ("ethyl benzoyl-L-valinate", "ethyl (2S)-2-benzamido-3-methylbutanoate"),
+        ("methyl (4-chlorobenzyl)-D-leucinate", "methyl (2R)-2-{[(4-chlorophenyl)methyl]amino}-4-methylpentanoate"),
+        ("Boc-D-proline", "(2R)-1-(tert-butoxycarbonyl)pyrrolidine-2-carboxylic acid"),
+        // The longest amino acid's name the word ends in.
+        ("tert-butyl phenylalaninate", "tert-butyl 2-amino-3-phenylpropanoate"),
+        ("N-phenylalanine", "2-anilinopropanoic acid"),
+        // Peptides: each residue with its own descriptor.
+        ("L-valyl-D-proline", "(2R)-1-[(2S)-2-amino-3-methylbutanoyl]pyrrolidine-2-carboxylic acid"),
+        ("glycyl-L-valine", "(2S)-2-(2-aminoacetamido)-3-methylbutanoic acid"),
+        ("N-acetyl-L-leucyl-L-serine", "(2S)-2-[(2S)-2-acetamido-4-methylpentanamido]-3-hydroxypropanoic acid"),
+        // A glycine with D or L has its group on the carbon atom; the letter is found from
+        // the structure.
+        ("L-allylglycine", "(2S)-2-aminopent-4-enoic acid"),
+        ("D-phenylglycine", "(R)-amino(phenyl)acetic acid"),
+        ("D-penicillamine", "(2S)-2-amino-3-methyl-3-sulfanylbutanoic acid"),
+        // Racemates.
+        ("methyl DL-valinate", "rac-methyl (2R)-2-amino-3-methylbutanoate"),
+    ] {
+        assert_eq!(name(written), want, "{written}");
+    }
+    // A locant is a position on the amino acid itself: such names are not read yet.
+    assert!(names::name_to_structure("4-chloro-L-phenylalanine").is_none());
+    // "benzyloxy" is a group on a group, written in parentheses (P-16.5.1).
+    assert_eq!(name("2-benzyloxyethan-1-ol"), "2-(benzyloxy)ethan-1-ol");
 }

@@ -169,7 +169,11 @@ pub fn names(g: Option<&'static Grammar>, name: impl Fn() -> (Option<String>, Op
     if iupac.is_none() && en_i.is_some() {
         return (en_i, en_u);
     }
-    let local_usual = usual.as_deref().and_then(g.whole);
+    // "L-alanine", "DL-alanine", "meso-cystine": the descriptor stays as it is.
+    let local_usual = usual.as_deref().and_then(|u| match ["DL-", "D-", "L-", "meso-"].iter().find(|p| u.starts_with(**p)) {
+        Some(p) => (g.whole)(&u[p.len()..]).map(|w| format!("{p}{w}")),
+        None => (g.whole)(u),
+    });
     // "rel-" and "rac-" before a name (P-93.1.2, P-93.1.3) stay as they are in every language.
     let (front, body) = match iupac.as_deref() {
         Some(i) => match ["rel-", "rac-"].iter().find(|p| i.starts_with(**p)) {

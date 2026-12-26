@@ -229,15 +229,13 @@ pub fn name_to_structure(name: &str) -> Option<Doc> {
     if crate::iupac::reading_relative() {
         return name_to_structure_written(name);
     }
-    // "DL-alanine": the L form and its enantiomer; where the reader does not draw "L-", the
-    // one centre as R.
+    // D, L and DL before the name of an amino acid (P-103.1.3): "L-alanine", "DL-leucine".
+    if let Some(d) = crate::aminoacid::read(name, &|n, pairs| crate::iupac::read_relative(pairs, || name_to_structure_written(n))) {
+        return Some(d);
+    }
+    // "DL-" before another name: a racemate, drawn where the compound has one centre.
     let trimmed = name.trim();
     if let Some(rest) = ["DL-", "D,L-", "(DL)-", "dl-", "d,l-", "(dl)-"].iter().find_map(|p| trimmed.strip_prefix(p)) {
-        let drawn = |d: &Doc| d.bonds.iter().any(|b| matches!(b.stereo, crate::doc::Stereo::Wedge | crate::doc::Stereo::Hash));
-        let l = crate::iupac::read_relative(false, || name_to_structure_written(&format!("L-{rest}"))).0;
-        if let Some(d) = l.filter(drawn) {
-            return Some(crate::relative::with_words(d, crate::relative::Kind::Racemic, true, true));
-        }
         if let Some(d) = crate::iupac::read_relative(false, || name_to_structure_written(rest)).0 {
             return Some(crate::relative::with_words(d, crate::relative::Kind::Racemic, false, true));
         }
@@ -292,7 +290,8 @@ fn name_to_structure_written(name: &str) -> Option<Doc> {
     .or_else(|| crate::iupac::anhydride_structure(name))
     .or_else(|| crate::iupac::methane_suffixes_structure(name))
     .or_else(|| plain_o_ester(name))
-    .or_else(|| n_amino_acid(name))?;
+    .or_else(|| n_amino_acid(name))
+    .or_else(|| crate::aminoacid::derivative(name))?;
     // The configuration the name states, drawn onto what it describes (P-91).
     Some(crate::iupac::apply_name_descriptors(&d, name))
 }
@@ -919,7 +918,7 @@ fn name_to_structure_plain(name: &str) -> Option<Doc> {
     }
     let n = crate::readfix::pre(&name.trim().to_lowercase());
     let plain = n.replace(['\u{2010}', '\u{2011}', '\u{2013}'], "-");
-    let lookup = |k: &str| all_names().chain(crate::inorganic::READ.iter()).find(|(name, _)| *name == k).map(|x| x.1);
+    let lookup = |k: &str| all_names().chain(crate::inorganic::READ.iter()).chain(crate::aminoacid::NAMES.iter()).chain(crate::aminoacid::READ.iter()).find(|(name, _)| *name == k).map(|x| x.1);
     // Also without leading stereo or optical-rotation marks ("(-)-menthol", "l-tyrosine").
     let bare = plain
         .trim_start_matches("(+)-")
@@ -2378,7 +2377,8 @@ pub fn structure_names(d: &Doc) -> (Option<String>, Option<String>) {
         let mut plain = d.clone();
         plain.captions.retain(|c| crate::relative::kind_of_words(&c.text).is_none());
         return match crate::relative::cited(&plain, &|x| structure_names(x).0) {
-            Some((_, n)) => (Some(format!("{}-{}", kind.prefix(), n)), None),
+            // (An amino acid keeps a usual name: "DL-alanine".)
+            Some((_, n)) => (Some(format!("{}-{}", kind.prefix(), n)), structure_names(&plain).1.and_then(|t| crate::aminoacid::usual_with_words(&t, kind))),
             None => structure_names(&plain),
         };
     }
@@ -2521,6 +2521,8 @@ fn structure_names_plain(d: &Doc) -> (Option<String>, Option<String>) {
         .iter()
         .find(|(name, c)| c.atoms.len() == n && chem::atoms_formula(c, &(0..n).collect::<Vec<_>>()) == formula && same_structure(&d, c) && isotopes_of(&d) == isotopes_of(c) && same_geometry(name, || iupac.clone()))
         .map(|(name, _)| name.to_string());
+    // An amino acid drawn with its configuration: "L-alanine" (P-103.1.3).
+    let trivial = trivial.and_then(|t| crate::aminoacid::usual(&d, t));
     let trivial = trivial.or_else(|| (iupac.as_deref() == Some(crate::complex::FERROCENE)).then(|| "ferrocene".to_string()));
     // A trivial name that is the systematic name itself ("benzene", "naphthalene") is shown once.
     let trivial = trivial.filter(|t| iupac.as_deref().is_none_or(|i| !i.eq_ignore_ascii_case(t)));
@@ -2597,7 +2599,7 @@ fn known() -> &'static [(&'static str, Doc)] {
     KNOWN.get_or_init(|| {
         let mut seen: HashSet<&'static str> = HashSet::new();
         let mut out = Vec::new();
-        for (name, smi) in all_names() {
+        for (name, smi) in all_names().chain(crate::aminoacid::NAMES.iter()) {
             if READ_ONLY.contains(name) || !seen.insert(smi) {
                 continue;
             }

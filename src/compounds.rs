@@ -115,7 +115,7 @@ pub const MORE: &[(&str, &str)] = &[
     ("glutamine", "NC(CCC(N)=O)C(O)=O"),
     ("lysine", "NCCCCC(N)C(O)=O"),
     ("arginine", "NC(CCCNC(N)=N)C(O)=O"),
-    ("histidine", "NC(Cc1cnc[nH]1)C(O)=O"),
+    ("histidine", "NC(Cc1c[nH]cn1)C(O)=O"),
     ("tryptophan", "NC(Cc1c[nH]c2ccccc12)C(O)=O"),
     ("tyrosine", "NC(Cc1ccc(O)cc1)C(O)=O"),
     ("taurine", "NCCS(O)(=O)=O"),

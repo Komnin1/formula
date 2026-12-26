@@ -8,6 +8,7 @@ mod lang;
 mod rules;
 mod multiplic;
 mod access;
+mod aminoacid;
 mod app;
 mod arrange;
 mod arrows;

@@ -287,6 +287,12 @@ impl Graph {
 }
 
 /// Work out every R/S and E/Z descriptor the drawing defines.
+/// How the branches that start at `a` and at `b`, both on `centre`, come in the CIP order:
+/// Greater where the one at `a` comes first.
+pub fn branch_order(d: &Doc, centre: usize, a: usize, b: usize) -> Ordering {
+    Graph::new(d).compare(centre, Some(a), Some(b))
+}
+
 pub fn descriptors(d: &Doc) -> Descriptors {
     // The drawing the namer works on stands for one with hydrogen isotopes: the descriptors
     // are those of that one, for the atoms the two share.

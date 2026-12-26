@@ -33,6 +33,15 @@ pub fn rewrite(name: &str) -> Option<String> {
             }
         }
     }
+    // An acyl group spelt out stands in parentheses inside a word ("N-pivaloylaniline"), and
+    // without them where it is a word of its own ("pivaloyl chloride").
+    for group in ["(2,2-dimethylpropanoyl)", "(pyridine-4-carbonyl)", "(pyridine-3-carbonyl)", "(pyridine-2-carbonyl)", "(3-phenylprop-2-enoyl)"] {
+        let bare = &group[1..group.len() - 1];
+        s = s.replace(&format!("{group} "), &format!("{bare} "));
+        if s.ends_with(group) {
+            s = format!("{}{bare}", &s[..s.len() - group.len()]);
+        }
+    }
     s = fusion_locants(&s);
     s = anamido(&s);
     // "cis-"/"trans-" at the start: the graph is the same without them.
@@ -117,6 +126,13 @@ const WORDS: &[(&str, &str)] = &[
     ("p-anisyl", "(4-methoxyphenyl)"),
     ("tosyl", "(4-methylbenzenesulfonyl)"),
     ("mesyl", "(methanesulfonyl)"),
+    ("trityl", "(triphenylmethyl)"),
+    ("benzhydryl", "(diphenylmethyl)"),
+    ("pivaloyl", "(2,2-dimethylpropanoyl)"),
+    ("isonicotinoyl", "(pyridine-4-carbonyl)"),
+    ("nicotinoyl", "(pyridine-3-carbonyl)"),
+    ("picolinoyl", "(pyridine-2-carbonyl)"),
+    ("cinnamoyl", "(3-phenylprop-2-enoyl)"),
     ("phenethyl", "(2-phenylethyl)"),
     ("divinyl", "diethenyl"),
     ("vinyl", "ethenyl"),
@@ -201,7 +217,6 @@ const WORDS: &[(&str, &str)] = &[
     ("acetoacetate", "3-oxobutanoate"),
     ("anilino", "(phenylamino)"),
     (" cinnamate", " 3-phenylprop-2-enoate"),
-    ("pivaloyl", "2,2-dimethylpropanoyl"),
     ("palmitoyl", "hexadecanoyl"),
     ("stearoyl", "octadecanoyl"),
     ("myristoyl", "tetradecanoyl"),
@@ -314,7 +329,7 @@ fn allyl(s: &str) -> String {
 /// "(pyridin-2-yl)methyl": a ring group with its locant inside a longer group.
 fn enclose_ring_yl(s: &str) -> String {
     let mut s = s.to_string();
-    for next in ["amino", "ethynyl", "methyl", "oxy", "sulfanyl", "carbonyl", "sulfonyl", "ethyl"] {
+    for next in ["amino", "ethynyl", "methyl", "oxy", "sulfanyl", "carbonyl", "carbamoyl", "carbamothioyl", "sulfonyl", "sulfinyl", "ethyl"] {
         let pat = format!("yl{next}");
         let mut from = 0;
         while let Some(k) = s[from..].find(&pat).map(|k| k + from) {
