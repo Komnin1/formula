@@ -1088,7 +1088,81 @@ fn ring_pair_drawn(d: &Doc, centres: &[usize], taken: &[(usize, char)], cis: boo
         return None;
     }
     let name = name_with_salts(&one)?;
-    (name_with_salts(&mirror).as_ref() == Some(&name)).then_some(one)
+    if name_with_salts(&mirror).as_ref() == Some(&name) {
+        return Some(one);
+    }
+    // A pair of mirror images: one of them is drawn, and the words "or enantiomer" beside it
+    // say the rest (P-93.1.2.1, P-93.5.1.2). Only where the reader at the top adds them.
+    if REL_PAIR.with(|c| c.get()) >= 1 {
+        REL_PAIR.with(|c| c.set(2));
+        return Some(one);
+    }
+    None
+}
+
+thread_local! {
+    /// A name is being read at the top (`names::name_to_structure`): the names read on its
+    /// way are read as they are written.
+    static REL_READING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// 1: two groups on a ring that make a pair of mirror images may be drawn as one of them.
+    /// 2: that was done.
+    static REL_PAIR: std::cell::Cell<u8> = const { std::cell::Cell::new(0) };
+}
+
+/// Whether a name is being read inside another.
+pub(crate) fn reading_relative() -> bool {
+    REL_READING.with(|c| c.get())
+}
+
+/// Read a name at the top. `pairs`: "cis-" or "trans-" on a ring may be drawn as one of two
+/// mirror images. Returns what `f` gave and whether such a pair was drawn.
+pub(crate) fn read_relative<T>(pairs: bool, f: impl FnOnce() -> T) -> (T, bool) {
+    struct Reset;
+    impl Drop for Reset {
+        fn drop(&mut self) {
+            REL_READING.with(|c| c.set(false));
+            REL_PAIR.with(|c| c.set(0));
+        }
+    }
+    let _reset = Reset;
+    REL_READING.with(|c| c.set(true));
+    REL_PAIR.with(|c| c.set(pairs as u8));
+    let out = f();
+    let drawn = REL_PAIR.with(|c| c.get()) == 2;
+    (out, drawn)
+}
+
+/// How many centres of a drawing have a configuration.
+pub(crate) fn drawn_centres(d: &Doc) -> usize {
+    descs(d).centres.values().filter(|c| matches!(c, 'R' | 'S')).count()
+}
+
+/// A drawing without configuration that has one centre only, with that centre drawn R: what a
+/// racemate named without a descriptor is drawn as ("(±)-butan-2-ol"). None where there is no
+/// such centre, or more than one.
+pub(crate) fn only_centre_as_r(d: &Doc) -> Option<Doc> {
+    if d.atoms.len() > 120 || !descs(d).centres.is_empty() {
+        return None;
+    }
+    let mut found: Option<(usize, char)> = None;
+    for i in 0..d.atoms.len() {
+        if d.neighbors(i).len() < 3 {
+            continue;
+        }
+        let mut t = d.clone();
+        if !wedge_first(&mut t, i, Stereo::Wedge) {
+            continue;
+        }
+        if let Some(&c) = descs(&t).centres.get(&i).filter(|c| matches!(c, 'R' | 'S')) {
+            if found.is_some() {
+                return None;
+            }
+            found = Some((i, c));
+        }
+    }
+    let (i, c) = found?;
+    let mut t = d.clone();
+    wedge_first(&mut t, i, if c == 'R' { Stereo::Wedge } else { Stereo::Hash }).then_some(t).filter(|t| descs(t).centres.get(&i) == Some(&'R'))
 }
 
 /// Draw the configuration a name states by asking the reader which atoms each descriptor

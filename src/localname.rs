@@ -170,12 +170,20 @@ pub fn names(g: Option<&'static Grammar>, name: impl Fn() -> (Option<String>, Op
         return (en_i, en_u);
     }
     let local_usual = usual.as_deref().and_then(g.whole);
-    match iupac.as_deref() {
+    // "rel-" and "rac-" before a name (P-93.1.2, P-93.1.3) stay as they are in every language.
+    let (front, body) = match iupac.as_deref() {
+        Some(i) => match ["rel-", "rac-"].iter().find(|p| i.starts_with(**p)) {
+            Some(p) => (*p, Some(&i[p.len()..])),
+            None => ("", Some(i)),
+        },
+        None => ("", None),
+    };
+    match body {
         Some(i) => match whole(g, i) {
             // The same word for both ("бензол") is given once.
             Some(i) => {
                 let usual = local_usual.filter(|u| *u != i);
-                (Some(i), usual)
+                (Some(format!("{front}{i}")), usual)
             }
             None => name(),
         },

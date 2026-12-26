@@ -4269,8 +4269,10 @@ fn a_name_is_read_with_the_configuration_it_states() {
     let two = names::name_to_structure("(2S)-2-[(2R)-2-aminopropanamido]propanoic acid").unwrap();
     let marks = |d: &crate::doc::Doc| crate::cip::descriptors(d).centres.values().filter(|&&c| c == 'R').count();
     assert_eq!((marks(&formats::expand_labels(&one)), marks(&formats::expand_labels(&two))), (0, 1));
-    // "(RS)" says the compound is a mixture of both, so nothing is drawn.
-    assert!(letters("(RS)-2-aminopropanoic acid").is_empty());
+    // "(RS)" says the compound is a mixture of both: one of them is drawn, with the words
+    // "and enantiomer" under it.
+    assert_eq!(letters("(RS)-2-aminopropanoic acid"), vec!['R']);
+    assert_eq!(names::name_to_structure("(RS)-2-aminopropanoic acid").unwrap().captions.len(), 1);
     // The structure itself is unchanged: the name still reads as the same compound.
     for name in ["(2S)-2-aminopropanoic acid", "(1R,2S)-2-methylcyclohexan-1-ol", "(Z)-but-2-ene"] {
         let d = names::name_to_structure(name).unwrap();
@@ -6893,6 +6895,19 @@ fn check_published_configuration() {
                     let ms = t0.elapsed().as_millis();
                     let got_name = b.as_ref().and_then(|b| names::structure_names(b).0).unwrap_or_default();
                     let got = b.as_ref().map(letters).unwrap_or_default();
+                    // A name of a relative configuration or a racemate is drawn as one
+                    // enantiomer with the words beside it: that enantiomer or its mirror
+                    // image is the published structure.
+                    let worded = b.as_ref().is_some_and(|b| b.captions.iter().any(|c| crate::relative::kind_of_words(&c.text).is_some()));
+                    let (got_name, own, want) = if worded {
+                        let body = got_name.strip_prefix("rel-").or_else(|| got_name.strip_prefix("rac-")).unwrap_or(&got_name).to_string();
+                        let m = formats::expand_labels(&crate::relative::mirror(&d));
+                        let other = names::structure_names(&m).0.unwrap_or_default();
+                        if body == other { (body, other, letters(&m)) } else { (body, own.clone(), want) }
+                    } else {
+                        (got_name, own.clone(), want)
+                    };
+                    let own = &own;
                     let mut rest = want.clone();
                     let subset = got.iter().all(|c| match rest.iter().position(|x| x == c) {
                         Some(k) => {
@@ -10028,7 +10043,7 @@ fn names_in_other_styles_keep_their_configuration() {
         // Before the first word of an ester's name, for the acid.
         ("(E)-ethyl but-2-enoate", "ethyl (2E)-but-2-enoate"),
         ("(2E)-Ethyl 2-(4-oxo-3-phenylthiazolidin-5-ylidene)acetate", "ethyl [(E)-4-oxo-3-phenyl-1,3-thiazolidin-5-ylidene]acetate"),
-        ("(1S*,6S*)-Ethyl 2-oxo-3-oxabicyclo[4.2.0]oct-7-ene-8-carboxylate", "ethyl (1S,6S)-2-oxo-3-oxabicyclo[4.2.0]oct-7-ene-8-carboxylate"),
+        ("(1S*,6S*)-Ethyl 2-oxo-3-oxabicyclo[4.2.0]oct-7-ene-8-carboxylate", "rel-ethyl (1R,6R)-2-oxo-3-oxabicyclo[4.2.0]oct-7-ene-8-carboxylate"),
         ("(1R,2S)-2-methylcyclohexyl (E)-but-2-enoate", "(1R,2S)-2-methylcyclohexyl (2E)-but-2-enoate"),
         // Salts and esters of polyols, which are put together from parts.
         ("Sodium (1R,2R,5S)-6,6-dimethyl-3-azabicyclo[3.1.0]hexane-2-sulfonate", "sodium (1R,2R,5S)-6,6-dimethyl-3-azabicyclo[3.1.0]hexane-2-sulfonate"),
@@ -10039,9 +10054,9 @@ fn names_in_other_styles_keep_their_configuration() {
         ("N,N'-(ethane-1,2-diyl)bis(N-((R)-1-phenylethyl)acetamide)", "N,N′-(ethane-1,2-diyl)bis{N-[(1R)-1-phenylethyl]acetamide}"),
         ("((1E,1'E)-sulfonylbis(ethene-2,1-diyl))dibenzene", "((1E)-2-{[(1E)-2-phenylethenyl]sulfonyl}ethenyl)benzene"),
         // "cis-" on a ring where it says all there is to say; "trans-" there names a pair of
-        // mirror images, which a drawing of one of them would not be.
+        // mirror images: one of them is drawn, with the words "or enantiomer" (P-93.5.1.2).
         ("cis-cyclohexane-1,2-diol", "(1R,2S)-cyclohexane-1,2-diol"),
-        ("trans-cyclohexane-1,2-diol", "cyclohexane-1,2-diol"),
+        ("trans-cyclohexane-1,2-diol", "rel-(1R,2R)-cyclohexane-1,2-diol"),
         ("cis-but-2-ene", "(2Z)-but-2-ene"),
         // Nothing is drawn where the name does not say which centre it means: one descriptor
         // and two centres, or a phosphorus centre that may be the one meant.
@@ -10144,4 +10159,159 @@ fn ions_of_the_blue_book_chapter_seven() {
         let d = crate::names::name_to_structure(other).unwrap_or_else(|| panic!("{other} is not read"));
         assert_eq!(name(&d).as_deref(), Some(want), "{other}");
     }
+}
+
+/// Relative configuration and racemates (P-93.1.2, P-93.1.3): a name with "rel-", starred
+/// descriptors or ring "cis-"/"trans-" is drawn as one enantiomer with the words
+/// "or enantiomer"; one with "rac-", "RS"/"SR" or "(±)" with "and enantiomer". A drawing with
+/// those words is named "rel-…" or "rac-…", R at the first centre.
+#[test]
+fn relative_configuration_and_racemates() {
+    use crate::relative::{self, Kind};
+    let read = |n: &str| names::name_to_structure(n).unwrap_or_else(|| panic!("not read: {n}"));
+    let name = |d: &crate::doc::Doc| names::structure_names(d).0.unwrap_or_default();
+    let words = |d: &crate::doc::Doc| d.captions.iter().map(|c| c.text.clone()).collect::<Vec<_>>().join("|");
+    for (written, want, said) in [
+        // Relative configuration.
+        ("rel-(1R,2R)-2-methylcyclohexan-1-ol", "rel-(1R,2R)-2-methylcyclohexan-1-ol", "or enantiomer"),
+        ("rel-(1S,2S)-2-methylcyclohexan-1-ol", "rel-(1R,2R)-2-methylcyclohexan-1-ol", "or enantiomer"),
+        ("(1R*,2R*)-2-methylcyclohexan-1-ol", "rel-(1R,2R)-2-methylcyclohexan-1-ol", "or enantiomer"),
+        ("(1S*,2S*)-2-methylcyclohexan-1-ol", "rel-(1R,2R)-2-methylcyclohexan-1-ol", "or enantiomer"),
+        ("(1R*,2S*)-2-methylcyclohexan-1-ol", "rel-(1R,2S)-2-methylcyclohexan-1-ol", "or enantiomer"),
+        ("trans-2-methylcyclohexan-1-ol", "rel-(1R,2R)-2-methylcyclohexan-1-ol", "or enantiomer"),
+        ("cis-2-methylcyclohexan-1-ol", "rel-(1R,2S)-2-methylcyclohexan-1-ol", "or enantiomer"),
+        ("rel-(2R,3S)-3-chloropentan-2-ol", "rel-(2R,3S)-3-chloropentan-2-ol", "or enantiomer"),
+        // Racemates.
+        ("rac-(1R,2R)-2-methylcyclohexan-1-ol", "rac-(1R,2R)-2-methylcyclohexan-1-ol", "and enantiomer"),
+        ("rac-(1S,2S)-2-methylcyclohexan-1-ol", "rac-(1R,2R)-2-methylcyclohexan-1-ol", "and enantiomer"),
+        ("(1RS,2RS)-2-methylcyclohexan-1-ol", "rac-(1R,2R)-2-methylcyclohexan-1-ol", "and enantiomer"),
+        ("(1SR,2SR)-2-methylcyclohexan-1-ol", "rac-(1R,2R)-2-methylcyclohexan-1-ol", "and enantiomer"),
+        ("(1RS,2SR)-2-methylcyclohexan-1-ol", "rac-(1R,2S)-2-methylcyclohexan-1-ol", "and enantiomer"),
+        ("(±)-trans-2-methylcyclohexan-1-ol", "rac-(1R,2R)-2-methylcyclohexan-1-ol", "and enantiomer"),
+        ("(±)-pentan-2-ol", "rac-(2R)-pentan-2-ol", "and enantiomer"),
+        ("rac-pentan-2-ol", "rac-(2R)-pentan-2-ol", "and enantiomer"),
+        ("racemic pentan-2-ol", "rac-(2R)-pentan-2-ol", "and enantiomer"),
+        ("(RS)-pentan-2-ol", "rac-(2R)-pentan-2-ol", "and enantiomer"),
+        ("(2RS)-pentan-2-ol", "rac-(2R)-pentan-2-ol", "and enantiomer"),
+        ("rac-(2S)-pentan-2-ol", "rac-(2R)-pentan-2-ol", "and enantiomer"),
+        // The prefix stands before the whole name of an ester or a salt, and is read after
+        // its first word as well.
+        ("rac-methyl (2S)-2-hydroxybutanoate", "rac-methyl (2R)-2-hydroxybutanoate", "and enantiomer"),
+        ("methyl rac-(2S)-2-hydroxybutanoate", "rac-methyl (2R)-2-hydroxybutanoate", "and enantiomer"),
+        ("(±)-1-phenylethan-1-aminium chloride", "rac-(1R)-1-phenylethan-1-aminium chloride", "and enantiomer"),
+        ("DL-alanine", "rac-(2R)-2-aminopropanoic acid", "and enantiomer"),
+        // Nothing to add: a compound that is its own mirror image, one without a centre, one
+        // whose centres the name leaves open, and a name of one enantiomer.
+        ("cis-cyclohexane-1,2-diol", "(1R,2S)-cyclohexane-1,2-diol", ""),
+        ("(±)-ethanol", "ethanol", ""),
+        ("rac-2-methylcyclohexan-1-ol", "2-methylcyclohexan-1-ol", ""),
+        ("(1S,2S)-2-methylcyclohexan-1-ol", "(1S,2S)-2-methylcyclohexan-1-ol", ""),
+        ("cis-but-2-ene", "(2Z)-but-2-ene", ""),
+    ] {
+        let d = read(written);
+        assert_eq!((name(&d).as_str(), words(&d).as_str()), (want, said), "{written}");
+    }
+    // The enantiomer the name writes is the one drawn; a name without letters gives the one
+    // that is cited.
+    let letters = |n: &str| {
+        let mut v: Vec<char> = crate::cip::descriptors(&formats::expand_labels(&read(n))).centres.values().copied().collect();
+        v.sort_unstable();
+        v
+    };
+    assert_eq!(letters("rel-(1S,2S)-2-methylcyclohexan-1-ol"), vec!['S', 'S']);
+    assert_eq!(letters("rac-(2S)-pentan-2-ol"), vec!['S']);
+    assert_eq!(letters("trans-2-methylcyclohexan-1-ol"), vec!['R', 'R']);
+    assert_eq!(letters("(±)-pentan-2-ol"), vec!['R']);
+    assert_eq!(letters("DL-alanine"), vec!['R']);
+    // A set of centres of known relative configuration beside a centre that is known
+    // (P-93.1.2.2) is not "rel": no words.
+    assert_eq!(words(&read("(1R*,2R*)-2-{[(2S)-butan-2-yl]oxy}cyclohexan-1-ol")), "");
+
+    // The words sit under the structure, in its group.
+    let d = read("trans-2-methylcyclohexan-1-ol");
+    let c = &d.captions[0];
+    assert!(c.grouped != 0 && d.atoms.iter().all(|a| a.grouped == c.grouped));
+    let (low, left, right) = d.atoms.iter().fold((f32::MIN, f32::MAX, f32::MIN), |(y, l, r), a| (y.max(a.pos.y), l.min(a.pos.x), r.max(a.pos.x)));
+    let rect = crate::doc::caption_rect(c);
+    assert!(rect.min.y > low && rect.min.y < low + crate::doc::BOND_LEN * 1.5, "{rect:?} under {low}");
+    assert!((rect.center().x - (left + right) / 2.0).abs() < 1.0);
+
+    // A drawing with the words is named with the prefix, whichever enantiomer is drawn.
+    let drawn = |smiles: &str, text: &str| {
+        let mut d = formats::parse_smiles(smiles).unwrap();
+        d.captions.push(relative::caption(text, egui::pos2(0.0, 0.0)));
+        name(&d)
+    };
+    for smiles in ["C[C@H]1CCCC[C@@H]1O", "C[C@@H]1CCCC[C@H]1O"] {
+        let plain = name(&formats::parse_smiles(smiles).unwrap());
+        assert!(plain == "(1R,2R)-2-methylcyclohexan-1-ol" || plain == "(1S,2S)-2-methylcyclohexan-1-ol", "{plain}");
+        assert_eq!(drawn(smiles, "or enantiomer"), "rel-(1R,2R)-2-methylcyclohexan-1-ol");
+        assert_eq!(drawn(smiles, "Or Enantiomer"), "rel-(1R,2R)-2-methylcyclohexan-1-ol");
+        assert_eq!(drawn(smiles, "and enantiomer"), "rac-(1R,2R)-2-methylcyclohexan-1-ol");
+        assert_eq!(drawn(smiles, "(±)"), "rac-(1R,2R)-2-methylcyclohexan-1-ol");
+        assert_eq!(drawn(smiles, "racemic"), "rac-(1R,2R)-2-methylcyclohexan-1-ol");
+        // Any other text says nothing of the configuration.
+        assert_eq!(drawn(smiles, "major product"), plain);
+    }
+    // The words say nothing of a compound that is its own mirror image, or of a drawing
+    // without configuration.
+    assert_eq!(drawn("O[C@H]1CCCC[C@H]1O", "or enantiomer"), "(1R,2S)-cyclohexane-1,2-diol");
+    assert_eq!(drawn("CC1CCCCC1O", "and enantiomer"), "2-methylcyclohexan-1-ol");
+    assert_eq!(drawn("CCO", "and enantiomer"), "ethanol");
+    // A salt.
+    assert_eq!(drawn("C[C@H]([NH3+])c1ccccc1.[Cl-]", "and enantiomer"), "rac-(1R)-1-phenylethan-1-aminium chloride");
+    assert_eq!(drawn("C[C@@H]([NH3+])c1ccccc1.[Cl-]", "and enantiomer"), "rac-(1R)-1-phenylethan-1-aminium chloride");
+
+    // What the words are, and which name of two is cited.
+    assert_eq!(relative::kind_of_words(" (and enantiomer) "), Some(Kind::Racemic));
+    assert_eq!(relative::kind_of_words("or its enantiomer"), Some(Kind::Relative));
+    assert_eq!(relative::kind_of_words("enantiomer"), None);
+    assert!(relative::cited_first("(1R,2S)-x", "(1S,2R)-x") && !relative::cited_first("(1S,2R)-x", "(1R,2S)-x"));
+    assert_eq!(relative::absolute_form("rel-(1R,2R)-x"), ("(1R,2R)-x".to_string(), Some(Kind::Relative), true));
+    assert_eq!(relative::absolute_form("(1R*,2S*)-x"), ("(1R,2S)-x".to_string(), Some(Kind::Relative), true));
+    assert_eq!(relative::absolute_form("(1RS,2SR)-x"), ("(1R,2S)-x".to_string(), Some(Kind::Racemic), true));
+    assert_eq!(relative::absolute_form("(2E)-x"), ("(2E)-x".to_string(), None, false));
+    assert_eq!(relative::absolute_form("(1R*,2R*)-2-[(2S)-y]x"), ("(1R*,2R*)-2-[(2S)-y]x".to_string(), None, true));
+
+    // Which structure the words belong to: the one they are grouped with; without a group,
+    // the nearest, if it is near.
+    let a = read("trans-2-methylcyclohexan-1-ol");
+    let b = read("(2S)-pentan-2-ol");
+    let mut both = a.clone();
+    both.merge(&b, egui::vec2(400.0, 0.0));
+    let owner = relative::words_of_atoms(&both);
+    assert_eq!(owner.len(), a.atoms.len());
+    assert!((0..a.atoms.len()).all(|i| owner.contains_key(&i)));
+    let mut loose = both.clone();
+    loose.captions[0].grouped = 0;
+    assert_eq!(relative::words_of_atoms(&loose).len(), a.atoms.len());
+    let (bx, by) = b.atoms.iter().fold((0.0, f32::MIN), |(x, y), p| (x + p.pos.x / b.atoms.len() as f32, y.max(p.pos.y)));
+    loose.captions[0].pos = egui::pos2(bx + 400.0 - 30.0, by + 20.0);
+    let owner = relative::words_of_atoms(&loose);
+    assert_eq!(owner.len(), b.atoms.len());
+    assert!((a.atoms.len()..both.atoms.len()).all(|i| owner.contains_key(&i)));
+    loose.captions[0].pos = egui::pos2(5000.0, 5000.0);
+    assert!(relative::words_of_atoms(&loose).is_empty());
+
+    // Several structures named together: each compound with its own words, one to a line.
+    let together = |d: &crate::doc::Doc| relative::joint_name(d, &d.fragments(), &relative::words_of_atoms(d), &names::name_together, &names::name_together);
+    let mut page = read("trans-2-methylcyclohexan-1-ol");
+    page.merge(&read("(±)-pentan-2-ol"), egui::vec2(0.0, 300.0));
+    page.merge(&read("(±)-1-phenylethan-1-aminium chloride"), egui::vec2(0.0, 600.0));
+    assert_eq!(together(&page).as_deref(), Some("rel-(1R,2R)-2-methylcyclohexan-1-ol\nrac-(2R)-pentan-2-ol\nrac-(1R)-1-phenylethan-1-aminium chloride"));
+    // A salt whose words stand by the cation alone is still one compound; without words it
+    // is named as before.
+    let mut salt = read("(±)-1-phenylethan-1-aminium chloride");
+    salt.captions[0].grouped = 0;
+    let owner = relative::words_of_atoms(&salt);
+    assert!(!owner.is_empty() && owner.len() < salt.atoms.len());
+    assert_eq!(together(&salt).as_deref(), Some("rac-(1R)-1-phenylethan-1-aminium chloride"));
+    salt.captions.clear();
+    assert_eq!(together(&salt).as_deref(), Some("(1R)-1-phenylethan-1-aminium chloride"));
+
+    // In another language the prefix stays as it is.
+    let ru = crate::localname::grammar("ru");
+    let d = read("trans-2-methylcyclohexan-1-ol");
+    let local = crate::localname::names(ru, || names::structure_names(&d)).0.unwrap_or_default();
+    assert!(local.starts_with("rel-(1R,2R)-2-") && !local.contains("cyclohexan"), "{local}");
 }

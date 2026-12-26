@@ -220,7 +220,45 @@ fn ester_alternatives(name: &str) -> Option<Doc> {
 
 /// Make a structure from a name: the built-in list first, then a systematic (IUPAC) name,
 /// then simple alkanes and SMILES. Returns None when the name can't be read.
+///
+/// A name that states a relative configuration or a racemate ("rel-(1R,2R)-…", "rac-…",
+/// "(1R*,2R*)-…", "(1RS,2RS)-…", "(±)-…", "trans-" for two groups on a ring) gives one
+/// enantiomer with the words "or enantiomer" or "and enantiomer" under it (P-93.1.2, P-93.1.3).
 pub fn name_to_structure(name: &str) -> Option<Doc> {
+    // (A name read on the way to another is read as it is written.)
+    if crate::iupac::reading_relative() {
+        return name_to_structure_written(name);
+    }
+    // "DL-alanine": the L form and its enantiomer; where the reader does not draw "L-", the
+    // one centre as R.
+    let trimmed = name.trim();
+    if let Some(rest) = ["DL-", "D,L-", "(DL)-", "dl-", "d,l-", "(dl)-"].iter().find_map(|p| trimmed.strip_prefix(p)) {
+        let drawn = |d: &Doc| d.bonds.iter().any(|b| matches!(b.stereo, crate::doc::Stereo::Wedge | crate::doc::Stereo::Hash));
+        let l = crate::iupac::read_relative(false, || name_to_structure_written(&format!("L-{rest}"))).0;
+        if let Some(d) = l.filter(drawn) {
+            return Some(crate::relative::with_words(d, crate::relative::Kind::Racemic, true, true));
+        }
+        if let Some(d) = crate::iupac::read_relative(false, || name_to_structure_written(rest)).0 {
+            return Some(crate::relative::with_words(d, crate::relative::Kind::Racemic, false, true));
+        }
+    }
+    let (text, stated, typed) = crate::relative::absolute_form(name);
+    let (d, pair) = crate::iupac::read_relative(!typed, || name_to_structure_written(&text));
+    let d = match d {
+        Some(d) => d,
+        // As it is written, where the name of the one enantiomer is not read.
+        None if text != trimmed => return crate::iupac::read_relative(false, || name_to_structure_written(name)).0,
+        None => return None,
+    };
+    Some(match stated {
+        Some(kind) => crate::relative::with_words(d, kind, typed, true),
+        // "cis-" or "trans-" alone, drawn as one of two mirror images.
+        None if pair && !typed => crate::relative::with_words(d, crate::relative::Kind::Relative, false, false),
+        None => d,
+    })
+}
+
+fn name_to_structure_written(name: &str) -> Option<Doc> {
     // (While a labelled name is made its candidates are read without their descriptors.)
     if !crate::iupac::p8() {
         if let Some(d) = labelled_structure(name) {
@@ -1475,6 +1513,16 @@ const ADDUCT_ACIDS: [(u8, &str); 3] = [(17, "hydrochloride"), (35, "hydrobromide
 const WATERS: [&str; 7] = ["", "hydrate", "dihydrate", "trihydrate", "tetrahydrate", "pentahydrate", "hexahydrate"];
 const TIMES: [&str; 11] = ["", "", "di", "tri", "tetra", "penta", "hexa", "hepta", "octa", "nona", "deca"];
 
+/// The name of what is drawn: one structure, or several named together (ions drawn apart
+/// as a salt, a ferrocene drawn as Fe²⁺ and two rings, "zinc chloride—ethanol (1/1)").
+pub(crate) fn name_together(d: &Doc) -> Option<String> {
+    if d.fragments().len() > 1 {
+        crate::salts::structure_name(d).or_else(|| ionic_ferrocene(&crate::formats::expand_labels(d))).or_else(|| adduct_name(d)).or_else(|| structure_names(d).0)
+    } else {
+        structure_names(d).0
+    }
+}
+
 pub fn adduct_name(d: &Doc) -> Option<String> {
     let frags = d.fragments();
     if frags.len() < 2 {
@@ -2323,6 +2371,16 @@ pub fn italic_positions(name: &str) -> Vec<usize> {
 pub fn structure_names(d: &Doc) -> (Option<String>, Option<String>) {
     if d.atoms.is_empty() {
         return (None, None);
+    }
+    // The words "or enantiomer" or "and enantiomer" beside the drawing: "rel-" or "rac-" before
+    // the name of the enantiomer that has R at its first centre (P-93.1.2.1, P-93.1.3).
+    if let Some(kind) = d.captions.iter().find_map(|c| crate::relative::kind_of_words(&c.text)) {
+        let mut plain = d.clone();
+        plain.captions.retain(|c| crate::relative::kind_of_words(&c.text).is_none());
+        return match crate::relative::cited(&plain, &|x| structure_names(x).0) {
+            Some((_, n)) => (Some(format!("{}-{}", kind.prefix(), n)), None),
+            None => structure_names(&plain),
+        };
     }
     // Hydrogen atoms drawn out ("N/[H]") are the implicit ones; deuterium stays.
     if let Some(d2) = without_drawn_h(d) {

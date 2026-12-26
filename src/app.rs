@@ -1886,10 +1886,16 @@ impl App {
         }
         for b in &self.doc.bonds {
             (b.a, b.b, b.order).hash(&mut h);
+            // (A wedge or a hashed bond is part of what is named.)
+            std::mem::discriminant(&b.stereo).hash(&mut h);
         }
         for a in &self.sel.atoms {
             a.hash(&mut h);
         }
+        // The words "or enantiomer" and "and enantiomer", and the structures they belong to.
+        let mut words: Vec<(usize, usize, &str)> = crate::relative::words_of_atoms(&self.doc).into_iter().map(|(a, c)| (a, c, self.doc.captions[c].text.as_str())).collect();
+        words.sort_unstable();
+        words.hash(&mut h);
         h.finish()
     }
 
@@ -1901,13 +1907,18 @@ impl App {
         let atoms: HashSet<usize> = self.selected_or_all_atoms().into_iter().collect();
         let mut lines = Vec::new();
         let mut parts = Vec::new();
+        // A structure is named with the words that belong to it ("or enantiomer": "rel-…").
+        let words = crate::relative::words_of_atoms(&self.doc);
         for frag in self.doc.fragments() {
             let f: Vec<usize> = frag.into_iter().filter(|i| atoms.contains(i)).collect();
             if f.is_empty() {
                 continue;
             }
             let (formula, charge) = chem::atoms_formula(&self.doc, &f);
-            let sub = self.doc.extract(&Selection { atoms: f.iter().copied().collect(), ..Default::default() });
+            let mut sub = self.doc.extract(&Selection { atoms: f.iter().copied().collect(), ..Default::default() });
+            if let Some(&c) = f.iter().find_map(|a| words.get(a)) {
+                sub.captions.push(self.doc.captions[c].clone());
+            }
             parts.push(chem::formula_string(&formula, charge));
             let ion = chem::ms_ion(&formula, charge);
             let english = if f.len() <= 60 { names::structure_names(&sub) } else { (None, None) };
@@ -1941,8 +1952,10 @@ impl App {
         // Ions drawn apart: a salt, or a ferrocene drawn as Fe²⁺ and two rings.
         let salt = if frags.len() > 1 && sub.atoms.len() <= 200 {
             // Then whatever else names the parts together: a complex with ferrocenyl ligands,
-            // "zinc chloride—ethanol (1/1)".
-            crate::localname::one(crate::localname::current(), || crate::salts::structure_name(&sub).or_else(|| names::ionic_ferrocene(&formats::expand_labels(&sub))).or_else(|| names::adduct_name(&sub)).or_else(|| names::structure_names(&sub).0))
+            // "zinc chloride—ethanol (1/1)". Each compound with the words that belong to it:
+            // "rac-… chloride".
+            let local = |x: &Doc| crate::localname::one(crate::localname::current(), || names::name_together(x));
+            crate::relative::joint_name(&self.doc, &frags, &words, &names::name_together, &local)
         } else {
             None
         };
