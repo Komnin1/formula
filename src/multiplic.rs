@@ -788,10 +788,32 @@ fn unit_gate(d: &Doc, centre: &[usize], nb: &[usize], part: &[usize], ring_atoms
     (!(chain_unit && !on_ring), false)
 }
 
+/// The name of a centre of two rings with the configuration of the axis between them, which is
+/// that of the whole compound: "(1M)-[1,1′-binaphthalene]-2,2′-diyl" (P-93.5.7.1).
+fn with_axis(d: &Doc, centre: &[usize], central: &str) -> String {
+    let named = || {
+        // (The rings may have groups: "6,6′-dimethoxy[1,1′-biphenyl]-2,2′-diyl".)
+        let locants = central.split("-bi").next()?.rsplit_once('[')?.1;
+        if central.starts_with('(') {
+            return None;
+        }
+        let (one, two) = locants.split_once(',')?;
+        if centre.len() < 10 || !one.chars().all(|c| c.is_ascii_digit()) || two.strip_suffix('′') != Some(one) {
+            return None;
+        }
+        match &crate::cip::descriptors(d).axes[..] {
+            [(run, letter)] if run.len() == 2 && run.iter().all(|a| centre.contains(a)) => Some(format!("({one}{letter})-{central}")),
+            _ => None,
+        }
+    };
+    named().unwrap_or_else(|| central.to_string())
+}
+
 fn make(d: &Doc, centre: &[usize], central: &str, nb: &[usize], parts: &[Vec<usize>]) -> Option<String> {
     if !gate(d, centre, Some(central), nb, parts) {
         return None;
     }
+    let central = &with_axis(d, centre, central);
     let c = match centre {
         [a, b] if d.neighbors(nb[0]).contains(b) && !d.neighbors(nb[0]).contains(a) && nb.iter().all(|&u| d.neighbors(u).contains(b)) => *b,
         _ => centre[0],
@@ -854,14 +876,17 @@ fn make(d: &Doc, centre: &[usize], central: &str, nb: &[usize], parts: &[Vec<usi
             // The unit is named with an azido group where the centre was: that group takes the
             // lowest locant left (the attachment outranks the unit's own prefixes, P-15.3.2.1),
             // and the unit's own name is what is left when the group is taken out of the name.
-            let centre_pos = d.neighbors(attach).into_iter().find(|y| centre.contains(y)).map(|y| d.atoms[y].pos);
+            let at_centre = d.neighbors(attach).into_iter().find(|y| centre.contains(y));
+            let centre_pos = at_centre.map(|y| d.atoms[y].pos);
+            // (With the wedge that starts at the unit's atom, which is that atom's configuration.)
+            let joint = at_centre.and_then(|y| d.find_bond(attach, y)).map(|b| &d.bonds[b]).filter(|b| b.a == attach && matches!(b.stereo, crate::doc::Stereo::Wedge | crate::doc::Stereo::Hash)).map(|b| b.stereo).unwrap_or_default();
             // An acyl group on a chain of three or more chalcogen atoms is a unit named as the
             // ketone it makes there: "1,1′-trisulfanediyldi(propan-1-one)" (P-65.7.5.1,
             // P-68.4.1.3). On a shorter chain it is an anhydride or a peroxyanhydride.
             let acyl = centre.len() >= 3 && centre.iter().all(|&x| matches!(d.atoms[x].el, 8 | 16 | 34 | 52));
             let (loc, text, parent_len) = match if acyl { acyl_unit(&unit, index) } else { None } {
                 Some(r) => r,
-                None => marked_unit(&unit, index, centre_pos)?,
+                None => with_joint(joint, || marked_unit(&unit, index, centre_pos))?,
             };
             // A configuration of the unit's own, "(1E)" or "(2S)", is cited in front of the
             // whole name with the unit's primes, "(1E,1′E)-1,1′-sulfanediyldi(cyclooct-1-ene)",
@@ -870,7 +895,7 @@ fn make(d: &Doc, centre: &[usize], central: &str, nb: &[usize], parts: &[Vec<usi
                 Some((items, bare)) => {
                     let mut sorted: Vec<usize> = part.clone();
                     sorted.sort();
-                    (bare, unit_items(d, &sorted, &unit, index, centre_pos, &items)?)
+                    (bare, with_joint(joint, || unit_items(d, &sorted, &unit, index, centre_pos, &items))?)
                 }
                 None => (text, Vec::new()),
             };
@@ -1050,7 +1075,7 @@ fn make(d: &Doc, centre: &[usize], central: &str, nb: &[usize], parts: &[Vec<usi
         let said = |c: &char| *c != '\u{39e}';
         let letters_of = |x: &Doc| {
             let c = crate::cip::descriptors(x);
-            let mut v: Vec<char> = c.centres.values().chain(c.bonds.values()).copied().filter(said).collect();
+            let mut v: Vec<char> = c.all().copied().filter(said).collect();
             v.sort();
             v
         };
@@ -1075,7 +1100,7 @@ fn make(d: &Doc, centre: &[usize], central: &str, nb: &[usize], parts: &[Vec<usi
     // A configuration in the centre was worked out with markers in place of the units, and a
     // marker may rank otherwise than the unit does (P-92.1): the name stands only when it
     // reads back as the configuration drawn, judged by the substitutive names of both.
-    if ["E)-", "Z)-", "\u{39e})-", "R)-", "S)-"].iter().any(|m| central.contains(m)) {
+    if ["E)-", "Z)-", "\u{39e})-", "R)-", "S)-", "r)-", "s)-", "M)-", "P)-", "m)-", "p)-"].iter().any(|m| central.contains(m)) {
         // (Two like units may be cited either way round, so only the descriptors are compared.
         // The descriptors the name itself prints must be those of the structure as well: the
         // same double bond has one descriptor, whichever way the compound is named.)
@@ -1099,7 +1124,7 @@ fn make(d: &Doc, centre: &[usize], central: &str, nb: &[usize], parts: &[Vec<usi
             None => {
                 let all = |x: &Doc| {
                     let c = crate::cip::descriptors(x);
-                    let mut v: Vec<char> = c.centres.values().chain(c.bonds.values()).copied().collect();
+                    let mut v: Vec<char> = c.all().copied().collect();
                     v.sort();
                     v
                 };
@@ -1195,7 +1220,7 @@ fn unit_front(text: &str) -> Option<(Vec<(String, char)>, String)> {
             '\u{3be}' => '\u{39e}',
             c => c,
         };
-        if loc.is_empty() || !loc.chars().all(|c| c.is_ascii_digit()) || !matches!(letter, 'E' | 'Z' | 'R' | 'S' | '\u{39e}') {
+        if loc.is_empty() || !loc.chars().all(|c| c.is_ascii_digit()) || !matches!(letter, 'E' | 'Z' | 'R' | 'S' | 'r' | 's' | '\u{39e}') {
             return None;
         }
         items.push((loc.to_string(), letter));
@@ -1229,7 +1254,7 @@ fn unit_items(d: &Doc, part: &[usize], unit: &Doc, index: usize, pos: Option<egu
         let at: Vec<usize> = (0..unit.atoms.len()).filter(|u| map.get(u).is_some_and(|l| l == loc)).collect();
         let [u] = at[..] else { return None };
         let x = *part.get(u)?;
-        let found = if matches!(letter, 'R' | 'S') {
+        let found = if crate::cip::is_centre(*letter) {
             desc.centres.get(&x).copied()
         } else {
             let own = number(loc)?;
@@ -2018,22 +2043,43 @@ pub(crate) fn read_this(name: &str) -> bool {
 fn read_marked(name: &str) -> Option<String> {
     let lower: String = name.trim().replace("''", "″").replace('\'', "′");
     // (A name comes here in lower case, and a unit is read by its own name, descriptors and all.)
-    let lower = if lower.chars().any(|c| c.is_ascii_uppercase()) { lower } else { upper_descriptors(&lower) };
+    let uncased = !lower.chars().any(|c| c.is_ascii_uppercase());
+    let lower = if uncased { upper_descriptors(&lower) } else { lower };
     // "(1E,1′E)-1,1′-sulfanediyldi(cyclooct-1-ene)": the units' own configuration, which is
     // that of the whole compound. A unit is read with a marker where the centre goes, and a
     // marker may rank otherwise than the centre does, so the other letters are tried as well
     // and the structure that has the stated ones is kept.
     if let Some((items, units, rest)) = front_descriptors(&lower) {
-        let desc = items.iter().map(|(l, c)| format!("{l}{c}")).collect::<Vec<_>>().join(",");
-        if items.len() > 3 {
+        let n = items.len();
+        if n > 8 {
             return None;
         }
-        for mask in 0..(1usize << items.len()) {
-            let before = FLIP.with(|f| f.replace(mask));
-            let r = read_plain(rest, Some((&desc, units)));
-            FLIP.with(|f| f.set(before));
-            if r.is_some() {
-                return r;
+        // One letter otherwise than stated, or with few of them any number.
+        let masks: Vec<usize> = if n <= 3 { (0..1 << n).collect() } else { std::iter::once(0).chain((0..n).map(|j| 1 << j)).collect() };
+        // (A name that comes in small letters does not show which of them were small already,
+        // the "r" and "s" of "(1r,1′r,4r,4′r)-4,4′-methylenedi(cyclohexan-1-ol)".)
+        let chiral: Vec<usize> = (0..n).filter(|&j| matches!(items[j].1, 'R' | 'S')).collect();
+        let k = if uncased { chiral.len() } else { 0 };
+        let mut small: Vec<usize> = vec![0];
+        if k > 0 {
+            small.push((1 << k) - 1);
+            if k <= 3 {
+                small.extend(1..(1 << k) - 1);
+            }
+        }
+        for which in small {
+            let cased = items.iter().enumerate().map(|(j, (l, c))| match chiral.iter().position(|&x| x == j) {
+                Some(b) if (which >> b) & 1 == 1 => format!("{l}{}", c.to_ascii_lowercase()),
+                _ => format!("{l}{c}"),
+            });
+            let desc = cased.collect::<Vec<_>>().join(",");
+            for &mask in &masks {
+                let before = FLIP.with(|f| f.replace(mask));
+                let r = read_plain(rest, Some((&desc, units)));
+                FLIP.with(|f| f.set(before));
+                if r.is_some() {
+                    return r;
+                }
             }
         }
         return None;
@@ -2112,7 +2158,7 @@ fn front_descriptors(name: &str) -> Option<(Vec<(String, char)>, usize, &str)> {
             '\u{3be}' => '\u{39e}',
             c => c,
         };
-        if loc.is_empty() || !loc.chars().all(|c| c.is_ascii_digit()) || !matches!(letter, 'E' | 'Z' | 'R' | 'S' | '\u{39e}') || primes > 3 {
+        if loc.is_empty() || !loc.chars().all(|c| c.is_ascii_digit()) || !matches!(letter, 'E' | 'Z' | 'R' | 'S' | 'r' | 's' | '\u{39e}') || primes > 3 {
             return None;
         }
         lists[primes].push((loc.to_string(), letter));
@@ -2132,13 +2178,27 @@ fn fronted(unit_text: &str, k: usize, front: Option<(&str, usize)>) -> Option<St
     }
 }
 
+/// A descriptor and where it stands: an atom twice, or the two atoms of a double bond.
+type Lettered = ((usize, usize), char);
+
+/// Every descriptor of a structure with its place, in order; `at` gives an atom its number, or
+/// none where the atom is not asked about.
+fn lettered(d: &Doc, at: impl Fn(usize) -> Option<usize>) -> Vec<Lettered> {
+    let c = crate::cip::descriptors(d);
+    let centres = c.centres.iter().filter_map(|(&a, &l)| at(a).map(|a| ((a, a), l)));
+    let bonds = c.bonds.iter().filter_map(|(&(a, b), &l)| at(a).zip(at(b)).map(|(a, b)| ((a.min(b), a.max(b)), l)));
+    let mut out: Vec<Lettered> = centres.chain(bonds).collect();
+    out.sort();
+    out
+}
+
 /// What a unit read with its own configuration carries along: where its marker stood, the
 /// bond the marker was on, and the letters the unit must show in the finished compound.
 struct UnitMark {
     pos: egui::Pos2,
     stereo: crate::doc::Stereo,
     from_attach: bool,
-    want: Vec<char>,
+    want: Vec<Lettered>,
     /// Whether a unit that shows other letters makes the name unreadable (a configuration
     /// cited in front), or only leaves the structure without one (a descriptor inside the unit).
     strict: bool,
@@ -2165,12 +2225,11 @@ fn read_unit(unit_text: &str, locant: Option<&str>) -> Option<(Doc, usize, Optio
                 let [m] = markers[..] else { continue };
                 let a = full.neighbors(m)[0];
                 let Some(bi) = full.find_bond(m, a) else { continue };
-                let c = crate::cip::descriptors(&full);
-                let mut want: Vec<char> = c.centres.values().chain(c.bonds.values()).copied().filter(|c| *c != '\u{39e}').collect();
+                let mut want = lettered(&full, |x| (x != m).then_some(if x > m { x - 1 } else { x }));
+                want.retain(|x| x.1 != '\u{39e}');
                 if want.is_empty() {
                     continue;
                 }
-                want.sort();
                 let mark = UnitMark { pos: full.atoms[m].pos, stereo: full.bonds[bi].stereo, from_attach: full.bonds[bi].a == a, want, strict: false };
                 let keep: std::collections::BTreeSet<usize> = (0..full.atoms.len()).filter(|&x| x != m).collect();
                 let unit = full.extract(&crate::doc::Selection { atoms: keep, ..Default::default() });
@@ -2194,26 +2253,30 @@ fn read_unit(unit_text: &str, locant: Option<&str>) -> Option<(Doc, usize, Optio
         'Z' => 'E',
         'R' => 'S',
         'S' => 'R',
+        'r' => 's',
+        's' => 'r',
         x => x,
     };
     let built: Vec<(String, char)> = items.iter().enumerate().map(|(j, (l, c))| (l.clone(), if (mask >> j) & 1 == 1 { other(*c) } else { *c })).collect();
     let desc = built.iter().map(|(l, c)| format!("{l}{c}")).collect::<Vec<_>>().join(",");
     let (word, el) = [("bromo", 35u8), ("iodo", 53), ("chloro", 17), ("fluoro", 9)].into_iter().find(|w| !bare.contains(w.0))?;
     let sep = if bare.starts_with(|c: char| c.is_ascii_digit() || "([{".contains(c)) { "-" } else { "" };
-    let full = crate::iupac::with_marks(|| crate::names::name_to_structure(&format!("({desc})-{locant}-{word}{sep}{bare}")))?;
+    let text = format!("({desc})-{locant}-{word}{sep}{bare}");
+    let full = crate::iupac::with_marks(|| crate::names::name_to_structure(&text))?;
     let markers: Vec<usize> = (0..full.atoms.len()).filter(|&a| full.atoms[a].el == el && full.neighbors(a).len() == 1).collect();
     let [m] = markers[..] else { return None };
     let a = full.neighbors(m)[0];
     let bond = &full.bonds[full.find_bond(m, a)?];
     // The letters the marked unit shows, with the stated ones in place of those it was built with.
-    let c = crate::cip::descriptors(&full);
-    let mut want: Vec<char> = c.centres.values().chain(c.bonds.values()).copied().collect();
-    for (_, b) in &built {
-        let i = want.iter().position(|x| x == b)?;
-        want.remove(i);
+    // (Each at its own atom: "(1R,2S)" and "(1S,2R)" are the same letters.)
+    let own = |x: usize| (x != m).then_some(if x > m { x - 1 } else { x });
+    let mut want = lettered(&full, own);
+    let places = crate::iupac::with_marks(|| crate::iupac::stated_places(&full, &text))?;
+    for (j, (_, letter)) in items.iter().enumerate() {
+        let (a, b) = (*places.get(j)?)?;
+        let at = (own(a)?, own(b)?);
+        want.iter_mut().find(|x| x.0 == (at.0.min(at.1), at.0.max(at.1)))?.1 = *letter;
     }
-    want.extend(items.iter().map(|x| x.1));
-    want.sort();
     let mark = UnitMark { pos: full.atoms[m].pos, stereo: bond.stereo, from_attach: bond.a == a, want, strict: true };
     let keep: std::collections::BTreeSet<usize> = (0..full.atoms.len()).filter(|&x| x != m).collect();
     let unit = full.extract(&crate::doc::Selection { atoms: keep, ..Default::default() });
@@ -2257,7 +2320,7 @@ fn write_joined(out: &Doc, unit: &Doc, attach: usize, k: usize, centre_stereo: b
     if own.centres.contains_key(&attach) || own.bonds.keys().any(|b| b.0 == attach || b.1 == attach) {
         return plain;
     }
-    let mut letters: Vec<char> = own.centres.values().chain(own.bonds.values()).copied().filter(said).collect();
+    let mut letters: Vec<char> = own.all().copied().filter(said).collect();
     if letters.is_empty() {
         return plain;
     }
@@ -2270,7 +2333,7 @@ fn write_joined(out: &Doc, unit: &Doc, attach: usize, k: usize, centre_stereo: b
     let text = crate::formats::write_smiles_stereo(out);
     let Ok(back) = crate::formats::parse_smiles(&text) else { return plain };
     let c = crate::cip::descriptors(&back);
-    let mut got: Vec<char> = c.centres.values().chain(c.bonds.values()).copied().filter(said).collect();
+    let mut got: Vec<char> = c.all().copied().filter(said).collect();
     got.sort();
     if got == want { text } else { plain }
 }
@@ -2287,11 +2350,9 @@ fn finish_marked(out: &Doc, ranges: &[(usize, usize)], mark: &UnitMark) -> Optio
 
 /// Whether each unit of the finished compound shows the letters it must.
 fn units_agree(out: &Doc, ranges: &[(usize, usize)], mark: &UnitMark) -> bool {
-    let c = crate::cip::descriptors(out);
     ranges.iter().all(|&(lo, hi)| {
-        let inside = |x: usize| x >= lo && x < hi;
-        let mut v: Vec<char> = c.centres.iter().filter(|x| inside(*x.0)).map(|x| *x.1).chain(c.bonds.iter().filter(|x| inside(x.0.0) && inside(x.0.1)).map(|x| *x.1)).filter(|c| mark.strict || *c != '\u{39e}').collect();
-        v.sort();
+        let mut v = lettered(out, |x| (x >= lo && x < hi).then(|| x - lo));
+        v.retain(|x| mark.strict || x.1 != '\u{39e}');
         v == mark.want
     })
 }
@@ -2813,7 +2874,15 @@ fn substituted_carbon_centre(d: &Doc, centre: &[usize], attach: &[usize]) -> Opt
 /// chain or ring that carries all those places.
 fn marked_centre_prefix(d: &Doc, centre: &[usize], attach: &[usize], pos: Option<&[egui::Pos2]>, held: bool) -> Option<String> {
     let sel = crate::doc::Selection { atoms: centre.iter().copied().collect(), ..Default::default() };
-    let core = d.extract(&sel);
+    let mut core = d.extract(&sel);
+    // (The configuration of an axis in the centre is added to the finished name, `with_axis`.)
+    for (run, _) in crate::cip::descriptors(d).axes {
+        for end in [run[0], run[run.len() - 1]] {
+            if let Some(e) = centre.iter().position(|&x| x == end) {
+                core.bonds.iter_mut().filter(|b| b.a == e && b.order == 1).for_each(|b| b.stereo = Default::default());
+            }
+        }
+    }
     let places: Vec<usize> = attach.iter().map(|a| centre.iter().position(|c| c == a)).collect::<Option<_>>()?;
     let k = places.len();
     let ending = ["", "yl", "diyl", "triyl", "tetrayl"].get(k)?;
@@ -2872,7 +2941,9 @@ fn marked_centre_prefix(d: &Doc, centre: &[usize], attach: &[usize], pos: Option
             };
             // "dimethylsilanediyl": one kind of group needs no marks either.
             let bare: String = stem.chars().filter(|c| !matches!(c, '(' | ')')).collect();
-            let stem = if stem.matches('(').count() == 1 && ["di(", "tri(", "tetra("].iter().any(|m| stem.starts_with(m)) && crate::names::name_to_structure(&bare).is_some() { bare } else { stem };
+            // (But "di(dodecyl)silanediyl", whose groups' name starts with a numerical term.)
+            let counted = ["di(", "tri(", "tetra("].iter().find_map(|m| stem.strip_prefix(m)).and_then(|r| r.split_once(')'));
+            let stem = if stem.matches('(').count() == 1 && counted.is_some_and(|(g, _)| !crate::iupac::numeral_word(g)) && crate::names::name_to_structure(&bare).is_some() { bare } else { stem };
             return Some(format!("{stem}{ending}"));
         }
         // A ring assembly by itself, "1,1′-biphenyl": its locants may be primed, and its name
@@ -2944,6 +3015,26 @@ fn marked_centre_prefix(d: &Doc, centre: &[usize], attach: &[usize], pos: Option
         return Some(format!("{parent}-{locants}-{ending}"));
     }
     None
+}
+
+/// A prefix with like groups counted one way: "bis(…)" as "di(…)", and no marks around a word
+/// without locants ("di(dodecyl)" as "didodecyl"). Only for comparing two names of one structure.
+fn one_multiplier(p: &str) -> String {
+    let mut out = p.to_string();
+    for (complex, simple) in [("tetrakis(", "tetra("), ("pentakis(", "penta("), ("hexakis(", "hexa("), ("heptakis(", "hepta("), ("octakis(", "octa("), ("tris(", "tri("), ("bis(", "di(")] {
+        out = out.replace(complex, simple);
+    }
+    let mut from = 0;
+    while let Some(at) = out[from..].find('(').map(|x| x + from) {
+        from = at + 1;
+        let counted = ["di", "tri", "tetra", "penta", "hexa", "hepta", "octa"].iter().any(|m| out[..at].ends_with(m));
+        if let Some(end) = out[at..].find(')').map(|x| x + at).filter(|&e| counted && out[at + 1..e].chars().all(|c| c.is_ascii_alphabetic())) {
+            out.remove(end);
+            out.remove(at);
+            from = at;
+        }
+    }
+    out
 }
 
 /// A name with the locants of every list in it in one order.
@@ -3058,6 +3149,7 @@ fn free_places(d: &Doc, index: usize) -> i32 {
 
 fn mark_at(d: &mut Doc, index: usize, marker: &str, pos: Option<egui::Pos2>) -> Option<()> {
     let pos = pos.unwrap_or(d.atoms[index].pos);
+    let joint = JOINT.with(|j| j.get());
     if free_places(d, index) < 1 {
         return None;
     }
@@ -3067,14 +3159,27 @@ fn mark_at(d: &mut Doc, index: usize, marker: &str, pos: Option<egui::Pos2>) -> 
         let n3 = d.add_atom(pos, 7);
         d.atoms[n2].charge = 1;
         d.atoms[n3].charge = -1;
-        d.add_bond(index, n1, 1, Default::default())?;
+        d.add_bond(index, n1, 1, joint)?;
         d.add_bond(n1, n2, 2, Default::default())?;
         d.add_bond(n2, n3, 2, Default::default())?;
     } else {
         let x = d.add_atom(pos, element_of(marker));
-        d.add_bond(index, x, 1, Default::default())?;
+        d.add_bond(index, x, 1, joint)?;
     }
     Some(())
+}
+
+thread_local! {
+    /// The wedge on the bond to the marker that `mark_at` puts in the centre's place.
+    static JOINT: std::cell::Cell<crate::doc::Stereo> = const { std::cell::Cell::new(crate::doc::Stereo::None) };
+}
+
+/// Marks a unit with `joint` on the bond to the marker, as the bond to the centre is drawn.
+fn with_joint<T>(joint: crate::doc::Stereo, f: impl FnOnce() -> T) -> T {
+    let before = JOINT.with(|j| j.replace(joint));
+    let out = f();
+    JOINT.with(|j| j.set(before));
+    out
 }
 
 // ===========================================================================
@@ -3170,12 +3275,8 @@ fn descriptor_letters(name: &str) -> Vec<char> {
     for group in name.split('(').skip(1).filter_map(|g| g.split_once(')').map(|x| x.0)) {
         let items: Vec<&str> = group.split(',').collect();
         let letter = |i: &str| {
-            let t = i.trim_start_matches(|c: char| c.is_ascii_digit() || c.is_ascii_lowercase() || c == '\u{2032}');
-            let mut ch = t.chars();
-            match (ch.next(), ch.next()) {
-                (Some(c), None) if matches!(c, 'E' | 'Z' | 'R' | 'S' | '\u{39e}') => Some(c),
-                _ => None,
-            }
+            let (loc, c) = crate::cip::split_item(i)?;
+            ((loc.is_empty() || loc.starts_with(|c: char| c.is_ascii_digit())) && loc.chars().all(|c| c.is_ascii_digit() || c.is_ascii_lowercase() || c == '\u{2032}')).then_some(c)
         };
         let letters: Vec<char> = items.iter().filter_map(|i| letter(i)).collect();
         if letters.len() == items.len() {
@@ -4047,8 +4148,9 @@ fn centre_from_prefix(central: &str, k: usize) -> Option<(Doc, Vec<usize>)> {
     // (Which enclosing marks a group inside the prefix has says nothing: a name read with its
     // descriptors taken off keeps the square brackets that stood around them.)
     let canon = |p: &str| crate::assembly::with_primes(p).or_else(|| phenylene_as_benzene(p)).unwrap_or_else(|| p.to_string()).replace(['[', '{'], "(").replace([']', '}'], ")").replace('‴', "′′′").replace('″', "′′").replace('\'', "′").replace("-(", "(");
-    // (The places of groups alike in any order: "2′,3,3″-trimethyl" is "3,2′,3″-trimethyl".)
-    let canon = |p: &str| sorted_locants(&canon(p));
+    // (The places of groups alike in any order: "2′,3,3″-trimethyl" is "3,2′,3″-trimethyl".
+    // Nor does it say anything how like groups are counted: "didodecyl", "di(dodecyl)".)
+    let canon = |p: &str| sorted_locants(&one_multiplier(&canon(p)));
     let wanted = canon(central);
     // (A configuration that the marked centre leaves unspecified is no part of the prefix.)
     // (Nor does it matter from which end the rings of an assembly are counted:
@@ -4123,7 +4225,8 @@ fn centre_from_prefix(central: &str, k: usize) -> Option<(Doc, Vec<usize>)> {
                 if given.as_ref().is_some_and(|p| bare(p) == bare(&wanted)) {
                     return None;
                 }
-                if ["amino", "hydroxy", "phosph", "sulfanyl", "carb", "sulf"].iter().any(|w| wanted.contains(w)) && !wanted.contains("(1") && !wanted.contains("(2r") && !wanted.contains("(2s") {
+                // ("Isopropyl" and its kin are other words for the groups than the ones written here.)
+                if ["amino", "hydroxy", "phosph", "sulfanyl", "carb", "sulf", "isopropyl", "isobutyl", "sec-butyl", "neopentyl", "isopentyl", "tolyl"].iter().any(|w| wanted.contains(w)) && !wanted.contains("(1") && !wanted.contains("(2r") && !wanted.contains("(2s") {
                     literal = Some((doc, places));
                 }
             }

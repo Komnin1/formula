@@ -334,6 +334,9 @@ fn name_to_structure_stated(name: &str) -> Option<Doc> {
     if crate::iupac::reading_relative() {
         return name_to_structure_written(name);
     }
+    // The phosphorus atom's own letter, "(Rp)-", "(Sₚ)-".
+    let lettered = crate::phosphorus::centre_letters(name);
+    let name = lettered.as_deref().unwrap_or(name);
     // A peptide written with the three-letter symbols of its amino acids (P-103.3.3):
     // "Gly-Gly-Gly", "Boc-D-Ala-OMe".
     if let Some(d) = crate::peptide::read(name) {
@@ -386,6 +389,16 @@ fn name_to_structure_written(name: &str) -> Option<Doc> {
     if let Some(d) = retained_diacid_ester(name) {
         return Some(d);
     }
+    // "(R)-{ethyl methyl [2-chloro-2-(…)ethyl]phosphonate}": a letter before the marks is that
+    // of the atom the name is built on, whatever else in the compound could take it.
+    let bare = name.trim();
+    if bare.ends_with([')', ']', '}']) && (bare.contains(")-(") || bare.contains(")-[") || bare.contains(")-{")) {
+        if let Some((plain, true)) = crate::readwords::unwrapped(name) {
+            if let Some(d) = crate::iupac::with_own_only(|| name_to_structure_written(&plain)) {
+                return Some(d);
+            }
+        }
+    }
     // Where a name does not read with its descriptors in place, it is read without them; they
     // are drawn afterwards all the same.
     let d = name_to_structure_plain(name).or_else(|| {
@@ -405,7 +418,11 @@ fn name_to_structure_written(name: &str) -> Option<Doc> {
     .or_else(|| crate::iupac::methane_suffixes_structure(name))
     .or_else(|| plain_o_ester(name))
     .or_else(|| n_amino_acid(name))
-    .or_else(|| crate::aminoacid::derivative(name))?;
+    .or_else(|| crate::aminoacid::derivative(name));
+    let Some(d) = d else {
+        let (plain, _) = crate::readwords::unwrapped(name)?;
+        return crate::iupac::with_own_only(|| name_to_structure_written(&plain));
+    };
     // The configuration the name states, drawn onto what it describes (P-91).
     Some(crate::iupac::apply_name_descriptors(&d, name))
 }
@@ -1039,6 +1056,11 @@ fn name_to_structure_plain(name: &str) -> Option<Doc> {
             return Some(d);
         }
     }
+    if name.contains("diyl ") {
+        if let Some(d) = crate::readwords::cyclic_ester(name) {
+            return Some(d);
+        }
+    }
     if name.contains(['[', '(']) && name.chars().any(|c| "⁰¹²³⁴⁵⁶⁷⁸⁹".contains(c)) {
         if let Some(d) = labelled_ion_structure(name) {
             return Some(d);
@@ -1184,9 +1206,7 @@ fn ez_of(name: &str) -> Vec<String> {
         let Some((inner, _)) = part.split_once(")-") else { continue };
         let items: Vec<&str> = inner.split(',').collect();
         let stereo = |t: &str| {
-            let t = t.trim_start_matches(|c: char| c.is_ascii_digit() || c == '′' || c == '\'');
-            let t = if t.len() == 2 && t.starts_with(|c: char| ('a'..='h').contains(&c)) { &t[1..] } else { t };
-            matches!(t, "E" | "Z" | "R" | "S" | "\u{39e}")
+            crate::cip::split_item(t).is_some_and(|(l, _)| l.is_empty() || l.starts_with(|c: char| c.is_ascii_digit()) && l.chars().all(|c| !c.is_ascii_uppercase()))
         };
         if items.iter().all(|t| stereo(t)) {
             out.extend(items.iter().filter(|t| t.ends_with('E') || t.ends_with('Z')).map(|t| t.to_string()));
@@ -2503,13 +2523,17 @@ pub fn italic_positions(name: &str) -> Vec<usize> {
                         // "4aR": the letter of the locant.
                         let it = if it.len() > 1 && it.starts_with(|x: char| x.is_ascii_lowercase()) && it[1..].starts_with(|x: char| x.is_ascii_uppercase()) { &it[1..] } else { it };
                         let it = it.trim_start_matches(['′', '\'']);
-                        matches!(it, "R" | "S" | "E" | "Z" | "RS" | "SR" | "r" | "s" | "M" | "P" | "\u{39e}" | "\u{3be}")
+                        let it = it.trim_start_matches(|x: char| "⁰¹²³⁴⁵⁶⁷⁸⁹".contains(x));
+                        matches!(it, "R" | "S" | "E" | "Z" | "RS" | "SR" | "r" | "s" | "M" | "P" | "seqCis" | "seqTrans" | "\u{39e}" | "\u{3be}")
+                            // (With a locant: "(m)" and "(p)" are places on a ring.)
+                            || matches!(it, "m" | "p") && inner != it
                     })
                     && c.get(k + 1 + len + 1).is_none_or(|x| matches!(x, '-' | ' ' | ')' | ']'));
                 if ok {
                     // The descriptor letters only, not a locant's "a" ("3aR").
                     for j in k + 1..k + 1 + len {
-                        if c[j].is_ascii_uppercase() || (matches!(c[j], 'r' | 's') && matches!(c[j + 1], ',' | ')')) {
+                        let word = |w: &str| (0..w.len()).any(|i| j >= i && c[j - i..].iter().take(w.len()).copied().eq(w.chars()));
+                        if c[j].is_ascii_uppercase() || (matches!(c[j], 'r' | 's' | 'm' | 'p') && matches!(c[j + 1], ',' | ')')) || word("seqCis") || word("seqTrans") {
                             out.push(j);
                         }
                     }

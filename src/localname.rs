@@ -293,7 +293,25 @@ fn whole(g: &Grammar, name: &str) -> Option<String> {
             _ => return None,
         });
     }
-    (g.whole)(name)
+    (g.whole)(name).or_else(|| (g.whole)(&former_wording(name)?))
+}
+
+/// The name without the marks that English puts around a word after a multiplier or a letter
+/// and the other languages do not: "ethane-1,2-diyl di(octadecanoate)" → "… dioctadecanoate",
+/// "S-(2-hydroxyethyl) ethanethioate" → "S-2-hydroxyethyl …". Not where multiplier and word
+/// would run into another number, "tri(decanoate)".
+fn former_wording(name: &str) -> Option<String> {
+    let word = |w: &str| -> Option<String> {
+        if let Some(inner) = w.strip_prefix("S-").and_then(crate::iupac::enclosure_inner) {
+            return Some(format!("S-{inner}"));
+        }
+        let (times, of) = w.strip_suffix(')')?.split_once('(')?;
+        let plain = (of.ends_with("ate") || of.ends_with("yl")) && of.chars().all(|c| c.is_ascii_lowercase());
+        let fits = plain && (times == "di" || matches!(times, "tri" | "tetra") && !of.starts_with("dec"));
+        fits.then(|| format!("{times}{of}"))
+    };
+    let new = name.split(' ').map(|w| word(w).unwrap_or_else(|| w.to_string())).collect::<Vec<_>>().join(" ");
+    (new != name).then_some(new)
 }
 
 /// One name (of a salt, or of a formula written as text) in the language `g`, or in English.

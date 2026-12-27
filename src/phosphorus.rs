@@ -965,6 +965,21 @@ fn phosphine(plain: &str) -> Option<String> {
     Some(format!("P{}{}", said.map(|x| format!("({})", x.0)).unwrap_or_default(), gs.iter().map(|g| format!("({g})")).collect::<String>()))
 }
 
+/// "(Rp)-", "(Sₚ,2R)-": the letter of a phosphorus centre as many authors write it, without
+/// its mark. (On a ferrocene or a cyclophane that says something else, planar chirality.)
+pub(crate) fn centre_letters(name: &str) -> Option<String> {
+    if !name.contains("phosph") || name.contains("ferrocen") || name.contains("phane-") || name.contains("cyclophane") {
+        return None;
+    }
+    let mut out = name.to_string();
+    for (a, b) in [("Rp", "R"), ("Sp", "S"), ("RP", "R"), ("SP", "S"), ("R\u{209a}", "R"), ("S\u{209a}", "S")] {
+        for (o, c) in [("(", ")-"), ("(", ","), (",", ")-"), (",", ",")] {
+            out = out.replace(&format!("{o}{a}{c}"), &format!("{o}{b}{c}"));
+        }
+    }
+    (out != name).then_some(out)
+}
+
 /// The spellings of papers in the words the readers know: "α-hydroxybenzylphosphonate",
 /// "(dimethylphosphono)acetate", "phenanthren-9-yldiphenylphosphine", "…propyl]-phosphonate",
 /// "bis(4-cyanophenyl)phosphate".
@@ -972,6 +987,12 @@ pub(crate) fn spelled(s: &str) -> String {
     let mut s = alpha_places(s);
     if !s.contains("phosph") {
         return s;
+    }
+    // "O,O′-diethyl dithiophosphate": the phosphorodithioic acid, by an older name.
+    for (a, b) in [("dithiophosphate", "phosphorodithioate"), ("trithiophosphate", "phosphorotrithioate"), ("dithiophosphoric", "phosphorodithioic")] {
+        if let Some(k) = s.find(a).filter(|&k| k == 0 || s[..k].ends_with([' ', ')'])) {
+            s = format!("{}{b}{}", s[..k].replace("o,o'-", "o,o-").replace("o,o′-", "o,o-").replace("s,s'-", "s,s-").replace("s,s′-", "s,s-"), &s[k + a.len()..]);
+        }
     }
     for (a, b) in [("dihydrogenphosphate", "dihydrogen phosphate"), ("hydrogenphosphate", "hydrogen phosphate")] {
         if !s.contains("dihydrogen phosphate") {

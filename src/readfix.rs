@@ -1023,7 +1023,9 @@ fn methylene(s: &str) -> String {
     while let Some(k) = rest.find("methylene") {
         let after = &rest[k + 9..];
         out.push_str(&rest[..k]);
-        if after.starts_with("bis") || after.starts_with("dioxy") || after.starts_with("di") {
+        // (The middle piece between two like parts, whose marks end here: "(phenylmethylene)bis".)
+        let joins = |t: &str| t.starts_with("bis") || t.starts_with("di");
+        if joins(after) || after.strip_prefix([')', ']', '}']).is_some_and(joins) {
             out.push_str("methylene");
         } else {
             out.push_str("methylidene");

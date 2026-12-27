@@ -13,6 +13,40 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.193
+
+Configuration that earlier versions left out of a name, or lost in reading one, is kept now: centres on sulfur, phosphorus and nitrogen, centres that only the configuration around them makes (r and s), and axes, as in allenes and crowded biaryls (M and P). Of the 66 preferred names of the IUPAC recommendations of 2013 that lost a descriptor in 0.0.191, 58 come back letter for letter.
+
+Structure to Name:
+
+- Centres on sulfur, phosphorus and nitrogen: "(S)-2-methylpropane-2-sulfinamide", "1-[(S)-methanesulfinyl]-4-methylbenzene", "(S)-(ethyl methyl phenyl phosphate)", "S-methyl (R)-[methyl(phenyl)phosphinothioate]", "(R)-ethyl(methyl)(phenyl)sulfanium chloride", "(R)-N-ethyl-N-methylaniline N-oxide". Where the letter could be taken for a carbon atom's, the rest of the name is enclosed: "(S)-(pentane-2-sulfinamide)", "(S)-(butan-2-yl ethyl methylphosphonate)".
+- r and s, for a centre between two branches that differ only in configuration: "(1r,4r)-4-ethylcyclohexan-1-ol" (the trans isomer), "(3R,4s,5S)-3,5-dichloroheptan-4-ol". Xylitol and ribitol are told apart by them, and have their usual names beside the systematic one.
+- Axes: "(2M)-hexa-2,3-diene", "(1M)-[1,1′-binaphthalene]-2,2′-diol" (known as (R)-BINOL), "[(1P)-[1,1′-binaphthalene]-2,2′-diyl]bis(diphenylphosphane)" (known as (S)-BINAP). Draw one wedged or hashed bond at the axis, in one of the two rings; each ring needs a group beside the axis.
+- A double bond that joins a group has its descriptor in front, with those of the parent: "(3Z)-3-ethylidene-5-methylhexan-2-one" (was "3-[(Z)-ethylidene]-5-methylhexan-2-one"), "(2Z)-2-benzylidenecyclopentan-1-one", "(1Z,2E)-1,2-diethylidenecyclohexane". On a nitrogen atom it stays with its group.
+- A double bond that has two forms only because of the centres beside it: "(3seqCis,5R)-5-bromo-4-[(1S)-1-bromopropyl]hept-3-ene" (the "3seqCis" was left out).
+- Double bonds side by side in a large ring keep their descriptors: "(1E,3Z)-cycloicosa-1,3-diene".
+- Two like parts with configuration in a ring are named together: "(1R,1′R,3S,3′S)-3,3′-oxydi(cyclohexan-1-ol)" (was "(1R,3S)-3-[(1S,3R)-3-hydroxycyclohexyloxy]cyclohexan-1-ol").
+- "di", "tri" and "bis", "tris" follow the IUPAC rule throughout. A group whose name begins with a number word is set off by marks: "tri(decyl)phosphane" (was "tridecylphosphane", which is another compound), "1,4-di(dodecyl)benzene", "trihexyl(tetradecyl)phosphanium". A group without substituents takes "di" even where its name has locants or a descriptor: "ethane-1,2-diyl di(prop-2-enoate)", "N,N-di[(2S)-butan-2-yl]acetamide" (both had "bis").
+- Partial esters of the thiophosphoric acids, and their salts, have their class names: "S-benzyl O,O-diethyl phosphorodithioate", "sodium O,O-diethyl phosphorothioate".
+- Marks in the names of esters: "S-(2-hydroxyethyl) ethanethioate" (was "S-2-hydroxyethyl ethanethioate"), "propan-2-yl methylphosphonofluoridate" (was "(propan-2-yl) methylphosphonofluoridate"). A substituted ring before "oxy" is enclosed when it has a descriptor too: "4-{[(1r,4r)-4-methylcyclohexyl]oxy}benzoic acid".
+- "ethenylidene" as a group: "4-ethenylideneheptane" (the longer chain comes before the double bonds; was "3-propylhexa-1,2-diene").
+- "[1,1′-bi(cyclopentan)]-2-ol", without the "e" before "-2-ol".
+
+Name to Structure:
+
+- All of the names above, and the same compounds as other authors write them: "(R)-1,1'-bi-2-naphthol", "(S)-BINAP", "(R)-hexa-2,3-diene", "trans-4-ethylcyclohexan-1-ol", "(Rp)-O-ethyl O-phenyl methylphosphonothioate", "2-[(S)-(4-methoxybenzyl)sulfinyl]-1H-benzimidazole".
+- The ester of a diol and one acid is a ring: "ethane-1,2-diyl carbonate", "propane-1,3-diyl sulfate", "1,1'-binaphthyl-2,2'-diyl hydrogen phosphate". Such names were read as open chains with a charge.
+- "1,1'-bi-2-naphthol" and names like it have the group on both rings; one of the two used to be lost.
+- "bi(cyclohexyl)", "4,4'-dipropyl-1,1'-bi(cyclohexyl)".
+- Older words for the piece between two like parts: "4,4'-isopropylidenediphenol", "4,4'-ethylidenebisphenol", "1,1'-vinylidenebis(4-chlorobenzene)", "3,3'-benzylidenebis(1H-indole)"; and for the groups on it: "4,4'-(2,5-diisopropyl-1,4-phenylene)dibenzaldehyde", "3,3'-(1-isopropyl-1H-pyrazole-3,5-diyl)dianiline".
+
+SMILES:
+
+- The marks of sulfur and phosphorus centres ("[S@]", "[P@@]") are read and written.
+- Double bonds side by side in a large ring keep their marks ("C1CCCCCCCCCCCCCCC/C=C/C=C/1"); one of the two used to become unspecified, as in many macrolides.
+
+Helicenes, and planar chirality as in ferrocenes and cyclophanes, are still named without a descriptor. The other languages keep their former wording where they have no marks for "di(…)".
+
 ## 0.0.192
 
 Phane names, the IUPAC names for rings joined into a large ring or a long row, are given and read; and the charge of a metal salt stays where it is drawn.

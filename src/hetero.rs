@@ -487,6 +487,12 @@ pub fn stem(name: &str) -> std::borrow::Cow<'_, str> {
     if let Some(head) = name.strip_suffix("e]") {
         return format!("{}]", head).into();
     }
+    // And a ring assembly in the ring its marks hold: "[1,1′-bi(cyclohexane)]" → "…cyclohexan)]".
+    if name.contains("-bi(") {
+        if let Some((head, close)) = [")]", ")"].iter().find_map(|c| Some((name.strip_suffix(c)?.strip_suffix('e')?, *c))) {
+            return format!("{head}{close}").into();
+        }
+    }
     name.strip_suffix('e').unwrap_or(name).into()
 }
 

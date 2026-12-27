@@ -502,13 +502,9 @@ pub(crate) fn host_prefix(l: &Doc, group: &[usize], attach: usize, order: u8) ->
     c.bonds.push(bond(0, map[&attach], order));
     let (name, _) = crate::assembly::without(|| crate::iupac::structure_to_name_raw(&c))?;
     let p = name.strip_suffix(word)?;
+    // (The host's own C=C has no E/Z in the ligand.)
+    let p = ["(2\u{39e})-", "(2E)-", "(2Z)-", "(\u{39e})-", "(E)-", "(Z)-"].iter().find_map(|w| p.strip_prefix(w)).filter(|_| order == 2).unwrap_or(p);
     let p = p.strip_prefix(loc).unwrap_or(p);
-    // The host's own C=C has no E/Z in the ligand: "[(E)-1,3-dimethyl-…ylidene]" loses it.
-    let p = match p.strip_prefix('(').or_else(|| p.strip_prefix('[')).or_else(|| p.strip_prefix('{')) {
-        Some(inner) if inner.starts_with("(E)-") || inner.starts_with("(Z)-") => format!("({}", &inner[4..]),
-        _ => p.to_string(),
-    };
-    let p = p.as_str();
     (!p.is_empty() && !p.ends_with('-')).then(|| p.to_string())
 }
 

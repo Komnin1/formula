@@ -79,6 +79,8 @@ fn item_kind(item: &str) -> Option<u8> {
         (l, 2)
     } else if let Some(l) = body.strip_suffix(['R', 'S']) {
         (l, if star { 1 } else { 0 })
+    } else if let Some(l) = ["seqCis", "seqTrans"].iter().find_map(|w| body.strip_suffix(w)).or_else(|| body.strip_suffix(['M', 'P', 'm', 'p']).filter(|l| !l.is_empty() || !body.starts_with(['m', 'p']))) {
+        (l, 3)
     } else if let Some(l) = body.strip_suffix("EZ").or_else(|| body.strip_suffix("ZE")).or_else(|| body.strip_suffix(['E', 'Z', 'r', 's', '\u{39e}', '\u{3be}'])) {
         (l, 3)
     } else {

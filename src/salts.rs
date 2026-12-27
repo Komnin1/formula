@@ -559,7 +559,7 @@ fn without_stereo(name: &str) -> String {
             && inner.split(',').all(|t| {
                 let t = t.trim().trim_start_matches(|ch: char| ch.is_ascii_digit() || ch == '′' || ch == '\'');
                 let t = if t.len() == 2 && t.starts_with(|ch: char| ('a'..='h').contains(&ch.to_ascii_lowercase())) { &t[1..] } else { t };
-                matches!(t.to_ascii_uppercase().as_str(), "R" | "S" | "E" | "Z" | "\u{39e}" | "\u{3be}")
+                matches!(t.to_ascii_uppercase().as_str(), "R" | "S" | "E" | "Z" | "M" | "P" | "SEQCIS" | "SEQTRANS" | "\u{39e}" | "\u{3be}")
             });
         out.push_str(&rest[..o]);
         rest = if stereo { &rest[c + 2..] } else {
@@ -1163,8 +1163,10 @@ pub(crate) fn with_uncounted_anions<T>(f: impl FnOnce() -> T) -> T {
     f()
 }
 
-/// An anion's name with its number: "diacetate", "tribenzoate" for a name with nothing in
-/// front of its parent, "bis(chloroacetate)", "tris(3-carboxypropanoate)" for any other.
+/// An anion's name with its number: "diacetate", "tribenzoate", "dimethanesulfonate" for an
+/// acid with nothing on its parent hydride, in marks where the name has locants or starts with
+/// a numerical term ("di(prop-2-enoate)", "di[(2E)-but-2-enoate]", "di(octadecanoate)", P-16.3.4),
+/// "bis(chloroacetate)", "tris(3-carboxypropanoate)" for a substituted one.
 pub(crate) fn multiplied_anion(name: &str, n: usize) -> String {
     let stem = name.strip_suffix("carboxylate").unwrap_or(name);
     let plain = name.chars().all(|c| c.is_ascii_lowercase())
@@ -1177,7 +1179,10 @@ pub(crate) fn multiplied_anion(name: &str, n: usize) -> String {
         && !name.ends_with("telluroate")
         && !["chloro", "bromo", "fluoro", "iodo", "hydroxy", "amino", "nitro", "oxo", "cyano", "sulfanyl", "cyclo", "di", "tri", "tetra"].iter().any(|w| stem.contains(w));
     let (simple, complex) = (["", "", "di", "tri", "tetra", "penta", "hexa"], ["", "", "bis", "tris", "tetrakis", "pentakis", "hexakis"]);
+    let bare = crate::iupac::without_descriptors(name);
+    let plain = plain || (bare != name || !name.ends_with("thioate")) && crate::iupac::unsubstituted_acid(&bare);
     match (plain, simple.get(n), complex.get(n)) {
+        (true, Some(w), _) if name.contains(|c: char| !c.is_ascii_lowercase()) || crate::iupac::numeral_word(name) => crate::iupac::nest_enclosures(&format!("{w}({name})")),
         (true, Some(w), _) => format!("{w}{name}"),
         (false, _, Some(w)) => crate::iupac::nest_enclosures(&format!("{w}({name})")),
         _ => name.to_string(),
@@ -1185,9 +1190,9 @@ pub(crate) fn multiplied_anion(name: &str, n: usize) -> String {
 }
 
 /// A counted anion word taken apart: "diacetate" gives (2, "acetate"), "bis(chloroacetate)"
-/// (2, "chloroacetate").
+/// (2, "chloroacetate"), "di(prop-2-enoate)" (2, "prop-2-enoate").
 pub(crate) fn counted_anion(words: &str) -> Option<(u32, &str)> {
-    [("bis", 2u32), ("tris", 3), ("tetrakis", 4), ("pentakis", 5), ("hexakis", 6)]
+    [("bis", 2u32), ("tris", 3), ("tetrakis", 4), ("pentakis", 5), ("hexakis", 6), ("di", 2), ("tri", 3), ("tetra", 4), ("penta", 5), ("hexa", 6)]
         .iter()
         .find_map(|(p, n)| {
             let r = words.strip_prefix(p)?;
@@ -1323,6 +1328,21 @@ fn name_anion(p: &Doc, q: i32) -> Option<String> {
     if p.atoms.iter().any(|a| a.el == 26) && p.atoms.iter().any(|a| a.el == elements::C) {
         return crate::names::ionic_ferrocene(p).filter(|n| n.ends_with("ate"));
     }
+    // An ester's anion with sulfur in place of oxygen, "O-methyl phenylphosphonothioate", and one
+    // whose phosphorus or sulfur atom has a configuration: the namer writes those as they are.
+    let own_centre = p.bonds.iter().any(|b| matches!(b.stereo, crate::doc::Stereo::Wedge | crate::doc::Stereo::Hash) && crate::cip::hetero_centre(p, b.a).is_some());
+    let thio_ester = p.atoms.iter().filter(|a| matches!(a.el, 15 | 33)).count() == 1
+        && p.bonds.iter().any(|b| matches!((p.atoms[b.a].el, p.atoms[b.b].el), (15 | 33, 16 | 34 | 52) | (16 | 34 | 52, 15 | 33)))
+        && p.atoms.iter().all(|a| a.charge <= 0);
+    if own_centre || thio_ester {
+        let ends = |n: &str| {
+            let n = n.trim_end_matches([')', ']', '}']);
+            if own_centre { n.ends_with("ate") || n.ends_with("ite") } else { n.contains(' ') && ["thioate", "selenoate", "telluroate"].iter().any(|w| n.ends_with(w)) }
+        };
+        if let Some(n) = crate::iupac::structure_to_name(p).filter(|n| ends(n)) {
+            return Some(n);
+        }
+    }
     // An anion the namer writes with its charge: "(4-phenoxyphenyl)phosphonofluoridodithioate".
     if q == 1 {
         if let Some(n) = crate::iupac::structure_to_name(p).filter(|n| n.ends_with("fluoridodithioate") || n.ends_with(" sulfate") || n.ends_with(" phosphate")) {
@@ -1366,9 +1386,10 @@ fn name_anion(p: &Doc, q: i32) -> Option<String> {
         }
     }
     // A thio suffix set off in parentheses, "propane(dithioic acid)", is read here without the
-    // closing one, which goes back on the anion: "propane(dithioate)".
-    let set_off = iupac.as_deref().is_some_and(|n| n.ends_with("ic acid)"));
-    let pick = [iupac.as_deref().map(|n| if set_off { &n[..n.len() - 1] } else { n }), trivial.as_deref()].into_iter().flatten().find(|n| n.ends_with(" acid") || n.ends_with("-acid")).map(str::to_string);
+    // closing one, which goes back on the anion: "propane(dithioate)"; so is a name enclosed for
+    // its configuration, "(R)-[methyl(phenyl)phosphinothioic acid]".
+    let set_off = iupac.as_deref().and_then(|n| [")", "]", "}"].into_iter().find(|c| n.strip_suffix(c).is_some_and(|m| ["ic acid", "ous acid", "-acid"].iter().any(|w| m.ends_with(w))))).unwrap_or("");
+    let pick = [iupac.as_deref().map(|n| n.strip_suffix(set_off).unwrap_or(n)), trivial.as_deref()].into_iter().flatten().find(|n| n.ends_with(" acid") || n.ends_with("-acid")).map(str::to_string);
     // The charge must sit on the group the name turns into "-ate": a sulfonate's O on S, a
     // carboxylate's or phenolate's O on C ("sodium 4-sulfophenolate" is the phenol's salt).
     let on = match pick.as_deref() {
@@ -1405,13 +1426,13 @@ fn name_anion(p: &Doc, q: i32) -> Option<String> {
         if a == "tartaric acid" {
             "tartrate".to_string()
         } else if let Some(s) = a.strip_suffix("ic acid") {
-            format!("{}ate{}", s, if set_off { ")" } else { "" })
+            format!("{s}ate{set_off}")
         } else if let Some(s) = [" S-acid", " O-acid", " Se-acid", " Te-acid"].iter().find_map(|w| a.strip_suffix(w)).and_then(|s| s.strip_suffix("ic")) {
             // A thio acid names the atom with its hydrogen, its anion does not:
             // "ethanethioic S-acid", "sodium ethanethioate" (P-65.6.2.1).
-            format!("{}ate", s)
+            format!("{s}ate{set_off}")
         } else if let Some(s) = a.strip_suffix("ous acid") {
-            format!("{}ite", s)
+            format!("{s}ite{set_off}")
         } else {
             return None;
         }

@@ -1,11 +1,11 @@
 //! Stereodescriptors by the Cahn–Ingold–Prelog (CIP) rules, worked out from the drawing:
-//! R/S for stereocentres drawn with a wedged or hashed bond, E/Z for double bonds.
+//! R/S (r/s) for stereocentres drawn with a wedged or hashed bond, E/Z for double bonds.
 //!
-//! Priorities follow rule 1 (higher atomic number first), explored sphere by sphere through
-//! the hierarchical digraph: multiple bonds add duplicate atoms, ring closures end in
-//! duplicates, and implicit hydrogens count as atomic number 1.
+//! This module reads what the drawing says of each centre and each double bond; the order of
+//! the groups on them, by all five rules, is worked out in `digraph`.
 
 use crate::chem;
+use crate::digraph::{self, Shape, Skeleton};
 use crate::doc::{Doc, Stereo};
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
@@ -19,27 +19,127 @@ pub const UNDEFINED: char = '\u{39e}';
 pub struct Descriptors {
     pub centres: HashMap<usize, char>,
     pub bonds: HashMap<(usize, usize), char>,
+    /// The axes of chirality with M or P (m, p): the atoms from one end to the other, of a run
+    /// of an even number of double bonds or of the bond between two rings.
+    pub axes: Vec<(Vec<usize>, char)>,
 }
 
 impl Descriptors {
     pub fn count(&self) -> usize {
-        self.centres.len() + self.bonds.len()
+        self.centres.len() + self.bonds.len() + self.axes.len()
+    }
+    /// Every letter there is.
+    pub fn all(&self) -> impl Iterator<Item = &char> {
+        self.centres.values().chain(self.bonds.values()).chain(self.axes.iter().map(|x| &x.1))
+    }
+    /// The letter of the axis that has these two end atoms.
+    pub fn axis(&self, run: &[usize]) -> Option<char> {
+        let (a, b) = (run[0], run[run.len() - 1]);
+        self.axes.iter().find(|x| (x.0[0], x.0[x.0.len() - 1]) == (a, b) || (x.0[x.0.len() - 1], x.0[0]) == (a, b)).map(|x| x.1)
     }
     pub fn bond(&self, a: usize, b: usize) -> Option<char> {
         self.bonds.get(&(a.min(b), a.max(b))).copied()
     }
 }
 
-struct Graph {
-    z: Vec<u8>,
-    adj: Vec<Vec<(usize, u8)>>,
-    h: Vec<u8>,
-    /// What an implicit hydrogen counts as (its atomic number, 1; in `masses`, its rank).
-    hz: u8,
-    /// The same graph with each atom ranked by atomic number and then by mass number, for
-    /// rule 2: of two atoms alike by rule 1, the higher mass number comes first. Only where
-    /// the drawing has isotope labels.
-    masses: Option<Box<Graph>>,
+/// Whether a letter is that of a stereocentre: R, S, or r and s where it is pseudoasymmetric.
+pub fn is_centre(c: char) -> bool {
+    matches!(c, 'R' | 'S' | 'r' | 's')
+}
+
+/// Whether a letter states the configuration of a double bond: E, Z, or the two that stand for
+/// "seqCis" and "seqTrans".
+pub fn is_double(c: char) -> bool {
+    matches!(c, 'E' | 'Z' | digraph::SEQ_CIS | digraph::SEQ_TRANS)
+}
+
+/// Whether a letter is that of an axis of chirality: M, P, or m and p where it is
+/// pseudoasymmetric (P-92.1.2.2.1).
+pub fn is_axis(c: char) -> bool {
+    matches!(c, 'M' | 'P' | 'm' | 'p')
+}
+
+/// The letter of an axis that a name states in the older way, by R or S (P-93.4.2.2: Ra is M,
+/// Sa is P).
+pub fn axis_letter(c: char) -> char {
+    match c {
+        'R' => 'M',
+        'S' => 'P',
+        'r' => 'm',
+        's' => 'p',
+        c => c,
+    }
+}
+
+/// A descriptor as a name writes it.
+pub fn written(c: char) -> String {
+    match c {
+        digraph::SEQ_CIS => "seqCis".into(),
+        digraph::SEQ_TRANS => "seqTrans".into(),
+        c => c.to_string(),
+    }
+}
+
+/// One item of a descriptor group cut into its locant and its letter: "2R", "4as", "1seqCis",
+/// "1′\u{39e}". None where it ends in no descriptor.
+pub fn split_item(item: &str) -> Option<(&str, char)> {
+    for (w, c) in [("seqCis", digraph::SEQ_CIS), ("seqTrans", digraph::SEQ_TRANS), ("seqcis", 'Z'), ("seqtrans", 'E')] {
+        if let Some(loc) = item.strip_suffix(w) {
+            return Some((loc, c));
+        }
+    }
+    // The older descriptors of an axis: "Ra", "1Sa", "aR".
+    for (w, c) in [("Ra", 'M'), ("Sa", 'P'), ("R\u{2090}", 'M'), ("S\u{2090}", 'P')] {
+        if let Some(loc) = item.strip_suffix(w) {
+            return Some((loc, c));
+        }
+    }
+    match item {
+        "aR" => return Some(("", 'M')),
+        "aS" => return Some(("", 'P')),
+        _ => {}
+    }
+    let letter = item.chars().last()?;
+    let loc = &item[..item.len() - letter.len_utf8()];
+    match letter {
+        '\u{3be}' => Some((loc, UNDEFINED)),
+        UNDEFINED | 'R' | 'S' | 'r' | 's' | 'E' | 'Z' | 'M' | 'P' => Some((loc, letter)),
+        // (Not without a locant: "(m)-", "(p)-" are the places on a ring.)
+        'm' | 'p' if !loc.is_empty() => Some((loc, letter)),
+        _ => None,
+    }
+}
+
+/// Whether a stated letter is the one found. Many authors write R and S for a pseudoasymmetric
+/// centre too, and a name typed in small letters has r and s for any.
+pub fn agrees(stated: char, found: char) -> bool {
+    stated == found || usual(stated) == usual(found)
+}
+
+/// The letter most authors would write: R and S for r and s, Z and E for "seqCis" and
+/// "seqTrans".
+pub fn usual(c: char) -> char {
+    match c {
+        'r' => 'R',
+        's' => 'S',
+        'm' => 'M',
+        'p' => 'P',
+        digraph::SEQ_CIS => 'Z',
+        digraph::SEQ_TRANS => 'E',
+        c => c,
+    }
+}
+
+/// The order of descriptors where the lower locant is open (P-31.1.4.3.4): R, Z, M and r come
+/// before S, E, P and s.
+pub fn rank(c: char) -> u32 {
+    match c {
+        'R' | 'Z' | 'M' => 0,
+        'r' | 'm' | digraph::SEQ_CIS => 1,
+        'S' | 'E' | 'P' => 2,
+        's' | 'p' | digraph::SEQ_TRANS => 3,
+        _ => 4,
+    }
 }
 
 /// A hydrogen isotope set aside while its compound is named: the atom it is on (by its place
@@ -125,7 +225,7 @@ pub fn with_set_aside(d: &Doc) -> Option<Doc> {
 
 /// Twice the mass number of a labelled atom; for an unlabelled one, the same from its atomic
 /// weight, set just above or below the nearest mass number as the weight is.
-fn mass_rank(el: u8, isotope: u16) -> u16 {
+pub fn mass_rank(el: u8, isotope: u16) -> u16 {
     if isotope != 0 {
         return isotope * 2;
     }
@@ -134,165 +234,13 @@ fn mass_rank(el: u8, isotope: u16) -> u16 {
     (2.0 * r) as u16 + u16::from(w > r) - u16::from(w < r && r > 0.0)
 }
 
-#[derive(Clone)]
-struct Node {
-    /// usize::MAX for a hydrogen.
-    atom: usize,
-    z: u8,
-    dup: bool,
-    /// The path from the centre, ending with this atom.
-    path: Vec<usize>,
-    /// Its rank among the atoms of its sphere: what stands on the way to it from the centre,
-    /// sphere by sphere, so that the atoms of a sphere are looked at in the order the hierarchy
-    /// gives them and not in the order they happen to be stored.
-    key: Vec<u8>,
-}
-
-impl Graph {
-    fn new(d: &Doc) -> Graph {
-        let n = d.atoms.len();
-        let mut adj = vec![Vec::new(); n];
-        for b in &d.bonds {
-            let o = b.order.clamp(1, 3);
-            adj[b.a].push((b.b, o));
-            adj[b.b].push((b.a, o));
-        }
-        let z: Vec<u8> = d.atoms.iter().map(|a| a.el).collect();
-        let h: Vec<u8> = (0..n).map(|i| d.implicit_h(i).max(0) as u8).collect();
-        let mut masses = None;
-        if d.atoms.iter().any(|a| a.isotope != 0) {
-            let pair = |a: &crate::doc::Atom| (a.el, mass_rank(a.el, a.isotope));
-            let mut all: Vec<(u8, u16)> = d.atoms.iter().map(pair).chain(std::iter::once((1, mass_rank(1, 0)))).collect();
-            all.sort();
-            all.dedup();
-            if all.len() < 250 {
-                let rank = |p: (u8, u16)| all.iter().position(|x| *x == p).map_or(0, |k| k as u8 + 1);
-                masses = Some(Box::new(Graph { z: d.atoms.iter().map(|a| rank(pair(a))).collect(), adj: adj.clone(), h: h.clone(), hz: rank((1, mass_rank(1, 0))), masses: None }));
-            }
-        }
-        Graph { z, adj, h, hz: 1, masses }
-    }
-
-    fn children(&self, node: &Node) -> Vec<Node> {
-        if node.dup || node.atom == usize::MAX {
-            return Vec::new();
-        }
-        let a = node.atom;
-        let parent = if node.path.len() >= 2 { Some(node.path[node.path.len() - 2]) } else { None };
-        let mut out = Vec::new();
-        let dup = |x: usize| Node { atom: x, z: self.z[x], dup: true, path: Vec::new(), key: Vec::new() };
-        for &(nb, ord) in &self.adj[a] {
-            if Some(nb) == parent {
-                // The other half of a multiple bond to the parent.
-                for _ in 1..ord {
-                    out.push(dup(nb));
-                }
-                continue;
-            }
-            if node.path.contains(&nb) {
-                out.push(dup(nb));
-            } else {
-                let mut p = node.path.clone();
-                p.push(nb);
-                out.push(Node { atom: nb, z: self.z[nb], dup: false, path: p, key: Vec::new() });
-            }
-            for _ in 1..ord {
-                out.push(dup(nb));
-            }
-        }
-        for _ in 0..self.h[a] {
-            out.push(Node { atom: usize::MAX, z: self.hz, dup: false, path: Vec::new(), key: Vec::new() });
-        }
-        out.sort_by(|x, y| y.z.cmp(&x.z));
-        out
-    }
-
-    /// Compare the branches starting at `a` and `b` (both attached to `centre`).
-    /// `None` for a branch means an implicit hydrogen.
-    fn compare(&self, centre: usize, a: Option<usize>, b: Option<usize>) -> Ordering {
-        // Rule 1 through the whole digraph; then rule 2, the mass numbers, in the same way.
-        self.compare_by(centre, a, b).then_with(|| self.masses.as_ref().map_or(Ordering::Equal, |g| g.compare_by(centre, a, b)))
-    }
-
-    fn compare_by(&self, centre: usize, a: Option<usize>, b: Option<usize>) -> Ordering {
-        let root = |x: Option<usize>| match x {
-            Some(x) => Node { atom: x, z: self.z[x], dup: false, path: vec![centre, x], key: Vec::new() },
-            None => Node { atom: usize::MAX, z: self.hz, dup: false, path: Vec::new(), key: Vec::new() },
-        };
-        let (ra, rb) = (root(a), root(b));
-        if ra.z != rb.z {
-            return ra.z.cmp(&rb.z);
-        }
-        let mut la = vec![ra];
-        let mut lb = vec![rb];
-        for _ in 0..20 {
-            // Each atom of the sphere with the set of atoms on it, the sets in order: by the rank
-            // of the atom they are on and, among atoms that rank alike so far, the higher set
-            // first - the ester carbon's (O,O,O) before a ring carbon's (C,C,H).
-            let with_sets = |nodes: Vec<Node>| -> (Vec<Node>, Vec<Vec<Node>>) {
-                let mut both: Vec<(Node, Vec<Node>)> = nodes.into_iter().map(|n| { let c = self.children(&n); (n, c) }).collect();
-                both.sort_by(|x, y| {
-                    y.0.key.cmp(&x.0.key).then_with(|| {
-                        let (zx, zy): (Vec<u8>, Vec<u8>) = (x.1.iter().map(|n| n.z).collect(), y.1.iter().map(|n| n.z).collect());
-                        zy.cmp(&zx)
-                    })
-                });
-                both.into_iter().unzip()
-            };
-            let (la_sorted, ca) = with_sets(std::mem::take(&mut la));
-            let (lb_sorted, cb) = with_sets(std::mem::take(&mut lb));
-            la = la_sorted;
-            lb = lb_sorted;
-            let k = ca.len().max(cb.len());
-            for i in 0..k {
-                let za: Vec<u8> = ca.get(i).map(|v| v.iter().map(|n| n.z).collect()).unwrap_or_default();
-                let zb: Vec<u8> = cb.get(i).map(|v| v.iter().map(|n| n.z).collect()).unwrap_or_default();
-                let m = za.len().max(zb.len());
-                for j in 0..m {
-                    let x = za.get(j).copied().unwrap_or(0);
-                    let y = zb.get(j).copied().unwrap_or(0);
-                    if x != y {
-                        return x.cmp(&y);
-                    }
-                }
-            }
-            // The next sphere, in rank order: the atoms on a higher-ranked atom first, and of two
-            // atoms that ranked alike so far, the one with the higher set of its own first.
-            let next = |parents: &[Node], groups: Vec<Vec<Node>>| -> Vec<Node> {
-                let mut out: Vec<Node> = Vec::new();
-                for (p, group) in parents.iter().zip(groups) {
-                    let mut set: Vec<u8> = group.iter().map(|n| n.z).collect();
-                    set.resize(set.len().max(6), 0);
-                    for mut n in group {
-                        n.key = p.key.clone();
-                        n.key.extend_from_slice(&set);
-                        n.key.push(n.z);
-                        // A duplicate atom has nothing on it, which the next sphere shows; here it
-                        // only must not change places with a real one from run to run.
-                        n.key.push(u8::from(!n.dup));
-                        out.push(n);
-                    }
-                }
-                out.sort_by(|x, y| y.key.cmp(&x.key));
-                out
-            };
-            la = next(&la, ca);
-            lb = next(&lb, cb);
-            if la.is_empty() && lb.is_empty() || la.len() > 4000 || lb.len() > 4000 {
-                break;
-            }
-        }
-        Ordering::Equal
-    }
-}
-
-/// Work out every R/S and E/Z descriptor the drawing defines.
 /// How the branches that start at `a` and at `b`, both on `centre`, come in the CIP order:
 /// Greater where the one at `a` comes first.
 pub fn branch_order(d: &Doc, centre: usize, a: usize, b: usize) -> Ordering {
-    Graph::new(d).compare(centre, Some(a), Some(b))
+    Skeleton::new(d, &chem::aromatic_bonds(d)).compare(centre, a, b)
 }
 
+/// Every descriptor the drawing defines.
 pub fn descriptors(d: &Doc) -> Descriptors {
     // The drawing the namer works on stands for one with hydrogen isotopes: the descriptors
     // are those of that one, for the atoms the two share.
@@ -301,14 +249,18 @@ pub fn descriptors(d: &Doc) -> Descriptors {
         let mut out = descriptors_of(&full);
         out.centres.retain(|&c, _| c < n);
         out.bonds.retain(|&(a, b), _| a < n && b < n);
+        out.axes.retain(|x| x.0.iter().all(|&a| a < n));
         return out;
     }
     descriptors_of(d)
 }
 
 fn descriptors_of(d: &Doc) -> Descriptors {
-    let g = Graph::new(d);
     let mut out = Descriptors::default();
+    let aro = chem::aromatic_bonds(d);
+    let rings = chem::sssr(d);
+    // What the drawing says of each unit, before any order of the groups on it.
+    let mut units: Vec<Shape> = Vec::new();
     // Stereocentres: the narrow end of a wedged or hashed bond.
     let mut z_of: HashMap<(usize, usize), f32> = HashMap::new();
     let mut centres: Vec<usize> = Vec::new();
@@ -323,15 +275,28 @@ fn descriptors_of(d: &Doc) -> Descriptors {
             centres.push(b.a);
         }
     }
+    let g = Around::new(d);
+    let mut ends: Vec<usize> = Vec::new();
     for &c in &centres {
-        if let Some(desc) = centre_descriptor(d, &g, c, &z_of) {
-            out.centres.insert(c, desc);
+        match centre_shape(d, &g, c, &z_of) {
+            Some(u) => units.push(u),
+            None => ends.push(c),
+        }
+    }
+    // Axes of chirality: a wedged or hashed bond with its narrow end at an end of the axis.
+    let mut axes: Vec<(Vec<usize>, usize)> = Vec::new();
+    for &e in &ends {
+        let Some(run) = axis_at(d, &g, &rings, &aro, e, false) else { continue };
+        if axes.iter().any(|x| x.0[0] == run[0]) {
+            continue;
+        }
+        if let Some(u) = axis_shape(d, &g, &run, &z_of) {
+            units.push(u);
+            axes.push((run, units.len() - 1));
         }
     }
     // Double bonds outside small rings.
-    let aro = chem::aromatic_bonds(d);
-    let rings = chem::sssr(d);
-    let (mut small, mut cited): (Vec<usize>, Vec<usize>) = (Vec::new(), Vec::new());
+    let (mut small, mut large): (Vec<usize>, Vec<usize>) = (Vec::new(), Vec::new());
     for (bi, b) in d.bonds.iter().enumerate() {
         if b.order != 2 || aro.contains(&bi) {
             continue;
@@ -366,17 +331,12 @@ fn descriptors_of(d: &Doc) -> Descriptors {
         if tight && rings.iter().any(|r| r.contains(&b.a) && r.contains(&b.b)) {
             continue;
         }
-        if let Some(desc) = bond_descriptor(d, &g, b.a, b.b) {
-            out.bonds.insert((b.a.min(b.b), b.a.max(b.b)), desc);
-            if rings.iter().any(|r| r.contains(&b.a) && r.contains(&b.b)) {
-                cited.push(bi);
-            }
-        }
+        large.push(bi);
     }
     // A cumulene with an odd number of double bonds is planar and has E and Z forms like one
     // double bond (P-93.4.2.3). The descriptor is kept at the end bond whose end atom comes first.
     let doubles = |a: usize| g.adj[a].iter().filter(|n| n.1 == 2).map(|n| n.0).collect::<Vec<usize>>();
-    let in_ring = |a: usize| rings.iter().any(|r| r.contains(&a));
+    let mut runs: Vec<(Vec<usize>, Option<usize>)> = large.iter().map(|&bi| (vec![d.bonds[bi].a, d.bonds[bi].b], Some(bi))).collect();
     for c0 in 0..d.atoms.len() {
         if doubles(c0).len() != 1 || doubles(doubles(c0)[0]).len() != 2 {
             continue;
@@ -388,11 +348,89 @@ fn descriptors_of(d: &Doc) -> Descriptors {
             path.push(next);
         }
         let cn = path[path.len() - 1];
-        if path.len() % 2 != 0 || path.len() < 4 || doubles(cn).len() != 1 || cn < c0 || path.iter().any(|&a| in_ring(a) || d.atoms[a].el != 6) {
+        // (Not one held in a small ring; it may lie in a large one, or end on a ring.)
+        let held = path.windows(2).any(|w| rings.iter().any(|r| r.len() < 10 && r.contains(&w[0]) && r.contains(&w[1])));
+        if path.len() % 2 != 0 || path.len() < 4 || doubles(cn).len() != 1 || cn < c0 || held || path.iter().any(|&a| d.atoms[a].el != 6) {
             continue;
         }
-        if let Some(desc) = ends_descriptor(d, &g, c0, path[1], cn, path[path.len() - 2]) {
-            out.bonds.insert((c0.min(path[1]), c0.max(path[1])), desc);
+        runs.push((path, None));
+    }
+    let drawn: Vec<Drawn> = runs.iter().map(|(run, _)| double_bond_drawn(d, &g, run)).collect();
+    let unit_of: Vec<Option<usize>> = runs
+        .iter()
+        .zip(&drawn)
+        .map(|((run, _), x)| {
+            let Drawn::Sides(near, far, same) = x else { return None };
+            units.push(Shape::Plane { run: run.clone(), near: near.clone(), far: far.clone(), same: *same });
+            Some(units.len() - 1)
+        })
+        .collect();
+    if units.is_empty() && drawn.iter().all(|x| matches!(x, Drawn::Nothing)) && (small.is_empty() || large.is_empty()) {
+        return out;
+    }
+    let s = Skeleton::new(d, &aro);
+    for u in 0..units.len() {
+        if let Shape::Centre { at, .. } = &units[u] {
+            if let Some(c) = digraph::descriptor(&s, &units, u) {
+                out.centres.insert(*at, c);
+            }
+        }
+    }
+    for (run, u) in axes {
+        if let Some(c) = digraph::descriptor(&s, &units, u) {
+            out.axes.push((run, c));
+        }
+    }
+    // The two bridgeheads of a small bridged system hold each other in place: where neither is
+    // anything but the other's mirror image, there is one form only and nothing to cite
+    // ("bicyclo[2.2.1]heptane").
+    let mut held: Vec<usize> = out.centres.iter().filter(|x| matches!(x.1, 'r' | 's')).map(|x| *x.0).collect();
+    held.sort();
+    for (k, &a) in held.iter().enumerate() {
+        for &b in &held[k + 1..] {
+            if crate::formats::small_bridges(d, a, b).is_some() {
+                out.centres.remove(&a);
+                out.centres.remove(&b);
+            }
+        }
+    }
+    let mut cited: Vec<usize> = Vec::new();
+    for (k, (run, bi)) in runs.iter().enumerate() {
+        let (x, y) = (run[0], run[run.len() - 1]);
+        let key = (x.min(run[1]), x.max(run[1]));
+        let has_first = |end: usize, next: usize| s.first_ligand(&units, end, next).is_some();
+        let desc = match (&drawn[k], unit_of[k]) {
+            (_, Some(u)) => digraph::descriptor(&s, &units, u),
+            (Drawn::Open(bare_x, bare_y), _) => ((*bare_x || has_first(x, run[1])) && (*bare_y || has_first(y, run[run.len() - 2]))).then_some(UNDEFINED),
+            _ => None,
+        };
+        if let Some(c) = desc {
+            out.bonds.insert(key, c);
+            if let Some(bi) = bi {
+                if rings.iter().any(|r| r.contains(&x) && r.contains(&y)) {
+                    cited.push(*bi);
+                }
+            }
+        }
+    }
+    // Double bonds left open that have two forms only by one another: 1,4-diethylidenecyclohexane.
+    // Drawn as anything they show whether they are such.
+    let tied: Vec<(usize, Vec<usize>, Vec<usize>)> = (0..runs.len())
+        .filter(|&k| matches!(drawn[k], Drawn::Open(false, false)) && out.bond(runs[k].0[0], runs[k].0[1]).is_none())
+        .filter_map(|k| run_ends(&g, &runs[k].0).map(|(near, far)| (k, near, far)))
+        .collect();
+    if (2..=6).contains(&tied.len()) {
+        for round in 0..3usize {
+            let mut trial = units.clone();
+            for (i, (k, near, far)) in tied.iter().enumerate() {
+                trial.push(Shape::Plane { run: runs[*k].0.clone(), near: near.clone(), far: far.clone(), same: round == 0 || i % 2 == round % 2 });
+            }
+            for (i, (k, ..)) in tied.iter().enumerate() {
+                if digraph::descriptor(&s, &trial, units.len() + i).is_some() {
+                    let (a, b) = (runs[*k].0[0], runs[*k].0[1]);
+                    out.bonds.insert((a.min(b), a.max(b)), UNDEFINED);
+                }
+            }
         }
     }
     // Where one ring of a spiro or bridged system needs its double bond cited, the system's
@@ -431,12 +469,356 @@ fn descriptors_of(d: &Doc) -> Descriptors {
                 continue;
             }
             let Some(r) = rings.iter().filter(|r| r.contains(&x) && r.contains(&y)).min_by_key(|r| r.len()) else { continue };
-            let (Some(tx), Some(ty)) = (top_group(&g, x, y), top_group(&g, y, x)) else { continue };
+            let (Some((tx, _)), Some((ty, _))) = (s.first_ligand(&units, x, y), s.first_ligand(&units, y, x)) else { continue };
             let desc = if r.contains(&tx) == r.contains(&ty) { 'Z' } else { 'E' };
             out.bonds.insert((x.min(y), x.max(y)), desc);
         }
     }
     out
+}
+
+/// The bonds and hydrogen atoms around each atom, as they are drawn.
+struct Around {
+    adj: Vec<Vec<(usize, u8)>>,
+    h: Vec<u8>,
+}
+
+impl Around {
+    fn new(d: &Doc) -> Around {
+        let mut adj = vec![Vec::new(); d.atoms.len()];
+        for b in &d.bonds {
+            let o = b.order.clamp(1, 3);
+            adj[b.a].push((b.b, o));
+            adj[b.b].push((b.a, o));
+        }
+        Around { adj, h: (0..d.atoms.len()).map(|i| d.implicit_h(i).max(0) as u8).collect() }
+    }
+}
+
+/// Whether an atom of the sulfur or phosphorus group is a tetrahedral centre by its bonds: four
+/// groups on it, a double bond to one counted as a single bond, or three and a lone pair, which
+/// goes last (P-93.2.3, P-93.2.4, P-93.3.3.2: phosphane oxides, phosphates, sulfoxides,
+/// sulfinates, phosphanes). Some(true) where it has the lone pair.
+pub fn hetero_centre(d: &Doc, c: usize) -> Option<bool> {
+    let el = d.atoms[c].el;
+    let (sulfur, phosphorus) = (matches!(el, 16 | 34 | 52), matches!(el, 15 | 33 | 51));
+    if !sulfur && !phosphorus {
+        return None;
+    }
+    let on: Vec<(usize, u8)> = d.bonds.iter().filter(|b| b.a == c || b.b == c).map(|b| (b.other(c), b.order)).collect();
+    let h = d.implicit_h(c).max(0) as usize;
+    if on.iter().any(|x| !(1..=2).contains(&x.1)) || !on.iter().any(|x| x.1 == 1) || h > 1 {
+        return None;
+    }
+    let (sum, charge) = (on.iter().map(|x| x.1 as i32).sum::<i32>() + h as i32, d.atoms[c].charge as i32);
+    // The oxygens of an acid change places: P(=O)(OH) has no configuration of its own.
+    let ends = |x: usize| d.neighbors(x).len() == 1;
+    let open = on.iter().any(|x| x.1 == 2 && ends(x.0) && on.iter().any(|y| y.1 == 1 && ends(y.0) && d.atoms[y.0].el == d.atoms[x.0].el && d.atoms[y.0].isotope == d.atoms[x.0].isotope && matches!(d.atoms[y.0].el, 8 | 16 | 34)));
+    if open {
+        return None;
+    }
+    match on.len() + h {
+        4 if phosphorus => Some(false),
+        4 if sum > 4 || charge > 0 => Some(false),
+        3 if h == 0 && sulfur && sum - charge == if charge > 0 { 2 } else { 4 } => Some(true),
+        3 if h == 0 && phosphorus && sum == 3 && charge == 0 => Some(true),
+        _ => None,
+    }
+}
+
+/// An atom with four groups, one of them on a wedged or hashed bond, as a unit: which way its
+/// groups are arranged.
+fn centre_shape(d: &Doc, g: &Around, c: usize, z_of: &HashMap<(usize, usize), f32>) -> Option<Shape> {
+    let nbs: Vec<usize> = g.adj[c].iter().map(|x| x.0).collect();
+    let h = g.h[c] as usize;
+    let hetero = hetero_centre(d, c);
+    if hetero.is_none() && (nbs.len() + h != 4 || h > 1 || g.adj[c].iter().any(|x| x.1 != 1) || matches!(d.atoms[c].el, 15 | 16 | 33 | 34 | 51 | 52)) {
+        return None;
+    }
+    let pair = hetero == Some(true);
+    // Neighbour vectors: x right, y up, z towards the viewer for a wedge.
+    let p = d.atoms[c].pos;
+    let mut ligands = [if pair { digraph::LONE_PAIR } else { digraph::HYDROGEN }; 4];
+    let mut at = [[0.0f32; 3]; 4];
+    for (k, &n) in nbs.iter().enumerate() {
+        let v = d.atoms[n].pos - p;
+        let len = v.length().max(1e-3);
+        ligands[k] = n;
+        at[k] = [v.x / len, -v.y / len, z_of.get(&(c, n)).copied().unwrap_or(0.0)];
+    }
+    if h == 1 || pair {
+        // The hydrogen, or a lone pair, points away from the other three: opposite their sum, in the plane and
+        // out of it alike, so that the sense of the three drawn bonds alone decides and a wedge
+        // drawn between two plain bonds reads as surely as one drawn apart from them.
+        at[3] = [0, 1, 2].map(|x| -(at[0][x] + at[1][x] + at[2][x]));
+    }
+    let sub = |a: [f32; 3], b: [f32; 3]| [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    let (a, b, cc) = (sub(at[0], at[3]), sub(at[1], at[3]), sub(at[2], at[3]));
+    let det = a[0] * (b[1] * cc[2] - b[2] * cc[1]) - a[1] * (b[0] * cc[2] - b[2] * cc[0]) + a[2] * (b[0] * cc[1] - b[1] * cc[0]);
+    (det.abs() >= 1e-4).then_some(Shape::Centre { at: c, ligands, clockwise: det < 0.0 })
+}
+
+/// How the groups on each centre are arranged, whatever its letter: looked at with the last one
+/// away from the viewer, whether the first three run clockwise.
+pub fn arrangement(d: &Doc) -> HashMap<usize, ([usize; 4], bool)> {
+    let mut z_of: HashMap<(usize, usize), f32> = HashMap::new();
+    for b in &d.bonds {
+        match b.stereo {
+            Stereo::Wedge => z_of.insert((b.a, b.b), 1.0),
+            Stereo::Hash => z_of.insert((b.a, b.b), -1.0),
+            _ => None,
+        };
+    }
+    let g = Around::new(d);
+    let at: HashSet<usize> = z_of.keys().map(|k| k.0).collect();
+    at.into_iter()
+        .filter_map(|c| match centre_shape(d, &g, c, &z_of)? {
+            Shape::Centre { ligands, clockwise, .. } => Some((c, (ligands, clockwise))),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Whether two arrangements of the same four groups are the same one.
+pub fn same_arrangement(a: &([usize; 4], bool), b: &([usize; 4], bool)) -> bool {
+    let mut v = b.0;
+    let mut odd = false;
+    for i in 0..4 {
+        let Some(j) = (i..4).find(|&j| v[j] == a.0[i]) else { return false };
+        if j != i {
+            v.swap(i, j);
+            odd = !odd;
+        }
+    }
+    a.1 == (b.1 ^ odd)
+}
+
+/// The groups on the two ends of a double bond or of a run of them: one or two atoms on each,
+/// with a hydrogen that is not drawn. None where an end has other than two.
+fn run_ends(g: &Around, run: &[usize]) -> Option<(Vec<usize>, Vec<usize>)> {
+    let groups = |end: usize, other: usize| -> Option<Vec<usize>> {
+        let mut v: Vec<usize> = g.adj[end].iter().map(|n| n.0).filter(|&n| n != other).collect();
+        match (v.len(), g.h[end]) {
+            (1, 0) | (2, 0) => {}
+            (1, _) => v.push(digraph::HYDROGEN),
+            _ => return None,
+        }
+        Some(v)
+    };
+    Some((groups(run[0], run[1])?, groups(run[run.len() - 1], run[run.len() - 2])?))
+}
+
+/// The axis of chirality that ends at an atom, from its end with the lower place in the drawing
+/// to the other: a run of an even number of cumulated double bonds (P-93.4.2.2), or the bond
+/// between two aromatic rings with groups beside it on both (P-93.5.7.1); `hindered` asks for
+/// three such groups, which keep the rings from turning past each other.
+fn axis_at(d: &Doc, g: &Around, rings: &[Vec<usize>], aro: &HashSet<usize>, end: usize, hindered: bool) -> Option<Vec<usize>> {
+    let small = |a: usize, b: usize, n: usize| rings.iter().any(|r| r.len() < n && r.contains(&a) && r.contains(&b));
+    let doubles = |a: usize| g.adj[a].iter().filter(|n| n.1 == 2).map(|n| n.0).collect::<Vec<usize>>();
+    let run = if doubles(end).len() == 1 && doubles(doubles(end)[0]).len() == 2 {
+        let mut path = vec![end, doubles(end)[0]];
+        while path.len() <= d.atoms.len() {
+            let (last, prev) = (path[path.len() - 1], path[path.len() - 2]);
+            let on = doubles(last);
+            let Some(&next) = on.iter().find(|&&n| n != prev).filter(|_| on.len() == 2) else { break };
+            path.push(next);
+        }
+        if path.len() % 2 == 0 || path.iter().any(|&a| d.atoms[a].el != 6) || path.windows(2).any(|w| small(w[0], w[1], 9)) {
+            return None;
+        }
+        path
+    } else {
+        // An atom of an aromatic ring with one bond out of it.
+        let out_of = |a: usize| -> Option<usize> {
+            let on: Vec<(usize, usize)> = d.bonds.iter().enumerate().filter(|(_, b)| b.a == a || b.b == a).map(|(bi, b)| (bi, b.other(a))).collect();
+            let out: Vec<usize> = on.iter().filter(|x| !aro.contains(&x.0)).map(|x| x.1).collect();
+            (on.len() == 3 && out.len() == 1).then(|| out[0])
+        };
+        let other = out_of(end)?;
+        if out_of(other) != Some(end) || small(end, other, 6) {
+            return None;
+        }
+        let beside = |x: usize, y: usize| g.adj[x].iter().filter(|n| n.0 != y && g.adj[n.0].len() >= 3).count();
+        let (m, k) = (beside(end, other), beside(other, end));
+        if m == 0 || k == 0 || hindered && m + k < 3 {
+            return None;
+        }
+        vec![end, other]
+    };
+    run_ends(g, &run)?;
+    Some(if run[0] < run[run.len() - 1] { run } else { run.into_iter().rev().collect() })
+}
+
+/// The axes of chirality a compound can have, drawn or not. Two rings with one group each beside
+/// the bond between them turn past each other, so `hindered` leaves those out; a name that
+/// states the configuration of such a pair is taken at its word.
+pub fn possible_axes(d: &Doc, hindered: bool) -> Vec<Vec<usize>> {
+    let (g, rings, aro) = (Around::new(d), chem::sssr(d), chem::aromatic_bonds(d));
+    (0..d.atoms.len()).filter_map(|a| axis_at(d, &g, &rings, &aro, a, hindered).filter(|r| r[0] == a)).collect()
+}
+
+/// How an axis is drawn: the groups on one end lie in the plane of the drawing, one on the
+/// other end is on a wedged or hashed bond.
+fn axis_shape(d: &Doc, g: &Around, run: &[usize], z_of: &HashMap<(usize, usize), f32>) -> Option<Shape> {
+    let (near, far) = run_ends(g, run)?;
+    // From the second group of an end to the first: x right, y up, z towards the viewer.
+    let across = |end: usize, v: &[usize]| -> [f32; 3] {
+        let at = |x: Option<&usize>| match x {
+            Some(&x) if x != digraph::HYDROGEN => {
+                let p = d.atoms[x].pos - d.atoms[end].pos;
+                let len = p.length().max(1e-3);
+                [p.x / len, -p.y / len, z_of.get(&(end, x)).copied().unwrap_or(0.0)]
+            }
+            _ => [0.0; 3],
+        };
+        let (a, b) = (at(v.first()), at(v.get(1)));
+        [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+    };
+    let (first, last) = (run[0], run[run.len() - 1]);
+    let (n, f) = (across(first, &near), across(last, &far));
+    let along = d.atoms[last].pos - d.atoms[first].pos;
+    let len = along.length().max(1e-3);
+    let u = [along.x / len, -along.y / len];
+    // Seen along the axis from the first end, whether the way from its first group to that of
+    // the other end is clockwise.
+    let turn = (n[1] * f[2] - n[2] * f[1]) * u[0] + (n[2] * f[0] - n[0] * f[2]) * u[1];
+    (turn.abs() >= 0.1).then(|| Shape::Axis { run: run.to_vec(), near, far, clockwise: turn > 0.0 })
+}
+
+/// Draw an axis so that it has the letter stated: one bond at one of its ends as a wedge or a
+/// hashed bond, for two rings the bond to an atom beside the axis that carries a group.
+pub fn draw_axis(d: &mut Doc, run: &[usize], letter: char) -> bool {
+    let is = |d: &Doc| descriptors(d).axis(run).is_some_and(|c| agrees(letter, c));
+    if is(d) {
+        return true;
+    }
+    let ends = [(run[0], run[1]), (run[run.len() - 1], run[run.len() - 2])];
+    // One that is drawn is turned over.
+    let drawn: Vec<usize> = (0..d.bonds.len()).filter(|&bi| matches!(d.bonds[bi].stereo, Stereo::Wedge | Stereo::Hash) && ends.iter().any(|e| e.0 == d.bonds[bi].a)).collect();
+    if !drawn.is_empty() {
+        let before = d.clone();
+        for bi in drawn {
+            d.bonds[bi].stereo = if matches!(d.bonds[bi].stereo, Stereo::Wedge) { Stereo::Hash } else { Stereo::Wedge };
+        }
+        if is(d) {
+            return true;
+        }
+        *d = before;
+        return false;
+    }
+    let before = d.clone();
+    if [Stereo::Wedge, Stereo::Hash].into_iter().any(|mark| axis_wedge(d, run, mark) && is(d)) {
+        return true;
+    }
+    *d = before;
+    false
+}
+
+/// Draw the bond of an axis that shows its configuration as a wedge or a hashed bond, whatever
+/// letter that gives. False where it has no bond to draw so.
+pub fn axis_wedge(d: &mut Doc, run: &[usize], mark: Stereo) -> bool {
+    let ends = [(run[0], run[1]), (run[run.len() - 1], run[run.len() - 2])];
+    if let Some(b) = d.bonds.iter_mut().find(|b| matches!(b.stereo, Stereo::Wedge | Stereo::Hash) && ends.iter().any(|e| e.0 == b.a)) {
+        b.stereo = mark;
+        return true;
+    }
+    let rings = chem::sssr(d);
+    let size: Vec<usize> = (0..d.atoms.len()).map(|i| d.neighbors(i).len()).collect();
+    let pick = (0..d.bonds.len())
+        .filter_map(|bi| {
+            let b = &d.bonds[bi];
+            let &(end, _) = ends.iter().find(|e| (b.a == e.0 || b.b == e.0) && b.other(e.0) != e.1)?;
+            let x = b.other(end);
+            (b.order == 1 && matches!(b.stereo, Stereo::None)).then_some((bi, end, x))
+        })
+        .min_by_key(|&(bi, end, x)| if run.len() == 2 { (size[x] < 3, 0, bi) } else { (rings.iter().any(|r| r.contains(&end) && r.contains(&x)), size[x], bi) });
+    let Some((bi, end, x)) = pick else { return false };
+    d.bonds[bi].a = end;
+    d.bonds[bi].b = x;
+    d.bonds[bi].stereo = mark;
+    true
+}
+
+/// What a drawing says of the configuration of a double bond.
+enum Drawn {
+    /// Nothing: no unit, or one drawn in a way that shows neither form nor that it is open.
+    Nothing,
+    /// Of unspecified configuration, if its ends have two configurations: a wavy bond, or an
+    /// NH end (true for that end) whose hydrogen is not drawn.
+    Open(bool, bool),
+    /// The groups on its two ends, and whether the first ones are on the same side.
+    Sides(Vec<usize>, Vec<usize>, bool),
+}
+
+/// A double bond, or a cumulene with an odd number of double bonds (P-93.4.2.3), as it is drawn.
+fn double_bond_drawn(d: &Doc, g: &Around, run: &[usize]) -> Drawn {
+    let (x, xn, y, yn) = (run[0], run[1], run[run.len() - 1], run[run.len() - 2]);
+    let ends_known = |end: usize| matches!((g.adj[end].len(), g.h[end]), (2, 0) | (3, 0) | (2, _));
+    // A nitrogen whose only other ligands are a hydrogen that is not drawn and its lone pair
+    // still has two configurations (the pair counts as atomic number 0, P-93.4.2.1.3), but the
+    // drawing does not say which: the bond is of unspecified configuration.
+    let bare_nh = |end: usize| g.adj[end].len() == 1 && g.h[end] == 1 && matches!(d.atoms[end].el, 7 | 15 | 33) && d.atoms[end].charge == 0;
+    // On a carbon the two forms change places too readily to be told apart, and the Blue Book
+    // cites none there (the amidine of the P-93 example "(1S,3R)-3-amino-N-(3-amino-3-
+    // iminopropyl)cyclopentane-1-carboxamide" has no descriptor): C=NH states nothing.
+    let on_carbon = |n: usize, other: usize| bare_nh(n) && d.atoms[other].el == 6;
+    if on_carbon(x, y) || on_carbon(y, x) {
+        return Drawn::Nothing;
+    }
+    let cumulated = |e: usize| g.adj[e].iter().filter(|n| n.1 >= 2).count() > 1;
+    if bare_nh(x) || bare_nh(y) {
+        // (Nor is there anything to tell apart at a phosphorus with three other groups.)
+        if xn == y && (cumulated(x) || cumulated(y)) || (!bare_nh(x) && !ends_known(x)) || (!bare_nh(y) && !ends_known(y)) {
+            return Drawn::Nothing;
+        }
+        return Drawn::Open(bare_nh(x), bare_nh(y));
+    }
+    let Some((near, far)) = run_ends(g, run) else { return Drawn::Nothing };
+    // A cumulated double bond has no E or Z of its own, however it is drawn: an azide, an
+    // isocyanate, an allene (whose configuration, where it has one, is axial).
+    // Not so a sulfine, R₂C=S=O: its sulfur keeps a lone pair, the group is bent, and the oxygen
+    // stands on one side of the C=S bond or the other.
+    let sulfine = xn == y && (is_sulfine(d, x, y) || is_sulfine(d, y, x));
+    if xn == y && !sulfine && (cumulated(x) || cumulated(y)) {
+        return Drawn::Nothing;
+    }
+    // A wavy bond next to the double bond says its configuration is not specified (ST-4.4 of the
+    // IUPAC recommendations on the graphical representation of configuration).
+    let wavy = d.bonds.iter().any(|b| {
+        b.stereo == Stereo::Wavy && b.order == 1 && [x, y].iter().any(|&e| (b.a == e || b.b == e) && !(b.a == x && b.b == xn) && !(b.a == xn && b.b == x) && !(b.a == y && b.b == yn) && !(b.a == yn && b.b == y))
+    });
+    if wavy {
+        return Drawn::Open(false, false);
+    }
+    let (px, py) = (d.atoms[x].pos, d.atoms[y].pos);
+    let axis = py - px;
+    // The side of the axis the first group of an end is on. Drawing the bond and its groups in
+    // one line shows none: the sine of the angle is what counts, not the length of the bonds. A
+    // cumulated double bond is in line by nature. Where one group is in line, the other tells.
+    // (A group with no place of its own, set down on its atom, says nothing either way.)
+    let side = |v: &[usize], from: egui::Pos2| -> Result<bool, bool> {
+        let mut on_it = false;
+        for (k, &n) in v.iter().enumerate().filter(|x| *x.1 != digraph::HYDROGEN) {
+            let w = d.atoms[n].pos - from;
+            if w.length() < 1e-3 {
+                on_it = true;
+                continue;
+            }
+            let c = axis.x * w.y - axis.y * w.x;
+            if c.abs() / (axis.length() * w.length()).max(1e-6) >= 0.1 {
+                return Ok((c > 0.0) ^ (k > 0));
+            }
+        }
+        Err(on_it)
+    };
+    match (side(&near, px), side(&far, py)) {
+        (Ok(a), Ok(b)) => Drawn::Sides(near, far, a == b),
+        (Err(true), _) | (_, Err(true)) => Drawn::Nothing,
+        // (A sulfine drawn in one line states nothing: that is how one is drawn whose
+        // configuration is open.)
+        _ if (g.adj[x].len() == 2 && g.adj[y].len() == 2) || sulfine => Drawn::Open(false, false),
+        _ => Drawn::Nothing,
+    }
 }
 
 /// Whether `c`=`s` is the C=S bond of a sulfine or its selenium kin: a carbon with this one
@@ -453,144 +835,61 @@ pub fn is_sulfine(d: &Doc, c: usize, s: usize) -> bool {
         && nb.iter().all(|&o| o == c || (matches!(d.atoms[o].el, 8 | 16 | 34) && d.neighbors(o).len() == 1 && d.atoms[o].charge == 0))
 }
 
-/// The higher-priority group on one end of a double bond, where the end has two that differ.
-fn top_group(g: &Graph, end: usize, other: usize) -> Option<usize> {
-    let subs: Vec<usize> = g.adj[end].iter().map(|n| n.0).filter(|&n| n != other).collect();
-    match (subs.len(), g.h[end]) {
-        (1, _) => Some(subs[0]),
-        (2, 0) => match g.compare(end, Some(subs[0]), Some(subs[1])) {
-            Ordering::Greater => Some(subs[0]),
-            Ordering::Less => Some(subs[1]),
-            Ordering::Equal => None,
-        },
-        _ => None,
+/// Set the groups at one end of a ring's double bond across the line of the bond: the ring atom
+/// next to it, with the side groups it carries, and a side group with all that hangs on it. That
+/// is how a trans double bond in a large ring is drawn, since the ring cannot be turned over.
+/// With `bend`, the ring atom is set that far to one side instead: for one in line with the bond.
+pub fn set_across(d: &mut Doc, keep: usize, end: usize, bend: Option<f32>) {
+    let (pa, axis) = (d.atoms[keep].pos, d.atoms[end].pos - d.atoms[keep].pos);
+    let len2 = axis.length_sq();
+    if len2 < 1e-6 {
+        return;
     }
-}
-
-fn centre_descriptor(d: &Doc, g: &Graph, c: usize, z_of: &HashMap<(usize, usize), f32>) -> Option<char> {
-    let nbs: Vec<usize> = g.adj[c].iter().map(|x| x.0).collect();
-    let h = g.h[c] as usize;
-    if nbs.len() + h != 4 || h > 1 || g.adj[c].iter().any(|x| x.1 != 1) {
-        return None;
-    }
-    // Neighbour vectors: x right, y up, z towards the viewer for a wedge.
-    let p = d.atoms[c].pos;
-    let mut items: Vec<(Option<usize>, [f32; 3])> = Vec::new();
-    let (mut sx, mut sy, mut sz) = (0.0, 0.0, 0.0);
-    for &n in &nbs {
-        let v = d.atoms[n].pos - p;
-        let len = v.length().max(1e-3);
-        let z = z_of.get(&(c, n)).copied().unwrap_or(0.0);
-        let vec = [v.x / len, -v.y / len, z];
-        sx += vec[0];
-        sy += vec[1];
-        sz += vec[2];
-        items.push((Some(n), vec));
-    }
-    if h == 1 {
-        // The hydrogen points away from the other three: opposite their sum, in the plane and
-        // out of it alike, so that the sense of the three drawn bonds alone decides and a wedge
-        // drawn between two plain bonds reads as surely as one drawn apart from them.
-        items.push((None, [-sx, -sy, -sz]));
-    }
-    // Highest priority first; all four must differ.
-    items.sort_by(|x, y| g.compare(c, y.0, x.0));
-    for w in items.windows(2) {
-        if g.compare(c, w[0].0, w[1].0) == Ordering::Equal {
-            return None;
+    let foot = |p: egui::Pos2| pa + axis * ((p - pa).dot(axis) / len2);
+    // What hangs on `x`, away from `from`; none where a ring leads back.
+    let branch = |d: &Doc, x: usize, from: usize| -> Option<Vec<usize>> {
+        let mut out = vec![x];
+        let mut i = 0;
+        while i < out.len() {
+            for n in d.neighbors(out[i]) {
+                if n == from {
+                    if i > 0 {
+                        return None;
+                    }
+                } else if !out.contains(&n) {
+                    out.push(n);
+                }
+            }
+            i += 1;
         }
-    }
-    let sub = |a: [f32; 3], b: [f32; 3]| [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-    let d4 = items[3].1;
-    let (a, b, cc) = (sub(items[0].1, d4), sub(items[1].1, d4), sub(items[2].1, d4));
-    let det = a[0] * (b[1] * cc[2] - b[2] * cc[1]) - a[1] * (b[0] * cc[2] - b[2] * cc[0]) + a[2] * (b[0] * cc[1] - b[1] * cc[0]);
-    if det.abs() < 1e-4 {
-        return None;
-    }
-    Some(if det < 0.0 { 'R' } else { 'S' })
-}
-
-fn bond_descriptor(d: &Doc, g: &Graph, x: usize, y: usize) -> Option<char> {
-    ends_descriptor(d, g, x, y, y, x)
-}
-
-/// E, Z or undefined for the two ends `x` and `y` of a planar unit: a double bond (then `xn` is
-/// `y` and `yn` is `x`), or a cumulene with an odd number of double bonds, where `xn` and `yn`
-/// are the ends' neighbours in the chain (P-93.4.2.3).
-fn ends_descriptor(d: &Doc, g: &Graph, x: usize, xn: usize, y: usize, yn: usize) -> Option<char> {
-    // The higher-priority group on each end.
-    let top = |end: usize, other: usize| -> Option<usize> {
-        let subs: Vec<usize> = g.adj[end].iter().map(|n| n.0).filter(|&n| n != other).collect();
-        match (subs.len(), g.h[end]) {
-            (1, _) => Some(subs[0]),
-            (2, 0) => match g.compare(end, Some(subs[0]), Some(subs[1])) {
-                Ordering::Greater => Some(subs[0]),
-                Ordering::Less => Some(subs[1]),
-                Ordering::Equal => None,
-            },
-            _ => None,
-        }
+        Some(out)
     };
-    // A nitrogen whose only other ligands are a hydrogen that is not drawn and its lone pair
-    // still has two configurations (the pair counts as atomic number 0, P-93.4.2.1.3), but the
-    // drawing does not say which: the bond is of unspecified configuration.
-    let bare_nh = |end: usize| g.adj[end].len() == 1 && g.h[end] == 1 && matches!(d.atoms[end].el, 7 | 15 | 33) && d.atoms[end].charge == 0;
-    // On a carbon the two forms change places too readily to be told apart, and the Blue Book
-    // cites none there (the amidine of the P-93 example "(1S,3R)-3-amino-N-(3-amino-3-
-    // iminopropyl)cyclopentane-1-carboxamide" has no descriptor): C=NH states nothing.
-    let on_carbon = |n: usize, other: usize| bare_nh(n) && d.atoms[other].el == 6;
-    if on_carbon(x, y) || on_carbon(y, x) {
-        return None;
-    }
-    if (bare_nh(x) && (bare_nh(y) || top(y, yn).is_some())) || (bare_nh(y) && top(x, xn).is_some()) {
-        if xn == y && [x, y].iter().any(|&e| g.adj[e].iter().filter(|n| n.1 >= 2).count() > 1) {
-            return None;
+    let mut places: Vec<(usize, egui::Pos2)> = Vec::new();
+    for q in d.neighbors(end).into_iter().filter(|&q| q != keep) {
+        let p = d.atoms[q].pos;
+        if let Some(all) = branch(d, q, end) {
+            if bend.is_none() {
+                places.extend(all.into_iter().map(|u| {
+                    let p = d.atoms[u].pos;
+                    (u, p + (foot(p) - p) * 2.0)
+                }));
+            }
+            continue;
         }
-        return Some(UNDEFINED);
+        let to = match bend {
+            Some(k) => foot(p) + egui::vec2(-axis.y, axis.x) * k,
+            None => p + (foot(p) - p) * 2.0,
+        };
+        places.push((q, to));
+        for s in d.neighbors(q).into_iter().filter(|&s| s != end) {
+            for u in branch(d, s, q).unwrap_or_default() {
+                places.push((u, d.atoms[u].pos + (to - p)));
+            }
+        }
     }
-    let tx = top(x, xn)?;
-    let ty = top(y, yn)?;
-    // A cumulated double bond has no E or Z of its own, however it is drawn: an azide, an
-    // isocyanate, an allene (whose configuration, where it has one, is axial).
-    // Not so a sulfine, R₂C=S=O: its sulfur keeps a lone pair, the group is bent, and the oxygen
-    // stands on one side of the C=S bond or the other.
-    let sulfine = xn == y && (is_sulfine(d, x, y) || is_sulfine(d, y, x));
-    if xn == y && !sulfine && [x, y].iter().any(|&e| g.adj[e].iter().filter(|n| n.1 >= 2).count() > 1) {
-        return None;
+    for (u, p) in places {
+        d.atoms[u].pos = p;
     }
-    // A wavy bond next to the double bond says its configuration is not specified (ST-4.4 of the
-    // IUPAC recommendations on the graphical representation of configuration).
-    let wavy = d.bonds.iter().any(|b| {
-        b.stereo == Stereo::Wavy && b.order == 1 && [x, y].iter().any(|&e| (b.a == e || b.b == e) && !(b.a == x && b.b == xn) && !(b.a == xn && b.b == x) && !(b.a == y && b.b == yn) && !(b.a == yn && b.b == y))
-    });
-    if wavy {
-        return Some(UNDEFINED);
-    }
-    // An end whose other group is the same as the top one has no E/Z.
-    let px = d.atoms[x].pos;
-    let py = d.atoms[y].pos;
-    let axis = py - px;
-    let side = |p: egui::Pos2, from: egui::Pos2| {
-        let v = p - from;
-        axis.x * v.y - axis.y * v.x
-    };
-    let sx = side(d.atoms[tx].pos, px);
-    let sy = side(d.atoms[ty].pos, py);
-    // So does drawing the bond and its substituents in one line. The sine of the angle is what
-    // counts, not the length of the bonds. A cumulated double bond is in line by nature.
-    // (A substituent with no place of its own, set down on its atom, says nothing either way.)
-    if (d.atoms[tx].pos - px).length() < 1e-3 || (d.atoms[ty].pos - py).length() < 1e-3 {
-        return None;
-    }
-    let sine = |s: f32, p: egui::Pos2, from: egui::Pos2| s.abs() / (axis.length() * (p - from).length()).max(1e-6);
-    if sine(sx, d.atoms[tx].pos, px) < 0.1 || sine(sy, d.atoms[ty].pos, py) < 0.1 {
-        // (A sulfine drawn in one line states nothing: that is how one is drawn whose
-        // configuration is open.)
-        let one_each = g.adj[x].len() == 2 && g.adj[y].len() == 2;
-        return (one_each || sulfine).then_some(UNDEFINED);
-    }
-    let _ = HashSet::<usize>::new();
-    Some(if (sx > 0.0) == (sy > 0.0) { 'Z' } else { 'E' })
 }
 
 /// The double bonds of the drawing that have a configuration to state, E, Z or undefined.
@@ -696,6 +995,12 @@ fn cumulene_ends(d: &Doc, a: usize, b: usize) -> (usize, usize) {
         at
     };
     (walk(b, a), walk(a, b))
+}
+
+/// Whether an atom is an end of the run of cumulated double bonds that a double bond is part of.
+pub fn ends_there(d: &Doc, bond: (usize, usize), a: usize) -> bool {
+    let (x, y) = cumulene_ends(d, bond.0, bond.1);
+    x == a || y == a
 }
 
 /// Take away what makes the double bond between `a` and `b` of unspecified configuration, so that

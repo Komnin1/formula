@@ -284,6 +284,13 @@ fn parse_smiles_with(s: &str, orient: Option<&dyn Fn(&mut Doc)>) -> Result<Doc, 
     if orient.is_none() && d.atoms.iter().zip(&before).any(|(a, p)| (a.pos - *p).length() > 0.5) {
         chem::reorient(&mut d);
     }
+    // The lone pair of a sulfoxide or a phosphane stands where an unwritten hydrogen would.
+    for c in 0..d.atoms.len() {
+        if chir[c] != 0 && slots[c].len() == 3 && !slots[c].contains(&Slot::H) && crate::cip::hetero_centre(&d, c) == Some(true) {
+            let after = matches!(slots[c][0], Slot::Atom(p) if p < c) as usize;
+            slots[c].insert(after, Slot::H);
+        }
+    }
     let implied = imply_bridgeheads(&d, &mut chir, &mut slots);
     assign_wedges(&mut d, &chir, &slots);
     if !implied.is_empty() {
@@ -332,33 +339,13 @@ fn set_double_bond_geometry(d: &mut Doc, dirs: &[(usize, usize, i8)]) {
     };
     let rings = chem::sssr(d);
     let ring_bonds = chem::ring_bonds(d, &rings);
+    let pick = |d: &Doc, c: usize, other: usize| d.neighbors(c).into_iter().filter(|&x| x != other).find_map(|x| side(c, x).map(|s| (x, s)));
     for bi in 0..d.bonds.len() {
         let (a, b) = (d.bonds[bi].a, d.bonds[bi].b);
-        if d.bonds[bi].order != 2 {
+        if d.bonds[bi].order != 2 || ring_bonds.contains(&bi) {
             continue;
         }
-        let pick = |c: usize, other: usize| d.neighbors(c).into_iter().filter(|&x| x != other).find_map(|x| side(c, x).map(|s| (x, s)));
-        if ring_bonds.contains(&bi) {
-            // A ring of eight and more can hold a trans double bond. The ring cannot be turned
-            // over, so the neighbours of one end are set across the bond, as such a bond is drawn.
-            let large = rings.iter().filter(|r| r.contains(&a) && r.contains(&b)).all(|r| r.len() >= 8);
-            let (Some((x, sx)), Some((y, sy))) = (pick(a, b), pick(b, a)) else { continue };
-            let (pa, pb) = (d.atoms[a].pos, d.atoms[b].pos);
-            let axis = pb - pa;
-            let cross = |p: egui::Pos2| axis.x * (p.y - pa.y) - axis.y * (p.x - pa.x);
-            let (cx, cy) = (cross(d.atoms[x].pos), cross(d.atoms[y].pos));
-            if !large || cx.abs() < 1e-3 || cy.abs() < 1e-3 || (cx * cy > 0.0) == (sx == sy) {
-                continue;
-            }
-            let len2 = axis.length_sq().max(1e-6);
-            for q in d.neighbors(b).into_iter().filter(|&q| q != a) {
-                let p = d.atoms[q].pos - pa;
-                let foot = axis * ((p.x * axis.x + p.y * axis.y) / len2);
-                d.atoms[q].pos = pa + (foot * 2.0 - p);
-            }
-            continue;
-        }
-        let (Some((x, sx)), Some((y, sy))) = (pick(a, b), pick(b, a)) else { continue };
+        let (Some((x, sx)), Some((y, sy))) = (pick(d, a, b), pick(d, b, a)) else { continue };
         // Equal sides: cis; opposite: trans.
         let want_cis = sx == sy;
         // Where the layout, making room, has pulled a substituent into line with the double bond,
@@ -426,11 +413,122 @@ fn set_double_bond_geometry(d: &mut Doc, dirs: &[(usize, usize, i8)]) {
             d.atoms[u].pos = pa + m;
         }
     }
+    // A ring of eight and more can hold a trans double bond. The ring cannot be turned over, so
+    // the neighbours of one end are set across the bond, as such a bond is drawn: of the end that
+    // leaves more double bonds as they were written, since two of them may stand side by side.
+    let as_written = |d: &Doc, bi: usize| -> Option<bool> {
+        let (a, b) = (d.bonds[bi].a, d.bonds[bi].b);
+        let ((x, sx), (y, sy)) = (pick(d, a, b)?, pick(d, b, a)?);
+        let axis = d.atoms[b].pos - d.atoms[a].pos;
+        // (A neighbour almost in line with the bond shows no side.)
+        let side = |at: usize, x: usize| {
+            let w = d.atoms[x].pos - d.atoms[at].pos;
+            let sine = (axis.x * w.y - axis.y * w.x) / (axis.length() * w.length()).max(1e-6);
+            (sine.abs() >= 0.1).then_some(sine > 0.0)
+        };
+        Some((side(a, x)? == side(b, y)?) == (sx == sy))
+    };
+    let large: Vec<usize> = (0..d.bonds.len())
+        .filter(|bi| d.bonds[*bi].order == 2 && ring_bonds.contains(bi))
+        .filter(|&bi| rings.iter().filter(|r| r.contains(&d.bonds[bi].a) && r.contains(&d.bonds[bi].b)).all(|r| r.len() >= 8))
+        .collect();
+    let marked: Vec<usize> = (0..d.bonds.len()).filter(|&bi| d.bonds[bi].order == 2 && pick(d, d.bonds[bi].a, d.bonds[bi].b).is_some() && pick(d, d.bonds[bi].b, d.bonds[bi].a).is_some()).collect();
+    let large: Vec<usize> = large.into_iter().filter(|bi| marked.contains(bi)).collect();
+    if large.iter().all(|&bi| as_written(d, bi) == Some(true)) {
+        return;
+    }
+    // One move changes how a neighbouring double bond is seen, so the best few drawings of each
+    // round are taken further: those with more double bonds as written, fewer that show nothing,
+    // and fewer atoms of small rings moved.
+    let small: Vec<usize> = rings.iter().filter(|r| r.len() < 8).flatten().copied().collect();
+    let score = |d: &Doc, spoilt: usize| {
+        let seen: Vec<Option<bool>> = marked.iter().map(|&bi| as_written(d, bi)).collect();
+        (seen.iter().filter(|x| **x != Some(true)).count(), seen.iter().filter(|x| x.is_none()).count(), spoilt)
+    };
+    let mut best = (score(d, 0), d.clone());
+    let mut beam = vec![best.clone()];
+    for _ in 0..(2 * large.len()).min(12) {
+        if best.0.0 == 0 {
+            break;
+        }
+        let mut next: Vec<((usize, usize, usize), Doc)> = Vec::new();
+        for (was, from) in &beam {
+            for &bi in &large {
+                let (a, b) = (d.bonds[bi].a, d.bonds[bi].b);
+                for (keep, end) in [(a, b), (b, a)] {
+                    let spoilt = was.2 + d.neighbors(end).into_iter().filter(|q| *q != keep && small.contains(q)).count();
+                    for bend in [None, Some(0.5), Some(-0.5)] {
+                        let mut t = from.clone();
+                        crate::cip::set_across(&mut t, keep, end, bend);
+                        next.push((score(&t, spoilt + bend.is_some() as usize), t));
+                    }
+                }
+            }
+        }
+        next.sort_by_key(|x| x.0);
+        next.truncate(16);
+        if next.first().is_some_and(|x| x.0 < best.0) {
+            best = next[0].clone();
+        }
+        beam = next;
+    }
+    *d = best.1;
 }
 
-/// Draw each @ / @@ centre with one wedged or hashed bond. The bond goes to an outside
-/// substituent (not a ring bond, preferably a small end group) and is wedged or hashed so the
-/// drawing has the handedness written in the SMILES.
+/// The three bridges from `a` to `b`: for each, the neighbour of `a` and of `b` on it and its
+/// length in atoms. None unless the two are joined by exactly three separate bridges.
+fn bridges(d: &Doc, a: usize, b: usize) -> Option<Vec<(usize, usize, usize)>> {
+    let n = d.atoms.len();
+    let mut comp = vec![usize::MAX; n];
+    let mut found = Vec::new();
+    for start in d.neighbors(a) {
+        if start == b {
+            return None;
+        }
+        if comp[start] != usize::MAX {
+            return None; // two neighbours of `a` on one bridge
+        }
+        let id = start;
+        let mut dist = vec![usize::MAX; n];
+        let mut queue = vec![start];
+        comp[start] = id;
+        dist[start] = 1;
+        let mut k = 0;
+        let mut end: Option<(usize, usize)> = None;
+        let mut ends = 0;
+        while k < queue.len() {
+            let u = queue[k];
+            k += 1;
+            for v in d.neighbors(u) {
+                if v == b {
+                    ends += 1;
+                    if end.is_none() {
+                        end = Some((u, dist[u]));
+                    }
+                } else if v != a && comp[v] == usize::MAX {
+                    comp[v] = id;
+                    dist[v] = dist[u] + 1;
+                    queue.push(v);
+                }
+            }
+        }
+        match (end, ends) {
+            (Some((last, len)), 1) => found.push((start, last, len)),
+            (None, _) => {}
+            _ => return None,
+        }
+    }
+    (found.len() == 3).then_some(found)
+}
+
+/// The bridges of a small bridged system between two bridgeheads that the ring holds in one
+/// configuration to each other, the shortest first. None where they are not that.
+pub(crate) fn small_bridges(d: &Doc, a: usize, b: usize) -> Option<Vec<(usize, usize, usize)>> {
+    let mut br = bridges(d, a, b)?;
+    br.sort_by_key(|x| x.2);
+    (br[1].2 + br[2].2 + 2 <= 8).then_some(br)
+}
+
 /// The two bridgeheads of a small bridged bicycle are not independent: the ring fixes one once
 /// the other is given. A SMILES that marks only one of them therefore states both, and the
 /// unmarked one gets the mark that follows. Returns the atoms so marked.
@@ -438,50 +536,6 @@ fn imply_bridgeheads(d: &Doc, chir: &mut [u8], slots: &mut [Vec<Slot>]) -> Vec<u
     let n = d.atoms.len();
     let stated: Vec<u8> = chir.to_vec();
     let mut out = Vec::new();
-    // The three bridges from `a` to `b`: for each, the neighbour of `a` and of `b` on it and its
-    // length in atoms. None unless the two are joined by exactly three separate bridges.
-    let bridges = |a: usize, b: usize| -> Option<Vec<(usize, usize, usize)>> {
-        let mut comp = vec![usize::MAX; n];
-        let mut found = Vec::new();
-        for start in d.neighbors(a) {
-            if start == b {
-                return None;
-            }
-            if comp[start] != usize::MAX {
-                return None; // two neighbours of `a` on one bridge
-            }
-            let id = start;
-            let mut dist = vec![usize::MAX; n];
-            let mut queue = vec![start];
-            comp[start] = id;
-            dist[start] = 1;
-            let mut k = 0;
-            let mut end: Option<(usize, usize)> = None;
-            let mut ends = 0;
-            while k < queue.len() {
-                let u = queue[k];
-                k += 1;
-                for v in d.neighbors(u) {
-                    if v == b {
-                        ends += 1;
-                        if end.is_none() {
-                            end = Some((u, dist[u]));
-                        }
-                    } else if v != a && comp[v] == usize::MAX {
-                        comp[v] = id;
-                        dist[v] = dist[u] + 1;
-                        queue.push(v);
-                    }
-                }
-            }
-            match (end, ends) {
-                (Some((last, len)), 1) => found.push((start, last, len)),
-                (None, _) => {}
-                _ => return None,
-            }
-        }
-        (found.len() == 3).then_some(found)
-    };
     let flip = |c: u8| if c == 1 { 2 } else { 1 };
     // Is the order `have` an odd rearrangement of `want`?
     let odd = |have: &[Slot], want: &[Slot]| -> Option<bool> {
@@ -520,12 +574,8 @@ fn imply_bridgeheads(d: &Doc, chir: &mut [u8], slots: &mut [Vec<Slot>]) -> Vec<u
             if stated.get(a).copied().unwrap_or(0) == 0 || slots[a].len() != 4 || d.neighbors(a).len() < 3 {
                 continue;
             }
-            let Some(mut br) = bridges(a, b) else { continue };
             // Only where the ring is small enough to leave no choice.
-            br.sort_by_key(|x| x.2);
-            if br[1].2 + br[2].2 + 2 > 8 {
-                continue;
-            }
+            let Some(br) = small_bridges(d, a, b) else { continue };
             let on_a: Vec<usize> = br.iter().map(|x| x.0).collect();
             let on_b: Vec<usize> = br.iter().map(|x| x.1).collect();
             let rest = |sl: &[Slot], on: &[usize]| sl.iter().find(|x| !matches!(x, Slot::Atom(j) if on.contains(j))).cloned();
@@ -546,6 +596,9 @@ fn imply_bridgeheads(d: &Doc, chir: &mut [u8], slots: &mut [Vec<Slot>]) -> Vec<u
     out
 }
 
+/// Draw each @ / @@ centre with one wedged or hashed bond. The bond goes to an outside
+/// substituent (not a ring bond, preferably a small end group) and is wedged or hashed so the
+/// drawing has the handedness written in the SMILES.
 fn assign_wedges(d: &mut Doc, chir: &[u8], slots: &[Vec<Slot>]) {
     let ring_bonds = chem::ring_bonds(d, &chem::sssr(d));
     for c in 0..d.atoms.len() {
@@ -850,28 +903,31 @@ pub fn write_smiles(d0: &Doc) -> String {
 pub fn write_smiles_stereo(d0: &Doc) -> String {
     let none = HashMap::new();
     let (plain, order) = write_smiles_with(d0, true, &none);
-    // The centres: "@" or "@@" is whichever of the two reads back with the letter the drawing
-    // has, so the writer cannot disagree with the reader about what the marks mean. Each centre's
-    // mark stands on its own, so one trial with "@" everywhere settles them all.
+    // The centres: "@" or "@@" is whichever of the two reads back with the groups arranged as
+    // the drawing has them, so the writer cannot disagree with the reader about what the marks
+    // mean. Each centre's mark stands on its own, so one trial with "@" everywhere settles them all.
     let shown = match crate::iupac::delocalized_kekule(d0) {
         Some(k) => plain_atoms(&k),
         None => plain_atoms(d0),
     };
-    let want = crate::cip::descriptors(&shown).centres;
-    if want.is_empty() {
+    let cited = crate::cip::descriptors(&shown).centres;
+    if cited.is_empty() {
         return plain;
     }
-    let read = |text: &str| -> Option<HashMap<usize, char>> {
-        let got = crate::cip::descriptors(&parse_smiles(text).ok()?).centres;
+    let mut want = crate::cip::arrangement(&shown);
+    want.retain(|a, _| cited.contains_key(a));
+    let read = |text: &str| -> Option<HashMap<usize, ([usize; 4], bool)>> {
+        let got = crate::cip::arrangement(&parse_smiles(text).ok()?);
         // Atoms are read in the order they are written.
-        Some(order.iter().enumerate().filter_map(|(k, &a)| got.get(&k).map(|&c| (a, c))).collect())
+        Some(got.into_iter().filter_map(|(k, (l, c))| Some((*order.get(k)?, (l.map(|x| order.get(x).copied().unwrap_or(x)), c)))).collect())
     };
+    let same = |a: usize, got: &HashMap<usize, ([usize; 4], bool)>| got.get(&a).map(|g| crate::cip::same_arrangement(&want[&a], g));
     let mut marks: HashMap<usize, &'static str> = want.keys().map(|&a| (a, "@")).collect();
     let Some(got) = read(&write_smiles_with(d0, true, &marks).0) else { return plain };
-    for (&a, &letter) in &want {
-        match got.get(&a) {
-            Some(&c) if c == letter => {}
-            Some(_) => {
+    for &a in want.keys() {
+        match same(a, &got) {
+            Some(true) => {}
+            Some(false) => {
                 marks.insert(a, "@@");
             }
             // The reader makes nothing of a mark here, so none is written.
@@ -884,7 +940,7 @@ pub fn write_smiles_stereo(d0: &Doc) -> String {
     for _ in 0..2 {
         let text = write_smiles_with(d0, true, &marks).0;
         let Some(got) = read(&text) else { return plain };
-        let wrong: Vec<usize> = marks.keys().copied().filter(|a| got.get(a) != want.get(a)).collect();
+        let wrong: Vec<usize> = marks.keys().copied().filter(|&a| same(a, &got) != Some(true)).collect();
         if wrong.is_empty() {
             return text;
         }
@@ -915,7 +971,7 @@ fn direction_marks(d: &Doc, parent: &[Option<usize>], mine: &[bool]) -> Option<H
     let side = |c: usize, x: usize, s: i8| if parent[c] == Some(x) { s } else { -s };
     for (bi, b) in d.bonds.iter().enumerate() {
         let _ = bi;
-        if !mine[b.a] || b.order != 2 || !matches!(desc.bond(b.a, b.b), Some('E' | 'Z')) {
+        if !mine[b.a] || b.order != 2 || !desc.bond(b.a, b.b).is_some_and(crate::cip::is_double) {
             continue;
         }
         // (A cumulene's configuration is not written: its marks would stand at the far end.)

@@ -26,6 +26,7 @@ mod compounds;
 mod complex;
 mod chem;
 mod cip;
+mod digraph;
 mod doc;
 mod elements;
 mod emf;

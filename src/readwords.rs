@@ -2861,6 +2861,59 @@ fn amine_letters(name: &str) -> Option<String> {
     }
 }
 
+/// "propane-1,2-diyl di[(2e)-but-2-enoate]": the acid's own marks after "di", "tri", "tetra",
+/// which the reader knows after "bis", "tris", "tetrakis".
+fn many_acids(s: &str) -> String {
+    let Some((front, last)) = s.rsplit_once(' ').filter(|x| !x.0.is_empty()) else {
+        return s.to_string();
+    };
+    // (The acid's name may hold a space of its own no more than these marks may.)
+    let new = [("di", "bis"), ("tri", "tris"), ("tetra", "tetrakis")].iter().find_map(|(a, b)| {
+        let rest = last.strip_prefix(a).filter(|r| r.starts_with(['(', '[', '{']))?;
+        rest.trim_end_matches([')', ']', '}']).ends_with("ate").then(|| format!("{front} {b}{rest}"))
+    });
+    new.unwrap_or_else(|| s.to_string())
+}
+
+/// The middle piece between two like parts under its older word, one atom or two that hold them
+/// both: "4,4'-isopropylidenediphenol", "4,4'-(1-methylethylidene)bisphenol",
+/// "1,1'-ethenylidenebisbenzene", "4,4'-vinylenedipyridine".
+fn ylidene_centres(s: &str) -> String {
+    const WORDS: &[(&str, &str)] = &[
+        ("1-methylethylidene", "propane-2,2-diyl"),
+        ("isopropylidene", "propane-2,2-diyl"),
+        ("propan-2-ylidene", "propane-2,2-diyl"),
+        ("ethenylidene", "ethene-1,1-diyl"),
+        ("vinylidene", "ethene-1,1-diyl"),
+        ("ethylidene", "ethane-1,1-diyl"),
+        ("propylidene", "propane-1,1-diyl"),
+        ("butylidene", "butane-1,1-diyl"),
+        ("cyclopentylidene", "cyclopentane-1,1-diyl"),
+        ("cyclohexylidene", "cyclohexane-1,1-diyl"),
+        ("benzylidene", "phenylmethylene"),
+        ("vinylene", "ethene-1,2-diyl"),
+        ("ethenylene", "ethene-1,2-diyl"),
+    ];
+    // Two locants, the second one primed: "4,4'-", "2,2′-".
+    let digits = |t: &str| !t.is_empty() && t.len() < 3 && t.bytes().all(|c| c.is_ascii_digit());
+    let Some((locants, rest)) = s.split_once('-') else { return s.to_string() };
+    let two = locants.split_once(',').is_some_and(|(a, b)| digits(a) && b.strip_suffix(['\'', '′']).is_some_and(digits));
+    if !two {
+        return s.to_string();
+    }
+    let (open, body) = rest.strip_prefix('(').map_or((false, rest), |r| (true, r));
+    let found = WORDS.iter().find_map(|(w, diyl)| {
+        let after = body.strip_prefix(w)?;
+        let after = if open { after.strip_prefix(')')? } else { after };
+        let part = after.strip_prefix("bis").or_else(|| after.strip_prefix("di"))?;
+        // (Not "-dioxy", "-dithio", "-diamino", which are pieces of the middle themselves.)
+        let part = part.strip_prefix('(').and_then(|p| p.strip_suffix(')')).filter(|p| !p.contains(['(', ')'])).unwrap_or(part);
+        let starts = part.starts_with(|c: char| c.is_ascii_alphabetic() || matches!(c, '[' | '(') || c.is_ascii_digit()) || part.starts_with("n,n");
+        (starts && !["oxy", "thio", "amino", "imino", "nitrilo", "azanediyl", "sulf", "carbonyl"].iter().any(|x| part.starts_with(x))).then(|| format!("{locants}-({diyl})bis({part})"))
+    });
+    found.unwrap_or_else(|| s.to_string())
+}
+
 /// "propane-1,1-diyldibenzene" → "1,1-diphenylpropane", "(3-phenylprop-2-yne-1,1-diyl)dibenzene"
 /// → "1,1-diphenyl-3-phenylprop-2-yne", "spiro[3.3]heptane-2,2-diyldimethanol" → "(spiro[3.3]
 /// heptane-2,2-diyl)dimethanol": a multiplicative name without the locants of its units or the
@@ -3344,9 +3397,64 @@ fn nucleobase_groups(s: &str) -> String {
     s
 }
 
+/// Two like rings under the name of the ring as a group or with its own suffix:
+/// "1,1'-binaphthyl", "2,2'-bipyridyl", "1,1'-bi-2-naphthol", "4,4'-biphenol". Each ring of the
+/// last two has the hydroxy group: "[1,1'-binaphthalene]-2,2'-diol".
+fn old_biaryls(s: &str) -> String {
+    const RINGS: &[(&str, &str)] = &[("naphthyl", "naphthalene"), ("anthryl", "anthracene"), ("pyridyl", "pyridine"), ("thienyl", "thiophene"), ("furyl", "furan"), ("quinolyl", "quinoline"), ("isoquinolyl", "isoquinoline"), ("pyrimidinyl", "pyrimidine"), ("imidazolyl", "imidazole")];
+    const SUFFIXES: &[(&str, &str, &str)] = &[("naphthol", "naphthalene", "diol"), ("naphthalenol", "naphthalene", "diol"), ("naphthylamine", "naphthalene", "diamine"), ("naphthalenamine", "naphthalene", "diamine")];
+    // The ligand and the diol by the letters every author uses.
+    for (short, long) in [("binap", "2,2'-bis(diphenylphosphino)-1,1'-binaphthyl"), ("binol", "1,1'-bi-2-naphthol")] {
+        if let Some(front) = s.strip_suffix(short).filter(|f| f.is_empty() || f.ends_with(")-") || matches!(*f, "rac-" | "ent-")) {
+            return old_biaryls(&format!("{front}{long}"));
+        }
+    }
+    // "bi(cyclohexyl)", "1,1'-bi(cyclopentyl)": two rings alone, as "bi(cyclohexane)".
+    let mut s = s.to_string();
+    if let Some((front, ring)) = s.rsplit_once("bi(cyclo").and_then(|(f, r)| Some((f, r.strip_suffix("yl)")?))) {
+        if ring.bytes().all(|c| c.is_ascii_lowercase()) && (front.is_empty() || front.ends_with('-')) {
+            let joint = if front.ends_with("1,1'-") || front.ends_with("1,1′-") { "" } else { "1,1'-" };
+            s = format!("{front}{joint}bi(cyclo{ring}ane)");
+        }
+    }
+    let mut from = 0;
+    while let Some(k) = s[from..].find("-bi").map(|k| k + from) {
+        from = k + 3;
+        // The two locants before it, the second one primed.
+        let st = s[..k].char_indices().rev().take_while(|(_, c)| c.is_ascii_digit() || matches!(c, ',' | '\'' | '′')).last().map_or(k, |x| x.0);
+        let Some((one, two)) = s[st..k].split_once(',') else { continue };
+        if one.is_empty() || !one.bytes().all(|c| c.is_ascii_digit()) || two.trim_end_matches(['\'', '′']) == two || two.contains(',') {
+            continue;
+        }
+        let (one, joint) = (one.to_string(), s[st..k].to_string());
+        let ends = |t: &str| !t.starts_with(|c: char| c.is_ascii_alphabetic());
+        let tail = s[k + 3..].to_string();
+        let new = if let Some(rest) = tail.strip_prefix("phenol").filter(|t| ends(t)) {
+            Some((format!("[1,1'-biphenyl]-{joint}-diol"), rest.to_string()))
+        } else if let Some((ring, rest)) = RINGS.iter().find_map(|(w, ring)| Some((ring, tail.strip_prefix(w).filter(|t| ends(t))?))) {
+            Some((format!("{joint}-bi{ring}"), rest.to_string()))
+        } else {
+            // The locant of the suffix, on each ring.
+            let open = tail.starts_with('(');
+            let t = tail.trim_start_matches(['-', '(']);
+            let digits = t.len() - t.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+            let (at, word) = (t[..digits].to_string(), t[digits..].strip_prefix('-').unwrap_or(""));
+            SUFFIXES.iter().find_map(|(w, ring, suffix)| Some((ring, suffix, word.strip_prefix(w)?))).filter(|_| !at.is_empty() && at != one).and_then(|(ring, suffix, rest)| {
+                let rest = if open { rest.strip_prefix(')')? } else { rest };
+                ends(rest).then(|| (format!("[{joint}-bi{ring}]-{at},{at}'-{suffix}"), rest.to_string()))
+            })
+        };
+        if let Some((new, rest)) = new {
+            from = st + new.len();
+            s = format!("{}{new}{rest}", &s[..st]);
+        }
+    }
+    s
+}
+
 /// The older words of a name (in small letters) put into those the reader knows.
 pub(crate) fn older(s: &str) -> String {
-    let mut s = fusion_words(&crate::phosphorus::spelled(&acid_ester(s)));
+    let mut s = fusion_words(&crate::phosphorus::spelled(&acid_ester(&old_biaryls(s))));
     s = chain_groups(&s);
     s = ring_acids(&s);
     s = nucleobase_groups(&s);
@@ -3356,6 +3464,7 @@ pub(crate) fn older(s: &str) -> String {
     s = lettered_amido(&s);
     s = imidic_group(&s);
     s = metal_amides(&s);
+    s = methyl_sulfonyl(&s);
     s = omp(&s);
     s = short_rings(&s);
     s = bracket_locants(&s);
@@ -3364,6 +3473,8 @@ pub(crate) fn older(s: &str) -> String {
     s = hydro_order(&s);
     s = phthalic(&s);
     s = two_rings(&s);
+    s = ylidene_centres(&s);
+    s = many_acids(&s);
     s = diyl_centres(&s);
     s = located_parents(&s);
     s = ring_suffixes(&s);
@@ -3607,6 +3718,129 @@ const NOT_ONE: &[&str] = &[
     "thionyl", "sulfuryl", "oxalyl", "phosphoryl", "thiophosphoryl", "carbonyl", "thiocarbonyl", "sulfonyl", "sulfinyl", "nitrosyl", "nitryl", "chromyl", "malonyl", "succinyl", "phthaloyl",
     "terephthaloyl", "isophthaloyl", "adipoyl", "fumaroyl", "fumaryl", "glutaryl", "cyanuric", "methylene", "ethylene",
 ];
+
+/// A name whose last word stands in enclosing marks, alone or after its configuration, without
+/// them: "(S)-(butane-2-sulfinamide)", "(S)-[(2S)-butane-2-sulfinamide]" → "(S,2S)-butane-2-
+/// sulfinamide", "O-methyl (benzenesulfonothioate)".
+pub(crate) fn unwrapped(name: &str) -> Option<(String, bool)> {
+    let name = name.trim();
+    let mut depth = 0i32;
+    let mut st = None;
+    for (i, c) in name.char_indices().rev() {
+        match c {
+            ')' | ']' | '}' => depth += 1,
+            '(' | '[' | '{' => {
+                depth -= 1;
+                if depth == 0 {
+                    st = Some(i);
+                    break;
+                }
+            }
+            _ if depth == 0 => return None,
+            _ => {}
+        }
+    }
+    let st = st?;
+    let (head, inner) = (&name[..st], &name[st + 1..name.len() - 1]);
+    // (A name, not a group, a number or a descriptor.)
+    if inner.len() < 8 || inner.ends_with("yl") || !inner.ends_with(|c: char| c.is_ascii_lowercase()) {
+        return None;
+    }
+    let list = |t: &str| t.split(',').all(|i| crate::cip::split_item(i).is_some());
+    if head.is_empty() || head.ends_with(' ') {
+        return Some((format!("{head}{inner}"), false));
+    }
+    let front = head.strip_suffix(")-")?;
+    let k = front.rfind('(')?;
+    if !(k == 0 || front[..k].ends_with(' ')) || !list(&front[k + 1..]) {
+        return None;
+    }
+    if let Some((own, rest)) = inner.strip_prefix('(').and_then(|r| r.split_once(")-")).filter(|x| list(x.0)) {
+        return Some((format!("{front},{own})-{rest}"), true));
+    }
+    Some((format!("{head}{inner}"), true))
+}
+
+/// "[(pyridin-2-yl)methylsulfinyl]" → "[(pyridin-2-yl)methanesulfinyl]": in marks of its own the
+/// methyl group carries what stands before it.
+fn methyl_sulfonyl(s: &str) -> String {
+    let mut s = s.to_string();
+    for w in ["methylsulfinyl", "methylsulfonyl"] {
+        let mut from = 0;
+        while let Some(k) = s[from..].find(w).map(|k| k + from) {
+            from = k + w.len();
+            if !s[..k].ends_with([')', ']']) || !s[from..].starts_with([')', ']', '}']) {
+                continue;
+            }
+            let mut depth = 0i32;
+            let open = s[..k].char_indices().rev().find_map(|(i, c)| {
+                match c {
+                    ')' | ']' | '}' => depth += 1,
+                    '(' | '[' | '{' => depth -= 1,
+                    _ => {}
+                }
+                (depth == 0).then_some(i)
+            });
+            if open.is_some_and(|i| s[..i].ends_with(['(', '[', '{'])) {
+                s = format!("{}methane{}", &s[..k], &s[k + 6..]);
+            }
+        }
+    }
+    s
+}
+
+/// An ester of a diol whose one acid group holds both its oxygen atoms, so that a ring forms:
+/// "ethane-1,2-diyl carbonate", "propane-1,3-diyl sulfate", "[1,1′-biphenyl]-2,2′-diyl hydrogen
+/// phosphate", "butane-2,3-diyl phenylboronate".
+pub(crate) fn cyclic_ester(name: &str) -> Option<Doc> {
+    let plain = name.trim().replace('\'', "′").replace(" hydrogenphosph", " hydrogen phosph");
+    let k = plain.find("diyl ")?;
+    let mut ws: Vec<&str> = plain.split(' ').filter(|w| !w.is_empty()).collect();
+    let last = ws.pop()?.to_lowercase();
+    let i = ws.iter().position(|w| w.ends_with("diyl"))?;
+    // The two locants, unlike and without a multiplying prefix before the whole.
+    let head = ws.remove(i).strip_suffix("-diyl")?.to_string();
+    let locants = &head[head.rfind('-')? + 1..];
+    if locants.split(',').count() != 2 || plain[..k].contains(' ') && i > 1 {
+        return None;
+    }
+    let one = |w: &str| groups_of(&w.to_lowercase()).filter(|g| g.len() == 1).map(|g| g[0].clone());
+    let hydrogen = ws.len() == 1 && ws[0].eq_ignore_ascii_case("hydrogen");
+    let centre = match (last.as_str(), &ws[..]) {
+        ("carbonate", []) => "C%91%92(=O)".to_string(),
+        ("sulfate", []) => "S%91%92(=O)(=O)".to_string(),
+        ("sulfite", []) => "S%91%92(=O)".to_string(),
+        ("phosphate", []) => "P%91%92(=O)[O-]".to_string(),
+        ("phosphate", [_]) if hydrogen => "P%91%92(=O)O".to_string(),
+        ("phosphate", [w]) => format!("P%91%92(=O)O{}", one(w)?),
+        ("phosphite", [_]) if hydrogen => "P%91%92O".to_string(),
+        ("phosphite", [w]) => format!("P%91%92O{}", one(w)?),
+        (w, []) => {
+            let (acid, open) = [("phosphonate", "P%91%92(=O)"), ("phosphonite", "P%91%92"), ("boronate", "B%91%92")].into_iter().find(|(e, _)| w.len() > e.len() && w.ends_with(e))?;
+            format!("{open}{}", one(&w[..w.len() - acid.len()])?)
+        }
+        _ => return None,
+    };
+    // The oxygen atoms of the ring are those of the diol that a dithiol has as sulfur.
+    let read = |end: &str| crate::iupac::name_to_structure(&old_biaryls(&format!("{}-{end}", head.to_lowercase()))).filter(|d| d.fragments().len() == 1);
+    let (mut diol, dithiol) = (read("diol")?, read("dithiol")?);
+    if diol.atoms.len() != dithiol.atoms.len() {
+        return None;
+    }
+    let ends: Vec<usize> = (0..diol.atoms.len()).filter(|&a| diol.atoms[a].el == 8 && dithiol.atoms[a].el == 16).collect();
+    let [a, b] = ends[..] else { return None };
+    diol.atoms[a].isotope = 91;
+    diol.atoms[b].isotope = 92;
+    let mut smiles = formats::write_smiles_stereo(&diol);
+    for n in ["91", "92"] {
+        let atom = format!("[{n}OH]");
+        if smiles.matches(&atom).count() != 1 {
+            return None;
+        }
+        smiles = smiles.replace(&atom, &format!("O%{n}"));
+    }
+    formats::parse_smiles(&format!("{smiles}.{centre}")).ok().filter(|d| d.fragments().len() == 1)
+}
 
 /// A name of a class of compounds (functional class nomenclature): "ethyl phenyl ether",
 /// "diphenyl disulfide", "methyl vinyl ketone", "allyl alcohol", "benzyl mercaptan",
