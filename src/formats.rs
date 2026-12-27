@@ -393,7 +393,7 @@ fn parse_smiles_with(s: &str, orient: Option<&dyn Fn(&mut Doc)>) -> Result<Doc, 
         orient(&mut d);
     }
     let before: Vec<egui::Pos2> = d.atoms.iter().map(|a| a.pos).collect();
-    set_double_bond_geometry(&mut d, &dirs);
+    let otherwise = set_double_bond_geometry(&mut d, &dirs);
     // Turning a double bond to its written configuration changes the shape of the drawing:
     // it is oriented again (unless the caller has its own orientation).
     if orient.is_none() && d.atoms.iter().zip(&before).any(|(a, p)| (a.pos - *p).length() > 0.5) {
@@ -420,22 +420,28 @@ fn parse_smiles_with(s: &str, orient: Option<&dyn Fn(&mut Doc)>) -> Result<Doc, 
             }
         }
     }
-    mark_unstated_double_bonds(&mut d, &dirs);
+    mark_unstated_double_bonds(&mut d, &dirs, &otherwise);
     Ok(d)
 }
 
 /// A double bond that could be E or Z and has no "/" or "\" on both sides is of
 /// unspecified configuration, and is drawn so, with a wavy bond: the layout had to put it one way
-/// or the other, and that is not something the SMILES said.
-fn mark_unstated_double_bonds(d: &mut Doc, dirs: &[(usize, usize, i8)]) {
+/// or the other, and that is not something the SMILES said. So is one of those in `otherwise`,
+/// which the ring could not be drawn with as they are written, and what stands beside it.
+fn mark_unstated_double_bonds(d: &mut Doc, dirs: &[(usize, usize, i8)], otherwise: &[usize]) {
     if !d.bonds.iter().any(|b| b.order == 2) {
         return;
     }
     let stated = |c: usize, other: usize| {
         d.neighbors(c).into_iter().filter(|&x| x != other).any(|x| dirs.iter().any(|&(p, q, _)| (p, q) == (x, c) || (p, q) == (c, x)))
     };
+    let next = |x: usize, y: usize| {
+        let (x, y) = (&d.bonds[x], &d.bonds[y]);
+        d.bonds.iter().any(|b| b.order == 1 && ((b.a == x.a || b.a == x.b) && (b.b == y.a || b.b == y.b) || (b.b == x.a || b.b == x.b) && (b.a == y.a || b.a == y.b)))
+    };
     let open: Vec<usize> = (0..d.bonds.len())
-        .filter(|&bi| d.bonds[bi].order == 2 && !(stated(d.bonds[bi].a, d.bonds[bi].b) && stated(d.bonds[bi].b, d.bonds[bi].a)))
+        .filter(|&bi| d.bonds[bi].order == 2)
+        .filter(|&bi| !(stated(d.bonds[bi].a, d.bonds[bi].b) && stated(d.bonds[bi].b, d.bonds[bi].a)) || otherwise.iter().any(|&o| o == bi || next(o, bi)))
         .collect();
     if !open.is_empty() {
         crate::cip::mark_undefined(d, &open);
@@ -444,9 +450,10 @@ fn mark_unstated_double_bonds(d: &mut Doc, dirs: &[(usize, usize, i8)]) {
 
 /// Draw each double bond marked with "/" and "\" cis or trans as written: where the layout
 /// put it the other way, one side is mirrored across the bond (only for bonds outside rings).
-fn set_double_bond_geometry(d: &mut Doc, dirs: &[(usize, usize, i8)]) {
+/// Returns those that could not be drawn as written.
+fn set_double_bond_geometry(d: &mut Doc, dirs: &[(usize, usize, i8)]) -> Vec<usize> {
     if dirs.is_empty() {
-        return;
+        return Vec::new();
     }
     // The side of neighbour x as seen from atom a: + or − (SMILES rules: "x/a" is +, "a/x" −).
     let side = |a: usize, x: usize| -> Option<i8> {
@@ -455,102 +462,102 @@ fn set_double_bond_geometry(d: &mut Doc, dirs: &[(usize, usize, i8)]) {
     let rings = chem::sssr(d);
     let ring_bonds = chem::ring_bonds(d, &rings);
     let pick = |d: &Doc, c: usize, other: usize| d.neighbors(c).into_iter().filter(|&x| x != other).find_map(|x| side(c, x).map(|s| (x, s)));
-    for bi in 0..d.bonds.len() {
-        let (a, b) = (d.bonds[bi].a, d.bonds[bi].b);
-        if d.bonds[bi].order != 2 || ring_bonds.contains(&bi) {
-            continue;
-        }
-        let (Some((x, sx)), Some((y, sy))) = (pick(d, a, b), pick(d, b, a)) else { continue };
-        // Equal sides: cis; opposite: trans.
-        let want_cis = sx == sy;
-        // Where the layout, making room, has pulled a substituent into line with the double bond,
-        // it is bent back to the usual angle first: in line, the bond would show no configuration
-        // at all, and the SMILES states one.
-        for (c, other, sub) in [(a, b, x), (b, a, y)] {
-            let (pc, po, ps) = (d.atoms[c].pos, d.atoms[other].pos, d.atoms[sub].pos);
-            let (v, w) = (po - pc, ps - pc);
-            let angle = (v.x * w.y - v.y * w.x).atan2(v.x * w.x + v.y * w.y);
-            if angle.abs().to_degrees() <= 150.0 {
+    let turn_open = |d: &mut Doc| {
+        for bi in 0..d.bonds.len() {
+            let (a, b) = (d.bonds[bi].a, d.bonds[bi].b);
+            if d.bonds[bi].order != 2 || ring_bonds.contains(&bi) {
                 continue;
             }
-            let mut branch = vec![sub];
+            let (Some((x, sx)), Some((y, sy))) = (pick(d, a, b), pick(d, b, a)) else { continue };
+            // Equal sides: cis; opposite: trans.
+            let want_cis = sx == sy;
+            // Where the layout, making room, has pulled a substituent into line with the double bond,
+            // it is bent back to the usual angle first: in line, the bond would show no configuration
+            // at all, and the SMILES states one.
+            for (c, other, sub) in [(a, b, x), (b, a, y)] {
+                let (pc, po, ps) = (d.atoms[c].pos, d.atoms[other].pos, d.atoms[sub].pos);
+                let (v, w) = (po - pc, ps - pc);
+                let angle = (v.x * w.y - v.y * w.x).atan2(v.x * w.x + v.y * w.y);
+                if angle.abs().to_degrees() <= 150.0 {
+                    continue;
+                }
+                let mut branch = vec![sub];
+                let mut k = 0;
+                while k < branch.len() {
+                    for n in d.neighbors(branch[k]) {
+                        if n != c && !branch.contains(&n) {
+                            branch.push(n);
+                        }
+                    }
+                    k += 1;
+                }
+                // Part of a ring with the double-bond atom: it cannot be turned on its own.
+                if branch.contains(&other) || d.neighbors(c).iter().any(|n| *n != sub && branch.contains(n)) {
+                    continue;
+                }
+                let turn = 120f32.to_radians().copysign(angle) - angle;
+                let (sin, cos) = turn.sin_cos();
+                for &u in &branch {
+                    let p = d.atoms[u].pos - pc;
+                    d.atoms[u].pos = pc + egui::vec2(p.x * cos - p.y * sin, p.x * sin + p.y * cos);
+                }
+            }
+            let (pa, pb) = (d.atoms[a].pos, d.atoms[b].pos);
+            let axis = pb - pa;
+            let (Some(cx), Some(cy)) = (crate::cip::drawn_side(d, a, b, x), crate::cip::drawn_side(d, b, a, y)) else { continue };
+            if (cx == cy) == want_cis {
+                continue;
+            }
+            // Mirror b's side (everything reached from b without crossing a) across the axis.
+            let mut side_atoms = vec![b];
             let mut k = 0;
-            while k < branch.len() {
-                for n in d.neighbors(branch[k]) {
-                    if n != c && !branch.contains(&n) {
-                        branch.push(n);
+            while k < side_atoms.len() {
+                let u = side_atoms[k];
+                for v in d.neighbors(u) {
+                    if v != a && !side_atoms.contains(&v) {
+                        side_atoms.push(v);
                     }
                 }
                 k += 1;
             }
-            // Part of a ring with the double-bond atom: it cannot be turned on its own.
-            if branch.contains(&other) || d.neighbors(c).iter().any(|n| *n != sub && branch.contains(n)) {
+            if side_atoms.contains(&a) {
                 continue;
             }
-            let turn = 120f32.to_radians().copysign(angle) - angle;
-            let (sin, cos) = turn.sin_cos();
-            for &u in &branch {
-                let p = d.atoms[u].pos - pc;
-                d.atoms[u].pos = pc + egui::vec2(p.x * cos - p.y * sin, p.x * sin + p.y * cos);
+            let len2 = axis.length_sq();
+            if len2 < 1e-6 {
+                continue;
+            }
+            for &u in &side_atoms {
+                let p = d.atoms[u].pos - pa;
+                let t = (p.x * axis.x + p.y * axis.y) / len2;
+                let foot = axis * t;
+                let m = foot * 2.0 - p;
+                d.atoms[u].pos = pa + m;
             }
         }
-        let (pa, pb) = (d.atoms[a].pos, d.atoms[b].pos);
-        let axis = pb - pa;
-        let cross = |p: egui::Pos2| axis.x * (p.y - pa.y) - axis.y * (p.x - pa.x);
-        let (cx, cy) = (cross(d.atoms[x].pos), cross(d.atoms[y].pos));
-        if cx.abs() < 1e-3 || cy.abs() < 1e-3 || (cx * cy > 0.0) == want_cis {
-            continue;
-        }
-        // Mirror b's side (everything reached from b without crossing a) across the axis.
-        let mut side_atoms = vec![b];
-        let mut k = 0;
-        while k < side_atoms.len() {
-            let u = side_atoms[k];
-            for v in d.neighbors(u) {
-                if v != a && !side_atoms.contains(&v) {
-                    side_atoms.push(v);
-                }
-            }
-            k += 1;
-        }
-        if side_atoms.contains(&a) {
-            continue;
-        }
-        let len2 = axis.length_sq();
-        if len2 < 1e-6 {
-            continue;
-        }
-        for &u in &side_atoms {
-            let p = d.atoms[u].pos - pa;
-            let t = (p.x * axis.x + p.y * axis.y) / len2;
-            let foot = axis * t;
-            let m = foot * 2.0 - p;
-            d.atoms[u].pos = pa + m;
-        }
-    }
+    };
+    turn_open(d);
     // A ring of eight and more can hold a trans double bond. The ring cannot be turned over, so
     // the neighbours of one end are set across the bond, as such a bond is drawn: of the end that
     // leaves more double bonds as they were written, since two of them may stand side by side.
     let as_written = |d: &Doc, bi: usize| -> Option<bool> {
         let (a, b) = (d.bonds[bi].a, d.bonds[bi].b);
         let ((x, sx), (y, sy)) = (pick(d, a, b)?, pick(d, b, a)?);
-        let axis = d.atoms[b].pos - d.atoms[a].pos;
-        // (A neighbour almost in line with the bond shows no side.)
-        let side = |at: usize, x: usize| {
-            let w = d.atoms[x].pos - d.atoms[at].pos;
-            let sine = (axis.x * w.y - axis.y * w.x) / (axis.length() * w.length()).max(1e-6);
-            (sine.abs() >= 0.1).then_some(sine > 0.0)
-        };
-        Some((side(a, x)? == side(b, y)?) == (sx == sy))
+        Some((crate::cip::drawn_side(d, a, b, x)? == crate::cip::drawn_side(d, b, a, y)?) == (sx == sy))
     };
     let large: Vec<usize> = (0..d.bonds.len())
         .filter(|bi| d.bonds[*bi].order == 2 && ring_bonds.contains(bi))
         .filter(|&bi| rings.iter().filter(|r| r.contains(&d.bonds[bi].a) && r.contains(&d.bonds[bi].b)).all(|r| r.len() >= 8))
         .collect();
-    let marked: Vec<usize> = (0..d.bonds.len()).filter(|&bi| d.bonds[bi].order == 2 && pick(d, d.bonds[bi].a, d.bonds[bi].b).is_some() && pick(d, d.bonds[bi].b, d.bonds[bi].a).is_some()).collect();
+    // (A double bond of a small ring has one form only, whatever marks its neighbours put beside it.)
+    let marked: Vec<usize> = (0..d.bonds.len())
+        .filter(|bi| d.bonds[*bi].order == 2 && (!ring_bonds.contains(bi) || large.contains(bi)))
+        .filter(|&bi| pick(d, d.bonds[bi].a, d.bonds[bi].b).is_some() && pick(d, d.bonds[bi].b, d.bonds[bi].a).is_some())
+        .collect();
     let large: Vec<usize> = large.into_iter().filter(|bi| marked.contains(bi)).collect();
+    let otherwise = |d: &Doc| -> Vec<usize> { marked.iter().copied().filter(|&bi| as_written(d, bi) != Some(true)).collect() };
     if large.iter().all(|&bi| as_written(d, bi) == Some(true)) {
-        return;
+        return otherwise(d);
     }
     // One move changes how a neighbouring double bond is seen, so the best few drawings of each
     // round are taken further: those with more double bonds as written, fewer that show nothing,
@@ -588,6 +595,11 @@ fn set_double_bond_geometry(d: &mut Doc, dirs: &[(usize, usize, i8)]) {
         beam = next;
     }
     *d = best.1;
+    // (What was moved may be the group beside a double bond outside the ring.)
+    if best.0.0 != 0 {
+        turn_open(d);
+    }
+    otherwise(d)
 }
 
 /// The three bridges from `a` to `b`: for each, the neighbour of `a` and of `b` on it and its
@@ -1090,28 +1102,34 @@ pub fn write_smiles_stereo(d0: &Doc) -> String {
     plain
 }
 
+/// A double bond as the marks beside it are chosen: its two atoms, and at each of them the single
+/// bonds a mark can stand on, with the group they lead to and the side it is drawn on.
+struct MarkedBond {
+    ends: [usize; 2],
+    groups: [Vec<(usize, usize, bool)>; 2],
+    kind: MarkKind,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum MarkKind {
+    /// E or Z: a mark at each end says so.
+    Stated,
+    /// It could be E or Z and is not to look so: no marks at both ends.
+    Open,
+    /// Held by its ring: where marks for other bonds stand at both ends, they agree with it.
+    Held,
+}
+
 /// The "/" and "\\" of the single bonds next to the double bonds that are E or Z, by bond. `parent`
-/// is the atom each atom is written after. None where the marks cannot say what the drawing shows.
-fn direction_marks(d: &Doc, parent: &[Option<usize>], mine: &[bool]) -> Option<HashMap<usize, char>> {
+/// is the atom each atom is written after. The marks of a run of double bonds hang together, for a
+/// single bond between two of them has one mark for both, and are found together. A double bond
+/// that cannot be stated without saying something false of another is left without.
+fn direction_marks(d: &Doc, parent: &[Option<usize>], mine: &[bool]) -> HashMap<usize, char> {
     let desc = crate::cip::descriptors(d);
-    let mut sign: HashMap<usize, i8> = HashMap::new();
     let in_chain = |x: usize, c: usize| parent[x] == Some(c) || parent[c] == Some(x);
-    // The single bonds at one end that a mark can stand on: those written in the chain itself
-    // first, then one that closes a ring, whose mark stands at the number that closes it
-    // ("C1=C\CCCCCC/1").
-    let subs = |end: usize, other: usize| -> Vec<(usize, usize)> {
-        let mut v: Vec<(usize, usize)> = (0..d.bonds.len())
-            .filter_map(|k| {
-                let b = &d.bonds[k];
-                let x = if b.a == end { b.b } else if b.b == end { b.a } else { return None };
-                (x != other && b.order == 1).then_some((x, k))
-            })
-            .collect();
-        v.sort_by_key(|x| !in_chain(x.0, end));
-        v
-    };
     // Whether x stands before c in the text their mark is read in: the atom before it in the
-    // chain, or the one with the number that closes the ring, the later of the two.
+    // chain, or the one with the number that closes the ring, the later of the two
+    // ("C1=C\\CCCCCC/1").
     let before = |x: usize, c: usize| {
         if in_chain(x, c) {
             return parent[c] == Some(x);
@@ -1122,52 +1140,134 @@ fn direction_marks(d: &Doc, parent: &[Option<usize>], mine: &[bool]) -> Option<H
         }
         at.is_some()
     };
-    // The side of x as seen from its double-bond atom c, for a mark of sign s on their bond: the
-    // rule the reader uses ("x/c" is +, "c/x" is -).
-    let side = |c: usize, x: usize, s: i8| if before(x, c) { s } else { -s };
-    for (bi, b) in d.bonds.iter().enumerate() {
-        let _ = bi;
-        if !mine[b.a] || b.order != 2 || !desc.bond(b.a, b.b).is_some_and(crate::cip::is_double) {
-            continue;
-        }
+    let mut doubles: Vec<MarkedBond> = Vec::new();
+    for b in d.bonds.iter().filter(|b| mine[b.a] && b.order == 2) {
         // (A cumulene's configuration is not written: its marks would stand at the far end.)
         if [b.a, b.b].iter().any(|&e| d.bonds.iter().filter(|x| x.order == 2 && (x.a == e || x.b == e)).count() > 1) {
             continue;
         }
-        let (pa, pb) = (d.atoms[b.a].pos, d.atoms[b.b].pos);
-        let axis = pb - pa;
-        let cross = |p: egui::Pos2| axis.x * (p.y - pa.y) - axis.y * (p.x - pa.x);
-        let (xs, ys) = (subs(b.a, b.b), subs(b.b, b.a));
-        // A substituent whose bond is marked already comes first: its mark is not ours to choose.
-        let first = |v: &Vec<(usize, usize)>| v.iter().copied().find(|x| sign.contains_key(&x.1)).or(v.first().copied());
-        let (Some((x, kx)), Some((y, ky))) = (first(&xs), first(&ys)) else { return None };
-        let (cx, cy) = (cross(d.atoms[x].pos), cross(d.atoms[y].pos));
-        if cx.abs() < 1e-3 || cy.abs() < 1e-3 {
-            return None;
+        // Those written in the chain itself come first, then one that closes a ring.
+        let groups = |end: usize, other: usize| -> Option<Vec<(usize, usize, bool)>> {
+            let mut v = Vec::new();
+            for (k, x) in d.bonds.iter().enumerate().filter(|(_, x)| x.order == 1 && (x.a == end || x.b == end)) {
+                let g = x.other(end);
+                v.push((g, k, crate::cip::drawn_side(d, end, other, g)?));
+            }
+            v.sort_by_key(|x| !in_chain(x.0, end));
+            Some(v)
+        };
+        let sides = (groups(b.a, b.b), groups(b.b, b.a));
+        let kind = match desc.bond(b.a, b.b) {
+            Some(c) if crate::cip::is_double(c) => MarkKind::Stated,
+            Some(_) => MarkKind::Open,
+            None => MarkKind::Held,
+        };
+        match sides {
+            // (The two marks at the first atom of C=CH₂ agree as well, though they say nothing.)
+            (Some(x), Some(y)) if !x.is_empty() && !y.is_empty() || kind == MarkKind::Held && d.atoms[b.a].el == 6 && d.atoms[b.b].el == 6 => {
+                doubles.push(MarkedBond { ends: [b.a, b.b], groups: [x, y], kind })
+            }
+            // (Nothing is drawn that a mark could say.)
+            _ if kind != MarkKind::Held => {
+                let bare = |end: usize| d.bonds.iter().enumerate().filter(|(_, x)| x.order == 1 && (x.a == end || x.b == end)).map(|(k, x)| (x.other(end), k, true)).collect();
+                doubles.push(MarkedBond { ends: [b.a, b.b], groups: [bare(b.a), bare(b.b)], kind: MarkKind::Open });
+            }
+            _ => {}
         }
-        let cis = (cx > 0.0) == (cy > 0.0);
-        let sx = *sign.entry(kx).or_insert(1);
-        let want_y_side = if cis { side(b.a, x, sx) } else { -side(b.a, x, sx) };
-        // side(b, y, s) = want  =>  s = want where y is written first, -want otherwise.
-        let sy = if before(y, b.b) { want_y_side } else { -want_y_side };
-        match sign.get(&ky) {
-            Some(&have) if have != sy => return None,
-            _ => {
-                sign.insert(ky, sy);
+    }
+    // The double bonds a single bond stands beside, with the end of each.
+    let mut beside: HashMap<usize, Vec<(usize, usize)>> = HashMap::new();
+    for (i, x) in doubles.iter().enumerate() {
+        for e in 0..2 {
+            for g in &x.groups[e] {
+                beside.entry(g.1).or_default().push((i, e));
             }
         }
     }
-    // A double bond that is not E or Z must not look stated: marks on both of its sides would
-    // make it so, as they can in a run of conjugated bonds.
-    for b in &d.bonds {
-        if mine[b.a] && b.order == 2 && desc.bond(b.a, b.b) == Some(crate::cip::UNDEFINED) {
-            let marked = |end: usize, other: usize| subs(end, other).iter().any(|x| sign.contains_key(&x.1));
-            if marked(b.a, b.b) && marked(b.b, b.a) {
-                return None;
+    // The sign of the mark on a bond is that of its group's side and of the double bond as a
+    // whole, one way round or the other: "x/c" is + for x, "c/x" is -.
+    let sign_of = |i: usize, e: usize, k: usize| -> bool {
+        let g = doubles[i].groups[e].iter().find(|g| g.1 == k).unwrap();
+        g.2 == before(g.0, doubles[i].ends[e])
+    };
+    let mut kinds: Vec<MarkKind> = doubles.iter().map(|x| x.kind).collect();
+    let mut apart = false;
+    for _ in 0..=2 * doubles.len() + 1 {
+        // Which bonds have a mark: at each end one that has a mark already, or the first of
+        // those that do not lead to a double bond that must stay open.
+        let mut marked: Vec<usize> = Vec::new();
+        for i in (0..doubles.len()).filter(|&i| kinds[i] == MarkKind::Stated) {
+            for e in 0..2 {
+                let own = &doubles[i].groups[e];
+                if own.iter().any(|g| marked.contains(&g.1)) {
+                    continue;
+                }
+                let rank = |g: &(usize, usize, bool)| {
+                    let near: Vec<MarkKind> = beside[&g.1].iter().filter(|x| x.0 != i).map(|x| kinds[x.0]).collect();
+                    (near.contains(&MarkKind::Open), apart && !near.is_empty())
+                };
+                marked.extend(own.iter().min_by_key(|g| rank(g)).map(|g| g.1));
             }
         }
+        // Open double bonds with marks at both ends: a neighbour has to go without its marks.
+        let has = |i: usize, e: usize| doubles[i].groups[e].iter().find(|g| marked.contains(&g.1));
+        let false_one = (0..doubles.len()).filter(|&i| kinds[i] == MarkKind::Open).find_map(|i| {
+            has(i, 0)?;
+            let k = has(i, 1)?.1;
+            beside[&k].iter().map(|x| x.0).find(|&j| j != i && kinds[j] == MarkKind::Stated)
+        });
+        if let Some(j) = false_one {
+            kinds[j] = MarkKind::Open;
+            continue;
+        }
+        // Which way round each double bond is, first with the stated ones, then with those a
+        // ring holds.
+        let mut turned: Vec<(usize, bool)> = (0..doubles.len()).map(|i| (i, false)).collect();
+        let mut wrong = None;
+        for held in [false, true] {
+            for &k in &marked {
+                let at = &beside[&k];
+                let [(i, e), (j, f)] = at[..] else { continue };
+                if kinds[i] == MarkKind::Open || kinds[j] == MarkKind::Open || (kinds[i] == MarkKind::Held || kinds[j] == MarkKind::Held) != held {
+                    continue;
+                }
+                let differ = sign_of(i, e, k) != sign_of(j, f, k);
+                let ((ri, ti), (rj, tj)) = (turned[i], turned[j]);
+                if ri == rj {
+                    if (ti != tj) != differ && !held {
+                        wrong = wrong.or(Some(i));
+                    }
+                    continue;
+                }
+                let flip = (ti != tj) != differ;
+                for t in turned.iter_mut().filter(|t| t.0 == rj) {
+                    *t = (ri, t.1 != flip);
+                }
+            }
+        }
+        if let Some(i) = wrong {
+            // Once more with marks that do not serve two double bonds, where there are such.
+            if apart {
+                kinds[i] = MarkKind::Open;
+            }
+            apart = true;
+            continue;
+        }
+        // Each run begins with "/".
+        let mut first: HashMap<usize, bool> = HashMap::new();
+        let mut out = HashMap::new();
+        for i in (0..doubles.len()).filter(|&i| kinds[i] == MarkKind::Stated) {
+            for e in 0..2 {
+                for g in doubles[i].groups[e].iter().filter(|g| marked.contains(&g.1)) {
+                    let s = sign_of(i, e, g.1) != turned[i].1;
+                    let up = *first.entry(turned[i].0).or_insert(s);
+                    out.insert(g.1, if s == up { '/' } else { '\\' });
+                }
+            }
+        }
+        return out;
     }
-    Some(sign.into_iter().map(|(k, s)| (k, if s > 0 { '/' } else { '\\' })).collect())
+    HashMap::new()
 }
 
 /// The SMILES and the atoms in the order they are written. `chir` gives the "@" or "@@" of the
@@ -1218,7 +1318,7 @@ fn write_smiles_with(d0: &Doc, stereo: bool, chir: &HashMap<usize, &'static str>
                     }
                 }
             }
-            marks = direction_marks(&d, &parent, &seen).unwrap_or_default();
+            marks = direction_marks(&d, &parent, &seen);
         }
         let mut out = String::new();
         let mut open: HashMap<usize, u32> = HashMap::new();

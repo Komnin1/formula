@@ -326,7 +326,8 @@ pub fn repairs(name: &str) -> Vec<String> {
     // after the group of an ester ("diethyl …phosphonate"), a cation, "acid", and before a
     // class word. A locant never follows a letter directly, so a space before one stays too.
     let words: Vec<String> = cut.split(' ').map(|w| w.to_lowercase()).collect();
-    let last = words.last().cloned().unwrap_or_default();
+    // (The acid may stand in marks: "ethane-1,2-diyl bis(methyl carbonate)".)
+    let last = words.last().map(|w| w.trim_end_matches([')', ']', '}']).to_string()).unwrap_or_default();
     const CLASS: &[&str] = &["oxide", "sulfide", "selenide", "sulfoxide", "sulfone", "ether", "ketone", "anhydride", "hydrochloride", "hydrobromide", "hydrate", "chloride", "bromide", "iodide", "fluoride", "cyanide", "azide"];
     let ester = ["ate", "ite"].iter().any(|e| last.ends_with(e)) || CLASS.contains(&last.as_str());
     let mut depth = 0i32;
@@ -387,7 +388,7 @@ pub fn repairs(name: &str) -> Vec<String> {
                     // A group in brackets: a prefix of the last word, of a cation, of a
                     // phosphane oxide; before the acid of an ester it is the ester's group.
                     // (With primed locants before it, it joins two of the last word: "4,4′-[…] dibenzoate".)
-                    right.ends_with("ium") || !ester || word > 1 && located || outside.contains(['′', '\'', '’']) || ["phosphine", "phosphane", "arsine", "arsane", "stibine"].iter().any(|e| right.ends_with(e)) && ["oxide", "sulfide", "selenide"].contains(&next)
+                    right.ends_with("ium") || !ester || word > 1 && (located || outside.contains(['′', '\'', '’'])) || ["phosphine", "phosphane", "arsine", "arsane", "stibine"].iter().any(|e| right.ends_with(e)) && ["oxide", "sulfide", "selenide"].contains(&next)
                 } else if ends(&["yl", "phenylene"]) {
                     // A group without brackets: with its locant ("…-5-vinyl cyclopentane…"),
                     // or before an acid that takes it as a prefix ("vinyl phosphonic acid").
@@ -549,6 +550,9 @@ pub fn rewrite(name: &str) -> Option<String> {
     s = crate::readwords::bare_words(&s);
     s = fusion_locants(&s);
     s = anamido(&s);
+    if let Some(n) = double_bond_words(&s) {
+        s = n;
+    }
     // "cis-"/"trans-" at the start: the graph is the same without them.
     for w in ["trans-", "cis-"] {
         if let Some(r) = s.strip_prefix(w) {
@@ -571,6 +575,19 @@ pub fn rewrite(name: &str) -> Option<String> {
         s = new;
     }
     (s != before).then_some(s)
+}
+
+/// The words "cis" and "trans" in a row, one for each double bond of a diene or triene, as
+/// letters: "trans,trans-1,3-…diene" → "(E,E)-1,3-…diene". They stand at the start of the name or
+/// of one of its words.
+pub(crate) fn double_bond_words(s: &str) -> Option<String> {
+    let start = std::iter::once(0).chain(s.match_indices(' ').map(|(i, _)| i + 1)).find(|&i| {
+        s[i..].split_once('-').is_some_and(|(w, _)| w.contains(',') && w.split(',').all(|w| w.eq_ignore_ascii_case("cis") || w.eq_ignore_ascii_case("trans")))
+    })?;
+    let (words, rest) = s[start..].split_once('-')?;
+    let letters: Vec<&str> = words.split(',').map(|w| if w.eq_ignore_ascii_case("cis") { "Z" } else { "E" }).collect();
+    let stem = ["", "", "dien", "trien", "tetraen", "pentaen", "hexaen"].get(letters.len()).copied()?;
+    rest.contains(stem).then(|| format!("{}({})-{rest}", &s[..start], letters.join(",")))
 }
 
 /// Greek letters for the places on the chain of a carboxylic acid, the carbon atom next to the
@@ -842,6 +859,7 @@ const WORDS: &[(&str, &str)] = &[
     ("pivalate", "2,2-dimethylpropanoate"),
     ("valerate", "pentanoate"),
     ("acetoacetate", "3-oxobutanoate"),
+    ("acetoacetic acid", "3-oxobutanoic acid"),
     ("anilino", "(phenylamino)"),
     (" cinnamate", " 3-phenylprop-2-enoate"),
     ("palmitoyl", "hexadecanoyl"),

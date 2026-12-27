@@ -440,8 +440,33 @@ pub fn elemental_analysis(f: &Formula) -> Vec<(u8, f64)> {
     out
 }
 
+/// What the rings depend on: how many atoms there are, and the two ends of every bond.
+type RingKey = (usize, Vec<(u32, u32)>);
+
+thread_local! {
+    /// The rings found before. One molecule is asked for them hundreds of times while it is named,
+    /// and the search took most of that time.
+    static RINGS: std::cell::RefCell<HashMap<RingKey, Vec<Vec<usize>>>> = std::cell::RefCell::new(HashMap::new());
+}
+
 /// Smallest set of smallest rings, as lists of atoms in ring order.
 pub fn sssr(doc: &Doc) -> Vec<Vec<usize>> {
+    let key: RingKey = (doc.atoms.len(), doc.bonds.iter().map(|b| (b.a as u32, b.b as u32)).collect());
+    if let Some(rings) = RINGS.with(|c| c.borrow().get(&key).cloned()) {
+        return rings;
+    }
+    let rings = smallest_rings(doc);
+    RINGS.with(|c| {
+        let mut c = c.borrow_mut();
+        if c.len() >= 2000 {
+            c.clear();
+        }
+        c.insert(key, rings.clone());
+    });
+    rings
+}
+
+fn smallest_rings(doc: &Doc) -> Vec<Vec<usize>> {
     let adj = doc.adjacency();
     let nb = doc.bonds.len();
     let comps = doc.fragments().len();

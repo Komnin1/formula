@@ -1053,6 +1053,9 @@ fn whole(t: &str, st: &mut St) -> Option<String> {
         Role::Glycoside => {
             // The group of the glycoside: the word before, or the first part of the word
             // ("methyl-α-D-glucopyranoside").
+            if let Some(s) = before.first().and_then(|g| configured_glycoside(g, &w, st)) {
+                return Some(s);
+            }
             let g = match before.first() {
                 Some(g) => group(g, st)?,
                 None => {
@@ -1081,6 +1084,99 @@ fn whole(t: &str, st: &mut St) -> Option<String> {
     let mut its = items(prefix, st)?;
     its.extend(esters);
     build(&w, &its, Top::Atom(x.as_deref()?), ester.as_deref(), st)
+}
+
+/// A glycoside whose group has a configuration of its own, "(2R)-butan-2-yl β-D-glucopyranoside".
+/// The group is read as its fluoride, which ranks beside carbon as the oxygen atom does, and the
+/// sugar's oxygen atom is written in the place of the fluorine atom.
+fn configured_glycoside(group: &str, w: &Word, st: &mut St) -> Option<String> {
+    let low = group.to_lowercase();
+    if crate::iupac::without_descriptors(group) == group && !["cis-", "trans-"].iter().any(|x| low.contains(x)) || low.contains("fluor") || ["thio", "selen"].iter().any(|x| w.prefix.contains(x)) {
+        return None;
+    }
+    let mut host = crate::names::name_to_structure(&format!("{} fluoride", bare(group)))?;
+    let f: Vec<usize> = (0..host.atoms.len()).filter(|&i| host.atoms[i].el == 9).collect();
+    let [f] = f[..] else { return None };
+    if host.fragments().len() != 1 || host.neighbors(f).len() != 1 || !host.bonds.iter().any(|b| b.order == 2 || !matches!(b.stereo, crate::doc::Stereo::None)) {
+        return None;
+    }
+    let (_, token) = MARKS[0];
+    (host.atoms[f].el, host.atoms[f].hydrogens) = (32, Some(3));
+    let s = renumber(&formats::write_smiles_stereo(&host));
+    let i = s.find(token)?;
+    let j = i + s[i..].find(']')? + 1;
+    let saved = st.clone();
+    let its = items(w.prefix, st);
+    // (As the fluoride again, whose letters are those the name states.)
+    let host = format!("{}F{}", &s[..i], &s[j..]);
+    let at = atoms_of(&s[..i]).len();
+    let text = its.and_then(|its| {
+        if i > 0 {
+            let sugar = build(w, &its, Top::Before, None, st)?;
+            let extra = 1 + atoms_of(&sugar).len();
+            return Some(settled(&host, at, format!("{}O{sugar}{}", &s[..i], &s[j..]), extra, &st.tails));
+        }
+        let k = st.bond();
+        let sugar = build(w, &its, Top::Link(k), None, st)?;
+        Some(settled(&host, at, format!("O%({k}){}.{sugar}", &s[j..]), 1, &st.tails))
+    });
+    if text.is_none() {
+        *st = saved;
+    }
+    text
+}
+
+/// Where the atoms of a SMILES text stand in it, in their order.
+fn atoms_of(s: &str) -> Vec<(usize, usize)> {
+    let b = s.as_bytes();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < b.len() {
+        let end = match b[i] {
+            b'[' => i + s[i..].find(']').map_or(s.len() - i, |k| k + 1),
+            // (A bond number of more than one digit.)
+            b'%' => {
+                i += if s[i + 1..].starts_with('(') { s[i..].find(')').map_or(s.len() - i, |k| k + 1) } else { 3 };
+                continue;
+            }
+            _ if s[i..].starts_with("Cl") || s[i..].starts_with("Br") => i + 2,
+            c if c.is_ascii_alphabetic() || c == b'*' => i + 1,
+            _ => {
+                i += 1;
+                continue;
+            }
+        };
+        out.push((i, end));
+        i = end;
+    }
+    out
+}
+
+/// The text of the finished compound with the letters its name states. The group that marked the
+/// sugar's place may rank otherwise than the sugar does ("CH2–O–" with another atom on it), so a
+/// centre that has another letter now is turned over. `at` is the marker's place among the host's
+/// atoms, and `extra` how many atoms stand there now.
+fn settled(host: &str, at: usize, text: String, extra: usize, tails: &[String]) -> String {
+    let whole = std::iter::once(text.as_str()).chain(tails.iter().map(String::as_str)).collect::<Vec<_>>().join(".");
+    let (Ok(h), Ok(f)) = (formats::parse_smiles(host), formats::parse_smiles(&whole)) else { return text };
+    let (stated, now) = (crate::cip::descriptors(&h).centres, crate::cip::descriptors(&f).centres);
+    let spans = atoms_of(&text);
+    let mut turned: Vec<(usize, usize)> = stated
+        .iter()
+        .filter(|x| *x.0 != at)
+        .filter_map(|(&x, c)| {
+            let y = if x < at { x } else { x - 1 + extra };
+            (now.get(&y)?.to_ascii_uppercase() != c.to_ascii_uppercase()).then(|| spans.get(y).copied()).flatten()
+        })
+        .collect();
+    turned.sort_unstable_by(|a, b| b.cmp(a));
+    let mut out = text;
+    for (a, b) in turned {
+        let atom = &out[a..b];
+        let other = if atom.contains("@@") { atom.replacen("@@", "@", 1) } else { atom.replacen('@', "@@", 1) };
+        out.replace_range(a..b, &other);
+    }
+    out
 }
 
 /// The groups that mark the place of a glycosyl group while the rest of the name is read, one
@@ -1164,14 +1260,15 @@ fn embedded(t: &str, st: &mut St) -> Option<String> {
             if i > 0 && !s[..i].ends_with('.') {
                 // After the atom it is on.
                 let f = build(&w, &its, Top::Before, None, st)?;
-                return Some(format!("{}{f}{}", &s[..i], &s[j..]));
+                let extra = atoms_of(&f).len();
+                return Some(settled(&s, atoms_of(&s[..i]).len(), format!("{}{f}{}", &s[..i], &s[j..]), extra, &st.tails));
             }
             // At the start of the text: the atom after it gets a bond to the sugar, which is
             // written apart.
             let k = st.bond();
             let (_, en) = first_atom(&s[j..])?;
             let f = build(&w, &its, Top::Link(k), None, st)?;
-            Some(format!("{}{}%({k}){}.{f}", &s[..i], &s[j..j + en], &s[j + en..]))
+            Some(settled(&s, atoms_of(&s[..i]).len(), format!("{}{}%({k}){}.{f}", &s[..i], &s[j..j + en], &s[j + en..]), 0, &st.tails))
         })();
         if got.is_some() {
             return got;

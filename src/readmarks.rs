@@ -954,15 +954,64 @@ fn ring_number(low: &str) -> Option<String> {
     (n == 1 && PARENTS.iter().any(|p| all.starts_with(p))).then(|| format!("{}({full}){all}", &w[..len]))
 }
 
-/// "(1,2-¹³C₂)acetophenone": the carbonyl carbon atom and the methyl one are its places 1 and 2.
+/// A nuclide mark at the end of `head`, "…(1,2-¹³C₂)" or "…[2-13C]": where it starts, and the
+/// locants in it as they are written.
+fn label_at_end(head: &str) -> Option<(usize, Vec<String>)> {
+    let close = head.chars().next_back().filter(|c| ")]".contains(*c))?;
+    let at = head.rfind(if close == ')' { '(' } else { '[' })?;
+    let label = &head[at + 1..head.len() - 1];
+    let nuclide = |t: &str| ["13C", "14C", "¹³C", "¹⁴C", "2H", "3H", "²H", "³H"].iter().any(|n| t.starts_with(n));
+    let (locants, rest) = label.split_once('-').unwrap_or(("", label));
+    // (No other marks inside, and nothing but the nuclide after its locants.)
+    let whole = nuclide(rest) && !label.contains(['(', ')', '[', ']', ' ']) && rest.chars().skip_while(|c| !c.is_ascii_uppercase()).skip(1).all(|c| c.is_ascii_digit() || "₀₁₂₃₄₅₆₇₈₉".contains(c));
+    whole.then(|| (at, locants.split(',').filter(|l| !l.is_empty()).map(str::to_string).collect()))
+}
+
+/// "(1,2-¹³C₂)acetophenone", "4′-fluoro[2-¹³C]acetophenone": the carbonyl carbon atom and the
+/// methyl one are its places 1 and 2, written without a prime; the ring's have one, and a mark
+/// that speaks of them stays before the word.
 pub(crate) fn labelled_acetophenone(name: &str) -> Option<String> {
     const WORD: &str = "acetophenone";
     let k = name.find(WORD)?;
     let start = name[..k].rfind(' ').map_or(0, |i| i + 1);
     let head = &name[start..k];
-    let label = head.strip_prefix('(')?.strip_suffix(')')?;
-    let carbon = ["13C", "14C", "¹³C", "¹⁴C"].iter().any(|n| label.contains(n)) && !label.contains(['(', ')', '[', ']']);
-    carbon.then(|| format!("{}1-phenyl{head}ethan-1-one{}", &name[..start], &name[k + WORD.len()..]))
+    let (at, locants) = label_at_end(head)?;
+    if locants.is_empty() || !locants.iter().all(|l| l == "1" || l == "2") {
+        return None;
+    }
+    let (groups, label) = head.split_at(at);
+    if groups.is_empty() {
+        return Some(format!("{}1-phenyl{label}ethan-1-one{}", &name[..start], &name[k + WORD.len()..]));
+    }
+    // With groups before the mark: the unlabelled name first, "1-(4-fluorophenyl)ethan-1-one".
+    let plain = acetophenone(&format!("{}{WORD}", groups.trim_end_matches('-').to_lowercase()))?;
+    let stem = plain.strip_suffix("ethan-1-one")?;
+    Some(format!("{}{stem}{label}ethan-1-one{}", &name[..start], &name[k + WORD.len()..]))
+}
+
+/// "(1-¹³C)phenylalanine", "L-[¹³C₆]phenylalanine": the amino acid, no alanine with a labelled
+/// phenyl group on it. Its places 1 to 3 are the chain's; six carbon atoms or five hydrogen
+/// atoms without locants, and primed locants, are the ring's.
+pub(crate) fn labelled_phenylalanine(name: &str) -> Option<String> {
+    let k = name.find("phenylalanin")?;
+    let rest = &name[k + "phenylalanin".len()..];
+    if !matches!(rest, "e" | "e hydrochloride") {
+        return None;
+    }
+    let (config, head) = [("DL-", ""), ("L-", "(2S)-"), ("D-", "(2R)-"), ("", "")].iter().find_map(|(w, c)| name[..k].strip_prefix(w).map(|h| (*c, h)))?;
+    let (at, locants) = label_at_end(head).filter(|x| x.0 == 0)?;
+    let _ = at;
+    let ring = locants.iter().all(|l| l.ends_with(['′', '\''])) && ["C6", "C₆", "H5", "H₅"].iter().any(|w| head.contains(w)) || !locants.is_empty() && locants.iter().all(|l| l.ends_with(['′', '\'']));
+    let chain = !locants.is_empty() && locants.iter().all(|l| ["1", "2", "3"].contains(&l.as_str()));
+    let label = head.replace(['′', '\''], "");
+    let word = if ring {
+        format!("{config}2-amino-3-[{label}phenyl]propanoic acid")
+    } else if chain {
+        format!("{config}2-amino-3-phenyl{label}propanoic acid")
+    } else {
+        return None;
+    };
+    Some(format!("{word}{}", &rest[1..]))
 }
 
 /// Acetophenones with groups on the chain: the plain 2 is the methyl carbon atom and the primed

@@ -462,7 +462,8 @@ fn component(d: &Doc, atoms: &[usize], dbl: bool, strict: bool) -> Option<Part> 
     // endings, "[1,1′-bi(cyclohexane)]-1,1′-diene" (P-31.1.7.1), which is not done here yet:
     // "1-(cyclohex-1-en-1-yl)cyclohex-1-ene" names the compound as well.)
     let links = sub.bonds.len();
-    if !plain && !dbl && (name.contains("cyclo[") || (name.starts_with("cyclo") && links == sub.atoms.len())) {
+    // ("(Z)-cyclooctene" is such a ring as well.)
+    if !plain && !dbl && (name.contains("cyclo[") || (crate::iupac::split_descriptors(&name).1.starts_with("cyclo") && links == sub.atoms.len())) {
         return None;
     }
     let (locs, maps) = crate::iupac::ring_numberings(&sub)?;

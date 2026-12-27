@@ -2478,6 +2478,11 @@ fn carbonyl_derivative(plain: &str) -> Option<Doc> {
 
 /// Whole names in common use, as names the reader knows.
 const NAMES: &[(&str, &str)] = &[
+    ("acetoacetic acid", "3-oxobutanoic acid"),
+    ("acetoacetate", "3-oxobutanoate"),
+    ("acetoacetamide", "3-oxobutanamide"),
+    ("acetoacetanilide", "3-oxo-n-phenylbutanamide"),
+    ("acetoacetyl chloride", "3-oxobutanoyl chloride"),
     ("oxalyl chloride", "oxalyl dichloride"),
     ("malonyl chloride", "propanedioyl dichloride"),
     ("malonyl dichloride", "propanedioyl dichloride"),

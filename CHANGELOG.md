@@ -13,6 +13,45 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.196
+
+Repairs of faults that an independent check of version 0.0.195 found, a good part of them old, and names for siloxanes, esters of diols and triols, and salts.
+
+Structure to Name:
+
+- Salts of compounds with several acid groups say of every group whether it has lost its hydrogen: "disodium 4-(carboxylatomethoxy)benzoate" (was "disodium 4-(carboxymethoxy)benzoate"), "potassium 3-sulfopropane-1-sulfonate" (was "potassium hydrogen propane-1,3-disulfonate"), "disodium (2-carboxyethyl)phosphonate" (was "disodium 3-phosphonatopropanoic acid"). "hydrogen" counts the places of the last-named group only: "disodium {[hydroxy(propoxy)phosphoryl]methyl}phosphonate" (was "disodium hydrogen {[hydroxy(propoxy)phosphoryl]methyl}phosphonate"). "sodium trihydrogen (4-amino-1-hydroxybutane-1,1-diyl)bis(phosphonate)", the alendronate, had no name, nor had "disodium 2,2′-oxydi(ethan-1-olate)".
+- Several like ions are counted in salts of metals too: "dialuminium tris(sulfate)" (was "dialuminium sulfate"), "aluminium potassium bis(sulfate)", "dialuminium trioxide" (was "dialuminium oxide").
+- Two hydroxy or sulfanyl groups on one carbon atom are both in the ending: "2,2,2-trifluoroethane-1,1-diol" (was "2,2,2-trifluoro-1-hydroxyethan-1-ol"), "cyclohexane-1,1-diol".
+- Like groups on a ring or chain: "1,1′-(1,3-phenylene)di(ethan-1-one)" (was "1-(3-acetylphenyl)ethan-1-one"), "(1,3-phenylene)bis(phenylmethanone)", "(1,3-phenylene)dimethanamine", "(butane-1,4-diyl)bis(triphenylphosphanium) dibromide". A central group may have a configuration or groups of its own: "[(2S)-propane-1,2-diyl]bis(diphenylphosphane)", "4,4′-(2-aminopropane-1,3-diyl)dibenzoic acid", and so may the units: "(ethane-1,2-diyl)bis[(R)-(2-methoxyphenyl)(phenyl)phosphane]".
+- Siloxanes are named on their chain: "octamethyltrisiloxane" (was "[dimethylsilanediylbis(oxy)]bis(trimethylsilane)").
+- Esters of diols and triols with unlike acids or with other groups: "propane-1,2,3-triyl 1,3-diacetate 2-benzoate" (was "1,3-bis(acetyloxy)propan-2-yl benzoate"), "2-hydroxypropane-1,3-diyl diacetate", "2-chloro-1,4-phenylene diacetate", "oxydi(ethane-2,1-diyl) diacetate". A silyl group stands beside an alkyl group: "ethyl trimethylsilyl propanedioate" (was "trimethylsilyl 3-ethoxy-3-oxopropanoate").
+- Phosphates and sulfates that carry another ester or acid group are named as phosphates and sulfates: "2,3-bis(hexanoyloxy)propyl 2-(trimethylazaniumyl)ethyl phosphate" (was a name on "azanium"), "sodium 2-(acetyloxy)ethyl sulfate". "2-acetamidoethyl methyl carbonate" is a carbonate (was "N-{2-[(methoxycarbonyl)oxy]ethyl}acetamide"), and "sodium methyl sulfite" a sulfite.
+- Cations with a double bond at nitrogen: "N,N-dimethylpropan-2-iminium iodide" (was "dimethyl(propan-2-ylidene)azanium iodide"), "benzenecarboximidamidium chloride" (was "[amino(phenyl)methylidene]azanium chloride"), "N,N,N′,N′-tetramethylmethanimidamidium chloride".
+- Ions with several charges: the ring or chain with the most groups of the anion is the parent, whatever other ring is charged. "1-[3-(morpholin-4-ium-4-yl)propyl]pyridin-1-ium-3-carboxylate" (was "{1-[3-(morpholin-4-ium-4-yl)propyl]pyridin-1-ium-3-yl}formate"), "1-(2-carboxylatoethyl)pyridin-1-ium-3-carboxylate" (was "3-(3-carboxylatopyridin-1-ium-1-yl)propanoate"). The salts of such ions had no name: "potassium 2,3,3-trimethyl-1-(3-sulfonatopropyl)-3H-indol-1-ium-5-sulfonate", "sodium 2-azaniumylbutanedioate".
+- Compounds with two like groups that differ in R and S or in E and Z have one name, whichever was drawn first: "ethane-1,2-diyl (2R)-2-chloropropanoate (2S)-2-chloropropanoate". Where the two ester groups of such an acid differ, they have numbers: "1-ethyl 2-methyl (1R,2S)-cyclopropane-1,2-dicarboxylate".
+- Tin and lead compounds with a hydrogen atom on the metal have their R or S: "(R)-ethyl(methyl)(phenyl)stannane".
+- Square brackets stand round a group that begins with its configuration and has braces inside: "[(1E)-2-{[(1E)-2-phenylethenyl]sulfonyl}ethenyl]benzene".
+- Labels: "N-[4-hydroxy(2,3,5,6-²H₄)phenyl]acetamide" (was "N-[(2,3,5,6-²H₄)4-hydroxyphenyl]acetamide"), "ethane-1,2-diyl di[(1-¹³C)acetate]" and "2-(acetyloxy)ethyl (1-¹³C)acetate", which had no name.
+- Nitro and azido groups, which are written with charges, no longer make a compound look like a salt: thio and seleno esters, thiocyanates and esters of diols beside them have their usual names.
+
+Name to Structure:
+
+- "2,2′-oxybis(ethane-2,1-diyl) diacetate", the spelling of other programs for the esters of diethylene glycol. Version 0.0.195 drew another compound. "[ethane-1,2-diylbis(oxy)]bis(ethane-2,1-diyl) dibenzoate" is read as well.
+- Salts named without their numbers: "aluminium potassium sulfate", "ammonium iron(III) sulfate", "magnesium ammonium phosphate", and the lead halides "methylammonium lead triiodide" and "formamidinium lead tribromide".
+- The words cis and trans for each double bond, "cis,cis-1,5-cyclooctadiene", "trans,trans-1,4-diphenyl-1,3-butadiene", and within a name, "4-(trans-4-propylcyclohexyl)benzonitrile", "(trans-cyclohexane-1,2-diyl)bis(diphenylphosphane)".
+- Esters of diols and triols with acids whose everyday name states E or Z: "propane-1,2,3-triyl trioleate" is drawn with its Z double bonds, "ethane-1,2-diyl dicinnamate" with its E double bonds.
+- Glycosides whose alcohol has a configuration: "(1R,2S,5R)-2-isopropyl-5-methylcyclohexyl β-D-glucopyranoside".
+- "acetoacetic acid", its esters and its anilide "acetoacetanilide"; "N,N,N-trimethylbenzenaminium iodide"; "benzamidinium chloride"; "(1-¹³C)acetophenone".
+- Names that fit no compound are no longer drawn as another one: "butane-1,4-diyl acetate", "1,4-phenylene dichloroacetate", "propane-1,2,3-triyl trifluoroacetate", "magnesium dioxide", "ethanaminium dichloride".
+
+SMILES:
+
+- The marks of E and Z in a copied SMILES are right in every order of the atoms. In compounds with neighbouring double bonds, such as "(2E,4E)-hexa-2,4-diene", and in rings, they could be left out or contradict the drawing when the atoms had been drawn in an unusual order. The fault is an old one.
+
+Speed:
+
+- Naming takes about a quarter less computing time than in version 0.0.195. A few kinds of compound take longer, up to 1.4 seconds instead of 0.9: esters of sugars and other polyols, and diphosphanes on a bridged ring.
+
 ## 0.0.195
 
 Repairs of faults found while version 0.0.194 was checked, three of them new in that version.

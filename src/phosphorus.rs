@@ -417,13 +417,15 @@ pub(crate) fn hang(smi: &str, pieces: &[String]) -> Option<String> {
     let mut next = pieces.iter();
     if let Some(r) = s.strip_prefix(OPEN) {
         let end = if r.starts_with('[') { r.find(']')? + 1 } else if r.starts_with("Cl") || r.starts_with("Br") { 2 } else { 1 };
-        let mut rings = 0;
+        let (mut rings, mut closures) = (0, 0);
         while let Some(c) = r[end + rings..].chars().next().filter(|c| c.is_ascii_digit() || *c == '%') {
+            closures += 1;
             rings += if c != '%' { 1 } else if r[end + rings + 1..].starts_with('(') { r[end + rings..].find(')')? + 1 } else { 3 };
         }
         let mut atom = r[..end].to_string();
-        // (The hydrogen of a centre now comes before the piece.)
-        if atom.contains('@') && atom.contains('H') {
+        // (The hydrogen of a centre and the bonds that close its rings now come before the
+        // piece: an odd number of them turns the mark round.)
+        if atom.contains('@') && (usize::from(atom.contains('H')) + closures) % 2 == 1 {
             atom = if atom.contains("@@") { atom.replace("@@", "@") } else { atom.replace('@', "@@") };
         }
         s = format!("{atom}{}({}){}", &r[end..end + rings], next.next()?, &r[end + rings..]);
@@ -509,6 +511,13 @@ fn between(t: &str) -> Option<String> {
         if t == w {
             return Some(format!("{x}{OPEN}"));
         }
+        // Several parts in one mark, "oxyethane-2,1-diyl": the linking atom, then the rest.
+        // (Not a ring's own name, "thiophene-…".)
+        if let Some(rest) = t.strip_prefix(w).map(|r| r.trim_start_matches('-')).filter(|r| w != "thio" || r.starts_with(|c: char| c.is_ascii_digit() || c == '(') || ["ethane", "propane", "butane", "methylene"].iter().any(|s| r.starts_with(s))) {
+            if rest.ends_with("diyl") || rest.ends_with("ylene") || ["oxy", "thio", "imino", "carbonyl", "sulfonyl"].contains(&rest) {
+                return between(rest).map(|b| format!("{x}{b}"));
+            }
+        }
         let Some(h) = t.strip_suffix(w).filter(|_| matches!(w, "azanediyl" | "imino" | "methylene")) else { continue };
         let parent = if w == "methylene" { "methyl" } else { "amino" };
         // ("n-benzylaminomethylene": the letter of the only nitrogen atom.)
@@ -558,6 +567,16 @@ pub(crate) fn centre(t: &str, k: usize) -> Option<String> {
         (["oxy", "sulfanediyl", "azanediyl", "nitrilo", "methylene", "carbonyl", "sulfonyl", "thio", "imino", "-diyl)", "-diyl"].iter().any(|w| word.ends_with(w))).then(|| format!("{word}{b}{}", &t[i + m.len()..]))
     });
     let t = as_bis.as_deref().unwrap_or(t);
+    // A core with arms, one shell upon another: read once for all names that have such groups.
+    if let Some((mut d, ends)) = crate::multiplic::joined_group(t, k) {
+        for e in ends {
+            let off = d.atoms.len();
+            d.merge(&formats::parse_smiles(OPEN).ok()?, egui::vec2(0.0, 0.0));
+            d.add_bond(e, off, 1, Default::default())?;
+        }
+        let smi = formats::write_smiles(&d);
+        return (smi.matches(OPEN).count() == k).then_some(smi);
+    }
     if let Some((inner, n, unit)) = multiplied(t).filter(|m| !m.0.is_empty()) {
         if n != k {
             return None;
@@ -727,6 +746,14 @@ pub(crate) fn structure(plain: &str) -> Option<Doc> {
     formats::parse_smiles(&smi).ok()
 }
 
+/// Whether an acid's or an anion's word is that of phosphoric or phosphorous acid, whose
+/// phosphorus atom has no place for a carbon atom: "phosphate", "phosphoric acid",
+/// "phosphorothioate" (and "phosphic acid", made from "phosphate" on the way).
+fn of_phosphoric(unit: &str) -> bool {
+    let word = bare(unit).trim_end_matches(" acid");
+    word.contains("phosphor") || ["phosphate", "phosphite", "phosphic", "phosphous"].iter().any(|w| word.ends_with(w))
+}
+
 fn smiles(plain: &str) -> Option<String> {
     let mut words = split_words(plain);
     // "… acid": every place left has its hydrogen atom.
@@ -759,6 +786,19 @@ fn smiles(plain: &str) -> Option<String> {
     }
     // Two or more acids alike on one centre, or one acid.
     let last = bare(last);
+    // "methylene bis(phosphonic acid)": an acid has no ester group, so the word before is what
+    // the phosphorus atoms are on.
+    let apart;
+    let last = match (multiplied(last), &words[..]) {
+        // (Not phosphoric acid, whose phosphorus atom has no place for a carbon atom: that is
+        // its ester, "ethane-1,2-diyl bis(phosphate)".)
+        (Some((h, k, u)), [w]) if h.is_empty() && bare(u).ends_with(" acid") && !of_phosphoric(u) && centre(w, k).is_some() => {
+            apart = format!("({}){last}", bare(w));
+            words.clear();
+            apart.as_str()
+        }
+        _ => last,
+    };
     let (head, k, unit) = match multiplied(last) {
         Some((h, k, u)) => (h, k, bare(u).to_string()),
         None => match last.strip_suffix("phosphonate").and_then(|h| [("bis", 2), ("di", 2), ("tris", 3)].iter().find_map(|(m, k)| h.strip_suffix(m).map(|h| (h, *k)))) {
@@ -781,11 +821,24 @@ fn smiles(plain: &str) -> Option<String> {
     }
     // What the phosphorus is on, where the name has it as a parent: "pyridine-3-phosphonate".
     let mut frame: Option<String> = None;
+    // The nitrogen atom of phosphoramidic acid, with a group it may have, where the centre is on it:
+    // "tetraethyl ethane-1,2-diylbis(phosphoramidate)".
+    let mut on_amide: Option<String> = None;
     let c = if k > 1 && !head.is_empty() {
+        // "methylenebis(phosphoric acid)": the ester, the centre being on oxygen.
+        if of_phosphoric(&unit) && !unit.contains("amid") && (head.ends_with("yl") || head.ends_with("ylene") || head.ends_with([')', ']', '}'])) {
+            return smiles(&format!("{} {}{}", bare(head), last[head.len()..].trim_start(), if acid { " acid" } else { "" })).filter(|_| words.is_empty());
+        }
         let mut c = core(&unit)?;
+        if unit.contains("phosphor") && unit.contains("amid") {
+            let at = c.on.iter().position(|g| g == "N" || g.starts_with("N(") && groups_in(g) == 1)?;
+            on_amide = Some(c.on.remove(at));
+        }
         let h = head.trim_end_matches('-');
         frame = Some(if h.ends_with("yl") || h.ends_with("ylene") || h.ends_with("ylidene") || h.ends_with([')', ']', '}']) { centre(h, k)? } else { suffixed(head, k)? });
-        c.on.push(OPEN.to_string());
+        if on_amide.is_none() {
+            c.on.push(OPEN.to_string());
+        }
         c
     } else {
         let parent = unit.strip_suffix("phosphonate").filter(|h| {
@@ -826,6 +879,9 @@ fn smiles(plain: &str) -> Option<String> {
     let mut esters: Vec<Ester> = c.esters.clone();
     for w in &words {
         let two = w.ends_with("diyl") || w.ends_with("ylene") || w.ends_with("triyl") || w.ends_with("ylidene") || multiplied(bare(w)).is_some_and(|m| !m.0.is_empty());
+        if two && k == 1 && c.sites < 2 {
+            return None;
+        }
         if two && k > 1 && linker.is_none() && !framed {
             if let Some(c) = centre(w, k) {
                 linker = Some(c);
@@ -866,7 +922,20 @@ fn smiles(plain: &str) -> Option<String> {
     if let Some(l) = linker {
         return hang(&l, &ps.iter().map(|p| format!("O({p})")).collect::<Vec<_>>());
     }
+    if let Some(n) = on_amide {
+        return hang(&frame?, &ps.iter().map(|p| format!("{n}({p})")).collect::<Vec<_>>());
+    }
     framed_piece(&frame?, &ps)
+}
+
+/// How many branches the first atom of a piece of SMILES has.
+fn groups_in(smi: &str) -> usize {
+    let mut depth = 0i32;
+    smi.chars().filter(|&c| {
+        let opens = c == '(' && depth == 0;
+        depth += i32::from(c == '(') - i32::from(c == ')');
+        opens
+    }).count()
 }
 
 /// The acids put on the atoms of the frame: each piece has its own open place, which the bond

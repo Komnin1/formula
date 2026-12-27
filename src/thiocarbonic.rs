@@ -9,7 +9,7 @@
 
 use crate::doc::Doc;
 use crate::formats;
-use crate::iupac::{assemble_list, atom_in_ring, chalc_pair_infix, cited_descriptors, descriptor_count, enclosed, ester_words, join_infixes, name_part, sides_of};
+use crate::iupac::{assemble_list, atom_in_ring, chalc_pair_infix, stated_descriptors, descriptor_count, enclosed, ester_words, join_infixes, name_part, sides_of};
 use crate::phosphorus::{bare, centre, ester_word, groups, hang, lettered, multiplied, split_words, OPEN};
 
 const CHALC: [u8; 4] = [8, 16, 34, 52];
@@ -88,7 +88,9 @@ fn site_at(d: &Doc, c: usize) -> Option<Site> {
             e if CHALC.contains(&e) && plain(a) => match far[..] {
                 [] if d.implicit_h(a) == 1 => Some(Side::Y(a, None)),
                 // (An acyl group there makes an anhydride.)
-                [r] if d.atoms[r].el == 6 && order(d, a, r) == 1 && (atom_in_ring(d, r) || !d.neighbors(r).iter().any(|&z| d.atoms[z].el != 6 && order(d, r, z) > 1)) => Some(Side::Y(a, Some(r))),
+                // (A silyl group makes an ester as an alkyl group does: "trimethylsilyl
+                // carbonochloridate", P-65.6.3.2.1.)
+                [r] if matches!(d.atoms[r].el, 6 | 14 | 32 | 50 | 82) && order(d, a, r) == 1 && (atom_in_ring(d, r) || !d.neighbors(r).iter().any(|&z| d.atoms[z].el != 6 && order(d, r, z) > 1)) => Some(Side::Y(a, Some(r))),
                 _ => None,
             },
             _ => None,
@@ -150,7 +152,7 @@ pub(crate) fn on_nitrogen(d: &Doc, from: usize, to: usize) -> Option<String> {
 }
 
 /// A group after a letter: "S-ethyl", "O-(propan-2-yl)", "S-[(4-chlorophenyl)methyl]".
-fn after_letter(l: &str, group: &str) -> String {
+pub(crate) fn after_letter(l: &str, group: &str) -> String {
     let marked = group.contains('-') || group.contains(['(', '[', '{']) || group.contains(|c: char| c.is_ascii_digit());
     if marked && bare(group) == group && !(group.starts_with("di-") || group.starts_with("bis(") || group.starts_with("tris(") || group == "tert-butyl") {
         format!("{l}-{}", enclosed(group))
@@ -161,7 +163,8 @@ fn after_letter(l: &str, group: &str) -> String {
 
 /// The name, where it reads back as the structure and says every descriptor of the drawing.
 pub(crate) fn checked(d: &Doc, cand: String) -> Option<String> {
-    if cited_descriptors(&cand) != descriptor_count(d) {
+    let cand = crate::iupac::nest_enclosures(&cand);
+    if stated_descriptors(&cand) != descriptor_count(d) {
         return None;
     }
     let back = crate::names::name_to_structure(&crate::iupac::without_descriptors(&cand))?;
@@ -1254,6 +1257,15 @@ fn smiles(t: &str) -> Option<String> {
     let mut esters: Vec<Ester> = Vec::new();
     if let Some((head, k, unit)) = many {
         let (body, acid, hs) = ending(&unit)?;
+        // "1,4-phenylene bis(carbamic acid)": an acid has no ester group, so the word before is
+        // what the nitrogen atoms are on.
+        let head = match words[..] {
+            [w] if acid && head.is_empty() && bare(&unit).ends_with(" acid") => {
+                words.clear();
+                bare(w).to_string()
+            }
+            _ => head,
+        };
         if head.is_empty() {
             // "ethane-1,2-diyl bis(dimethylcarbamodithioate)": the group of the esters is one.
             let [w] = words[..] else { return None };

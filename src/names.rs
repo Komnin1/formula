@@ -310,8 +310,12 @@ pub fn name_to_structure(name: &str) -> Option<Doc> {
 }
 
 fn name_to_structure_any(name: &str) -> Option<Doc> {
-    if let Some(plain) = crate::readmarks::labelled_acetophenone(name) {
+    if let Some(plain) = crate::readmarks::labelled_acetophenone(name).or_else(|| crate::readmarks::labelled_phenylalanine(name)) {
         return name_to_structure(&plain);
+    }
+    // "trans,trans-hexa-2,4-diene": a word for each double bond, as letters.
+    if let Some(letters) = crate::readfix::double_bond_words(name) {
+        return name_to_structure(&letters);
     }
     // The composite locants of a phane name ("1⁴"), written as plain numbers.
     if let Some(plain) = crate::phane::plain_locants(name) {
@@ -432,7 +436,9 @@ fn name_to_structure_written(name: &str) -> Option<Doc> {
     }
     // Where a name does not read with its descriptors in place, it is read without them; they
     // are drawn afterwards all the same.
-    let d = name_to_structure_plain(name).or_else(|| {
+    // (An iminium or amidium ion first by the neutral compound it comes from.)
+    let ion = || crate::amidium::is_one(name).then(|| crate::amidium::read(&crate::iupac::without_descriptors(name))).flatten();
+    let d = ion().or_else(|| name_to_structure_plain(name)).or_else(|| {
         let bare = crate::iupac::without_descriptors(name);
         (bare != name).then(|| name_to_structure_plain(&bare)).flatten()
     })
@@ -454,8 +460,9 @@ fn name_to_structure_written(name: &str) -> Option<Doc> {
         let (plain, _) = crate::readwords::unwrapped(name)?;
         return crate::iupac::with_own_only(|| name_to_structure_written(&plain));
     };
-    // The configuration the name states, drawn onto what it describes (P-91).
-    Some(crate::iupac::apply_name_descriptors(&d, name))
+    // The configuration the name states, drawn onto what it describes (P-91). (The drawn structure
+    // is named to compare the letters, for which the plain form of an ester's name will do.)
+    Some(crate::polyol::without(|| crate::iupac::apply_name_descriptors(&d, name)))
 }
 
 /// A name with nuclide descriptors (P-82): "(2-²H₁)ethan-1-ol", "1-phenyl(1,2-¹³C₂)ethan-1-one",

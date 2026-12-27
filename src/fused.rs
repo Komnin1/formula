@@ -764,7 +764,7 @@ pub fn read(s: &str) -> Vec<Reading> {
     let starts = [
         "pyr", "fur", "thien", "imidaz", "benz", "cyclopenta", "cyclohepta", "selen", "ox", "thi", "az", "triaz", "tetraz", "di", "(", "naphth", "quin", "isoquin", "indol", "indaz", "inden", "cinnol", "phthalaz", "pterid", "purin", "azulen",
         // The components of the bigger fusion names (P-25.3.2.2.2).
-        "iso", "anthra", "phenanthr", "acridin", "carbazol", "xanthen", "pyren", "fluoren", "phenazin", "phenothiazin", "phenoxazin", "pheno", "phenaz", "phenarsa", "phenarsi", "pentalen", "cyclobuta", "cyclopropa", "cycloocta", "cyclonona", "indolizin", "chromen", "chrom",
+        "iso", "anthra", "phenanthr", "acridin", "carbazol", "xanthen", "pyren", "fluoren", "phenazin", "phenothiazin", "phenoxazin", "pheno", "phenaz", "phenarsa", "phenarsi", "pentalen", "cyclobuta", "cyclopropa", "cycloocta", "cyclonona", "cyclodeca", "cycloundeca", "cyclododeca", "cyclotrideca", "cyclotetradeca", "cyclohexadeca", "indolizin", "chromen", "chrom",
         // Rings with phosphorus, arsenic, silicon or germanium: "phosphinino(3,2-b)pyran".
         "phosph", "ars", "sil", "germ", "bor", "as-indacen", "s-indacen",
         // Three of one component: "tribenzo(a,c,e)(7)annulene".

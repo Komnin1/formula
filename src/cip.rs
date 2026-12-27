@@ -482,7 +482,9 @@ fn descriptors_of(d: &Doc) -> Descriptors {
         let aromatic_sys = |sy: usize| aro.iter().any(|&bi| sys_of_bond(bi) == Some(sy));
         for &bi in &small {
             let Some(sy) = sys_of_bond(bi) else { continue };
-            if aromatic_sys(sy) || !cited.iter().any(|&c| sys_of_bond(c) == Some(sy)) {
+            // (Beside aromatic rings only those of the larger ring itself: "(5Z,11E)-dibenzo
+            // [a,e][8]annulene".)
+            if aromatic_sys(sy) && in_small_ring(d, &rings, bi) || !cited.iter().any(|&c| sys_of_bond(c) == Some(sy)) {
                 continue;
             }
             let (x, y) = (d.bonds[bi].a, d.bonds[bi].b);
@@ -504,6 +506,19 @@ struct Around {
     h: Vec<u8>,
 }
 
+/// The hydrogens of an atom that are not drawn. Tin and lead with three groups and nothing said of
+/// a hydrogen are taken by the names as the hydride: "(R)-butyl(methyl)(phenyl)stannane".
+pub fn hydrogens(d: &Doc, i: usize) -> u8 {
+    let a = &d.atoms[i];
+    if matches!(a.el, 50 | 82) && a.hydrogens.is_none() && a.charge == 0 && a.radical == 0 && a.label.is_none() {
+        let on: Vec<&crate::doc::Bond> = d.bonds.iter().filter(|b| b.a == i || b.b == i).collect();
+        if on.len() == 3 && on.iter().all(|b| b.order == 1 && !(crate::doc::is_metal_el(d.atoms[b.other(i)].el) && !matches!(d.atoms[b.other(i)].el, 50 | 82))) {
+            return 1;
+        }
+    }
+    d.implicit_h(i).max(0) as u8
+}
+
 impl Around {
     fn new(d: &Doc) -> Around {
         let mut adj = vec![Vec::new(); d.atoms.len()];
@@ -512,7 +527,8 @@ impl Around {
             adj[b.a].push((b.b, o));
             adj[b.b].push((b.a, o));
         }
-        Around { adj, h: (0..d.atoms.len()).map(|i| d.implicit_h(i).max(0) as u8).collect() }
+        let h = (0..d.atoms.len()).map(|i| hydrogens(d, i)).collect();
+        Around { adj, h }
     }
 }
 
@@ -827,6 +843,21 @@ pub fn held_double_bonds(d: &Doc) -> Vec<(usize, usize)> {
         .collect()
 }
 
+/// The double bonds, none of them aromatic, that are drawn trans in the smallest ring that holds
+/// them, a ring of eight or more atoms.
+pub fn trans_in_ring(d: &Doc) -> Vec<(usize, usize)> {
+    let (aro, rings) = (chem::aromatic_bonds(d), chem::sssr(d));
+    let g = Around::new(d);
+    (0..d.bonds.len())
+        .filter(|&bi| d.bonds[bi].order == 2 && !aro.contains(&bi) && !in_small_ring(d, &rings, bi))
+        .filter_map(|bi| {
+            let (a, b) = (d.bonds[bi].a, d.bonds[bi].b);
+            let r = rings.iter().filter(|r| r.contains(&a) && r.contains(&b)).min_by_key(|r| r.len())?;
+            drawn_across(d, &g, r, a, b).then_some((a.min(b), a.max(b)))
+        })
+        .collect()
+}
+
 /// Whether the ring `r` leaves its double bond a=b on two sides, as a trans double bond does.
 fn drawn_across(d: &Doc, g: &Around, r: &[usize], a: usize, b: usize) -> bool {
     let axis = d.atoms[b].pos - d.atoms[a].pos;
@@ -908,6 +939,20 @@ fn double_bond_drawn(d: &Doc, g: &Around, run: &[usize]) -> Drawn {
         _ if (g.adj[x].len() == 2 && g.adj[y].len() == 2) || sulfine => Drawn::Open(false, false),
         _ => Drawn::Nothing,
     }
+}
+
+/// The side of a double bond that the group `x` at its end `at` is on, as the configuration is read
+/// from the drawing: the first group that is not in line with the bond tells its side, and the
+/// other group of that end is opposite to it, wherever it stands.
+pub fn drawn_side(d: &Doc, at: usize, other: usize, x: usize) -> Option<bool> {
+    let axis = d.atoms[at.max(other)].pos - d.atoms[at.min(other)].pos;
+    let groups: Vec<usize> = d.neighbors(at).into_iter().filter(|&n| n != other).collect();
+    let place = groups.iter().position(|&n| n == x)?;
+    groups.iter().enumerate().find_map(|(k, &n)| {
+        let w = d.atoms[n].pos - d.atoms[at].pos;
+        let sine = (axis.x * w.y - axis.y * w.x) / (axis.length() * w.length()).max(1e-6);
+        (w.length() >= 1e-3 && sine.abs() >= 0.1).then_some((sine > 0.0) ^ (k > 0) ^ (place > 0))
+    })
 }
 
 /// Whether `c`=`s` is the C=S bond of a sulfine or its selenium kin: a carbon with this one

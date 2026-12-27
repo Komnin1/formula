@@ -674,7 +674,7 @@ impl Skeleton {
             adj[b.b].push((b.a, o));
         }
         let mass: Vec<u16> = d.atoms.iter().map(|a| crate::cip::mass_rank(a.el, a.isotope)).collect();
-        let h: Vec<u8> = (0..n).map(|i| d.implicit_h(i).max(0) as u8).collect();
+        let h: Vec<u8> = (0..n).map(|i| crate::cip::hydrogens(d, i)).collect();
         let (mean, charged) = means(d, &z, aro);
         Skeleton { z, adj, h, mass, h_mass: crate::cip::mass_rank(1, 0), mean, charged }
     }
