@@ -954,6 +954,17 @@ fn ring_number(low: &str) -> Option<String> {
     (n == 1 && PARENTS.iter().any(|p| all.starts_with(p))).then(|| format!("{}({full}){all}", &w[..len]))
 }
 
+/// "(1,2-¹³C₂)acetophenone": the carbonyl carbon atom and the methyl one are its places 1 and 2.
+pub(crate) fn labelled_acetophenone(name: &str) -> Option<String> {
+    const WORD: &str = "acetophenone";
+    let k = name.find(WORD)?;
+    let start = name[..k].rfind(' ').map_or(0, |i| i + 1);
+    let head = &name[start..k];
+    let label = head.strip_prefix('(')?.strip_suffix(')')?;
+    let carbon = ["13C", "14C", "¹³C", "¹⁴C"].iter().any(|n| label.contains(n)) && !label.contains(['(', ')', '[', ']']);
+    carbon.then(|| format!("{}1-phenyl{head}ethan-1-one{}", &name[..start], &name[k + WORD.len()..]))
+}
+
 /// Acetophenones with groups on the chain: the plain 2 is the methyl carbon atom and the primed
 /// numbers are the ring's (P-64.2.1.2): "2-bromo-4'-chloroacetophenone" →
 /// "2-bromo-1-(4-chlorophenyl)ethan-1-one".
@@ -977,10 +988,6 @@ fn acetophenone(low: &str) -> Option<String> {
         return None;
     }
     let head = &low[start..k];
-    // (The carbonyl carbon atom and the methyl one are its places 1 and 2: "(1,2-¹³C₂)acetophenone".)
-    if head.starts_with('(') && head.ends_with(')') && head.contains("13c") | head.contains("14c") | head.contains("¹³c") | head.contains("¹⁴c") && !head[1..head.len() - 1].contains(['(', ')']) {
-        return Some(format!("{}1-phenyl{head}ethan-1-one{}", &low[..start], &low[k + "acetophenone".len()..]));
-    }
     // The groups with their places.
     let mut chain: Vec<String> = Vec::new();
     let mut ring: Vec<String> = Vec::new();

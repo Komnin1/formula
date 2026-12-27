@@ -13,6 +13,40 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.195
+
+Repairs of faults found while version 0.0.194 was checked, three of them new in that version.
+
+Structure to Name:
+
+- The number of anions is written beside an organic cation with two or more charges: "N¹,N¹,N¹,N²,N²,N²-hexamethylethane-1,2-bis(aminium) dibromide" (was "…-1,2-bis(aminium) bromide"), "ethane-1,2-bis(aminium) diacetate", "1,1′-dimethyl-4,4′-bipyridine-1,1′-diium bis(tetrafluoroborate)".
+- A trans double bond is stated in every ring that can hold one. In small bridged and fused rings and in eight-membered rings with several double bonds, the cis and the trans compound had one name: "(1R,4E,9S)-4,11,11-trimethyl-8-methylidenebicyclo[7.2.0]undec-4-ene" (caryophyllene), "[(4E)-bicyclo[6.1.0]non-4-en-9-yl]methanol", "(1Z,5E)-cycloocta-1,5-diene". As IUPAC recommends, the "Z" of the cis compound is still left out there: "cycloocta-1,5-diene".
+- The configuration at silicon, germanium, tin and lead is stated: "(R)-ethyl(methyl)(phenyl)silanol", "[(S)-ethyl(methyl)(phenyl)silyl]acetic acid", "(1R,3S)-1,3-diethyl-1,3-dimethyl-1,3-diphenyldisiloxane". Only the letters of silicon atoms in rings were given before. The letters in chains of arsenic atoms have their numbers: "(2R)-1,1,2-trimethyl-2-phenyldiarsane".
+- Of two like parents that differ in configuration alone, one with like letters (R,R or S,S) comes before one with unlike letters, and then R before S: "(1S,2S)-1-methyl-2-{[(1R,2S)-2-methylcyclohexyl]oxy}cyclohexane" (was "(1S,2R)-1-methyl-2-{[(1S,2S)-2-methylcyclohexyl]oxy}cyclohexane"), "(R)-ethyl{4-[(S)-ethyl(phenyl)phosphanyl]phenyl}(phenyl)phosphane".
+- A compound with two like centres, one of them drawn with a wedge, has one name whichever atom was drawn first: "[(2R)-4-phenylpentan-2-yl]benzene".
+- Two alcohols on four like acid groups have the numbers that tell the isomers apart: "1,2-diethyl 4,5-dimethyl benzene-1,2,4,5-tetracarboxylate" (was "diethyl dimethyl benzene-1,2,4,5-tetracarboxylate").
+- Two esters on a diol have their usual name also where the acid's name needs braces: "ethane-1,2-diyl bis{4-[(2-hydroxyethyl)amino]benzoate}" (was "2-({4-[(2-hydroxyethyl)amino]benzoyl}oxy)ethyl 4-[(2-hydroxyethyl)amino]benzoate"). Such names were not read either.
+- "carbamimidoselenoic acid" (was "amino(imino)methaneselenol").
+- A label far down a long chain: "(18-¹³C)octadecyl acetate" had no name, and the names of some other such compounds changed with the order in which the atoms were drawn.
+- Long chains with many ester groups, such as protected peptides, are named several times faster, and a drawing of several large molecules no longer holds up the window.
+
+Name to Structure:
+
+- "tribromide", "trichloride" and "triiodide" beside an organic cation with three charges are three ions: "1,1′,1″-(benzene-1,3,5-triyl)tri(pyridin-1-ium) tribromide". Version 0.0.194 read the first two as three Br₃⁻ or Cl₃⁻ ions. Beside a single charge they are one ion: "tetrabutylammonium tribromide".
+- The number of other anions: "1,1′-methylenedi(pyridin-1-ium) dinitrate", "ethane-1,2-bis(aminium) bis(trifluoroacetate)".
+- The "E" of the rings above, which used to be passed over without notice: "(1R,4E,9S)-…bicyclo[7.2.0]undec-4-ene", "(E)-bicyclo[6.1.0]non-4-en-9-ylmethanol".
+- The letter of a silicon atom in names with several descriptors: "(S,E)-allyl(methyl)(phenyl)(styryl)silane".
+- Esters of a diol whose group is made of several parts: "1,4-phenylenebis(methylene) diacetate", "oxydi(ethane-2,1-diyl) dibenzoate", "cyclohexane-1,4-diylbis(methylene) dihexadecanoate", and the older spellings "1,4-phenylenedimethylene diacetate" and "oxydi-2,1-ethanediyl dibenzoate". Version 0.0.194 could hold up the window for half a minute on such a name.
+- Isocyanates and nitrates named in the same words: "hexane-1,6-diyl diisocyanate", "methylenedi-4,1-phenylene diisocyanate", "ethane-1,2-diyl dinitrate".
+- Two units on a biphenyl or binaphthalene that has hydroxy or amino groups: "4,4′-(2,2′-dihydroxy[1,1′-binaphthalene]-3,3′-diyl)dibenzoic acid", "4,4′-(2,2′-diamino[1,1′-biphenyl]-5,5′-diyl)dibenzoic acid". They were left unread after a search of up to ten seconds.
+- "(1,2-¹³C₂)acetophenone" has its labels on the chain. They used to be put on the ring.
+- "carbamimidoselenoic acid" and "carbonohydrazonodiselenoic acid" were drawn without the hydrogen atom on selenium.
+
+SMILES:
+
+- A copied SMILES keeps E and Z where a ring closes at a double bond, as in "C1C/C=C/CC/C=C\1". The marks used to be left out of the whole molecule.
+- Arrows from a donor atom to a metal are read, and drawn as plain bonds: "[NH3]->[Pt]([Cl])([Cl])<-[NH3]".
+
 ## 0.0.194
 
 One compound, one name. Until now the name of some compounds, about one in forty, could change with the order in which their atoms were drawn, because a rule was missing that decides between two rings, places or groups that look alike. The rules of the IUPAC recommendations of 2013 for the senior parent, for numbering and for the order of prefixes now decide in these cases, and a number of common names change with them.

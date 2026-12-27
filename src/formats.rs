@@ -108,6 +108,10 @@ fn parse_smiles_with(s: &str, orient: Option<&dyn Fn(&mut Doc)>) -> Result<Doc, 
     let mut dirs: Vec<(usize, usize, i8)> = Vec::new();
     let mut pending_dir: Option<i8> = None;
     let mut ring_dir: HashMap<u32, i8> = HashMap::new();
+    // The atoms an arrow leads away from, and an arrow to be drawn (true: from the atom before it).
+    let mut donors: Vec<usize> = Vec::new();
+    let mut arrow: Option<bool> = None;
+    let mut ring_arrow: HashMap<u32, bool> = HashMap::new();
     let ch: Vec<char> = s.chars().collect();
     let mut i = 0;
     let connect = |d: &mut Doc, bond_arom: &mut Vec<bool>, arom: &Vec<bool>, a: usize, b: usize, ord: Option<u8>| {
@@ -127,6 +131,9 @@ fn parse_smiles_with(s: &str, orient: Option<&dyn Fn(&mut Doc)>) -> Result<Doc, 
                 prev = Some(stack.pop().ok_or(tr("unbalanced )"))?);
                 i += 1;
             }
+            // "[N]->[Pt]", "[Pt]<-[N]": the arrow of a donor's bond to a metal, drawn as a line.
+            '-' if ch.get(i + 1) == Some(&'>') => { pending = Some((1, Stereo::None)); arrow = Some(true); i += 2; }
+            '<' if ch.get(i + 1) == Some(&'-') => { pending = Some((1, Stereo::None)); arrow = Some(false); i += 2; }
             '-' => { pending = Some((1, Stereo::None)); i += 1; }
             '=' => { pending = Some((2, Stereo::None)); i += 1; }
             '#' => { pending = Some((3, Stereo::None)); i += 1; }
@@ -156,7 +163,13 @@ fn parse_smiles_with(s: &str, orient: Option<&dyn Fn(&mut Doc)>) -> Result<Doc, 
                 let cur = prev.ok_or(tr("ring bond before atom"))?;
                 let ord = pending.take().map(|p| p.0);
                 let dir = pending_dir.take();
+                let from_here = arrow.take();
                 if let Some((other, o2)) = rings.remove(&num) {
+                    match (ring_arrow.remove(&num), from_here) {
+                        (Some(from), _) => donors.push(if from { other } else { cur }),
+                        (None, Some(from)) => donors.push(if from { cur } else { other }),
+                        _ => {}
+                    }
                     // A mark at the opening digit reads from there; one here, from this atom.
                     match (ring_dir.remove(&num), dir) {
                         (Some(dd), _) => dirs.push((other, cur, dd)),
@@ -171,6 +184,9 @@ fn parse_smiles_with(s: &str, orient: Option<&dyn Fn(&mut Doc)>) -> Result<Doc, 
                 } else {
                     if let Some(dd) = dir {
                         ring_dir.insert(num, dd);
+                    }
+                    if let Some(from) = from_here {
+                        ring_arrow.insert(num, from);
                     }
                     rings.insert(num, (cur, ord));
                     slots[cur].push(Slot::Ring(num));
@@ -219,6 +235,9 @@ fn parse_smiles_with(s: &str, orient: Option<&dyn Fn(&mut Doc)>) -> Result<Doc, 
                     if let Some(dd) = pending_dir.take() {
                         dirs.push((p, idx, dd));
                     }
+                    if let Some(from) = arrow.take() {
+                        donors.push(if from { p } else { idx });
+                    }
                     connect(&mut d, &mut bond_arom, &arom, p, idx, ord);
                     slots[idx].push(Slot::Atom(p));
                     slots[p].push(Slot::Atom(idx));
@@ -239,6 +258,9 @@ fn parse_smiles_with(s: &str, orient: Option<&dyn Fn(&mut Doc)>) -> Result<Doc, 
                     let ord = pending.take().map(|x| x.0);
                     if let Some(dd) = pending_dir.take() {
                         dirs.push((p, idx, dd));
+                    }
+                    if let Some(from) = arrow.take() {
+                        donors.push(if from { p } else { idx });
                     }
                     connect(&mut d, &mut bond_arom, &arom, p, idx, ord);
                     slots[idx].push(Slot::Atom(p));
@@ -269,6 +291,9 @@ fn parse_smiles_with(s: &str, orient: Option<&dyn Fn(&mut Doc)>) -> Result<Doc, 
                     if let Some(dd) = pending_dir.take() {
                         dirs.push((p, idx, dd));
                     }
+                    if let Some(from) = arrow.take() {
+                        donors.push(if from { p } else { idx });
+                    }
                     connect(&mut d, &mut bond_arom, &arom, p, idx, ord);
                     slots[idx].push(Slot::Atom(p));
                     slots[p].push(Slot::Atom(idx));
@@ -282,7 +307,7 @@ fn parse_smiles_with(s: &str, orient: Option<&dyn Fn(&mut Doc)>) -> Result<Doc, 
     if !rings.is_empty() {
         return Err(tr("unclosed ring").into());
     }
-    kekulize(&mut d, &arom, &bond_arom, &explicit_h)?;
+    kekulize(&mut d, &arom, &bond_arom, &explicit_h, &donors)?;
     // Bracket atoms with unusual hydrogen counts: show as radicals so the count matches.
     for (k, h) in explicit_h.iter().enumerate() {
         if let Some(h) = h {
@@ -818,7 +843,7 @@ fn parse_bracket(s: &str) -> Result<(u8, bool, i32, i32, u16, u8), String> {
     Ok((z, arom, h, charge, iso.parse().unwrap_or(0), chirality.min(2)))
 }
 
-fn kekulize(d: &mut Doc, arom: &[bool], bond_arom: &[bool], explicit_h: &[Option<i32>]) -> Result<(), String> {
+fn kekulize(d: &mut Doc, arom: &[bool], bond_arom: &[bool], explicit_h: &[Option<i32>], donors: &[usize]) -> Result<(), String> {
     let n = d.atoms.len();
     // Atoms that need a double bond.
     let mut need = vec![false; n];
@@ -831,7 +856,8 @@ fn kekulize(d: &mut Doc, arom: &[bool], bond_arom: &[bool], explicit_h: &[Option
         if has_double {
             continue;
         }
-        let deg = d.degree(i) as i32;
+        // (A bond given by the atom's lone pair takes none of its own.)
+        let deg = d.degree(i) as i32 - donors.iter().filter(|&&x| x == i).count() as i32;
         let h = explicit_h[i].unwrap_or(0);
         need[i] = match a.el {
             6 => a.charge == 0 || (deg + h) < 3,
@@ -890,7 +916,30 @@ fn kekulize(d: &mut Doc, arom: &[bool], bond_arom: &[bool], explicit_h: &[Option
     }
     let mut chosen = Vec::new();
     let mut steps = 0;
-    if !solve(d, &need, &mut matched, &cand, &mut chosen, &mut steps) {
+    let mut done = solve(d, &need, &mut matched, &cand, &mut chosen, &mut steps);
+    // A ring nitrogen that holds a metal by its lone pair has a double bond like any other of its
+    // kind, also where no arrow says so: "c1cc[n]([Pt])cc1".
+    let holding: Vec<usize> = (0..n)
+        .filter(|&i| !need[i] && d.atoms[i].el == 7 && d.atoms[i].charge == 0 && explicit_h[i].unwrap_or(0) == 0 && cand.iter().any(|&k| d.bonds[k].a == i || d.bonds[k].b == i))
+        .filter(|&i| {
+            let metals = d.neighbors(i).into_iter().filter(|&j| crate::doc::is_metal_el(d.atoms[j].el)).count();
+            metals > 0 && d.degree(i) as usize - metals == 2
+        })
+        .collect();
+    if !done && !holding.is_empty() {
+        let mut with = need.clone();
+        holding.iter().for_each(|&i| with[i] = true);
+        matched = vec![false; n];
+        chosen.clear();
+        steps = 0;
+        done = solve(d, &with, &mut matched, &cand, &mut chosen, &mut steps);
+        if !done {
+            matched = vec![false; n];
+            chosen.clear();
+            steps = 0;
+        }
+    }
+    if !done {
         // Retry allowing pyrrole-type nitrogens to stay single-bonded.
         for i in 0..n {
             if need[i] && d.atoms[i].el == 7 {
@@ -1046,19 +1095,36 @@ pub fn write_smiles_stereo(d0: &Doc) -> String {
 fn direction_marks(d: &Doc, parent: &[Option<usize>], mine: &[bool]) -> Option<HashMap<usize, char>> {
     let desc = crate::cip::descriptors(d);
     let mut sign: HashMap<usize, i8> = HashMap::new();
-    // The single bonds at one end that a mark can stand on: those written in the chain itself.
+    let in_chain = |x: usize, c: usize| parent[x] == Some(c) || parent[c] == Some(x);
+    // The single bonds at one end that a mark can stand on: those written in the chain itself
+    // first, then one that closes a ring, whose mark stands at the number that closes it
+    // ("C1=C\CCCCCC/1").
     let subs = |end: usize, other: usize| -> Vec<(usize, usize)> {
-        (0..d.bonds.len())
+        let mut v: Vec<(usize, usize)> = (0..d.bonds.len())
             .filter_map(|k| {
                 let b = &d.bonds[k];
                 let x = if b.a == end { b.b } else if b.b == end { b.a } else { return None };
-                (x != other && b.order == 1 && (parent[x] == Some(end) || parent[end] == Some(x))).then_some((x, k))
+                (x != other && b.order == 1).then_some((x, k))
             })
-            .collect()
+            .collect();
+        v.sort_by_key(|x| !in_chain(x.0, end));
+        v
+    };
+    // Whether x stands before c in the text their mark is read in: the atom before it in the
+    // chain, or the one with the number that closes the ring, the later of the two.
+    let before = |x: usize, c: usize| {
+        if in_chain(x, c) {
+            return parent[c] == Some(x);
+        }
+        let mut at = parent[x];
+        while let Some(p) = at.filter(|&p| p != c) {
+            at = parent[p];
+        }
+        at.is_some()
     };
     // The side of x as seen from its double-bond atom c, for a mark of sign s on their bond: the
     // rule the reader uses ("x/c" is +, "c/x" is -).
-    let side = |c: usize, x: usize, s: i8| if parent[c] == Some(x) { s } else { -s };
+    let side = |c: usize, x: usize, s: i8| if before(x, c) { s } else { -s };
     for (bi, b) in d.bonds.iter().enumerate() {
         let _ = bi;
         if !mine[b.a] || b.order != 2 || !desc.bond(b.a, b.b).is_some_and(crate::cip::is_double) {
@@ -1083,7 +1149,7 @@ fn direction_marks(d: &Doc, parent: &[Option<usize>], mine: &[bool]) -> Option<H
         let sx = *sign.entry(kx).or_insert(1);
         let want_y_side = if cis { side(b.a, x, sx) } else { -side(b.a, x, sx) };
         // side(b, y, s) = want  =>  s = want where y is written first, -want otherwise.
-        let sy = if parent[b.b] == Some(y) { want_y_side } else { -want_y_side };
+        let sy = if before(y, b.b) { want_y_side } else { -want_y_side };
         match sign.get(&ky) {
             Some(&have) if have != sy => return None,
             _ => {
@@ -1117,9 +1183,9 @@ fn write_smiles_with(d0: &Doc, stereo: bool, chir: &HashMap<usize, &'static str>
     let adj = d.adjacency();
     let mut parts = Vec::new();
     for frag in d.fragments() {
-        // A ring is closed at the atom the writing starts from, and a bond that closes a ring
-        // cannot carry the mark of a double bond next to it: so the start is, where it can be,
-        // an atom away from the double bonds.
+        // A ring is closed at the atom the writing starts from. The mark of a double bond is
+        // easiest to read in the chain: so the start is, where it can be, an atom away from the
+        // double bonds.
         let dbl = |i: usize| d.bonds.iter().any(|b| b.order == 2 && (b.a == i || b.b == i));
         let near = |i: usize| dbl(i) || d.neighbors(i).into_iter().any(dbl);
         let start = frag.iter().copied().min_by_key(|&i| (adj[i].len(), near(i))).unwrap();
@@ -1189,6 +1255,7 @@ fn write_smiles_with(d0: &Doc, stereo: bool, chir: &HashMap<usize, &'static str>
                     continue;
                 }
                 if let Some(dg) = open.remove(&b) {
+                    out.extend(marks.get(&b));
                     out.push_str(bond_sym(d.bonds[b].order));
                     out.push_str(&ring_label(dg));
                     used[dg as usize] = false;

@@ -1316,11 +1316,22 @@ fn marked_unit(unit: &Doc, index: usize, pos: Option<egui::Pos2>) -> Option<(Str
             continue;
         }
         let Some(marked) = mark(unit, index, marker, pos) else { continue };
+        ON_A_GROUP.with(|g| g.set(false));
         if let Some(r) = marked_name(&marked, index, marker) {
             return Some(r);
         }
+        // (An atom of a side chain is there with every marker; in a large unit each of them
+        // costs a long naming.)
+        if unit.atoms.len() > 30 && ON_A_GROUP.with(|g| g.get()) {
+            return None;
+        }
     }
     None
+}
+
+thread_local! {
+    /// Whether the last marker was on a substituent of the unit's parent.
+    static ON_A_GROUP: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// A unit's name that starts with its own configuration, "(1E)cyclooct-1-ene": the items,
@@ -1518,6 +1529,7 @@ fn marked_name(marked: &Doc, index: usize, marker: &str) -> Option<(String, Stri
     let open = head.chars().filter(|c| "([{".contains(*c)).count();
     let shut = head.chars().filter(|c| ")]}".contains(*c)).count();
     if open > shut {
+        ON_A_GROUP.with(|g| g.set(true));
         return None;
     }
     let tail = name[at + marker.len()..].trim_start_matches('-');
@@ -1628,7 +1640,10 @@ fn attachments(unit: &Doc, unit_text: &str, locant: Option<&str>) -> (Option<usi
     let given = if given.starts_with(['N', 'n']) { raised(&given) } else { given };
     let on_nitrogen = given.starts_with(['N', 'n']);
     let (locant, unit_text) = (locant.map(|_| given.as_str()), wanted.as_str());
-    for a in 0..unit.atoms.len() {
+    // (The atom with this number in the unit's own name is nearly always the one: it is asked
+    // first, for asking costs a naming.)
+    let likely = locant.filter(|l| l.starts_with(|c: char| c.is_ascii_digit())).and_then(|l| place_by_number(unit, Some(l), None));
+    for a in likely.into_iter().chain((0..unit.atoms.len()).filter(|&a| Some(a) != likely)) {
         // (A letter N is a nitrogen atom's, whatever else would leave the same name.)
         if free_places(unit, a) < 1 || on_nitrogen && unit.atoms[a].el != 7 {
             continue;
@@ -2723,7 +2738,7 @@ fn read_plain(lower: &str, front: Option<(&str, usize)>) -> Option<String> {
             if unit_text.is_empty() {
                 continue;
             }
-            let unit_text = enclosed(unit_text).filter(|(_, t)| t.is_empty()).map(|(u, _)| u).unwrap_or(unit_text);
+            let Some(unit_text) = unit_of(unit_text) else { continue };
             let Some(owned) = fronted(unit_text, k, front) else { continue };
             let unit_text = owned.as_str();
             for smi in [build_on_centre(inner, k, unit_text, locant.as_deref()), build_composite(inner, k, unit_text, locant.as_deref())].into_iter().flatten() {
@@ -2749,7 +2764,7 @@ fn read_plain(lower: &str, front: Option<(&str, usize)>) -> Option<String> {
                     if mult.ends_with('s') && !unit_text.starts_with(['(', '[', '{']) {
                         continue;
                     }
-                    let unit_text = enclosed(unit_text).filter(|(_, t)| t.is_empty()).map(|(u, _)| u).unwrap_or(unit_text);
+                    let Some(unit_text) = unit_of(unit_text) else { continue };
                     let Some(owned) = fronted(unit_text, k, front) else { continue };
                     for smi in [build_on_centre(central, k, &owned, locant.as_deref()), build_composite(central, k, &owned, locant.as_deref())].into_iter().flatten() {
                         return Some(smi);
@@ -2764,7 +2779,7 @@ fn read_plain(lower: &str, front: Option<(&str, usize)>) -> Option<String> {
             let (central, after) = rest.split_at(pos + 5);
             for mult in ["bis", "di"] {
                 let Some(unit_text) = after.strip_prefix(mult).filter(|u| !u.is_empty()) else { continue };
-                let unit_text = enclosed(unit_text).filter(|(_, t)| t.is_empty()).map(|(u, _)| u).unwrap_or(unit_text);
+                let Some(unit_text) = unit_of(unit_text) else { continue };
                 let Some(owned) = fronted(unit_text, 2, front) else { continue };
                 if let Some(smi) = build_on_centre(central, 2, &owned, locant.as_deref()) {
                     return Some(smi);
@@ -2776,7 +2791,7 @@ fn read_plain(lower: &str, front: Option<(&str, usize)>) -> Option<String> {
     if let Some(after) = rest.strip_prefix("hydrazinediylidene") {
         for (mult, k) in [("bis", 2), ("di", 2)] {
             let Some(unit_text) = after.strip_prefix(mult).filter(|u| !u.is_empty()) else { continue };
-            let unit_text = enclosed(unit_text).filter(|(_, t)| t.is_empty()).map(|(u, _)| u).unwrap_or(unit_text);
+            let Some(unit_text) = unit_of(unit_text) else { continue };
             let Some(owned) = fronted(unit_text, k, front) else { continue };
             let unit_text = owned.as_str();
             if let Some(smi) = build_on_centre("hydrazinediylidene", k, unit_text, locant.as_deref()) {
@@ -4459,6 +4474,17 @@ fn enclosed(text: &str) -> Option<(&str, &str)> {
     None
 }
 
+/// A unit's name out of its marks. An ester's words are no unit: "cyclohexane-1,4-diylbis(
+/// methylene) dinonanoate" and "1,4-phenylenedimethylene diacetate" are esters of a diol.
+fn unit_of(text: &str) -> Option<&str> {
+    match enclosed(text) {
+        Some((unit, "")) => Some(unit),
+        Some((_, rest)) if rest.starts_with(' ') && rest != " acid" => None,
+        _ if text.contains(' ') && text.ends_with(['e', ')', ']', '}']) && text.trim_end_matches([')', ']', '}']).ends_with("ate") => None,
+        _ => Some(text),
+    }
+}
+
 /// The structure a polyvalent prefix such as "benzene-1,3,5-triyl" means, with the atoms that
 /// carry the free valences: those whose own marked name gives the prefix back, so that the
 /// reader and the namer agree.
@@ -4613,9 +4639,13 @@ fn centre_from_prefix(central: &str, k: usize) -> Option<(Doc, Vec<usize>)> {
                     return None;
                 }
                 // ("Isopropyl" and its kin are other words for the groups than the ones written here.)
-                if ["amino", "hydroxy", "phosph", "sulfanyl", "carb", "sulf", "isopropyl", "isobutyl", "sec-butyl", "neopentyl", "isopentyl", "tolyl"].iter().any(|w| wanted.contains(w)) && !wanted.contains("(1") && !wanted.contains("(2r") && !wanted.contains("(2s") {
+                if ["amino", "hydroxy", "phosph", "sulfanyl", "carb", "sulf", "isopropyl", "isobutyl", "sec-butyl", "neopentyl", "isopentyl", "tolyl"].iter().any(|w| wanted.contains(w)) && bare(&wanted) == wanted.to_ascii_lowercase() {
                     literal = Some((doc, places));
                 }
+            }
+            // (Then the name has said where the units go, and no search can say it better.)
+            if literal.is_some() {
+                return literal;
             }
             // Trying every choice of atoms costs a naming each, so it is only worth it on a
             // small parent; on a large one the numbering above is the only answer.

@@ -310,6 +310,9 @@ pub fn name_to_structure(name: &str) -> Option<Doc> {
 }
 
 fn name_to_structure_any(name: &str) -> Option<Doc> {
+    if let Some(plain) = crate::readmarks::labelled_acetophenone(name) {
+        return name_to_structure(&plain);
+    }
     // The composite locants of a phane name ("1⁴"), written as plain numbers.
     if let Some(plain) = crate::phane::plain_locants(name) {
         return name_to_structure(&plain);

@@ -901,9 +901,9 @@ fn moved_places(name: &str) -> Vec<usize> {
         .collect()
 }
 
-/// The atoms of the stereogenic units that Formula gives no descriptor: a phosphorus, sulfur,
-/// silicon or ammonium centre with all its groups unlike, the two atoms of a hindered biaryl
-/// bond, the middle atom of an allene. A descriptor without locant may be theirs, so where a
+/// The atoms of the stereogenic units that Formula gives no descriptor: an ammonium centre, or a
+/// silicon atom with three groups and no hydrogen, with all its groups unlike, the two atoms of a
+/// hindered biaryl bond, the middle atom of an allene. A descriptor without locant may be theirs, so where a
 /// compound has one, such a descriptor is not given to another centre for being the only one.
 fn hidden_stereo(d: &Doc) -> Vec<usize> {
     let cls = crate::multiplic::atom_classes(d);
@@ -911,7 +911,7 @@ fn hidden_stereo(d: &Doc) -> Vec<usize> {
     for a in 0..d.atoms.len() {
         let nb = d.neighbors(a);
         let may = match d.atoms[a].el {
-            14 | 32 | 50 => nb.len() == 3 || nb.len() == 4,
+            14 | 32 | 50 => nb.len() == 3 && d.implicit_h(a) == 0,
             7 => d.atoms[a].charge == 1 && nb.len() == 4,
             _ => false,
         };
@@ -957,6 +957,9 @@ struct Sites {
     pseudo: Vec<usize>,
     usual: Vec<(usize, usize)>,
     all: Vec<(usize, usize)>,
+    /// Double bonds of eight-membered rings with several and of small bridged systems, which
+    /// are stated only where they are drawn trans.
+    held: Vec<(usize, usize)>,
     /// The axes that are M or P once a bond at one end is drawn as a wedge.
     axes: Vec<Vec<usize>>,
 }
@@ -1049,7 +1052,7 @@ fn sites_with(d: &Doc, hindered: bool) -> Sites {
     pseudo.dedup();
     centres.retain(|a| !pseudo.contains(a));
     let axes: Vec<Vec<usize>> = if runs.is_empty() { runs } else { crate::cip::descriptors(&t).axes.into_iter().map(|x| x.0).collect() };
-    Sites { centres, pseudo, usual, all, axes }
+    Sites { centres, pseudo, usual, all, held: crate::cip::held_double_bonds(d), axes }
 }
 
 /// Draw centres so that each has the letter stated: those whose letters hang on one another
@@ -1207,7 +1210,7 @@ type Placed = (Vec<(usize, char)>, Vec<((usize, usize), char)>, Vec<bool>, Vec<(
 /// compound has.
 fn place_marks(d: &Doc, items: &[StereoItem], tags: &[u32], sites: &Sites, hidden: &[usize]) -> Placed {
     let n = d.atoms.len();
-    let Sites { centres, pseudo, usual, all, axes } = sites;
+    let Sites { centres, pseudo, usual, all, held, axes } = sites;
     let mut want_a: Vec<(Vec<usize>, char)> = Vec::new();
     let has = |a: usize, t: u8| tags[a] >> t & 1 == 1;
     let mut want_c: Vec<(usize, char)> = Vec::new();
@@ -1236,6 +1239,7 @@ fn place_marks(d: &Doc, items: &[StereoItem], tags: &[u32], sites: &Sites, hidde
             } else {
                 // (A cumulene's is kept at one of its ends, and its locant may be that of the other.)
                 let at_a: Vec<(usize, usize)> = all.iter().copied().filter(|b| b.0 == a || b.1 == a || crate::cip::ends_there(d, *b, a)).collect();
+                let at_a = if at_a.is_empty() { held.iter().copied().filter(|b| b.0 == a || b.1 == a).collect() } else { at_a };
                 match at_a[..] {
                     [b] if !want_b.iter().any(|x| x.0 == b) => want_b.push((b, it.letter)),
                     _ => ok = false,
@@ -1289,13 +1293,13 @@ fn place_marks(d: &Doc, items: &[StereoItem], tags: &[u32], sites: &Sites, hidde
                 let own = tag.is_some() && !hidden.iter().any(|&h| inside(h));
                 let every = whole && hidden.is_empty();
                 // ("(S)-(butane-2-sulfinamide)": the letter before the marks is the sulfur's.)
-                let no_locant: Vec<usize> = if OWN_ONLY.with(|c| c.get()) { free.iter().chain(&rest).copied().filter(|&a| crate::cip::hetero_centre(d, a).is_some()).collect() } else { Vec::new() };
+                let no_locant: Vec<usize> = if OWN_ONLY.with(|c| c.get()) { free.iter().chain(&rest).copied().filter(|&a| crate::cip::own_centre(d, a)).collect() } else { Vec::new() };
                 // The atom of the parent's suffix, which has no locant: "(R)-N-(butan-2-yl)-2-
                 // methylpropane-2-sulfinamide". (All it holds but the parent is no carbon.)
                 let on_suffix: Vec<usize> = free
                     .iter()
                     .copied()
-                    .filter(|&a| !inside(a) && crate::cip::hetero_centre(d, a).is_some())
+                    .filter(|&a| !inside(a) && crate::cip::own_centre(d, a))
                     .filter(|&a| d.neighbors(a).iter().any(|&x| inside(x)) && d.neighbors(a).iter().all(|&x| inside(x) || d.atoms[x].el != 6))
                     .collect();
                 let tries = [(whole && no_locant.len() == k, no_locant), (own, within.clone()), (own && within.is_empty(), on_suffix), (every, free.clone()), (own && within.is_empty(), rest_within), (every && free.is_empty(), rest)];
@@ -1316,6 +1320,8 @@ fn place_marks(d: &Doc, items: &[StereoItem], tags: &[u32], sites: &Sites, hidde
                     (tag.is_some(), free(all, 1)),
                     (whole, free(usual, 0)),
                     (whole, free(all, 0)),
+                    (tag.is_some(), free(held, 2)),
+                    (whole && usual.is_empty() && all.is_empty(), free(held, 0)),
                 ];
                 if first.word && ring_pair {
                     continue;
@@ -1685,9 +1691,16 @@ fn draw_by_tags(d: &Doc, name: &str) -> Option<(Doc, bool)> {
     }
     // (A double bond that has two forms only by the configuration of the centres waits for them.)
     let mut later: Vec<((usize, usize), char)> = Vec::new();
+    // (One that its ring holds, and that is not to be drawn trans, has no descriptor of its own,
+    // and is right as it stands: "(4Z)-bicyclo[6.1.0]non-4-ene".)
+    let mut as_held: Vec<(usize, usize)> = Vec::new();
     for &(b, letter) in &want_b {
         // (A bond already drawn that way is left as it is.)
         if descs(&out).bond(b.0, b.1).is_some_and(|c| crate::cip::agrees(letter, c)) || draw_double_bond(&mut out, b.0, letter) {
+            continue;
+        }
+        if sites.held.contains(&b) {
+            as_held.push(b);
             continue;
         }
         if want_c.is_empty() && want_b.len() < 2 && want_a.is_empty() {
@@ -1748,6 +1761,7 @@ fn draw_by_tags(d: &Doc, name: &str) -> Option<(Doc, bool)> {
     // A double bond that has two forms by the configuration of the centres beside it alone is one
     // only now that those are drawn: "(2seqTrans,4R)-4-chloro-3-[(1S)-1-chloroethyl]pent-2-ene".
     let mut want_b = want_b;
+    want_b.retain(|x| !as_held.contains(&x.0));
     if let (Some((items, tags)), false) = (&read, want_c.is_empty()) {
         let open = |f: &[bool]| items.iter().zip(f).filter(|(it, ok)| crate::cip::is_double(it.letter) && !it.lost && !it.word && !**ok).count();
         if open(&found) > 0 {
@@ -2658,7 +2672,7 @@ pub fn name_to_smiles(name: &str) -> Option<String> {
             return Some(smi);
         }
     }
-    if name.ends_with("ate") || name.ends_with("ate)") || name.ends_with("ate]") {
+    if ["ate", "ate)", "ate]", "ate}"].iter().any(|e| name.ends_with(e)) {
         if let Some(smi) = read_polyol_ester(name) {
             return Some(smi);
         }
@@ -11809,6 +11823,8 @@ struct Placing<'a> {
     poly: &'a dyn Fn(&Lab, usize) -> bool,
     /// The locants worth trying at a place in the text.
     locants: &'a dyn Fn(usize) -> Vec<String>,
+    /// Those a label most likely has, which are tried before the others.
+    likely: &'a dyn Fn(&Lab) -> Vec<String>,
     /// The drawing the name must read as, with these of the labels (and those said already).
     target: &'a dyn Fn(&[Lab]) -> Doc,
     /// The name to read for a candidate text.
@@ -11885,7 +11901,7 @@ fn place_labels(p: &Placing, places: &[usize]) -> Option<String> {
             let probe = here[0];
             let one = (p.target)(&[probe]);
             let nuc = nuc_text(probe.el, probe.mass, probe.aside.then_some(1));
-            if let Some(l) = cands.iter().find(|l| ok(&insert(at, &format!("{l}-{nuc}")), &one)) {
+            if let Some(l) = (p.likely)(&probe).iter().chain(cands.iter()).find(|l| ok(&insert(at, &format!("{l}-{nuc}")), &one)) {
                 loc.insert(x, l.clone());
                 continue;
             }
@@ -12197,6 +12213,27 @@ impl Namer<'_> {
         let inner: Vec<String> = inner.iter().map(|i| i.0.clone()).collect();
         let inner = &inner[..];
         let tries = locants_to_try(&bare, stem.len());
+        // An atom's locant goes by how far it is from the one the group is bound by, whose own is
+        // in the name or 1: "(18-¹³C)octadecyl", "(3-²H₁)heptan-4-yl". The lower one first.
+        let mut far: std::collections::HashMap<usize, usize> = std::collections::HashMap::from([(b, 0)]);
+        let mut line = vec![b];
+        let mut next = 0;
+        while let Some(&x) = line.get(next) {
+            next += 1;
+            for &(y, _) in m.adj[x].iter().filter(|y| stem.contains(&y.0)) {
+                if !far.contains_key(&y) {
+                    far.insert(y, far[&x] + 1);
+                    line.push(y);
+                }
+            }
+        }
+        let bound: usize = ["-yl", "-ylidene"].iter().find_map(|w| bare.strip_suffix(w)).and_then(|h| h.rsplit('-').next()?.parse().ok()).unwrap_or(1);
+        let likely = |l: &Lab| -> Vec<String> {
+            let Some(&k) = far.get(&l.at) else { return Vec::new() };
+            let mut v: Vec<usize> = bound.checked_sub(k).filter(|x| *x > 0).into_iter().chain([bound + k]).collect();
+            v.dedup();
+            v.into_iter().map(|x| x.to_string()).collect()
+        };
         // No locants where the group's own atoms leave no choice: one atom of the element,
         // or all of them (all their hydrogens) with nothing else on the group.
         // (One of the like end atoms of an acid group has none either, and the number says
@@ -12220,6 +12257,7 @@ impl Namer<'_> {
             located_only: !no_choice,
             poly: &|l: &Lab, _| (l.aside && self.doc.implicit_h(l.at) > 1) || acid_like(l),
             locants: &|_| tries.clone(),
+            likely: &likely,
             target: &target,
             wrap: &wrap,
             quick: true,
@@ -12494,6 +12532,7 @@ fn labelled_name(d: &Doc) -> Option<String> {
                     }
                 },
                 locants: &|at: usize| if suffix_places.contains(&at) { Vec::new() } else { tries.clone() },
+                likely: &|_: &Lab| Vec::new(),
                 target: &|ls: &[Lab]| {
                     let mut both = said.clone();
                     both.extend(ls.iter().copied());
@@ -14321,15 +14360,35 @@ fn polyol_ester_name(d: &Doc) -> Option<String> {
     checked_class_name(d, cand, k * cited_descriptors(&acid) + cited_descriptors(&cited))
 }
 
-/// The reverse of `polyol_ester_name`.
+/// The reverse of `polyol_ester_name`. The group may be made of several parts ("1,4-phenylene-
+/// bis(methylene) diacetate", "oxydi(ethane-2,1-diyl) dibenzoate"), and isocyanates, nitrates
+/// and their like are read in the same words ("hexane-1,6-diyl diisocyanate").
 fn read_polyol_ester(name: &str) -> Option<String> {
     let (head, tail) = name.rsplit_once(' ')?;
     if head.contains(' ') {
         return None;
     }
     let (k, ate) = crate::salts::counted_anion(tail)?;
-    let acid_smi = name_to_smiles(&format!("{}ic acid", ate.strip_suffix("ate")?))?;
-    let acid = formats::parse_smiles(&acid_smi).ok()?;
+    let head = &diyl_spelling(head);
+    const RESIDUES: [(&str, &str); 7] = [
+        ("isocyanate", "N=C=O"),
+        ("isothiocyanate", "N=C=S"),
+        ("isoselenocyanate", "N=C=[Se]"),
+        ("thiocyanate", "SC#N"),
+        ("cyanate", "OC#N"),
+        ("selenocyanate", "[SeH]C#N"),
+        ("nitrate", "O[N+](=O)[O-]"),
+    ];
+    if let Some(r) = RESIDUES.iter().find(|r| r.0 == ate) {
+        return on_group(head, k, &formats::parse_smiles(r.1).ok()?, 0);
+    }
+    let acid_name = format!("{}ic acid", ate.strip_suffix("ate")?);
+    let acid = match name_to_smiles(&acid_name) {
+        Some(smi) => formats::parse_smiles(&smi).ok()?,
+        // An everyday name: "nicotinic acid", "acrylic acid".
+        None if head.ends_with([')', ']', '}']) => crate::names::name_to_structure(&acid_name).filter(|d| d.fragments().len() == 1)?,
+        None => return None,
+    };
     let order = |d: &Doc, a: usize, b: usize| d.find_bond(a, b).map(|k| d.bonds[k].order);
     let ohs: Vec<usize> = (0..acid.atoms.len())
         .filter(|&o| acid.atoms[o].el == 8 && acid.atoms[o].charge == 0 && acid.neighbors(o).len() == 1)
@@ -14341,6 +14400,52 @@ fn read_polyol_ester(name: &str) -> Option<String> {
         })
         .collect();
     let [oh] = ohs[..] else { return None };
+    on_group(head, k, &acid, oh)
+}
+
+/// The older spellings of a polyvalent group, as names have them now: "1,2-ethanediyl",
+/// "oxydi-2,1-ethanediyl", "hexamethylene", and the arms without marks of "1,4-phenylene-
+/// dimethylene", "oxydiethane-2,1-diyl", "propane-2,2-diyldi-4,1-phenylene".
+fn diyl_spelling(head: &str) -> String {
+    let head = strip_paren(head.strip_prefix('[').and_then(|h| h.strip_suffix(']')).filter(|h| h.matches('[').count() == h.matches(']').count() && !h.split(']').next().unwrap_or("").contains('[')).unwrap_or(head));
+    const CHAINS: [&str; 9] = ["ethane", "propane", "butane", "pentane", "hexane", "heptane", "octane", "nonane", "decane"];
+    const METHYLENES: [&str; 9] = ["ethylene", "trimethylene", "tetramethylene", "pentamethylene", "hexamethylene", "heptamethylene", "octamethylene", "nonamethylene", "decamethylene"];
+    if let Some(k) = METHYLENES.iter().position(|m| *m == head) {
+        return format!("{}-1,{}-diyl", CHAINS[k], k + 2);
+    }
+    // "2,1-ethanediyl": the locants after the chain's name.
+    let mut out = head.to_string();
+    for chain in CHAINS.iter().chain(&["cyclohexane", "cyclopentane", "benzene"]) {
+        let word = format!("-{chain}diyl");
+        while let Some(at) = out.find(&word) {
+            let from = out[..at].trim_end_matches(|c: char| c.is_ascii_digit() || c == ',').len();
+            let locants = out[from..at].to_string();
+            if !locants.contains(',') {
+                break;
+            }
+            let before = &out[..from];
+            // ("oxydi-2,1-ethanediyl" is "oxydiethane-2,1-diyl".)
+            let before = before.strip_suffix('-').filter(|b| b.ends_with(|c: char| c.is_ascii_lowercase())).unwrap_or(before);
+            out = format!("{before}{chain}-{locants}-diyl{}", &out[at + word.len()..]);
+        }
+    }
+    out = out.replace("(1-methylethylidene)", "propane-2,2-diyl");
+    const ARMS: [&str; 7] = ["methylene", "ethane-2,1-diyl", "propane-3,1-diyl", "butane-4,1-diyl", "4,1-phenylene", "3,1-phenylene", "2,1-phenylene"];
+    for arm in ARMS {
+        let Some(core) = out.strip_suffix(arm).and_then(|h| h.trim_end_matches('-').strip_suffix("di")).filter(|h| !h.is_empty()) else { continue };
+        return format!("{core}bis({arm})");
+    }
+    // "ethane-1,2-diylbis(oxy)bis(ethane-2,1-diyl)": what the last arms are on in marks.
+    let inner = |t: &str| t.matches('(').count() == t.matches(')').count();
+    if let Some(at) = out.rfind(")bis(").map(|p| p + 1).filter(|&p| inner(&out[..p]) && out[..p].contains("bis(") && !out.starts_with(['(', '[', '{'])) {
+        out = format!("({}){}", &out[..at], &out[at..]);
+    }
+    out
+}
+
+/// A polyvalent group with one residue at each of its free valences, the residue joined by its
+/// atom `site` (the oxygen atom of an acid, which gives up its hydrogen).
+fn on_group(head: &str, k: u32, residue: &Doc, site: usize) -> Option<String> {
     // The group, in the spelling the radical reader takes.
     let word = if let Some(locs) = head.strip_suffix("-phenylene") {
         // "2-bromo-1,4-phenylene": the prefixes before the locants of the free valences.
@@ -14356,23 +14461,50 @@ fn read_polyol_ester(name: &str) -> Option<String> {
     } else {
         head.to_string()
     };
-    if !(word.ends_with("yl") || word.ends_with("ylidene")) {
+    let one_word = word.ends_with("yl") || word.ends_with("ylidene");
+    if !one_word && !head.ends_with([')', ']', '}']) {
         return None;
     }
-    let mut d = formats::parse_smiles(&name_to_smiles(&word)?).ok()?;
+    let valences = |d: &Doc| d.atoms.iter().map(|a| a.radical as u32).sum::<u32>();
+    let mut d = match Some(&word).filter(|_| one_word).and_then(|w| name_to_smiles(w)).and_then(|s| formats::parse_smiles(&s).ok()).filter(|d| valences(d) == k) {
+        Some(d) => d,
+        None => compound_group(head, k as usize)?,
+    };
     let sites: Vec<(usize, u8)> = (0..d.atoms.len()).filter(|&i| d.atoms[i].radical > 0).map(|i| (i, d.atoms[i].radical)).collect();
-    if sites.iter().map(|s| s.1 as u32).sum::<u32>() != k || d.atoms.iter().any(|a| a.charge != 0) {
+    if valences(&d) != k || d.atoms.iter().any(|a| a.charge != 0) {
         return None;
     }
     for (i, n) in sites {
         d.atoms[i].radical = 0;
         for _ in 0..n {
             let base = d.atoms.len();
-            d.merge(&acid, egui::vec2(0.0, 0.0));
-            d.add_bond(i, base + oh, 1, crate::doc::Stereo::None)?;
+            d.merge(residue, egui::vec2(0.0, 0.0));
+            d.add_bond(i, base + site, 1, crate::doc::Stereo::None)?;
         }
     }
     Some(formats::write_smiles(&d))
+}
+
+/// A group of several parts, "1,4-phenylenebis(methylene)", "oxydi(ethane-2,1-diyl)", with its
+/// free valences: the reader of multiplicative names puts a stannane on each of its ends, and
+/// these are taken off again.
+fn compound_group(head: &str, k: usize) -> Option<Doc> {
+    if !head.ends_with([')', ']', '}']) {
+        return None;
+    }
+    let (word, el) = [("stannane", 50u8), ("germane", 32), ("plumbane", 82)].into_iter().find(|w| !head.contains(&w.0[..4]))?;
+    let smi = crate::multiplic::read(&nest_enclosures(&format!("({head}){}({word})", MULT_COMPLEX.get(k)?)))?;
+    let mut d = formats::parse_smiles(&smi).ok()?;
+    let ends: Vec<usize> = (0..d.atoms.len()).filter(|&a| d.atoms[a].el == el).collect();
+    if ends.len() != k {
+        return None;
+    }
+    for &e in &ends {
+        let [x] = d.neighbors(e)[..] else { return None };
+        d.atoms[x].radical += 1;
+    }
+    let keep: std::collections::BTreeSet<usize> = (0..d.atoms.len()).filter(|a| !ends.contains(a)).collect();
+    Some(d.extract(&crate::doc::Selection { atoms: keep, ..Default::default() }))
 }
 
 /// The atoms on each side of the bond a–b, when taking it away parts the structure in two.
@@ -17822,26 +17954,26 @@ fn outer_text(name: &str) -> String {
     out
 }
 
-/// Whether a name, or a group's name, is built on an atom of sulfur, phosphorus or their kin, or
-/// on a nitrogen with four groups, that has no locant of its own.
+/// Whether a name, or a group's name, is built on an atom of sulfur, phosphorus, silicon or their
+/// kin, or on a nitrogen with four groups, that has no locant of its own.
 fn on_own_centre(name: &str) -> bool {
-    const WORDS: &[&str] = &["sulfin", "sulfonim", "sulfonohydraz", "sulfonothio", "sulfonoseleno", "selenin", "tellurin", "phosph", "arsan", "arsin", "arson", "arsor", "stiban", "sulfanium", "selanium", "telluranium", "λ⁴-", "λ⁵-", "λ⁶-", "azanium", "aminium", "anilinium", "oxide", "sulfite", "sulfate"];
+    const WORDS: &[&str] = &["silan", "silyl", "german", "germyl", "stannan", "stannyl", "plumban", "plumbyl", "sulfin", "sulfonim", "sulfonohydraz", "sulfonothio", "sulfonoseleno", "selenin", "tellurin", "phosph", "arsan", "arsin", "arson", "arsor", "stiban", "sulfanium", "selanium", "telluranium", "λ⁴-", "λ⁵-", "λ⁶-", "azanium", "aminium", "anilinium", "oxide", "sulfite", "sulfate"];
     let text = outer_text(name);
     WORDS.iter().any(|w| text.contains(w))
 }
 
-/// The configuration of a sulfur, phosphorus or like atom that has no locant, where the name does
-/// not say it yet (P-93.2, P-93.3.3.2). It stands before the part of the name built on that atom,
+/// The configuration of a sulfur, phosphorus, silicon or like atom that has no locant, where the
+/// name does not say it yet (P-93.2, P-93.3.3.2). It stands before the part of the name built on that atom,
 /// which is enclosed where no locant in it shows what the letter speaks of: "(S)-(methanesulfinyl)
 /// ethane", "ethyl (R)-4-nitrobenzene-1-sulfinate", "methyl (S)-[methyl(phenyl)phosphinate]"; for
 /// an ion the whole of its name, "sodium (R)-(O-methyl O-phenyl phosphorothioate)".
 fn with_own_centre(d: &Doc, name: String) -> String {
-    if !d.bonds.iter().any(|b| matches!(b.stereo, Stereo::Wedge | Stereo::Hash) && !matches!(d.atoms[b.a].el, 6 | 14)) {
+    if !d.bonds.iter().any(|b| matches!(b.stereo, Stereo::Wedge | Stereo::Hash) && d.atoms[b.a].el != 6) {
         return name;
     }
     let ds = descs(d);
     let rings = crate::chem::sssr(d);
-    let own = |a: usize| (crate::cip::hetero_centre(d, a).is_some() || d.atoms[a].el == 7) && !rings.iter().any(|r| r.contains(&a));
+    let own = |a: usize| (crate::cip::own_centre(d, a) || d.atoms[a].el == 7) && !rings.iter().any(|r| r.contains(&a));
     let mut left: Vec<char> = ds.centres.iter().filter(|x| own(*x.0)).map(|x| *x.1).collect();
     if left.is_empty() {
         return name;
@@ -17908,7 +18040,7 @@ fn with_own_centre(d: &Doc, name: String) -> String {
     let part = &name[at..];
     let words = at == 0 && starts.len() > 1;
     let text = outer_text(part);
-    let hydride = ["phosphan", "arsan", "stiban", "azanium", "sulfanium", "selanium", "telluranium", "sulfan"].iter().any(|w| text.contains(w));
+    let hydride = ["phosphan", "arsan", "stiban", "azanium", "sulfanium", "selanium", "telluranium", "sulfan", "silan", "german", "stannan", "plumban"].iter().any(|w| text.contains(w));
     let located = !part.starts_with('(') && (text.contains(|c: char| c.is_ascii_digit()) || ["N-", "P-", "O-", "S-", "As-"].iter().any(|w| text.contains(w)));
     // A carbon atom of the parent that could be a centre too, its configuration not drawn, would
     // take the letter: "(S)-(butane-2-sulfinamide)".
@@ -17924,7 +18056,12 @@ fn with_own_centre(d: &Doc, name: String) -> String {
         }
         false
     };
-    if words || !(located || hydride) || !hydride && taken() {
+    // The atom has the locant 1 where the name numbers it: "(1R)-1-ethyl-1-methyl-1-
+    // phenylsilanamine".
+    let numbered = ["silanamine", "germanamine", "stannanamine", "plumbanamine"].iter().any(|w| text.ends_with(w)) && ["1-", "1,"].iter().any(|w| text.contains(w));
+    if numbered && !words {
+        format!("{}(1{c})-{part}", &name[..at])
+    } else if words || !(located || hydride) || !hydride && taken() {
         nest_enclosures(&format!("{}({c})-({part})", &name[..at]))
     } else {
         format!("{}({c})-{part}", &name[..at])
@@ -22773,7 +22910,7 @@ fn structure_to_name_core_inner(d: &Doc) -> Option<String> {
         // "[2-(dimethylphosphanyl)ethyl]diphosphane".)
         let chained = (0..m.el.len()).any(|i| matches!(m.el[i], 15 | 33) && m.chg[i] == 0 && m.sys_of[i].is_none() && m.adj[i].iter().any(|x| m.el[x.0] == m.el[i] && m.chg[x.0] == 0 && m.sys_of[x.0].is_none()));
         if !chained {
-            if let Some(n) = senior_hydride(centres.iter().filter_map(|&p| on(p))) {
+            if let Some(n) = senior_hydride(centres.iter().filter_map(|&p| on(p).map(|(r, n)| (r, namer.with_letter(p, n))))) {
                 return Some(n);
             }
         }
@@ -22919,7 +23056,7 @@ fn structure_to_name_core_inner(d: &Doc) -> Option<String> {
                             taken.extend(path.iter().copied());
                             named.extend(chain_name(&namer, &path, bridge, None).map(|n| ([vec![-ols(&path), -(path.len() as i64), -on(&path)], outer_locants(&n)].concat(), n)));
                         } else {
-                            named.extend(mono(p).map(|n| (vec![-ols(&[p]), -1, -on(&[p])], n)));
+                            named.extend(mono(p).map(|n| (vec![-ols(&[p]), -1, -on(&[p])], namer.with_letter(p, n))));
                         }
                     }
                     return senior_hydride(named.into_iter()).or_else(|| namer.name());
@@ -23787,7 +23924,7 @@ fn hetero_one_name_of(m: &Mol, namer: &Namer, d: &Doc, chal: u8) -> Option<Strin
     if own.is_empty() {
         return hetero_one_on(m, namer, d, chal, None);
     }
-    senior_hydride(own.into_iter().filter_map(|(r, p)| Some((r, hetero_one_on(m, namer, d, chal, Some(p))?))))
+    senior_hydride(own.into_iter().filter_map(|(r, p)| Some((r, namer.with_letter(p, hetero_one_on(m, namer, d, chal, Some(p))?)))))
 }
 
 /// The name on one centre `at`, or with None on the run of chalcogens that carries the oxygens.
@@ -25689,7 +25826,13 @@ fn read_carbonic_replacement(name: &str) -> Option<String> {
     }
     // What is left of carbonic acid: the double bond, then the two single bonds.
     let double = doubles.first().copied().unwrap_or("=O");
-    let mut parts: Vec<String> = singles.iter().map(|s| s.to_string()).collect();
+    // (The acid groups –SeH and –TeH have their hydrogen: "carbamimidoselenoic acid".)
+    let acid = |s: &&str| match *s {
+        "[Se]" => "[SeH]".to_string(),
+        "[Te]" => "[TeH]".to_string(),
+        s => s.to_string(),
+    };
+    let mut parts: Vec<String> = singles.iter().map(acid).collect();
     for _ in 0..amides {
         parts.push("N".to_string());
     }
@@ -26147,7 +26290,8 @@ fn chain_name(namer: &Namer, path: &[usize], bridge: Option<u8>, from: Option<us
     // Groups for each numbering direction (a substituent is numbered from its free valence), and
     // the hydroxy groups that a parent chain has as its suffix: "disiloxane-1,3-diol".
     // (With them the λ marks: locant, bonding number, mark.)
-    type Option_ = (Vec<usize>, Vec<(String, String)>, Vec<(usize, std::cmp::Reverse<i32>, String)>);
+    // (And the configurations of the chain's own atoms: "(1R,3S)-…disiloxane".)
+    type Option_ = (Vec<usize>, Vec<(String, String)>, Vec<(usize, std::cmp::Reverse<i32>, String)>, Vec<(usize, u32, char)>);
     let mut options: Vec<Option_> = Vec::new();
     let orders: Vec<Vec<usize>> = if from.is_some() { vec![path.to_vec()] } else { vec![path.to_vec(), path.iter().rev().copied().collect()] };
     for (o, order) in orders.iter().enumerate() {
@@ -26170,17 +26314,19 @@ fn chain_name(namer: &Namer, path: &[usize], bridge: Option<u8>, from: Option<us
             }
         }
         let marks = order.iter().enumerate().filter_map(|(k, &i)| Some((k + 1, std::cmp::Reverse(m.lambda_n(i)), m.lambda_mark(i)?))).collect();
-        options.push((ols, list, marks));
+        let config = order.iter().enumerate().filter_map(|(k, i)| namer.desc.centres.get(i).map(|&c| (k + 1, crate::cip::rank(c), c))).collect();
+        options.push((ols, list, marks, config));
     }
-    // Lowest locants, then the first-cited group lowest (P-31.1.4), then the λ atoms (P-14.4 (h)).
-    let key = |(ols, l, marks): &Option_| {
+    // Lowest locants, then the first-cited group lowest (P-31.1.4), then the λ atoms (P-14.4 (h)),
+    // then R before S (P-31.1.4.3.4).
+    let key = |(ols, l, marks, config): &Option_| {
         let mut locs: Vec<usize> = l.iter().map(|p| p.0.parse().unwrap_or(0)).collect();
         locs.sort();
         let mut by_name = l.clone();
         by_name.sort_by(|a, b| alpha_cmp(&a.1, &b.1).then(a.0.parse::<usize>().unwrap_or(0).cmp(&b.0.parse::<usize>().unwrap_or(0))));
-        (ols.clone(), marker_locants(l), locs, by_name.iter().map(|p| p.0.parse::<usize>().unwrap_or(0)).collect::<Vec<_>>(), marks.iter().map(|x| x.0).collect::<Vec<_>>(), marks.iter().map(|x| x.1).collect::<Vec<_>>())
+        (ols.clone(), marker_locants(l), locs, by_name.iter().map(|p| p.0.parse::<usize>().unwrap_or(0)).collect::<Vec<_>>(), marks.iter().map(|x| x.0).collect::<Vec<_>>(), marks.iter().map(|x| x.1).collect::<Vec<_>>(), config.iter().map(|x| (x.0, x.1)).collect::<Vec<_>>())
     };
-    let (ols, prefixes, marks) = options.into_iter().min_by_key(key)?;
+    let (ols, prefixes, marks, config) = options.into_iter().min_by_key(key)?;
     let same = prefixes.iter().all(|p| p.1 == prefixes[0].1);
     // Two doubly bonded groups, where only the two end atoms have room for one, can be
     // nowhere else: "ethylidene(methylidene)triphosphoxane", "dibenzylidenedisilane" (P-14.3.4.4).
@@ -26203,7 +26349,9 @@ fn chain_name(namer: &Namer, path: &[usize], bridge: Option<u8>, from: Option<us
         true => format!("{}{}-{stem}", if prefixes.is_empty() { "" } else { "-" }, marks.iter().map(|x| format!("{}{}", x.0, x.2)).collect::<Vec<_>>().join(",")),
         false => stem,
     };
-    let body = format!("{}{}", assemble_list(&prefixes, omit), stem);
+    let config = config.iter().map(|x| format!("{}{}", x.0, crate::cip::written(x.2))).collect::<Vec<_>>().join(",");
+    let config = if config.is_empty() { config } else { format!("({config})-") };
+    let body = format!("{config}{}{}", assemble_list(&prefixes, omit), stem);
     Some(match from {
         None => body,
         Some(_) => {
@@ -27112,14 +27260,17 @@ impl<'a> Namer<'a> {
                         let (x, y) = (assemble_list(&nb.prefixes, false), assemble_list(&b.prefixes, false));
                         if x == y { std::cmp::Ordering::Equal } else { marks_cmp(&x, &y) }
                     };
-                    let its_own = |v: &[u32]| v.iter().take_while(|&&x| x != 0).copied().collect::<Vec<u32>>();
                     let other = self.stereo_key(b);
+                    // (Only one of two like centres drawn: the lower number for it,
+                    // "[(2R)-4-phenylpentan-2-yl]benzene".)
+                    let written = |nb: &Numbered| numbers_and_letters(&assemble_list(&nb.prefixes, false));
                     key.cmp(k)
                         .then_with(|| spelled(&nb, &bare(&nb)).cmp(&spelled(b, &bare(b))))
                         .then_with(marks)
-                        .then_with(|| its_own(&stereo).cmp(&its_own(&other)))
+                        .then_with(|| self.config_rank(&nb).cmp(&self.config_rank(b)))
                         .then_with(|| spelled(&nb, &nb.prefixes).cmp(&spelled(b, &b.prefixes)))
                         .then_with(|| stereo.cmp(&other))
+                        .then_with(|| written(&nb).cmp(&written(b)))
                         == std::cmp::Ordering::Less
                 });
             if first {
@@ -27302,7 +27453,18 @@ impl<'a> Namer<'a> {
         // differ need the locant of their own acid group, unless the acid groups are alike
         // ("ethyl methyl butanedioate", but "1-benzyl 2-tert-butyl …-1,2-dicarboxylate").
         let alike = ester_alkyls.iter().all(|a| a.1 == ester_alkyls[0].1);
+        // Two alcohols twice each on four like places: without locants the name would fit
+        // several compounds, "1,2-diethyl 4,5-dimethyl benzene-1,2,4,5-tetracarboxylate". (One
+        // group unlike all the others stands in any of the places alike, and so does each of
+        // the groups on one atom, "diethyl dimethyl methanetetracarboxylate".)
+        let most = ester_alkyls.iter().map(|a| ester_alkyls.iter().filter(|b| b.1 == a.1).count()).max().unwrap_or(0);
+        let at = |gi: usize| nb.principal.iter().find(|p| p.1 == gi).map(|p| p.0);
+        let one_atom = ester_alkyls.iter().all(|a| at(a.0) == at(ester_alkyls[0].0));
+        let settled = ester_alkyls.len() <= 3 || most + 1 >= ester_alkyls.len() || one_atom;
         let same_place = || {
+            if !settled {
+                return false;
+            }
             let cl = symmetry_classes(m, &excluded);
             ester_alkyls.iter().all(|a| cl[self.groups[a.0].c] == cl[self.groups[ester_alkyls[0].0].c])
         };
@@ -27510,35 +27672,49 @@ impl<'a> Namer<'a> {
         format!("({})-", items.iter().map(|x| x.1.clone()).collect::<Vec<_>>().join(","))
     }
 
-    /// The configurations in locant order, Z before E, R before S and r before s: where a
-    /// numbering is open the one giving these the lower locants is the name's (P-31.1.4.3.4).
-    fn stereo_key(&self, nb: &Numbered) -> Vec<u32> {
-        let rank = crate::cip::rank;
+    /// The descriptors that a parent itself has, each with its locant.
+    fn own_marks(&self, nb: &Numbered) -> Vec<(u32, char)> {
         // (A carbon ring too: its atoms are in the order of their locants.)
         let chain = nb.sys.is_none_or(|s| matches!(self.m.systems[s].kind, SysKind::Carbo { aromatic: false, .. }));
-        let mut items: Vec<u32> = self.axis_items(&nb.atoms, &nb.labels, None).into_iter().map(|x| x.0 * 8 + rank(x.2)).collect();
+        let mut items: Vec<(u32, char)> = self.axis_items(&nb.atoms, &nb.labels, None).into_iter().map(|x| (x.0, x.2)).collect();
         if let Some(si) = nb.sys {
             // "(1Z,3E)-cyclododeca-1,3-diene", not "(1E,3Z)-…".
-            items.extend(self.ring_bond_marks(si, &nb.atoms, &nb.labels).into_iter().map(|x| x.0 * 8 + rank(x.2)));
+            items.extend(self.ring_bond_marks(si, &nb.atoms, &nb.labels).into_iter().map(|x| (x.0, x.2)));
         }
         for (k, &a) in nb.atoms.iter().enumerate() {
-            if let Some(&c) = self.desc.centres.get(&a) {
-                items.push(locant_key(&nb.labels[k]) * 8 + rank(c));
-            }
+            let at = locant_key(&nb.labels[k]);
+            items.extend(self.desc.centres.get(&a).map(|&c| (at, c)));
             if chain && k + 1 < nb.atoms.len() {
-                if let Some(c) = self.desc.bond(a, nb.atoms[k + 1]) {
-                    items.push(locant_key(&nb.labels[k]) * 8 + rank(c));
-                }
+                items.extend(self.desc.bond(a, nb.atoms[k + 1]).map(|c| (at, c)));
             }
             // The double bonds to the groups on it, which are cited with its locant.
             for &(x, order) in &self.m.adj[a] {
                 if order == 2 && !nb.atoms.contains(&x) {
-                    if let Some(c) = self.desc.bond(a, x) {
-                        items.push(locant_key(&nb.labels[k]) * 8 + rank(c));
-                    }
+                    items.extend(self.desc.bond(a, x).map(|c| (at, c)));
                 }
             }
         }
+        items
+    }
+
+    /// Where a parent stands among its like by its own configuration (P-44.4.1.12): Z before E,
+    /// then centres of one letter before those of two (R,R or S,S before R,S), r before s, and R
+    /// before S.
+    fn config_rank(&self, nb: &Numbered) -> [Vec<u32>; 4] {
+        let mut marks = self.own_marks(nb);
+        marks.sort_by_key(|x| (x.0, crate::cip::rank(x.1)));
+        let of = |kind: &dyn Fn(char) -> bool| marks.iter().filter(|x| kind(x.1)).map(|x| x.0 * 8 + crate::cip::rank(x.1)).collect::<Vec<u32>>();
+        let pseudo = |c: char| matches!(c, 'r' | 's' | 'm' | 'p');
+        let chiral = |c: char| (crate::cip::is_centre(c) || crate::cip::is_axis(c)) && !pseudo(c);
+        let centres: Vec<u32> = marks.iter().filter(|x| chiral(x.1)).map(|x| crate::cip::rank(x.1)).collect();
+        let unlike = centres.iter().map(|c| u32::from(*c != centres[0])).collect();
+        [of(&|c| !chiral(c) && !pseudo(c)), unlike, of(&pseudo), of(&chiral)]
+    }
+
+    /// The configurations in locant order, Z before E, R before S and r before s: where a
+    /// numbering is open the one giving these the lower locants is the name's (P-31.1.4.3.4).
+    fn stereo_key(&self, nb: &Numbered) -> Vec<u32> {
+        let mut items: Vec<u32> = self.own_marks(nb).into_iter().map(|x| x.0 * 8 + crate::cip::rank(x.1)).collect();
         items.sort();
         // And then the groups on it that differ in configuration alone, in the order in which the
         // name cites them, R before S and r before s at the first difference (P-45.6.2):
@@ -28533,9 +28709,28 @@ impl<'a> Namer<'a> {
     }
 
     fn sub_name_cached(&self, a: usize, b: usize, blocked: &HashSet<usize>) -> Option<String> {
-        let mut bl: Vec<usize> = blocked.iter().copied().collect();
+        // Only the blocked atoms the group can reach change its name, and only the esters in it.
+        // With the others in the key a side chain would be named again for every parent and every
+        // choice of esters that is tried, and so would the groups on it: a peptide with six ester
+        // groups took half a minute.
+        let mut reached = vec![false; self.m.adj.len()];
+        reached[b] = true;
+        let (mut open, mut ring) = (vec![b], false);
+        while let Some(x) = open.pop() {
+            for &(y, _) in &self.m.adj[x] {
+                if y == a {
+                    ring |= x != b;
+                } else if !reached[y] {
+                    reached[y] = true;
+                    open.push(y);
+                }
+            }
+        }
+        let mut bl: Vec<usize> = blocked.iter().copied().filter(|&x| ring || reached[x]).collect();
         bl.sort_unstable();
-        let key = (a, b, bl, format!("{:?}", (self.principal, self.main_ester, self.ester_set, self.all_esters, self.ium)));
+        let within = |g: &Group| ring || reached[g.c] || g.extra.is_some_and(|x| reached[x]) || g.atoms.iter().any(|&x| reached[x]);
+        let cited: Vec<usize> = (0..self.groups.len()).filter(|&gi| self.ester_cited(gi) && within(&self.groups[gi])).collect();
+        let key = (a, b, bl, format!("{:?}", (self.principal, cited, self.all_esters, self.ium)));
         if let Some(hit) = self.subs.borrow().get(&key) {
             return hit.clone();
         }
@@ -28548,11 +28743,23 @@ impl<'a> Namer<'a> {
         got
     }
 
+    /// A name on a parent of one atom with that atom's own R or S. Of several like atoms the R
+    /// one is then the parent (P-44.4.1.12.2).
+    fn with_letter(&self, p: usize, name: String) -> String {
+        match self.desc.centres.get(&p) {
+            Some(c) => format!("({c})-{name}"),
+            None => name,
+        }
+    }
+
     fn sub_name_uncached(&self, a: usize, b: usize, blocked: &HashSet<usize>) -> Option<String> {
         let name = self.sub_name_plain(a, b, blocked)?;
-        // The configuration of the group's own sulfur or phosphorus atom: "[(S)-methanesulfinyl]".
+        // The configuration of the group's own sulfur, phosphorus or silicon atom:
+        // "[(S)-methanesulfinyl]", "[(R)-ethyl(methyl)(phenyl)silyl]".
+        // (A chain of such atoms has them with their locants: "[(1S)-…disilanyl]".)
         let name = match self.desc.centres.get(&b) {
-            Some(c) if self.m.sys_of[b].is_none() && matches!(self.m.el[b], 7 | 15 | 16 | 33 | 34 | 51 | 52) => format!("(({c})-{})", strip_paren(&name)),
+            Some(c) if strip_paren(&name).starts_with(&format!("(1{}", crate::cip::written(*c))) => name,
+            Some(c) if self.m.sys_of[b].is_none() && matches!(self.m.el[b], 7 | 14 | 15 | 16 | 32 | 33 | 34 | 50 | 51 | 52 | 82) => format!("(({c})-{})", strip_paren(&name)),
             _ => name,
         };
         let stem = match self.m.el[b] {
@@ -32191,6 +32398,25 @@ fn marks_cmp(a: &str, b: &str) -> std::cmp::Ordering {
 /// (P-45.5, P-45.6).
 pub(crate) fn name_cmp(a: &str, b: &str) -> std::cmp::Ordering {
     alpha_cmp(a, b).then_with(|| a.cmp(b))
+}
+
+/// A name cut into its numbers, taken whole, and its other characters: what two spellings that
+/// differ in nothing else are compared by.
+fn numbers_and_letters(name: &str) -> Vec<(u32, char)> {
+    let mut out: Vec<(u32, char)> = Vec::new();
+    let mut in_number = false;
+    for c in name.chars() {
+        match c.to_digit(10) {
+            Some(v) if in_number => {
+                let last = out.last_mut().expect("a number has begun");
+                last.0 = last.0.saturating_mul(10).saturating_add(v);
+            }
+            Some(v) => out.push((v, '0')),
+            None => out.push((0, c)),
+        }
+        in_number = c.is_ascii_digit();
+    }
+    out
 }
 
 /// Of several names of a compound on parent hydrides that are alike but for what they carry, each

@@ -853,9 +853,15 @@ pub fn name_smiles(name: &str) -> Option<String> {
 /// Join cations and anion in the right numbers.
 fn assemble(cats: &[CatWord], an: Anion) -> Option<String> {
     // "boron triiodide", "iron triiodide": three iodine atoms. The ion I₃⁻ stands beside an
-    // element of one charge only, or beside an organic cation.
+    // element of one charge only, or beside an organic cation, unless that has three charges:
+    // "1,1′,1″-(benzene-1,3,5-triyl)tri(pyridin-1-ium) tribromide" has three bromide ions.
+    let three = |c: CatWord| match c.cat {
+        Cat::Element(z) => states(z) != [1] && c.q != Some(1),
+        Cat::Organic(_, q) => q * c.count.unwrap_or(1) as i32 == 3,
+        Cat::Ammonium => false,
+    };
     let an = match (cats, an) {
-        (&[c], Anion::Ion(x @ ("I[I-]I" | "Br[Br-]Br" | "Cl[Cl-]Cl"), _)) if matches!(c.cat, Cat::Element(z) if states(z) != [1] && c.q != Some(1)) => {
+        (&[c], Anion::Ion(x @ ("I[I-]I" | "Br[Br-]Br" | "Cl[Cl-]Cl"), _)) if three(c) => {
             let one = if x.starts_with('I') { "iodide" } else if x.starts_with('B') { "bromide" } else { "chloride" };
             Anion::Atomic(ATOMIC.iter().position(|a| a.0 == one)?, Some(3))
         }
@@ -1149,6 +1155,15 @@ fn structure_name_with(d: &Doc, multiply: bool) -> Option<String> {
     if cations.is_empty() || anions.is_empty() || total != 0 {
         return None;
     }
+    // Several formula units drawn side by side: one of them is named.
+    if cations.iter().all(|c| *c == cations[0]) && anions.iter().all(|a| *a == anions[0]) {
+        let units = gcd(gcd(cations.len() as u32, anions.len() as u32), water);
+        if units > 1 {
+            cations.truncate(cations.len() / units as usize);
+            anions.truncate(anions.len() / units as usize);
+            water /= units;
+        }
+    }
     let distinct = |mut v: Vec<String>| {
         v.sort();
         v.dedup();
@@ -1209,10 +1224,18 @@ fn structure_name_with(d: &Doc, multiply: bool) -> Option<String> {
             None => v.join(" "),
         }
     };
+    // An organic cation with two or more charges: the number of its anions is written, whatever
+    // they are, "ethane-1,2-bis(aminium) dibromide", "…-1,1′-diium bis(tetrafluoroborate)"
+    // (P-77.1.1). Not that of a complex, whose name holds the oxidation number.
+    let numbered = cations.iter().any(|c| c.ends_with("+)") || c.rsplit_once('(').is_some_and(|(_, r)| roman_value(&r.trim_end_matches(')').to_lowercase()).is_some()));
     // Several anions of one organic acid on a metal: their number is written on the anion,
     // and the metal then needs no charge number (P-65.6.2.1: "calcium diacetate", "antimony
     // tris(3-carboxypropanoate)").
-    let mut name = if multiply && !UNCOUNTED_ANIONS.with(|c| c.get()) && !organic_cation && organic_anions && anions.len() > 1 && kinds(&anions) == 1 && kinds(&cations) == 1 {
+    let mut name = if !UNCOUNTED_ANIONS.with(|c| c.get()) && organic_cation && !numbered && anions.len() > 1 && kinds(&anions) == 1 && kinds(&cations) == 1 {
+        let n = anions.len();
+        let counted = if organic_anions { multiplied_anion(&anions[0], n) } else { multiplied_inorganic(&anions[0], n) };
+        format!("{} {}", multiplied(cations), counted)
+    } else if multiply && !UNCOUNTED_ANIONS.with(|c| c.get()) && !organic_cation && organic_anions && anions.len() > 1 && kinds(&anions) == 1 && kinds(&cations) == 1 {
         let bare: Vec<String> = cations.iter().map(|c| c.rsplit_once('(').filter(|(_, r)| roman_value(&r.trim_end_matches(')').to_lowercase()).is_some()).map_or(c.clone(), |(b, _)| b.to_string())).collect();
         format!("{} {}", multiplied(bare), multiplied_anion(&anions[0], anions.len()))
     } else {
@@ -1291,12 +1314,29 @@ pub(crate) fn counted_anion(words: &str) -> Option<(u32, &str)> {
         .or_else(|| [("di", 2u32), ("tri", 3), ("tetra", 4), ("penta", 5), ("hexa", 6)].iter().find_map(|(p, n)| words.strip_prefix(p).filter(|r| !r.starts_with('(')).map(|r| (*n, r))))
 }
 
+/// An inorganic anion's name with its number: "dibromide", "bis(tetrafluoroborate)",
+/// "bis(hydrogen sulfate)".
+fn multiplied_inorganic(name: &str, n: usize) -> String {
+    const SIMPLE: &[&str] = &["fluoride", "chloride", "bromide", "iodide", "hydroxide", "hydride", "azide", "cyanide", "nitrate", "nitrite", "chlorate", "perchlorate", "bromate", "iodate", "periodate"];
+    let words = if SIMPLE.contains(&name) { ["", "", "di", "tri", "tetra", "penta", "hexa", "hepta", "octa"] } else { ["", "", "bis", "tris", "tetrakis", "pentakis", "hexakis", "heptakis", "octakis"] };
+    match words.get(n) {
+        Some(w) if SIMPLE.contains(&name) => format!("{w}{name}"),
+        Some(w) => crate::iupac::nest_enclosures(&format!("{w}({name})")),
+        None => name.to_string(),
+    }
+}
+
 /// The reverse of `multiplied_anion`, for one metal: "calcium diacetate", "germanium
 /// tetraacetate", "antimony tris(3-carboxypropanoate)". The number of anions gives the metal
-/// its charge.
+/// its charge. An organic cation has the charge its name says, and the number must fit it:
+/// "1,1′-dimethyl-4,4′-bipyridine-1,1′-diium bis(tetrafluoroborate)".
 pub(crate) fn multiplied_anion_salt(cats: &[CatWord], words: &str) -> Option<String> {
     let &[c] = cats else { return None };
-    let Cat::Element(z) = c.cat else { return None };
+    let (z, named) = match c.cat {
+        Cat::Element(z) => (z, None),
+        Cat::Organic(_, q) => (0, Some(q)),
+        Cat::Ammonium => return None,
+    };
     let (k, inner) = counted_anion(words)?;
     let an = anion_words(&inner.to_lowercase(), inner)?;
     let aq = match &an {
@@ -1304,7 +1344,8 @@ pub(crate) fn multiplied_anion_salt(cats: &[CatWord], words: &str) -> Option<Str
         Anion::Organic(d, sites, _, 0) if sites.is_empty() => u32::try_from(-d.atoms.iter().map(|a| a.charge as i32).sum::<i32>()).ok().filter(|q| *q > 0)?,
         Anion::Organic(_, _, keep, own) => (*own as u32).checked_sub(*keep).filter(|q| *q > 0)?,
         // "acetate" and its like stand in the table of anions.
-        Anion::Ion(smi, q) if smi.contains('C') => *q as u32,
+        Anion::Ion(smi, q) if smi.contains('C') || named.is_some() => *q as u32,
+        Anion::Atomic(a, None) if named.is_some() => ATOMIC[*a].3 as u32,
         _ => return None,
     };
     let x = c.count.unwrap_or(1);
@@ -1316,7 +1357,7 @@ pub(crate) fn multiplied_anion_salt(cats: &[CatWord], words: &str) -> Option<Str
     if matches!(z, 3 | 11 | 19 | 37 | 55 | 87) && q != 1 {
         return None;
     }
-    if c.q.is_some_and(|given| given != q) || !cation_like(z) {
+    if c.q.is_some_and(|given| given != q) || named.is_none() && !cation_like(z) {
         return None;
     }
     // (Any charge the count gives: the name states it, as "rhodium diacetate" does.)
@@ -1333,7 +1374,7 @@ pub(crate) fn multiplied_anion_salt(cats: &[CatWord], words: &str) -> Option<Str
             formats::write_smiles_stereo(&d)
         }
         Anion::Ion(smi, _) => smi.to_string(),
-        Anion::Atomic(..) => return None,
+        Anion::Atomic(a, _) => format!("[{}-{}]", ATOMIC[*a].1, ATOMIC[*a].3).replace("-1]", "-]"),
     };
     let (csmi, _) = cation_smiles(c.cat, q);
     let mut parts: Vec<String> = vec![csmi; x as usize];

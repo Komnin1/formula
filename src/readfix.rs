@@ -383,11 +383,12 @@ pub fn repairs(name: &str) -> Vec<String> {
                 let allowed = if ends(&["ate", "ite", "ium", "acid", "ester", "salt", "ide"]) {
                     // A whole word: the cation or the acid of a salt, an amide.
                     false
-                } else if ends(&["yl)", "yl]", "yl}"]) {
+                } else if left.ends_with([')', ']', '}']) && ["yl", "ylene"].iter().any(|e| left.trim_end_matches([')', ']', '}']).ends_with(e)) {
                     // A group in brackets: a prefix of the last word, of a cation, of a
                     // phosphane oxide; before the acid of an ester it is the ester's group.
-                    right.ends_with("ium") || !ester || word > 1 && located || ["phosphine", "phosphane", "arsine", "arsane", "stibine"].iter().any(|e| right.ends_with(e)) && ["oxide", "sulfide", "selenide"].contains(&next)
-                } else if ends(&["yl"]) {
+                    // (With primed locants before it, it joins two of the last word: "4,4′-[…] dibenzoate".)
+                    right.ends_with("ium") || !ester || word > 1 && located || outside.contains(['′', '\'', '’']) || ["phosphine", "phosphane", "arsine", "arsane", "stibine"].iter().any(|e| right.ends_with(e)) && ["oxide", "sulfide", "selenide"].contains(&next)
+                } else if ends(&["yl", "phenylene"]) {
                     // A group without brackets: with its locant ("…-5-vinyl cyclopentane…"),
                     // or before an acid that takes it as a prefix ("vinyl phosphonic acid").
                     !ester && (located || right.ends_with("ic") && next == "acid")

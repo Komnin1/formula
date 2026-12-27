@@ -346,34 +346,10 @@ fn descriptors_of(d: &Doc) -> Descriptors {
         if b.order != 2 || aro.contains(&bi) {
             continue;
         }
-        // A ring of three to seven members holds its double bonds in one configuration, so no
-        // name cites it; an eight-membered ring cites the one it has, but not several
-        // ("(Z)-cyclooctene", "cycloocta-1,3,5,7-tetraene", P-91.2.2).
-        let ring_doubles = |r: &Vec<usize>| {
-            d.bonds.iter().enumerate().filter(|(i, x)| x.order == 2 && !aro.contains(i) && r.contains(&x.a) && r.contains(&x.b)).count()
-        };
-        let in_small_ring = rings
-            .iter()
-            .any(|r| (r.len() < 8 || (r.len() == 8 && ring_doubles(r) > 1)) && r.contains(&b.a) && r.contains(&b.b));
-        if in_small_ring {
+        // (The "Z" of one that its ring holds is not cited by itself.)
+        let around = holding_rings(d, &rings, &aro, bi);
+        if in_small_ring(d, &rings, bi) || !around.is_empty() && !around.iter().all(|r| drawn_across(d, &g, r, b.a, b.b)) {
             small.push(bi);
-            continue;
-        }
-        // A bridged system up to bicyclo[3.3.3]undecane holds its double bonds as a small ring
-        // does (P-93.5.2.3).
-        let shares = |r: &Vec<usize>, q: &Vec<usize>| r.iter().filter(|a| q.contains(a)).count();
-        let tight = rings.iter().filter(|r| r.contains(&b.a) && r.contains(&b.b)).all(|r| {
-            let mut sys: Vec<usize> = r.clone();
-            let mut bridged = false;
-            for q in rings.iter().filter(|q| *q != r && shares(r, q) >= 2) {
-                bridged = true;
-                sys.extend(q.iter().filter(|a| !r.contains(a)));
-            }
-            sys.sort();
-            sys.dedup();
-            bridged && sys.len() <= 11
-        });
-        if tight && rings.iter().any(|r| r.contains(&b.a) && r.contains(&b.b)) {
             continue;
         }
         large.push(bi);
@@ -569,6 +545,12 @@ pub fn hetero_centre(d: &Doc, c: usize) -> Option<bool> {
         3 if h == 0 && phosphorus && sum == 3 && charge == 0 => Some(true),
         _ => None,
     }
+}
+
+/// Whether an atom may be a centre that a name is built on without giving it a locant: sulfur,
+/// phosphorus and their kin, silicon, germanium, tin and lead ("(R)-ethyl(methyl)phenylsilane").
+pub fn own_centre(d: &Doc, c: usize) -> bool {
+    hetero_centre(d, c).is_some() || matches!(d.atoms[c].el, 14 | 32 | 50 | 82)
 }
 
 /// An atom with four groups, one of them on a wedged or hashed bond, as a unit: which way its
@@ -793,6 +775,68 @@ enum Drawn {
     Open(bool, bool),
     /// The groups on its two ends, and whether the first ones are on the same side.
     Sides(Vec<usize>, Vec<usize>, bool),
+}
+
+/// Whether a double bond is in a ring of three to seven members, which holds it in one
+/// configuration, so no name cites it (P-93.5.1.4.1).
+fn in_small_ring(d: &Doc, rings: &[Vec<usize>], bi: usize) -> bool {
+    let b = &d.bonds[bi];
+    rings.iter().any(|r| r.len() < 8 && r.contains(&b.a) && r.contains(&b.b))
+}
+
+/// The smallest rings of a double bond whose "Z" is not cited, though its ring could hold the
+/// "E" form too; none for any other bond. These are an eight-membered ring with several double
+/// bonds ("(Z)-cyclooctene", but "cycloocta-1,3,5,7-tetraene", P-91.2.2) and a bridged or fused
+/// system up to bicyclo[3.3.3]undecane (P-93.5.2.3). A bond drawn with its ring on two sides is
+/// cited: "(1Z,5E)-cycloocta-1,5-diene", "(4E)-bicyclo[6.1.0]non-4-ene".
+fn holding_rings<'a>(d: &Doc, rings: &'a [Vec<usize>], aro: &HashSet<usize>, bi: usize) -> Vec<&'a Vec<usize>> {
+    let b = &d.bonds[bi];
+    let around: Vec<&Vec<usize>> = rings.iter().filter(|r| r.contains(&b.a) && r.contains(&b.b)).collect();
+    let doubles = |r: &Vec<usize>| d.bonds.iter().enumerate().filter(|(i, x)| x.order == 2 && !aro.contains(i) && r.contains(&x.a) && r.contains(&x.b)).count();
+    let eight: Vec<&Vec<usize>> = around.iter().copied().filter(|r| r.len() == 8 && doubles(r) > 1).collect();
+    if !eight.is_empty() {
+        return eight;
+    }
+    let shares = |r: &Vec<usize>, q: &Vec<usize>| r.iter().filter(|a| q.contains(a)).count();
+    let tight = around.iter().all(|&r| {
+        let mut sys: Vec<usize> = r.clone();
+        let mut bridged = false;
+        for q in rings.iter().filter(|q| *q != r && shares(r, q) >= 2) {
+            bridged = true;
+            sys.extend(q.iter().filter(|a| !r.contains(a)));
+        }
+        sys.sort();
+        sys.dedup();
+        bridged && sys.len() <= 11
+    });
+    let least = around.iter().map(|r| r.len()).min().unwrap_or(0);
+    if tight { around.into_iter().filter(|r| r.len() == least).collect() } else { Vec::new() }
+}
+
+/// The double bonds that have no descriptor as they are drawn, but have one once their ring
+/// stands on two sides of them: "(1Z,5E)-cycloocta-1,5-diene",
+/// "[(4E)-bicyclo[6.1.0]non-4-en-9-yl]methanol".
+pub fn held_double_bonds(d: &Doc) -> Vec<(usize, usize)> {
+    let (aro, rings) = (chem::aromatic_bonds(d), chem::sssr(d));
+    let g = Around::new(d);
+    (0..d.bonds.len())
+        .filter(|&bi| d.bonds[bi].order == 2 && !aro.contains(&bi) && !in_small_ring(d, &rings, bi))
+        .map(|bi| (holding_rings(d, &rings, &aro, bi), d.bonds[bi].a, d.bonds[bi].b))
+        .filter(|(r, a, b)| !r.is_empty() && !r.iter().all(|r| drawn_across(d, &g, r, *a, *b)))
+        .map(|(_, a, b)| (a.min(b), a.max(b)))
+        .collect()
+}
+
+/// Whether the ring `r` leaves its double bond a=b on two sides, as a trans double bond does.
+fn drawn_across(d: &Doc, g: &Around, r: &[usize], a: usize, b: usize) -> bool {
+    let axis = d.atoms[b].pos - d.atoms[a].pos;
+    let side = |at: usize, other: usize| {
+        let &(n, _) = g.adj[at].iter().find(|n| n.0 != other && r.contains(&n.0))?;
+        let w = d.atoms[n].pos - d.atoms[at].pos;
+        let sine = (axis.x * w.y - axis.y * w.x) / (axis.length() * w.length()).max(1e-6);
+        (sine.abs() >= 0.1).then_some(sine > 0.0)
+    };
+    matches!((side(a, b), side(b, a)), (Some(x), Some(y)) if x != y)
 }
 
 /// A double bond, or a cumulene with an odd number of double bonds (P-93.4.2.3), as it is drawn.

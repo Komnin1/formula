@@ -1950,7 +1950,8 @@ impl App {
         let chem = if frags.len() == 1 { Some(crate::props::compute(&self.doc, &frags[0])) } else { None };
         let sub = self.doc.extract(&Selection { atoms: atoms.iter().copied().collect(), ..Default::default() });
         // Ions drawn apart: a salt, or a ferrocene drawn as Fe²⁺ and two rings.
-        let salt = if frags.len() > 1 && sub.atoms.len() <= 200 {
+        // (Not with a part too large to be named while the drawing is edited.)
+        let salt = if frags.len() > 1 && sub.atoms.len() <= 200 && frags.iter().all(|f| f.len() <= 100) {
             // Then whatever else names the parts together: a complex with ferrocenyl ligands,
             // "zinc chloride—ethanol (1/1)". Each compound with the words that belong to it:
             // "rac-… chloride".
