@@ -32,8 +32,6 @@ pub(crate) fn allowed(e: u8) -> bool {
     matches!(e, 6 | 7 | 8 | 16 | 34 | 52 | 9 | 17 | 35 | 53 | 15 | 33 | 51 | 83 | 14 | 32 | 5)
 }
 
-/// A ring's elements in every numbering of its own that puts the heteroatoms lowest
-/// (`order[k]` = the position in `ring` of the atom numbered k + 1).
 thread_local! {
     /// The atoms of the structure being named whose bonding number is not the standard one
     /// (the λ atoms, P-14.1.3). A fusion name states them only for the whole system, but where
@@ -50,6 +48,8 @@ pub(crate) fn with_lambda<T>(atoms: Vec<usize>, f: impl FnOnce() -> T) -> T {
     r
 }
 
+/// A ring's elements in every numbering of its own that puts the heteroatoms lowest
+/// (`order[k]` = the position in `ring` of the atom numbered k + 1).
 pub(crate) fn own_numberings(els: &[u8]) -> Vec<Vec<usize>> {
     let n = els.len();
     let mut all = Vec::new();
@@ -145,14 +145,18 @@ pub(crate) fn cite(name: &str) -> String {
 }
 
 /// How senior a component is as the base (larger is more senior), P-25.3.1.3.
-fn seniority(els: &[u8]) -> (bool, i32, usize, usize, usize, Vec<usize>, std::cmp::Reverse<Vec<usize>>) {
+#[allow(clippy::type_complexity)]
+fn seniority(els: &[u8]) -> (bool, i32, usize, usize, usize, Vec<usize>, std::cmp::Reverse<Vec<usize>>, std::cmp::Reverse<Vec<usize>>) {
     let has_n = els.contains(&7);
     let first = HETERO.iter().position(|h| els.contains(&h.0)).map(|p| -(p as i32)).unwrap_or(-100);
     let hetero = els.iter().filter(|&&e| e != 6).count();
     let kinds = HETERO.iter().filter(|h| els.contains(&h.0)).count();
     let counts: Vec<usize> = HETERO.iter().map(|h| els.iter().filter(|&&e| e == h.0).count()).collect();
-    let own = own_numberings(els).first().map(|o| (0..els.len()).filter(|&k| els[o[k]] != 6).map(|k| k + 1).collect()).unwrap_or_default();
-    (has_n, if has_n { 0 } else { first }, els.len(), hetero, kinds, counts, std::cmp::Reverse(own))
+    let order = own_numberings(els).into_iter().next().unwrap_or_default();
+    let own: Vec<usize> = (0..order.len()).filter(|&k| els[order[k]] != 6).map(|k| k + 1).collect();
+    // The same locants in the order of the heteroatoms: 1,2,3-oxathiazole before 1,3,2 (P-25.3.2.4 (i)).
+    let by_kind = HETERO.iter().flat_map(|h| order.iter().enumerate().filter(|&(_, &p)| els[p] == h.0).map(|(k, _)| k + 1).collect::<Vec<_>>()).collect();
+    (has_n, if has_n { 0 } else { first }, els.len(), hetero, kinds, counts, std::cmp::Reverse(own), std::cmp::Reverse(by_kind))
 }
 
 /// The two rings of an ortho-fused bicycle: (ring A, ring B, fusion atoms), each ring from
@@ -271,16 +275,28 @@ fn system_name(els: &[u8], a: &[usize], b: &[usize], f: (usize, usize), best: &N
             return Some(format!("{}-{}", locs.join(","), joined));
         }
     }
-    // The base component.
-    let (base, att) = if carbo(&ea) {
-        (b, a)
+    // The base component; of two that are equally senior, the one that gives the lower letter,
+    // then the lower locants: "furo[3,4-b]furan", not "furo[2,3-c]furan" (P-25.3.4.2.4).
+    let on = |base: &[usize], att: &[usize]| fused_onto(els, base, att, f, lam);
+    let named = if carbo(&ea) {
+        on(b, a)?
     } else if carbo(&eb) {
-        (a, b)
-    } else if seniority(&eb) > seniority(&ea) {
-        (b, a)
+        on(a, b)?
     } else {
-        (a, b)
+        match seniority(&eb).cmp(&seniority(&ea)) {
+            std::cmp::Ordering::Greater => on(b, a)?,
+            std::cmp::Ordering::Less => on(a, b)?,
+            std::cmp::Ordering::Equal => [on(a, b), on(b, a)].into_iter().flatten().min()?,
+        }
     };
+    Some(named.3)
+}
+
+/// The name of the ring `att` fused onto the ring `base` at the atoms `f`, behind what it is
+/// compared by: the letter, the attached component's locants as a set and as cited.
+fn fused_onto(els: &[u8], base: &[usize], att: &[usize], f: (usize, usize), lam: &[bool]) -> Option<(usize, Vec<usize>, Vec<usize>, String)> {
+    let ring_els = |r: &[usize]| r.iter().map(|&p| els[p]).collect::<Vec<u8>>();
+    let carbo = |e: &[u8]| e.iter().all(|&x| x == 6);
     let (bels, aels) = (ring_els(base), ring_els(att));
     let base_name = ring_name(&bels)?;
     let prefix = prefix_form(&aels)?;
@@ -290,7 +306,6 @@ fn system_name(els: &[u8], a: &[usize], b: &[usize], f: (usize, usize), best: &N
     let (af1, af2) = fused_in(att);
     let (bf1, bf2, af1, af2) = (bf1?, bf2?, af1?, af2?);
     let nb = bels.len();
-    let na = aels.len();
     // Every base numbering: the letter of the fusion bond and which fusion atom comes first.
     let mut best: Option<(usize, Vec<usize>, Vec<usize>)> = None;
     // Of a component's own numberings, those that give its λ atoms the lowest locants (P-25.6).
@@ -335,11 +350,11 @@ fn system_name(els: &[u8], a: &[usize], b: &[usize], f: (usize, usize), best: &N
             }
         }
     }
-    let (letter, _, seq) = best?;
-    let _ = na;
+    let (letter, set, seq) = best?;
     let letter_ch = (b'a' + (letter - 1) as u8) as char;
     let desc = if seq.is_empty() { format!("[{}]", letter_ch) } else { format!("[{},{}-{}]", seq[0], seq[1], letter_ch) };
-    Some(format!("{}{}{}", prefix, desc, cite(&base_name)))
+    let name = format!("{}{}{}", prefix, desc, cite(&base_name));
+    Some((letter, set, seq, name))
 }
 
 /// A drawn ring system named here: the template and every allowed numbering (`map[t]` = the

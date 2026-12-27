@@ -643,7 +643,10 @@ pub fn pre(name: &str) -> String {
     // begins with "a" or "o" is put back (P-16.7.1 c); the reader's own forms keep it.
     let name = &crate::iupac::restore_suffix_a(name);
     let s = ester_space(name);
-    if s.contains("ium") || s.contains(' ') && !s.ends_with("oate") && !s.ends_with("sulfonate") && !s.ends_with("carboxylate") {
+    // (Beside a metal the oxygen atoms may be the anion's.)
+    const METALS: &[&str] = &["copper", "iron", "zinc", "silver", "lead", "tin", "nickel", "cobalt", "manganese", "mercury", "gold"];
+    let small = s.to_lowercase();
+    if small.contains("ium") || small.contains('λ') || s.contains(' ') && METALS.iter().any(|m| small.starts_with(m)) {
         return s;
     }
     let mut out = String::new();
@@ -661,6 +664,10 @@ pub fn pre(name: &str) -> String {
         if let Some(cut) = doubled.filter(|_| after.starts_with(|c: char| c.is_ascii_alphabetic() || c == '-')) {
             out.push_str(&head[..cut]);
             out.push_str("dioxo");
+        } else if head.ends_with("1-") && !head.ends_with(|c: char| c.is_ascii_digit()) && ring_sulfur_first(after) {
+            // "1-oxidotetrahydrothiophen-3-yl": a sulfoxide, written the same way.
+            out.push_str(head);
+            out.push_str("oxo");
         } else {
             out.push_str(&rest[..k + 5]);
         }
@@ -668,6 +675,24 @@ pub fn pre(name: &str) -> String {
     }
     out.push_str(rest);
     out
+}
+
+/// Whether a ring named next has its sulfur atom at position 1: "tetrahydrothiophen-3-yl",
+/// "-2,3-dihydrobenzo[b]thiophen-3-yl", "thiomorpholin-4-yl".
+fn ring_sulfur_first(after: &str) -> bool {
+    let mut t = after.trim_start_matches('-');
+    loop {
+        let cut = t.trim_start_matches(|c: char| c.is_ascii_digit() || c == ',' || c == '-' || c == 'H' || c == 'h' && !t.starts_with("hexa"));
+        let next = ["tetrahydro", "dihydro", "hexahydro", "benzo[b]", "benzo[c]"].iter().find_map(|w| cut.strip_prefix(w));
+        match next {
+            Some(n) => t = n,
+            None => {
+                t = cut;
+                break;
+            }
+        }
+    }
+    ["thiophen", "thiopyran", "thiomorpholin", "thietan", "thian", "thiolan", "thiochroman", "thiochromen", "thioxanthen", "dithian", "dithiolan"].iter().any(|w| t.starts_with(w))
 }
 
 /// Plain replacements, longest first where one contains another.

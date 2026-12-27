@@ -498,59 +498,63 @@ fn bridges_from(adj: &[Vec<usize>], inside: &[bool], used: &HashSet<(usize, usiz
 }
 
 /// Von Baeyer numberings: the largest main ring, the largest main bridge, the most symmetric
-/// division, then secondary bridges (largest first) with the lowest superscripts.
+/// division, then secondary bridges (the independent ones as long as can be) with the lowest
+/// superscripts.
 fn von_baeyer(adj: &[Vec<usize>]) -> Option<Vec<Numbering>> {
     let n = adj.len();
     let key = |a: usize, b: usize| (a.min(b), a.max(b));
     let cycles = longest_cycles(adj);
-    let mut out: Vec<Numbering> = Vec::new();
+    // Every main ring with every main bridge: (ring, bridge, its two ends, the two stretches).
+    #[allow(clippy::type_complexity)]
+    let mut frames: Vec<(&Vec<usize>, Vec<usize>, usize, usize, usize, usize)> = Vec::new();
     for c in &cycles {
         let l = c.len();
         let mut inside = vec![false; n];
         for &v in c {
             inside[v] = true;
         }
-        let mut used: HashSet<(usize, usize)> = HashSet::new();
-        for k in 0..l {
-            used.insert(key(c[k], c[(k + 1) % l]));
-        }
-        // Main bridges.
-        let mut mains: Vec<(Vec<usize>, usize, usize)> = Vec::new();
+        let used: HashSet<(usize, usize)> = (0..l).map(|k| key(c[k], c[(k + 1) % l])).collect();
         for &u in c {
             for (p, v) in bridges_from(adj, &inside, &used, u) {
                 if u < v {
-                    mains.push((p, u, v));
+                    let pu = c.iter().position(|&x| x == u)?;
+                    let pv = c.iter().position(|&x| x == v)?;
+                    let d = (pv + l - pu) % l;
+                    let (seg_a, seg_b) = (d - 1, l - d - 1);
+                    frames.push((c, p, u, v, seg_a.max(seg_b), seg_a.min(seg_b)));
                 }
             }
         }
-        let Some(bmax) = mains.iter().map(|m| m.0.len()).max() else { continue };
-        for (bridge, u, v) in mains.iter().filter(|m| m.0.len() == bmax) {
-            let pu = c.iter().position(|x| x == u)?;
-            let pv = c.iter().position(|x| x == v)?;
-            let d = (pv + l - pu) % l;
-            let (seg_a, seg_b) = (d - 1, l - d - 1);
-            let (s1, s2) = (seg_a.max(seg_b), seg_a.min(seg_b));
-            for (start, other) in [(*u, *v), (*v, *u)] {
-                let ps = c.iter().position(|&x| x == start)?;
-                for dir in [1usize, l - 1] {
-                    // Walk from the start; the first stretch to the other bridgehead must be
-                    // the longer one.
-                    let walk: Vec<usize> = (0..l).map(|k| c[(ps + dir * k) % l]).collect();
-                    let first_len = walk.iter().position(|&x| x == other)? - 1;
-                    if first_len != s1 {
-                        continue;
-                    }
-                    let mut order = walk;
-                    // Main bridge from the end next to atom 1.
-                    let mut br = bridge.clone();
-                    if br.first().is_some_and(|&f| !adj[start].contains(&f)) {
-                        br.reverse();
-                    }
-                    order.extend(br.iter().copied());
-                    if let Some(x) = secondary(adj, order, &used, bridge, c, s1, s2, bmax) {
-                        out.push(x);
-                    }
+    }
+    // The longest main bridge, then the most even division of the ring: nothing that follows
+    // weighs as much (P-23.2.6.2.1).
+    let bmax = frames.iter().map(|f| f.1.len()).max()?;
+    frames.retain(|f| f.1.len() == bmax);
+    let s1 = frames.iter().map(|f| f.4).min()?;
+    frames.retain(|f| f.4 == s1);
+    let mut out: Vec<Numbering> = Vec::new();
+    for (c, bridge, u, v, s1, s2) in &frames {
+        let l = c.len();
+        let used: HashSet<(usize, usize)> = (0..l).map(|k| key(c[k], c[(k + 1) % l])).collect();
+        for (start, other) in [(*u, *v), (*v, *u)] {
+            let ps = c.iter().position(|&x| x == start)?;
+            for dir in [1usize, l - 1] {
+                // Walk from the start; the first stretch to the other bridgehead must be
+                // the longer one.
+                let walk: Vec<usize> = (0..l).map(|k| c[(ps + dir * k) % l]).collect();
+                let first_len = walk.iter().position(|&x| x == other)? - 1;
+                if first_len != *s1 {
+                    continue;
                 }
+                let mut order = walk;
+                // Main bridge from the end next to atom 1. (It is held as it runs from `u` to
+                // `v`: in a ring of three both its ends may stand next to one bridgehead.)
+                let mut br = bridge.clone();
+                if start != *u {
+                    br.reverse();
+                }
+                order.extend(br.iter().copied());
+                secondary(adj, order, &used, bridge, (*s1, *s2), &mut out);
             }
         }
     }
@@ -560,92 +564,194 @@ fn von_baeyer(adj: &[Vec<usize>]) -> Option<Vec<Numbering>> {
     Some(out)
 }
 
-/// Add the secondary bridges to a numbering of the main ring and main bridge.
-#[allow(clippy::too_many_arguments)]
-fn secondary(adj: &[Vec<usize>], mut order: Vec<usize>, ring_bonds: &HashSet<(usize, usize)>, main: &[usize], c: &[usize], s1: usize, s2: usize, bmax: usize) -> Option<Numbering> {
+/// A secondary bridge: its atoms from one bridgehead to the other, and the two bridgeheads.
+type Bridge = (Vec<usize>, usize, usize);
+
+/// Secondary bridges chosen so far, the bonds and the atoms they and the bicycle take up.
+#[derive(Clone)]
+struct Chosen {
+    bridges: Vec<Bridge>,
+    used: HashSet<(usize, usize)>,
+    inside: Vec<bool>,
+}
+
+/// Every way of choosing the secondary bridges that are left, each as long as can be when it is
+/// chosen (P-23.2.6.2.2). `base`: the atoms of the main ring and the main bridge, where only the
+/// independent ones, which link two of those, are asked for.
+fn choose(adj: &[Vec<usize>], from: Chosen, base: Option<&[bool]>, out: &mut Vec<Chosen>, seen: &mut HashSet<Vec<(Vec<usize>, usize, usize)>>) {
+    // (Enough for any system drawn; cages of single atoms have no choice here at all.)
+    if out.len() >= 64 {
+        return;
+    }
+    let may_end = |a: usize| base.map_or(from.inside[a], |b| b[a]);
+    let mut all: Vec<Bridge> = Vec::new();
+    for u in (0..adj.len()).filter(|&a| may_end(a)) {
+        for (p, v) in bridges_from(adj, &from.inside, &from.used, u) {
+            if u < v && may_end(v) {
+                all.push((p, u, v));
+            }
+        }
+    }
+    let Some(longest) = all.iter().map(|b| b.0.len()).max() else {
+        let mut all: Vec<(Vec<usize>, usize, usize)> = from
+            .bridges
+            .iter()
+            .map(|b| {
+                let mut atoms = b.0.clone();
+                atoms.sort();
+                (atoms, b.1.min(b.2), b.1.max(b.2))
+            })
+            .collect();
+        all.sort();
+        if seen.insert(all) {
+            out.push(from);
+        }
+        return;
+    };
+    all.retain(|b| b.0.len() == longest);
+    let with = |from: &Chosen, b: &Bridge| -> Chosen {
+        let mut next = from.clone();
+        let chain: Vec<usize> = std::iter::once(b.1).chain(b.0.iter().copied()).chain([b.2]).collect();
+        for w in chain.windows(2) {
+            next.used.insert((w[0].min(w[1]), w[0].max(w[1])));
+        }
+        for &x in &b.0 {
+            next.inside[x] = true;
+        }
+        next.bridges.push(b.clone());
+        next
+    };
+    if longest == 0 {
+        // Bonds alone: they take nothing from each other.
+        let next = all.iter().fold(from, |f, b| with(&f, b));
+        return choose(adj, next, base, out, seen);
+    }
+    // The first of them, or one that takes an atom from it: any choice holds one of these.
+    let first = all[0].clone();
+    for b in all.iter().filter(|b| b.0.iter().any(|x| first.0.contains(x))) {
+        choose(adj, with(&from, b), base, out, seen);
+    }
+}
+
+/// The order in which secondary bridges are numbered: from the highest bridgehead down, then
+/// from the highest other end, then the longer first (P-23.2.6.3, P-23.2.6.4). Each is (atoms,
+/// lower bridgehead, higher bridgehead).
+fn turn(p: &(usize, usize, usize), q: &(usize, usize, usize)) -> std::cmp::Ordering {
+    (q.2, q.1, q.0).cmp(&(p.2, p.1, p.0))
+}
+
+/// Number the atoms of the bridges `left` after `order`: those whose bridgeheads have numbers,
+/// by `turn`, each from the end next to its higher bridgehead; then those that hang on them.
+/// Bridges alike in all of that can go either way. `placed` holds each as `turn` compares it,
+/// and whether it is independent.
+fn number(adj: &[Vec<usize>], order: Vec<usize>, left: Vec<Bridge>, placed: Vec<((usize, usize, usize), bool)>, out: &mut Vec<(Vec<usize>, Vec<((usize, usize, usize), bool)>)>) {
+    if left.is_empty() {
+        out.push((order, placed));
+        return;
+    }
+    let at: HashMap<usize, usize> = order.iter().enumerate().map(|(k, &v)| (v, k + 1)).collect();
+    let (now, later): (Vec<Bridge>, Vec<Bridge>) = left.into_iter().partition(|b| at.contains_key(&b.1) && at.contains_key(&b.2));
+    if now.is_empty() {
+        return;
+    }
+    let mut now: Vec<((usize, usize, usize), Vec<usize>)> = now
+        .into_iter()
+        .map(|(mut p, u, v)| {
+            // (The bridge is held as it runs from `u` to `v`.)
+            let (a, b) = (at[&u], at[&v]);
+            if b > a {
+                p.reverse();
+            }
+            ((p.len(), a.min(b), a.max(b)), p)
+        })
+        .collect();
+    now.sort_by(|x, y| turn(&x.0, &y.0).then_with(|| x.1.cmp(&y.1)));
+    let mut ways: Vec<Vec<((usize, usize, usize), Vec<usize>)>> = vec![Vec::new()];
+    for group in now.chunk_by(|x, y| x.0 == y.0) {
+        // (An only bridge, or bonds, which hold no atoms to number.)
+        let mut turns: Vec<Vec<usize>> = vec![(0..group.len()).collect()];
+        if group[0].0.0 > 0 && (2..=4).contains(&group.len()) {
+            turns = vec![Vec::new()];
+            for _ in 0..group.len() {
+                turns = turns.iter().flat_map(|t| (0..group.len()).filter(|k| !t.contains(k)).map(|k| t.iter().copied().chain([k]).collect()).collect::<Vec<Vec<usize>>>()).collect();
+            }
+        }
+        ways = ways.iter().flat_map(|w| turns.iter().map(|t| w.iter().cloned().chain(t.iter().map(|&k| group[k].clone())).collect()).collect::<Vec<_>>()).take(48).collect();
+    }
+    let independent = placed.is_empty();
+    for w in ways {
+        let mut order = order.clone();
+        let mut placed = placed.clone();
+        for (k, p) in w {
+            order.extend(p);
+            placed.push((k, independent));
+        }
+        number(adj, order, later.clone(), placed, out);
+    }
+}
+
+/// Add the secondary bridges to a numbering of the main ring and main bridge, in every way that
+/// may be the best.
+fn secondary(adj: &[Vec<usize>], order: Vec<usize>, ring_bonds: &HashSet<(usize, usize)>, main: &[usize], (s1, s2): (usize, usize), out: &mut Vec<Numbering>) {
     let n = adj.len();
     let key = |a: usize, b: usize| (a.min(b), a.max(b));
     let mut used = ring_bonds.clone();
     // Bonds of the main bridge.
     let start = order[0];
     let other = order[s1 + 1];
-    if main.is_empty() {
-        used.insert(key(start, other));
-    } else {
-        // The bridge was numbered from the end next to atom 1.
-        let mut ch = vec![start];
-        let mut br: Vec<usize> = main.to_vec();
-        if !adj[start].contains(&br[0]) {
-            br.reverse();
-        }
-        ch.extend(br);
-        ch.push(other);
-        for w in ch.windows(2) {
-            used.insert(key(w[0], w[1]));
-        }
+    let chain: Vec<usize> = std::iter::once(start).chain(order[s1 + s2 + 2..].iter().copied()).chain([other]).collect();
+    for w in chain.windows(2) {
+        used.insert(key(w[0], w[1]));
     }
     let mut inside = vec![false; n];
     for &v in &order {
         inside[v] = true;
     }
-    let mut sec: Vec<(usize, usize, usize)> = Vec::new();
+    let base = inside.clone();
     let total_bonds: usize = adj.iter().map(|v| v.len()).sum::<usize>() / 2;
-    while used.len() < total_bonds {
-        let pos: HashMap<usize, usize> = order.iter().enumerate().map(|(k, &v)| (v, k + 1)).collect();
-        // The largest bridge; among equals the lowest bridgehead locants.
-        let mut best: Option<(Vec<usize>, usize, usize)> = None;
-        for &u in &order {
-            for (p, v) in bridges_from(adj, &inside, &used, u) {
-                let (lu, lv) = (pos[&u], pos[&v]);
-                if lu > lv {
-                    continue;
-                }
-                let better = match &best {
-                    None => true,
-                    Some((bp, bu, bv)) => p.len() > bp.len() || (p.len() == bp.len() && (lu, lv) < (pos[bu], pos[bv])),
-                };
-                if better {
-                    best = Some((p, u, v));
-                }
+    // The independent bridges, each way of choosing them; then those that hang on them, which
+    // are to be few (P-23.2.6.2.3).
+    let mut firsts = Vec::new();
+    choose(adj, Chosen { bridges: Vec::new(), used, inside }, Some(&base), &mut firsts, &mut HashSet::new());
+    let mut all = Vec::new();
+    for f in firsts {
+        let free = f.bridges.len();
+        let mut more = Vec::new();
+        choose(adj, f, None, &mut more, &mut HashSet::new());
+        all.extend(more.into_iter().map(|c| (free, c)));
+    }
+    let rings = total_bonds + 1 - n;
+    for (free, c) in all {
+        if c.used.len() != total_bonds || c.inside.iter().any(|x| !x) {
+            continue;
+        }
+        let mut lengths: Vec<i64> = c.bridges[..free].iter().map(|b| -(b.0.len() as i64)).collect();
+        lengths.sort();
+        // (A bridge that is not independent counts as shorter than a bond.)
+        lengths.resize(rings - 2, 1);
+        let mut numbered = Vec::new();
+        number(adj, order.clone(), c.bridges, Vec::new(), &mut numbered);
+        for (order, placed) in numbered {
+            // Descriptor: the main ring's two stretches, the main bridge, then the secondary
+            // bridges, the independent ones first (largest first), with the locants of their
+            // bridgeheads.
+            let mut cited = placed;
+            cited.sort_by(|(x, i), (y, j)| j.cmp(i).then(y.0.cmp(&x.0)).then((x.1, x.2).cmp(&(y.1, y.2))));
+            let mut descriptor = format!("[{}.{}.{}", s1, s2, main.len());
+            for ((size, a, b), _) in &cited {
+                descriptor.push_str(&format!(".{}{},{}", size, sup(*a), sup(*b)));
             }
-        }
-        let (mut p, u, v) = best?;
-        // Numbered from the end nearer the higher-numbered bridgehead.
-        if !p.is_empty() && adj[u].contains(&p[0]) {
-            p.reverse();
-        }
-        let mut ch = vec![v];
-        ch.extend(p.iter().copied());
-        ch.push(u);
-        for w in ch.windows(2) {
-            used.insert(key(w[0], w[1]));
-        }
-        sec.push((p.len(), pos[&u], pos[&v]));
-        for &x in &p {
-            inside[x] = true;
-            order.push(x);
+            descriptor.push(']');
+            let mut supers: Vec<i64> = cited.iter().flat_map(|(x, _)| [x.1 as i64, x.2 as i64]).collect();
+            supers.sort();
+            let mut rank = lengths.clone();
+            rank.extend(supers);
+            // Then the same locants in the order the descriptor cites them: "0²,⁴.0³,⁷.0⁶,⁸", not
+            // "0²,⁸.0³,⁷.0⁴,⁶" (P-23.2.5.1.3).
+            rank.extend(cited.iter().flat_map(|(x, _)| [x.1 as i64, x.2 as i64]));
+            out.push(Numbering { order, rank, descriptor });
         }
     }
-    if order.len() != n {
-        return None;
-    }
-    // Descriptor: the main ring's two stretches, the main bridge, then the secondary bridges
-    // (largest first) with the locants of their bridgeheads.
-    let mut cited = sec.clone();
-    cited.sort_by(|a, b| b.0.cmp(&a.0).then((a.1, a.2).cmp(&(b.1, b.2))));
-    let mut descriptor = format!("[{}.{}.{}", s1, s2, bmax);
-    for (size, a, b) in &cited {
-        descriptor.push_str(&format!(".{}{},{}", size, sup(*a), sup(*b)));
-    }
-    descriptor.push(']');
-    let mut supers: Vec<i64> = sec.iter().flat_map(|x| [x.1 as i64, x.2 as i64]).collect();
-    supers.sort();
-    let mut rank = vec![-(c.len() as i64), -(bmax as i64), s1 as i64];
-    rank.extend(supers);
-    // Then the same locants in the order the descriptor cites them: "0²,⁴.0³,⁷.0⁶,⁸", not
-    // "0²,⁸.0³,⁷.0⁴,⁶" (P-23.2.5.1.3).
-    rank.extend(cited.iter().flat_map(|x| [x.1 as i64, x.2 as i64]));
-    Some(Numbering { order, rank, descriptor })
 }
 
 /// A bridged or spiro parent found in a (lower-case) name: `s[..start]` comes before it (its
@@ -805,6 +911,7 @@ fn read_at(s: &str, at: usize) -> Option<Reading> {
     }
     let close = if mono { at + 4 } else { close? };
     let mut bonds: Vec<(usize, usize)> = Vec::new();
+    let mut other_bonds: Option<Vec<(usize, usize)>> = None;
     let n;
     if mono {
         let r = &s[at + 5..];
@@ -907,21 +1014,47 @@ fn read_at(s: &str, at: usize) -> Option<Reading> {
             next += 1;
         }
         bonds.push((prev, a + 1));
-        // Secondary bridges, largest first, each from the end next to its higher bridgehead.
-        let mut sec: Vec<(usize, usize, usize)> = items[3..].iter().filter_map(|x| x.1.map(|p| (x.0, p.0.min(p.1), p.0.max(p.1)))).collect();
-        sec.sort_by(|p, q| q.0.cmp(&p.0).then((p.1, p.2).cmp(&(q.1, q.2))));
-        for (size, x, y) in sec {
-            if x == 0 || x == y || y > next {
+        // Secondary bridges, each from the end next to its higher bridgehead: in the order of the
+        // rule, or in the one that versions of Formula before 0.0.194 gave them, largest first,
+        // for a name whose double bonds show it (below).
+        let sec: Vec<(usize, usize, usize)> = items[3..].iter().filter_map(|x| x.1.map(|p| (x.0, p.0.min(p.1), p.0.max(p.1)))).collect();
+        let mut by_rule = Vec::new();
+        let mut left = sec.clone();
+        left.sort_by(turn);
+        let mut known = next;
+        while !left.is_empty() {
+            let (now, later): (Vec<_>, Vec<_>) = left.into_iter().partition(|b| b.2 <= known);
+            if now.is_empty() {
                 return None;
             }
-            let mut prev = y - 1;
-            for _ in 0..size {
-                bonds.push((prev, next));
-                prev = next;
-                next += 1;
-            }
-            bonds.push((prev, x - 1));
+            known += now.iter().map(|b| b.0).sum::<usize>();
+            by_rule.extend(now);
+            left = later;
         }
+        let mut former = sec;
+        former.sort_by(|p, q| q.0.cmp(&p.0).then((p.1, p.2).cmp(&(q.1, q.2))));
+        let lay = |sec: &[(usize, usize, usize)]| -> Option<Vec<(usize, usize)>> {
+            let mut bonds = bonds.clone();
+            let mut next = next;
+            for &(size, x, y) in sec {
+                if x == 0 || x == y || y > next {
+                    return None;
+                }
+                let mut prev = y - 1;
+                for _ in 0..size {
+                    bonds.push((prev, next));
+                    prev = next;
+                    next += 1;
+                }
+                bonds.push((prev, x - 1));
+            }
+            Some(bonds)
+        };
+        if former != by_rule {
+            other_bonds = lay(&former);
+        }
+        bonds = lay(&by_rule)?;
+        next = known;
         n = next;
     }
     if !(3..=60).contains(&n) {
@@ -1030,6 +1163,13 @@ fn read_at(s: &str, at: usize) -> Option<Reading> {
     }
     if mono && elements.iter().all(|&e| e == 6) {
         return None;
+    }
+    // "…octacosa-1(25),3(26),…": atom 26 beside atom 3 is the numbering of former versions.
+    if let Some(former) = other_bonds {
+        let shown = |bonds: &[(usize, usize)]| doubles.iter().chain(&triples).all(|&(k, o)| o.is_none_or(|o| bonds.contains(&(k, o)) || bonds.contains(&(o, k))));
+        if !shown(&bonds) && shown(&former) {
+            bonds = former;
+        }
     }
     let pair = |&(k, other): &(usize, Option<usize>)| {
             let mut nbs: Vec<usize> = bonds.iter().filter_map(|&(p, q)| if p == k { Some(q) } else if q == k { Some(p) } else { None }).collect();

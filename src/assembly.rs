@@ -458,6 +458,13 @@ fn component(d: &Doc, atoms: &[usize], dbl: bool, strict: bool) -> Option<Part> 
     if !clean || (dbl && strict && !plain) {
         return None;
     }
+    // (Rings of this kind are assembled as the saturated ring, with their double bonds as
+    // endings, "[1,1′-bi(cyclohexane)]-1,1′-diene" (P-31.1.7.1), which is not done here yet:
+    // "1-(cyclohex-1-en-1-yl)cyclohex-1-ene" names the compound as well.)
+    let links = sub.bonds.len();
+    if !plain && !dbl && (name.contains("cyclo[") || (name.starts_with("cyclo") && links == sub.atoms.len())) {
+        return None;
+    }
     let (locs, maps) = crate::iupac::ring_numberings(&sub)?;
     Some(Part { name, locs, maps: own(maps), saturated: plain, replaced: false, mancude: false })
 }
@@ -743,6 +750,75 @@ fn closing(s: &str) -> Option<usize> {
             }
             _ => {}
         }
+    }
+    None
+}
+
+/// A ring assembly whose name leaves out the indicated hydrogen of its rings, or writes a ring
+/// with locants of its own without enclosing marks: "2,2'-biimidazole" is 2,2′-bi(1H-imidazole),
+/// not the compound with a double bond between the rings, and "2,2'-bi-1,3-benzoxazole" is
+/// 2,2′-bi(1,3-benzoxazole).
+pub(crate) fn usual_hydrogen(name: &str) -> Option<String> {
+    for (at, _) in name.match_indices("-bi") {
+        // The joint before it: "2,2'", "3a,3'a".
+        let head = &name[..at];
+        let from = head.len() - head.chars().rev().take_while(|c| c.is_ascii_digit() || matches!(c, ',' | '\'' | '′') || c.is_ascii_lowercase()).map(char::len_utf8).sum::<usize>();
+        let Some((l1, l2)) = head[from..].rsplit_once(',') else { continue };
+        let l1 = l1.rsplit(',').next().unwrap_or(l1);
+        let number = |l: &str| l.starts_with(|c: char| c.is_ascii_digit());
+        if !number(l1) || !number(l2) || l1.contains(['\'', '′']) || !l2.contains(['\'', '′']) || head[..from].trim_end_matches(['(', '[']).ends_with("H-") {
+            continue;
+        }
+        let tail = &name[at + 3..];
+        // The ring's own name, and what stands in the text for it.
+        let (ring, len, marks) = if tail.starts_with('(') {
+            let Some(e) = closing(tail) else { continue };
+            (&tail[1..e], e + 1, true)
+        } else if let Some(t) = tail.strip_prefix('-') {
+            // "1H-", "1,3-", "4aH-", "1H-1,2,4-".
+            let b = t.as_bytes();
+            let mut locs = 0;
+            while locs < b.len() && (b[locs].is_ascii_digit() || matches!(b[locs], b',' | b'-' | b'H') || matches!(b[locs], b'a' | b'b') && locs > 0 && b[locs - 1].is_ascii_digit()) {
+                locs += 1;
+            }
+            let word = t[locs..].find(|c: char| !c.is_ascii_alphabetic()).unwrap_or(t.len() - locs);
+            if locs == 0 || !t[..locs].ends_with('-') {
+                continue;
+            }
+            (&t[..locs + word], 1 + locs + word, false)
+        } else {
+            let k = tail.find(|c: char| !c.is_ascii_alphabetic()).unwrap_or(tail.len());
+            (&tail[..k], k, false)
+        };
+        if ring.len() < 4 || ring.contains("yliden") || ring.contains(['(', '[', '\'', '′']) {
+            continue;
+        }
+        // ("3,3'-biindolyl", the old name of the compound.)
+        let whole = at + 3 + len == name.len();
+        let bare = ring.strip_suffix("yl").filter(|_| whole && !marks).map(|r| format!("{r}e"));
+        let ring = bare.as_deref().unwrap_or(ring);
+        let full = if ring.ends_with('e') { ring.to_string() } else { format!("{ring}e") };
+        let Some(one) = crate::names::name_to_structure(&full).map(|d| crate::formats::expand_labels(&d)) else { continue };
+        let in_rings: std::collections::HashSet<usize> = crate::chem::sssr(&one).into_iter().flatten().collect();
+        if in_rings.len() != one.atoms.len() || one.fragments().len() != 1 {
+            continue;
+        }
+        let stated = ring.contains("H-");
+        let own = crate::names::structure_names(&one).0.unwrap_or_default();
+        let h = own.split_once("H-").map(|x| x.0).filter(|h| !stated && h.starts_with(|c: char| c.is_ascii_digit()) && h.chars().all(|c| c.is_ascii_digit() || c.is_ascii_lowercase()));
+        // (Rings joined by nitrogen atoms have the hydrogen there: "4,4'-bi(4H-1,2,4-triazole)".)
+        let plain: String = l2.chars().filter(|c| !matches!(c, '\'' | '′')).collect();
+        let on_nitrogen = |l: &str| {
+            crate::iupac::ring_numberings(&one).is_some_and(|(locs, maps)| maps.first().is_some_and(|m| locs.iter().position(|x| x == l).is_some_and(|k| one.atoms[m[k]].el == 7)))
+        };
+        let h = h.map(|h| if l1 == plain && l1 != h && on_nitrogen(l1) { l1 } else { h });
+        let text = match h {
+            Some(h) => format!("({h}H-{ring})"),
+            // (Nothing to add to a ring that is written as it should be.)
+            None if marks || !ring.contains(|c: char| c.is_ascii_digit()) => continue,
+            None => format!("({ring})"),
+        };
+        return Some(format!("{}{text}{}", &name[..at + 3], &tail[len..]));
     }
     None
 }
@@ -1059,7 +1135,22 @@ fn built(cname: &str, l1: &str, l2: &str, dbl: bool, hetero: &[(String, u8)]) ->
     d.bonds.push(crate::doc::Bond { a: sa, b: n + sb, order: if dbl { 2 } else { 1 }, stereo: Default::default(), dbl: Default::default(), color: None, extra: None });
     let a: Vec<usize> = (0..n).collect();
     let bb: Vec<usize> = (n..2 * n).collect();
-    let (tpl, _) = name_system_as(&d, &a, &bb, sa, n + sb, false)?;
+    let (tpl, orders) = name_system_as(&d, &a, &bb, sa, n + sb, false)?;
+    // The rings keep the numbers this name gives them, where the joint does not have the lowest
+    // ones: the groups of "2,2′-dichloro-5,5′-bipyridine" are beside the nitrogen atoms.
+    let said = |x: usize| -> Option<String> {
+        let l = &locs[mp.iter().position(|&y| y == x % n)?];
+        let k = l.find(|c: char| !c.is_ascii_digit()).unwrap_or(l.len());
+        Some(if x < n { l.clone() } else { format!("{}′{}", &l[..k], &l[k..]) })
+    };
+    let given: Vec<String> = orders.first()?.iter().map(|&x| said(x)).collect::<Option<_>>()?;
+    let same = |w: &Vec<usize>| w.iter().enumerate().all(|(k, &x)| said(x).is_some_and(|l| l == tpl.atoms[k].1));
+    let tpl = if orders.iter().any(same) {
+        tpl
+    } else {
+        let els: Vec<u8> = tpl.atoms.iter().map(|x| x.0).collect();
+        kept(tpl.name, &els, &given, tpl.bonds.to_vec(), tpl.saturated, tpl.indicated, ylidene(tpl))
+    };
     if hetero.is_empty() {
         return Some(tpl);
     }

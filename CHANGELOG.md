@@ -13,6 +13,85 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.194
+
+One compound, one name. Until now the name of some compounds, about one in forty, could change with the order in which their atoms were drawn, because a rule was missing that decides between two rings, places or groups that look alike. The rules of the IUPAC recommendations of 2013 for the senior parent, for numbering and for the order of prefixes now decide in these cases, and a number of common names change with them.
+
+Structure to Name:
+
+- The senior ring: "4-(morpholin-4-yl)quinoline" (was "4-(quinolin-4-yl)morpholine"), "2-(4,5-dihydro-1,3-thiazol-2-yl)pyridine" (was "2-(pyridin-2-yl)-4,5-dihydro-1,3-thiazole"), "(cyclohexyloxy)benzene" (was "phenoxycyclohexane").
+- A ring as a group is numbered from its indicated hydrogen: "4-(1-methyl-1H-pyrazol-5-yl)benzoic acid" (was "4-(2-methyl-2H-pyrazol-3-yl)benzoic acid").
+- "4-(2,3-dihydro-1H-indol-1-yl)benzoic acid" (was "4-(indolin-1-yl)benzoic acid") and "3,4-dihydro-2H-1-benzopyran-6-yl acetate" (was "chroman-6-yl acetate"): indoline and chroman have no groups of their own in these recommendations.
+- Rings with two or more nitrogen atoms and no double bond: "5,5-diethyl-1,3-diazinane-2,4,6-trione" (was "5,5-diethyldihydropyrimidine-2,4,6(1H)-trione"), "1-methyl-1,2-diazinane", "1,3,5-trimethyl-1,3,5-triazinane", "4-methyl-1,2,4-triazolidine-3,5-dione".
+- Sulfonic acids and their kin on a ring nitrogen atom have their suffix: "piperidine-1-sulfonamide" (was "1-sulfamoylpiperidine"), "morpholine-4-sulfonic acid" (was "4-sulfomorpholine"), "pyrrolidine-1-sulfonyl chloride" (was "1-(chlorosulfonyl)pyrrolidine").
+- Salts of amides, imides, phosphides, silanides and carbanions, most of which had no name: "lithium N-(propan-2-yl)propan-2-aminide" (LDA), "potassium 1,1,1-trimethyl-N-(trimethylsilyl)silanaminide", "sodium 2,5-dioxopyrrolidin-1-ide", "lithium diphenylphosphanide", "sodium nitromethanide". A bond drawn from the metal to such an atom is read as the same salt, and the number of anions is given: "magnesium bis(N-ethylethanaminide)", "calcium di(cyclopenta-2,4-dien-1-ide)".
+- Amides rank in the order of their acids: "N-(methanesulfonyl)acetamide" (was "N-acetylmethanesulfonamide"), "4-[(methylcarbamoyl)amino]benzene-1-sulfonamide" (was "N-methyl-N′-(4-sulfamoylphenyl)urea"), "N-(propan-2-ylidene)acetamide" (was "N-acetylpropan-2-imine"), "ethyl acetylcarbamate" (was "ethyl acetamidoformate"). A nitrate is an ester and comes before them: "2-acetamidoethyl nitrate" (was "N-[2-(nitrooxy)ethyl]acetamide").
+- N-Nitroso compounds: "N-ethyl-N-nitrosourea" (was "1-ethyl-2-oxohydrazine-1-carboxamide"), "[methyl(nitroso)amino]acetic acid" (was "(1-methyl-2-oxohydrazin-1-yl)acetic acid").
+- Ureas, thioureas and guanidines joined by a chain, or beside phosphorus and silicon: "N,N″-(ethane-1,2-diyl)bis(N′-methylthiourea)" (was "3,8-disulfanylidene-2,4,7,9-tetraazadecane"), "N,N‴-(butane-1,4-diyl)diguanidine" (was "N-(4-carbamimidamidobutyl)guanidine"), "N-[2-(diphenylphosphinoyl)ethyl]-N′-phenylthiourea" (was "diphenyl{2-[(phenylcarbamothioyl)amino]ethyl}-λ⁵-phosphanone").
+- Guanidines keep the configuration of a C=N bond that is drawn, "(E)-N,N-dimethyl-N″-nitroguanidine" (was "[(E)-amino(dimethylamino)methylidene]nitramide"), and so do cyanamides: "[(E)-3-methyl-1,3-thiazolidin-2-ylidene]cyanamide" (was "{[(E)-3-methyl-1,3-thiazolidin-2-ylidene]amino}methanenitrile").
+- Which of several ester groups names the compound: "benzyl 2-[(tert-butoxycarbonyl)amino]propanoate" (was "tert-butyl [1-(benzyloxy)-1-oxopropan-2-yl]carbamate"), "3,4,5-tris(acetyloxy)-6-[(acetyloxy)methyl]oxan-2-yl acetate" (was "[3,4,5,6-tetrakis(acetyloxy)oxan-2-yl]methyl acetate").
+- Compounds of silicon, tin, boron and phosphorus: a nitrogen chain comes first, "(Ξ)-phenyl[4-(trimethylsilyl)phenyl]diazene" (was "trimethyl{4-[(Ξ)-phenyldiazenyl]phenyl}silane"), then the atom of the hydride with more groups, "{2-[ethyldi(methyl)silyl]ethyl}tri(methyl)silane" (was "1-[ethyldi(methyl)silyl]-2-(trimethylsilyl)ethane"). Silanols end in "ol": "1,1,3,3-tetramethyldisiloxane-1,3-diol" (was "(1,3-dihydroxy-1,3,3-trimethyldisiloxanyl)methane"). A phosphane oxide beside a sulfone is a phosphanone, as it is alone: "[2-(methanesulfonyl)ethyl]di(phenyl)-λ⁵-phosphanone".
+- Hydrides of the heavier elements: "stannane", "distannane", "distibane", "λ⁵-phosphane" (these had no name), "triethyl-λ⁵-arsane" (the "λ⁵" was left out, which makes it another compound).
+- Ions with several charges on nitrogen: "pyridin-1-ium-4-aminium" (was "4-azaniumylpyridin-1-ium"), "2-(piperidin-1-ium-4-yl)ethan-1-aminium" (was "[2-(piperidin-1-ium-4-yl)ethyl]azanium").
+- The order of prefixes: letters first, and only then locants: "3-(2-chlorophenyl)-4-(4-chlorophenyl)pyrrolidine" (was "3-(4-chlorophenyl)-4-(2-chlorophenyl)pyrrolidine"). "adamantan-1-yl" stands under a: "5-(adamantan-1-yl)-2-bromobenzoic acid" (was "2-bromo-5-(adamantan-1-yl)benzoic acid").
+- Low locants: a double bond before a triple bond, "hex-1-en-5-yne" (was "hex-5-en-1-yne"); in a ring, Z double bonds before E, "(1Z,5E)-cyclododeca-1,5-diene".
+- Side bridges are numbered from the highest bridgehead: "15-chlorotetracyclo[5.5.2.2²,⁶.1⁸,¹²]heptadecane" (was "17-chlorotetracyclo[5.5.2.2²,⁶.1⁸,¹²]heptadecane").
+- "2-methyl-1H-perimidine" (was "2-methyl-1H-benzo[de]quinazoline"); "4-([1,1′-biphenyl]-4-carboxamido)benzoic acid" (was "4-([1,1′-biphenyl]-4-ylcarboxamido)benzoic acid").
+- An amide with a group on its nitrogen atom, beside a senior class: "[2-(N-methylacetamido)ethyl]boronic acid" (was "N-(2-boronoethyl)-N-methylacetamide"), "3-(N-methylacetamido)propanoyl chloride" (was "N-(3-chloro-3-oxopropyl)-N-methylacetamide"), "4-[N-(chloromethyl)acetamido]benzoic acid" (was "4-[acetyl(chloromethyl)amino]benzoic acid"). Thioamides follow the same rule: "(ethanethioamido)acetic acid" (was "[(ethanethioyl)amino]acetic acid").
+- Guanidine and amidine groups: "2-amino-5-(carbamimidoylamino)pentanoic acid" (was "2-amino-5-carbamimidamidopentanoic acid"), "4-[(N-methylcarbamimidoyl)amino]benzoic acid" (was "4-{[imino(methylamino)methyl]amino}benzoic acid"). The configuration of their C=N bond is given where it is drawn.
+- Names with "di" or "bis" keep the configuration of their parts: "(2S,2′S)-N,N′-(ethane-1,2-diyl)bis(2-chloropropanamide)" (was "(2S)-2-chloro-N-{2-[(2S)-2-chloropropanamido]ethyl}propanamide"), "1,1′-oxybis{4-[(1Ξ)-prop-1-en-1-yl]benzene}" (the "1Ξ" was missing).
+- Ketenes: "ethenone" (was "ethenal"), "cyclohexylidenemethanone" (was "cyclohexanecarbaldehyde"). Arynes: "1,2-didehydrobenzene" (was "cyclohexa-3,5-dien-1-yne").
+- Cyanides of sulfur and phosphorus acids: "diethyl phosphorocyanidate" (was "diethyl cyanophosphonate"), "morpholine-4-sulfonyl cyanide" (was "(morpholine-4-sulfonyl)methanenitrile"), "N,N-dimethylsulfamoyl cyanide" (had no name). Cyanamides: "hydroxy(methyl)cyanamide" (was "[hydroxy(methyl)amino]methanenitrile").
+- Phosphorus: "P,P-dimethylphosphinic amide" (was "aminodi(methyl)-λ⁵-phosphanone"), "triethyl-λ⁵-phosphanol" (was "[diethyl(hydroxy)-λ⁵-phosphanyl]ethane"), "3-(oxophosphanyl)propanoic acid" (was "3-phosphinoylpropanoic acid"), "3,3-bis(phosphanyl)propanoic acid" (was "3,3-diphosphanylpropanoic acid", which has two phosphorus atoms in a row).
+- Sulfur on nitrogen: "N-(methylsulfanyl)aniline" (was "[(methylsulfanyl)amino]benzene"), "N-chloro-N,N′,N′-trimethylsulfuric diamide" (was "[chloro(dimethylsulfamoyl)amino]methane"), "4-(ethenesulfonyl)benzoic acid" (was "4-(ethenylsulfonyl)benzoic acid").
+- "dichlorosilane", "chlorodisiloxane" and "hexachlorodisiloxane", which had no name.
+- An ester of three acid groups and two alcohols: "1-ethyl 2,3-dimethyl propane-1,2,3-tricarboxylate" (was "3-ethyl 1,2-dimethyl propane-1,2,3-tricarboxylate"). The chain of an unsaturated acyl group: "3-(2-methylprop-2-enamido)propanoic acid" (was "3-(2-methylidenepropanamido)propanoic acid").
+- Charges that a name had lost: "3-(2,2,2-trimethylhydrazin-2-ium-1-yl)propanoate" (was "3-(2,2,2-trimethylhydrazin-1-yl)propanoate"), "disodium 3-sulfinatopropanoate" (was "disodium 3-sulfinopropanoate"), "5-(4-carboxyphenyl)dibenzo[b,d]thiophen-5-uide" (was "5-(4-carboxyphenyl)-4H-5λ⁴-dibenzo[b,d]thiophen-4-ide"). "2-[(pyridin-1-ium-1-yl)amino]benzoate" had been given two pyridine rings.
+- R and S in the names of some thio, seleno and telluro acids, their salts, anhydrides, radicals and ions of carbon were those of a related compound: "(2R)-3-methoxy-2-methyl-3-oxopropanethioic S-acid" (was "(2S)-3-methoxy-2-methyl-3-oxopropanethioic S-acid"). For the same reason trans-azoxybenzene is now "(Z)-diphenyldiazene oxide" (was "(E)-diphenyldiazene oxide", the letter of the diazene without its oxygen atom).
+- Metals: "chloridohydridozinc(II)" (was "chloridozinc(I)"), "diaquadichloridoiron(II)" (was "dichloridodihydroxidoiron(IV)"), "tetrakis(N-methylmethanaminido)titanium(IV)" (was "tetrakis(N-methylmethanamine)titanium(0)"), "(2,5-dioxopyrrolidin-1-ido)silver(I)" (was "(pyrrolidine-2,5-dione)silver(0)"), "magnesium hydride" and "aluminium hydride" (had no name).
+- "tetrachloromethane", with "carbon tetrachloride" as its usual name; "4-methyl-1,2,4-oxadiazolidine" (was "4-methyltetrahydro-1,2,4-oxadiazole"); "1-(cyclohex-1-en-1-yl)cyclohex-1-ene" (was "2,2′,3,3′,4,4′,5,5′-octahydro-1,1′-bi(cyclohexene)").
+- Salts: "calcium bis(methoxyacetate)" (was "calcium dimethoxyacetate", the salt of another acid), "(1-methylpyridin-1-ium bromide)—ethanol (1/1)" (was "bromide—1-methylpyridin-1-ium—ethanol (1/1/1)"). A salt drawn as two like units is named once.
+- Nitro groups, azides, diazo groups and N-oxides drawn with five bonds on the nitrogen atom have names: "nitrobenzene", "azidoethane".
+- An atom drawn with more bonds than it can have, such as a carbon atom with five, gives no name. The name used to leave one of its groups out.
+- The components of a mixture stand in the order of their seniority, not of the drawing: "acetonitrile—pyridine—oxolane (1/1/1)" (was "oxolane—pyridine—acetonitrile (1/1/1)").
+
+Name to Structure:
+
+- All of the names above, and nearly all of the older ones they replace.
+- A group without a locant on an imine is on its carbon atom: "phenylmethanimine", "(4-chlorophenyl)methanimine". It used to be put on the nitrogen atom.
+- "LDA", "LiHMDS", "NaHMDS", "KHMDS", "LiTMP", "lithium anilide", "magnesium bis(diisopropylamide)", "sodium saccharin", "ammonium dinitramide".
+- Nitro-, cyano-, hydroxy- and aminoguanidines: "N-methyl-N′-nitroguanidine", "N″-cyano-N-methylguanidine", "N″-hydroxyguanidine".
+- Tin and lead compounds by their usual names: "dibutyltin dichloride", "triphenyltin hydride", "allyltributyltin", "hexamethylditin", "bis(tributyltin) oxide", "tetraethyllead". The charge of "trimethylstannanide" is on the tin atom; it used to be put on a carbon atom.
+- Side bridges by the same rule as above. A published name that numbered them another way is read as another compound than its authors meant.
+- Two groups that are counted: "1,2-disulfanylethane", "2,3-disulfanylbutanedioic acid", "1,2-diphosphanylbenzene" have two sulfanyl or phosphanyl groups, by their two locants.
+- Many usual ways of writing a name that had been drawn as another compound:
+  - groups without brackets: "3-(cyanomethylamino)propan-1-ol", "ethoxymethoxyethane", "N-hydroxyethylurea", "bromoethynylcyclohexane";
+  - "4-chlorothiophenol", "3-methylthioanisole", "4-methoxythiobenzamide";
+  - a group with "N" or "N′" on one of two amides: "N-methylbenzene-1,2-dicarboxamide" and "N-methyl-N′-phenylbenzene-1,2-dicarboxamide" had it on both;
+  - two rings joined: "2,2′-biimidazole", "3,3′-biindole", "9,9′-bifluorene" (had a double bond between the rings), "2,2′-dichloro-5,5′-bipyridine", "5,5′-bipyridine-2,2′-dicarboxylic acid" (had the groups in other places);
+  - "4,4′-oxybis(methylbenzene)", "4,4′-sulfonylbis(methylbenzene)", "N1,N1′-(ethane-1,2-diyl)bis(ethane-1,2-diamine)";
+  - amines, ureas and amino acids: "ethylmethylpropylamine", "ethylpiperazine", "6-ethyladenine", "dicyclohexylurea", "diethylthiourea", "p-chlorophenylalanine", "aminohexanoic acid";
+  - esters written as one word: "ethylacetate", "methylbenzoate", "diethylmalonate" had been drawn as ions of other acids; "dimethylphthalate", "diethylmaleate" were not read;
+  - ketones: "2-bromo-4′-methylacetophenone", "2-phenylacetophenone"; acids: "phenylpropionic acid", "phenylbutyric acid";
+  - "tris(hydroxymethyl)aminomethane", "diazoaminobenzene", "diphenylphosphoryl azide", "ethyl diethylphosphonoacetate", "tetraethylammonium tribromide", "sodium diacetate", "iodine chloride".
+- Typed names take every way of reading that published names had already: an ester with a hyphen for its space, "ethyl-2-(4-chlorophenyl)acetate", "dimethyl-2-oxosuccinate". "diethyl-2-oxopropylphosphonate" had been drawn as an ion, and "methyl-N-phenylcarbamate" as the carbamate of a cresol.
+- "diphenylphosphinic amide", "dimethylphosphinothioic amide" and "diphenylborinic amide" have their groups on phosphorus or boron, not on nitrogen. "methyl-n-butylamine" is N-methylbutan-1-amine (it was read as pentan-2-amine).
+- A name that fits several compounds is not drawn as one of them any more: "fluorophenylalanine", "methylbenzotriazole", "hydroxypropyl methacrylate", "aminobutyric acid", "chloropropionic acid". With a locant they are read.
+- A name that puts a group on a nitrogen atom the compound does not have, such as "N′-methylbutanamide", is not read. The group used to be left out. "N,N′-dimethylformamide", a common slip, is read as N,N-dimethylformamide (it was read as N-methylformamide). "4-(N-methyl)benzoic acid" is not read either (it was read as 4-methylbenzoic acid).
+- Salts of usual names keep their configuration: "(2S,4R)-4-hydroxyproline methyl ester hydrochloride", "(2S,4R)-4-fluoroproline hydrochloride".
+- Groups without brackets keep the configuration stated before them: "(4R,6R)-6-acetoxymethyl-2,2-dimethyl-4-(2-hydroxyethyl)-1,3-dioxane".
+- Names that were not read: "2,4-di-tert-pentylphenol", "isohexyl bromide", "dimethyl 3,3′-oxybis(2-methylpropanoate)", "N,N′-diphenylethane-1,2-diimine", "tert-butyl peroxybenzoate", "3-aminopropyltriethoxysilane", "sodium triethylsilanolate", "1,4-phenylenebis(boronic acid)", "4,4′-oxybis(methoxybenzene)", "hexaaquacobalt(II)", "bis(N-methylmethanaminido)zinc(II)", "triethylaluminium", "boron triiodide".
+- A single letter of another alphabet, typed as a name, closed Formula. It no longer does.
+
+Drawings, SMILES and names:
+
+- A hydrogen atom drawn on a wedged or hashed bond, as is usual at the ring junctions of steroids, shows the configuration of the atom it is on. The name had left out the R or S of every such atom; now it gives them: "[H][C@](C)(O)CC" is "(2R)-butan-2-ol" (was "butan-2-ol"). A wavy bond to a hydrogen atom beside a double bond gives "Ξ".
+- Hydrogen atoms drawn as atoms on phosphorus, arsenic, sulfur, selenium or iodine are counted: "C[As](C)(C)([H])[H]" is "trimethyl-λ⁵-arsane" (was "trimethylarsane"), "[H]I(C)[H]" is "methyl-λ³-iodane" (was "iodomethane").
+- A compound has one name however its charges are drawn: a phosphane oxide as P⁺–O⁻, a sulfone as S²⁺ with two O⁻, an isocyanide as "CN#C". These drawings had no name.
+- Hydrogen atoms on tin, lead, antimony, bismuth and other metals are kept, those written in SMILES and those a name brings: "CCCC[SnH](CCCC)CCCC", "Cl[ZnH]", "diethylstannane".
+
+Not covered yet: rings such as uracil, whose ketone groups bring hydrogen atoms with them, are named "1,3-dihydropyrimidine-2,4-dione"; IUPAC writes these hydrogen atoms after the locants of the ketones. Oxalic acid and its kin have systematic names. The configuration of a ligand is not stated in the name of a metal complex. The other languages keep their wording for the new salts where they have none of their own.
+
 ## 0.0.193
 
 Configuration that earlier versions left out of a name, or lost in reading one, is kept now: centres on sulfur, phosphorus and nitrogen, centres that only the configuration around them makes (r and s), and axes, as in allenes and crowded biaryls (M and P). Of the 66 preferred names of the IUPAC recommendations of 2013 that lost a descriptor in 0.0.191, 58 come back letter for letter.
@@ -24,7 +103,7 @@ Structure to Name:
 - Axes: "(2M)-hexa-2,3-diene", "(1M)-[1,1′-binaphthalene]-2,2′-diol" (known as (R)-BINOL), "[(1P)-[1,1′-binaphthalene]-2,2′-diyl]bis(diphenylphosphane)" (known as (S)-BINAP). Draw one wedged or hashed bond at the axis, in one of the two rings; each ring needs a group beside the axis.
 - A double bond that joins a group has its descriptor in front, with those of the parent: "(3Z)-3-ethylidene-5-methylhexan-2-one" (was "3-[(Z)-ethylidene]-5-methylhexan-2-one"), "(2Z)-2-benzylidenecyclopentan-1-one", "(1Z,2E)-1,2-diethylidenecyclohexane". On a nitrogen atom it stays with its group.
 - A double bond that has two forms only because of the centres beside it: "(3seqCis,5R)-5-bromo-4-[(1S)-1-bromopropyl]hept-3-ene" (the "3seqCis" was left out).
-- Double bonds side by side in a large ring keep their descriptors: "(1E,3Z)-cycloicosa-1,3-diene".
+- Double bonds side by side in a large ring keep their descriptors: "(1E,3E)-cycloicosa-1,3-diene".
 - Two like parts with configuration in a ring are named together: "(1R,1′R,3S,3′S)-3,3′-oxydi(cyclohexan-1-ol)" (was "(1R,3S)-3-[(1S,3R)-3-hydroxycyclohexyloxy]cyclohexan-1-ol").
 - "di", "tri" and "bis", "tris" follow the IUPAC rule throughout. A group whose name begins with a number word is set off by marks: "tri(decyl)phosphane" (was "tridecylphosphane", which is another compound), "1,4-di(dodecyl)benzene", "trihexyl(tetradecyl)phosphanium". A group without substituents takes "di" even where its name has locants or a descriptor: "ethane-1,2-diyl di(prop-2-enoate)", "N,N-di[(2S)-butan-2-yl]acetamide" (both had "bis").
 - Partial esters of the thiophosphoric acids, and their salts, have their class names: "S-benzyl O,O-diethyl phosphorodithioate", "sodium O,O-diethyl phosphorothioate".

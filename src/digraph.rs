@@ -53,6 +53,9 @@ pub struct Skeleton {
     /// Six times the atomic number a duplicate atom on this atom of a mancude ring has
     /// (P-92.1.4.4), 0 elsewhere.
     pub mean: Vec<u16>,
+    /// The atoms drawn with the charge of such a ring: each has a duplicate atom as the others
+    /// have, though no double bond is drawn on it.
+    pub charged: Vec<bool>,
 }
 
 const NONE: u32 = u32::MAX;
@@ -165,6 +168,9 @@ impl<'a> Digraph<'a> {
         }
         for _ in 0..s.h[a] {
             self.nodes.push(Node { atom: HYDROGEN, z: 6, mass: s.h_mass, dup: false, ..blank.clone() });
+        }
+        if s.charged[a] {
+            self.nodes.push(Node { atom: a, z: s.mean[a], mass: s.mass[a], ..blank.clone() });
         }
         self.nodes[n as usize].kids = (from, self.nodes.len() as u32);
     }
@@ -669,8 +675,8 @@ impl Skeleton {
         }
         let mass: Vec<u16> = d.atoms.iter().map(|a| crate::cip::mass_rank(a.el, a.isotope)).collect();
         let h: Vec<u8> = (0..n).map(|i| d.implicit_h(i).max(0) as u8).collect();
-        let mean = means(d, &z, aro);
-        Skeleton { z, adj, h, mass, h_mass: crate::cip::mass_rank(1, 0), mean }
+        let (mean, charged) = means(d, &z, aro);
+        Skeleton { z, adj, h, mass, h_mass: crate::cip::mass_rank(1, 0), mean, charged }
     }
 
     /// The order of two ligands of an atom by the rules that need no descriptors: Greater where
@@ -707,23 +713,32 @@ impl Skeleton {
 
 /// Six times the mean atomic number of the atoms each atom of a mancude ring may have its double
 /// bond to, over the Kekulé structures of its ring system (P-92.1.4.4): 0 where all are carbon.
-fn means(d: &Doc, z: &[u8], aro: &HashSet<usize>) -> Vec<u16> {
+/// In a ring with a charge that every atom of it can carry ("cyclopenta-2,4-dien-1-ide") the atom
+/// that carries it counts 0; the second list has the atoms it is drawn on.
+fn means(d: &Doc, z: &[u8], aro: &HashSet<usize>) -> (Vec<u16>, Vec<bool>) {
     let n = z.len();
     let mut out = vec![0u16; n];
-    if !aro.iter().any(|&bi| z[d.bonds[bi].a] != 6 || z[d.bonds[bi].b] != 6) {
-        return out;
+    let mut charged = vec![false; n];
+    let around = charged_rings(d);
+    if around.is_empty() && !aro.iter().any(|&bi| z[d.bonds[bi].a] != 6 || z[d.bonds[bi].b] != 6) {
+        return (out, charged);
     }
+    let bonds: HashSet<usize> = aro.iter().copied().chain(around.iter().flat_map(|r| r.1.iter().copied())).collect();
     let mut near: Vec<Vec<usize>> = vec![Vec::new(); n];
-    // Only the atoms that have a double bond of the ring system.
+    // Only the atoms that have a double bond of the ring system, and those with its charge.
     let mut has = vec![false; n];
-    for &bi in aro {
+    for r in &around {
+        has[r.0] = true;
+        charged[r.0] = true;
+    }
+    for &bi in &bonds {
         let b = &d.bonds[bi];
         if b.order == 2 {
             has[b.a] = true;
             has[b.b] = true;
         }
     }
-    for &bi in aro {
+    for &bi in &bonds {
         let b = &d.bonds[bi];
         if has[b.a] && has[b.b] {
             near[b.a].push(b.b);
@@ -747,25 +762,60 @@ fn means(d: &Doc, z: &[u8], aro: &HashSet<usize>) -> Vec<u16> {
             }
             i += 1;
         }
-        if sys.iter().all(|&a| z[a] == 6) {
+        let charges = sys.iter().filter(|&&a| charged[a]).count();
+        if charges == 0 && sys.iter().all(|&a| z[a] == 6) {
             continue;
         }
-        // The Kekulé structures: every way to pair the atoms.
+        // The Kekulé structures: every way to pair the atoms, but for those with a charge.
         let (mut count, mut total) = (0u32, vec![0u32; n]);
         let mut pair: Vec<usize> = vec![usize::MAX; n];
         let mut steps = 0u32;
-        pairings(&sys, &near, z, &mut pair, &mut count, &mut total, &mut steps);
+        pairings(&sys, &near, z, charges, &mut pair, &mut count, &mut total, &mut steps);
         if count == 0 || steps > 50_000 {
+            sys.iter().for_each(|&a| charged[a] = false);
             continue;
         }
         for &a in &sys {
-            out[a] = ((6 * total[a] + count / 2) / count) as u16;
+            out[a] = (((6 * total[a] + count / 2) / count) as u16).max(1);
+        }
+    }
+    (out, charged)
+}
+
+/// The charges that rings have in common, by the place of the atom they are drawn on.
+pub fn ring_charges(d: &Doc) -> Vec<((u32, u32), i8)> {
+    if d.atoms.iter().all(|a| a.charge == 0) {
+        return Vec::new();
+    }
+    charged_rings(d).into_iter().map(|x| (crate::cip::place_key(d.atoms[x.0].pos), d.atoms[x.0].charge)).collect()
+}
+
+/// The atoms with a charge that a ring has in common: an atom with one charge and no double bond
+/// in a ring whose other atoms all have one in a ring; with the bonds of the ring.
+fn charged_rings(d: &Doc) -> Vec<(usize, Vec<usize>)> {
+    let candidates: Vec<usize> = (0..d.atoms.len()).filter(|&a| d.atoms[a].charge.abs() == 1 && matches!(d.atoms[a].el, 6 | 7) && d.neighbors(a).len() >= 2 && !d.bonds.iter().any(|b| (b.a == a || b.b == a) && b.order != 1)).collect();
+    if candidates.is_empty() {
+        return Vec::new();
+    }
+    let rings = crate::chem::sssr(d);
+    let double = |i: usize| d.bonds.iter().any(|b| (b.a == i || b.b == i) && b.order == 2 && rings.iter().any(|r| r.contains(&i) && r.contains(&b.other(i))));
+    let mut out = Vec::new();
+    for a in candidates {
+        // (A nitrogen atom with a positive charge and no double bond has no room for one.)
+        if d.atoms[a].el == 7 && d.atoms[a].charge > 0 {
+            continue;
+        }
+        for r in rings.iter().filter(|r| r.contains(&a) && r.iter().all(|&x| x == a || double(x))) {
+            out.push((a, (0..r.len()).filter_map(|k| d.find_bond(r[k], r[(k + 1) % r.len()])).collect()));
         }
     }
     out
 }
 
-fn pairings(sys: &[usize], near: &[Vec<usize>], z: &[u8], pair: &mut Vec<usize>, count: &mut u32, total: &mut [u32], steps: &mut u32) {
+/// Every way to pair the atoms, with `free` of them left over: how many ways, and for each atom
+/// the sum of the atomic numbers of its partners.
+#[allow(clippy::too_many_arguments)]
+fn pairings(sys: &[usize], near: &[Vec<usize>], z: &[u8], free: usize, pair: &mut Vec<usize>, count: &mut u32, total: &mut [u32], steps: &mut u32) {
     *steps += 1;
     if *steps > 50_000 {
         return;
@@ -773,9 +823,11 @@ fn pairings(sys: &[usize], near: &[Vec<usize>], z: &[u8], pair: &mut Vec<usize>,
     // The atom with the fewest partners left.
     let next = sys.iter().copied().filter(|&a| pair[a] == usize::MAX).min_by_key(|&a| near[a].iter().filter(|&&b| pair[b] == usize::MAX).count());
     let Some(a) = next else {
-        *count += 1;
-        for &x in sys {
-            total[x] += z[pair[x]] as u32;
+        if free == 0 {
+            *count += 1;
+            for &x in sys.iter().filter(|&&x| pair[x] != x) {
+                total[x] += z[pair[x]] as u32;
+            }
         }
         return;
     };
@@ -783,10 +835,15 @@ fn pairings(sys: &[usize], near: &[Vec<usize>], z: &[u8], pair: &mut Vec<usize>,
         if pair[b] == usize::MAX {
             pair[a] = b;
             pair[b] = a;
-            pairings(sys, near, z, pair, count, total, steps);
+            pairings(sys, near, z, free, pair, count, total, steps);
             pair[a] = usize::MAX;
             pair[b] = usize::MAX;
         }
+    }
+    if free > 0 {
+        pair[a] = a;
+        pairings(sys, near, z, free - 1, pair, count, total, steps);
+        pair[a] = usize::MAX;
     }
 }
 

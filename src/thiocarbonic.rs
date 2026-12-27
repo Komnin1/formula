@@ -590,7 +590,7 @@ fn imidate_name(d: &Doc) -> Option<String> {
                 if amino_group(r) || order(d, a, r) != 1 {
                     return None;
                 }
-                prefixes.push((l.to_string(), on_nitrogen(d, a, r)?));
+                prefixes.push((l.to_string(), crate::iupac::round_marks(on_nitrogen(d, a, r)?)));
             }
         }
         prefixes.sort_by(|p, q| crate::iupac::alpha_cmp(&p.1, &q.1).then(p.0.cmp(&q.0)));

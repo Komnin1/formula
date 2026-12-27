@@ -72,6 +72,7 @@ const ANIONS: &[(&[&str], &str, i32)] = &[
     (&["peroxide"], "[O-][O-]", 2),
     (&["hydroxide"], "[OH-]", 1),
     (&["amide", "azanide"], "[NH2-]", 1),
+    (&["dinitroazanide", "dinitramide"], "O=[N+]([O-])[N-][N+](=O)[O-]", 1),
     (&["carbonotrithioate", "trithiocarbonate"], "[S-]C(=S)[S-]", 2),
     (&["sulfamate", "amidosulfate"], "NS(=O)(=O)[O-]", 1),
     (&["chlorosulfamate"], "ClNS(=O)(=O)[O-]", 1),
@@ -129,6 +130,8 @@ const ANIONS: &[(&[&str], &str, i32)] = &[
     (&["borate", "orthoborate"], "[O-]B([O-])[O-]", 3),
     (&["tetrafluoroborate"], "F[B-](F)(F)F", 1),
     (&["triiodide"], "I[I-]I", 1),
+    (&["tribromide"], "Br[Br-]Br", 1),
+    (&["trichloride"], "Cl[Cl-]Cl", 1),
     (&["bis(trifluoromethanesulfonyl)azanide", "bis(trifluoromethanesulfonyl)imide", "triflimide", "bis(trifluoromethanesulfonyl)amide", "bis(trifluoromethylsulfonyl)amide", "bis(trifluoromethylsulfonyl)imide", "bis((trifluoromethyl)sulfonyl)amide", "bis((trifluoromethyl)sulfonyl)imide", "bis[(trifluoromethyl)sulfonyl]amide", "bis[(trifluoromethyl)sulfonyl]imide"], "FC(F)(F)S(=O)(=O)[N-]S(=O)(=O)C(F)(F)F", 1),
     (&["trifluoromethanesulfonate", "triflate"], "[O-]S(=O)(=O)C(F)(F)F", 1),
     (&["aluminate"], "[O-][Al]=O", 1),
@@ -354,7 +357,22 @@ pub(crate) fn suffix_sites(name: &str, d: &Doc, sites: &[usize]) -> Option<Vec<u
     None
 }
 
+/// Usual names of the anions of amines, imides and phosphanes, which name an ion only behind a
+/// cation: "potassium phthalimide", "lithium anilide". Formula gives the anion its own name.
+const SALT_ANIONS: &[(&[&str], &str)] = &[
+    (&["anilide", "phenylamide"], "[NH-]c1ccccc1"),
+    (&["succinimide", "succinimidide"], "O=C1CCC(=O)[N-]1"),
+    (&["maleimide"], "O=C1C=CC(=O)[N-]1"),
+    (&["phthalimide", "phthalimidide"], "O=C1c2ccccc2C(=O)[N-]1"),
+    (&["saccharin", "saccharinate"], "O=C1[N-]S(=O)(=O)c2ccccc12"),
+    (&["2,2,6,6-tetramethylpiperidide", "tetramethylpiperidide"], "CC1(C)CCCC(C)(C)[N-]1"),
+    (&["diphenylphosphide"], "c1ccccc1[P-]c1ccccc1"),
+];
+
 fn anion_words(s: &str, orig: &str) -> Option<Anion> {
+    if let Some((_, smi)) = SALT_ANIONS.iter().find(|x| x.0.contains(&s)) {
+        return Some(Anion::Ion(smi, 1));
+    }
     for &(names, smi, q) in ANIONS {
         if names.contains(&s) {
             // Single atoms can also be bonded in a molecule ("vanadium(V) oxide").
@@ -412,9 +430,13 @@ fn organic_anion(s: &str) -> Option<Anion> {
     if s.contains(' ') && !s.contains(',') && !s.contains('-') && !s.ends_with(" phosphate") && !s.ends_with(" sulfate") && !s.ends_with("phosphonate") {
         return None;
     }
+    // (Two of an anion are counted, not read as one: "bis(dinitroazanide)".)
+    if s.ends_with([')', ']', '}']) && counted_anion(s).is_some_and(|(_, one)| hydride_anion(one)) {
+        return None;
+    }
     // N⁻ anions are read with their charge: "bis(trifluoromethanesulfonyl)azanide"; so are
     // anions named with "oxido" ("…[methyl(oxido)phosphoryl]acetamide").
-    if (s_low.contains("oxido") || s_low.contains("sulfonato") || s_low.contains("phosphonato") || s_low.ends_with("azanide") || s_low.ends_with("methanide") || s_low.ends_with("fluoridodithioate") || s_low.ends_with("uide") || s_low.contains("uida") || ring_ide(&s_low)) && keep == 0 {
+    if (["silanolate", "germanolate", "stannanolate"].iter().any(|w| s_low.ends_with(w)) || s_low.contains("oxido") || s_low.contains("sulfonato") || s_low.contains("sulfinato") || s_low.contains("phosphonato") || s_low.ends_with("fluoridodithioate") || hydride_anion(&s_low)) && keep == 0 {
         let d = formats::expand_labels(&crate::names::name_to_structure(s)?);
         return Some(Anion::Organic(d, Vec::new(), 0, 0));
     }
@@ -609,6 +631,10 @@ fn gcd(a: u32, b: u32) -> u32 {
 /// A cation's SMILES and charge.
 /// The SMILES and charge of an organic cation's name, kept for the rest of the program.
 fn organic_cation(name: &str, base: bool) -> Option<(&'static str, i32)> {
+    // (The name of a group is no base: "diethyl(pyridin-2-yl)stannyl acetate" is an ester.)
+    if base && name.ends_with("yl") {
+        return None;
+    }
     static KEPT: std::sync::Mutex<Option<std::collections::HashMap<(String, bool), Option<(&'static str, i32)>>>> = std::sync::Mutex::new(None);
     let key = (name.to_string(), base);
     if let Some(hit) = KEPT.lock().ok()?.get_or_insert_with(Default::default).get(&key) {
@@ -826,6 +852,23 @@ pub fn name_smiles(name: &str) -> Option<String> {
 
 /// Join cations and anion in the right numbers.
 fn assemble(cats: &[CatWord], an: Anion) -> Option<String> {
+    // "boron triiodide", "iron triiodide": three iodine atoms. The ion I₃⁻ stands beside an
+    // element of one charge only, or beside an organic cation.
+    let an = match (cats, an) {
+        (&[c], Anion::Ion(x @ ("I[I-]I" | "Br[Br-]Br" | "Cl[Cl-]Cl"), _)) if matches!(c.cat, Cat::Element(z) if states(z) != [1] && c.q != Some(1)) => {
+            let one = if x.starts_with('I') { "iodide" } else if x.starts_with('B') { "bromide" } else { "chloride" };
+            Anion::Atomic(ATOMIC.iter().position(|a| a.0 == one)?, Some(3))
+        }
+        (_, an) => an,
+    };
+    // Two halogens: "iodine chloride" is ICl, "iodine trichloride" ICl₃.
+    if let (&[c], Anion::Atomic(a, ny)) = (cats, &an) {
+        if let Cat::Element(z @ (9 | 17 | 35 | 53)) = c.cat {
+            if ATOMIC[*a].3 == 1 && c.q.is_none() && c.count.is_none_or(|n| n == 1) {
+                return molecule(z, 1, *a, ny.unwrap_or(1));
+            }
+        }
+    }
     // One element with a one-atom anion: an ionic solid or a molecule.
     if let (&[c], Anion::Atomic(a, ny)) = (cats, &an) {
         let Cat::Element(z) = c.cat else { return ionic(cats, &an) };
@@ -908,6 +951,18 @@ fn ionic(cats: &[CatWord], an: &Anion) -> Option<String> {
         let (smi, charge) = cation_smiles(c.cat, q);
         cs.push((smi, charge, c.count));
     }
+    // "tetrabutylammonium tribromide", "caesium tribromide": three halogen atoms beside one
+    // charge are the anion Br₃⁻, as in a triiodide.
+    let lone = matches!(cs[..], [(_, 1, None | Some(1))]);
+    let trihalide = match an {
+        Anion::Atomic(a, Some(3)) if lone => match ATOMIC[*a].1 {
+            "Br" => Some(Anion::Ion("Br[Br-]Br", 1)),
+            "Cl" => Some(Anion::Ion("Cl[Cl-]Cl", 1)),
+            _ => return None,
+        },
+        _ => None,
+    };
+    let an = trihalide.as_ref().unwrap_or(an);
     // The anion: its SMILES for a given charge (organic anions lose as many hydrogens as the
     // cations need, up to all of their acid groups).
     let organic = |n_minus: u32| -> Option<String> {
@@ -940,6 +995,10 @@ fn ionic(cats: &[CatWord], an: &Anion) -> Option<String> {
             (organic(n)?, n + already)
         }
     };
+    // (An anion without a charge of its own balances nothing.)
+    if aq == 0 {
+        return None;
+    }
     // The fewest ions that balance: counts the name gives are kept.
     let mut best: Option<(Vec<u32>, u32)> = None;
     let given = cs.iter().any(|c| c.2.is_some());
@@ -986,15 +1045,23 @@ fn ionic(cats: &[CatWord], an: &Anion) -> Option<String> {
 
 /// Bonds from an alkali or alkaline-earth metal to oxygen, nitrogen, sulfur or a halogen are
 /// ionic: drawn as bonds, they are taken apart into ions ("Na–O–C(=O)Ph" is sodium benzoate).
+/// So are those to a phosphide's phosphorus and a silanide's silicon ("Li–PPh₂" is lithium
+/// diphenylphosphanide); a phosphane that lends its lone pair to the metal keeps its bond.
 fn ionize(d: &Doc) -> Doc {
     let mut d = d.clone();
     let ionic_metal = |z: u8| matches!(elements::category(z), 2 | 3);
+    let takes = |d: &Doc, x: usize| match d.atoms[x].el {
+        7 | 8 | 9 | 16 | 17 | 34 | 35 | 52 | 53 => true,
+        15 | 33 => d.atoms[x].charge == 0 && d.bond_order_sum(x) <= 3,
+        14 | 32 | 50 => d.atoms[x].charge == 0 && d.bond_order_sum(x) <= 4,
+        _ => false,
+    };
     let mut k = 0;
     while k < d.bonds.len() {
         let b = &d.bonds[k];
         let (a, c) = (b.a, b.b);
         let (m, x) = if ionic_metal(d.atoms[a].el) { (a, c) } else { (c, a) };
-        if ionic_metal(d.atoms[m].el) && matches!(d.atoms[x].el, 7 | 8 | 9 | 16 | 17 | 34 | 35 | 52 | 53) && b.order == 1 {
+        if ionic_metal(d.atoms[m].el) && takes(&d, x) && b.order == 1 {
             d.atoms[m].charge += 1;
             d.atoms[x].charge -= 1;
             d.bonds.remove(k);
@@ -1024,6 +1091,12 @@ fn structure_name_with(d: &Doc, multiply: bool) -> Option<String> {
     let mut frags = d.fragments();
     // An ionic ferrocene (Fe²⁺ and two C₅ rings drawn apart) is one ion of the salt.
     let fe: Vec<usize> = (0..frags.len()).filter(|&k| frags[k].len() == 1 && d.atoms[frags[k][0]].el == 26 && d.atoms[frags[k][0]].charge == 2).collect();
+    // (Several of them, joined by their rings, are no salt: "1,3-diferrocenylpropane-1,3-dione",
+    // nor are those of the other metals that make such compounds.)
+    let sandwich = frags.iter().filter(|f| f.len() == 1 && matches!(d.atoms[f[0]].el, 21..=28 | 39..=46 | 72..=78) && d.atoms[f[0]].charge > 0).count();
+    if sandwich > 1 && d.atoms.iter().enumerate().any(|(i, a)| a.el == 6 && a.charge == -1 && d.neighbors(i).len() >= 2) {
+        return None;
+    }
     if fe.len() == 1 {
         // (A cyclopentadienide ring: five carbons or more, one C⁻; not a cyanide.)
         let ring_c = |f: &Vec<usize>| f.iter().filter(|&&i| d.atoms[i].el == 6).count() >= 5 && f.iter().any(|&i| d.atoms[i].el == 6 && d.atoms[i].charge == -1);
@@ -1063,12 +1136,13 @@ fn structure_name_with(d: &Doc, multiply: bool) -> Option<String> {
         } else {
             // The anion of an organic acid: a carbon with hydrogen on it or with another
             // carbon beside it (not cyanide, carbonate or oxalate).
-            organic_anions &= (0..p.atoms.len()).any(|i| p.atoms[i].el == elements::C && (p.implicit_h(i) > 0 || p.neighbors(i).iter().any(|&j| p.atoms[j].el == elements::C)));
+            let of_acid = (0..p.atoms.len()).any(|i| p.atoms[i].el == elements::C && (p.implicit_h(i) > 0 || p.neighbors(i).iter().any(|&j| p.atoms[j].el == elements::C)));
             let n = if inorganic_labelled(&p) { crate::names::labelled_ion_word(&p, &|u| name_anion(u, -q))? } else { name_anion(&p, -q)? };
-            // Acids only: alkoxides and oxalate keep the plain form.
+            // Acids, and the anions of parent hydrides and amines: alkoxides and oxalate keep
+            // the plain form.
             // (The ending may stand inside the marks of a multiplied unit: "…bis(phosphonate)".)
             let ending = n.trim_end_matches([')', ']', '}']);
-            organic_anions &= ending.ends_with("ate") && !ending.ends_with("olate") && n != "oxalate";
+            organic_anions &= (of_acid && ending.ends_with("ate") && !ending.ends_with("olate") && n != "oxalate") || hydride_anion(ending);
             anions.push(n);
         }
     }
@@ -1101,7 +1175,7 @@ fn structure_name_with(d: &Doc, multiply: bool) -> Option<String> {
         let g = cs.iter().chain(as_.iter()).map(|x| x.1).fold(0, gcd);
         let word = |(n, k): &(String, u32)| match k / g {
             1 => n.clone(),
-            k => format!("{}({})", ["", "", "bis", "tris", "tetrakis", "pentakis", "hexakis"].get(k as usize).copied().unwrap_or("bis"), n),
+            k => crate::iupac::nest_enclosures(&format!("{}({})", ["", "", "bis", "tris", "tetrakis", "pentakis", "hexakis"].get(k as usize).copied().unwrap_or("bis"), n)),
         };
         let mut name = cs.iter().chain(as_.iter()).map(word).collect::<Vec<_>>().join(" ");
         if water > 0 {
@@ -1123,8 +1197,14 @@ fn structure_name_with(d: &Doc, multiply: bool) -> Option<String> {
             return v.join(" ");
         }
         let words: &[&str] = if organic_cation { &["", "", "bis", "tris", "tetrakis", "pentakis", "hexakis"] } else { &["", "", "di", "tri", "tetra", "penta", "hexa"] };
+        // (A substituted inorganic cation as well: "bis(hydroxyazanium) sulfate".)
+        let compound = !organic_cation && ["hydroxy", "chloro", "fluoro", "amino"].iter().any(|g| v[0].starts_with(g));
         match words.get(n).copied().filter(|w| !w.is_empty()) {
-            Some(w) if organic_cation => format!("{}({})", w, v[0]),
+            _ if compound => match ["", "", "bis", "tris", "tetrakis", "pentakis", "hexakis"].get(n) {
+                Some(w) => format!("{w}({})", v[0]),
+                None => v.join(" "),
+            },
+            Some(w) if organic_cation => crate::iupac::nest_enclosures(&format!("{}({})", w, v[0])),
             Some(w) => format!("{}{}", w, v[0]),
             None => v.join(" "),
         }
@@ -1168,6 +1248,16 @@ pub(crate) fn with_uncounted_anions<T>(f: impl FnOnce() -> T) -> T {
 /// a numerical term ("di(prop-2-enoate)", "di[(2E)-but-2-enoate]", "di(octadecanoate)", P-16.3.4),
 /// "bis(chloroacetate)", "tris(3-carboxypropanoate)" for a substituted one.
 pub(crate) fn multiplied_anion(name: &str, n: usize) -> String {
+    // The anions of parent hydrides and amines: "bis(diphenylphosphanide)", "di(pyrrolidin-1-ide)".
+    if hydride_anion(name) {
+        let bare = crate::iupac::without_descriptors(name).replace("oxol", "").replace("oxoc", "");
+        const GROUPS: &[&str] = &["yl", "oxo", "oxy", "chloro", "bromo", "fluoro", "iodo", "amino", "nitro", "nitroso", "cyano", "azido", "imino", "sulfan", "selan"];
+        let words = if GROUPS.iter().any(|w| bare.contains(w)) { ["", "", "bis", "tris", "tetrakis", "pentakis", "hexakis"] } else { ["", "", "di", "tri", "tetra", "penta", "hexa"] };
+        return match words.get(n) {
+            Some(w) => crate::iupac::nest_enclosures(&format!("{w}({name})")),
+            None => name.to_string(),
+        };
+    }
     let stem = name.strip_suffix("carboxylate").unwrap_or(name);
     let plain = name.chars().all(|c| c.is_ascii_lowercase())
         && !stem.contains("yl")
@@ -1177,7 +1267,7 @@ pub(crate) fn multiplied_anion(name: &str, n: usize) -> String {
         && !name.ends_with("thioate")
         && !name.ends_with("selenoate")
         && !name.ends_with("telluroate")
-        && !["chloro", "bromo", "fluoro", "iodo", "hydroxy", "amino", "nitro", "oxo", "cyano", "sulfanyl", "cyclo", "di", "tri", "tetra"].iter().any(|w| stem.contains(w));
+        && !["chloro", "bromo", "fluoro", "iodo", "hydroxy", "amino", "nitro", "oxo", "cyano", "sulfanyl", "cyclo", "di", "tri", "tetra", "oxy", "azido", "cyanato", "amido", "imino", "sulfo", "phosphono"].iter().any(|w| stem.contains(w));
     let (simple, complex) = (["", "", "di", "tri", "tetra", "penta", "hexa"], ["", "", "bis", "tris", "tetrakis", "pentakis", "hexakis"]);
     let bare = crate::iupac::without_descriptors(name);
     let plain = plain || (bare != name || !name.ends_with("thioate")) && crate::iupac::unsubstituted_acid(&bare);
@@ -1210,6 +1300,8 @@ pub(crate) fn multiplied_anion_salt(cats: &[CatWord], words: &str) -> Option<Str
     let (k, inner) = counted_anion(words)?;
     let an = anion_words(&inner.to_lowercase(), inner)?;
     let aq = match &an {
+        // (Read with its charge: "bis(trifluoromethanesulfonyl)azanide".)
+        Anion::Organic(d, sites, _, 0) if sites.is_empty() => u32::try_from(-d.atoms.iter().map(|a| a.charge as i32).sum::<i32>()).ok().filter(|q| *q > 0)?,
         Anion::Organic(_, _, keep, own) => (*own as u32).checked_sub(*keep).filter(|q| *q > 0)?,
         // "acetate" and its like stand in the table of anions.
         Anion::Ion(smi, q) if smi.contains('C') => *q as u32,
@@ -1220,6 +1312,10 @@ pub(crate) fn multiplied_anion_salt(cats: &[CatWord], words: &str) -> Option<Str
         return None;
     }
     let q = (k * aq / x) as i32;
+    // (An alkali metal has one charge and no more: "sodium diacetate" is no salt of Na²⁺.)
+    if matches!(z, 3 | 11 | 19 | 37 | 55 | 87) && q != 1 {
+        return None;
+    }
     if c.q.is_some_and(|given| given != q) || !cation_like(z) {
         return None;
     }
@@ -1272,7 +1368,8 @@ fn name_cation(p: &Doc, q: i32) -> Option<String> {
         if z == elements::N && p.implicit_h(0) == 4 {
             return Some("ammonium".into());
         }
-        return cation_like(z).then(|| cation_name(z, q));
+        // (Not a metal hydride ion, HMg⁺: its name would have to say the hydrogen.)
+        return (cation_like(z) && p.implicit_h(0) == 0).then(|| cation_name(z, q));
     }
     // Hydroxyazanium (hydroxylammonium), NH₃OH⁺.
     if q == 1 && same_ion(p, "O[NH3+]") {
@@ -1307,9 +1404,18 @@ pub(crate) fn lone_anion_smiles(name: &str) -> Option<&'static str> {
     ANIONS.iter().find(|x| x.0.contains(&name)).map(|x| x.1)
 }
 
-/// "…-1H-tetrazol-1-ide": a ring N⁻ anion.
-fn ring_ide(n: &str) -> bool {
-    n.strip_suffix("-ide").is_some_and(|h| h.ends_with(|c: char| c.is_ascii_digit()))
+/// Whether a name is that of an anion of a parent hydride or of an amine, which carries its own
+/// charge: "…-1H-tetrazol-1-ide", "di(acetyl)azanide", "N-(propan-2-yl)propan-2-aminide",
+/// "diphenylphosphanide", "tetramethylboranuide", "ethane-1,2-bis(aminide)" (P-72.2, P-72.3).
+fn hydride_anion(n: &str) -> bool {
+    let n = n.trim_end_matches([')', ']', '}']);
+    const WORDS: &[&str] = &[
+        "aminide", "aminediide", "iminide", "azanide", "azanediide", "methanide", "methanediide", "ethanide", "ethenide", "ethynide", "ethynediide", "benzenide", "phosphanide", "phosphanediide", "arsanide",
+        "stibanide", "silanide", "germanide", "stannanide", "uide",
+    ];
+    n.contains("uida")
+        || WORDS.iter().any(|w| n.ends_with(w))
+        || ["-ide", "-diide"].iter().any(|w| n.strip_suffix(w).is_some_and(|h| h.ends_with(|c: char| c.is_ascii_digit())))
 }
 
 fn name_anion(p: &Doc, q: i32) -> Option<String> {
@@ -1318,9 +1424,10 @@ fn name_anion(p: &Doc, q: i32) -> Option<String> {
             return Some(names[0].to_string());
         }
     }
-    // An N⁻ anion: "bis(trifluoromethanesulfonyl)azanide".
-    if q == 1 && p.atoms.iter().any(|a| matches!(a.el, 5 | 6 | 7) && a.charge == -1) {
-        if let Some(n) = crate::iupac::structure_to_name(p).filter(|n| n.ends_with("azanide") || n.ends_with("methanide") || n.ends_with("uide") || n.contains("uida") || ring_ide(n)) {
+    // An anion of nitrogen, carbon or another atom that is no chalcogen:
+    // "bis(trifluoromethanesulfonyl)azanide", "N-(propan-2-yl)propan-2-aminide".
+    if p.atoms.iter().any(|a| matches!(a.el, 5 | 6 | 7 | 14 | 15 | 32 | 33 | 50 | 51) && a.charge < 0) {
+        if let Some(n) = crate::iupac::structure_to_name(p).filter(|n| hydride_anion(n)) {
             return Some(n);
         }
     }
@@ -1377,6 +1484,14 @@ fn name_anion(p: &Doc, q: i32) -> Option<String> {
     if charged != q {
         return None;
     }
+    // Two acids of sulfur in one ion: the acid's name says one of them as a prefix that keeps its
+    // hydrogen ("4-sulfinobenzene-1-sulfonic acid"), the ion's own that both are ionized
+    // ("4-sulfinatobenzene-1-sulfonate", P-72.6.1).
+    if q >= 2 && p.atoms.iter().enumerate().any(|(i, a)| a.el == 16 && p.neighbors(i).len() == 3 && p.neighbors(i).iter().any(|&o| p.atoms[o].charge == -1)) {
+        if let Some(n) = crate::iupac::structure_to_name(p).filter(|n| n.contains("sulfinato") && n.ends_with("ate")) {
+            return Some(n);
+        }
+    }
     let (iupac, trivial) = crate::names::structure_names(&acid);
     // The half esters of the thiocarbonic acids: "O-ethyl hydrogen carbonodithioate" gives
     // "potassium O-ethyl carbonodithioate" (P-65.6.2.2).
@@ -1420,7 +1535,7 @@ fn name_anion(p: &Doc, q: i32) -> Option<String> {
     let acid_c = |j: usize| !is_acid || on != 6 || adj[j].iter().any(|&(k, bi)| p.bonds[bi].order == 2 && matches!(p.atoms[k].el, 8 | 16 | 34 | 52));
     if p.atoms.iter().enumerate().any(|(i, a)| a.charge < 0 && a.el == 8 && !nitro_o.contains(&i) && !adj[i].iter().all(|&(j, _)| p.atoms[j].el == on && acid_c(j))) {
         // Not the acid's anion: maybe a phenolate with its acid group kept ("2-carboxyphenolate").
-        return if on == 6 { crate::iupac::structure_to_name(p).filter(|n| n.ends_with("ate") || n.contains("oxido") || n.contains("sulfonato") || n.contains("phosphonato")) } else { None };
+        return if on == 6 { crate::iupac::structure_to_name(p).filter(|n| n.ends_with("ate") || n.contains("oxido") || n.contains("sulfonato") || n.contains("sulfinato") || n.contains("phosphonato")) } else { None };
     }
     let base = if let Some(a) = pick {
         if a == "tartaric acid" {

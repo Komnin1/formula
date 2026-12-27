@@ -114,6 +114,15 @@ pub const NAMES: &[(&str, &str)] = &[
 /// name: the hydrogen isotopes and their compounds by their own names, the elements as
 /// substances, the ions of hydrogen.
 pub const READ: &[(&str, &str)] = &[
+    ("stibine", "[SbH3]"),
+    ("bismuthine", "[BiH3]"),
+    // The dioxide and trioxide of thiourea, by their usual names.
+    ("aminoiminomethanesulfinic acid", "NC(=N)S(=O)O"),
+    ("formamidinesulfinic acid", "NC(=N)S(=O)O"),
+    ("thiourea dioxide", "NC(=N)S(=O)O"),
+    ("aminoiminomethanesulfonic acid", "NC(=N)S(=O)(=O)O"),
+    ("formamidinesulfonic acid", "NC(=N)S(=O)(=O)O"),
+    ("thiourea trioxide", "NC(=N)S(=O)(=O)O"),
     // The hydrogen isotopes by their own names (P-81.3) and the usual names of their compounds.
     ("deuterium", "[2H][2H]"),
     ("dideuterium", "[2H][2H]"),
@@ -151,6 +160,9 @@ pub const READ: &[(&str, &str)] = &[
     ("dibromine", "BrBr"),
     ("iodine", "II"),
     ("diiodine", "II"),
+    ("triphosphoric acid", "OP(=O)(O)OP(=O)(O)OP(=O)(O)O"),
+    ("tripolyphosphoric acid", "OP(=O)(O)OP(=O)(O)OP(=O)(O)O"),
+    ("hydroxylamine-o-sulfonic acid", "NOS(=O)(=O)O"),
     ("hydron", "[H+]"),
     ("proton", "[1H+]"),
     ("deuteron", "[2H+]"),

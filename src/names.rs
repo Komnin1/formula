@@ -2,9 +2,9 @@
 //! names for alkanes and cycloalkanes (with alkyl branches).
 
 use crate::chem;
-use crate::doc::Doc;
+use crate::doc::{Doc, Stereo};
 use crate::formats;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 pub const COMMON: &[(&str, &str)] = &[
     ("water", "O"),
@@ -154,16 +154,19 @@ pub fn all_names() -> impl Iterator<Item = &'static (&'static str, &'static str)
 /// ethanethioate"), each of the esters it may be, with "and/or" between them. The acids
 /// themselves interconvert and are drawn in one form; the esters do not (P-65.6.3.3.7).
 pub fn name_to_drawing(name: &str) -> Option<Doc> {
-    let drawn = |n: &str| ester_alternatives(n).or_else(|| name_to_structure(n));
-    // A name damaged in copying (a line break in it, the compound's number after it) is read
-    // without the damage, where it is not read as it stands.
-    drawn(name).or_else(|| crate::readfix::repairs(name).iter().find_map(|n| drawn(n)))
+    read_copied(name, &|n| ester_alternatives(n).or_else(|| name_to_structure(n)))
 }
 
 /// The structure of a name as it was typed or pasted: read as it stands (`name_to_structure`,
 /// which the app's own steps use), or, where that fails, without the damage of copying.
 pub fn name_to_structure_copied(name: &str) -> Option<Doc> {
-    let read = name_to_structure(name);
+    read_copied(name, &|n| name_to_structure(n))
+}
+
+/// A name damaged in copying (a line break in it, the compound's number after it) is read by
+/// `reader` without the damage, where it is not read as it stands.
+fn read_copied(name: &str, reader: &dyn Fn(&str) -> Option<Doc>) -> Option<Doc> {
+    let read = reader(name);
     // "ethylacetate", "ethyl{[…]sulfanyl}acetate", "methyl-4-nitrobenzoate": an ester written
     // without its space. Read as it stands such a name is an anion's.
     if let Some(d) = read.as_ref().filter(|d| net_charge(d) < 0) {
@@ -171,7 +174,7 @@ pub fn name_to_structure_copied(name: &str) -> Option<Doc> {
             return Some(e);
         }
     }
-    read.or_else(|| ester_without_space(name)).or_else(|| crate::readfix::repairs(name).iter().find_map(|n| name_to_structure(n).filter(|d| net_charge(d) == 0 || !n.ends_with("ate")).or_else(|| ester_without_space(n)).or_else(|| name_to_structure(n))))
+    read.or_else(|| ester_without_space(name)).or_else(|| crate::readfix::repairs(name).iter().find_map(|n| reader(n).filter(|d| net_charge(d) == 0 || !n.ends_with("ate")).or_else(|| ester_without_space(n)).or_else(|| reader(n))))
 }
 
 fn net_charge(d: &Doc) -> i32 {
@@ -289,6 +292,24 @@ fn ester_alternatives(name: &str) -> Option<Doc> {
 /// "(1R*,2R*)-…", "(1RS,2RS)-…", "(±)-…", "trans-" for two groups on a ring) gives one
 /// enantiomer with the words "or enantiomer" or "and enantiomer" under it (P-93.1.2, P-93.1.3).
 pub fn name_to_structure(name: &str) -> Option<Doc> {
+    // (A name that could be any of several compounds is not drawn as one of them.)
+    if crate::readmarks::unclear(name) {
+        return None;
+    }
+    let d = crate::iupac::apart(|| crate::cip::without_ring_charges(|| name_to_structure_any(name)))?;
+    // The hydride of tin, lead, antimony or bismuth that the name is built on brings its hydrogens.
+    const HYDRIDES: [&str; 12] = ["stannan", "stannyl", "stannol", "stannox", "stannath", "plumban", "plumbyl", "plumbox", "stiban", "stibin", "stibon", "bismuthan"];
+    if !d.atoms.iter().any(|a| matches!(a.el, 50 | 51 | 82 | 83)) {
+        return Some(d);
+    }
+    let low = name.to_lowercase();
+    // (A λ mark gives the bonding number itself, "dimethyl-λ²-stannane", and a group named alone is
+    // a radical: "trimethylstannyl", "dimethylstannylidene".)
+    let marked = low.contains('λ') || low.contains("lambda") || low.contains("uide") || ["yl", "ylidene", "ylidyne", "radical"].iter().any(|e| low.trim_end().ends_with(e));
+    Some(if !marked && HYDRIDES.iter().any(|w| low.contains(w)) { formats::usual_h_stated(d) } else { d })
+}
+
+fn name_to_structure_any(name: &str) -> Option<Doc> {
     // The composite locants of a phane name ("1⁴"), written as plain numbers.
     if let Some(plain) = crate::phane::plain_locants(name) {
         return name_to_structure(&plain);
@@ -344,6 +365,13 @@ fn name_to_structure_stated(name: &str) -> Option<Doc> {
     }
     // A carbohydrate name (P-102): "β-D-glucopyranose", "methyl α-D-mannopyranoside".
     if let Some(d) = crate::carbohydrate::read(name) {
+        return Some(d);
+    }
+    if let Some(d) = crate::readmarks::alumane(name) {
+        return Some(d);
+    }
+    // "p-chlorophenylalanine", "nitrotyrosine": with the places they leave out.
+    if let Some(d) = crate::readmarks::amino_acid(name).and_then(|n| name_to_structure_stated(&n)) {
         return Some(d);
     }
     // D, L and DL before the name of an amino acid (P-103.1.3): "L-alanine", "DL-leucine".
@@ -1049,7 +1077,9 @@ fn name_to_structure_plain(name: &str) -> Option<Doc> {
     // A name in Russian: read through its English readings.
     let readings = crate::localname::english_readings(name);
     if !readings.is_empty() {
-        return readings.iter().find_map(|r| name_to_structure(r));
+        // (A reading with a letter of that alphabet left in it has not been understood, and
+        // would be read as the same name again.)
+        return readings.iter().filter(|r| !r.chars().any(|c| ('\u{0400}'..='\u{04FF}').contains(&c))).find_map(|r| name_to_structure(r));
     }
     if name.contains("hydr") {
         if let Some(d) = adduct_structure(name) {
@@ -1262,6 +1292,52 @@ fn cp_rings(d: &Doc) -> (Doc, HashSet<usize>) {
     (d, bonds)
 }
 
+/// The configuration that a wedged or hashed bond to a hydrogen atom shows in `d`, shown in
+/// `out`, the drawing without that atom, by a bond to another neighbour.
+fn keep_handedness(d: &Doc, out: &mut Doc, wedged: &[(usize, usize, usize)], new_place: &HashMap<usize, usize>) {
+    let before = crate::cip::arrangement(d);
+    let drawn = |x: &Doc, c: usize| x.bonds.iter().any(|b| b.a == c && matches!(b.stereo, Stereo::Wedge | Stereo::Hash));
+    for &(old, c, h) in wedged {
+        if drawn(out, c) {
+            continue;
+        }
+        let ring = crate::chem::ring_bonds(out, &crate::chem::sssr(out));
+        let mut free: Vec<usize> = (0..out.bonds.len()).filter(|&i| (out.bonds[i].a == c || out.bonds[i].b == c) && out.bonds[i].order == 1 && matches!(out.bonds[i].stereo, Stereo::None)).collect();
+        free.sort_by_key(|&i| {
+            let x = out.bonds[i].other(c);
+            (ring.contains(&i), drawn(out, x), out.neighbors(x).len(), x)
+        });
+        let set = |out: &mut Doc, i: usize, mark: Stereo| {
+            let b = &mut out.bonds[i];
+            if b.a != c {
+                std::mem::swap(&mut b.a, &mut b.b);
+            }
+            b.stereo = mark;
+        };
+        match before.get(&old) {
+            Some((ligands, clockwise)) => {
+                let now = ligands.map(|x| if x == h { crate::digraph::HYDROGEN } else { new_place.get(&x).copied().unwrap_or(x) });
+                'found: for i in free {
+                    let was = out.bonds[i].clone();
+                    for mark in [Stereo::Wedge, Stereo::Hash] {
+                        set(out, i, mark);
+                        if crate::cip::arrangement(out).get(&c).is_some_and(|x| crate::cip::same_arrangement(x, &(now, *clockwise))) {
+                            break 'found;
+                        }
+                    }
+                    out.bonds[i] = was;
+                }
+            }
+            // The end of an allene: its other group is on the other side.
+            None if free.len() == 1 && out.neighbors(c).len() == 2 => {
+                let away = d.find_bond(old, h).is_some_and(|i| matches!(d.bonds[i].stereo, Stereo::Hash));
+                set(out, free[0], if away { Stereo::Wedge } else { Stereo::Hash });
+            }
+            None => {}
+        }
+    }
+}
+
 /// The structure without hydrogen atoms drawn out (deuterium stays).
 fn without_drawn_h(d: &Doc) -> Option<Doc> {
     let plain_h = |i: usize| d.atoms[i].el == 1 && d.atoms[i].isotope == 0 && d.atoms[i].charge == 0 && d.neighbors(i).len() == 1 && d.atoms[d.neighbors(i)[0]].el != 1;
@@ -1269,7 +1345,192 @@ fn without_drawn_h(d: &Doc) -> Option<Doc> {
         return None;
     }
     let keep: std::collections::BTreeSet<usize> = (0..d.atoms.len()).filter(|&i| !plain_h(i)).collect();
-    Some(d.extract(&crate::doc::Selection { atoms: keep, ..Default::default() }))
+    // (A metal holds no hydrogens that are not stated.)
+    let on_metal: Vec<(usize, u8)> = keep
+        .iter()
+        .enumerate()
+        .filter(|&(_, &i)| crate::doc::is_metal_el(d.atoms[i].el) && d.atoms[i].label.is_none())
+        .map(|(k, &i)| (k, d.neighbors(i).iter().filter(|&&h| plain_h(h)).count() as u8 + d.atoms[i].hydrogens.unwrap_or(0)))
+        .filter(|x| x.1 > 0)
+        .collect();
+    // (All the hydrogen atoms of each other atom: two that are drawn on the arsenic atom of
+    // trimethyl-λ⁵-arsane are more than its usual three bonds leave room for.)
+    let others: Vec<(usize, i32)> = keep
+        .iter()
+        .enumerate()
+        .filter(|&(_, &i)| !crate::doc::is_metal_el(d.atoms[i].el) && d.atoms[i].label.is_none())
+        .map(|(k, &i)| (k, d.neighbors(i).iter().filter(|&&h| plain_h(h)).count() as i32, d.implicit_h(i)))
+        .filter(|x| x.1 > 0)
+        .map(|x| (x.0, x.1 + x.2))
+        .collect();
+    // A wedged or hashed bond to a hydrogen atom that is drawn: the atom it is on, before and
+    // after, with the hydrogen atom.
+    let wedged: Vec<(usize, usize, usize)> = d
+        .bonds
+        .iter()
+        .filter(|b| matches!(b.stereo, Stereo::Wedge | Stereo::Hash) && plain_h(b.b) && !plain_h(b.a))
+        .filter_map(|b| Some((b.a, keep.iter().position(|&i| i == b.a)?, b.b)))
+        .collect();
+    // (A wavy bond to one beside a double bond leaves open which of E and Z it is.)
+    let waved: Vec<usize> = d
+        .bonds
+        .iter()
+        .filter(|b| matches!(b.stereo, Stereo::Wavy) && plain_h(b.a) != plain_h(b.b))
+        .map(|b| if plain_h(b.a) { b.b } else { b.a })
+        .filter_map(|c| keep.iter().position(|&i| i == c))
+        .collect();
+    let new_place: HashMap<usize, usize> = if wedged.is_empty() { HashMap::new() } else { keep.iter().enumerate().map(|(k, &i)| (i, k)).collect() };
+    let mut out = d.extract(&crate::doc::Selection { atoms: keep, ..Default::default() });
+    if !wedged.is_empty() {
+        keep_handedness(d, &mut out, &wedged, &new_place);
+    }
+    for c in waved {
+        let at = |b: &crate::doc::Bond| b.a == c || b.b == c;
+        if out.bonds.iter().any(|b| at(b) && b.order == 2) && !out.bonds.iter().any(|b| at(b) && matches!(b.stereo, Stereo::Wavy)) {
+            if let Some(b) = out.bonds.iter_mut().find(|b| at(b) && b.order == 1) {
+                b.stereo = Stereo::Wavy;
+            }
+        }
+    }
+    for (k, h) in on_metal {
+        out.atoms[k].hydrogens = Some(h);
+    }
+    for (k, h) in others {
+        if out.implicit_h(k) != h {
+            out.atoms[k].hydrogens = u8::try_from(h).ok();
+        }
+    }
+    Some(out)
+}
+
+/// Whether a carbon, boron, oxygen or fluorine atom has more bonds than it can have: no name says
+/// such a drawing. (Beside a metal the bonds of a ligand are counted another way.)
+fn overbonded(d: &Doc) -> bool {
+    let bonds = |i: usize| d.bond_order_sum(i) + d.atoms[i].radical as i32;
+    !crate::complex::has_metal(d)
+        && (0..d.atoms.len()).any(|i| {
+            let a = &d.atoms[i];
+            let most = match (a.el, a.charge) {
+                (5, 0) => 3,
+                (6, 0) => 4,
+                // (With its hydrogens: CH₅⁺ is no methylium ion.)
+                (6, 1) if a.hydrogens.is_some_and(|h| bonds(i) + h as i32 > 3) => return !(d.atoms.len() == 1 && matches!(a.hydrogens, Some(4 | 5))),
+                (6, 1 | -1) => 3,
+                (8, 0) => 2,
+                (8, 1) => 3,
+                (8, -1) => 1,
+                (9, 0) => 1,
+                _ => return false,
+            };
+            a.label.is_none() && bonds(i) > most
+        })
+}
+
+/// A nitro group, an azide, a diazo compound or an N-oxide drawn with five bonds on the nitrogen
+/// atom, redrawn with its charges: "N(=O)=O" as "[N+](=O)[O-]", "N=N#N" as "N=[N+]=[N-]".
+fn five_bonded_nitrogen(d: &Doc) -> Option<Doc> {
+    let mut out = d.clone();
+    let mut any = false;
+    for i in 0..d.atoms.len() {
+        let a = &d.atoms[i];
+        if a.el != 7 || a.charge != 0 || a.radical != 0 || a.label.is_some() {
+            continue;
+        }
+        let bonds: Vec<usize> = (0..d.bonds.len()).filter(|&k| d.bonds[k].a == i || d.bonds[k].b == i).collect();
+        if bonds.iter().map(|&k| d.bonds[k].order as i32).sum::<i32>() != 5 {
+            continue;
+        }
+        // The end that takes the electrons: an oxygen atom, or the last nitrogen atom of a row.
+        let end = |el: u8, order: u8| {
+            bonds.iter().copied().find(|&k| {
+                let y = d.bonds[k].other(i);
+                let e = &d.atoms[y];
+                d.bonds[k].order == order && e.el == el && e.charge == 0 && e.radical == 0 && e.label.is_none() && d.neighbors(y).len() == 1
+            })
+        };
+        let Some(k) = end(8, 2).or_else(|| end(7, 3)) else { continue };
+        let y = d.bonds[k].other(i);
+        out.bonds[k].order -= 1;
+        out.atoms[y].charge = -1;
+        out.atoms[i].charge = 1;
+        any = true;
+    }
+    any.then_some(out)
+}
+
+/// A drawing whose charges stand where they usually do not: a phosphane oxide as P⁺–O⁻, a
+/// sulfone as S²⁺ with two O⁻ and perchlorate as Cl³⁺ with four, all of which are drawn with
+/// double bonds; an isocyanide without its charges, "CN#C"; a diazo compound as C⁻–N⁺≡N.
+/// (A sulfoxide drawn as S⁺–O⁻ is taken care of where it is named.)
+pub(crate) fn usual_charges(d: &Doc) -> Option<Doc> {
+    let plain = |i: usize| d.atoms[i].label.is_none() && d.atoms[i].radical == 0;
+    if !d.atoms.iter().any(|a| a.charge > 0) && !d.bonds.iter().any(|b| b.order == 3) {
+        return None;
+    }
+    let mut out = d.clone();
+    let mut any = false;
+    for i in (0..d.atoms.len()).filter(|&i| plain(i)) {
+        let on: Vec<usize> = (0..d.bonds.len()).filter(|&k| d.bonds[k].a == i || d.bonds[k].b == i).collect();
+        let sum: i32 = on.iter().map(|&k| d.bonds[k].order as i32).sum();
+        let q = d.atoms[i].charge as i32;
+        let most = match d.atoms[i].el {
+            15 | 33 | 51 => 5,
+            16 | 34 | 52 => 6,
+            17 | 35 | 53 => 7,
+            7 => 0,
+            _ => continue,
+        };
+        if most > 0 {
+            let ends: Vec<usize> = on
+                .iter()
+                .copied()
+                .filter(|&k| {
+                    let y = d.bonds[k].other(i);
+                    let few = d.neighbors(y).len();
+                    d.bonds[k].order == 1 && d.atoms[y].charge == -1 && plain(y) && (matches!(d.atoms[y].el, 8 | 16 | 34 | 52) && few == 1 || d.atoms[y].el == 7 && few <= 2)
+                })
+                .collect();
+            let sulfoxide = d.atoms[i].el == 16 && q == 1 && sum == 3 && ends.iter().any(|&k| d.atoms[d.bonds[k].other(i)].el == 8);
+            if q <= 0 || (ends.len() as i32) < q || sum + q > most || sulfoxide {
+                continue;
+            }
+            // (An oxygen atom before the others: P(=O)–S⁻ and P(=S)–O⁻ are one ion. A nitrogen
+            // atom last, which keeps its charge in the ion of a sulfonamide.)
+            let mut ends = ends;
+            ends.sort_by_key(|&k| match d.atoms[d.bonds[k].other(i)].el {
+                7 => u8::MAX,
+                el => el,
+            });
+            for &k in ends.iter().take(q as usize) {
+                out.bonds[k].order = 2;
+                out.atoms[d.bonds[k].other(i)].charge = 0;
+            }
+            out.atoms[i].charge = 0;
+            any = true;
+            continue;
+        }
+        let Some(&t) = on.iter().find(|&&k| d.bonds[k].order == 3) else { continue };
+        let end = d.bonds[t].other(i);
+        if on.len() != 2 || sum != 4 || d.neighbors(end).len() != 1 || !plain(end) || d.atoms[end].charge != 0 {
+            continue;
+        }
+        if q == 0 && d.atoms[end].el == 6 && d.atoms[end].hydrogens.is_none() {
+            out.atoms[i].charge = 1;
+            out.atoms[end].charge = -1;
+            any = true;
+        }
+        let Some(&s) = on.iter().find(|&&k| k != t) else { continue };
+        let c = d.bonds[s].other(i);
+        if q == 1 && d.atoms[end].el == 7 && d.atoms[c].el == 6 && d.atoms[c].charge == -1 && plain(c) {
+            out.bonds[s].order = 2;
+            out.bonds[t].order = 2;
+            out.atoms[c].charge = 0;
+            out.atoms[c].hydrogens = None;
+            out.atoms[end].charge = -1;
+            any = true;
+        }
+    }
+    any.then_some(out)
 }
 
 /// Other charge-separated (resonance) forms of a structure, the anion moved along
@@ -1359,6 +1620,11 @@ pub(crate) fn same_structure(a: &Doc, b: &Doc) -> bool {
         if same_structure_inner(a2, b2) {
             return true;
         }
+    }
+    // Nor do P⁺–O⁻ and P=O differ, or the two ways to draw an isocyanide.
+    let (ua, ub) = (usual_charges(a), usual_charges(b));
+    if ua.is_some() || ub.is_some() {
+        return same_structure(ua.as_ref().unwrap_or(a), ub.as_ref().unwrap_or(b));
     }
     // S⁺–O⁻ and S=O are one compound.
     let sa = crate::iupac::neutral_sulfoxide(a);
@@ -1503,6 +1769,13 @@ fn same_structure_drawn(a: &Doc, b: &Doc) -> bool {
         return same_structure_drawn(&a2, b);
     }
     if let Some(b2) = without_drawn_h(b) {
+        return same_structure_drawn(a, &b2);
+    }
+    // (Tin drawn without its hydrogens and with them is one compound.)
+    if let Some(a2) = crate::formats::usual_h_unsaid(a) {
+        return same_structure_drawn(&a2, b);
+    }
+    if let Some(b2) = crate::formats::usual_h_unsaid(b) {
         return same_structure_drawn(a, &b2);
     }
     if a.atoms.len() != b.atoms.len() || a.bonds.len() != b.bonds.len() {
@@ -1653,6 +1926,11 @@ fn binary_name(d: &Doc) -> Option<String> {
     // A ring drawn with nothing on it is a parent hydride and is named as one
     // ("1,3,5,2,4,6-triazatriphosphinine", P-22.2.6), not from its formula.
     let n = e.atoms.len();
+    // So is methane with four halogen atoms: "tetrabromomethane".
+    let methane = |i: usize| e.atoms[i].el == 6 && e.degree(i) == 4 && e.neighbors(i).iter().all(|&x| matches!(e.atoms[x].el, 9 | 17 | 35 | 53) && e.degree(x) == 1);
+    if n == 5 && (0..n).any(methane) {
+        return None;
+    }
     if n >= 3 && e.bonds.len() == n && (0..n).all(|i| e.degree(i) == 2) && crate::iupac::structure_to_name(&e).is_some() {
         return None;
     }
@@ -1668,7 +1946,11 @@ fn inorganic_name(d: &Doc) -> Option<String> {
     if e.fragments().len() != 1 || (e.atoms.len() > 2 && e.atoms.iter().any(|a| a.radical != 0)) {
         return None;
     }
-    crate::salts::inorganic_formula(&e).and_then(|f| crate::inorganic::formula_name(&f)).filter(|n| !n.contains(" or "))
+    // A formula does not tell a peroxide from its isomer: with two oxygen atoms joined the name
+    // must come back as the same structure ("hydrogen peroxide", but not "sulfuric acid" for HOO–SO–OH).
+    let peroxide = e.bonds.iter().any(|b| e.atoms[b.a].el == 8 && e.atoms[b.b].el == 8);
+    let same = |n: &String| name_to_structure(n).is_some_and(|b| same_structure(&formats::expand_labels(&b), &e));
+    crate::salts::inorganic_formula(&e).and_then(|f| crate::inorganic::formula_name(&f)).filter(|n| !n.contains(" or ")).filter(|n| !peroxide || same(n))
 }
 
 /// The name before salts and inorganic formulae are considered.
@@ -1707,7 +1989,7 @@ const WATERS: [&str; 7] = ["", "hydrate", "dihydrate", "trihydrate", "tetrahydra
 const TIMES: [&str; 11] = ["", "", "di", "tri", "tetra", "penta", "hexa", "hepta", "octa", "nona", "deca"];
 
 /// The name of what is drawn: one structure, or several named together (ions drawn apart
-/// as a salt, a ferrocene drawn as Fe²⁺ and two rings, "zinc chloride—ethanol (1/1)").
+/// as a salt, a ferrocene drawn as Fe²⁺ and two rings, "ethanol—zinc chloride (1/1)").
 pub(crate) fn name_together(d: &Doc) -> Option<String> {
     if d.fragments().len() > 1 {
         crate::salts::structure_name(d).or_else(|| ionic_ferrocene(&crate::formats::expand_labels(d))).or_else(|| adduct_name(d)).or_else(|| structure_names(d).0)
@@ -1762,8 +2044,51 @@ pub fn adduct_name(d: &Doc) -> Option<String> {
     Some(name)
 }
 
+/// The parts of a mixture, each with its name and how many there are, in the order the name
+/// cites them (P-14.8, P-68.1.6): ions and organic salts, then organic compounds by the seniority
+/// of their classes and parents, then inorganic ones, the fewer first; Lewis acids after what
+/// they are joined to, and water last.
+fn cited(mut parts: Vec<(String, usize, Doc)>) -> Option<String> {
+    if parts.len() < 2 {
+        return None;
+    }
+    let key = |(name, count, d): &(String, usize, Doc)| {
+        let charge: i32 = d.atoms.iter().map(|a| a.charge as i32).sum();
+        // (A salt is one part of the mixture: an organic one where its carbon has hydrogen or
+        // another carbon on it, so no carbonate or cyanide.)
+        let salt = d.fragments().len() > 1;
+        let organic = (0..d.atoms.len()).any(|i| d.atoms[i].el == 6 && (!salt || d.implicit_h(i) > 0 || d.neighbors(i).iter().any(|&j| d.atoms[j].el == 6)));
+        // A boron, aluminium, gallium or indium atom with three bonds and no lone pair beside it.
+        let acceptor = (0..d.atoms.len()).any(|i| {
+            let n = d.neighbors(i);
+            [5, 13, 31, 49].contains(&d.atoms[i].el) && d.atoms[i].charge == 0 && n.len() + d.implicit_h(i) as usize == 3 && n.iter().all(|&x| matches!(d.atoms[x].el, 1 | 6 | 9 | 17 | 35 | 53))
+        });
+        let ion = match charge {
+            _ if salt => 0,
+            ..0 => 0,
+            1.. => 1,
+            0 => 2,
+        };
+        let rank = if organic && !salt { crate::iupac::seniority(d, name) } else { Vec::new() };
+        (name == "water", acceptor, !organic, ion, std::cmp::Reverse(rank), if organic { 0 } else { *count })
+    };
+    let mut keyed: Vec<_> = parts.drain(..).map(|p| (key(&p), p)).collect();
+    keyed.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| crate::iupac::name_cmp(&a.1 .0, &b.1 .0)));
+    // The salt of an organic cation stands in marks of its own: "{piperazin-1-ium …carboxylate}—
+    // ethyl acetate—dichloromethane (1/1/1)" (P-14.8.1).
+    let names: Vec<String> = keyed
+        .iter()
+        .map(|(_, (n, _, d))| {
+            let organic = d.fragments().iter().any(|f| f.iter().any(|&i| d.atoms[i].el == 6) && f.iter().map(|&i| d.atoms[i].charge as i32).sum::<i32>() > 0);
+            if d.fragments().len() > 1 && organic { crate::iupac::enclosed(n) } else { n.clone() }
+        })
+        .collect();
+    let ratio: Vec<String> = keyed.iter().map(|p| p.1 .1.to_string()).collect();
+    Some(format!("{} ({})", names.join("—"), ratio.join("/")))
+}
+
 /// Two or more compounds drawn together and not a salt (an acid with a base, a cocrystal):
-/// "A—B (1/1)", like compounds counted ("A—B (1/2)"), in the order drawn (P-14.? adducts).
+/// "A—B (1/1)", like compounds counted ("A—B (1/2)").
 pub fn mixture_name(d: &Doc) -> Option<String> {
     mixture_name_with(d, false)
 }
@@ -1775,7 +2100,7 @@ fn mixture_name_with(d: &Doc, charged: bool) -> Option<String> {
     if frags.len() < 2 || frags.len() > 6 {
         return None;
     }
-    let mut parts: Vec<(String, usize)> = Vec::new();
+    let mut parts: Vec<(String, usize, Doc)> = Vec::new();
     for f in &frags {
         let part = d.extract(&crate::doc::Selection { atoms: f.iter().copied().collect(), ..Default::default() });
         if !charged && part.atoms.iter().map(|a| a.charge as i32).sum::<i32>() != 0 {
@@ -1785,42 +2110,94 @@ fn mixture_name_with(d: &Doc, charged: bool) -> Option<String> {
         let n = sys.or(trivial)?;
         match parts.iter_mut().find(|p| p.0 == n) {
             Some(p) => p.1 += 1,
-            None => parts.push((n, 1)),
+            None => parts.push((n, 1, part)),
         }
     }
-    if parts.len() < 2 {
-        return None;
-    }
-    let names: Vec<&str> = parts.iter().map(|p| p.0.as_str()).collect();
-    let ratio: Vec<String> = parts.iter().map(|p| p.1.to_string()).collect();
-    Some(format!("{} ({})", names.join("—"), ratio.join("/")))
+    cited(parts)
 }
 
-/// The ions of a drawing as one salt, beside its neutral molecules: "zinc chloride—ethanol (1/1)".
+/// The ions of a drawing as one salt, beside its neutral molecules: "ethanol—zinc chloride (1/1)",
+/// "(1-methylpyridin-1-ium bromide)—ethanol (1/1)".
 fn salt_with_molecules(d: &Doc) -> Option<String> {
     let frags = d.fragments();
     let charge = |f: &Vec<usize>| f.iter().map(|&i| d.atoms[i].charge as i32).sum::<i32>();
-    let ions: Vec<usize> = frags.iter().filter(|f| charge(f) != 0).flatten().copied().collect();
+    let ions: Vec<&Vec<usize>> = frags.iter().filter(|f| charge(f) != 0).collect();
     let molecules: Vec<&Vec<usize>> = frags.iter().filter(|f| charge(f) == 0).collect();
-    if ions.is_empty() || molecules.is_empty() || ions.iter().map(|&i| d.atoms[i].charge as i32).sum::<i32>() != 0 {
+    if ions.is_empty() || molecules.is_empty() || molecules.len() > 6 || ions.iter().map(|f| charge(f)).sum::<i32>() != 0 {
         return None;
     }
     let pick = |atoms: &[usize]| d.extract(&crate::doc::Selection { atoms: atoms.iter().copied().collect(), ..Default::default() });
-    let salt = crate::salts::structure_name(&pick(&ions))?;
-    let mut parts: Vec<(String, usize)> = vec![(salt, 1)];
+    // The ions of one kind together; the salt is drawn as many times as their numbers have in
+    // common.
+    let mut kinds: Vec<(Doc, Vec<&Vec<usize>>)> = Vec::new();
+    for f in &ions {
+        let one = pick(f);
+        match kinds.iter_mut().find(|k| same_structure(&k.0, &one)) {
+            Some(k) => k.1.push(f),
+            None => kinds.push((one, vec![f])),
+        }
+    }
+    let units = kinds.iter().fold(0, |g, k| {
+        let (mut a, mut b) = (g, k.1.len());
+        while b > 0 {
+            (a, b) = (b, a % b);
+        }
+        a
+    });
+    let unit: Vec<usize> = kinds.iter().flat_map(|k| k.1[..k.1.len() / units].iter()).flat_map(|f| f.iter().copied()).collect();
+    let salt = pick(&unit);
+    let mut parts: Vec<(String, usize, Doc)> = vec![(crate::salts::structure_name(&salt)?, units, salt)];
     for f in molecules {
-        let (sys, trivial) = structure_names(&pick(f));
+        let part = pick(f);
+        let (sys, trivial) = structure_names(&part);
         let n = sys.or(trivial)?;
         match parts.iter_mut().find(|p| p.0 == n) {
             Some(p) => p.1 += 1,
-            None => parts.push((n, 1)),
+            None => parts.push((n, 1, part)),
         }
     }
-    let names: Vec<&str> = parts.iter().map(|p| p.0.as_str()).collect();
-    let ratio: Vec<String> = parts.iter().map(|p| p.1.to_string()).collect();
-    let name = format!("{} ({})", names.join("—"), ratio.join("/"));
+    let name = cited(parts)?;
     let back = name_to_structure(&name)?;
     same_structure(&formats::expand_labels(&back), &formats::expand_labels(d)).then_some(name)
+}
+
+/// Of a drawing with two or more kinds of ions or molecules, each drawn as often as a common
+/// multiple of its number, the parts of one unit. None where the numbers have no common divisor.
+fn one_unit(d: &Doc) -> Option<Doc> {
+    let frags = d.fragments();
+    if frags.len() < 4 || frags.len() > 60 {
+        return None;
+    }
+    let mut kinds: Vec<(Doc, Vec<char>, Vec<&Vec<usize>>)> = Vec::new();
+    for f in &frags {
+        let part = d.extract(&crate::doc::Selection { atoms: f.iter().copied().collect(), ..Default::default() });
+        let part = formats::expand_labels(&part);
+        let mut letters: Vec<char> = crate::cip::descriptors(&part).all().copied().collect();
+        letters.sort();
+        let alike = |k: &(Doc, Vec<char>, Vec<&Vec<usize>>)| {
+            k.0.atoms.len() == part.atoms.len()
+                && k.1 == letters
+                && same_structure(&k.0, &part)
+                // (With several centres the letters alone do not say where they stand.)
+                && (letters.len() < 2 || structure_names(&k.0).0 == structure_names(&part).0)
+        };
+        match kinds.iter_mut().find(|k| alike(k)) {
+            Some(k) => k.2.push(f),
+            None => kinds.push((part, letters, vec![f])),
+        }
+    }
+    let units = kinds.iter().fold(0, |g, k| {
+        let (mut a, mut b) = (g, k.2.len());
+        while b > 0 {
+            (a, b) = (b, a % b);
+        }
+        a
+    });
+    if kinds.len() < 2 || units < 2 {
+        return None;
+    }
+    let atoms = kinds.iter().flat_map(|k| k.2[..k.2.len() / units].iter()).flat_map(|f| f.iter().copied()).collect();
+    Some(d.extract(&crate::doc::Selection { atoms, ..Default::default() }))
 }
 
 /// The structure of "A—B (1/1)".
@@ -1832,7 +2209,7 @@ fn mixture_structure(name: &str) -> Option<Doc> {
     // (With no proportions given, one of each.)
     let (body, counts) = given.unwrap_or_else(|| (name.trim(), vec![1; name.split('—').count()]));
     // "{piperazin-1-ium …carboxylate}—ethyl acetate": a salt in enclosing marks of its own.
-    let names: Vec<&str> = body.split('—').map(|n| n.trim()).map(|n| n.strip_prefix('{').and_then(|x| x.strip_suffix('}')).unwrap_or(n)).collect();
+    let names: Vec<&str> = body.split('—').map(|n| n.trim()).map(|n| crate::iupac::enclosure_inner(n).filter(|x| x.contains(' ')).unwrap_or(n)).collect();
     if names.len() != counts.len() || names.len() < 2 {
         return None;
     }
@@ -2143,6 +2520,36 @@ fn hydrogen_ion_name(d: &Doc) -> Option<&'static str> {
         (-1, 3) => "tritide",
         _ => return None,
     })
+}
+
+/// The hydride of tin, lead, antimony or bismuth drawn alone, "stannane", and that of one atom
+/// with more hydrogens than its element usually has, "λ⁵-phosphane" (P-14.1, P-21.1). (The others
+/// are named as usual substances: "hydrogen sulfide".)
+fn one_atom_hydride(d: &Doc) -> Option<String> {
+    let [a] = &d.atoms[..] else { return None };
+    if a.charge != 0 || a.radical != 0 || a.isotope != 0 || a.label.is_some() {
+        return None;
+    }
+    let (word, usual) = match a.el {
+        50 => ("stannane", 4),
+        82 => ("plumbane", 4),
+        51 => ("stibane", 3),
+        83 => ("bismuthane", 3),
+        15 => ("phosphane", 3),
+        33 => ("arsane", 3),
+        16 => ("sulfane", 2),
+        34 => ("selane", 2),
+        52 => ("tellane", 2),
+        53 => ("iodane", 1),
+        35 => ("bromane", 1),
+        17 => ("chlorane", 1),
+        _ => return None,
+    };
+    let h = d.implicit_h(0);
+    if h == usual {
+        return matches!(a.el, 50 | 51 | 82 | 83).then(|| word.to_string());
+    }
+    (h > usual && h <= 8 && (h - usual) % 2 == 0).then(|| format!("λ{}-{word}", "⁰¹²³⁴⁵⁶⁷⁸".chars().nth(h as usize).unwrap_or('⁰')))
 }
 
 /// A salt whose ions carry their nuclides before their own words: "(¹⁵N)ammonium nitrate",
@@ -2577,7 +2984,7 @@ pub fn structure_names(d: &Doc) -> (Option<String>, Option<String>) {
 }
 
 fn structure_names_whole(d: &Doc) -> (Option<String>, Option<String>) {
-    if d.atoms.is_empty() {
+    if d.atoms.is_empty() || overbonded(d) {
         return (None, None);
     }
     // The words "or enantiomer" or "and enantiomer" beside the drawing: "rel-" or "rac-" before
@@ -2595,13 +3002,30 @@ fn structure_names_whole(d: &Doc) -> (Option<String>, Option<String>) {
     if let Some(d2) = without_drawn_h(d) {
         return structure_names(&d2);
     }
+    // Those written on tin, lead, antimony or bismuth fill its usual bonding number unsaid.
+    if let Some(d2) = crate::formats::usual_h_unsaid(d) {
+        return structure_names(&d2);
+    }
+    // A nitro group drawn with two double bonds is the same group.
+    if let Some(d2) = five_bonded_nitrogen(d) {
+        return structure_names(&d2);
+    }
+    // So are P⁺–O⁻ and P=O, and the ways to draw an isocyanide.
+    if let Some(d2) = usual_charges(d) {
+        return structure_names(&d2);
+    }
+    // Ions or molecules drawn in the same numbers several times over: the name is that of the
+    // smallest numbers, "sodium chloride" for two of each, "ethanol—pyridine (1/1)" for four.
+    if let Some(d2) = one_unit(d) {
+        return structure_names(&d2);
+    }
     // A labelled metal or one-atom ion ("[⁶⁴Cu]copper(II) chloride", "sodium [¹³¹I]iodide"):
     // the name without the label, the nuclide put before the element's word.
     if let Some(n) = labelled_ion_name(d) {
         return (Some(n), None);
     }
-    if let Some(n) = hydrogen_ion_name(d) {
-        return (Some(n.to_string()), None);
+    if let Some(n) = hydrogen_ion_name(d).map(str::to_string).or_else(|| one_atom_hydride(d)) {
+        return (Some(n), None);
     }
     // A labelled molecule named from its formula: "(²H₂)water", "(¹³C)carbon dioxide".
     if let Some(n) = labelled_formula_name(d) {
@@ -2629,6 +3053,12 @@ fn structure_names_whole(d: &Doc) -> (Option<String>, Option<String>) {
     // A metal complex drawn beside another molecule counts too ("…—(…ylidene)gold(I) (1/1)"),
     // but not a lone metal ion (ionic ferrocenes, salts).
     let lone_metal = d.atoms.iter().enumerate().any(|(i, a)| crate::complex::is_metal(a.el) && d.neighbors(i).is_empty());
+    // A salt beside a neutral molecule: "ethanol—zinc chloride (1/1)".
+    if d.fragments().len() > 2 {
+        if let Some(n) = salt_with_molecules(d) {
+            return (Some(n), None);
+        }
+    }
     if d.fragments().len() > 1 && !lone_metal {
         if let Some(n) = mixture_name_with(d, true) {
             return (Some(n), None);
@@ -2646,12 +3076,6 @@ fn structure_names_whole(d: &Doc) -> (Option<String>, Option<String>) {
     }
     if i.is_some() || t.is_some() {
         return (i, t);
-    }
-    // A salt of a metal ion beside a neutral molecule: "zinc chloride—… (1/1)".
-    if d.fragments().len() > 1 && lone_metal {
-        if let Some(n) = salt_with_molecules(d) {
-            return (Some(n), None);
-        }
     }
     // A lone anion that only the salt namer has words for ("…methanethiolate").
     if d.fragments().len() == 1 {
@@ -2883,16 +3307,8 @@ fn hydrocarbon_name(d: &Doc) -> Option<String> {
 
 fn first_alpha_locant(subs: &[(usize, String)]) -> usize {
     let mut s: Vec<&(usize, String)> = subs.iter().collect();
-    s.sort_by(|a, b| alpha_key(&a.1).cmp(&alpha_key(&b.1)));
+    s.sort_by(|a, b| crate::iupac::alpha_cmp(&a.1, &b.1));
     s.first().map(|x| x.0).unwrap_or(0)
-}
-
-fn alpha_key(name: &str) -> String {
-    let mut s = crate::localname::spelling(name);
-    for p in ["(", "tert-", "sec-", "terc-", "трет-", "втор-"] {
-        s = s.trim_start_matches(p).to_string();
-    }
-    s
 }
 
 /// Longest chain in a tree; picks the one with most substituents, then lowest locants.
@@ -3039,7 +3455,7 @@ fn assemble(subs: &[(usize, String)], parent: &str) -> String {
             None => groups.push((n.clone(), vec![*l])),
         }
     }
-    groups.sort_by(|a, b| alpha_key(&a.0).cmp(&alpha_key(&b.0)));
+    groups.sort_by(|a, b| crate::iupac::alpha_cmp(&a.0, &b.0));
     let parts: Vec<String> = groups
         .into_iter()
         .map(|(n, mut l)| {

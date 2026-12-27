@@ -1108,14 +1108,15 @@ fn build(d: &Doc, atoms: &[usize], mut systems: Vec<Vec<usize>>, joined: &dyn Fn
             hs.push(v.iter().map(|x| x / 4096).collect());
             hs.push(v);
         }
-        if !cyclic {
+        // (Rows are compared by the numbering each of them really has.)
+        let row_key = (!cyclic).then(|| {
             // (d) the senior ring systems' nodes, (e) all of them, (f) as cited, (g) the places
             // as one set, (h) as cited, (i) the number of heteroatoms, (j) by element.
             let small = |v: &[usize]| v.iter().map(|&x| x as u32).collect::<Vec<u32>>();
             let mut places: Vec<u32> = sets.iter().flatten().copied().collect();
             places.sort_unstable();
             let cited: Vec<u32> = by_kind.iter().flatten().flat_map(|&k| cited_keys[k].clone()).collect();
-            let key = vec![
+            vec![
                 small(&nodes[0]),
                 small(&all),
                 nodes.iter().flat_map(|v| small(v)).collect(),
@@ -1123,18 +1124,19 @@ fn build(d: &Doc, atoms: &[usize], mut systems: Vec<Vec<usize>>, joined: &dyn Fn
                 cited,
                 vec![u32::MAX - hetero.len() as u32],
                 table.iter().map(|h| u32::MAX - hetero.iter().filter(|x| x.1 == h.0).count() as u32).collect(),
-            ];
-            row_keys.push(key);
-        }
+            ]
+        });
         let rank: Rank = (all, nodes, set_keys, single, row, hs);
         match low.as_ref().map(|b| rank.cmp(b)) {
             Some(std::cmp::Ordering::Greater) => continue,
             Some(std::cmp::Ordering::Equal) => {}
             _ => {
                 ways.clear();
+                row_keys.clear();
                 low = Some(rank.clone());
             }
         }
+        row_keys.extend(row_key);
         ways.push((rank, Way { at, maps: kept, cited }));
     }
     if let Some(k) = row_keys.into_iter().min() {
@@ -1298,6 +1300,21 @@ impl Row {
     }
     pub fn in_chain(&self, a: usize) -> bool {
         self.chain.contains(&a)
+    }
+    /// The groups on the row, as far as they decide which row is the parent: in an assembly of
+    /// like ring systems their number comes right after the length (P-28.6), in any other row
+    /// only after the places at which its rings are joined (P-44.2.2.2.6, P-45.2.1).
+    pub fn groups_of_an_assembly(&self, d: &Doc) -> usize {
+        let kind = |s: &[usize]| {
+            let mut v: Vec<u8> = s.iter().map(|&a| d.atoms[a].el).collect();
+            v.sort_unstable();
+            v
+        };
+        if !self.chain.is_empty() || self.systems.iter().any(|s| kind(s) != kind(&self.systems[0])) {
+            return 0;
+        }
+        let own = self.atoms();
+        own.iter().map(|&a| d.neighbors(a).iter().filter(|b| !own.contains(b)).count()).sum()
     }
     /// Whether a chain atom of the row belongs to an acid derivative, "–CO–O–", "–NH–CO–NH–".
     pub fn acid_derivative(&self, d: &Doc) -> bool {
@@ -1546,6 +1563,9 @@ mod tests {
             ("CC(=O)Oc1ccc(cc1)Cc1ccc(cc1)Cc1ccc(cc1)Cc1ccccc1", "1,7(1),3,5(1,4)-tetrabenzenaheptaphan-1⁴-yl acetate"),
             // Seven like rings joined directly, where six are an assembly (P-28.5).
             ("c1ccccc1-c1ccc(cc1)-c1ccc(cc1)-c1ccc(cc1)-c1ccc(cc1)-c1ccc(cc1)-c1ccccc1", "1,7(1),2,3,4,5,6(1,4)-heptabenzenaheptaphane"),
+            // Of two such rows of one length the one with more groups on it (P-28.6), though the
+            // other joins its rings at lower places.
+            ("c1(-c2ccc(-c3ccc(-c4ccccc4)cc3)cc2)c(-c2ccc(-c3ccc(-c4ccccc4)cc3)cc2)cc(-c2ccc(-c3ccc(-c4ccccc4)cc3)c(-c3ccccc3)c2)cc1", "3²-phenyl-4⁴-([1¹,2¹:2⁴,3¹-terphenyl]-1⁴-yl)-1,7(1),2,3,5,6(1,4),4(1,3)-heptabenzenaheptaphane"),
         ] {
             assert_eq!(named(smiles).as_deref(), Some(name), "{smiles}");
             let back = names::name_to_structure(name).unwrap_or_else(|| panic!("{name}"));

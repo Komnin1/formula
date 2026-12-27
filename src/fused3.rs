@@ -257,7 +257,7 @@ const HYDROCARBONS: [&str; 48] = [
 
 /// A component's seniority with its orientation counted in: `row` is the number of its rings in a
 /// horizontal row (P-25.3.1.3 (g)), `name` its retained name, for the list of hydrocarbons.
-pub(crate) fn seniority_oriented(els: &[u8], sizes: &[usize], hetero_locs: Vec<u32>, row: usize, name: &str) -> Senior {
+pub(crate) fn seniority_oriented(els: &[u8], sizes: &[usize], hetero_locs: Vec<(u8, u32)>, row: usize, name: &str) -> Senior {
     let mut s = seniority(els, sizes, hetero_locs);
     let bare = name.rsplit("H-").next().unwrap_or(name);
     let rank = HYDROCARBONS.iter().position(|h| *h == bare).map(|p| -(p as i32)).unwrap_or(-100);
@@ -265,7 +265,8 @@ pub(crate) fn seniority_oriented(els: &[u8], sizes: &[usize], hetero_locs: Vec<u
     s
 }
 
-pub(crate) fn seniority(els: &[u8], sizes: &[usize], hetero_locs: Vec<u32>) -> Senior {
+/// `hetero_locs`: the heteroatoms with their locants.
+pub(crate) fn seniority(els: &[u8], sizes: &[usize], hetero_locs: Vec<(u8, u32)>) -> Senior {
     let has_n = els.contains(&7);
     let first = HETERO.iter().position(|h| els.contains(&h.0)).map(|p| -(p as i32)).unwrap_or(-100);
     let hetero = els.iter().filter(|&&e| e != C).count();
@@ -273,8 +274,15 @@ pub(crate) fn seniority(els: &[u8], sizes: &[usize], hetero_locs: Vec<u32>) -> S
     let counts: Vec<usize> = HETERO.iter().map(|h| els.iter().filter(|&&e| e == h.0).count()).collect();
     let mut sz = sizes.to_vec();
     sz.sort_by(|a, b| b.cmp(a));
-    let mut locs = hetero_locs;
+    // The locants of the heteroatoms together, then in the order of the heteroatoms:
+    // 1,2,3-oxathiazole before 1,3,2-oxathiazole (P-25.3.2.4 (h), (i)).
+    let mut locs: Vec<u32> = hetero_locs.iter().map(|x| x.1).collect();
     locs.sort();
+    for h in HETERO {
+        let mut each: Vec<u32> = hetero_locs.iter().filter(|x| x.0 == h.0).map(|x| x.1).collect();
+        each.sort();
+        locs.extend(each);
+    }
     (has_n, if has_n { 0 } else { first }, sizes.len(), sz, hetero, kinds, counts, (0, 0), std::cmp::Reverse(locs))
 }
 
@@ -409,7 +417,7 @@ fn tri_name(els: &[u8], t: &Tri, adj: &[Vec<usize>]) -> Option<String> {
         let re: Vec<u8> = r.iter().map(|&p| els[p]).collect();
         ring_name(&re)?;
         let o = own_numberings(&re);
-        let locs: Vec<u32> = o.first().map(|o| (0..re.len()).filter(|&k| re[o[k]] != C).map(|k| locant_key(&(k + 1).to_string())).collect()).unwrap_or_default();
+        let locs: Vec<(u8, u32)> = o.first().map(|o| (0..re.len()).filter(|&k| re[o[k]] != C).map(|k| (re[o[k]], locant_key(&(k + 1).to_string()))).collect()).unwrap_or_default();
         cands.push((seniority(&re, &[r.len()], locs), Cand::Mono(i)));
     }
     for (j, (a, b, rest)) in [(r1, r2, r3), (r2, r3, r1)].into_iter().enumerate() {
@@ -420,7 +428,7 @@ fn tri_name(els: &[u8], t: &Tri, adj: &[Vec<usize>]) -> Option<String> {
             continue;
         }
         let pe: Vec<u8> = atoms.iter().map(|&x| els[x]).collect();
-        let locs: Vec<u32> = p.els.iter().zip(&p.labels).filter(|(e, _)| **e != C).map(|(_, l)| locant_key(l)).collect();
+        let locs: Vec<(u8, u32)> = p.els.iter().zip(&p.labels).filter(|(e, _)| **e != C).map(|(e, l)| (*e, locant_key(l))).collect();
         cands.push((seniority(&pe, &[a.len(), b.len()], locs), Cand::Pair(j)));
     }
     cands.sort_by(|x, y| y.0.cmp(&x.0));

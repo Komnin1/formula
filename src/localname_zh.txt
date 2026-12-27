@@ -242,6 +242,7 @@ carbamoyl | 氨甲酰基
 carbamothioyl | 硫代氨甲酰基
 carbamimidoyl | 脒基
 carbamimidamido | 胍基
+carbamimidoylamino | 胍基
 phosphorothioyl | 硫代磷酰基
 sulfo | 磺酸基
 sulfanyl | %硫基
@@ -339,6 +340,7 @@ isochroman(e) | 异色满
 thiochroman(e) | 硫色满
 porphyrin | 卟啉
 phenanthridin(e) | 菲啶
+perimidin(e) | 呸啶
 phenanthrolin(e) | 菲咯啉
 benzo | 苯并
 benz | 苯并

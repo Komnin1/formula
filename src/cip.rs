@@ -169,6 +169,32 @@ thread_local! {
     static SET_ASIDE: std::cell::RefCell<Nuclides> = std::cell::RefCell::new(Nuclides::default());
 }
 
+thread_local! {
+    /// The charges that rings of the compound being named have in common, by the place of the
+    /// atom they are drawn on.
+    static RING_CHARGES: std::cell::RefCell<Vec<((u32, u32), i8)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Runs `f` with these charges on rings kept in mind.
+pub fn with_ring_charges<T>(list: Vec<((u32, u32), i8)>, f: impl FnOnce() -> T) -> T {
+    struct Back(Vec<((u32, u32), i8)>);
+    impl Drop for Back {
+        fn drop(&mut self) {
+            RING_CHARGES.with(|l| *l.borrow_mut() = std::mem::take(&mut self.0));
+        }
+    }
+    let _back = Back(RING_CHARGES.with(|l| std::mem::replace(&mut *l.borrow_mut(), list)));
+    f()
+}
+
+/// Runs `f` for another structure than the one being named.
+pub fn without_ring_charges<T>(f: impl FnOnce() -> T) -> T {
+    match RING_CHARGES.with(|l| l.borrow().is_empty()) {
+        true => f(),
+        false => with_ring_charges(Vec::new(), f),
+    }
+}
+
 pub fn place_key(p: egui::Pos2) -> (u32, u32) {
     (p.x.to_bits(), p.y.to_bits())
 }
@@ -242,6 +268,25 @@ pub fn branch_order(d: &Doc, centre: usize, a: usize, b: usize) -> Ordering {
 
 /// Every descriptor the drawing defines.
 pub fn descriptors(d: &Doc) -> Descriptors {
+    // The neutral drawing an ion is named through: a ring that has a charge in common keeps it
+    // for the order of the groups.
+    let charged = RING_CHARGES.with(|r| r.borrow().clone());
+    if !charged.is_empty() {
+        let mut told = d.clone();
+        let mut any = false;
+        for i in 0..d.atoms.len() {
+            if d.atoms[i].charge != 0 || d.bonds.iter().any(|b| (b.a == i || b.b == i) && b.order != 1) {
+                continue;
+            }
+            if let Some(c) = charged.iter().find(|c| c.0 == place_key(d.atoms[i].pos)) {
+                told.atoms[i].charge = c.1;
+                any = true;
+            }
+        }
+        if any {
+            return without_ring_charges(|| descriptors(&told));
+        }
+    }
     // The drawing the namer works on stands for one with hydrogen isotopes: the descriptors
     // are those of that one, for the atoms the two share.
     if let Some(full) = with_set_aside(d) {

@@ -666,7 +666,8 @@ pub(crate) fn maps_for(t: &Template, atoms: &[usize], el: &dyn Fn(usize) -> u8, 
     let mut map = vec![usize::MAX; n];
     let mut used = vec![false; n];
     fn walk(k: usize, n: usize, t: &Template, tadj: &[Vec<usize>], adj: &[Vec<usize>], els: &[u8], map: &mut Vec<usize>, used: &mut Vec<bool>, out: &mut Vec<Vec<usize>>) {
-        if out.len() > 8 {
+        // (Coronene alone has twelve ways, and each may be the one that gives the lowest locant.)
+        if out.len() >= 48 {
             return;
         }
         if k == n {

@@ -1283,7 +1283,12 @@ fn name_parts(comps: Vec<(Vec<usize>, Vec<usize>)>, kinds: Vec<Kind>, el: &dyn F
                     full_map.push(atom);
                 }
             }
+            // The lowest locants for all heteroatoms together, then for them in their order,
+            // oxygen first: "6-oxa-6′-thia-2,2′-spirobi[bicyclo[2.2.1]heptane]" (P-24.3.4).
+            let mut by_kind: Vec<(usize, u32)> = repl.iter().map(|r| crate::rules::REPLACEMENT_PREFIXES.iter().position(|x| x.0 == r.1).unwrap_or(99)).zip(repl_keys.iter().copied()).collect();
+            by_kind.sort();
             repl_keys.sort();
+            repl_keys.extend(by_kind.into_iter().map(|x| x.1));
             // Then the lowest locants for "ene" endings (P-31.1.4.2.4).
             let mut ene_keys: Vec<u32> = Vec::new();
             for (li, &ci) in ids.iter().enumerate() {
@@ -1304,7 +1309,9 @@ fn name_parts(comps: Vec<(Vec<usize>, Vec<usize>)>, kinds: Vec<Kind>, el: &dyn F
             match &mut best {
                 Some(b) if b.0 < sig => {}
                 Some(b) if b.0 == sig => {
-                    if b.4.len() < 96 && b.1 == ids && b.2 == joins && b.3 == repl {
+                    // (Like components cited from the other end make the same system numbered the
+                    // other way: which of the two holds the lower hydrogens is seen later.)
+                    if b.4.len() < 96 && b.2 == joins && b.3 == repl {
                         b.4.push(full_map);
                     }
                 }

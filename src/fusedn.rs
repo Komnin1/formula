@@ -361,12 +361,18 @@ fn numberings_from(els: &[u8], c: &Cata, adj: &[Vec<usize>], drawn: Option<&[(us
             // P-25.3.3.3.1: an interior carbon takes the locant of the nearest atom on the
             // periphery with a superscript for the number of bonds between them — pyrene's 3a¹,
             // not the 10b of CAS.
+            // (Cited by their locants, so that numberings alike by symmetry are alike as lists.)
+            let mut inner: Vec<(u32, String, usize)> = Vec::new();
             for &p in &c.interior {
                 if els[p] != C {
                     continue;
                 }
-                let Some((d, _, host)) = reach(p, &order, &labels) else { break };
-                labels.push(format!("{}{}", host, superscript(d)));
+                let Some((d, at, host)) = reach(p, &order, &labels) else { break };
+                inner.push((at, format!("{}{}", host, superscript(d)), p));
+            }
+            inner.sort();
+            for (_, label, p) in inner {
+                labels.push(label);
                 order.push(p);
             }
             if labels.iter().collect::<std::collections::HashSet<_>>().len() != labels.len() {
@@ -676,6 +682,8 @@ const BIG_PREFIX: &[(&str, &str)] = &[
     ("9H-xanthene", "xantheno"),
     ("xanthene", "xantheno"),
     ("phenazine", "phenazino"),
+    ("1H-perimidine", "perimidino"),
+    ("perimidine", "perimidino"),
     ("10H-phenothiazine", "phenothiazino"),
     ("phenothiazine", "phenothiazino"),
     ("10H-phenoxazine", "phenoxazino"),
@@ -1787,7 +1795,7 @@ fn component_uncached(c: &Cata, g: &[usize], els: &[u8], adj: &[Vec<usize>], bas
         // A small carbocycle has a prefix ("cyclopenta") though no name to be a base by.
         let text = if base { crate::fused::cite(&crate::fused::ring_name(&re)?) } else { crate::fused::prefix_form(&re)? };
         let part = crate::fused3::mono_part(&ring, els);
-        let locs: Vec<u32> = part.maps.first().map(|m| (0..ring.len()).filter(|&k| els[m[k]] != 6).map(|k| crate::hetero::locant_key(&part.labels[k])).collect()).unwrap_or_default();
+        let locs: Vec<(u8, u32)> = part.maps.first().map(|m| (0..ring.len()).filter(|&k| els[m[k]] != 6).map(|k| (els[m[k]], crate::hetero::locant_key(&part.labels[k]))).collect()).unwrap_or_default();
         let sen = crate::fused3::seniority(&re, &sizes, locs);
         return Some((part, text, sen));
     }
@@ -1798,7 +1806,7 @@ fn component_uncached(c: &Cata, g: &[usize], els: &[u8], adj: &[Vec<usize>], bas
     let tname = part.name?.name;
     let text = if base { crate::fused::cite(tname) } else { prefix_of(tname)? };
     let pe: Vec<u8> = part.els.clone();
-    let locs: Vec<u32> = part.els.iter().zip(&part.labels).filter(|(e, _)| **e != 6).map(|(_, l)| crate::hetero::locant_key(l)).collect();
+    let locs: Vec<(u8, u32)> = part.els.iter().zip(&part.labels).filter(|(e, _)| **e != 6).map(|(e, l)| (*e, crate::hetero::locant_key(l))).collect();
     let sen = crate::fused3::seniority_oriented(&pe, &sizes, locs, rings_in_a_row(c, g), tname);
     Some((part, text, sen))
 }
@@ -2948,8 +2956,10 @@ fn kids_text(c: &Cata, host: &Branch, map: &[usize], adj: &[Vec<usize>], depth: 
         } else {
             // In the direction of the host's numbering: "[6′,5′,4′:10,5,6]anthra".
             let idx: Vec<usize> = path.iter().map(|a| map.iter().position(|x| x == a)).collect::<Option<_>>()?;
-            let up = idx.windows(2).filter(|w| w[1] > w[0]).count();
-            if up * 2 < idx.len() - 1 {
+            // (Where the numbering starts inside the path neither way is that direction: from
+            // the lower locant, the 1 of "cyclobuta[1,7]indeno".)
+            let (up, half) = (2 * idx.windows(2).filter(|w| w[1] > w[0]).count(), idx.len() - 1);
+            if up < half || (up == half && idx[0] > idx[half]) {
                 path.reverse();
             }
         }
@@ -2998,6 +3008,9 @@ fn kids_text(c: &Cata, host: &Branch, map: &[usize], adj: &[Vec<usize>], depth: 
         }
         let (key, names, text, plain, own, hosts) = best?;
         let mut k = vec![key_of(&la), key_of(&lb)];
+        if !ortho && own.is_empty() {
+            k.sort();
+        }
         k.extend(key);
         items.push((names, k, text, plain.then(|| hosts.clone()), (!own.is_empty()).then_some((own, hosts))));
     }
@@ -3103,16 +3116,29 @@ fn name_system_inner(atoms: &[usize], el: &dyn Fn(usize) -> u8, nbs: &dyn Fn(usi
     let all = numberings(&els, &c, &adj);
     let low = all.first()?.1.clone();
     let allowed_n: Vec<&Numbering> = all.iter().filter(|x| x.1 == low).map(|x| &x.0).collect();
-    let (order, labels) = allowed_n[0];
-    let at = |p: usize| order.iter().position(|&x| x == p);
-    let t_els: Vec<u8> = order.iter().map(|&p| els[p]).collect();
-    let mut bonds = Vec::new();
-    for (i, &p) in order.iter().enumerate() {
-        for &q in &adj[p] {
-            let j = at(q)?;
-            if i < j {
-                bonds.push((i, j));
+    // The elements and the bonds by places of a numbering. Numberings that tie may still place
+    // an interior atom otherwise: the one the name states is the one that counts, and which of
+    // them comes first follows the drawing.
+    let laid = |order: &[usize]| -> Option<(Vec<u8>, Vec<(usize, usize)>)> {
+        let at = |p: usize| order.iter().position(|&x| x == p);
+        let mut bonds = Vec::new();
+        for (i, &p) in order.iter().enumerate() {
+            for &q in &adj[p] {
+                let j = at(q)?;
+                if i < j {
+                    bonds.push((i, j));
+                }
             }
+        }
+        bonds.sort();
+        Some((order.iter().map(|&p| els[p]).collect(), bonds))
+    };
+    #[allow(clippy::type_complexity)]
+    let mut kinds: Vec<((Vec<u8>, Vec<(usize, usize)>), &Vec<String>)> = Vec::new();
+    for (order, labels) in &allowed_n {
+        let k = (laid(order)?, labels);
+        if !kinds.contains(&k) {
+            kinds.push(k);
         }
     }
     // Reading a name calls the namer again, to see whether a system built from it is named the
@@ -3124,14 +3150,8 @@ fn name_system_inner(atoms: &[usize], el: &dyn Fn(usize) -> u8, nbs: &dyn Fn(usi
     // name whose components the reader cannot even find is no use, so the system keeps the von
     // Baeyer name it had.
     // The candidates come most senior base first; the first that reads back is the name.
-    let mut ours: Vec<(u8, u8)> = bonds.iter().map(|&(a, b)| (a.min(b) as u8, a.max(b) as u8)).collect();
-    ours.sort();
-    let reads = |name: &String| {
-        let text = crate::fused::normalized(name);
-        VERIFYING.with(|v| v.set(true));
-        let reading = crate::fused::read(&text).into_iter().find(|r| r.start == 0 && r.end == text.len() && r.full).map(|r| r.template);
-        VERIFYING.with(|v| v.set(false));
-        let Some(back) = reading else { return false };
+    let same = |back: &Template, k: &((Vec<u8>, Vec<(usize, usize)>), &Vec<String>)| {
+        let ((t_els, ours), labels) = k;
         if back.atoms.len() != t_els.len() {
             return false;
         }
@@ -3145,16 +3165,25 @@ fn name_system_inner(atoms: &[usize], el: &dyn Fn(usize) -> u8, nbs: &dyn Fn(usi
             }
             at.push(k);
         }
-        let mut bb: Vec<(u8, u8)> = back.bonds.iter().map(|&(a, b)| (at[a as usize].min(at[b as usize]) as u8, at[a as usize].max(at[b as usize]) as u8)).collect();
+        let mut bb: Vec<(usize, usize)> = back.bonds.iter().map(|&(a, b)| (at[a as usize].min(at[b as usize]), at[a as usize].max(at[b as usize]))).collect();
         bb.sort();
-        bb == ours
+        bb == *ours
+    };
+    let reads = |name: &String| {
+        let text = crate::fused::normalized(name);
+        VERIFYING.with(|v| v.set(true));
+        let reading = crate::fused::read(&text).into_iter().find(|r| r.start == 0 && r.end == text.len() && r.full).map(|r| r.template);
+        VERIFYING.with(|v| v.set(false));
+        let back = reading?;
+        kinds.iter().find(|k| same(back, k))
     };
     // A carbocycle of this size may hold a retained system larger than the bases tried here
     // ("benzo[c]chrysene"), so only its first candidate counts.
-    let tries = if t_els.iter().all(|&e| e == 6) { 1 } else { 4 };
-    let name = names.into_iter().take(tries).find(reads)?;
-    let tpl = crate::spirofused::keep(name, &t_els, labels, &bonds, Vec::new(), Vec::new())?;
-    let maps = allowed_n.iter().map(|(o, _)| o.iter().map(|&p| atoms[p]).collect()).collect();
+    let tries = if els.iter().all(|&e| e == 6) { 1 } else { 4 };
+    let (name, kind) = names.into_iter().take(tries).find_map(|n| reads(&n).map(|k| (n, k)))?;
+    let ((t_els, bonds), labels) = kind;
+    let tpl = crate::spirofused::keep(name, t_els, labels, bonds, Vec::new(), Vec::new())?;
+    let maps = allowed_n.iter().filter(|(o, l)| l == *labels && laid(o).is_some_and(|x| x == kind.0)).map(|(o, _)| o.iter().map(|&p| atoms[p]).collect()).collect();
     Some((tpl, maps))
 }
 

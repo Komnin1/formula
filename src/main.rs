@@ -51,6 +51,7 @@ mod ole;
 mod phane;
 mod props;
 mod readfix;
+mod readmarks;
 mod readwords;
 mod recover;
 mod relative;

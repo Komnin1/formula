@@ -30,6 +30,63 @@ pub fn parse_smiles_oriented(s: &str, orient: &dyn Fn(&mut Doc)) -> Result<Doc, 
     parse_smiles_with(s, Some(orient))
 }
 
+/// The other way round: these atoms with the hydrogens that fill their usual bonding number
+/// written, where nothing is said of them. An ion, a radical and an atom alone stay as they are.
+pub(crate) fn usual_h_stated(mut d: Doc) -> Doc {
+    for i in 0..d.atoms.len() {
+        let a = &d.atoms[i];
+        if !matches!(a.el, 50 | 51 | 82 | 83) || !matches!(a.charge, 0 | -1) || a.radical != 0 || a.label.is_some() || a.hydrogens.is_some() {
+            continue;
+        }
+        let used = d.bond_order_sum(i);
+        // (The anion of a hydride is a hydrogen short: "stannanide", "stibanide".)
+        let usual = match (a.el, a.charge) {
+            (50 | 82, 0) => 4,
+            (50 | 82, _) => 3,
+            (_, 0) if used <= 3 => 3,
+            (_, 0) => 5,
+            _ => 2,
+        };
+        if (used > 0 || a.charge < 0) && used < usual {
+            d.atoms[i].hydrogens = Some((usual - used) as u8);
+        }
+    }
+    d
+}
+
+/// The drawing with the hydrogens of tin, lead, antimony and bismuth left unsaid where they fill
+/// the atom's usual bonding number (4 and 3, 5 with four bonds or more), as the names take them to
+/// be there. None where no atom has such hydrogens stated, and for a hydride with nothing or only
+/// halogens on it ("distannane", "dichlorostannane"), whose hydrogens tell it from the bare atoms
+/// and from the salts of the metal.
+pub(crate) fn usual_h_unsaid(d: &Doc) -> Option<Doc> {
+    if d.atoms.iter().all(|a| matches!(a.el, 8 | 9 | 16 | 17 | 34 | 35 | 50..=53 | 82 | 83)) {
+        return None;
+    }
+    let fills = |i: usize| {
+        let a = &d.atoms[i];
+        let used = d.bond_order_sum(i) + a.radical as i32;
+        let usual = match a.el {
+            50 | 82 => 4,
+            51 | 83 if used <= 3 => 3,
+            51 | 83 => 5,
+            _ => return false,
+        };
+        // (A bond to another metal becomes a charge: "CCCC[SnH2][Li]" is a stannanide.)
+        let to_metal = || d.neighbors(i).iter().any(|&j| !matches!(d.atoms[j].el, 50 | 51 | 82 | 83) && crate::doc::is_metal_el(d.atoms[j].el));
+        a.charge == 0 && a.label.is_none() && used > 0 && a.hydrogens.is_some_and(|h| h > 0 && used + h as i32 == usual) && !to_metal()
+    };
+    let at: Vec<usize> = (0..d.atoms.len()).filter(|&i| fills(i)).collect();
+    if at.is_empty() {
+        return None;
+    }
+    let mut out = d.clone();
+    for i in at {
+        out.atoms[i].hydrogens = None;
+    }
+    Some(out)
+}
+
 fn parse_smiles_with(s: &str, orient: Option<&dyn Fn(&mut Doc)>) -> Result<Doc, String> {
     let s = s.trim();
     let s = s.split_whitespace().next().unwrap_or("");
@@ -236,14 +293,47 @@ fn parse_smiles_with(s: &str, orient: Option<&dyn Fn(&mut Doc)>) -> Result<Doc, 
             // a stated count on those is usually the writer's shorthand, and the bonds say it.
             let el = d.atoms[k].el;
             let used = d.bond_order_sum(k) + d.atoms[k].radical as i32;
+            // (Tin, lead, antimony and bismuth hold no hydrogens that are not written:
+            // "[SnH](C)(C)C", tributyltin hydride.)
+            let usual: &[i32] = match el {
+                50 | 82 => &[2, 4],
+                51 | 83 => &[3, 5],
+                _ => elements::valences(el),
+            };
             if imp < *h
                 && d.atoms[k].label.is_none()
                 && (1..=8).contains(h)
                 && d.atoms[k].charge == 0
                 && matches!(el, 14 | 15 | 16 | 32 | 33 | 34 | 50 | 51 | 52 | 82 | 83 | 17 | 35 | 53)
-                && elements::valences(el).contains(&(used + *h))
+                && usual.contains(&(used + *h))
             {
                 d.atoms[k].hydrogens = Some(*h as u8);
+            }
+            // The hydrogens written on a metal ("Cl[ZnH]"), and those written on a donor atom
+            // beside one, which tell water from hydroxide and a thiol from its anion ("[OH2][Fe]").
+            let beside_metal = || d.neighbors(k).iter().any(|&j| crate::doc::is_metal_el(d.atoms[j].el));
+            if imp < *h
+                && d.atoms[k].label.is_none()
+                && d.atoms[k].charge == 0
+                && (1..=8).contains(h)
+                && (crate::doc::is_metal_el(el) && !matches!(el, 50 | 82 | 83) || matches!(el, 7 | 8 | 15 | 16 | 33 | 34) && *h <= 3 && beside_metal())
+            {
+                d.atoms[k].hydrogens = Some(*h as u8);
+            }
+            // The hydrogens of a metal hydride ion: "[MgH+]".
+            if imp == 0 && d.atoms[k].charge > 0 && (1..=3).contains(h) && matches!(el, 4 | 12 | 13 | 20 | 30 | 31 | 38 | 48 | 49 | 50 | 56 | 80 | 81 | 82) {
+                d.atoms[k].hydrogens = Some(*h as u8);
+            }
+            // A cation of carbon with two hydrogens more than its own count is no "-ylium" ion:
+            // the count is kept ("[CH5+]").
+            if el == 6 && *h > imp && d.atoms[k].charge == 1 && d.atoms[k].label.is_none() && d.atoms[k].radical == 0 {
+                d.atoms[k].hydrogens = Some(*h as u8);
+                continue;
+            }
+            // A bare ion of a half-metal, which holds no hydrogens: "[Ge+2]".
+            if *h == 0 && d.atoms[k].charge >= 2 && d.neighbors(k).is_empty() && matches!(el, 5 | 14 | 32 | 33 | 34 | 51 | 52) {
+                d.atoms[k].hydrogens = Some(0);
+                continue;
             }
             // An anion written with two hydrogens more than its own count has taken a hydride
             // ion: "[PH4-]" is the phosphanuide ion and "[SiH5-]" the silanuide ion (P-72.3).

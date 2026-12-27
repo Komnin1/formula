@@ -339,6 +339,7 @@ bromol(e) | ブロモール | 브로몰
 chlorol(e) | クロロール | 클로롤
 iodol(e) | ヨードール | 아이오돌
 phenanthridin(e) | フェナントリジn | 페난트리딘
+perimidin(e) | ペリミジn | 페리미딘
 phenanthrolin(e) | フェナントロリn | 페난트롤린
 benzo | ベンゾ | 벤조
 benz | ベンゾ | 벤ㅈ

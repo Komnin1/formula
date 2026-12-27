@@ -133,6 +133,11 @@ fn sorted_as(s: &str) -> String {
     out
 }
 
+/// Whether prefixes are put in the order of their English names.
+pub fn english_order() -> bool {
+    ORDER.get().is_none()
+}
+
 /// A prefix as it is spelled, for sorting, in the language whose order is in use (English
 /// otherwise).
 pub fn spelling(prefix: &str) -> String {

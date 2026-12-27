@@ -7,7 +7,9 @@
 //! the drawing shows: a carboxylate O bonded to C and to the metal shows no hydrogen, so the
 //! free ligand has O⁻ there; an O written "OH2" keeps both hydrogens (aqua). A nitrogen or
 //! phosphorus donor with three bonds or fewer besides the metal is taken as a neutral amine or
-//! phosphane, the usual reading of such drawings.
+//! phosphane, the usual reading of such drawings; but where every ligand is one drawn a hydrogen
+//! short of that, and the metal would be left with the oxidation number 0, they are the anions
+//! they are drawn as ("bis(N-methylmethanaminido)zinc(II)").
 //!
 //! Ligands are cited in alphabetical order with "di", "tri" (or "bis", "tris" for names in
 //! enclosing marks), then the metal with its oxidation number: "tetraamminecopper(II)",
@@ -82,6 +84,9 @@ struct Found {
     /// Carbene carbons drawn C=M ("…-2-ylidene" ligands, neutral). Such drawings put the
     /// metal's charge two lower for each one (the C=M bond is two dative electrons).
     carbene: HashSet<usize>,
+    /// Nitrogen, phosphorus and arsenic donors drawn with fewer hydrogens than the neutral ligand
+    /// has, and how many fewer.
+    open: HashMap<usize, i32>,
 }
 
 fn find(d0: &Doc) -> Option<Found> {
@@ -103,7 +108,13 @@ fn find(d0: &Doc) -> Option<Found> {
             a.label = None;
         }
     }
-    let d = crate::formats::expand_labels(&d1);
+    // Hydrogens stated on the metal are ligands ("Cl[ZnH]").
+    for _ in 0..d1.atoms[metal].hydrogens.take().unwrap_or(0) {
+        let pos = d1.atoms[metal].pos;
+        let h = d1.add_atom(pos, 1);
+        d1.bonds.push(bond(metal, h, 1));
+    }
+    let mut d = crate::formats::expand_labels(&d1);
     if d.fragments().len() != 1 || d.atoms.iter().any(|a| a.label.is_some() || a.el == 0 || a.radical != 0 || a.isotope != 0) {
         return None;
     }
@@ -129,6 +140,7 @@ fn find(d0: &Doc) -> Option<Found> {
         }
     }
     let mut delta = HashMap::new();
+    let mut open = HashMap::new();
     let mut carbene = HashSet::new();
     for &x in &donors {
         let a = &d.atoms[x];
@@ -163,6 +175,9 @@ fn find(d0: &Doc) -> Option<Found> {
             None => d.implicit_h(x),
         };
         let h = h.min((v0 - used).max(0));
+        if matches!(a.el, 7 | 15 | 33) && a.charge == 0 && mb == 1 && !label_h.contains_key(&x) && d.implicit_h(x) < h {
+            open.insert(x, h - d.implicit_h(x));
+        }
         let dl = used + h - v0;
         if !(-2..=0).contains(&dl) {
             return None;
@@ -193,7 +208,11 @@ fn find(d0: &Doc) -> Option<Found> {
         comp.sort();
         ligands.push(comp);
     }
-    Some(Found { d, metal, delta, ligands, hapto, carbene })
+    // (The free ligand's own bonds tell the hydrogens of its donor atoms.)
+    for &x in &donors {
+        d.atoms[x].hydrogens = None;
+    }
+    Some(Found { d, metal, delta, ligands, hapto, carbene, open })
 }
 
 /// The ligand as a structure of its own, with donor charges as given; also the map from the
@@ -310,6 +329,18 @@ fn ligand_name(f: &Found, atoms: &[usize]) -> Option<(String, i32, bool)> {
             }
             None => {}
         }
+    }
+    // An amide, phosphide or imide ion: "(N-methylmethanaminido)", "(2,5-dioxopyrrolidin-1-ido)".
+    if let [x] = donors[..]
+        && matches!(d.atoms[x].el, 7 | 15 | 33)
+        && f.delta[&x] == -1
+    {
+        if atoms.iter().filter(|&&a| d.atoms[a].el == d.atoms[x].el).count() != 1 {
+            return None;
+        }
+        let (l, _) = ligand_doc(d, atoms, &f.delta);
+        let n = crate::names::structure_names(&l).0?;
+        return Some((format!("({}ido)", n.strip_suffix("ide")?), charge, true));
     }
     // An organic ligand: named as the neutral compound (anionic donors protonated), then
     // "…ic acid" → "…ato", "…ol" → "…olato", "…thiol" → "…thiolato".
@@ -532,7 +563,10 @@ fn ring_prefix_with(l: &Doc, group: &[usize], attach: usize, order: u8) -> Optio
     }
     c.bonds.push(bond(0, map[&attach], order));
     let (name, _) = crate::assembly::without(|| crate::iupac::structure_to_name_raw(&c))?;
-    let p = name.strip_suffix("cyclohexane")?;
+    // (A group with a ring that comes before cyclohexane, as benzene does, goes on an acid.)
+    let Some(p) = name.strip_suffix("cyclohexane") else {
+        return host_prefix(l, group, attach, order).filter(|p| order == 1 && !crate::chem::sssr(&c).is_empty() && !p.contains(' '));
+    };
     (!p.is_empty() && !p.ends_with('-')).then(|| p.to_string())
 }
 
@@ -742,7 +776,13 @@ const MULT_X: [&str; 9] = ["", "", "bis", "tris", "tetrakis", "pentakis", "hexak
 
 /// The additive name of a drawn complex, or None.
 pub fn complex_name(d0: &Doc) -> Option<String> {
-    let f = find(d0)?;
+    let mut f = find(d0)?;
+    let bare = f.d.atoms.iter().all(|a| a.charge == 0) && f.delta.values().all(|&x| x == 0) && f.ligands.iter().all(|l| l.iter().any(|a| f.open.contains_key(a)));
+    if bare {
+        for (&x, &h) in &f.open {
+            *f.delta.get_mut(&x)? -= h;
+        }
+    }
     let d = &f.d;
     let mut names: Vec<(String, usize, bool)> = Vec::new();
     let mut lig_charge = 0;
@@ -767,10 +807,16 @@ pub fn complex_name(d0: &Doc) -> Option<String> {
     names.sort_by_key(|x| key(&x.0));
     let mut out = String::new();
     for (n, k, enclosed) in &names {
+        // ("diazanido" would be a ligand of two joined nitrogen atoms: "bis(azanido)".)
+        let apart = *k > 1 && n == "azanido";
         if *k > 1 {
-            out.push_str(if *enclosed { MULT_X.get(*k)? } else { MULT.get(*k)? });
+            out.push_str(if *enclosed || apart { MULT_X.get(*k)? } else { MULT.get(*k)? });
         }
-        out.push_str(n);
+        if apart {
+            out.push_str("(azanido)");
+        } else {
+            out.push_str(n);
+        }
     }
     out.push_str(&metal_word(d.atoms[f.metal].el, total < 0));
     if f.hapto.is_empty() {
@@ -791,7 +837,9 @@ pub fn complex_name(d0: &Doc) -> Option<String> {
 
 /// The ligand words read without the organic reader: (name, SMILES with the donor first, and
 /// the donor's bond order to the metal).
-const SIMPLE: [(&str, &str, u8); 11] = [
+const SIMPLE: [(&str, &str, u8); 13] = [
+    ("aqua", "O", 1),
+    ("hydrido", "[H]", 1),
     ("fluorido", "F", 1),
     ("chlorido", "Cl", 1),
     ("bromido", "Br", 1),
@@ -844,6 +892,8 @@ pub fn read(name: &str) -> Option<String> {
     }
     let (z, wl) = metal?;
     let mut text = &head[..head.len() - wl];
+    // Ligands that are ions by a nitrogen or phosphorus atom, drawn with nothing to show it.
+    let mut amides = 0;
     let mut d = Doc::default();
     d.atoms.push(Atom::new(Default::default(), z));
     while !text.is_empty() {
@@ -885,12 +935,15 @@ pub fn read(name: &str) -> Option<String> {
         for _ in 0..k {
             add_ligand(&mut d, word)?;
         }
+        if word.ends_with("ido") && !SIMPLE.iter().any(|s| s.0 == word) {
+            amides += k as i32;
+        }
         text = after;
     }
     // The metal's drawn charge: the oxidation number less what the donors gave, or the
     // charge of the whole ion (its ligands are drawn neutral).
     let f = find(&d)?;
-    let given: i32 = f.delta.values().sum();
+    let given: i32 = f.delta.values().sum::<i32>() - amides;
     d.atoms[0].charge = (match ox {
         Some(ox) => ox + given,
         None => charge,
@@ -1056,10 +1109,33 @@ fn add_ligand(d: &mut Doc, word: &str) -> Option<()> {
         None => (word, None),
     };
     if let Some(s) = SIMPLE.iter().find(|s| s.0 == word || (s.0 == base && kappa.is_none())) {
-        let frag = crate::formats::parse_smiles(s.1).ok()?;
+        let mut frag = crate::formats::parse_smiles(s.1).ok()?;
+        match s.0 {
+            "aqua" => frag.atoms[0].hydrogens = Some(2),
+            "hydrido" => frag.atoms[0].radical = 0,
+            _ => {}
+        }
         let at = d.atoms.len();
         append(d, &frag);
         d.bonds.push(bond(0, at, s.2));
+        return Some(());
+    }
+    // An amide, phosphide or imide ion: "n-methylmethanaminido".
+    if let Some(stem) = base.strip_suffix("ido") {
+        let c: Vec<char> = format!("{stem}ide").chars().collect();
+        // (The name comes in small letters; "n" before a hyphen, a comma or a prime is a locant.)
+        let locant = |i: usize| c[i] == 'n' && (i == 0 || matches!(c[i - 1], '(' | '[' | '{' | '-' | ',')) && c.get(i + 1).is_some_and(|x| matches!(x, '-' | ',' | '′' | '″'));
+        let name: String = (0..c.len()).map(|i| if locant(i) { 'N' } else { c[i] }).collect();
+        let mut frag = crate::iupac::read_alone(&name)?;
+        let at: Vec<usize> = (0..frag.atoms.len()).filter(|&i| frag.atoms[i].charge != 0).collect();
+        let [x] = at[..] else { return None };
+        if kappa.is_some() || frag.atoms[x].charge != -1 || !matches!(frag.atoms[x].el, 7 | 15 | 33) {
+            return None;
+        }
+        frag.atoms[x].charge = 0;
+        let at = d.atoms.len();
+        append(d, &frag);
+        d.bonds.push(bond(0, at + x, 1));
         return Some(());
     }
     // Carbenes: "1,3-dimethyl-1,3-dihydro-2h-imidazol-2-ylidene", bound C=M; carbanions
@@ -1148,6 +1224,11 @@ fn add_ligand(d: &mut Doc, word: &str) -> Option<()> {
     let at = d.atoms.len();
     append(d, &frag);
     for x in donors {
+        // (A neutral alcohol or thiol keeps its hydrogen, which has to be shown.)
+        let h = frag.implicit_h(x);
+        if !anionic && matches!(frag.atoms[x].el, 8 | 16 | 34) && h > 0 {
+            d.atoms[at + x].hydrogens = Some(h as u8);
+        }
         d.bonds.push(bond(0, at + x, 1));
     }
     Some(())

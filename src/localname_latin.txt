@@ -333,6 +333,7 @@ bromol(e) | bromol | bromole | bromol | bromol
 chlorol(e) | chlorol | chlorole | clorol | clorol
 iodol(e) | iodol | iodole | yodol | iodol
 phenanthridin(e) | phenanthridin | phénanthridine | fenantridina | fenantridina
+perimidin(e) | perimidin | périmidine | perimidina | perimidina
 phenanthrolin(e) | phenanthrolin | phénanthroline | fenantrolina | fenantrolina
 benzo | benzo | benzo | benzo | benzo
 benz | benz | benz | benz | benz
