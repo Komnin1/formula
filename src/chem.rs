@@ -3,162 +3,11 @@
 
 use crate::doc::{BOND_LEN, Doc, rot};
 use crate::elements;
+use crate::labels::{self, Kind};
 use egui::{Pos2, Vec2, pos2, vec2};
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 pub type Formula = BTreeMap<u8, i32>;
-
-/// Group abbreviations: (label, group formula, SMILES with the attachment atom first).
-pub const ABBREVIATIONS: &[(&str, &str, &str)] = &[
-    ("Me", "CH3", "C"),
-    ("Et", "C2H5", "CC"),
-    ("Pr", "C3H7", "CCC"),
-    ("nPr", "C3H7", "CCC"),
-    ("iPr", "C3H7", "C(C)C"),
-    ("Bu", "C4H9", "CCCC"),
-    ("nBu", "C4H9", "CCCC"),
-    ("iBu", "C4H9", "CC(C)C"),
-    ("sBu", "C4H9", "C(C)CC"),
-    ("tBu", "C4H9", "C(C)(C)C"),
-    ("Ph", "C6H5", "c1ccccc1"),
-    ("PPh3", "C18H15P", "P(c1ccccc1)(c1ccccc1)c1ccccc1"),
-    ("P(Ph)3", "C18H15P", "P(c1ccccc1)(c1ccccc1)c1ccccc1"),
-    ("PPh2", "C12H10P", "P(c1ccccc1)c1ccccc1"),
-    ("P(Ph)2", "C12H10P", "P(c1ccccc1)c1ccccc1"),
-    ("Bn", "C7H7", "Cc1ccccc1"),
-    ("Cy", "C6H11", "C1CCCCC1"),
-    ("Ac", "C2H3O", "C(C)=O"),
-    ("Bz", "C7H5O", "C(=O)c1ccccc1"),
-    ("Boc", "C5H9O2", "C(=O)OC(C)(C)C"),
-    ("Cbz", "C8H7O2", "C(=O)OCc1ccccc1"),
-    ("Fmoc", "C15H11O2", "C(=O)OCC1c2ccccc2-c2ccccc12"),
-    ("Ts", "C7H7O2S", "S(=O)(=O)c1ccc(C)cc1"),
-    ("Ms", "CH3O2S", "S(C)(=O)=O"),
-    ("Tf", "CF3O2S", "S(=O)(=O)C(F)(F)F"),
-    ("TMS", "C3H9Si", "[Si](C)(C)C"),
-    ("TBS", "C6H15Si", "[Si](C)(C)C(C)(C)C"),
-    ("TBDMS", "C6H15Si", "[Si](C)(C)C(C)(C)C"),
-];
-
-/// Common written groups that can be expanded into atoms.
-pub const GROUP_SMILES: &[(&str, &str)] = &[
-    ("OH", "O"),
-    ("NH2", "N"),
-    ("SH", "S"),
-    ("CH3", "C"),
-    ("OMe", "OC"),
-    ("OEt", "OCC"),
-    ("OAc", "OC(C)=O"),
-    ("OBn", "OCc1ccccc1"),
-    ("OPh", "Oc1ccccc1"),
-    ("OTf", "OS(=O)(=O)C(F)(F)F"),
-    ("OTs", "OS(=O)(=O)c1ccc(C)cc1"),
-    ("OCF3", "OC(F)(F)F"),
-    ("NHAc", "NC(C)=O"),
-    ("NHBoc", "NC(=O)OC(C)(C)C"),
-    ("NMe2", "N(C)C"),
-    ("NEt2", "N(CC)CC"),
-    ("NHMe", "NC"),
-    ("CO2H", "C(=O)O"),
-    ("COOH", "C(=O)O"),
-    ("CO2Me", "C(=O)OC"),
-    ("COOMe", "C(=O)OC"),
-    ("CO2Et", "C(=O)OCC"),
-    ("COOEt", "C(=O)OCC"),
-    ("CONH2", "C(N)=O"),
-    ("COMe", "C(C)=O"),
-    ("CHO", "C=O"),
-    ("CN", "C#N"),
-    ("NO2", "[N+](=O)[O-]"),
-    ("CF3", "C(F)(F)F"),
-    ("CCl3", "C(Cl)(Cl)Cl"),
-    ("SO3H", "S(=O)(=O)O"),
-    ("SO2Me", "S(C)(=O)=O"),
-    ("SMe", "SC"),
-    ("CH2OH", "CO"),
-    ("N3", "N=[N+]=[N-]"),
-    ("SiH3", "[SiH3]"),
-    ("PH2", "P"),
-    ("BH2", "B"),
-    ("MgBr", "[Mg]Br"),
-];
-
-pub fn expansion_smiles(label: &str) -> Option<&'static str> {
-    ABBREVIATIONS
-        .iter()
-        .find(|a| a.0 == label)
-        .map(|a| a.2)
-        .or_else(|| GROUP_SMILES.iter().find(|g| g.0 == label).map(|g| g.1))
-}
-
-/// One piece of a written label: text and how many times it repeats.
-#[derive(Clone, Debug)]
-pub struct LabelToken {
-    pub text: String,
-    pub count: u32,
-}
-
-/// Split a label such as "CO2Me" into tokens [C][O2][Me]. None if it can't be read.
-pub fn tokenize_label(s: &str) -> Option<Vec<LabelToken>> {
-    let chars: Vec<char> = s.chars().collect();
-    let mut i = 0;
-    let mut out = Vec::new();
-    while i < chars.len() {
-        let c = chars[i];
-        if c == '(' || c == ')' {
-            // Keep parentheses as their own tokens.
-            let mut j = i + 1;
-            let mut num = String::new();
-            if c == ')' {
-                while j < chars.len() && chars[j].is_ascii_digit() {
-                    num.push(chars[j]);
-                    j += 1;
-                }
-            }
-            out.push(LabelToken { text: c.to_string(), count: num.parse().unwrap_or(1) });
-            i = j;
-            continue;
-        }
-        let rest: String = chars[i..].iter().collect();
-        let mut matched = None;
-        // Longest abbreviation first.
-        let mut abbrs: Vec<&str> = ABBREVIATIONS.iter().map(|a| a.0).collect();
-        abbrs.sort_by_key(|a| std::cmp::Reverse(a.len()));
-        for a in abbrs {
-            if rest.starts_with(a) {
-                // Don't read "Pr" in "Pr" element context etc. – abbreviations win.
-                matched = Some(a.to_string());
-                break;
-            }
-        }
-        if matched.is_none() {
-            if c.is_ascii_uppercase() {
-                if i + 1 < chars.len() && chars[i + 1].is_ascii_lowercase() {
-                    let two: String = chars[i..i + 2].iter().collect();
-                    if elements::by_symbol(&two).is_some() {
-                        matched = Some(two);
-                    }
-                }
-                if matched.is_none() {
-                    let one = c.to_string();
-                    // D and T: deuterium and tritium.
-                    if elements::by_symbol(&one).is_some() || c == 'D' || c == 'T' {
-                        matched = Some(one);
-                    }
-                }
-            }
-        }
-        let m = matched?;
-        i += m.chars().count();
-        let mut num = String::new();
-        while i < chars.len() && chars[i].is_ascii_digit() {
-            num.push(chars[i]);
-            i += 1;
-        }
-        out.push(LabelToken { text: m, count: num.parse().unwrap_or(1) });
-    }
-    if out.is_empty() { None } else { Some(out) }
-}
 
 /// Formula of a written label (hydrogens as written; D and T count as hydrogen).
 pub fn label_formula(s: &str) -> Option<Formula> {
@@ -167,38 +16,32 @@ pub fn label_formula(s: &str) -> Option<Formula> {
 
 /// Same, with D and T kept as the isotopes ²H and ³H (`iso`), for masses.
 pub fn label_formula_iso(s: &str, iso: bool) -> Option<Formula> {
-    let toks = tokenize_label(s)?;
+    if labels::is_generic(s) {
+        return None;
+    }
     let mut stack: Vec<Formula> = vec![Formula::new()];
-    for t in toks {
-        match t.text.as_str() {
-            "(" => stack.push(Formula::new()),
-            ")" => {
-                let g = stack.pop()?;
-                let top = stack.last_mut()?;
-                for (k, v) in g {
-                    *top.entry(k).or_default() += v * t.count as i32;
-                }
+    for t in labels::tokenize(s)? {
+        let f = match t.kind {
+            Kind::Open => {
+                stack.push(Formula::new());
+                continue;
             }
-            x => {
-                let f = if let Some(a) = ABBREVIATIONS.iter().find(|a| a.0 == x) {
-                    label_formula_iso(a.1, iso)?
-                } else if x == "D" || x == "T" {
-                    let mass = if x == "D" { 2 } else { 3 };
-                    let k = if iso { elements::iso_key(elements::H, mass).unwrap_or(elements::H) } else { elements::H };
-                    let mut f = Formula::new();
-                    f.insert(k, 1);
-                    f
-                } else {
-                    let z = elements::by_symbol(x)?;
-                    let mut f = Formula::new();
-                    f.insert(z, 1);
-                    f
+            Kind::Bond | Kind::Place => continue,
+            Kind::Close => stack.pop()?,
+            Kind::Group => labels::group_formula(&t.text)?.clone(),
+            Kind::Element => {
+                let k = match t.text.as_str() {
+                    "D" if iso => elements::iso_key(elements::H, 2).unwrap_or(elements::H),
+                    "T" if iso => elements::iso_key(elements::H, 3).unwrap_or(elements::H),
+                    "D" | "T" => elements::H,
+                    x => elements::by_symbol(x)?,
                 };
-                let top = stack.last_mut()?;
-                for (k, v) in f {
-                    *top.entry(k).or_default() += v * t.count as i32;
-                }
+                Formula::from([(k, 1)])
             }
+        };
+        let top = stack.last_mut()?;
+        for (k, v) in f {
+            *top.entry(k).or_default() += v * t.count as i32;
         }
     }
     if stack.len() != 1 {
@@ -207,30 +50,17 @@ pub fn label_formula_iso(s: &str, iso: bool) -> Option<Formula> {
     stack.pop()
 }
 
-/// The label written the other way round, for groups attached on their right ("CO2H" -> "HO2C").
-pub fn reversed_label(s: &str) -> String {
-    match tokenize_label(s) {
-        Some(t) if !t.iter().any(|x| x.text == "(" || x.text == ")") => t
-            .iter()
-            .rev()
-            .map(|x| if x.count > 1 { format!("{}{}", x.text, x.count) } else { x.text.clone() })
-            .collect(),
-        _ => s.to_string(),
-    }
-}
-
-/// Main element of a label (for colour and file export), e.g. "OMe" -> O.
-pub fn label_main_element(s: &str) -> u8 {
-    tokenize_label(s)
-        .and_then(|t| t.first().and_then(|x| elements::by_symbol(&x.text)))
-        .unwrap_or(0)
-}
-
 pub fn atoms_formula(doc: &Doc, atoms: &[usize]) -> (Formula, i32) {
     // A delocalized drawing (dashed conjugation, P-76) carries the hydrogen of its localized
     // form: dashed bonds left as single ones would count two hydrogens on every place.
     if let Some(k) = crate::iupac::delocalized_kekule(doc) {
         return atoms_formula(&k, atoms);
+    }
+    // A label that stands for a structure kept behind it, not for what it says, counts as that.
+    if atoms.iter().any(|&i| crate::cdx::structure_behind(doc, i).is_some()) {
+        let (d, owner) = crate::formats::expand_owned(doc, &|d, i| crate::cdx::structure_behind(d, i).is_some());
+        let set: HashSet<usize> = atoms.iter().copied().collect();
+        return atoms_formula(&d, &(0..d.atoms.len()).filter(|&k| set.contains(&owner[k])).collect::<Vec<_>>());
     }
     let mut f = Formula::new();
     let mut charge = 0;
@@ -250,7 +80,7 @@ pub fn atoms_formula(doc: &Doc, atoms: &[usize]) -> (Formula, i32) {
             if let Some(mut lf) = label_formula_iso(l, true) {
                 // An isotope set on a label applies to its first element ("¹³CH3").
                 if a.isotope != 0 {
-                    let z = label_main_element(l);
+                    let z = labels::main_element(l);
                     if let (Some(k), Some(n)) = (elements::iso_key(z, a.isotope), lf.get(&z).copied()) {
                         if n > 0 {
                             *lf.entry(z).or_default() -= 1;
@@ -1914,6 +1744,15 @@ pub struct Properties {
 }
 
 pub fn properties(doc: &Doc, atoms: &[usize]) -> Properties {
+    let set: HashSet<usize> = atoms.iter().copied().collect();
+    if atoms.iter().any(|&i| labels::at(doc, i).is_some()) {
+        let (d, owner) = crate::formats::expand_owned(doc, &|_, i| set.contains(&i));
+        return plain_properties(&d, &(0..d.atoms.len()).filter(|&k| set.contains(&owner[k])).collect::<Vec<_>>());
+    }
+    plain_properties(doc, atoms)
+}
+
+fn plain_properties(doc: &Doc, atoms: &[usize]) -> Properties {
     let set: HashSet<usize> = atoms.iter().copied().collect();
     let rings = sssr(doc);
     let rb = ring_bonds(doc, &rings);

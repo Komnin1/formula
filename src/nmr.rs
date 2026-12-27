@@ -90,23 +90,8 @@ struct Mol {
 
 impl Mol {
     fn build(doc: &Doc, keep: &HashSet<usize>, skipped: &mut Vec<String>) -> Mol {
-        let mut d = doc.clone();
-        let mut owner: Vec<usize> = (0..d.atoms.len()).collect();
         // Expand group labels (OMe, CO2Et, Ph...) into atoms, remembering whose they are.
-        let mut guard = 0;
-        while let Some(i) = d.atoms.iter().enumerate().position(|(k, a)| keep.contains(&owner[k]) && a.label.as_ref().is_some_and(|l| chem::expansion_smiles(l).is_some())) {
-            let before = d.atoms.len();
-            if !crate::formats::expand_atom(&mut d, i) {
-                break;
-            }
-            for _ in before..d.atoms.len() {
-                owner.push(owner[i]);
-            }
-            guard += 1;
-            if guard > 500 {
-                break;
-            }
-        }
+        let (mut d, mut owner) = crate::formats::expand_owned(doc, &|_, i| keep.contains(&i));
         // Formula labels of a central atom with halogens ("PF6", "BF4", "SF6", "PCl5"): the
         // central atom with its halogens around it.
         for i in 0..d.atoms.len() {
@@ -114,7 +99,7 @@ impl Mol {
                 continue;
             }
             let Some(l) = d.atoms[i].label.clone() else { continue };
-            let Some(toks) = chem::tokenize_label(&l) else { continue };
+            let Some(toks) = crate::labels::tokenize(&l) else { continue };
             let (Some(first), rest) = (toks.first(), &toks[1.min(toks.len())..]) else { continue };
             let Some(z) = crate::elements::by_symbol(&first.text) else { continue };
             let halo: Vec<(u8, u32)> = rest.iter().filter_map(|t| crate::elements::by_symbol(&t.text).map(|x| (x, t.count))).collect();
@@ -171,7 +156,7 @@ impl Mol {
                         h[i] = f.as_ref().and_then(|f| f.get(&1).copied()).unwrap_or(0).max(0) as usize;
                         dn[i] = f.as_ref().map(|f| f.iter().filter(|(k, _)| **k >= 128 && crate::elements::key_element(**k) == 1).map(|(_, c)| *c).sum::<i32>()).unwrap_or(0).max(0) as usize;
                     } else {
-                        el[i] = chem::label_main_element(l);
+                        el[i] = crate::labels::main_element(l);
                         if !skipped.contains(l) {
                             skipped.push(l.clone());
                         }

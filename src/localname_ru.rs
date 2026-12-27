@@ -152,7 +152,23 @@ fn find(table: &[(&'static str, &'static str)], w: &str) -> Option<&'static str>
 }
 
 pub fn piece(s: &str) -> Option<String> {
-    lexicon().piece(s)
+    lexicon().piece(s).map(soft_ten)
+}
+
+/// The "к" of "дек" turns into "ц" before "ил", "ен" and "ин", also with locants between:
+/// "децил", "додецил", "дец-1-ен", but "декан", "дека-1,3-диен".
+fn soft_ten(name: String) -> String {
+    const TEN: &str = "дек";
+    let (mut out, mut rest) = (String::with_capacity(name.len()), name.as_str());
+    while let Some(k) = rest.find(TEN) {
+        let tail = &rest[k + TEN.len()..];
+        let past_locants = tail.strip_prefix('-').and_then(|t| t.split_once('-')).filter(|x| !x.0.chars().any(|c| ('а'..='я').contains(&c)));
+        let next = past_locants.map_or(tail, |x| x.1);
+        out.push_str(&rest[..k]);
+        out.push_str(if ["ил", "ен", "ин"].iter().any(|e| next.starts_with(e)) { "дец" } else { TEN });
+        rest = tail;
+    }
+    out + rest
 }
 
 /// "iron(III)" → "железа(III)".
@@ -744,6 +760,15 @@ fn names_in_russian() {
         ("[K+].CC(C)(C)[O-]", "трет-бутоксид калия"),
         ("[Na+].CC(C)[O-]", "пропан-2-олят натрия"),
         ("[N-]=[N+]=O", "оксид азота(I)"),
+        // "дек" is "дец" before "ил", "ен" and "ин".
+        ("CCCCCCCCCCP(CCCCCCCCCC)CCCCCCCCCC", "три(децил)фосфан"),
+        ("CCCCCCCCCCCCOS(=O)(=O)[O-].[Na+]", "додецилсульфат натрия"),
+        ("C=CCCCCCCCC", "дец-1-ен"),
+        ("C#CCCCCCCCCCC", "додец-1-ин"),
+        ("C=CCCCCCCCCC(O)=O", "ундец-10-еновая кислота"),
+        ("CCCCCCCCCC", "декан"),
+        ("C=CC=CCCCCCC", "(3Ξ)-дека-1,3-диен"),
+        ("CCCCCCCCCC(O)=O", "декановая кислота"),
         // Fusion prefixes, chromanes, class words on any groups, organic-cation salts.
         ("CC1=CC(=O)c2ncccc2O1", "2-метил-4H-пирано[3,2-b]пиридин-4-он"),
         ("FC1=CC2=C(C=C1)OCC=1C2=NOC1", "8-фтор-4H-[1]бензопирано[4,3-c][1,2]оксазол"),
@@ -780,6 +805,9 @@ fn names_in_russian() {
 const OLD_SPELLINGS: &[(&str, &str)] = &[
     ("icos", "эйкоз"), ("icosa", "эйкоза"), ("henicos", "генэйкоз"), ("henicosa", "генэйкоза"),
     ("docos", "докоз"), ("docosa", "докоза"),
+    // ("децил" is what is written; the parts of the table have "дек".)
+    ("dec", "дец"), ("undec", "ундец"), ("dodec", "додец"), ("tridec", "тридец"), ("tetradec", "тетрадец"), ("pentadec", "пентадец"), ("hexadec", "гексадец"),
+    ("heptadec", "гептадец"), ("octadec", "октадец"), ("nonadec", "нонадец"),
     ("phosphanium", "фосфоний"), ("iodanium", "иодоний"), ("iodanium", "иодониум"),
 ];
 
@@ -982,6 +1010,12 @@ mod back {
             ("трифенилфосфоний", "c1ccc([PH+](c2ccccc2)c2ccccc2)cc1"),
             ("дифенилиодоний", "c1ccc([I+]c2ccccc2)cc1"),
             ("дифенилиоданий", "c1ccc([I+]c2ccccc2)cc1"),
+            // "Декил", as Formula wrote it up to 0.0.196.
+            ("три(декил)фосфан", "CCCCCCCCCCP(CCCCCCCCCC)CCCCCCCCCC"),
+            ("три(децил)фосфан", "CCCCCCCCCCP(CCCCCCCCCC)CCCCCCCCCC"),
+            ("додецилсульфат натрия", "CCCCCCCCCCCCOS(=O)(=O)[O-].[Na+]"),
+            ("октадец-9-еновая кислота", "CCCCCCCCC=CCCCCCCCC(O)=O"),
+            ("дец-1-ен", "C=CCCCCCCCC"),
         ] {
             let d = crate::names::name_to_structure(old).unwrap_or_else(|| panic!("{old} not read"));
             let want = crate::formats::parse_smiles(smiles).unwrap();

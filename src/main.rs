@@ -42,6 +42,7 @@ mod hetero;
 mod hotkeys;
 mod icons;
 mod inorganic;
+mod labels;
 mod salts;
 mod iupac;
 mod localname;

@@ -4,10 +4,13 @@
 use crate::chem;
 use crate::doc::*;
 use crate::elements;
+use crate::labels;
 use crate::lang::tr;
 use crate::xml::{self, Child, Node};
 use egui::{Pos2, pos2, vec2};
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 // Object tags
 const T_DOCUMENT: u16 = 0x8000;
@@ -45,6 +48,8 @@ const P_ISOTOPE: u16 = 0x0420;
 const P_CHARGE: u16 = 0x0421;
 const P_RADICAL: u16 = 0x0422;
 const P_NUMH: u16 = 0x042B;
+const P_BONDORDERING: u16 = 0x0431; // the bonds of a label, as its structure's connection points
+const P_CONNECTIONORDER: u16 = 0x0505;
 const P_ORDER: u16 = 0x0600;
 const P_DISPLAY: u16 = 0x0601;
 const P_DBLPOS: u16 = 0x0603;
@@ -422,16 +427,20 @@ pub fn interpret_label(text: &str) -> (u8, Option<String>) {
     if t.is_empty() {
         return (elements::C, None);
     }
-    if let Some(toks) = chem::tokenize_label(t) {
-        let all_elements = toks.iter().all(|x| elements::by_symbol(&x.text).is_some() && !chem::ABBREVIATIONS.iter().any(|a| a.0 == x.text));
-        let heavy: Vec<&chem::LabelToken> = toks.iter().filter(|x| x.text != "H").collect();
+    // "Ar" is an aryl group (GR-9.2), not argon.
+    if labels::is_generic(t) {
+        return (0, Some(t.to_string()));
+    }
+    if let Some(toks) = labels::tokenize(t) {
+        let all_elements = toks.iter().all(|x| x.kind == labels::Kind::Element && elements::by_symbol(&x.text).is_some());
+        let heavy: Vec<&labels::LabelToken> = toks.iter().filter(|x| x.text != "H").collect();
         if all_elements && heavy.len() == 1 && heavy[0].count == 1 && toks.len() <= 2 {
             if let Some(z) = elements::by_symbol(&heavy[0].text) {
                 return (z, None);
             }
         }
     }
-    (chem::label_main_element(t), Some(t.to_string()))
+    (labels::main_element(t), Some(t.to_string()))
 }
 
 #[derive(Default)]
@@ -641,19 +650,6 @@ impl Reader {
                 a.monomer = Some(Box::new(m));
             }
         }
-        // A group label ("P(Ph)3"): ChemDraw keeps its charge on the atoms of the group's own
-        // hidden structure, so the label takes their total.
-        if a.label.is_some() && a.charge == 0 && a.monomer.is_none() {
-            let inside: i32 = n
-                .children
-                .iter()
-                .filter(|c| c.tag == T_FRAGMENT)
-                .flat_map(|f| f.children.iter())
-                .filter(|c| c.tag == T_NODE)
-                .filter_map(|c| c.int(P_CHARGE))
-                .sum();
-            a.charge = inside.clamp(-9, 9) as i8;
-        }
         let text_id = n.children.iter().find(|c| c.tag == T_TEXT).map(|t| t.id).unwrap_or(0);
         let mut extra = Extra { id: n.id, frag, source_label: a.label.clone(), text_id, ..Default::default() };
         let handled = [P_POS2D, P_NODETYPE, P_ELEMENT, P_CHARGE, P_ISOTOPE, P_RADICAL, P_FGCOLOR, P_NUMH, P_BBOX];
@@ -833,9 +829,20 @@ impl Reader {
         // "CH3", "CH2", "NH2"… written as fixed text become their element, shown, so the
         // hydrogens follow the bonds. The file's text stays in `source_label`, so the atom
         // is written afresh rather than copied back unchanged.
-        for a in &mut self.doc.atoms {
-            a.simplify_label();
+        for i in 0..self.doc.atoms.len() {
+            let a = &self.doc.atoms[i];
+            // A charge in the text: "NMe3+", "N2+".
+            if let Some(l) = a.label.as_ref().filter(|l| a.monomer.is_none() && l.trim_end().ends_with(['+', '-', '−'])) {
+                let (text, charge) = labels::split_charge(l, a.charge, &labels::sites(&self.doc, i));
+                let a = &mut self.doc.atoms[i];
+                if a.charge == 0 {
+                    a.charge = charge;
+                }
+                a.label = Some(text);
+            }
+            self.doc.atoms[i].simplify_label();
         }
+        settle_labels(&mut self.doc);
         // Arrow objects replace older line graphics drawn at the same place;
         // in binary files the line graphic tells which kind of arrow it is.
         let mut arrows = std::mem::take(&mut self.object_arrows);
@@ -1214,6 +1221,138 @@ impl Ctx {
     }
 }
 
+/// Group labels as the file has them, made ready for use: the bonded atom first ("MeO" at the left
+/// of a structure is kept as "OMe"), with the charge of the structure behind it, and a note where
+/// that structure is not what the text says.
+fn settle_labels(doc: &mut Doc) {
+    for i in 0..doc.atoms.len() {
+        let a = &doc.atoms[i];
+        let Some(label) = a.label.clone().filter(|l| l != "*" && a.monomer.is_none() && !labels::is_generic(l)) else { continue };
+        let kept = a.extra.as_ref().and_then(|e| structure_kept(e, doc.degree(i)));
+        // ChemDraw keeps a label's charge on the atoms of its own hidden structure.
+        if let Some(k) = kept.as_ref().filter(|_| a.charge == 0) {
+            let inside: i32 = k.frag.atoms.iter().map(|x| x.charge as i32).sum();
+            doc.atoms[i].charge = inside.clamp(-9, 9) as i8;
+        }
+        let sites = labels::sites(doc, i);
+        let mut text = labels::outward(&label, &sites, labels::bond_on_right(doc, i));
+        let mut behind = false;
+        if let Some(k) = &kept {
+            let says = |t: &str| sites.iter().any(|s| labels::read(t, *s).is_some_and(|r| labels::same(&r, k, s.bonds.max(1))));
+            if !says(&text) {
+                match [label.clone(), labels::reversed(&label)].into_iter().find(|t| *t != text && says(t)) {
+                    Some(other) => text = other,
+                    // (Its charge has to be that of the label, which the file may keep apart.)
+                    None => behind = k.frag.atoms.iter().map(|x| x.charge as i32).sum::<i32>() == doc.atoms[i].charge as i32,
+                }
+            }
+        }
+        let a = &mut doc.atoms[i];
+        if text != label {
+            a.el = labels::main_element(&text);
+        }
+        if let Some(e) = a.extra.as_mut() {
+            e.source_label = Some(text.clone());
+            e.behind = behind;
+        }
+        a.label = Some(text);
+    }
+}
+
+thread_local! {
+    static KEPT: RefCell<HashMap<u64, Option<Rc<labels::Reading>>>> = RefCell::new(HashMap::new());
+}
+
+/// The structure that stands behind the label of atom `i` in the file it came from, where it is not
+/// what the text says and the label is as it was.
+pub fn structure_behind(d: &Doc, i: usize) -> Option<Rc<labels::Reading>> {
+    let a = &d.atoms[i];
+    let e = a.extra.as_ref().filter(|e| e.behind && e.source_label == a.label)?;
+    let r = structure_kept(e, d.degree(i))?;
+    // (A charge added since says that it is another group by now.)
+    (r.frag.atoms.iter().map(|x| x.charge as i32).sum::<i32>() == a.charge as i32).then_some(r)
+}
+
+/// The structure a file has behind a label with this many bonds.
+fn structure_kept(e: &Extra, bonds: usize) -> Option<Rc<labels::Reading>> {
+    let r = structure_stored(e).filter(|r| r.end.is_none() || bonds == 2)?;
+    // (Both its bonds go to the same atom.)
+    if r.end == Some(0) { Some(Rc::new(labels::Reading { end: None, ..(*r).clone() })) } else { Some(r) }
+}
+
+fn structure_stored(e: &Extra) -> Option<Rc<labels::Reading>> {
+    use std::hash::{Hash, Hasher};
+    let xml = e.xml_children.iter().find(|x| x.trim_start().starts_with("<fragment"));
+    let raw = e.cdx_children.iter().find(|r| r.len() > 6 && u16::from_le_bytes([r[0], r[1]]) == T_FRAGMENT);
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    match (xml, raw) {
+        (Some(x), _) => x.hash(&mut h),
+        (_, Some(r)) => r.hash(&mut h),
+        _ => return None,
+    }
+    let k = h.finish();
+    if let Some(r) = KEPT.with(|m| m.borrow().get(&k).cloned()) {
+        return r;
+    }
+    let inner = match (xml, raw) {
+        (Some(x), _) => xml::parse(x).ok().and_then(|f| {
+            let mut r = XReader::default();
+            r.fragment(&f);
+            r.finish().ok()
+        }),
+        (_, Some(r)) => parse_obj(r, &mut 2, T_FRAGMENT, 0, 0).ok().and_then(|f| {
+            let mut x = Reader::default();
+            x.fragment(&f);
+            x.finish().ok()
+        }),
+        _ => None,
+    };
+    let out = inner.and_then(|d| attached(&crate::formats::expand_labels(&d))).map(Rc::new);
+    KEPT.with(|m| {
+        let mut m = m.borrow_mut();
+        if m.len() >= 1024 {
+            m.clear();
+        }
+        m.insert(k, out.clone());
+    });
+    out
+}
+
+/// A nested structure without its connection points, the bonded atom first. A label with two bonds
+/// has two of them, read from left to right.
+fn attached(d: &Doc) -> Option<labels::Reading> {
+    let mut ends: Vec<usize> = (0..d.atoms.len()).filter(|&i| d.atoms[i].label.as_deref() == Some("*")).collect();
+    if ends.is_empty() || ends.len() > 2 || d.atoms.iter().enumerate().any(|(i, a)| (a.label.is_some() || a.el == 0) && !ends.contains(&i)) {
+        return None;
+    }
+    ends.sort_by(|a, b| d.atoms[*a].pos.x.total_cmp(&d.atoms[*b].pos.x));
+    if ends.len() == 2 && (d.atoms[ends[0]].pos.x - d.atoms[ends[1]].pos.x).abs() < 3.0 {
+        return None;
+    }
+    let bonded = |e: usize| match d.neighbors(e)[..] {
+        [n] if !ends.contains(&n) => Some(n),
+        _ => None,
+    };
+    let first = bonded(ends[0])?;
+    let last = ends.get(1).map(|&e| bonded(e)).unwrap_or(Some(first))?;
+    let mut order = vec![first];
+    order.extend((0..d.atoms.len()).filter(|i| *i != first && !ends.contains(i)));
+    let place = |i: usize| order.iter().position(|&o| o == i);
+    let mut frag = Doc { atoms: order.iter().map(|&o| d.atoms[o].clone()).collect(), ..Default::default() };
+    for b in &d.bonds {
+        if let (Some(x), Some(y)) = (place(b.a), place(b.b)) {
+            let mut b = b.clone();
+            (b.a, b.b, b.extra) = (x, y, None);
+            frag.bonds.push(b);
+        }
+    }
+    for a in &mut frag.atoms {
+        a.extra = None;
+    }
+    let hydrogens = frag.atoms.iter().map(|a| a.hydrogens).collect();
+    Some(labels::Reading { bond: Some(d.atoms[ends[0]].pos - d.atoms[first].pos), end: if ends.len() == 2 { place(last) } else { None }, hydrogens, frag })
+}
+
 fn label_display(doc: &Doc, i: usize) -> Option<String> {
     let a = &doc.atoms[i];
     if let Some(l) = &a.label {
@@ -1310,14 +1449,16 @@ fn monomer_tags(m: &Monomer) -> Vec<(&'static str, &'static str, String)> {
     ]
 }
 
-fn node_type(a: &Atom) -> i16 {
+/// `stored`: the structure behind the label is written back as the file had it.
+fn node_type(doc: &Doc, i: usize, stored: bool) -> i16 {
+    let a = &doc.atoms[i];
     if let Some(m) = &a.monomer {
         return if m.role == MonomerRole::Unit { 14 } else { 5 };
     }
     match &a.label {
         None => 1,
-        Some(l) if l == "R" || l == "X" || l == "*" || l == "Ar" => 7,
-        Some(l) if chem::expansion_smiles(l).is_some() => 5,
+        Some(l) if l == "*" || labels::is_generic(l) => 7,
+        Some(_) if stored || matches!(doc.degree(i), 1 | 2) && labels::at(doc, i).is_some() => 5,
         Some(_) => 0,
     }
 }
@@ -2072,7 +2213,10 @@ pub fn write_cdx(doc: &Doc) -> Vec<u8> {
             body.obj(T_NODE, atom_ids[i]);
             let p = cx.p(a.pos);
             body.prop(P_POS2D, &point2d(p));
-            let nt = node_type(a);
+            // (What was read from a file of the other format is written afresh.)
+            let kept = a.extra.as_ref().filter(|e| e.source_label == a.label);
+            let reuse_nested = kept.is_some_and(|e| !e.cdx_children.is_empty() || e.xml_children.is_empty());
+            let nt = node_type(doc, i, reuse_nested && kept.is_some_and(|e| e.cdx_children.iter().any(|r| r.starts_with(&T_FRAGMENT.to_le_bytes()))));
             if nt != 1 {
                 body.i16(P_NODETYPE, nt);
             }
@@ -2091,8 +2235,13 @@ pub fn write_cdx(doc: &Doc) -> Vec<u8> {
             if let Some(ci) = cx.color_index(a.color) {
                 body.i16(P_FGCOLOR, ci as i16);
             }
+            // (A structure written afresh comes with the order of its own connection points.)
+            let ordered = nt == 5 && !reuse_nested && a.monomer.is_none() && doc.degree(i) == 2;
             if let Some(e) = &a.extra {
-                body.props(&e.cdx_props);
+                e.cdx_props.iter().filter(|p| !(ordered && p.0 == P_BONDORDERING)).for_each(|(t, d)| body.prop(*t, d));
+            }
+            if ordered {
+                body.prop(P_BONDORDERING, &outer_bonds(doc, i).iter().flat_map(|&k| bond_ids[k].to_le_bytes()).collect::<Vec<u8>>());
             }
             // A monomer made in Formula: its connection type (peptide, RNA, terminus).
             if let Some(m) = &a.monomer {
@@ -2115,7 +2264,6 @@ pub fn write_cdx(doc: &Doc) -> Vec<u8> {
                 put_text(&mut body, &text, &[(0, 0x60)], font_id, size, 0);
                 body.end();
             }
-            let reuse_nested = a.extra.as_ref().map(|e| e.source_label == a.label).unwrap_or(false);
             if reuse_nested {
                 for c in &a.extra.as_ref().unwrap().cdx_children {
                     body.raw(c);
@@ -2141,7 +2289,7 @@ pub fn write_cdx(doc: &Doc) -> Vec<u8> {
                     body.end();
                 }
             } else if nt == 5 && a.monomer.is_none() {
-                if let Some(nested) = nested_fragment_cdx(a, &mut cx, p) {
+                if let Some(nested) = nested_fragment_cdx(doc, i, &mut cx, p) {
                     body.raw(&nested);
                 }
             }
@@ -2419,13 +2567,32 @@ pub fn write_cdx(doc: &Doc) -> Vec<u8> {
     w.out
 }
 
-/// A nested fragment for an abbreviation, attached through a connection point.
-fn nested_fragment_cdx(a: &Atom, cx: &mut Ctx, at: Pos2) -> Option<Vec<u8>> {
-    let smi = chem::expansion_smiles(a.label.as_ref()?)?;
-    let g = crate::formats::parse_smiles(smi).ok()?;
+/// A nested fragment for a group label, attached through a connection point. The label's charge is
+/// on the atom of the group that bears it, where ChemDraw keeps it.
+/// The bonds of a label, one or two, from left to right.
+fn outer_bonds(doc: &Doc, i: usize) -> Vec<usize> {
+    let x = |k: usize| doc.atoms[if doc.bonds[k].a == i { doc.bonds[k].b } else { doc.bonds[k].a }].pos.x;
+    let mut near: Vec<usize> = (0..doc.bonds.len()).filter(|&k| doc.bonds[k].a == i || doc.bonds[k].b == i).collect();
+    near.sort_by(|p, q| x(*p).total_cmp(&x(*q)));
+    near
+}
+
+/// The connection points of the structure behind a label: the number each is given, its side
+/// (−1 left, 1 right), the atom it is on and the order of its bond.
+fn connections(doc: &Doc, i: usize, r: &labels::Reading, cx: &mut Ctx) -> Vec<(u32, f32, usize, u8)> {
+    outer_bonds(doc, i).into_iter().take(2).enumerate().map(|(k, b)| (cx.id(None), k as f32 * 2.0 - 1.0, if k == 0 { 0 } else { r.end.unwrap_or(0) }, doc.bonds[b].order)).collect()
+}
+
+fn nested_fragment_cdx(doc: &Doc, i: usize, cx: &mut Ctx, at: Pos2) -> Option<Vec<u8>> {
+    let r = labels::at(doc, i)?;
+    let g = &r.frag;
     let mut w = W { out: Vec::new() };
     let fid = cx.id(None);
     w.obj(T_FRAGMENT, fid);
+    let ends = connections(doc, i, &r, cx);
+    if ends.len() > 1 {
+        w.prop(P_CONNECTIONORDER, &ends.iter().flat_map(|e| e.0.to_le_bytes()).collect::<Vec<u8>>());
+    }
     let ids: Vec<u32> = (0..g.atoms.len()).map(|_| cx.id(None)).collect();
     let origin = g.atoms[0].pos;
     for (k, ga) in g.atoms.iter().enumerate() {
@@ -2434,21 +2601,22 @@ fn nested_fragment_cdx(a: &Atom, cx: &mut Ctx, at: Pos2) -> Option<Vec<u8>> {
         if ga.el != elements::C {
             w.i16(P_ELEMENT, ga.el as i16);
         }
-        // The label's own charge ("P(Ph)3" with +) sits on the group's attaching atom, where
-        // ChemDraw keeps it.
-        let charge = if k == 0 { (ga.charge + a.charge).clamp(-9, 9) } else { ga.charge };
-        if charge != 0 {
-            w.prop(P_CHARGE, &[charge as u8]);
+        if ga.charge != 0 {
+            w.prop(P_CHARGE, &[ga.charge as u8]);
+        }
+        if ga.isotope != 0 {
+            w.i16(P_ISOTOPE, ga.isotope as i16);
         }
         w.end();
     }
-    let ext = cx.id(None);
-    w.obj(T_NODE, ext);
-    w.prop(P_POS2D, &point2d(at - vec2(BOND_LEN, 0.0) / cx.scale));
-    w.i16(P_NODETYPE, 12);
-    w.end();
     let mut bonds: Vec<(u32, u32, u8)> = g.bonds.iter().map(|b| (ids[b.a], ids[b.b], b.order)).collect();
-    bonds.push((ext, ids[0], 1));
+    for (ext, side, on, order) in ends {
+        w.obj(T_NODE, ext);
+        w.prop(P_POS2D, &point2d(at + (g.atoms[on].pos - origin + vec2(side * BOND_LEN, 0.0)) / cx.scale));
+        w.i16(P_NODETYPE, 12);
+        w.end();
+        bonds.push((ext, ids[on], order));
+    }
     for (x, y, o) in bonds {
         let id = cx.id(None);
         w.obj(T_BOND, id);
@@ -3011,7 +3179,10 @@ pub fn write_cdxml(doc: &Doc) -> String {
             let a = &doc.atoms[i];
             let p = cx.p(a.pos);
             let mut n = xml::el("n", vec![("id", atom_ids[i].to_string()), ("p", format!("{} {}", f2(p.x), f2(p.y)))]);
-            let nt = node_type(a);
+            // (What was read from a file of the other format is written afresh.)
+            let kept = a.extra.as_ref().filter(|e| e.source_label == a.label);
+            let reuse = kept.is_some_and(|e| !e.xml_children.is_empty() || e.cdx_children.is_empty());
+            let nt = node_type(doc, i, reuse && kept.is_some_and(|e| e.xml_children.iter().any(|x| x.trim_start().starts_with("<fragment"))));
             match nt {
                 5 => n.attrs.push(("NodeType".into(), "Fragment".into())),
                 14 => n.attrs.push(("NodeType".into(), "Monomer".into())),
@@ -3035,8 +3206,13 @@ pub fn write_cdxml(doc: &Doc) -> String {
             if let Some(ci) = cx.color_index(a.color) {
                 n.attrs.push(("color".into(), ci.to_string()));
             }
+            // (A structure written afresh comes with the order of its own connection points.)
+            let ordered = nt == 5 && !reuse && a.monomer.is_none() && doc.degree(i) == 2;
             if let Some(e) = &a.extra {
-                n.attrs.extend(clean_attrs(&e.xml_attrs).filter(|(k, _)| k != ATOM_SIZE_NOTE && k != MARKS_NOTE));
+                n.attrs.extend(clean_attrs(&e.xml_attrs).filter(|(k, _)| k != ATOM_SIZE_NOTE && k != MARKS_NOTE && !(ordered && k == "BondOrdering")));
+            }
+            if ordered {
+                n.attrs.push(("BondOrdering".into(), outer_bonds(doc, i).iter().map(|&k| bond_ids[k].to_string()).collect::<Vec<_>>().join(" ")));
             }
             if (a.size - 1.0).abs() > 1e-4 {
                 n.attrs.push((ATOM_SIZE_NOTE.into(), format!("{:.4}", a.size)));
@@ -3055,7 +3231,6 @@ pub fn write_cdxml(doc: &Doc) -> String {
                 t.children.push(Child::El(s));
                 n.children.push(Child::El(t));
             }
-            let reuse = a.extra.as_ref().map(|e| e.source_label == a.label).unwrap_or(false);
             // A monomer made in Formula: the original's connection type and monomer tags.
             if let (Some(m), false) = (&a.monomer, reuse) {
                 if n.attr("ExternalConnectionType").is_none() {
@@ -3076,7 +3251,7 @@ pub fn write_cdxml(doc: &Doc) -> String {
             if reuse {
                 push_raw(&mut n.children, &a.extra.as_ref().unwrap().xml_children);
             } else if nt == 5 && a.monomer.is_none() {
-                if let Some(nf) = nested_fragment_xml(a, &mut cx, p) {
+                if let Some(nf) = nested_fragment_xml(doc, i, &mut cx, p) {
                     n.children.push(Child::El(nf));
                 }
             }
@@ -3313,11 +3488,15 @@ pub fn write_cdxml(doc: &Doc) -> String {
     format!("<?xml version=\"1.0\" encoding=\"UTF-8\" ?>\n<!DOCTYPE CDXML SYSTEM \"http://www.cambridgesoft.com/xml/cdxml.dtd\" >\n{}", xml::to_string(&root))
 }
 
-fn nested_fragment_xml(a: &Atom, cx: &mut Ctx, at: Pos2) -> Option<Node> {
-    let smi = chem::expansion_smiles(a.label.as_ref()?)?;
-    let g = crate::formats::parse_smiles(smi).ok()?;
+fn nested_fragment_xml(doc: &Doc, i: usize, cx: &mut Ctx, at: Pos2) -> Option<Node> {
+    let r = labels::at(doc, i)?;
+    let g = &r.frag;
     let fid = cx.id(None);
     let mut f = xml::el("fragment", vec![("id", fid.to_string())]);
+    let ends = connections(doc, i, &r, cx);
+    if ends.len() > 1 {
+        f.attrs.push(("ConnectionOrder".into(), ends.iter().map(|e| e.0.to_string()).collect::<Vec<_>>().join(" ")));
+    }
     let ids: Vec<u32> = (0..g.atoms.len()).map(|_| cx.id(None)).collect();
     let origin = g.atoms[0].pos;
     for (k, ga) in g.atoms.iter().enumerate() {
@@ -3329,13 +3508,17 @@ fn nested_fragment_xml(a: &Atom, cx: &mut Ctx, at: Pos2) -> Option<Node> {
         if ga.charge != 0 {
             n.attrs.push(("Charge".into(), ga.charge.to_string()));
         }
+        if ga.isotope != 0 {
+            n.attrs.push(("Isotope".into(), ga.isotope.to_string()));
+        }
         f.children.push(Child::El(n));
     }
-    let ext = cx.id(None);
-    let ep = at - vec2(BOND_LEN, 0.0) / cx.scale;
-    f.children.push(Child::El(xml::el("n", vec![("id", ext.to_string()), ("p", format!("{} {}", f2(ep.x), f2(ep.y))), ("NodeType", "ExternalConnectionPoint".into())])));
     let mut bonds: Vec<(u32, u32, u8)> = g.bonds.iter().map(|b| (ids[b.a], ids[b.b], b.order)).collect();
-    bonds.push((ext, ids[0], 1));
+    for (ext, side, on, order) in ends {
+        let p = at + (g.atoms[on].pos - origin + vec2(side * BOND_LEN, 0.0)) / cx.scale;
+        f.children.push(Child::El(xml::el("n", vec![("id", ext.to_string()), ("p", format!("{} {}", f2(p.x), f2(p.y))), ("NodeType", "ExternalConnectionPoint".into())])));
+        bonds.push((ext, ids[on], order));
+    }
     for (x, y, o) in bonds {
         let id = cx.id(None);
         let mut b = xml::el("b", vec![("id", id.to_string()), ("B", x.to_string()), ("E", y.to_string())]);

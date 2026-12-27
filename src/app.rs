@@ -7,7 +7,7 @@ use crate::lang::{self, tr, trc};
 use crate::icons::{self, Tool};
 use crate::render::{self, Canvas, EguiCanvas, RenderOpts};
 use crate::arrange::{self, Edge};
-use crate::{cdx, clip, emf, export, formats, names, styles};
+use crate::{cdx, clip, emf, export, formats, labels, names, styles};
 use egui::{Color32, Key, Modifiers, Pos2, Rect, Sense, Stroke, Vec2, pos2, vec2};
 use std::collections::{HashSet, hash_map::DefaultHasher};
 use std::hash::{Hash, Hasher};
@@ -1202,22 +1202,8 @@ impl App {
             isotope = digits.parse().unwrap_or(0);
             t = t[lead.len()..].to_string();
         }
-        let mut charge = 0i8;
         // Trailing charge such as "NH4+" or "O-" or "Fe3+".
-        if t.len() > 1 && (t.ends_with('+') || t.ends_with('-') || t.ends_with('−')) {
-            let sign = if t.ends_with('+') { 1 } else { -1 };
-            t.pop();
-            let mut digits = String::new();
-            while t.len() > 1 && t.ends_with(|c: char| c.is_ascii_digit()) && chem::tokenize_label(&t[..t.len() - 1]).is_some() {
-                // Only treat a digit as a charge count if what's left still reads as a label
-                // and the digit isn't a subscript of an H ("NH4+" keeps 4 as count of H).
-                if t[..t.len() - 1].ends_with('H') {
-                    break;
-                }
-                digits.insert(0, t.pop().unwrap());
-            }
-            charge = sign * digits.parse::<i8>().unwrap_or(1);
-        }
+        let (t, charge) = labels::split_charge(&t, 0, &labels::sites(&self.doc, atom));
         let a = &mut self.doc.atoms[atom];
         a.isotope = isotope;
         if t.is_empty() {
@@ -1232,9 +1218,11 @@ impl App {
         // "CH3", "CH4", "NH2"…: the element, shown, its hydrogens following the bonds.
         a.show = label.is_none() && (t != "C" || isotope != 0);
         a.label = label;
-        if charge != 0 || text.trim().ends_with(['+', '-', '−']) {
+        if charge != 0 {
             a.charge = charge;
         }
+        // "MeO", written for a bond on its right, is kept as "OMe".
+        labels::settle(&mut self.doc, atom);
     }
 
     fn commit_edit(&mut self) {
@@ -1815,7 +1803,7 @@ impl App {
         let atoms = self.selected_or_all_atoms();
         let targets: Vec<usize> = atoms
             .into_iter()
-            .filter(|&i| self.doc.atoms[i].label.as_ref().map(|l| chem::expansion_smiles(l).is_some()).unwrap_or(false))
+            .filter(|&i| labels::at(&self.doc, i).is_some())
             .collect();
         if targets.is_empty() {
             self.status(tr("No group labels to expand (known: Me, Et, Ph, OMe, CO2H, NO2, Boc, …)"));
@@ -3350,6 +3338,16 @@ impl App {
             ui.label(tr("Draw or select a structure, or a formula written as text."));
         } else {
             ui.label(name_job(ui, &name));
+        }
+        // A label that leaves the group open ("C4H9") is why there is no name.
+        let open: std::collections::BTreeSet<&str> = (0..self.doc.atoms.len())
+            .filter(|i| self.sel.atoms.is_empty() || self.sel.atoms.contains(i))
+            .filter_map(|i| Some((i, self.doc.atoms[i].label.as_deref()?)))
+            .filter(|&(i, l)| self.doc.atoms[i].monomer.is_none() && !labels::is_generic(l) && !matches!(l, "*" | "H" | "D" | "T") && labels::at(&self.doc, i).is_none())
+            .map(|x| x.1)
+            .collect();
+        if !open.is_empty() && !only_text {
+            ui.colored_label(look::warn(ui), trf!("Not included (label not understood): {}", open.into_iter().collect::<Vec<_>>().join(", ")));
         }
         if crate::localname::available().is_some() {
             let mut on = crate::localname::current().is_some();

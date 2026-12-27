@@ -973,14 +973,23 @@ fn kekulize(d: &mut Doc, arom: &[bool], bond_arom: &[bool], explicit_h: &[Option
 
 /// Replace group labels by real atoms (used before writing chemistry formats).
 pub fn expand_labels(d: &Doc) -> Doc {
-    let mut out = d.clone();
-    loop {
-        let Some(i) = out.atoms.iter().position(|a| a.label.as_ref().map(|l| chem::expansion_smiles(l).is_some()).unwrap_or(false)) else {
-            break;
-        };
-        expand_atom(&mut out, i);
+    if d.atoms.iter().all(|a| a.label.is_none()) {
+        return d.clone();
     }
-    out
+    expand_owned(d, &|_, _| true).0
+}
+
+/// The drawing with the labels of the atoms `which` replaced by real atoms, and for each of its
+/// atoms the one of `d` that it is or comes from.
+pub fn expand_owned(d: &Doc, which: &dyn Fn(&Doc, usize) -> bool) -> (Doc, Vec<usize>) {
+    let mut out = d.clone();
+    let mut owner: Vec<usize> = (0..d.atoms.len()).collect();
+    for i in 0..d.atoms.len() {
+        if d.atoms[i].label.is_some() && which(d, i) && expand_atom(&mut out, i) {
+            owner.resize(out.atoms.len(), i);
+        }
+    }
+    (out, owner)
 }
 
 /// The drawing as plain atoms, for SMILES and CML: known groups drawn out, and "H", "D" and "T"
@@ -1005,40 +1014,96 @@ fn plain_atoms(d: &Doc) -> Doc {
 
 /// Expand one labelled atom in place. Returns false if the label isn't known.
 pub fn expand_atom(d: &mut Doc, i: usize) -> bool {
-    let Some(label) = d.atoms[i].label.clone() else { return false };
-    let Some(smi) = chem::expansion_smiles(&label) else { return false };
-    let Ok(mut frag) = parse_smiles(smi) else { return false };
+    let Some(r) = crate::labels::at(d, i) else { return false };
+    let mut frag = r.frag.clone();
     let p = d.atoms[i].pos;
-    let dir = if d.degree(i) == 1 {
-        let n = d.neighbors(i)[0];
-        (p - d.atoms[n].pos).normalized()
-    } else {
-        vec2(1.0, 0.0)
+    let near = d.neighbors(i);
+    let right = r.end.and_then(|_| crate::labels::right_of(d, i));
+    // Away from the bonds, or towards the second of two.
+    let dir = match right {
+        Some(n) => (d.atoms[n].pos - p).normalized(),
+        None => {
+            let sum = near.iter().fold(Vec2::ZERO, |s, &n| s + (d.atoms[n].pos - p).normalized());
+            if sum.length() > 0.1 { -sum.normalized() } else { vec2(1.0, 0.0) }
+        }
     };
     // Orient the group: first atom at p, its own neighbours pointing away.
     let first = frag.atoms[0].pos;
     let c = chem::centroid(&frag, &(0..frag.atoms.len()).collect::<Vec<_>>());
-    let fdir = if (c - first).length() > 1e-3 { (c - first).normalized() } else { vec2(1.0, 0.0) };
-    let ang = dir.y.atan2(dir.x) - fdir.y.atan2(fdir.x);
+    let fdir = match r.bond {
+        Some(v) if v.length() > 1e-3 && right.is_none() => -v.normalized(),
+        _ if (c - first).length() > 1e-3 => (c - first).normalized(),
+        _ => vec2(1.0, 0.0),
+    };
+    let mut ang = dir.y.atan2(dir.x) - fdir.y.atan2(fdir.x);
+    // (Out of line with both its neighbours, for a double bond in line with them shows no sides.)
+    if let Some(n) = right
+        && let Some(&l) = near.iter().find(|&&x| x != n)
+    {
+        let v = (d.atoms[l].pos - p).normalized();
+        let sine = |turn: f32| {
+            let w = rot(dir, turn);
+            (v.x * w.y - v.y * w.x).abs()
+        };
+        ang += if sine(0.45) >= sine(-0.45) { 0.45 } else { -0.45 };
+    }
     for a in &mut frag.atoms {
         let v = rot(a.pos - first, ang);
         a.pos = p + v;
     }
-    let charge = d.atoms[i].charge;
     // Replace atom i by frag atom 0.
-    d.atoms[i].el = frag.atoms[0].el;
-    d.atoms[i].label = None;
-    d.atoms[i].charge = frag.atoms[0].charge + charge;
+    let (a, one) = (&mut d.atoms[i], &frag.atoms[0]);
+    a.el = one.el;
+    a.label = None;
+    a.charge = one.charge;
+    a.show = false;
+    if one.isotope != 0 {
+        a.isotope = one.isotope;
+    }
     let base = d.atoms.len();
     for a in frag.atoms.iter().skip(1) {
         d.atoms.push(a.clone());
     }
     let map = |k: usize| if k == 0 { i } else { base + k - 1 };
+    let bonds = d.bonds.len();
     for b in &frag.bonds {
         let mut nb = b.clone();
         nb.a = map(b.a);
         nb.b = map(b.b);
         d.bonds.push(nb);
+    }
+    if let (Some(e), Some(n)) = (r.end, right)
+        && let Some(b) = d.bonds.iter_mut().take(bonds).find(|b| (b.a, b.b) == (i, n) || (b.a, b.b) == (n, i))
+    {
+        if b.a == i {
+            b.a = map(e);
+        } else {
+            b.b = map(e);
+        }
+    }
+    // The hydrogens the label gives, where the atom would not take as many by itself.
+    for (k, h) in r.hydrogens.iter().enumerate() {
+        let k = map(k);
+        if let Some(h) = h.filter(|_| near.len() + frag.bonds.len() > 0)
+            && d.implicit_h(k) != h as i32
+            && d.atoms[k].radical == 0
+        {
+            d.atoms[k].hydrogens = Some(h);
+        }
+    }
+    // A label says nothing of the configuration of its double bonds.
+    let in_label = |k: usize| k == i || k >= base;
+    let bound = |d: &Doc, k: usize| d.degree(k) > 1 || (d.atoms[k].el == elements::N && d.implicit_h(k) > 0);
+    let open: Vec<usize> = (0..d.bonds.len())
+        .filter(|&k| d.bonds[k].order == 2 && (in_label(d.bonds[k].a) || in_label(d.bonds[k].b)))
+        .filter(|&k| bound(d, d.bonds[k].a) && bound(d, d.bonds[k].b))
+        .collect();
+    if !open.is_empty() {
+        let rings = chem::ring_bonds(d, &chem::sssr(d));
+        let open: Vec<usize> = open.into_iter().filter(|k| !rings.contains(k)).collect();
+        if !open.is_empty() && r.bond.is_none() {
+            crate::cip::mark_undefined(d, &open);
+        }
     }
     true
 }

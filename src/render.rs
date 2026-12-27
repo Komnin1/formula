@@ -3,6 +3,7 @@
 use crate::chem;
 use crate::doc::*;
 use crate::elements;
+use crate::labels;
 use egui::{Color32, Pos2, Rect, Vec2, pos2, vec2};
 use std::collections::HashSet;
 
@@ -112,6 +113,11 @@ pub struct LabelLayout {
     /// The raised marks (charge, dot) after the symbol: a double or triple bond leaving on
     /// that side stops short of them.
     raised: Option<Rect>,
+    /// The line of a group label, which no bond runs through.
+    line: Option<Rect>,
+    /// Where the second bond of a label between two others leads: the middle of its last symbol
+    /// (GR-2.3.2), "CONH": the nitrogen.
+    tail: Option<Pos2>,
 }
 
 pub fn shows_label(doc: &Doc, i: usize) -> bool {
@@ -204,6 +210,8 @@ struct LabelParts {
     stack: Option<(Vec<Part>, bool)>,
     /// The bonds point at one letter of a two-letter symbol: its first (false) or its last.
     letter: Option<bool>,
+    /// The part the second bond of a label between two others points at.
+    tail: Option<usize>,
 }
 
 fn label_parts(doc: &Doc, i: usize) -> LabelParts {
@@ -215,17 +223,20 @@ fn label_parts(doc: &Doc, i: usize) -> LabelParts {
     let attach_right = dx > 1.0;
     let mut parts = Vec::new();
     let (s, e);
+    let mut tail = None;
     if let Some(l) = &a.label {
-        let text = if attach_right { chem::reversed_label(l) } else { l.clone() };
-        let toks = chem::tokenize_label(&text);
-        match toks {
-            Some(toks) if !toks.is_empty() => {
-                let n = toks.len();
-                let anchor_tok = if attach_right { n - 1 } else { 0 };
+        // (A label between two others is read from left to right.)
+        let spans = labels::spans(doc, i);
+        match labels::shown(l, labels::bond_on_right(doc, i) && !spans) {
+            Some((toks, anchor_tok)) => {
                 let mut anchor = (0, 0);
+                let last = toks.iter().rposition(|t| t.text != "H" && matches!(t.kind, labels::Kind::Element | labels::Kind::Group));
                 for (k, t) in toks.iter().enumerate() {
                     if k == anchor_tok {
                         anchor.0 = parts.len();
+                    }
+                    if spans && Some(k) == last {
+                        tail = Some(parts.len());
                     }
                     parts.push(Part { text: t.text.clone(), kind: PartKind::Normal, mark: None });
                     if k == anchor_tok {
@@ -239,7 +250,7 @@ fn label_parts(doc: &Doc, i: usize) -> LabelParts {
                 e = anchor.1;
             }
             _ => {
-                parts.push(Part { text: text.clone(), kind: PartKind::Normal, mark: None });
+                parts.push(Part { text: l.clone(), kind: PartKind::Normal, mark: None });
                 s = 0;
                 e = 1;
             }
@@ -299,7 +310,7 @@ fn label_parts(doc: &Doc, i: usize) -> LabelParts {
         t.push(if a.charge > 0 { '+' } else { '−' });
         parts.push(Part { text: t, kind: PartKind::Sup, mark: Some(AtomMark::Charge) });
     }
-    LabelParts { parts, anchor: (s, e), stack, letter }
+    LabelParts { parts, anchor: (s, e), stack, letter, tail }
 }
 
 /// Where an atom's radical dot goes: straight out from the atom on the side away from its
@@ -374,7 +385,7 @@ pub fn layout_label(doc: &Doc, i: usize, cv: &mut dyn Canvas) -> LabelLayout {
     // Scaled structures carry their own size (Object ▸ Scale, the selection's corners).
     let size = doc.atoms[i].label_size(doc.style.label_size);
     let face = label_face(&doc.style);
-    let LabelParts { parts, anchor: (s, e), stack, letter } = label_parts(doc, i);
+    let LabelParts { parts, anchor: (s, e), stack, letter, tail } = label_parts(doc, i);
     let small = size * 0.68;
     let mut width = |p: &Part| match p.kind {
         PartKind::Dot => size * 0.3,
@@ -409,6 +420,8 @@ pub fn layout_label(doc: &Doc, i: usize, cv: &mut dyn Canvas) -> LabelLayout {
     let mut full = Rect::NOTHING;
     let mut radical = None;
     let mut raised: Option<Rect> = None;
+    let start = x;
+    let tail = tail.map(|k| pos2(x + widths[..k].iter().sum::<f32>() + widths[k] / 2.0, pos.y));
     // Hydrogens on their own line, the H under or over the symbol.
     if let Some((line, above)) = &stack {
         let y0 = if *above { top - h * 0.8 } else { top + h * 0.8 };
@@ -462,7 +475,8 @@ pub fn layout_label(doc: &Doc, i: usize, cv: &mut dyn Canvas) -> LabelLayout {
     }
     let cap = h * 0.36;
     let symbol_box = Rect::from_center_size(pos2(symbol_mid, pos.y), vec2(anchor_w.max(size * 0.55), cap * 2.0));
-    LabelLayout { pieces, symbol_box, full_box: full, marks, radical, raised }
+    let line = doc.atoms[i].label.is_some().then(|| symbol_box.union(Rect::from_min_max(pos2(start, symbol_box.min.y), pos2(x, symbol_box.max.y))));
+    LabelLayout { pieces, symbol_box, full_box: full, marks, radical, raised, line, tail }
 }
 
 /// Where a charge on an unlabelled carbon goes before it is dragged: beside the corner,
@@ -496,7 +510,7 @@ fn clip_dist(lab: &Option<LabelLayout>, from: Pos2, dir: Vec2, margin: f32) -> f
         None => 0.0,
         Some(l) => {
             // The symbol's box need not be centred on the atom (a bond can aim at one letter).
-            let r = l.symbol_box.expand(margin);
+            let r = l.line.unwrap_or(l.symbol_box).expand(margin);
             let tx = if dir.x > 1e-4 {
                 (r.max.x - from.x) / dir.x
             } else if dir.x < -1e-4 {
@@ -683,7 +697,7 @@ pub fn draw_doc(doc: &Doc, cv: &mut dyn Canvas, opts: &RenderOpts) {
             // Bonds stop at a monomer's shape.
             Some(m) => {
                 let bx = monomer_box(m, doc.atoms[i].pos, mr);
-                Some(LabelLayout { pieces: vec![], symbol_box: bx, full_box: bx, marks: vec![], radical: None, raised: None })
+                Some(LabelLayout { pieces: vec![], symbol_box: bx, full_box: bx, marks: vec![], radical: None, raised: None, line: None, tail: None })
             }
             None if shows_label(doc, i) => Some(layout_label(doc, i, cv)),
             None => None,
@@ -711,7 +725,7 @@ pub fn draw_doc(doc: &Doc, cv: &mut dyn Canvas, opts: &RenderOpts) {
         let col = if let Some(c) = a.color {
             Color32::from_rgb(c[0], c[1], c[2])
         } else if opts.color_atoms {
-            let c = element_color(if a.label.is_some() { chem::label_main_element(a.label.as_ref().unwrap()) } else { a.el });
+            let c = element_color(if a.label.is_some() { labels::main_element(a.label.as_ref().unwrap()) } else { a.el });
             if c == Color32::BLACK { ink } else { c }
         } else {
             ink
@@ -784,8 +798,13 @@ fn draw_bond(
     let margin = margin * k;
     let lw = st.line_width;
     let col = rgb(b.color, st.ink());
-    let pa0 = doc.atoms[b.a].pos;
-    let pb0 = doc.atoms[b.b].pos;
+    // The second bond of a label between two others leads to its last symbol.
+    let end = |at: usize, other: usize| match labels[at].as_ref().and_then(|l| l.tail) {
+        Some(t) if labels::right_of(doc, at) == Some(other) => t,
+        _ => doc.atoms[at].pos,
+    };
+    let pa0 = end(b.a, b.b);
+    let pb0 = end(b.b, b.a);
     let d = pb0 - pa0;
     let len = d.length();
     if len < 1e-3 {

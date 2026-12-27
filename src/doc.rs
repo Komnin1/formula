@@ -364,6 +364,10 @@ pub struct Extra {
     /// Id of the atom's label text in the file, so saving again keeps the same ids.
     #[serde(default)]
     pub text_id: u32,
+    /// The structure that the file keeps behind the label is not what its text says ("Tol", a
+    /// nickname of the user's own): the label stands for that structure.
+    #[serde(default)]
+    pub behind: bool,
 }
 
 /// File-level pass-through data.

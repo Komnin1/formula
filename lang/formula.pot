@@ -2519,7 +2519,7 @@ msgstr ""
 msgid "Not included"
 msgstr ""
 
-#: app/nmrui.rs
+#: app.rs app/nmrui.rs
 msgid "Not included (label not understood): {}"
 msgstr ""
 

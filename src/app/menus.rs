@@ -1293,11 +1293,15 @@ impl App {
                         ui.label(egui::RichText::new(tr("Nickname")).strong());
                         ui.label(egui::RichText::new(tr("Formula")).strong());
                         ui.end_row();
-                        for (n, f, smi) in chem::ABBREVIATIONS {
-                            if ui.link(*n).clicked() {
-                                insert = Some((*n, *smi));
-                            }
-                            ui.label(*f);
+                        for (names, smi) in crate::labels::GROUPS {
+                            ui.horizontal(|ui| {
+                                for n in *names {
+                                    if ui.link(*n).clicked() {
+                                        insert = Some((*n, *smi));
+                                    }
+                                }
+                            });
+                            ui.label(crate::labels::group_formula(names[0]).map(|f| chem::formula_string(f, 0)).unwrap_or_default());
                             ui.end_row();
                         }
                     });

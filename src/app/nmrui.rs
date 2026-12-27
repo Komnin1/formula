@@ -136,7 +136,7 @@ impl App {
     pub(super) fn nmr_ui(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         ui.label(egui::RichText::new(tr("NMR Spectrum (predicted)")).strong());
         // ¹⁵N is offered only when a nitrogen is marked as ¹⁵N (Isotope menu or "15N" label).
-        let has_15n = self.doc.atoms.iter().any(|a| a.isotope == 15 && (a.el == 7 || a.label.as_deref().is_some_and(|l| chem::label_main_element(l) == 7)));
+        let has_15n = self.doc.atoms.iter().any(|a| a.isotope == 15 && (a.el == 7 || a.label.as_deref().is_some_and(|l| crate::labels::main_element(l) == 7)));
         if self.nmr_nucleus == 15 && !has_15n {
             self.nmr_nucleus = 1;
         }

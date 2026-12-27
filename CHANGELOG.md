@@ -13,6 +13,33 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.197
+
+Group labels in drawings: almost every group written as a formula or an abbreviation now counts as the structure it stands for.
+
+Labels:
+
+- A label is read like a formula instead of being looked up in a short list, so a drawing with "SO2NH2", "NHCbz", "CH2CH2OH", "P(O)(OEt)2", "N(iPr)2", "CH=CHPh" or "C6H4-4-OMe" has a name, a SMILES and a predicted spectrum. Until now it had none of them.
+- Labels written towards a bond on their right are read as well: "MeO", "HO2C", "O2N", "TBSO", "4-MeOC6H4". A label turns round when its bond moves to the other side, "CO2H" to "HO2C" and "Bpin" to "pinB".
+- Labels between two atoms, in a chain or a ring: "CONH", "SO2", "NBoc", "CH2CH2". One with a bond at each end is read from left to right, so "CONH" and "NHCO" are different compounds.
+- The charge of a label is on the atom that carries it, "NMe3⁺", "PPh3⁺", "CO2⁻", "BF3⁻", and ions that stand alone are read too: "BF4⁻", "Bu4N⁺", "HSO4⁻". On a metal, "PPh3", "CO", "OAc" and "py" are its ligands.
+- A label that fits several groups gets no name, "C4H9" or "Tol" for example, and the panel with the name now says which label it could not read. "R", "X", "Ar" and other general labels stay open; "Ar" no longer counts as argon.
+- The Nicknames window lists all abbreviations Formula knows, with their other spellings and their formulas.
+- In ChemDraw files the structure that ChemDraw has stored behind a label counts where the text says something else. In the files Formula saves, the labels it can read carry their structures, in cdx as in cdxml, those between two atoms included.
+- Bonds point at the bonded atom of a label and no longer run through its text.
+
+Structure to Name:
+
+- Two like units joined through further rings have the name built on both of them in more cases: "4,4′-[ethane-1,2-diylbis(oxymethylene-1H-1,2,3-triazole-4,1-diyl)]di(pyridin-2(1H)-one)" (was a name with one of the units inside the other).
+
+Name to Structure:
+
+- Usual names of rows of rings, for which Formula itself writes phane names, are read in more ways: with round brackets only, "(oxydi(4,1-phenylene))bis((4-((4-bromophenyl)methyl)phenyl)methanone)", and with brackets round a part of the middle group, "3,3′-{1,3-phenylenebis[oxy(3,1-phenylene)oxy]}diphenol".
+
+Russian names:
+
+- Decyl is "децил" (was "декил"), and so are its relatives: "три(децил)фосфан", "додецилсульфат натрия", "дец-1-ен", "ундец-10-еновая кислота". Names with the old spelling are still read.
+
 ## 0.0.196
 
 Repairs of faults that an independent check of version 0.0.195 found, a good part of them old, and names for siloxanes, esters of diols and triols, and salts.

@@ -99,6 +99,7 @@ pub fn set_label(doc: &mut Doc, i: usize, text: &str) {
             a.el = z;
             a.show = label.is_none() && text.trim() != "C";
             a.label = label;
+            crate::labels::settle(doc, i);
         }
     }
 }

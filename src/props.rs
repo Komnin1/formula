@@ -52,7 +52,7 @@ impl Mol {
                         h[i] = f.as_ref().and_then(|f| f.get(&1).copied()).unwrap_or(0);
                     } else {
                         complete = false;
-                        el[i] = chem::label_main_element(l);
+                        el[i] = crate::labels::main_element(l);
                     }
                 }
             }

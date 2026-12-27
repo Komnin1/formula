@@ -1038,7 +1038,7 @@ fn names_work() {
 fn labels() {
     let f = chem::label_formula("CO2Me").unwrap();
     assert_eq!(chem::formula_string(&f, 0), "C2H3O2");
-    assert_eq!(chem::reversed_label("CO2H"), "HO2C");
+    assert_eq!(crate::labels::reversed("CO2H"), "HO2C");
     let (z, l) = cdx::interpret_label("NH2");
     assert_eq!((z, l), (7, None));
     let (_, l) = cdx::interpret_label("OMe");

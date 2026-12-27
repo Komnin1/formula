@@ -8,7 +8,6 @@
 //! puckering, the ring substituents placed tetrahedrally (so axial and equatorial come out on
 //! their own), and the result is projected onto the page.
 
-use crate::chem;
 use crate::doc::*;
 use egui::{Pos2, pos2};
 
@@ -163,7 +162,7 @@ fn label_atom(d: &mut Doc, p: Pos2, text: &str) -> usize {
         "OH" => d.add_atom(p, 8),
         "H" => d.add_atom(p, 1),
         t => {
-            let i = d.add_atom(p, chem::label_main_element(t));
+            let i = d.add_atom(p, crate::labels::main_element(t));
             d.atoms[i].label = Some(t.to_string());
             // "CH3" stays a carbon whose hydrogens follow its bonds.
             d.atoms[i].simplify_label();

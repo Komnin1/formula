@@ -1624,7 +1624,34 @@ mod tests {
     }
 
     /// The older names, numbered in their own way: "[2.2]paracyclophane".
+        /// A row of rings has a phane name, and its usual names are read as the same compound, with
+    /// any enclosing marks.
     #[test]
+    fn usual_names_of_ring_rows_are_read() {
+        let round = |x: &str| x.replace(['[', '{'], "(").replace([']', '}'], ")");
+        for (usual, smiles) in [
+            ("4-[4-(4-phenoxyphenoxy)phenoxy]benzoic acid", "OC(=O)c1ccc(Oc2ccc(Oc3ccc(Oc4ccccc4)cc3)cc2)cc1"),
+            ("p-[p-(p-phenoxyphenoxy)phenoxy]benzoic acid", "OC(=O)c1ccc(Oc2ccc(Oc3ccc(Oc4ccccc4)cc3)cc2)cc1"),
+            ("3-{3-[3-(3-hydroxyphenoxy)phenoxy]phenoxy}phenol", "Oc1cccc(Oc2cccc(Oc3cccc(Oc4cccc(O)c4)c3)c2)c1"),
+            ("3,3′-{1,3-phenylenebis[oxy(3,1-phenylene)oxy]}diphenol", "Oc1cccc(Oc2cccc(Oc3cccc(Oc4cccc(Oc5cccc(O)c5)c4)c3)c2)c1"),
+            ("1,3-bis(3-phenoxyphenoxy)benzene", "c1ccccc1Oc1cccc(Oc2cccc(Oc3cccc(Oc4ccccc4)c3)c2)c1"),
+            ("m-bis(m-phenoxyphenoxy)benzene", "c1ccccc1Oc1cccc(Oc2cccc(Oc3cccc(Oc4ccccc4)c3)c2)c1"),
+            ("bis(4-phenoxyphenyl) ether", "c1ccccc1Oc1ccc(Oc2ccc(Oc3ccccc3)cc2)cc1"),
+            ("4,4′-[1,4-phenylenebis(oxy)]dibenzoic acid", "OC(=O)c1ccc(Oc2ccc(Oc3ccc(C(O)=O)cc3)cc2)cc1"),
+            ("4-{[4-({4-[(4-methylphenyl)methyl]phenyl}methyl)phenyl]methyl}phenol", "Oc1ccc(Cc2ccc(Cc3ccc(Cc4ccc(C)cc4)cc3)cc2)cc1"),
+            ("[methylenebis(4,1-phenylene)]bis({3-[(4-chlorophenyl)methyl]phenyl}methanone)", "O=C(c1cccc(Cc2ccc(Cl)cc2)c1)c1ccc(cc1)Cc1ccc(cc1)C(=O)c1cccc(Cc2ccc(Cl)cc2)c1"),
+        ] {
+            let want = crate::formats::parse_smiles(smiles).unwrap();
+            let own = crate::names::structure_names(&want).0.unwrap();
+            for name in [usual.to_string(), round(usual), own.clone()] {
+                let d = crate::names::name_to_structure(&name).unwrap_or_else(|| panic!("{name} unread"));
+                assert!(crate::names::same_structure(&d, &want), "{name}: {}", crate::formats::write_smiles(&d));
+                assert_eq!(crate::names::structure_names(&d).0.as_deref(), Some(own.as_str()), "{name}");
+            }
+        }
+    }
+
+#[test]
     fn older_cyclophane_names_are_read() {
         for (name, smiles) in [
             ("[2.2]paracyclophane", "C1Cc2ccc(cc2)CCc2ccc1cc2"),

@@ -1772,7 +1772,7 @@ fn attachments(unit: &Doc, unit_text: &str, locant: Option<&str>) -> (Option<usi
             let text = unit_front(&text).filter(|x| x.0.iter().all(|i| i.1 == '\u{39e}')).map(|x| x.1).unwrap_or(text);
             let (loc, text) = lower_nitrogen(&loc, &text);
             // (Enclosing marks aside: "tert-butoxydimethylsilane" and "(tert-butoxy)di(methyl)silane".)
-            let flat = |t: &str| t.chars().filter(|c| !matches!(c, '(' | ')' | '[' | ']')).collect::<String>();
+            let flat = |t: &str| t.chars().filter(|c| !matches!(c, '(' | ')' | '[' | ']' | '{' | '}')).collect::<String>();
             if !flat(&text).eq_ignore_ascii_case(&flat(unit_text)) {
                 continue;
             }
@@ -5067,9 +5067,10 @@ fn arm_structure(text: &str) -> Option<(Doc, Vec<usize>, bool)> {
         }
         // A part in marks of its own: a chain with groups on it, or one named by replacement,
         // "(1-fluoroethane-2,1-diyl)", "(3,6,9,12-tetraoxatetradecane-14,1-diyl)".
-        if rest.starts_with(['(', '[']) {
+        // (Or a plain part written in marks: "oxy(3,1-phenylene)oxy", "4,1-phenylene(oxy)".)
+        if rest.starts_with(['(', '[', '{']) {
             let (inner, after) = enclosed(rest)?;
-            let (piece, path) = arm_part(inner)?;
+            let (piece, path) = arm_part(inner).or_else(|| arm_structure(inner).filter(|x| !x.2).map(|x| (x.0, x.1)))?;
             put(&mut out, &mut way, piece, &path, 1)?;
             rest = after;
             continue;
