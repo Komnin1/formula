@@ -47,6 +47,7 @@ mod names;
 mod nmr;
 mod nmrlearn;
 mod ole;
+mod phane;
 mod props;
 mod readfix;
 mod readwords;

@@ -461,7 +461,7 @@ pub fn locant_key(l: &str) -> u32 {
     // "1⁶" < "2¹": the ring first, then the place in it.
     if digits.len() < l.len() && l[digits.len()..].starts_with(|c: char| "⁰¹²³⁴⁵⁶⁷⁸⁹".contains(c)) {
         if let Some((ring, at)) = composite(l) {
-            return ring * 128 * 32 + locant_key(&at);
+            return ring * LOCANT + (128 + locant_key(&at) / 128).min(LOCANT - 1);
         }
     }
     let letter = l.chars().find(|c| c.is_ascii_alphabetic()).map(|c| (c.to_ascii_lowercase() as u32).saturating_sub('a' as u32) + 1).unwrap_or(0);
@@ -474,8 +474,12 @@ pub fn locant_key(l: &str) -> u32 {
         '¹' | '²' | '³' => 1,
         _ => 0,
     }).sum::<u32>();
-    n * 32 + letter * 4 + primes.min(3)
+    n * LOCANT + letter * 4 + primes.min(3)
 }
+
+/// What one whole number of a locant is worth in its sort key: room for the letter and the
+/// primes, and for the place in a ring of a composite locant ("3" < "4²" < "4³ᵃ" < "5").
+pub(crate) const LOCANT: u32 = 4096;
 
 /// The form used before "-yl" and vowel suffixes: "1,3-thiazole" → "1,3-thiazol", "furan" stays.
 pub fn stem(name: &str) -> std::borrow::Cow<'_, str> {

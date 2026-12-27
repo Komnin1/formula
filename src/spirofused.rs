@@ -796,26 +796,35 @@ fn compose(chain: &[Comp], joins: &[Join], repl: &[(usize, u8)]) -> Option<&'sta
 
 /// The template for a ring system named here, made once per name.
 pub(crate) fn keep(name: String, els: &[u8], labels: &[String], bonds: &[(usize, usize)], fixed: Vec<usize>, ene: Vec<usize>) -> Option<&'static Template> {
-    let count = els.len();
-    let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
-    let kept = kept.get_or_insert_with(HashMap::new);
-    if let Some(k) = kept.get(&name) {
+    if let Some(k) = KEPT.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(HashMap::new).get(&name) {
         return Some(k.tpl);
     }
-    if count > 255 {
+    if els.len() > 255 {
         return None;
     }
     let indicated = indicated_needed(els, bonds, &fixed)?;
+    keep_with(&name, els, labels, bonds, fixed, ene, indicated)
+}
+
+/// The same with the indicated hydrogen counted already.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn keep_with(name: &str, els: &[u8], labels: &[String], bonds: &[(usize, usize)], fixed: Vec<usize>, ene: Vec<usize>, indicated: usize) -> Option<&'static Template> {
+    let count = els.len();
+    let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
+    let kept = kept.get_or_insert_with(HashMap::new);
+    if let Some(k) = kept.get(name) {
+        return Some(k.tpl);
+    }
     let atoms: Vec<(u8, &'static str)> = els.iter().zip(labels).map(|(&e, l)| (e, &*Box::leak(l.clone().into_boxed_str()))).collect();
     let tpl: &'static Template = Box::leak(Box::new(Template {
-        name: Box::leak(name.clone().into_boxed_str()),
+        name: Box::leak(name.to_string().into_boxed_str()),
         atoms: Box::leak(atoms.into_boxed_slice()),
         bonds: Box::leak(bonds.iter().map(|&(a, b)| (a as u8, b as u8)).collect::<Vec<_>>().into_boxed_slice()),
         indicated,
         saturated: fixed.len() == count && ene.is_empty(),
         fixed_prefix: None,
     }));
-    kept.insert(name, Kept { tpl, info: Info { fixed, ene } });
+    kept.insert(name.to_string(), Kept { tpl, info: Info { fixed, ene } });
     Some(tpl)
 }
 

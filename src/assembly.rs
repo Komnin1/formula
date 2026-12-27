@@ -24,12 +24,12 @@ pub(crate) fn without<T>(f: impl FnOnce() -> T) -> T {
 }
 
 /// One component of an assembly, weighed on its own.
-struct Part {
-    name: String,
-    locs: Vec<String>,
-    maps: Vec<Vec<usize>>,
+pub(crate) struct Part {
+    pub name: String,
+    pub locs: Vec<String>,
+    pub maps: Vec<Vec<usize>>,
     /// No double bonds of its own, so the assembly takes no hydro prefixes either.
-    saturated: bool,
+    pub saturated: bool,
     /// Named as the hydrocarbon ring, its heteroatoms cited by 'a' prefixes in front of the
     /// assembly's name (P-28.4).
     replaced: bool,
@@ -38,11 +38,10 @@ struct Part {
     mancude: bool,
 }
 
-const MULTS: [&str; 11] = ["", "", "di", "tri", "tetra", "penta", "hexa", "hepta", "octa", "nona", "deca"];
 
 /// The 'a' prefixes of an assembly's heteroatoms, in the order of the elements' seniority, each
 /// with its locants: "3′-oxa-2-thia-", "5,6′-diaza-" (P-28.4.2).
-fn a_text(els: &[u8], locants: &[String]) -> Option<String> {
+pub(crate) fn a_text(els: &[u8], locants: &[String]) -> Option<String> {
     let table = crate::spirofused::HETERO;
     let mut hs: Vec<(usize, u32, &str)> = Vec::new();
     for (k, &e) in els.iter().enumerate() {
@@ -55,7 +54,7 @@ fn a_text(els: &[u8], locants: &[String]) -> Option<String> {
     let mut k = 0;
     while k < hs.len() {
         let group: Vec<&str> = hs.iter().filter(|h| h.0 == hs[k].0).map(|h| h.2).collect();
-        out += &format!("{}-{}{}-", group.join(","), MULTS.get(group.len())?, table[hs[k].0].1);
+        out += &format!("{}-{}{}-", group.join(","), crate::rules::MULT.get(group.len())?, table[hs[k].0].1);
         k += group.len();
     }
     Some(out)
@@ -391,7 +390,7 @@ fn chain_template(d: &Doc, whole: &[usize], n: usize, links: &[(usize, usize)], 
 
 /// Whether the component ring has no double bonds of its own, so that the assembly takes no
 /// hydro prefixes either ("1,1′-bi(cyclopropane)", "1,1′-bipiperidine").
-fn saturated(d: &Doc, atoms: &[usize]) -> bool {
+pub(crate) fn saturated(d: &Doc, atoms: &[usize]) -> bool {
     !atoms.iter().any(|&i| {
         atoms.iter().any(|&j| {
             d.find_bond(i, j).is_some_and(|k| d.bonds[k].order > 1 || d.bonds[k].stereo == crate::doc::Stereo::Dashed)
@@ -461,6 +460,11 @@ fn component(d: &Doc, atoms: &[usize], dbl: bool, strict: bool) -> Option<Part> 
     }
     let (locs, maps) = crate::iupac::ring_numberings(&sub)?;
     Some(Part { name, locs, maps: own(maps), saturated: plain, replaced: false, mancude: false })
+}
+
+/// A ring system of a larger drawing under its own name, as a phane parent takes it.
+pub(crate) fn ring_part(d: &Doc, atoms: &[usize]) -> Option<Part> {
+    component(d, atoms, false, true)
 }
 
 /// Whether this template is a ring assembly's, whose name carries the junction locants and is

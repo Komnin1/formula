@@ -159,6 +159,8 @@ pub fn names(g: Option<&'static Grammar>, name: impl Fn() -> (Option<String>, Op
     // The English form with counted anions ("calcium diacetate") has no settled form in the
     // other languages yet.
     let name = || crate::salts::with_uncounted_anions(&name);
+    // Nor have the phane names ("…heptaphane"): the structure is named without them there.
+    let name = || crate::phane::without(&name);
     // A mixture "A—B (1/1)": each part in the language.
     let (en_i, en_u) = name();
     if let Some((body, ratio)) = en_i.as_deref().and_then(|n| n.rsplit_once(" (")).filter(|(b, _)| b.contains('—')) {

@@ -289,6 +289,10 @@ fn ester_alternatives(name: &str) -> Option<Doc> {
 /// "(1R*,2R*)-…", "(1RS,2RS)-…", "(±)-…", "trans-" for two groups on a ring) gives one
 /// enantiomer with the words "or enantiomer" or "and enantiomer" under it (P-93.1.2, P-93.1.3).
 pub fn name_to_structure(name: &str) -> Option<Doc> {
+    // The composite locants of a phane name ("1⁴"), written as plain numbers.
+    if let Some(plain) = crate::phane::plain_locants(name) {
+        return name_to_structure(&plain);
+    }
     // The composite locants of a ring assembly ("1⁴"), written as primed ones.
     if let Some(primed) = crate::assembly::with_primes(name) {
         return name_to_structure(&primed);
@@ -1006,6 +1010,9 @@ fn thial_structure(name: &str) -> Option<Doc> {
 }
 
 fn name_to_structure_plain(name: &str) -> Option<Doc> {
+    if let Some(plain) = crate::phane::plain_locants(name) {
+        return name_to_structure_plain(&plain);
+    }
     if let Some(primed) = crate::assembly::with_primes(name) {
         return name_to_structure_plain(&primed);
     }
@@ -1798,10 +1805,14 @@ fn salt_with_molecules(d: &Doc) -> Option<String> {
 
 /// The structure of "A—B (1/1)".
 fn mixture_structure(name: &str) -> Option<Doc> {
-    let (body, ratio) = name.trim().rsplit_once(" (")?;
-    let ratio = ratio.strip_suffix(')')?;
-    let counts: Vec<usize> = ratio.split('/').map(|x| x.parse().ok()).collect::<Option<_>>()?;
-    let names: Vec<&str> = body.split('—').collect();
+    let given = name.trim().rsplit_once(" (").and_then(|(body, ratio)| {
+        let counts: Vec<usize> = ratio.strip_suffix(')')?.split('/').map(|x| x.parse().ok()).collect::<Option<_>>()?;
+        Some((body, counts))
+    });
+    // (With no proportions given, one of each.)
+    let (body, counts) = given.unwrap_or_else(|| (name.trim(), vec![1; name.split('—').count()]));
+    // "{piperazin-1-ium …carboxylate}—ethyl acetate": a salt in enclosing marks of its own.
+    let names: Vec<&str> = body.split('—').map(|n| n.trim()).map(|n| n.strip_prefix('{').and_then(|x| x.strip_suffix('}')).unwrap_or(n)).collect();
     if names.len() != counts.len() || names.len() < 2 {
         return None;
     }

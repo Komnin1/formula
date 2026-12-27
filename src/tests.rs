@@ -3678,7 +3678,7 @@ fn heteromonocycles_follow_iupac_2013() {
         ("O1C=CC=CC=CC=CC=C1", "(2\u{39e},4\u{39e},6\u{39e},8\u{39e},10\u{39e})-1-oxacycloundeca-2,4,6,8,10-pentaene"),
         ("N1=CC=CC=CC=CC=CC=CC=C1", "(1\u{39e},3\u{39e},5\u{39e},7\u{39e},9\u{39e},11\u{39e},13\u{39e})-1-azacyclotetradeca-1,3,5,7,9,11,13-heptaene"),
         ("O1C=CCCCCCCCCC1", "(2\u{39e})-1-oxacyclododec-2-ene"),
-        ("OCC1OCC=CCCCCCCC1", "(1-oxacyclododec-10-en-2-yl)methanol"),
+        ("OCC1OCC=CCCCCCCC1", "[(10Ξ)-1-oxacyclododec-10-en-2-yl]methanol"),
         // Lowercase (aromatic) SMILES for a large ring still gives its double bonds
         ("n1ccccccccccccc1", "(1\u{39e},3\u{39e},5\u{39e},7\u{39e},9\u{39e},11\u{39e},13\u{39e})-1-azacyclotetradeca-1,3,5,7,9,11,13-heptaene"),
         // Se, Te, As, Si, Ge (P-22.2.2.1.3 order; Si and Ge take double bonds like carbon)
@@ -6830,12 +6830,9 @@ fn check_configuration_reads_back() {
         });
         Some(if got == want {
             ("same", String::new())
-        } else if got.is_empty() {
-            ("lost", String::new())
-        } else if subset {
-            ("fewer", String::new())
         } else {
-            ("conflict", format!("conflict\t{}\t{}\t{:?} -> {:?}", f[3], f[4], want, got))
+            let what = if got.is_empty() { "lost" } else if subset { "fewer" } else { "conflict" };
+            (what, format!("{what}\t{}\t{}\t{:?} -> {:?}", f[3], f[4], want, got))
         })
     };
     let threads: usize = std::env::var("FORMULA_NAME_THREADS").ok().and_then(|v| v.parse().ok()).unwrap_or(10);
@@ -6858,8 +6855,10 @@ fn check_configuration_reads_back() {
     let mut results = results.into_inner().unwrap();
     results.sort_by_key(|r| r.0);
     let show = if std::env::var("FORMULA_STEREO_SHOW").is_ok_and(|v| v == "all") { usize::MAX } else { 20 };
-    for r in results.iter().filter(|r| r.1 == "conflict").take(show) {
-        println!("{}", r.2);
+    for what in ["conflict", "fewer", "lost"] {
+        for r in results.iter().filter(|r| r.1 == what).take(show) {
+            println!("{}", r.2);
+        }
     }
     let count = |what: &str| results.iter().filter(|r| r.1 == what).count();
     println!("stereo: {} rows without descriptors, {} same, {} fewer, {} conflicting, {} lost", count("flat"), count("same"), count("fewer"), count("conflict"), count("lost"));

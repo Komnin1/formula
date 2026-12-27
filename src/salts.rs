@@ -284,8 +284,74 @@ enum Anion {
     /// One atom ("oxide", "pentoxide", "trichloride"): its row in `ATOMIC` and how many.
     Atomic(usize, Option<u32>),
     /// The anion of an organic acid or alcohol: the acid, the oxygens that can lose their
-    /// hydrogen, and how many keep it ("hydrogen phthalate").
-    Organic(Doc, Vec<usize>, u32),
+    /// hydrogen, and how many keep it ("hydrogen phthalate"). The first of them, as many as the
+    /// last number says, are those the name's own suffix stands for: they alone are charged
+    /// where the cations give no number ("sodium 3-carboxybenzene-1-sulfonate").
+    Organic(Doc, Vec<usize>, u32, usize),
+}
+
+/// The places of a neutral compound that its name's suffix stands for, where a prefix names
+/// others of the kind: the oxygen of "-ol" in "2-hydroxyethan-1-ol", the sulfur of "-thiol" in
+/// "2-sulfanylbenzene-1-thiol", the S–O–H of "3-carboxybenzene-1-sulfonic acid". The name is read
+/// once more with another suffix in its place, and the atoms that differ are the ones.
+pub(crate) fn suffix_sites(name: &str, d: &Doc, sites: &[usize]) -> Option<Vec<usize>> {
+    const PREFIXES: &[&str] = &["hydroxy", "sulfanyl", "mercapto", "selanyl", "tellanyl", "carboxy", "sulfo", "sulfino", "oxal"];
+    if sites.len() < 2 || sites.len() > 8 || !PREFIXES.iter().any(|p| name.contains(p)) {
+        return None;
+    }
+    let mut other: Vec<(String, u8)> = Vec::new();
+    if let Some(h) = name.strip_suffix(" acid") {
+        for (acid, acyl) in [("ic", "yl"), ("oic", "oyl"), ("carboxylic", "carbonyl")] {
+            let Some(stem) = h.strip_suffix(acid) else { continue };
+            if acid == "ic" && !(stem.ends_with("sulfon") || stem.ends_with("sulfin") || stem.ends_with("acet")) {
+                continue;
+            }
+            let many = if stem.ends_with("di") && acid != "ic" || stem.ends_with("disulfon") || stem.ends_with("disulfin") {
+                "di"
+            } else if stem.ends_with("tri") && acid != "ic" || stem.ends_with("trisulfon") || stem.ends_with("trisulfin") {
+                "tri"
+            } else {
+                ""
+            };
+            other.push((format!("{stem}{acyl} {many}chloride"), 17));
+        }
+    } else if let Some(h) = name.strip_suffix("thiol").or_else(|| name.strip_suffix("selenol")) {
+        other.push((format!("{h}tellurol"), 52));
+    } else if let Some(h) = name.strip_suffix("tellurol") {
+        other.push((format!("{h}selenol"), 34));
+    } else if let Some(h) = name.strip_suffix("phenol") {
+        other.push((format!("{h}benzenetellurol"), 52));
+    } else if let Some(h) = name.strip_suffix("ol") {
+        other.push((format!("{h}tellurol"), 52));
+        // The vowel that "-ol" drops: "ethan-1-ol", "but-2-en-1-ol".
+        let at = h.rfind(|c: char| c.is_ascii_lowercase()).map(|i| i + 1)?;
+        let (stem, loc) = h.split_at(at);
+        other.push((format!("{stem}e{loc}tellurol"), 52));
+    }
+    for (n, el) in other {
+        let Some(m) = crate::names::name_to_structure(&n) else { continue };
+        let m = formats::expand_labels(&m);
+        if m.atoms.len() != d.atoms.len() {
+            continue;
+        }
+        let count = |x: &Doc, e: u8| x.atoms.iter().filter(|a| a.el == e).count();
+        let k = count(&m, el).checked_sub(count(d, el)).filter(|k| (1..=sites.len()).contains(k))?;
+        for mask in 1u32..1 << sites.len() {
+            if mask.count_ones() as usize != k {
+                continue;
+            }
+            let set: Vec<usize> = (0..sites.len()).filter(|i| mask >> i & 1 == 1).map(|i| sites[i]).collect();
+            let mut t = d.clone();
+            for &i in &set {
+                t.atoms[i].el = el;
+                t.atoms[i].hydrogens = None;
+            }
+            if crate::names::same_structure(&t, &m) {
+                return Some(set);
+            }
+        }
+    }
+    None
 }
 
 fn anion_words(s: &str, orig: &str) -> Option<Anion> {
@@ -337,7 +403,8 @@ fn organic_anion(s: &str) -> Option<Anion> {
                 // (An ester, in one piece and with no charge: "sodium carbonate" after another
                 // cation is no ester of sodium.)
                 if sites.len() == 1 && d.atoms.iter().all(|a| a.charge == 0 && !is_metal(a.el)) {
-                    return Some(Anion::Organic(d, sites, 0));
+                    let n = sites.len();
+                    return Some(Anion::Organic(d, sites, 0, n));
                 }
             }
         }
@@ -349,7 +416,11 @@ fn organic_anion(s: &str) -> Option<Anion> {
     // anions named with "oxido" ("…[methyl(oxido)phosphoryl]acetamide").
     if (s_low.contains("oxido") || s_low.contains("sulfonato") || s_low.contains("phosphonato") || s_low.ends_with("azanide") || s_low.ends_with("methanide") || s_low.ends_with("fluoridodithioate") || s_low.ends_with("uide") || s_low.contains("uida") || ring_ide(&s_low)) && keep == 0 {
         let d = formats::expand_labels(&crate::names::name_to_structure(s)?);
-        return Some(Anion::Organic(d, Vec::new(), 0));
+        return Some(Anion::Organic(d, Vec::new(), 0, 0));
+    }
+    // Ascorbic acid gives up the hydrogen of its 3-hydroxy group, which its name does not say.
+    if keep == 0 && matches!(s_low.as_str(), "ascorbate" | "l-ascorbate") {
+        return Some(Anion::Organic(formats::parse_smiles("C([C@@H]([C@@H]1C(=C(C(=O)O1)O)[O-])O)O").ok()?, Vec::new(), 0, 0));
     }
     let mut acids: Vec<(String, bool)> = Vec::new();
     const ALKOXIDES: &[(&str, &str)] = &[
@@ -370,7 +441,7 @@ fn organic_anion(s: &str) -> Option<Anion> {
             let d = formats::expand_labels(&d);
             let sites = acid_sites(&d, false);
             if sites.len() == 2 {
-                return Some(Anion::Organic(d, sites, 1));
+                return Some(Anion::Organic(d, sites, 1, 2));
             }
         }
     }
@@ -425,14 +496,24 @@ fn organic_anion(s: &str) -> Option<Anion> {
         // the name ("3-carboxypropanoate", "2-hydroxyethan-1-olate", P-65.6.2.3.1): the site
         // whose anion alone has this very name, so that one cation is read and not two; how many
         // such anions the salt holds is then settled by the cations named.
+        // The suffix says which: its own places first, those of the prefixes after them.
+        let mut own = None;
         if keep == 0 && sites.len() > 1 {
+            if let Some(v) = suffix_sites(&acid, &d, &sites) {
+                own = Some(v.len());
+                let rest: Vec<usize> = sites.iter().copied().filter(|o| !v.contains(o)).collect();
+                // (A hydroxy group that a prefix names is no acid place of the salt.)
+                sites = if alcohol { v } else { v.into_iter().chain(rest).collect() };
+            }
+        }
+        if keep == 0 && sites.len() > 1 && own.is_none() {
             // Any one of them: where several bear it the molecule is symmetrical and they are
             // the same place ("3-carboxypropanoate" from either end of butanedioic acid).
             if let Some(&o) = named_sites(&d, &sites, s).first() {
                 sites = vec![o];
             }
         }
-        if alcohol && acid.ends_with("ol") && !acid.ends_with("thiol") && sites.len() > 1 {
+        if alcohol && acid.ends_with("ol") && !acid.ends_with("thiol") && sites.len() > 1 && own.is_none() {
             // The one O⁻ whose anion has this very name: "…-1,3-benzothiazol-4-olate".
             let named: Vec<usize> = named_sites(&d, &sites, s);
             if keep == 0 && named.len() == 1 {
@@ -445,7 +526,8 @@ fn organic_anion(s: &str) -> Option<Anion> {
             }
         }
         if sites.len() > keep as usize {
-            return Some(Anion::Organic(d, sites, keep));
+            let own = own.unwrap_or(sites.len());
+            return Some(Anion::Organic(d, sites, keep, own));
         }
     }
     None
@@ -681,7 +763,7 @@ pub fn name_smiles(name: &str) -> Option<String> {
             let sites = if sites.is_empty() && alcohol { acid_sites(&acid, true) } else { sites };
             // As many hydrogens gone as the cations ask for: the whole salt first.
             for keep in 0..sites.len() as u32 {
-                let an = Anion::Organic(acid.clone(), sites.clone(), keep);
+                let an = Anion::Organic(acid.clone(), sites.clone(), keep, sites.len());
                 if let Some(mut smi) = assemble(&cats, an) {
                     for _ in 0..water {
                         smi.push_str(".O");
@@ -829,7 +911,7 @@ fn ionic(cats: &[CatWord], an: &Anion) -> Option<String> {
     // The anion: its SMILES for a given charge (organic anions lose as many hydrogens as the
     // cations need, up to all of their acid groups).
     let organic = |n_minus: u32| -> Option<String> {
-        let Anion::Organic(d, sites, _) = an else { return None };
+        let Anion::Organic(d, sites, ..) = an else { return None };
         let mut d = d.clone();
         for &i in sites.iter().take(n_minus as usize) {
             d.atoms[i].charge = -1;
@@ -842,7 +924,7 @@ fn ionic(cats: &[CatWord], an: &Anion) -> Option<String> {
             let (_, sym, _, q) = ATOMIC[*a];
             (format!("[{}-{}]", sym, q).replace("-1]", "-]"), q as u32)
         }
-        Anion::Organic(d0, sites, keep) => {
+        Anion::Organic(d0, sites, keep, own) => {
             // O⁻ already in the name ("…(4-oxidophenyl)propanoate") adds to the charge.
             let already: u32 = (-d0.atoms.iter().map(|a| a.charge as i32).sum::<i32>()).max(0) as u32;
             let full = sites.len() as u32 - keep;
@@ -853,7 +935,7 @@ fn ionic(cats: &[CatWord], an: &Anion) -> Option<String> {
             let n = match given {
                 Some(n) if n >= already && n - already <= full => n - already,
                 Some(_) => return None,
-                None => full,
+                None => (*own as u32).saturating_sub(*keep),
             };
             (organic(n)?, n + already)
         }
@@ -1123,7 +1205,7 @@ pub(crate) fn multiplied_anion_salt(cats: &[CatWord], words: &str) -> Option<Str
     let (k, inner) = counted_anion(words)?;
     let an = anion_words(&inner.to_lowercase(), inner)?;
     let aq = match &an {
-        Anion::Organic(_, sites, keep) => (sites.len() as u32).checked_sub(*keep).filter(|q| *q > 0)?,
+        Anion::Organic(_, _, keep, own) => (*own as u32).checked_sub(*keep).filter(|q| *q > 0)?,
         // "acetate" and its like stand in the table of anions.
         Anion::Ion(smi, q) if smi.contains('C') => *q as u32,
         _ => return None,
@@ -1142,9 +1224,9 @@ pub(crate) fn multiplied_anion_salt(cats: &[CatWord], words: &str) -> Option<Str
     }
     // The numbers are all given, so the ions are written out as they are counted.
     let asmi = match &an {
-        Anion::Organic(d, sites, keep) => {
+        Anion::Organic(d, sites, keep, own) => {
             let mut d = d.clone();
-            for &i in sites.iter().take(sites.len() - *keep as usize) {
+            for &i in sites.iter().take(*own - *keep as usize) {
                 d.atoms[i].charge = -1;
             }
             formats::write_smiles_stereo(&d)
@@ -1244,6 +1326,20 @@ fn name_anion(p: &Doc, q: i32) -> Option<String> {
     // An anion the namer writes with its charge: "(4-phenoxyphenyl)phosphonofluoridodithioate".
     if q == 1 {
         if let Some(n) = crate::iupac::structure_to_name(p).filter(|n| n.ends_with("fluoridodithioate") || n.ends_with(" sulfate") || n.ends_with(" phosphate")) {
+            return Some(n);
+        }
+    }
+    // A thiolate or its kin beside a group the neutral compound's name would put first: the anion
+    // is senior, so the anion's own name is taken ("4-hydroxybenzene-1-thiolate",
+    // "2-carboxybenzene-1-thiolate", P-41).
+    let lone_s = |i: usize| {
+        let nb = p.neighbors(i);
+        matches!(p.atoms[i].el, 16 | 34 | 52) && p.atoms[i].charge == -1 && nb.len() == 1 && p.atoms[nb[0]].el == 6
+            && !p.bonds.iter().any(|b| (b.a == nb[0] || b.b == nb[0]) && b.order == 2 && !matches!(p.atoms[b.other(nb[0])].el, 6))
+    };
+    let other_h = |i: usize| matches!(p.atoms[i].el, 8 | 16 | 34 | 52) && p.atoms[i].charge == 0 && p.degree(i) == 1 && p.implicit_h(i) == 1;
+    if (0..p.atoms.len()).any(lone_s) && ((0..p.atoms.len()).any(other_h) || p.atoms.iter().any(|a| a.el == 8 && a.charge == -1)) {
+        if let Some(n) = crate::iupac::structure_to_name(p).filter(|n| n.ends_with("ate") || n.ends_with("ate)")) {
             return Some(n);
         }
     }
@@ -1404,4 +1500,30 @@ pub fn inorganic_formula(d: &Doc) -> Option<String> {
     let mut els: Vec<(u8, i32)> = f.into_iter().filter(|(_, n)| *n > 0).collect();
     els.sort_by_key(|(z, _)| if cation_like(*z) { *z as usize } else { rank(*z) });
     Some(els.iter().map(|(z, n)| if *n == 1 { elements::symbol(*z).to_string() } else { format!("{}{}", elements::symbol(*z), n) }).collect())
+}
+
+#[cfg(test)]
+mod charge_tests {
+    use crate::{formats, names};
+
+    /// The charge of a metal salt stays on the atom that carries it, and the anion names the
+    /// compound: a thiolate beside a hydroxy group, a carboxylate beside a sulfur anion
+    /// (P-72.2.2.2.2, P-41).
+    #[test]
+    fn charges_stay_where_they_are_drawn() {
+        for (smiles, name) in [
+            ("[Na+].[S-]CCO", "sodium 2-hydroxyethane-1-thiolate"),
+            ("[Na+].[S-]c1ccc(O)cc1", "sodium 4-hydroxybenzene-1-thiolate"),
+            ("[Na+].[O-]c1ccc(S)cc1", "sodium 4-sulfanylphenolate"),
+            ("[K+].[Se-]CCO", "potassium 2-hydroxyethane-1-selenolate"),
+            ("[Na+].[Na+].[S-]c1ccccc1C(=O)[O-]", "disodium 2-sulfidobenzoate"),
+            ("[Na+].[Na+].[Se-]CCC(=O)[O-]", "disodium 3-selenidopropanoate"),
+            ("[Na+].[S-]c1ccccc1C(=O)O", "sodium 2-carboxybenzene-1-thiolate"),
+        ] {
+            let d = formats::parse_smiles(smiles).unwrap();
+            assert_eq!(names::structure_names(&d).0.as_deref(), Some(name), "{smiles}");
+            let back = names::name_to_structure(name).unwrap_or_else(|| panic!("{name}"));
+            assert!(names::same_structure(&back, &d), "{name}");
+        }
+    }
 }

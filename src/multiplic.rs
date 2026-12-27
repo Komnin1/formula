@@ -1124,6 +1124,11 @@ thread_local! {
     static OFF: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
+/// Whether multiplicative names are switched off at the moment.
+pub(crate) fn is_off() -> bool {
+    OFF.with(|o| o.get())
+}
+
 /// A unit marked with an azido group where the centre is attached: its attachment locant,
 /// from the marked structure's own numbering, and its name without the marker.
 /// "1-azido-4-bromobenzene" → ("1", "4-bromobenzene"), "azidoacetic acid" → ("2", "acetic acid").
@@ -1644,9 +1649,10 @@ mod more_tests {
         ] {
             assert_eq!(round_trip(name).as_deref(), Some(name), "{name}");
         }
-        // A plain ether of two rings keeps its simple centre.
+        // Four rings in a row with seven nodes are a phane, which comes before a multiplicative
+        // name (P-52.2.5.3).
         let d = formats::parse_smiles("c1ccccc1Oc1cccc(c1)Oc1cccc(c1)Oc1ccccc1").unwrap();
-        assert_eq!(crate::names::structure_names(&d).0.as_deref(), Some("1,1′-oxybis(3-phenoxybenzene)"));
+        assert_eq!(crate::names::structure_names(&d).0.as_deref(), Some("2,4,6-trioxa-1,7(1),3,5(1,3)-tetrabenzenaheptaphane"));
     }
 
     /// Assemblies of parent anions (P-72.5.1.1): "bis" where a one-atom ion is the unit.

@@ -13,6 +13,27 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.192
+
+Phane names, the IUPAC names for rings joined into a large ring or a long row, are given and read; and the charge of a metal salt stays where it is drawn.
+
+Structure to Name:
+
+- Rings that are members of a larger ring (cyclophanes): "1,6(1,4)-dibenzenacyclodecaphane", "3,6,10,13-tetraoxa-1,8(1,3)-dibenzenacyclotetradecaphane", "1,5(1,4)-dibenzenacyclooctaphane-1²-carboxylic acid". These had von Baeyer names ("tricyclo[…]") or none.
+- Rows of four or more rings, seven or more members long, with at least one aromatic ring: "2,4,6-trithia-1,7(1),3,5(1,4)-tetrabenzenaheptaphane", "1,7(2),3,5(2,5)-tetrathiophenaheptaphane", "2,4,6-trioxa-1,7(1),3,5(1,3)-tetrabenzenaheptaphane-1⁴,7⁴-diamine". IUPAC puts these names before the substitutive and multiplicative ones. A row is not used where its chain holds the senior group of the compound, so an amide in the chain is still named as an amide.
+- Phanes as groups: "1,7(1),3,5(1,4)-tetrabenzenaheptaphan-1⁴-yl acetate".
+- Seven or more like rings joined directly: "1,7(1),2,3,4,5,6(1,4)-heptabenzenaheptaphane"; up to six are still a ring assembly ("sexiphenyl").
+- Salts with the charge on sulfur, selenium or tellurium beside a hydroxy group or an acid: "sodium 4-hydroxybenzene-1-thiolate" (was "sodium 4-sulfanylphenolate", the wrong atom), "potassium 2-hydroxyethane-1-selenolate", "disodium 2-sulfidobenzoate", "sodium 2-carboxybenzene-1-thiolate".
+- The configuration of the double bond in a large ring with a heteroatom, or in a large bridged ring, is now cited where the ring is a group as well: "[(5E)-2,3,4,7,8,9-hexahydrooxonin-2-yl]acetic acid" (the "5E" was left out).
+- The other languages name these structures without phanes, as before.
+
+Name to Structure:
+
+- All of the phane names above, with their raised locants typed raised ("1⁴") or on the line.
+- The older names "[2.2]paracyclophane", "4-nitro[2.2]paracyclophane", "[3.3]metacyclophane", "[10]paracyclophane", with their own numbering.
+- "-selenolate" and "-tellurolate" salts; "sodium ascorbate".
+- A name that gives a locant to a nitrogen atom the compound does not have ("N5-methylbenzene-1,4-diamine") is no longer read; the group used to be dropped without a word.
+
 ## 0.0.191
 
 Esters and halides of imidic and hydrazonic acids have their IUPAC names of 2013 now, whatever stands on the nitrogen atom, and are read under their older names too. In the collection of published names 85 more are read (32,475 to 32,560, of 35,382).
