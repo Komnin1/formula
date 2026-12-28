@@ -13,6 +13,12 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.202
+
+Compound names in Russian:
+
+- The anions of alcohols, phenols and selenols are written with "-олат", as those of thiols were already: "пропан-2-олат натрия", "4-нитрофенолат натрия", "2-гидроксиэтан-1-селенолат натрия". The older spelling "-олят" ("фенолят натрия") is still read.
+
 ## 0.0.201
 
 Names follow the 2013 recommendations of IUPAC in the hydrogen atoms that a name of a ring gives, and in the groups on a ring's nitrogen atom. Name to Structure reads the new spellings and the old ones.
