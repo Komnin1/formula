@@ -13,6 +13,34 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.198
+
+Groups at an unknown place of a ring: a structure like "chlorobenzoic acid" can be drawn, saved, read and named.
+
+Drawing:
+
+- Structure ▸ Add Variable Attachment puts an asterisk in the middle of the selected ring, or of the only ring there is. A bond drawn from it, with a bond tool, the chain tool or a hot key, crosses the middle of a side of the ring and ends inside the ring, as the IUPAC recommendations for drawings prefer (2008, GR-9.4). The group at its end may be on any atom of the ring that has a hydrogen atom to give.
+- A second group gets a bond of its own, from the same place or from another asterisk. In a fused system the bond runs through all the rings meant. If only some atoms of a ring are selected, the group is on one of those.
+- The drawing stands for all the compounds it fits. Formula, masses and Check Structure treat it so. It has no predicted NMR spectrum, because each isomer has its own.
+- CDX, CDXML, SMILES, Molfiles, SDfiles and RXN files keep such groups. A Molfile or RXN file that has one is written in the V3000 form, for the older form has no way to say it, and CML has none either.
+
+Structure to Name:
+
+- The name leaves out the numbers that the drawing leaves open: "chlorobenzoic acid", "bromo(chloro)benzene", "N-(fluorophenyl)acetamide", "pyridinecarboxylic acid". Where that name would mean something else, all the compounds are named: "5-, 6-, 7- or 8-chloronaphthalene-1-carboxylic acid", "2-, 3- or 4-methylaniline".
+
+Name to Structure:
+
+- A name that doesn't say where on its ring a group is, is drawn with a variable attachment: "dibromobenzene", "nitrophenol", "aminonaphthalenesulfonic acid", "chlorophenyl acetate", "cresol", "phenylenediamine", "tricresyl phosphate". Such a name was not read before, or was drawn as one of the isomers.
+- If the group could also be outside one ring, as in "chloroacetophenone", "dimethylaniline" and "dichlorobiphenyl", nothing is drawn, and a message asks for the number.
+- Names that came out as another compound: in "hydroxyphenylacetic acid", "chlorophenylmethanol" and "chlorophenoxyacetic acid" the group is on the benzene ring (was on the chain), "methylenedianiline" and "oxydianiline" are joined through their rings (was through nitrogen), and "(dichlorophenyl)methanol" has one ring with two chlorine atoms (was two rings).
+- Two groups on benzene of which one has no number: "4-chloronitrobenzene", "2,4-dinitrochlorobenzene".
+- Esters written without their space before a ring system in brackets: "chloromethyl[1,4′-bipiperidine]-1′-carboxylate".
+
+Other changes:
+
+- A long message in the status bar no longer runs into the hint of the tool.
+- The manual describes groups at an unknown place, and gives the names Formula writes for phosphines today.
+
 ## 0.0.197
 
 Group labels in drawings: almost every group written as a formula or an abbreviation now counts as the structure it stands for.

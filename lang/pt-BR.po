@@ -5003,3 +5003,30 @@ msgstr[1] "Corrigido com espectros medidos: {} artigos contêm compostos com a m
 
 msgid "Estimated offline from increment rules and the measured shifts of about 23,000 published compounds; ✓ marks atoms whose surroundings occur among them. Typical error: ±0.1–0.2 ppm for ¹H, ±1–3 ppm for ¹³C, about ±0.7 ppm for OH and NH, which depend on solvent and concentration. Equivalent atoms share a peak; diastereotopic protons, long-range couplings and second-order effects are not modelled."
 msgstr "Estimado offline por regras de incrementos e pelos deslocamentos medidos de cerca de 23.000 compostos publicados; ✓ marca os átomos cuja vizinhança aparece entre eles. Erro típico: ±0,1–0,2 ppm para ¹H, ±1–3 ppm para ¹³C, cerca de ±0,7 ppm para OH e NH, que dependem do solvente e da concentração. Átomos equivalentes compartilham um pico; prótons diastereotópicos, acoplamentos a longa distância e efeitos de segunda ordem não são modelados."
+
+msgid "Add Variable Attachment"
+msgstr "Adicionar ponto de ligação variável"
+
+msgid "For a group on a ring at an unknown place (chlorobenzoic acid): select the ring; an asterisk appears in its middle. Draw a bond from the asterisk with a bond tool and write the group at its end."
+msgstr "Para um grupo ligado a um anel em posição desconhecida (ácido clorobenzoico): selecione o anel; um asterisco aparece no centro dele. Trace uma ligação a partir do asterisco com uma ferramenta de ligação e escreva o grupo na extremidade."
+
+msgid "Added an asterisk: draw a bond from it with a bond tool, then write the group at the end of the bond"
+msgstr "Asterisco adicionado: trace uma ligação a partir dele com uma ferramenta de ligação e depois escreva o grupo na extremidade da ligação"
+
+msgid "Select a ring first, then choose Add Variable Attachment"
+msgstr "Selecione um anel primeiro e depois escolha “Adicionar ponto de ligação variável”"
+
+msgid "Select one ring, or rings fused to one another"
+msgstr "Selecione um único anel ou anéis fundidos entre si"
+
+msgid "No selected atom of this ring has a hydrogen to replace"
+msgstr "Nenhum átomo selecionado deste anel tem um hidrogênio para substituir"
+
+msgid "This name leaves open where a group is, and the possible places are not all on one ring, so it can't be drawn. Add the numbers of the places to the name."
+msgstr "Este nome não diz onde está um grupo, e as posições possíveis não estão todas em um mesmo anel; por isso ele não pode ser desenhado. Acrescente ao nome os números das posições."
+
+msgid "Inserted {}. The name doesn't say where on the ring a group is, so its bond ends inside the ring."
+msgstr "{} inserido. O nome não diz em que posição do anel está um grupo; por isso a ligação dele termina dentro do anel."
+
+msgid "A structure with a variable attachment stands for several compounds, so it has no predicted spectrum."
+msgstr "Uma estrutura com ponto de ligação variável representa vários compostos; por isso não tem espectro previsto."

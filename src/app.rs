@@ -1146,13 +1146,16 @@ impl App {
             Some((d, s)) if s.trim() == text.trim() => Some(d.clone()),
             _ => None,
         };
+        let mut open_place = false;
         let part = part.or_else(|| {
             if text.contains("M  END") {
                 formats::read_molfile(text).ok()
             } else if text.trim_start().starts_with("<?xml") || text.contains("<CDXML") {
                 cdx::read_cdxml(text).ok()
             } else {
-                formats::parse_smiles(text).ok().or_else(|| names::name_to_drawing(text))
+                formats::parse_smiles(text).ok().or_else(|| {
+                    names::typed_name(text).map_err(|open| open_place = open).ok()
+                })
             }
         });
         match part {
@@ -1169,6 +1172,7 @@ impl App {
                 self.sel = self.doc.merge(&d, offset);
                 self.status(tr("Pasted"));
             }
+            None if open_place => self.status(no_one_ring()),
             None => self.status(tr("Clipboard text isn't a structure this app understands")),
         }
     }
@@ -1263,6 +1267,12 @@ impl App {
 
     fn click_bond_tool(&mut self, order: u8, stereo: Stereo, hit: Option<Hit>, p: Pos2) {
         match hit {
+            Some(Hit::Atom(i)) if crate::variable::is_point(&self.doc, i) => {
+                self.checkpoint();
+                let i = crate::variable::start(&mut self.doc, i);
+                let q = crate::variable::way_out(&self.doc, i, &[]).unwrap_or(self.doc.atoms[i].pos + self.doc.free_direction(i) * BOND_LEN);
+                self.add_open_bond(i, q, None, order, stereo);
+            }
             Some(Hit::Atom(i)) => {
                 self.checkpoint();
                 let dir = self.doc.free_direction(i);
@@ -1285,6 +1295,37 @@ impl App {
                 let b = self.doc.atom_or_new(p + d * BOND_LEN);
                 self.doc.add_bond(a, b, order, stereo);
             }
+        }
+    }
+
+    /// A bond from the asterisk `i` of a variable attachment to a new atom at `q`, or to `to`.
+    /// (A wedge has no meaning where the place is open.)
+    fn add_open_bond(&mut self, i: usize, q: Pos2, to: Option<usize>, order: u8, stereo: Stereo) -> usize {
+        let size = self.doc.atoms[i].size;
+        let j = to.unwrap_or_else(|| {
+            let j = self.doc.atom_or_new(q);
+            self.doc.atoms[j].size = size;
+            j
+        });
+        let stereo = if matches!(stereo, Stereo::Wedge | Stereo::Hash | Stereo::Hashed) { Stereo::None } else { stereo };
+        self.doc.add_bond(i, j, order, stereo);
+        j
+    }
+
+    /// Structure ▸ Add Variable Attachment.
+    fn add_variable_attachment(&mut self) {
+        let mut trial = self.doc.clone();
+        match crate::variable::add(&mut trial, &self.sel.atoms) {
+            Ok(i) => {
+                self.checkpoint();
+                self.doc = trial;
+                self.dirty = true;
+                self.hotspot = Some(i);
+                self.status(tr("Added an asterisk: draw a bond from it with a bond tool, then write the group at the end of the bond"));
+            }
+            Err(crate::variable::No::Ring) => self.status(tr("Select a ring first, then choose Add Variable Attachment")),
+            Err(crate::variable::No::Several) => self.status(tr("Select one ring, or rings fused to one another")),
+            Err(crate::variable::No::Hydrogen) => self.status(tr("No selected atom of this ring has a hydrogen to replace")),
         }
     }
 
@@ -1324,6 +1365,10 @@ impl App {
         if let Some(j) = self.doc.atom_at(cur, self.tol() * 2.0, from_atom) {
             return (self.doc.atoms[j].pos, Some(j));
         }
+        // From the asterisk of a variable attachment: out of the ring, through a side of it.
+        if let Some(q) = from_atom.filter(|&i| crate::variable::is_point(&self.doc, i)).and_then(|i| crate::variable::drag_end(&self.doc, i, cur, self.fixed_angles, self.fixed_lengths)) {
+            return (q, self.doc.atom_at(q, BOND_LEN * 0.2, from_atom));
+        }
         let d = cur - start;
         let mut ang = d.y.atan2(d.x);
         if self.fixed_angles {
@@ -1361,7 +1406,7 @@ impl App {
                     return;
                 }
                 let a = &self.doc.atoms[i];
-                if a.el != elements::C || a.label.is_some() {
+                if (a.el != elements::C || a.label.is_some()) && !crate::variable::is_point(&self.doc, i) {
                     if self.doc.degree(i) > 0 {
                         // A plain carbon of the chain: two bonds, no "CH2" written.
                         let a = &mut self.doc.atoms[i];
@@ -1877,6 +1922,10 @@ impl App {
             // (A wedge or a hashed bond is part of what is named.)
             std::mem::discriminant(&b.stereo).hash(&mut h);
         }
+        // (So are the places a group may be on, which the drawing alone tells.)
+        for o in crate::variable::opens(&self.doc) {
+            (o.bond, &o.places).hash(&mut h);
+        }
         for a in &self.sel.atoms {
             a.hash(&mut h);
         }
@@ -1933,7 +1982,7 @@ impl App {
                 charge,
             });
         }
-        let warnings = atoms.iter().filter(|&&i| self.doc.valence_error(i)).count();
+        let warnings = atoms.iter().filter(|&&i| self.doc.valence_error(i)).count() + crate::variable::placeless(&self.doc, &atoms);
         let frags: Vec<Vec<usize>> = self.doc.fragments().into_iter().map(|f| f.into_iter().filter(|i| atoms.contains(i)).collect::<Vec<_>>()).filter(|f| !f.is_empty()).collect();
         let chem = if frags.len() == 1 { Some(crate::props::compute(&self.doc, &frags[0])) } else { None };
         let sub = self.doc.extract(&Selection { atoms: atoms.iter().copied().collect(), ..Default::default() });
@@ -1950,6 +1999,11 @@ impl App {
         };
         self.analysis = Analysis { key, lines, total_formula: parts.join(" · "), warnings, smiles: if sub.atoms.is_empty() { String::new() } else { formats::write_smiles_stereo(&sub) }, chem, salt };
     }
+}
+
+/// For a name such as "chloroacetophenone", typed or pasted.
+fn no_one_ring() -> &'static str {
+    tr("This name leaves open where a group is, and the possible places are not all on one ring, so it can't be drawn. Add the numbers of the places to the name.")
 }
 
 /// A number without needless decimals (90, 12.5, 0.25).
@@ -3177,12 +3231,17 @@ impl App {
 
     fn status_bar(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            ui.label(egui::RichText::new(&self.status).size(12.0));
+            ui.add(egui::Label::new(egui::RichText::new(&self.status).size(12.0)).truncate());
+            // The tool's hint in the room a long message leaves; cut texts are shown whole under
+            // the mouse.
+            if ui.available_width() < 120.0 {
+                return;
+            }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if let Some(p) = self.hover_pos {
                     ui.label(egui::RichText::new(format!("{:.0}, {:.0}", p.x, p.y)).size(11.0).color(look::muted(ui)));
                 }
-                ui.label(egui::RichText::new(self.tool.hint()).size(11.0).color(look::muted(ui)));
+                ui.add(egui::Label::new(egui::RichText::new(self.tool.hint()).size(11.0).color(look::muted(ui))).truncate());
             });
         });
     }
@@ -3292,12 +3351,14 @@ impl App {
         let r = ui.add(egui::TextEdit::singleline(&mut self.name_input).hint_text(tr("name")).desired_width(f32::INFINITY));
         let go = ui.button(tr("Insert Structure")).clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)));
         if go && !self.name_input.trim().is_empty() {
-            match names::name_to_drawing(&self.name_input).or_else(|| parse_alkane_name(&self.name_input)) {
-                Some(d) => {
+            match names::typed_name(&self.name_input).or_else(|e| parse_alkane_name(&self.name_input).ok_or(e)) {
+                Ok(d) => {
                     let n = self.name_input.clone();
-                    self.insert_doc(d, &trf!("Inserted {}", n));
+                    let open = crate::variable::any(&d);
+                    self.insert_doc(d, &if open { trf!("Inserted {}. The name doesn't say where on the ring a group is, so its bond ends inside the ring.", n) } else { trf!("Inserted {}", n) });
                 }
-                None => self.status(tr("Couldn't read that name: it isn't in the built-in list of known compounds and isn't a systematic name Formula can read (chains, single rings, benzene and common groups). Try the systematic name or SMILES.")),
+                Err(true) => self.status(no_one_ring()),
+                Err(false) => self.status(tr("Couldn't read that name: it isn't in the built-in list of known compounds and isn't a systematic name Formula can read (chains, single rings, benzene and common groups). Try the systematic name or SMILES.")),
             }
         }
         ui.add_space(12.0);
@@ -4067,6 +4128,18 @@ impl App {
                 let Tool::Bond(order, stereo) = self.tool else { return };
                 let (end, end_atom) = self.bond_drag_end(from_atom, start, cur);
                 self.checkpoint();
+                // To or from the asterisk of a variable attachment.
+                let point = |i: &usize| crate::variable::is_point(&self.doc, *i);
+                if let Some(i) = from_atom.filter(point).or(end_atom.filter(point)) {
+                    let from_point = from_atom == Some(i);
+                    let (other, at) = if from_point { (end_atom, end) } else { (from_atom, start) };
+                    if other.is_some_and(|j| crate::variable::is_point(&self.doc, j) || self.doc.find_bond(i, j).is_some()) {
+                        return;
+                    }
+                    let i = crate::variable::start(&mut self.doc, i);
+                    self.add_open_bond(i, at, other, order, stereo);
+                    return;
+                }
                 let a = from_atom.unwrap_or_else(|| self.doc.atom_or_new(start));
                 let b = end_atom.unwrap_or_else(|| self.doc.atom_or_new(end));
                 if let Some(bi) = self.doc.find_bond(a, b) {
@@ -4080,7 +4153,14 @@ impl App {
                     return;
                 }
                 self.checkpoint();
-                let pts = Doc::chain_points(start, cur);
+                let (from_atom, pts) = match self.chain_from_point(from_atom, cur) {
+                    // The chain begins beyond the side of the ring.
+                    Some((i, pts)) => {
+                        let i = crate::variable::start(&mut self.doc, i);
+                        (Some(self.add_open_bond(i, pts[0], None, 1, Stereo::None)), pts)
+                    }
+                    None => (from_atom, Doc::chain_points(start, cur)),
+                };
                 let mut prev = from_atom.unwrap_or_else(|| self.doc.atom_or_new(pts[0]));
                 for p in &pts[1..] {
                     let n = self.doc.atom_or_new(*p);
@@ -4155,6 +4235,13 @@ impl App {
         }
     }
 
+    /// A chain drawn from the asterisk of a variable attachment: the asterisk, and the chain's
+    /// atoms, the first of them beyond the side of the ring.
+    fn chain_from_point(&self, from: Option<usize>, cur: Pos2) -> Option<(usize, Vec<Pos2>)> {
+        let i = from.filter(|&i| crate::variable::is_point(&self.doc, i))?;
+        Some((i, crate::variable::chain(&self.doc, i, cur, self.fixed_angles)?))
+    }
+
     /// The charge sign or isotope number under a point (drawing units), for dragging it.
     fn mark_at(&self, p: Pos2, ctx: &egui::Context) -> Option<(usize, AtomMark)> {
         let painter = egui::Painter::new(ctx.clone(), egui::LayerId::background(), Rect::EVERYTHING);
@@ -4168,9 +4255,15 @@ impl App {
     fn merge_overlaps(&mut self) {
         let moved: Vec<usize> = self.sel.atoms.iter().copied().collect();
         let mut pairs = Vec::new();
+        let point = |i: usize| crate::variable::is_point(&self.doc, i);
         for &i in &moved {
+            // (The asterisks of variable attachments stay apart; a bond's plain end joins one.)
+            if point(i) {
+                continue;
+            }
+            let plain_end = self.doc.degree(i) == 1 && self.doc.atoms[i].el == elements::C && self.doc.atoms[i].label.is_none();
             for j in 0..self.doc.atoms.len() {
-                if self.sel.atoms.contains(&j) {
+                if self.sel.atoms.contains(&j) || (point(j) && !(plain_end && self.doc.degree(j) == 0)) {
                     continue;
                 }
                 if (self.doc.atoms[i].pos - self.doc.atoms[j].pos).length() < BOND_LEN * 0.12 {
@@ -4209,10 +4302,14 @@ impl App {
         let p = cv.painter;
         for b in &self.doc.bonds {
             if self.sel.atoms.contains(&b.a) && self.sel.atoms.contains(&b.b) {
-                p.line_segment([cv.to_screen(self.doc.atoms[b.a].pos), cv.to_screen(self.doc.atoms[b.b].pos)], Stroke::new(7.0 * self.zoom.sqrt(), SEL_FILL));
+                let (a, c) = (self.doc.atoms[b.a].pos, self.doc.atoms[b.b].pos);
+                // (A bond that ends inside a ring stops short of its point.)
+                let dir = (c - a).normalized();
+                let (a, c) = (a + dir * crate::variable::clip(&self.doc, b.a, dir), c - dir * crate::variable::clip(&self.doc, b.b, -dir));
+                p.line_segment([cv.to_screen(a), cv.to_screen(c)], Stroke::new(7.0 * self.zoom.sqrt(), SEL_FILL));
             }
         }
-        for &i in &self.sel.atoms {
+        for &i in self.sel.atoms.iter().filter(|&&i| !crate::variable::hidden(&self.doc, i)) {
             p.circle_filled(cv.to_screen(self.doc.atoms[i].pos), 5.0 * self.zoom.sqrt(), SEL_FILL);
         }
         for &i in &self.sel.arrows {
@@ -4325,6 +4422,16 @@ impl App {
                 let Some(at) = self.doc.atoms.get(i) else { return };
                 let c = cv.to_screen(at.pos);
                 let s = 5.0 * self.zoom.sqrt();
+                // The asterisk of a variable attachment, which its bond hides, and the atoms
+                // the group may be on.
+                if crate::variable::is_point(&self.doc, i) {
+                    if crate::variable::hidden(&self.doc, i) {
+                        render::draw_star(at.pos, at.size, cv, self.doc.style.line_width, col);
+                    }
+                    for k in crate::variable::places(&self.doc, i) {
+                        p.circle_stroke(cv.to_screen(self.doc.atoms[k].pos), s, Stroke::new(1.5, col));
+                    }
+                }
                 p.rect_stroke(Rect::from_center_size(c, vec2(s * 2.0, s * 2.0)), 1.0, Stroke::new(1.5, col), egui::StrokeKind::Middle);
             }
             Hit::Bond(b) => {
@@ -4371,8 +4478,12 @@ impl App {
                 cv.line(*start, end, 1.5, gray);
                 cv.circle(end, 2.0, Some(gray), None);
             }
-            Some(Drag::Chain { start, cur, .. }) => {
-                let pts = Doc::chain_points(*start, *cur);
+            Some(Drag::Chain { from_atom, start, cur }) => {
+                let from_point = self.chain_from_point(*from_atom, *cur);
+                if let Some((i, pts)) = &from_point {
+                    cv.line(self.doc.atoms[*i].pos, pts[0], 1.5, gray);
+                }
+                let pts = from_point.map_or_else(|| Doc::chain_points(*start, *cur), |x| x.1);
                 cv.polyline(&pts, 1.5, gray);
                 let n = pts.len() - 1;
                 let last = pts[n];

@@ -37,6 +37,8 @@ const P_MINOR3D: u16 = 0x020F;
 const P_COLORTABLE: u16 = 0x0300;
 const P_FGCOLOR: u16 = 0x0301;
 const P_NODETYPE: u16 = 0x0400;
+/// The atoms a multi-centre or variable attachment stands for: their count and their ids.
+const P_ATTACHMENTS: u16 = 0x0432;
 /// How a node connects in a biopolymer (6 peptide, 8 RNA, 9 terminus, 12 unlinked branch).
 const P_EXT_CONNECTION: u16 = 0x0440;
 /// Tags on objects (monomer symbol, name, formula…): type (2 number, 3 text), name, value.
@@ -448,6 +450,8 @@ struct Reader {
     doc: Doc,
     fx: FileExtra,
     id_map: HashMap<u32, usize>,
+    /// Points of variable attachments with the ids of the atoms they may be on.
+    points: Vec<(usize, Vec<u32>)>,
     pending_bonds: Vec<(CObj, u32)>,
     graphic_arrows: Vec<Arrow>,
     object_arrows: Vec<Arrow>,
@@ -608,6 +612,10 @@ impl Reader {
         if ntype == 12 {
             a.el = 0;
             a.label = Some("*".into());
+        } else if let Some(ids) = n.prop(P_ATTACHMENTS).filter(|_| ntype == 11) {
+            a.el = 0;
+            a.label = Some("*".into());
+            self.points.push((self.doc.atoms.len(), ids.get(2..).unwrap_or(&[]).as_chunks::<4>().0.iter().map(|c| u32::from_le_bytes(*c)).collect()));
         } else if ntype != 1 {
             if let Some(t) = &label_text {
                 let (z, l) = interpret_label(t);
@@ -652,7 +660,10 @@ impl Reader {
         }
         let text_id = n.children.iter().find(|c| c.tag == T_TEXT).map(|t| t.id).unwrap_or(0);
         let mut extra = Extra { id: n.id, frag, source_label: a.label.clone(), text_id, ..Default::default() };
-        let handled = [P_POS2D, P_NODETYPE, P_ELEMENT, P_CHARGE, P_ISOTOPE, P_RADICAL, P_FGCOLOR, P_NUMH, P_BBOX];
+        let mut handled = vec![P_POS2D, P_NODETYPE, P_ELEMENT, P_CHARGE, P_ISOTOPE, P_RADICAL, P_FGCOLOR, P_NUMH, P_BBOX];
+        if ntype == 11 {
+            handled.push(P_ATTACHMENTS);
+        }
         extra.cdx_props = n.props.iter().filter(|p| !handled.contains(&p.0)).cloned().collect();
         for c in &n.children {
             if c.tag != T_TEXT {
@@ -821,6 +832,9 @@ impl Reader {
             }));
             self.doc.bonds.push(bond);
         }
+        for (i, ids) in std::mem::take(&mut self.points) {
+            self.doc.atoms[i].among = Some(Box::new(ids.iter().filter_map(|id| self.id_map.get(id).copied()).collect()));
+        }
         self.finish_common()
     }
 
@@ -900,6 +914,7 @@ impl Reader {
         let s = BOND_LEN / med;
         let all = self.doc.select_all();
         self.doc.transform(&all, |p| pos2(p.x * s, p.y * s));
+        crate::variable::forget_lists(&mut self.doc);
         for a in &mut self.doc.atoms {
             for o in [&mut a.charge_off, &mut a.iso_off] {
                 o[0] *= s;
@@ -1355,6 +1370,9 @@ fn attached(d: &Doc) -> Option<labels::Reading> {
 
 fn label_display(doc: &Doc, i: usize) -> Option<String> {
     let a = &doc.atoms[i];
+    if crate::variable::is_point(doc, i) {
+        return None;
+    }
     if let Some(l) = &a.label {
         return Some(l.clone());
     }
@@ -1457,6 +1475,7 @@ fn node_type(doc: &Doc, i: usize, stored: bool) -> i16 {
     }
     match &a.label {
         None => 1,
+        _ if crate::variable::is_point(doc, i) => 11,
         Some(l) if l == "*" || labels::is_generic(l) => 7,
         Some(_) if stored || matches!(doc.degree(i), 1 | 2) && labels::at(doc, i).is_some() => 5,
         Some(_) => 0,
@@ -2220,6 +2239,12 @@ pub fn write_cdx(doc: &Doc) -> Vec<u8> {
             if nt != 1 {
                 body.i16(P_NODETYPE, nt);
             }
+            if nt == 11 {
+                let places = crate::variable::places(doc, i);
+                let mut v = (places.len() as u16).to_le_bytes().to_vec();
+                v.extend(places.iter().flat_map(|&k| atom_ids[k].to_le_bytes()));
+                body.prop(P_ATTACHMENTS, &v);
+            }
             if a.label.is_none() && a.el != elements::C {
                 body.i16(P_ELEMENT, a.el as i16);
             }
@@ -2688,6 +2713,7 @@ struct XReader {
     fx: FileExtra,
     colors: Vec<Rgb>,
     ids: HashMap<u32, usize>,
+    points: Vec<(usize, Vec<u32>)>,
     bonds: Vec<(Node, u32)>,
     graphic_arrows: Vec<Arrow>,
     object_arrows: Vec<Arrow>,
@@ -2789,6 +2815,10 @@ impl XReader {
         if ntype == "ExternalConnectionPoint" {
             a.el = 0;
             a.label = Some("*".into());
+        } else if let Some(ids) = n.attr("Attachments").filter(|_| ntype == "VariableAttachment") {
+            a.el = 0;
+            a.label = Some("*".into());
+            self.points.push((self.doc.atoms.len(), ids.split_whitespace().filter_map(|v| v.parse().ok()).collect()));
         } else if ntype != "Element" {
             if let Some(t) = &label_text {
                 let (z, l) = interpret_label(t);
@@ -2814,7 +2844,7 @@ impl XReader {
         let extra = Extra {
             id: id_of(n),
             frag,
-            xml_attrs: keep_attrs(n, &["id", "p", "NodeType", "Element", "Charge", "Isotope", "Radical", "color", "NumHydrogens", "BoundingBox"]),
+            xml_attrs: keep_attrs(n, if ntype == "VariableAttachment" { &["id", "p", "NodeType", "Attachments", "Element", "color", "BoundingBox"] } else { &["id", "p", "NodeType", "Element", "Charge", "Isotope", "Radical", "color", "NumHydrogens", "BoundingBox"] }),
             xml_children: n.elements().filter(|c| c.name != "t").map(xml::to_string).collect(),
             source_label: a.label.clone(),
             text_id: n.elements().find(|c| c.name == "t").map(id_of).unwrap_or(0),
@@ -3021,6 +3051,9 @@ impl XReader {
             }));
             self.doc.bonds.push(bond);
         }
+        for (i, ids) in std::mem::take(&mut self.points) {
+            self.doc.atoms[i].among = Some(Box::new(ids.iter().filter_map(|id| self.ids.get(id).copied()).collect()));
+        }
         let r = Reader {
             doc: self.doc,
             fx: FileExtra { max_id: self.max_id, ..self.fx },
@@ -3188,6 +3221,10 @@ pub fn write_cdxml(doc: &Doc) -> String {
                 14 => n.attrs.push(("NodeType".into(), "Monomer".into())),
                 7 => n.attrs.push(("NodeType".into(), "GenericNickname".into())),
                 0 => n.attrs.push(("NodeType".into(), "Unspecified".into())),
+                11 => {
+                    n.attrs.push(("NodeType".into(), "VariableAttachment".into()));
+                    n.attrs.push(("Attachments".into(), crate::variable::places(doc, i).iter().map(|&k| atom_ids[k].to_string()).collect::<Vec<_>>().join(" ")));
+                }
                 _ => {}
             }
             if a.label.is_none() && a.el != elements::C {

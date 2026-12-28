@@ -476,6 +476,9 @@ fn molar_refractivity(m: &Mol) -> f64 {
 }
 
 pub fn compute(doc: &Doc, atoms: &[usize]) -> ChemProps {
+    if let Some((d, part)) = crate::variable::settled_part(doc, atoms) {
+        return compute(&d, &part);
+    }
     let m = Mol::build(doc, atoms);
     let groups = joback_groups(&m);
     let mut counts: HashMap<String, usize> = HashMap::new();

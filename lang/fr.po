@@ -5003,3 +5003,30 @@ msgstr[1] "Corrigé à l’aide de spectres mesurés : {} articles contiennent d
 
 msgid "Estimated offline from increment rules and the measured shifts of about 23,000 published compounds; ✓ marks atoms whose surroundings occur among them. Typical error: ±0.1–0.2 ppm for ¹H, ±1–3 ppm for ¹³C, about ±0.7 ppm for OH and NH, which depend on solvent and concentration. Equivalent atoms share a peak; diastereotopic protons, long-range couplings and second-order effects are not modelled."
 msgstr "Estimé hors ligne par des règles d’incréments et les déplacements mesurés d’environ 23 000 composés publiés ; ✓ signale les atomes dont l’environnement y figure. Erreur typique : ±0,1–0,2 ppm pour ¹H, ±1–3 ppm pour ¹³C, environ ±0,7 ppm pour OH et NH, qui dépendent du solvant et de la concentration. Les atomes équivalents partagent un pic ; les protons diastéréotopiques, les couplages à longue distance et les effets du second ordre ne sont pas modélisés."
+
+msgid "Add Variable Attachment"
+msgstr "Ajouter un point d’attache variable"
+
+msgid "For a group on a ring at an unknown place (chlorobenzoic acid): select the ring; an asterisk appears in its middle. Draw a bond from the asterisk with a bond tool and write the group at its end."
+msgstr "Pour un groupe porté par un cycle à une position inconnue (acide chlorobenzoïque) : sélectionnez le cycle ; un astérisque apparaît en son centre. Tracez une liaison à partir de l’astérisque avec un outil de liaison et écrivez le groupe à son extrémité."
+
+msgid "Added an asterisk: draw a bond from it with a bond tool, then write the group at the end of the bond"
+msgstr "Astérisque ajouté : tracez une liaison à partir de lui avec un outil de liaison, puis écrivez le groupe à l’extrémité de la liaison"
+
+msgid "Select a ring first, then choose Add Variable Attachment"
+msgstr "Sélectionnez d’abord un cycle, puis choisissez « Ajouter un point d’attache variable »"
+
+msgid "Select one ring, or rings fused to one another"
+msgstr "Sélectionnez un seul cycle, ou des cycles fusionnés entre eux"
+
+msgid "No selected atom of this ring has a hydrogen to replace"
+msgstr "Aucun atome sélectionné de ce cycle ne porte d’hydrogène à remplacer"
+
+msgid "This name leaves open where a group is, and the possible places are not all on one ring, so it can't be drawn. Add the numbers of the places to the name."
+msgstr "Ce nom ne dit pas où se trouve un groupe, et les positions possibles ne sont pas toutes sur un même cycle : il ne peut donc pas être dessiné. Ajoutez au nom les numéros des positions."
+
+msgid "Inserted {}. The name doesn't say where on the ring a group is, so its bond ends inside the ring."
+msgstr "{} inséré. Le nom ne dit pas où un groupe se trouve sur le cycle ; sa liaison se termine donc à l’intérieur du cycle."
+
+msgid "A structure with a variable attachment stands for several compounds, so it has no predicted spectrum."
+msgstr "Une structure à point d’attache variable représente plusieurs composés ; elle n’a donc pas de spectre prédit."

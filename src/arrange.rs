@@ -22,8 +22,9 @@ pub fn scale(doc: &mut Doc, sel: &Selection, anchor: Pos2, k: f32) {
     // Captions scale as a whole box (corner and text size), the rest point by point.
     let mut rest = sel.clone();
     rest.captions.clear();
+    let points = crate::variable::carried(doc, &sel.atoms);
     doc.transform(&rest, |p| anchor + (p - anchor) * k);
-    for &i in &sel.atoms {
+    for &i in sel.atoms.iter().chain(&points) {
         if let Some(a) = doc.atoms.get_mut(i) {
             a.size = (a.size * k).clamp(0.02, 50.0);
             for o in [&mut a.charge_off, &mut a.iso_off] {

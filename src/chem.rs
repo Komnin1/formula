@@ -56,6 +56,10 @@ pub fn atoms_formula(doc: &Doc, atoms: &[usize]) -> (Formula, i32) {
     if let Some(k) = crate::iupac::delocalized_kekule(doc) {
         return atoms_formula(&k, atoms);
     }
+    // Groups at unstated places of a ring: any of the compounds meant has the formula.
+    if let Some((d, part)) = crate::variable::settled_part(doc, atoms) {
+        return atoms_formula(&d, &part);
+    }
     // A label that stands for a structure kept behind it, not for what it says, counts as that.
     if atoms.iter().any(|&i| crate::cdx::structure_behind(doc, i).is_some()) {
         let (d, owner) = crate::formats::expand_owned(doc, &|d, i| crate::cdx::structure_behind(d, i).is_some());
@@ -299,7 +303,7 @@ pub fn sssr(doc: &Doc) -> Vec<Vec<usize>> {
 fn smallest_rings(doc: &Doc) -> Vec<Vec<usize>> {
     let adj = doc.adjacency();
     let nb = doc.bonds.len();
-    let comps = doc.fragments().len();
+    let comps = doc.pieces().len();
     let target = (nb + comps).saturating_sub(doc.atoms.len());
     if target == 0 {
         return vec![];
@@ -440,6 +444,9 @@ pub fn layout(doc: &mut Doc) {
     let n = doc.atoms.len();
     if n == 0 {
         return;
+    }
+    if crate::variable::any(doc) {
+        return crate::variable::lay_out(doc);
     }
     let rings = sssr(doc);
     let adj = doc.adjacency();
@@ -1695,6 +1702,21 @@ pub fn centroid(doc: &Doc, atoms: &[usize]) -> Pos2 {
 
 /// Clean up a structure: regularise bond lengths and angles.
 pub fn clean(doc: &mut Doc, atoms: &[usize]) {
+    if crate::variable::any(doc) {
+        // Rings and groups first, each by itself; then the groups go back to their rings.
+        let held = crate::variable::held(doc);
+        let points: HashSet<usize> = (0..doc.atoms.len()).filter(|&i| crate::variable::is_point(doc, i)).collect();
+        let keep: Vec<usize> = (0..doc.atoms.len()).filter(|i| !points.contains(i)).collect();
+        let mut rest = doc.clone();
+        rest.remove_atoms(&points);
+        let part: Vec<usize> = (0..keep.len()).filter(|&k| atoms.contains(&keep[k])).collect();
+        clean(&mut rest, &part);
+        for (k, &i) in keep.iter().enumerate() {
+            doc.atoms[i].pos = rest.atoms[k].pos;
+        }
+        crate::variable::tidy(doc, atoms, &held, false);
+        return;
+    }
     let frags = doc.fragments();
     for f in frags {
         let part: Vec<usize> = f.iter().copied().filter(|i| atoms.contains(i)).collect();
@@ -1714,7 +1736,11 @@ pub fn hide_carbon_labels(doc: &mut Doc, atoms: &[usize]) {
             continue;
         }
         // Ethane, ethene and ethyne keep both symbols: without them the bond is a stray line.
+        // So does a methyl group at an unstated place of a ring.
         if let [n] = doc.neighbors(i)[..] {
+            if crate::variable::is_point(doc, n) {
+                continue;
+            }
             if doc.atoms[i].el == crate::elements::C && doc.atoms[n].el == crate::elements::C && doc.degree(n) == 1 && doc.atoms[i].show && doc.atoms[i].label.is_none() {
                 continue;
             }
@@ -1744,6 +1770,9 @@ pub struct Properties {
 }
 
 pub fn properties(doc: &Doc, atoms: &[usize]) -> Properties {
+    if let Some((d, part)) = crate::variable::settled_part(doc, atoms) {
+        return properties(&d, &part);
+    }
     let set: HashSet<usize> = atoms.iter().copied().collect();
     if atoms.iter().any(|&i| labels::at(doc, i).is_some()) {
         let (d, owner) = crate::formats::expand_owned(doc, &|_, i| set.contains(&i));

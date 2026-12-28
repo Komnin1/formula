@@ -5819,9 +5819,11 @@ fn substituent(c: &mut Cur, depth: usize) -> Option<(usize, String)> {
         let r = c.rest();
         if let Some(end) = r.find(')') {
             let inner = &r[1..end];
+            // ("(dichlorophenyl)" is one group, with two chlorine atoms at places it leaves out.)
+            let on_ring = |x: &str| ["phenyl", "benzyl", "benzoyl", "phenoxy", "anilino", "naphthyl", "naphthalen", "pyridyl", "pyridin"].iter().any(|w| x.find(w).is_some_and(|k| k > 0));
             if !inner.contains('(') {
                 for (k, m) in MULT.iter().enumerate().skip(2).rev() {
-                    if let Some(g) = inner.strip_prefix(m).and_then(|x| group_word(x, depth + 1).or_else(|| {
+                    if let Some(g) = inner.strip_prefix(m).filter(|x| !on_ring(x)).and_then(|x| group_word(x, depth + 1).or_else(|| {
                         let mut cc = Cur::new(x);
                         one_group(&mut cc, depth + 1).filter(|_| cc.done())
                     })) {

@@ -1025,6 +1025,9 @@ impl App {
             if m.button(&tr("Expand Label")) {
                 self.expand_labels();
             }
+            if m.item_tip(true, tr("Add Variable Attachment"), "", tr("For a group on a ring at an unknown place (chlorobenzoic acid): select the ring; an asterisk appears in its middle. Draw a bond from the asterisk with a bond tool and write the group at its end.")) {
+                self.add_variable_attachment();
+            }
             m.sub(tr("Atom Label Size"), &mut |m| {
                 let cur = self.label_pt();
                 for pt in TEXT_SIZES {

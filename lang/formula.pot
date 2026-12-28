@@ -91,6 +91,10 @@ msgstr ""
 msgid "A selected branch turns around the atom it is attached to."
 msgstr ""
 
+#: app/nmrui.rs
+msgid "A structure with a variable attachment stands for several compounds, so it has no predicted spectrum."
+msgstr ""
+
 #: templates.rs
 msgid "AMP"
 msgstr ""
@@ -125,6 +129,10 @@ msgstr ""
 
 #: app/menus.rs
 msgid "Add Frame"
+msgstr ""
+
+#: app/menus.rs
+msgid "Add Variable Attachment"
 msgstr ""
 
 #: app/menus.rs
@@ -193,6 +201,10 @@ msgstr ""
 
 #: hotkeys.rs
 msgid "Added a {}-membered ring"
+msgstr ""
+
+#: app.rs
+msgid "Added an asterisk: draw a bond from it with a bond tool, then write the group at the end of the bond"
 msgstr ""
 
 #: app/menus.rs
@@ -1578,6 +1590,10 @@ msgstr ""
 msgid "Font size of the selected text and of new text"
 msgstr ""
 
+#: app/menus.rs
+msgid "For a group on a ring at an unknown place (chlorobenzoic acid): select the ring; an asterisk appears in its middle. Draw a bond from the asterisk with a bond tool and write the group at its end."
+msgstr ""
+
 #: app.rs
 msgid "For new lines and shapes."
 msgstr ""
@@ -1926,6 +1942,10 @@ msgstr ""
 
 #: app.rs app/menus.rs
 msgid "Inserted {}"
+msgstr ""
+
+#: app.rs
+msgid "Inserted {}. The name doesn't say where on the ring a group is, so its bond ends inside the ring."
 msgstr ""
 
 #: app/panels.rs
@@ -2477,6 +2497,10 @@ msgstr ""
 
 #: app/menus.rs
 msgid "No recent documents"
+msgstr ""
+
+#: app.rs
+msgid "No selected atom of this ring has a hydrogen to replace"
 msgstr ""
 
 #: app/seq.rs
@@ -3302,6 +3326,10 @@ msgstr ""
 msgid "Select All"
 msgstr ""
 
+#: app.rs
+msgid "Select a ring first, then choose Add Variable Attachment"
+msgstr ""
+
 #: app/panels.rs
 msgid "Select a single structure to see its properties."
 msgstr ""
@@ -3316,6 +3344,10 @@ msgstr ""
 
 #: app/isotope.rs
 msgid "Select atoms, or right-click one."
+msgstr ""
+
+#: app.rs
+msgid "Select one ring, or rings fused to one another"
 msgstr ""
 
 #: app/menus.rs
@@ -3800,6 +3832,10 @@ msgstr ""
 
 #: cdx.rs
 msgid "This is not a CDXML file."
+msgstr ""
+
+#: app.rs
+msgid "This name leaves open where a group is, and the possible places are not all on one ring, so it can't be drawn. Add the numbers of the places to the name."
 msgstr ""
 
 #: app/panels.rs

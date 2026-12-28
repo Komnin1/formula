@@ -55,6 +55,82 @@ pub trait Canvas {
     }
 }
 
+/// A canvas that leaves a gap along the bonds that pass over what is drawn on it: the sides of a
+/// ring that the bond of a variable attachment crosses (IUPAC 2008, GR-9.4).
+struct Cut<'a> {
+    inner: &'a mut dyn Canvas,
+    over: Vec<(Pos2, Pos2)>,
+    half: f32,
+}
+
+impl Canvas for Cut<'_> {
+    fn line(&mut self, a: Pos2, b: Pos2, w: f32, c: Color32) {
+        let d = b - a;
+        // The parts of the line, as fractions of it, that lie under a bond.
+        let mut gaps: Vec<(f32, f32)> = self
+            .over
+            .iter()
+            .filter_map(|&(p, q)| {
+                let v = (q - p).normalized();
+                let off = |x: Pos2| (x - p).x * v.y - (x - p).y * v.x;
+                let (f0, f1) = (off(a), off(b));
+                if (f1 - f0).abs() < 1e-4 {
+                    return None;
+                }
+                let (t1, t2) = ((-self.half - f0) / (f1 - f0), (self.half - f0) / (f1 - f0));
+                let along = (a + d * (-f0 / (f1 - f0)) - p).dot(v);
+                (along > 0.0 && along < (q - p).length()).then_some((t1.min(t2), t1.max(t2)))
+            })
+            .collect();
+        gaps.sort_by(|x, y| x.0.total_cmp(&y.0));
+        let mut from = 0.0f32;
+        for (s, e) in gaps {
+            if s > from && from < 1.0 {
+                self.inner.line(a + d * from, a + d * s.min(1.0), w, c);
+            }
+            from = from.max(e);
+        }
+        if from < 1.0 {
+            self.inner.line(a + d * from, b, w, c);
+        }
+    }
+    fn polyline(&mut self, pts: &[Pos2], w: f32, c: Color32) {
+        for p in pts.windows(2) {
+            self.line(p[0], p[1], w, c);
+        }
+    }
+    fn poly(&mut self, pts: &[Pos2], fill: Color32) {
+        self.inner.poly(pts, fill);
+    }
+    fn circle(&mut self, c: Pos2, r: f32, fill: Option<Color32>, stroke: Option<(f32, Color32)>) {
+        self.inner.circle(c, r, fill, stroke);
+    }
+    fn rect(&mut self, r: Rect, w: f32, c: Color32, rounding: f32) {
+        self.inner.rect(r, w, c, rounding);
+    }
+    fn ellipse(&mut self, r: Rect, w: f32, c: Color32) {
+        self.inner.ellipse(r, w, c);
+    }
+    fn text(&mut self, pos: Pos2, s: &str, size: f32, c: Color32, face: Face) {
+        self.inner.text(pos, s, size, c, face);
+    }
+    fn measure(&mut self, s: &str, size: f32, face: Face) -> Vec2 {
+        self.inner.measure(s, size, face)
+    }
+}
+
+/// The asterisk at the point of a variable attachment, with its middle at the point.
+pub fn draw_star(at: Pos2, size: f32, cv: &mut dyn Canvas, w: f32, c: Color32) {
+    let r = STAR_REACH * size;
+    for k in 0..3 {
+        let v = crate::doc::rot(vec2(0.0, r), k as f32 * std::f32::consts::FRAC_PI_3);
+        cv.line(at - v, at + v, w, c);
+    }
+}
+
+/// Half the height of that asterisk.
+pub const STAR_REACH: f32 = BOND_LEN * 0.15;
+
 pub fn rgb(c: Option<Rgb>, default: Color32) -> Color32 {
     match c {
         // Black follows the drawing colour, so it stays visible on a dark background.
@@ -122,6 +198,9 @@ pub struct LabelLayout {
 
 pub fn shows_label(doc: &Doc, i: usize) -> bool {
     let a = &doc.atoms[i];
+    if crate::variable::is_point(doc, i) {
+        return false;
+    }
     a.label.is_some()
         || a.show
         || a.el != elements::C
@@ -705,11 +784,19 @@ pub fn draw_doc(doc: &Doc, cv: &mut dyn Canvas, opts: &RenderOpts) {
         .collect();
     let rings = chem::sssr(doc);
     let margin = st.margin;
+    // The bonds of variable attachments pass over the sides of their rings.
+    let opens = crate::variable::opens(doc);
     for (bi, b) in doc.bonds.iter().enumerate() {
         if has_monomers && (is_hidden_cap(doc, b.a) || is_hidden_cap(doc, b.b)) {
             continue;
         }
-        draw_bond(doc, bi, b, &labels, &rings, cv, margin, opts);
+        let over = crate::variable::crossing(doc, &opens, bi);
+        if over.is_empty() {
+            draw_bond(doc, bi, b, &labels, &rings, cv, margin, opts);
+        } else {
+            let half = BOND_LEN * 0.11 * doc.atoms[b.a].size;
+            draw_bond(doc, bi, b, &labels, &rings, &mut Cut { inner: cv, over, half }, margin, opts);
+        }
     }
     for (i, a) in doc.atoms.iter().enumerate() {
         if let Some(m) = &a.monomer {
@@ -731,6 +818,15 @@ pub fn draw_doc(doc: &Doc, cv: &mut dyn Canvas, opts: &RenderOpts) {
             ink
         };
         let col = if col == Color32::BLACK { ink } else { col };
+        if crate::variable::is_point(doc, i) {
+            if !crate::variable::hidden(doc, i) {
+                draw_star(a.pos, a.size, cv, lw * a.size, col);
+            }
+            if opts.warnings && st.show_warnings && opens.iter().any(|o| o.point == i && o.places.is_empty()) {
+                cv.rect(Rect::from_center_size(a.pos, vec2(10.0, 10.0)), 1.0, Color32::from_rgb(230, 0, 0), 0.0);
+            }
+            continue;
+        }
         draw_radical(doc, i, labels[i].as_ref(), cv, col);
         if let Some(l) = &labels[i] {
             for (p, t, sz) in &l.pieces {
@@ -811,8 +907,8 @@ fn draw_bond(
         return;
     }
     let dir = d / len;
-    let mut ca = clip_dist(&labels[b.a], pa0, dir, margin);
-    let mut cb = clip_dist(&labels[b.b], pb0, -dir, margin);
+    let mut ca = clip_dist(&labels[b.a], pa0, dir, margin) + crate::variable::clip(doc, b.a, dir);
+    let mut cb = clip_dist(&labels[b.b], pb0, -dir, margin) + crate::variable::clip(doc, b.b, -dir);
     // The outer lines of a double or triple bond would run through a charge written after
     // the symbol on the bond's side: the bond starts beyond it.
     if b.order >= 2 {
@@ -917,12 +1013,17 @@ fn behind_crossings(doc: &Doc, bi: usize) -> Vec<f32> {
         return vec![];
     }
     let b = &doc.bonds[bi];
+    // (The bond of a variable attachment is always in front: see `Cut`.)
+    let open = |b: &Bond| crate::variable::is_point(doc, b.a) || crate::variable::is_point(doc, b.b);
+    if open(b) {
+        return vec![];
+    }
     let (p, q) = (doc.atoms[b.a].pos, doc.atoms[b.b].pos);
     let r = q - p;
     let steep = |v: Vec2| v.y.abs() / v.length().max(1e-6);
     let mut out = Vec::new();
     for (oi, o) in doc.bonds.iter().enumerate() {
-        if oi == bi || o.a == b.a || o.a == b.b || o.b == b.a || o.b == b.b {
+        if oi == bi || o.a == b.a || o.a == b.b || o.b == b.a || o.b == b.b || open(o) {
             continue;
         }
         let (c, e) = (doc.atoms[o.a].pos, doc.atoms[o.b].pos);

@@ -226,6 +226,22 @@ fn chair_on_bond(doc: &mut Doc, bi: usize, other_edge: bool) {
 
 /// Hot key on an atom. None if the key isn't an atom hot key.
 pub fn atom_key(doc: &mut Doc, i: usize, key: &str) -> Option<Done> {
+    // On the asterisk of a variable attachment the key's group goes to the end of a new bond.
+    if crate::variable::is_point(doc, i) {
+        let label = ATOM_LABELS.iter().find(|(k, _)| *k == key).map(|x| x.1);
+        if label.is_none() && key != "1" {
+            return None;
+        }
+        let p = crate::variable::start(doc, i);
+        let q = crate::variable::way_out(doc, p, &[])?;
+        let j = doc.add_atom(q, crate::elements::C);
+        doc.atoms[j].size = doc.atoms[p].size;
+        doc.add_bond(p, j, 1, Stereo::None);
+        if let Some(l) = label {
+            set_label(doc, j, l);
+        }
+        return done(Some(j), tr("Added a bond"));
+    }
     if let Some((_, l)) = ATOM_LABELS.iter().find(|(k, _)| *k == key) {
         set_label(doc, i, l);
         return done(None, &trf!("Label {}", l));

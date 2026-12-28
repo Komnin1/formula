@@ -58,6 +58,18 @@ an atom it hangs from it by a new bond.
 empty place to write a caption instead. File ▸ List Nicknames shows the groups Formula knows;
 Structure ▸ Expand Label draws a group out in full.
 
+**A group at an unknown place.** "Chlorobenzoic acid" may be the 2-, 3- or 4-chloro acid. To draw
+it, select the ring and choose Structure ▸ Add Variable Attachment. An asterisk appears in the
+middle of the ring. Draw a bond from the asterisk with a bond tool, and write `Cl` at its end with
+the Text tool. The bond crosses the middle of a side of the ring and ends inside the ring, as IUPAC
+recommends. A bond that ends on an atom of the ring shows one isomer instead, and a line merely
+drawn into the ring can be read as a methyl group.
+
+- For a second group, draw another bond from the same place, or add another asterisk.
+- If the group can only be on some atoms of the ring, select just those before you add the asterisk.
+- The name, formula and masses are those of the compounds the drawing stands for. NMR spectra are
+  not predicted, because each isomer has its own.
+
 **Charges and radicals.** Use the ⊕, ⊖ and dot tools on an atom, or press `+` and `−` over it.
 
 **Isotopes.** Right-click an atom ▸ Isotope, use Structure ▸ Isotope, or type `13C` in the label.
@@ -202,7 +214,11 @@ well-known compound has its common name in brackets after the systematic one. *I
 (⌥⌘N) writes the name under the structure.
 
 **From name to structure.** Type a name and click *Insert Structure*. Systematic names, many
-common names and SMILES are read. Names are typed in English.
+common names and SMILES are read. Names are typed in English or Russian.
+
+**Names without a number.** "Chlorobenzoic acid" doesn't say where on the ring the chlorine is, so
+its bond is drawn ending inside the ring (see *Drawing*). In "chloroacetophenone" the chlorine may
+be on the ring or beside it. No one drawing shows both, and Formula asks for the number.
 
 **What is named.** Most organic structures, with bridged, caged and spiro rings and R/S and E/Z;
 common salts and inorganic compounds; complexes with one d-block metal, including those with
@@ -211,8 +227,9 @@ common salts and inorganic compounds; complexes with one d-block metal, includin
 **What is not.** Complexes with several metals or with bridging ligands, and some ring systems.
 If no name appears, Formula has none. Check important names before you publish them.
 
-**Phosphines.** Formula writes "triphenylphosphine" and "triphenylphosphine oxide", as papers and
-catalogues do. The 2013 IUPAC recommendations prefer "triphenylphosphane". Both are read.
+**Phosphines.** Formula writes "triphenylphosphane" and "triphenyl-λ⁵-phosphanone", the names the
+2013 IUPAC recommendations prefer. It also reads "triphenylphosphine" and "triphenylphosphine
+oxide", the names in papers and catalogues.
 
 ## 9. NMR prediction
 
@@ -263,7 +280,7 @@ In the *Biopolymer* tab choose Protein, DNA or RNA and type or paste the letters
 **Save your work as CDX or CDXML.** They keep everything: structures, text, arrows, colours and
 settings. The other chemistry formats keep only the structures, and pictures can't be edited.
 Parts of a CDX or CDXML file that Formula can't show are kept and written back when you save in
-the same format.
+the same format. A group at an unknown place is kept in all these formats except CML and FASTA.
 
 File ▸ Save As… and File ▸ Export choose the format. Edit ▸ Insert File… adds the drawing from
 another file to the open one. Edit ▸ Copy As copies SMILES, a Molfile, CDXML text or the name.

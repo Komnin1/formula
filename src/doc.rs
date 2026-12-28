@@ -218,6 +218,10 @@ pub struct Atom {
     /// Group number (0: not in a group): objects of a group are selected together.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub grouped: u32,
+    /// The point of a variable attachment (label "*"): its bond goes to one of the atoms of the
+    /// ring the point lies in, or of those listed here (see `variable`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub among: Option<Box<Vec<usize>>>,
 }
 
 fn is_zero2(v: &[f32; 2]) -> bool {
@@ -313,7 +317,7 @@ impl Atom {
     }
 
     pub fn new(pos: Pos2, el: u8) -> Self {
-        Atom { pos, el, charge: 0, isotope: 0, tags: 0, radical: 0, label: None, color: None, extra: None, hydrogens: None, show: false, monomer: None, size: 1.0, charge_off: [0.0; 2], iso_off: [0.0; 2], grouped: 0, font: 1.0 }
+        Atom { pos, el, charge: 0, isotope: 0, tags: 0, radical: 0, label: None, color: None, extra: None, hydrogens: None, show: false, monomer: None, size: 1.0, charge_off: [0.0; 2], iso_off: [0.0; 2], grouped: 0, font: 1.0, among: None }
     }
 
     /// A label that only names one element and its hydrogens ("CH3", "H3C", "CH2", "NH2",
@@ -1084,6 +1088,12 @@ impl Doc {
             }
         }
         self.atoms = new_atoms;
+        for list in self.atoms.iter_mut().filter_map(|a| a.among.as_mut()) {
+            list.retain_mut(|i| {
+                *i = map.get(*i).copied().unwrap_or(usize::MAX);
+                *i != usize::MAX
+            });
+        }
         self.bonds.retain(|b| map[b.a] != usize::MAX && map[b.b] != usize::MAX);
         for b in &mut self.bonds {
             b.a = map[b.a];
@@ -1117,8 +1127,28 @@ impl Doc {
         }
     }
 
-    /// Connected pieces of the structure, as lists of atom indices.
+    /// Connected pieces of the structure, as lists of atom indices. A group on a ring at a place
+    /// that is not stated belongs to the ring's piece.
     pub fn fragments(&self) -> Vec<Vec<usize>> {
+        let mut out = self.pieces();
+        if self.atoms.iter().any(|a| a.among.is_some()) {
+            for (point, place) in crate::variable::links(self) {
+                let at = |i: usize| out.iter().position(|f| f.binary_search(&i).is_ok());
+                if let (Some(x), Some(y)) = (at(point), at(place))
+                    && x != y
+                {
+                    let more = out[x.max(y)].clone();
+                    out[x.min(y)].extend(more);
+                    out[x.min(y)].sort_unstable();
+                    out.remove(x.max(y));
+                }
+            }
+        }
+        out
+    }
+
+    /// The pieces that are held together by drawn bonds.
+    pub fn pieces(&self) -> Vec<Vec<usize>> {
         let adj = self.adjacency();
         let mut seen = vec![false; self.atoms.len()];
         let mut out = Vec::new();
@@ -1155,6 +1185,9 @@ impl Doc {
         for &i in &sel.atoms {
             map.insert(i, d.atoms.len());
             d.atoms.push(self.atoms[i].clone());
+        }
+        for list in d.atoms.iter_mut().filter_map(|a| a.among.as_mut()) {
+            list.retain_mut(|i| map.get(i).map(|&k| *i = k).is_some());
         }
         for b in &self.bonds {
             if let (Some(&a), Some(&bb)) = (map.get(&b.a), map.get(&b.b)) {
@@ -1214,6 +1247,9 @@ impl Doc {
             a.extra = None;
             a.grouped = regroup(a.grouped);
             a.pos += offset;
+            if let Some(list) = a.among.as_mut() {
+                list.iter_mut().for_each(|i| *i += base);
+            }
             sel.atoms.insert(self.atoms.len());
             self.atoms.push(a);
         }
@@ -1288,6 +1324,10 @@ impl Doc {
     }
 
     pub fn translate(&mut self, sel: &Selection, d: Vec2) {
+        // (The point of a variable attachment goes with its ring.)
+        for i in crate::variable::carried(self, &sel.atoms) {
+            self.atoms[i].pos += d;
+        }
         for &i in &sel.atoms {
             self.atoms[i].pos += d;
         }
@@ -1306,6 +1346,9 @@ impl Doc {
 
     /// Apply a point transform to the selection.
     pub fn transform(&mut self, sel: &Selection, f: impl Fn(Pos2) -> Pos2) {
+        for i in crate::variable::carried(self, &sel.atoms) {
+            self.atoms[i].pos = f(self.atoms[i].pos);
+        }
         for &i in &sel.atoms {
             self.atoms[i].pos = f(self.atoms[i].pos);
         }

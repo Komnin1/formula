@@ -4977,3 +4977,30 @@ msgstr[0] "実測スペクトルで補正: 同じ環境をもつ化合物が {} 
 
 msgid "Estimated offline from increment rules and the measured shifts of about 23,000 published compounds; ✓ marks atoms whose surroundings occur among them. Typical error: ±0.1–0.2 ppm for ¹H, ±1–3 ppm for ¹³C, about ±0.7 ppm for OH and NH, which depend on solvent and concentration. Equivalent atoms share a peak; diastereotopic protons, long-range couplings and second-order effects are not modelled."
 msgstr "増分則と約 23,000 件の報告済み化合物の実測シフトからオフラインで推算しています。✓ は、同じ環境がその中にある原子を示します。典型的な誤差は ¹H で ±0.1–0.2 ppm、¹³C で ±1–3 ppm、溶媒と濃度に依存する OH と NH で約 ±0.7 ppm です。等価な原子は 1 本のピークになります。ジアステレオトピックなプロトン、遠隔カップリング、二次の効果は考慮していません。"
+
+msgid "Add Variable Attachment"
+msgstr "可変結合位置を追加"
+
+msgid "For a group on a ring at an unknown place (chlorobenzoic acid): select the ring; an asterisk appears in its middle. Draw a bond from the asterisk with a bond tool and write the group at its end."
+msgstr "環のどの位置にあるか分からない基 (クロロ安息香酸など) に使います。環を選択すると中央にアスタリスクが現れます。結合ツールでアスタリスクから結合を描き、その端に基を書いてください。"
+
+msgid "Added an asterisk: draw a bond from it with a bond tool, then write the group at the end of the bond"
+msgstr "アスタリスクを追加しました。結合ツールでそこから結合を描き、結合の端に基を書いてください"
+
+msgid "Select a ring first, then choose Add Variable Attachment"
+msgstr "先に環を選択してから、「可変結合位置を追加」を選んでください"
+
+msgid "Select one ring, or rings fused to one another"
+msgstr "1 つの環、または互いに縮合した環を選択してください"
+
+msgid "No selected atom of this ring has a hydrogen to replace"
+msgstr "選択した環の原子に、置き換えられる水素がありません"
+
+msgid "This name leaves open where a group is, and the possible places are not all on one ring, so it can't be drawn. Add the numbers of the places to the name."
+msgstr "この名称では基の位置が決まらず、可能な位置が 1 つの環に収まらないため、描くことができません。位置番号を名称に加えてください。"
+
+msgid "Inserted {}. The name doesn't say where on the ring a group is, so its bond ends inside the ring."
+msgstr "{} を挿入しました。名称に環上の位置が示されていない基の結合は、環の内側で終わります。"
+
+msgid "A structure with a variable attachment stands for several compounds, so it has no predicted spectrum."
+msgstr "可変結合位置のある構造は複数の化合物を表すため、予測スペクトルはありません。"

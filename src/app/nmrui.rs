@@ -52,7 +52,8 @@ impl App {
                 let a = &self.doc.atoms[i];
                 a.label.is_some() || matches!(a.el, 1 | 6 | 9 | 15) || self.doc.implicit_h(i) > 0
             };
-            if f.is_empty() || f.len() > 400 || !f.iter().any(|&i| nmr_atom(i)) {
+            // (A group at an unstated place: several compounds, each with a spectrum of its own.)
+            if f.is_empty() || f.len() > 400 || !f.iter().any(|&i| nmr_atom(i)) || f.iter().any(|&i| crate::variable::is_point(&self.doc, i)) {
                 continue;
             }
             let o = nmr::Options { exchange: SOLVENTS[self.nmr_solvent].3, solvent: nmr::solvent_class(SOLVENTS[self.nmr_solvent].0), enrich: self.nmr_enrich / 100.0, ..Default::default() };
@@ -171,9 +172,16 @@ impl App {
             });
         }
         let res = self.nmr_results();
-        if res.is_empty() {
+        let open = self.selected_or_all_atoms().into_iter().any(|i| crate::variable::is_point(&self.doc, i));
+        if open {
             ui.add_space(8.0);
-            ui.label(tr("Draw a structure to see its predicted ¹H and ¹³C NMR spectra here."));
+            ui.label(tr("A structure with a variable attachment stands for several compounds, so it has no predicted spectrum."));
+        }
+        if res.is_empty() {
+            if !open {
+                ui.add_space(8.0);
+                ui.label(tr("Draw a structure to see its predicted ¹H and ¹³C NMR spectra here."));
+            }
             return;
         }
         let mut hover: Vec<usize> = Vec::new();

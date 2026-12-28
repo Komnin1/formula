@@ -166,8 +166,13 @@ pub fn names(g: Option<&'static Grammar>, name: impl Fn() -> (Option<String>, Op
     let name = || crate::salts::with_uncounted_anions(&name);
     // Nor have the phane names ("…heptaphane"): the structure is named without them there.
     let name = || crate::phane::without(&name);
-    // A mixture "A—B (1/1)": each part in the language.
     let (en_i, en_u) = name();
+    // The compounds a drawing with a group at an unstated place stands for: "5- or 6-chloro…".
+    if let Some(each) = en_i.as_deref().and_then(crate::variable::each_alternative) {
+        let local = each.iter().map(|n| whole(g, n)).collect::<Option<Vec<_>>>().and_then(|x| crate::variable::joined(x, g.code));
+        return (local.or(en_i), en_u);
+    }
+    // A mixture "A—B (1/1)": each part in the language.
     if let Some((body, ratio)) = en_i.as_deref().and_then(|n| n.rsplit_once(" (")).filter(|(b, _)| b.contains('—')) {
         let parts: Option<Vec<String>> = body.split('—').map(|p| whole(g, p)).collect();
         if let Some(parts) = parts {

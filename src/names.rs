@@ -154,7 +154,37 @@ pub fn all_names() -> impl Iterator<Item = &'static (&'static str, &'static str)
 /// ethanethioate"), each of the esters it may be, with "and/or" between them. The acids
 /// themselves interconvert and are drawn in one form; the esters do not (P-65.6.3.3.7).
 pub fn name_to_drawing(name: &str) -> Option<Doc> {
-    read_copied(name, &|n| ester_alternatives(n).or_else(|| name_to_structure(n)))
+    typed_name(name).ok()
+}
+
+/// The drawing of a typed name; Err(true) where the name leaves open where a group is, and no
+/// drawing can show that.
+pub fn typed_name(name: &str) -> Result<Doc, bool> {
+    use crate::variable::{Said, from_name, from_variant};
+    // A group at a place the name does not say: "chlorobenzoic acid".
+    if let Some((d, text)) = read_copied_as(name, &|n| ester_alternatives(n).or_else(|| name_to_structure(n))) {
+        // (Read as an ester without its space: "ethyl[1,1'-biphenyl]-4-carboxylate".)
+        let joined = text.replace("- ", "-");
+        let ester = (net_charge(&d) == 0 && joined.ends_with("ate") && !joined.trim().contains(' ')).then(|| ester_without_space(&joined)).flatten();
+        let text = ester.map_or(text, |e| e.1);
+        return match from_name(&text) {
+            Some(Said::Drawn(d)) => Ok(*d),
+            Some(Said::Missing) => Err(true),
+            None => Ok(d),
+        };
+    }
+    // Such a name may leave more than one place open, and not be read otherwise.
+    match from_name(name) {
+        Some(Said::Drawn(d)) => Ok(*d),
+        Some(Said::Missing) => Err(true),
+        None => crate::readfix::repairs(name)
+            .iter()
+            .find_map(|n| match from_variant(n)? {
+                Said::Drawn(d) => Some(*d),
+                Said::Missing => None,
+            })
+            .ok_or(false),
+    }
 }
 
 /// The structure of a name as it was typed or pasted: read as it stands (`name_to_structure`,
@@ -166,15 +196,23 @@ pub fn name_to_structure_copied(name: &str) -> Option<Doc> {
 /// A name damaged in copying (a line break in it, the compound's number after it) is read by
 /// `reader` without the damage, where it is not read as it stands.
 fn read_copied(name: &str, reader: &dyn Fn(&str) -> Option<Doc>) -> Option<Doc> {
+    read_copied_as(name, reader).map(|x| x.0)
+}
+
+/// The same with the name as it was read in the end.
+fn read_copied_as(name: &str, reader: &dyn Fn(&str) -> Option<Doc>) -> Option<(Doc, String)> {
     let read = reader(name);
     // "ethylacetate", "ethyl{[…]sulfanyl}acetate", "methyl-4-nitrobenzoate": an ester written
     // without its space. Read as it stands such a name is an anion's.
     if let Some(d) = read.as_ref().filter(|d| net_charge(d) < 0) {
-        if let Some(e) = ester_without_space(name).filter(|e| net_charge(e) == 0 && e.atoms.len() == d.atoms.len()) {
+        if let Some(e) = ester_without_space(name).filter(|e| net_charge(&e.0) == 0 && e.0.atoms.len() == d.atoms.len()) {
             return Some(e);
         }
     }
-    read.or_else(|| ester_without_space(name)).or_else(|| crate::readfix::repairs(name).iter().find_map(|n| reader(n).filter(|d| net_charge(d) == 0 || !n.ends_with("ate")).or_else(|| ester_without_space(n)).or_else(|| reader(n))))
+    let same = |n: &str| reader(n).map(|d| (d, n.to_string()));
+    read.map(|d| (d, name.to_string()))
+        .or_else(|| ester_without_space(name))
+        .or_else(|| crate::readfix::repairs(name).iter().find_map(|n| same(n).filter(|d| net_charge(&d.0) == 0 || !n.ends_with("ate")).or_else(|| ester_without_space(n)).or_else(|| same(n))))
 }
 
 fn net_charge(d: &Doc) -> i32 {
@@ -183,8 +221,8 @@ fn net_charge(d: &Doc) -> i32 {
 
 /// An ester whose name was written without its space, or with a hyphen for it. The group is
 /// everything up to a "yl" outside all brackets; a name that is not read with it apart from the
-/// acid is none.
-fn ester_without_space(name: &str) -> Option<Doc> {
+/// acid is none. The structure, and the name with its space.
+fn ester_without_space(name: &str) -> Option<(Doc, String)> {
     let plain = name.trim().replace(['\u{2010}', '\u{2011}', '\u{2012}', '\u{2013}', '\u{2212}'], "-");
     let t = plain.as_str();
     let low = t.to_lowercase();
@@ -205,6 +243,8 @@ fn ester_without_space(name: &str) -> Option<Doc> {
         // Written on, only after a plain alkyl group at the front and before the acid's own
         // name or its bracket: "methylbenzoate", not "methylidene…" or "ethylamino…".
         let plain = ["methyl", "ethyl", "propyl", "isopropyl", "butyl", "isobutyl", "tert-butyl", "allyl", "benzyl", "dimethyl", "diethyl", "diisopropyl", "dibutyl", "diphenyl", "dibenzyl"].contains(&&low[..=i]);
+        // ("chloromethyl[1,4'-bipiperidine]-1'-carboxylate": before a system in brackets too.)
+        let plain = plain || low[..=i].chars().all(|c| c.is_ascii_lowercase()) && rest.strip_prefix('[').is_some_and(|r| r.starts_with(|c: char| c.is_ascii_digit()));
         let bare = rest.starts_with(['(', '[', '{']) || rest.chars().all(|c| c.is_ascii_lowercase()) && !["phosph", "sulf", "carbam", "carbonate", "xanth", "bor", "malon", "succin", "glutar"].iter().any(|w| rest.contains(w));
         let acid = match rest.strip_prefix('-') {
             Some(r) => r.trim_start(),
@@ -214,8 +254,9 @@ fn ester_without_space(name: &str) -> Option<Doc> {
         if acid.is_empty() {
             continue;
         }
-        if let Some(e) = name_to_structure(&format!("{group} {acid}")).filter(|e| net_charge(e) == 0) {
-            return Some(e);
+        let spaced = format!("{group} {acid}");
+        if let Some(e) = name_to_structure(&spaced).filter(|e| net_charge(e) == 0) {
+            return Some((e, spaced));
         }
     }
     None
@@ -2001,6 +2042,9 @@ const TIMES: [&str; 11] = ["", "", "di", "tri", "tetra", "penta", "hexa", "hepta
 /// The name of what is drawn: one structure, or several named together (ions drawn apart
 /// as a salt, a ferrocene drawn as Fe²⁺ and two rings, "ethanol—zinc chloride (1/1)").
 pub(crate) fn name_together(d: &Doc) -> Option<String> {
+    if crate::variable::any(d) {
+        return crate::variable::structure_name(d, 1, &name_together);
+    }
     if d.fragments().len() > 1 {
         crate::salts::structure_name(d).or_else(|| ionic_ferrocene(&crate::formats::expand_labels(d))).or_else(|| adduct_name(d)).or_else(|| structure_names(d).0)
     } else {
@@ -2996,6 +3040,10 @@ pub fn structure_names(d: &Doc) -> (Option<String>, Option<String>) {
 fn structure_names_whole(d: &Doc) -> (Option<String>, Option<String>) {
     if d.atoms.is_empty() || overbonded(d) {
         return (None, None);
+    }
+    // A group at an unstated place of a ring: "chlorobenzoic acid".
+    if crate::variable::any(d) {
+        return (crate::variable::structure_name(d, 0, &|x| structure_names(x).0), None);
     }
     // The words "or enantiomer" or "and enantiomer" beside the drawing: "rel-" or "rac-" before
     // the name of the enantiomer that has R at its first centre (P-93.1.2.1, P-93.1.3).

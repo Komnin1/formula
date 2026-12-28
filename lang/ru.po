@@ -5081,3 +5081,30 @@ msgstr[2] "Уточнено по измеренным спектрам: соед
 
 msgid "Estimated offline from increment rules and the measured shifts of about 23,000 published compounds; ✓ marks atoms whose surroundings occur among them. Typical error: ±0.1–0.2 ppm for ¹H, ±1–3 ppm for ¹³C, about ±0.7 ppm for OH and NH, which depend on solvent and concentration. Equivalent atoms share a peak; diastereotopic protons, long-range couplings and second-order effects are not modelled."
 msgstr "Рассчитано на этом компьютере по инкрементам и измеренным сдвигам примерно 23 000 опубликованных соединений; знаком ✓ отмечены атомы, окружение которых среди них встречается. Типичная ошибка: ±0,1–0,2 м.д. для ¹H, ±1–3 м.д. для ¹³C, около ±0,7 м.д. для OH и NH, сдвиги которых зависят от растворителя и концентрации. Эквивалентные атомы дают общий сигнал; диастереотопные протоны, дальние константы и эффекты второго порядка не учитываются."
+
+msgid "Add Variable Attachment"
+msgstr "Добавить неопределённое положение"
+
+msgid "For a group on a ring at an unknown place (chlorobenzoic acid): select the ring; an asterisk appears in its middle. Draw a bond from the asterisk with a bond tool and write the group at its end."
+msgstr "Для группы в кольце, положение которой неизвестно (хлорбензойная кислота): выделите кольцо — в его центре появится звёздочка. Проведите от звёздочки связь и напишите группу на её конце."
+
+msgid "Added an asterisk: draw a bond from it with a bond tool, then write the group at the end of the bond"
+msgstr "Добавлена звёздочка: проведите от неё связь, затем напишите группу на конце связи"
+
+msgid "Select a ring first, then choose Add Variable Attachment"
+msgstr "Сначала выделите кольцо, затем выберите «Добавить неопределённое положение»"
+
+msgid "Select one ring, or rings fused to one another"
+msgstr "Выделите одно кольцо или кольца, конденсированные друг с другом"
+
+msgid "No selected atom of this ring has a hydrogen to replace"
+msgstr "Ни у одного из выделенных атомов кольца нет водорода, который можно заместить"
+
+msgid "This name leaves open where a group is, and the possible places are not all on one ring, so it can't be drawn. Add the numbers of the places to the name."
+msgstr "В этом названии не указано, где находится группа, а возможные положения не все лежат в одном кольце, поэтому нарисовать структуру нельзя. Добавьте в название номера положений."
+
+msgid "Inserted {}. The name doesn't say where on the ring a group is, so its bond ends inside the ring."
+msgstr "Вставлено: {}. В названии не указано положение группы в кольце, поэтому её связь заканчивается внутри кольца."
+
+msgid "A structure with a variable attachment stands for several compounds, so it has no predicted spectrum."
+msgstr "Структура с неопределённым положением группы соответствует нескольким соединениям, поэтому симулированного спектра для неё нет."

@@ -62,6 +62,7 @@ mod render;
 mod styles;
 mod sugars;
 mod templates;
+mod variable;
 mod sequence;
 mod spectrum;
 mod spirofused;

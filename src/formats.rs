@@ -89,6 +89,18 @@ pub(crate) fn usual_h_unsaid(d: &Doc) -> Option<Doc> {
 
 fn parse_smiles_with(s: &str, orient: Option<&dyn Fn(&mut Doc)>) -> Result<Doc, String> {
     let s = s.trim();
+    // "*Cl.OC(=O)c1ccccc1 |m:0:5.6.7.8.9|": the group at atom 0 is on one of the atoms after it.
+    if let Some((text, places)) = s.split_once(char::is_whitespace).and_then(|(t, x)| Some((t, open_places(x)?))) {
+        let mut d = parse_smiles_with(text, orient)?;
+        for (at, list) in places {
+            if at < d.atoms.len() && d.degree(at) == 1 && list.iter().all(|&i| i < d.atoms.len()) && matches!(d.atoms[at].label.as_deref(), Some("R" | "*")) {
+                d.atoms[at].label = Some("*".into());
+                d.atoms[at].among = Some(Box::new(list));
+            }
+        }
+        crate::variable::gather(&mut d);
+        return Ok(d);
+    }
     let s = s.split_whitespace().next().unwrap_or("");
     if s.is_empty() {
         return Err(tr("empty SMILES").into());
@@ -1108,6 +1120,22 @@ pub fn expand_atom(d: &mut Doc, i: usize) -> bool {
     true
 }
 
+/// The groups at unstated places in the extension of a SMILES, "|m:0:5.6.7|" or
+/// "|$;;R$,m:0:5.6.7,9:1.2|": the atom of each, and the atoms it may be on.
+fn open_places(ext: &str) -> Option<Vec<(usize, Vec<usize>)>> {
+    let ext = ext.trim().strip_prefix('|')?;
+    let ext = &ext[..ext.find('|')?];
+    let from = if ext.starts_with("m:") { 2 } else { ext.find(",m:")? + 3 };
+    let mut out = Vec::new();
+    for part in ext[from..].split(',') {
+        let Some((at, list)) = part.split_once(':') else { break };
+        let Ok(at) = at.parse::<usize>() else { break };
+        let list: Option<Vec<usize>> = list.split('.').map(|x| x.parse().ok()).collect();
+        out.push((at, list?));
+    }
+    (!out.is_empty()).then_some(out)
+}
+
 pub fn write_smiles(d0: &Doc) -> String {
     write_smiles_with(d0, false, &HashMap::new()).0
 }
@@ -1117,6 +1145,27 @@ pub fn write_smiles(d0: &Doc) -> String {
 /// means. This is the SMILES that leaves the program; the plain one is for its own workings, where
 /// a structure put together from parts has no layout to speak of.
 pub fn write_smiles_stereo(d0: &Doc) -> String {
+    if !crate::variable::any(d0) {
+        return smiles_and_order(d0).0;
+    }
+    // Groups at unstated places of a ring: each is written apart, on an atom "*", and the
+    // extension after the SMILES says which atoms it may be on.
+    let mut d = crate::variable::stated(d0);
+    let lists: Vec<(usize, Vec<usize>)> = d.atoms.iter_mut().enumerate().filter_map(|(i, a)| Some((i, *a.among.take()?))).collect();
+    let (text, order) = smiles_and_order(&d);
+    let at = |i: usize| order.iter().position(|&x| x == i);
+    let said: Vec<String> = lists
+        .iter()
+        .filter_map(|(i, l)| {
+            let mut to: Vec<usize> = l.iter().filter_map(|&k| at(k)).collect();
+            to.sort_unstable();
+            Some(format!("{}:{}", at(*i)?, to.iter().map(|k| k.to_string()).collect::<Vec<_>>().join(".")))
+        })
+        .collect();
+    if said.is_empty() { text } else { format!("{} |m:{}|", text, said.join(",")) }
+}
+
+fn smiles_and_order(d0: &Doc) -> (String, Vec<usize>) {
     let none = HashMap::new();
     let (plain, order) = write_smiles_with(d0, true, &none);
     // The centres: "@" or "@@" is whichever of the two reads back with the groups arranged as
@@ -1128,7 +1177,7 @@ pub fn write_smiles_stereo(d0: &Doc) -> String {
     };
     let cited = crate::cip::descriptors(&shown).centres;
     if cited.is_empty() {
-        return plain;
+        return (plain, order);
     }
     let mut want = crate::cip::arrangement(&shown);
     want.retain(|a, _| cited.contains_key(a));
@@ -1139,7 +1188,7 @@ pub fn write_smiles_stereo(d0: &Doc) -> String {
     };
     let same = |a: usize, got: &HashMap<usize, ([usize; 4], bool)>| got.get(&a).map(|g| crate::cip::same_arrangement(&want[&a], g));
     let mut marks: HashMap<usize, &'static str> = want.keys().map(|&a| (a, "@")).collect();
-    let Some(got) = read(&write_smiles_with(d0, true, &marks).0) else { return plain };
+    let Some(got) = read(&write_smiles_with(d0, true, &marks).0) else { return (plain, order) };
     for &a in want.keys() {
         match same(a, &got) {
             Some(true) => {}
@@ -1155,16 +1204,16 @@ pub fn write_smiles_stereo(d0: &Doc) -> String {
     // What goes out is what was checked: a centre that still reads otherwise loses its mark.
     for _ in 0..2 {
         let text = write_smiles_with(d0, true, &marks).0;
-        let Some(got) = read(&text) else { return plain };
+        let Some(got) = read(&text) else { return (plain, order) };
         let wrong: Vec<usize> = marks.keys().copied().filter(|&a| same(a, &got) != Some(true)).collect();
         if wrong.is_empty() {
-            return text;
+            return (text, order);
         }
         for a in wrong {
             marks.remove(&a);
         }
     }
-    plain
+    (plain, order)
 }
 
 /// A double bond as the marks beside it are chosen: its two atoms, and at each of them the single
@@ -1523,6 +1572,10 @@ fn stereo_code(b: &Bond) -> u8 {
 }
 
 pub fn write_molfile_v2000(d0: &Doc, title: &str) -> String {
+    // Only the newer form can say that a group is on one of several atoms.
+    if crate::variable::any(d0) {
+        return write_molfile_v3000(d0, title);
+    }
     let d = expand_labels(d0);
     let mut s = String::new();
     s.push_str(title);
@@ -1567,7 +1620,7 @@ pub fn write_molfile_v2000(d0: &Doc, title: &str) -> String {
 }
 
 pub fn write_molfile_v3000(d0: &Doc, title: &str) -> String {
-    let d = expand_labels(d0);
+    let d = expand_labels(&crate::variable::stated(d0));
     let mut s = String::new();
     s.push_str(title);
     s.push_str("\n  Bondwrite 2D\n\n  0  0  0     0  0            999 V3000\n");
@@ -1606,10 +1659,33 @@ fn v3000_ctab(d: &Doc) -> String {
             Stereo::Hash => " CFG=3",
             _ => "",
         };
-        s.push_str(&format!("M  V30 {} {} {} {}{}\n", k + 1, b.order, b.a + 1, b.b + 1, cfg));
+        // A group on one of several atoms: "ENDPTS=(5 1 2 3 4 5) ATTACH=ANY".
+        let ends = [b.a, b.b].into_iter().find_map(|i| d.atoms[i].among.as_ref()).map_or(String::new(), |l| {
+            format!(" ENDPTS=({}{}) ATTACH=ANY", l.len(), l.iter().map(|i| format!(" {}", i + 1)).collect::<String>())
+        });
+        s.push_str(&v30_line(&format!("{} {} {} {}{}{}", k + 1, b.order, b.a + 1, b.b + 1, cfg, ends)));
     }
     s.push_str("M  V30 END BOND\nM  V30 END CTAB\n");
     s
+}
+
+/// A line of a V3000 block, broken with "-" where it is longer than the format allows.
+fn v30_line(text: &str) -> String {
+    let mut out = String::from("M  V30 ");
+    let mut n = 7;
+    for (k, word) in text.split(' ').enumerate() {
+        if n + word.len() + 2 > 80 {
+            out.push_str(" -\nM  V30 ");
+            n = 7;
+        } else if k > 0 {
+            out.push(' ');
+            n += 1;
+        }
+        out.push_str(word);
+        n += word.len();
+    }
+    out.push('\n');
+    out
 }
 
 fn mol_center(d: &Doc) -> egui::Pos2 {
@@ -1682,6 +1758,13 @@ pub fn read_molfile(text: &str) -> Result<Doc, String> {
                 }
                 if a < d.atoms.len() && b < d.atoms.len() {
                     d.bonds.push(Bond { a, b, order: order.clamp(1, 3), stereo: st, dbl: DblPos::Auto, color: None, extra: None });
+                    // "ENDPTS=(5 1 2 3 4 5) ATTACH=ANY": the group is on one of these atoms.
+                    if let Some((_, list)) = t.split_once("ENDPTS=(").filter(|_| t.contains("ATTACH=ANY")) {
+                        let list: Vec<usize> = list.split(')').next().unwrap_or("").split_whitespace().skip(1).filter_map(|x| x.parse::<usize>().ok()?.checked_sub(1)).collect();
+                        if let Some(&star) = [a, b].iter().find(|&&i| d.atoms[i].label.as_deref() == Some("*") && !list.is_empty()) {
+                            d.atoms[star].among = Some(Box::new(list));
+                        }
+                    }
                 }
             }
         }
@@ -1770,6 +1853,7 @@ fn place_raw(d: &mut Doc, raw: &[(f32, f32)]) {
     if all_zero && d.atoms.len() > 1 {
         chem::layout(d);
     }
+    crate::variable::forget_lists(d);
 }
 
 /// Read an SD file: every record, placed side by side.
@@ -1839,6 +1923,9 @@ pub fn split_reaction(d: &Doc) -> (Vec<Doc>, Vec<Doc>) {
 }
 
 pub fn write_rxn_v2000(d: &Doc) -> String {
+    if crate::variable::any(d) {
+        return write_rxn_v3000(d);
+    }
     let (re, pr) = split_reaction(d);
     let mut s = String::from("$RXN\n\n  Bondwrite\n\n");
     s.push_str(&format!("{:>3}{:>3}\n", re.len(), pr.len()));
@@ -1855,11 +1942,11 @@ pub fn write_rxn_v3000(d: &Doc) -> String {
     s.push_str(&format!("M  V30 COUNTS {} {}\n", re.len(), pr.len()));
     s.push_str("M  V30 BEGIN REACTANT\n");
     for m in &re {
-        s.push_str(&v3000_ctab(&expand_labels(m)));
+        s.push_str(&v3000_ctab(&expand_labels(&crate::variable::stated(m))));
     }
     s.push_str("M  V30 END REACTANT\nM  V30 BEGIN PRODUCT\n");
     for m in &pr {
-        s.push_str(&v3000_ctab(&expand_labels(m)));
+        s.push_str(&v3000_ctab(&expand_labels(&crate::variable::stated(m))));
     }
     s.push_str("M  V30 END PRODUCT\nM  END\n");
     s
