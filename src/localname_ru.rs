@@ -183,6 +183,38 @@ fn cation(w: &str) -> Option<String> {
     ELEMENTS.iter().find(|e| e.0 == name).map(|e| format!("{}{}", e.2, state))
 }
 
+/// A word without the brackets that close it: "benzene-1,2-bis(thiolate)" ends in "-ate" too.
+fn unclosed(word: &str) -> &str {
+    word.trim_end_matches([')', ']', '}'])
+}
+
+/// Whether a word closes with several like endings: "benzene-1,2-bis(thiolate)",
+/// "2,2′-oxydi(ethan-1-olate)". Not "bis(methoxyacetate)", which is several anions.
+fn like_endings(word: &str) -> bool {
+    let mut depth = 0;
+    let open = word.char_indices().rev().find(|(_, c)| {
+        match c {
+            ')' | ']' | '}' => depth += 1,
+            '(' | '[' | '{' => depth -= 1,
+            _ => {}
+        }
+        depth == 0
+    });
+    let head = open.map_or("", |(i, _)| &word[..i]);
+    head.len() + 1 < word.len()
+        && ["bis", "tris", "tetrakis", "pentakis", "hexakis", "di", "tri", "tetra"].iter().any(|m| head.strip_suffix(m).is_some_and(|h| !h.is_empty()))
+}
+
+/// An organic cation in the genitive: "1-methylpyridin-1-ium" → "1-метилпиридин-1-ия",
+/// "ethane-1,2-bis(aminium)" → "этан-1,2-бис(аминия)". Several like cations are not counted, as
+/// metals are not: "bis(N,N,N-trimethylmethanaminium)" → "N,N,N-триметилметанаминия".
+fn organic_cation(word: &str) -> Option<String> {
+    let one = ["bis", "tris", "tetrakis", "di", "tri", "tetra"].iter().find_map(|m| word.strip_prefix(m).and_then(crate::iupac::enclosure_inner));
+    let name = piece(one.unwrap_or(word))?;
+    let (stem, close) = name.split_at(unclosed(&name).len());
+    Some(format!("{}ия{close}", stem.strip_suffix("ий")?))
+}
+
 /// "dihydrogen phosphate" → "дигидрофосфат", "3-methylbutanoate" → "3-метилбутаноат".
 fn anion(words: &[&str]) -> Option<String> {
     let (acid, word) = match words {
@@ -197,7 +229,8 @@ fn anion(words: &[&str]) -> Option<String> {
     // And anions named as whole compounds: the cage borates ("…-1-борануидабицикло[2.2.2]октан"),
     // names with "oxido" or "sulfonato" ("N-[…-1-сульфонатоазетидин-3-ил]ацетамид").
     let whole_anion = word.contains("uida") || word.contains("oxido") || word.contains("sulfonato") || word.contains("phosphonato");
-    let systematic = || if acid.is_empty() && (word.ends_with("ate") || ring_ide || word.ends_with("azanide") || word.ends_with("methanide") || word.ends_with("uide") || whole_anion) { piece(word) } else { None };
+    let ends_in_ate = word.ends_with("ate") || unclosed(word).ends_with("ate") && like_endings(word);
+    let systematic = || if acid.is_empty() && (ends_in_ate || ring_ide || word.ends_with("azanide") || word.ends_with("methanide") || word.ends_with("uide") || whole_anion) { piece(word) } else { None };
     let name = find(ANIONS, word).map(str::to_string).or_else(systematic)?;
     Some(format!("{acid}{name}"))
 }
@@ -207,10 +240,12 @@ fn anion(words: &[&str]) -> Option<String> {
 fn salt(words: &[&str]) -> Option<String> {
     if let [rest @ .., last] = words {
         if let (Some(h), true) = (find(HYDRATES, last), rest.len() > 1) {
-            let s = salt(rest)?;
+            let s = salt(rest).or_else(|| class(rest))?;
             // "сульфат натрия" → "сульфата натрия": these words are all masculine.
+            // (inside the bracket that closes the anion, "…бис(тиолата) натрия").
             let (head, tail) = s.split_once(' ')?;
-            return Some(format!("{h} {head}а {tail}"));
+            let (stem, close) = head.split_at(unclosed(head).len());
+            return Some(format!("{h} {stem}а{close} {tail}"));
         }
     }
     let k = words.iter().take_while(|w| cation(w).is_some()).count();
@@ -386,9 +421,16 @@ pub(super) fn genitive(name: &str) -> Option<String> {
 }
 
 /// The nominative of a compound name in the genitive, as candidates: "пиридин-2-амина" →
-/// "пиридин-2-амин", "…бутановой кислоты" → "…бутановая кислота".
+/// "пиридин-2-амин", "…бутановой кислоты" → "…бутановая кислота", "ацетата натрия" → "ацетат
+/// натрия".
 fn nominatives(g: &str) -> Vec<String> {
     let mut out = Vec::new();
+    if let Some((anion, cation)) = g.split_once(' ').filter(|(_, c)| !c.contains(' ')) {
+        let (word, close) = anion.split_at(unclosed(anion).len());
+        if let Some(h) = word.strip_suffix('а') {
+            out.push(format!("{h}{close} {cation}"));
+        }
+    }
     if let Some(head) = g.strip_suffix(" кислоты") {
         if let Some(h) = head.strip_suffix("ой") {
             out.push(format!("{h}ая кислота"));
@@ -575,7 +617,7 @@ fn salt_readings(name: &str) -> Vec<String> {
             }
         }
     }
-    if anions.is_empty() && (an.ends_with("ат") || an.ends_with("ит") || an.ends_with("ид")) {
+    if anions.is_empty() && ["ат", "ит", "ид"].iter().any(|e| unclosed(an).ends_with(e)) {
         anions.extend(readings(an));
     }
     if anions.is_empty() {
@@ -585,8 +627,9 @@ fn salt_readings(name: &str) -> Vec<String> {
     let (cname, state) = cat.find('(').map_or((cat, ""), |k| cat.split_at(k));
     let mut cations: Vec<String> = ELEMENTS.iter().filter(|e| e.2 == cname).map(|e| format!("{}{}", e.0, state)).collect();
     if cations.is_empty() {
-        if let Some(h) = cat.strip_suffix("ия") {
-            cations.extend(readings(&format!("{h}ий")));
+        let (word, close) = cat.split_at(unclosed(cat).len());
+        if let Some(h) = word.strip_suffix("ия") {
+            cations.extend(readings(&format!("{h}ий{close}")));
         }
     }
     let mut out = Vec::new();
@@ -687,21 +730,18 @@ fn class(words: &[&str]) -> Option<String> {
     // "N-butyl-N,N-diethylbutan-1-aminium hydrogen sulfate": a quaternary ammonium ion is named
     // from its amine, here and in English both.
     if let [a, "hydrogen", b] = *words {
-        let first = piece(a)?;
-        let stem = first.strip_suffix("ий")?;
-        let an = find(ANIONS, b)?;
-        return Some(format!("гидро{an} {stem}ия"));
+        return Some(format!("гидро{} {}", find(ANIONS, b)?, organic_cation(a)?));
     }
     let [a, b] = *words else { return None };
-    let first = piece(a)?;
     // An organic cation's salt: the anion, then the cation in the genitive, as for metal salts:
     // "хлорид тетраметиламмония", "иодид 1-пентилтиолан-1-ия"; also with an "-олат" anion.
-    if let Some(stem) = first.strip_suffix("ий") {
-        let anion = find(ANIONS, b).map(str::to_string).or_else(|| piece(b).filter(|x| x.ends_with("ат") || x.ends_with("ит") || x.ends_with("ид")));
-        if let Some(an) = anion {
-            return Some(format!("{an} {stem}ия"));
+    if let Some(cation) = organic_cation(a) {
+        let ending = |x: &String| ["ат", "ит", "ид"].iter().any(|e| unclosed(x).ends_with(e));
+        if let Some(an) = find(ANIONS, b).map(str::to_string).or_else(|| piece(b).filter(ending)) {
+            return Some(format!("{an} {cation}"));
         }
     }
+    let first = piece(a)?;
     if b.ends_with("ate") {
         // An N group as the alcohol part (an O-acyl hydroxylamine), enclosed and apart:
         // "[ацетил(бутил)амино]-метансульфонат" (glued it would be an aminosulfonate).
@@ -766,6 +806,22 @@ fn names_in_russian() {
         ("[Na+].Oc1ccc([S-])cc1", "4-гидроксибензол-1-тиолат натрия"),
         ("[Na+].OCC[Se-]", "2-гидроксиэтан-1-селенолат натрия"),
         ("[Na+].CC[Te-]", "этантеллуролат натрия"),
+        // Several like endings on one anion.
+        ("[Na+].[Na+].[S-]c1ccccc1[S-]", "бензол-1,2-бис(тиолат) натрия"),
+        ("[Na+].[Na+].[Na+].[S-]c1cc([S-])cc([S-])c1", "бензол-1,3,5-трис(тиолат) натрия"),
+        ("[Ca+2].[S-]CC[S-]", "этан-1,2-бис(тиолат) кальция"),
+        ("[Na+].[Na+].[O-]CCOCC[O-]", "2,2′-оксиди(этан-1-олат) натрия"),
+        ("[Na+].[Na+].[O-]S(=O)(=O)c1ccc(cc1)Cc1ccc(cc1)S(=O)(=O)[O-]", "4,4′-метиленди(бензол-1-сульфонат) натрия"),
+        ("[Na+].[Na+].[S-]c1ccccc1[S-].O.O", "дигидрат бензол-1,2-бис(тиолата) натрия"),
+        ("[Ca+2].COCC(=O)[O-].COCC(=O)[O-]", "метоксиацетат кальция"),
+        ("[Na+].[Na+].[O-]S(=O)(=O)[O-].O.O.O.O.O.O.O.O.O.O", "декагидрат сульфата натрия"),
+        ("[Na+].CC(=O)[O-].O.O.O", "тригидрат ацетата натрия"),
+        // Several like endings on one cation, and several like cations.
+        ("[Cl-].[Cl-].[NH3+]CC[NH3+]", "хлорид этан-1,2-бис(аминия)"),
+        ("[NH3+]CC[NH3+].CC(=O)[O-].CC(=O)[O-]", "ацетат этан-1,2-бис(аминия)"),
+        ("[NH3+]CC[NH3+].OS(=O)(=O)[O-].OS(=O)(=O)[O-]", "гидросульфат этан-1,2-бис(аминия)"),
+        ("C[N+](C)(C)C.C[N+](C)(C)C.[O-]S(=O)(=O)[O-]", "сульфат N,N,N-триметилметанаминия"),
+        ("[I-].C[n+]1ccccc1.O", "моногидрат иодида 1-метилпиридин-1-ия"),
         ("[N-]=[N+]=O", "оксид азота(I)"),
         // "дек" is "дец" before "ил", "ен" and "ин".
         ("CCCCCCCCCCP(CCCCCCCCCC)CCCCCCCCCC", "три(децил)фосфан"),
@@ -990,6 +1046,21 @@ mod back {
             ("бензолселенолат натрия", "[Na+].[Se-]c1ccccc1"),
             ("бензолтеллуролат натрия", "[Na+].[Te-]c1ccccc1"),
             ("бензолтеллуролят натрия", "[Na+].[Te-]c1ccccc1"),
+            ("бензол-1,2-бис(тиолат) натрия", "[Na+].[Na+].[S-]c1ccccc1[S-]"),
+            ("бензол-1,3,5-трис(тиолат) натрия", "[Na+].[Na+].[Na+].[S-]c1cc([S-])cc([S-])c1"),
+            ("этан-1,2-бис(тиолат) кальция", "[Ca+2].[S-]CC[S-]"),
+            ("2,2′-оксиди(этан-1-олат) натрия", "[Na+].[Na+].[O-]CCOCC[O-]"),
+            ("4,4′-метиленди(бензол-1-сульфонат) натрия", "[Na+].[Na+].[O-]S(=O)(=O)c1ccc(cc1)Cc1ccc(cc1)S(=O)(=O)[O-]"),
+            // Salts with water.
+            ("тригидрат ацетата натрия", "[Na+].CC(=O)[O-].O.O.O"),
+            ("декагидрат сульфата натрия", "[Na+].[Na+].[O-]S(=O)(=O)[O-].O.O.O.O.O.O.O.O.O.O"),
+            ("пентагидрат сульфата меди(II)", "[Cu+2].[O-]S(=O)(=O)[O-].O.O.O.O.O"),
+            ("гексагидрат хлорида магния", "[Mg+2].[Cl-].[Cl-].O.O.O.O.O.O"),
+            ("дигидрат бензол-1,2-бис(тиолата) натрия", "[Na+].[Na+].[S-]c1ccccc1[S-].O.O"),
+            ("моногидрат иодида 1-метилпиридин-1-ия", "[I-].C[n+]1ccccc1.O"),
+            ("хлорид этан-1,2-бис(аминия)", "[Cl-].[Cl-].[NH3+]CC[NH3+]"),
+            ("гидросульфат этан-1,2-бис(аминия)", "[NH3+]CC[NH3+].OS(=O)(=O)[O-].OS(=O)(=O)[O-]"),
+            ("сульфат N,N,N-триметилметанаминия", "C[N+](C)(C)C.C[N+](C)(C)C.[O-]S(=O)(=O)[O-]"),
             ("1-оксидопиридин-1-ий", "[O-][n+]1ccccc1"),
             ("гидрохлорид пиридин-2-амина", "Nc1ccccn1.Cl"),
             ("бис(дифенилметил)фосфат калия", "[K+].[O-]P(=O)(OC(c1ccccc1)c1ccccc1)OC(c1ccccc1)c1ccccc1"),

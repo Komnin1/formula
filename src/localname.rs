@@ -155,6 +155,9 @@ pub fn spelling(prefix: &str) -> String {
 /// the systematic one can't be written in `g`. `name` works the two names out.
 pub fn names(g: Option<&'static Grammar>, name: impl Fn() -> (Option<String>, Option<String>)) -> (Option<String>, Option<String>) {
     let Some(g) = g else { return name() };
+    // What is shown where the language has no words for a name: the English name, with its anions
+    // counted. (Phane names are left out there too: see below.)
+    let english = || crate::phane::without(&name);
     // The other languages are written from the English name with every "a" of its multiplying
     // prefixes in place ("tetraone"), which English itself elides (P-16.7.1 c).
     let name = || {
@@ -170,7 +173,7 @@ pub fn names(g: Option<&'static Grammar>, name: impl Fn() -> (Option<String>, Op
     // The compounds a drawing with a group at an unstated place stands for: "5- or 6-chloro…".
     if let Some(each) = en_i.as_deref().and_then(crate::variable::each_alternative) {
         let local = each.iter().map(|n| whole(g, n)).collect::<Option<Vec<_>>>().and_then(|x| crate::variable::joined(x, g.code));
-        return (local.or(en_i), en_u);
+        return if local.is_some() { (local, en_u) } else { english() };
     }
     // A mixture "A—B (1/1)": each part in the language.
     if let Some((body, ratio)) = en_i.as_deref().and_then(|n| n.rsplit_once(" (")).filter(|(b, _)| b.contains('—')) {
@@ -179,13 +182,13 @@ pub fn names(g: Option<&'static Grammar>, name: impl Fn() -> (Option<String>, Op
             let usual = en_u.as_deref().and_then(g.whole);
             return (Some(format!("{} ({}", parts.join("—"), ratio)), usual.or(en_u));
         }
-        return (en_i, en_u);
+        return english();
     }
     let (iupac, usual) = if g.english_order { name() } else { in_order_of(g, &name) };
     // A name made only in the English order (an isotope label placed by its English
     // stand-in): shown in English rather than not at all.
     if iupac.is_none() && en_i.is_some() {
-        return (en_i, en_u);
+        return english();
     }
     // "L-alanine", "DL-alanine", "meso-cystine": the descriptor stays as it is.
     let local_usual = usual.as_deref().and_then(|u| match ["DL-", "D-", "L-", "meso-"].iter().find(|p| u.starts_with(**p)) {
@@ -207,7 +210,7 @@ pub fn names(g: Option<&'static Grammar>, name: impl Fn() -> (Option<String>, Op
                 let usual = local_usual.filter(|u| *u != i);
                 (Some(format!("{front}{i}")), usual)
             }
-            None => name(),
+            None => english(),
         },
         None => match local_usual {
             Some(u) => (None, Some(u)),
@@ -262,7 +265,9 @@ fn labelled_element(g: &Grammar, name: &str) -> Option<String> {
 /// write. None when the name is not one of those.
 fn without_cation_multiplier(name: &str) -> Option<String> {
     let (first, rest) = name.split_once(' ')?;
-    if rest.contains(' ') && !rest.starts_with("hydrogen ") && !rest.starts_with("dihydrogen ") {
+    // (also with its water, "disodium sulfate decahydrate")
+    let anion = rest.rsplit_once(' ').filter(|(_, water)| water.ends_with("hydrate")).map_or(rest, |(anion, _)| anion);
+    if anion.contains(' ') && !anion.starts_with("hydrogen ") && !anion.starts_with("dihydrogen ") {
         return None;
     }
     for p in ["di", "tri", "tetra", "penta", "hexa"] {
@@ -454,6 +459,17 @@ pub fn enclose(s: &str) -> String {
 #[cfg(test)]
 mod name_tests {
     use super::*;
+
+    /// A name that a language can't write is shown as English has it, its anions counted.
+    #[test]
+    fn a_name_left_in_english_is_the_english_name() {
+        let d = crate::formats::parse_smiles("[Pb+2].[I-].[I-].[I-].C[NH3+]").expect("a salt");
+        let english = names(None, || crate::names::structure_names(&d));
+        assert_eq!(english.0.as_deref(), Some("lead(II) methanaminium tris(iodide)"));
+        for g in GRAMMARS {
+            assert_eq!(names(Some(g), || crate::names::structure_names(&d)), english, "{}", g.code);
+        }
+    }
 
     /// Every usual name in the built-in lists can be written in every language: without it, a
     /// structure would show its systematic name only.

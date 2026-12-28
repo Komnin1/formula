@@ -13,6 +13,19 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.203
+
+Compound names in Russian:
+
+- Salts of ions with several like endings have a Russian name, and it is read back: "бензол-1,2-бис(тиолат) натрия", "2,2′-оксиди(этан-1-сульфонат) натрия", "хлорид этан-1,2-бис(аминия)". They were left in English, or named as if they were esters.
+- Several like organic cations are not counted, as metals are not: "сульфат N,N,N-триметилметанаминия".
+- Hydrates of salts are read ("тригидрат ацетата натрия"). Salts with two or more metal ions, or with an organic cation, keep their water in the Russian name: "декагидрат сульфата натрия", "моногидрат иодида 1-метилпиридин-1-ия".
+
+Compound names in the other languages:
+
+- Hydrates of salts with two or more metal ions are written in the language: "Natriumsulfat-Decahydrat".
+- A name that a language has no words for is shown as English has it, its anions counted: "ethane-1,2-bis(aminium) dichloride" (was "… chloride").
+
 ## 0.0.202
 
 Compound names in Russian:
