@@ -1743,6 +1743,25 @@ fn own_name(unit: &Doc, marked: &str) -> String {
     }
 }
 
+thread_local! {
+    /// Set while a typed name is read, where one that cannot be read must not hold up the
+    /// window for seconds.
+    static TYPED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Reads a typed name (see `TYPED`).
+pub(crate) fn typed<T>(f: impl FnOnce() -> T) -> T {
+    let before = TYPED.with(|t| t.replace(true));
+    let out = f();
+    TYPED.with(|t| t.set(before));
+    out
+}
+
+/// Whether a typed name is being read, and not a candidate inside the making of a name.
+fn reading_typed() -> bool {
+    TYPED.with(|t| t.get()) && !crate::iupac::naming()
+}
+
 /// The atom of `unit` that carries the centre, for a name that says its locant: the atom whose
 /// marked name gives that locant and leaves this very unit name (the reverse of `marked_unit`).
 /// Both answers: the atom at the stated locant, and the first one that leaves this unit name at
@@ -1759,7 +1778,12 @@ fn attachments(unit: &Doc, unit_text: &str, locant: Option<&str>) -> (Option<usi
     // (The atom with this number in the unit's own name is nearly always the one: it is asked
     // first, for asking costs a naming.)
     let likely = locant.filter(|l| l.starts_with(|c: char| c.is_ascii_digit())).and_then(|l| place_by_number(unit, Some(l), None));
-    for a in likely.into_iter().chain((0..unit.atoms.len()).filter(|&a| Some(a) != likely)) {
+    // (In a large unit of a typed name the others are asked only where the unit's text is in
+    // Formula's own words: another writer's no marked name can leave, and `stated_attachment`
+    // reads it as it stands.)
+    let flat = |t: &str| t.chars().filter(|c| !matches!(c, '(' | ')' | '[' | ']' | '{' | '}')).collect::<String>().replace('\'', "\u{2032}").to_lowercase();
+    let others = unit.atoms.len() <= 30 || !reading_typed() || likely.is_none() && crate::iupac::structure_to_name(unit).is_some_and(|n| flat(&n) == flat(unit_text));
+    for a in likely.into_iter().chain((0..unit.atoms.len()).filter(|&a| others && Some(a) != likely)) {
         // (A letter N is a nitrogen atom's, whatever else would leave the same name.)
         if free_places(unit, a) < 1 || on_nitrogen && unit.atoms[a].el != 7 {
             continue;

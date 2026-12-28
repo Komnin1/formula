@@ -72,6 +72,11 @@ const LINKS: &[(&str, &str)] = &[
     ("(propane-2,2-diyl)", "(propane-2,2-diyl)"),
 ];
 
+/// Groups that are chains, and acetyl: beside another one each is a group of its own.
+const CHAINS: &[&str] = &[
+    "isopropyl", "isobutyl", "sec-butyl", "tert-butyl", "methyl", "ethyl", "propyl", "butyl", "pentyl", "hexyl", "heptyl", "octyl", "nonyl", "decyl", "dodecyl", "allyl", "vinyl", "acetyl",
+];
+
 /// Groups that stand on the ring in "hydroxyphenylacetic acid".
 const ON_PHENYL: &[&str] = &["chloro", "bromo", "fluoro", "iodo", "hydroxy", "nitro", "amino", "methoxy", "ethoxy", "cyano", "trifluoromethyl", "di", "tri"];
 
@@ -243,8 +248,29 @@ pub fn from_variant(name: &str) -> Option<Said> {
 }
 
 fn told(text: &str) -> Option<Said> {
+    // ("4-methylthiocyanobenzene": methylthio and cyano, or methyl and thiocyano.)
+    if text.contains("ylthiocyano") {
+        return None;
+    }
+    // "Octylmethoxycinnamate": an ester without its space.
+    if !text.contains(' ') && text.ends_with("ate") {
+        let ester = CHAINS.iter().find_map(|a| text.strip_prefix(a).filter(|r| r.starts_with(|c: char| c.is_ascii_lowercase())).map(|r| format!("{a} {r}")));
+        if let Some(Said::Drawn(d)) = ester.and_then(|n| told(&n)) {
+            if d.atoms.iter().map(|a| a.charge as i32).sum::<i32>() == 0 {
+                return Some(Said::Drawn(d));
+            }
+        }
+    }
     // Names whose usual meaning is another than the one they are read with otherwise.
-    let split = plainer(text);
+    let written = text;
+    let parent = usual_parent(text);
+    let text = parent.as_deref().unwrap_or(text);
+    let pair = match two_chains(text) {
+        Ok(p) => p,
+        Err(()) => return Some(Said::Missing),
+    };
+    let text = pair.as_deref().unwrap_or(text);
+    let split = plainer(text).or_else(|| pair.clone());
     let text = split.as_deref().unwrap_or(text);
     let bracketed = on_nitrogen(text);
     let text = bracketed.as_deref().unwrap_or(text);
@@ -265,6 +291,9 @@ fn told(text: &str) -> Option<Said> {
             Err(Fail::Missing) => return Some(Said::Missing),
         };
         let mut d = m.d;
+        if text.contains("ium") && read(written).is_some_and(|p| on_cation(&d, &p)) {
+            return None;
+        }
         match known_compounds(&d, MANY) {
             // Read as something else: that reading stands.
             Some(all) if !m.poor && present.as_ref().is_some_and(|p| !all.iter().any(|x| names::same_structure(&x.d, p))) => continue,
@@ -306,6 +335,23 @@ fn on_ring_nitrogen(text: &str) -> bool {
             before.ends_with([')', 'l', 'y', 'o']) && !not.iter().any(|g| before.ends_with(g))
         })
     })
+}
+
+/// Whether the groups of a ring cation that have no number are read on its nitrogen atoms, the
+/// charge then being theirs: "cetylpyridinium chloride", "butylmethylimidazolium chloride" are
+/// never meant otherwise. (`p`: the name as it is read without open places.)
+fn on_cation(d: &Doc, p: &Doc) -> bool {
+    let ends = |x: &Doc| -> (usize, bool, bool) {
+        let rings = chem::sssr(x);
+        let own = |i: usize| rings.iter().any(|r| r.contains(&i));
+        let ns: Vec<usize> = (0..x.atoms.len()).filter(|&i| x.atoms[i].el == elements::N && own(i)).collect();
+        let out = ns.iter().map(|&i| x.neighbors(i).into_iter().filter(|&j| !is_point(x, j) && !rings.iter().any(|r| r.contains(&i) && r.contains(&j))).count()).sum();
+        let plus = |h: bool| ns.iter().any(|&i| x.atoms[i].charge > 0 && (room(x, i) > 0) == h);
+        (out, plus(true), plus(false))
+    };
+    let ((few, loose, _), (all, _, bound)) = (ends(d), ends(p));
+    let n = opens(d).len();
+    loose && bound && n > 0 && all == few + n
 }
 
 /// Whether a group may as well be meant on the nitrogen atom of an amine or amide whose name
@@ -393,6 +439,9 @@ fn plain_groups(s: &str) -> usize {
 /// ever meant, and names of several rings alike as they are taken apart here: "tricresyl
 /// phosphate" as "tris(tolyl) phosphate".
 fn plainer(text: &str) -> Option<String> {
+    if ["methylenediphenyl diisocyanate", "methylene diphenyl diisocyanate", "diphenylmethane diisocyanate"].contains(&text) {
+        return Some("methylenebis(isocyanatobenzene)".to_string());
+    }
     let mut out = text.replace("tolylene diisocyanate", "diisocyanatotoluene").replace("toluene diisocyanate", "diisocyanatotoluene").replace("phenylene diisocyanate", "diisocyanatobenzene");
     for (word, new) in [("tricresyl", "tris(tolyl)"), ("tritolyl", "tris(tolyl)"), ("trixylyl", "tris(xylyl)"), ("ditolyl", "bis(tolyl)"), ("dicresyl", "bis(tolyl)"), ("dixylyl", "bis(xylyl)"), ("cresyl", "tolyl")] {
         out = out.replace(word, new);
@@ -408,6 +457,82 @@ fn plainer(text: &str) -> Option<String> {
         }
     }
     (out != text).then_some(out)
+}
+
+/// "ethylmethylphenol" as "ethyl(methyl)phenol": two chains side by side are two groups, for one
+/// chain made of both has a name of its own ("propyl"). "Hydroxyethylpyridine" as "(2-hydroxy-
+/// ethyl)pyridine". Error: a group on a longer chain or on the ring, "chloropropylbenzene".
+fn two_chains(text: &str) -> Result<Option<String>, ()> {
+    const SECOND: &[&str] = &["isopropyl", "isobutyl", "methyl", "ethyl", "propyl", "butyl", "pentyl", "hexyl", "heptyl", "octyl", "nonyl", "decyl", "dodecyl", "isopropoxy", "methoxy", "ethoxy", "propoxy", "butoxy"];
+    const ATOMS: &[&str] = &["hydroxy", "amino", "chloro", "bromo", "iodo", "fluoro", "mercapto", "cyano", "methoxy", "ethoxy"];
+    // What follows is a compound with a ring. ("Ethylmethylbenzoate" may be an ester without its
+    // space.)
+    let ring = |rest: &str| rest.starts_with(|c: char| c.is_ascii_lowercase()) && (text.contains(' ') || !rest.ends_with("ate")) && read(rest).is_some_and(|d| !chem::sssr(&d).is_empty());
+    // Atoms or small groups that may be on the chain after them or on the ring.
+    let atoms = |head: &str| ATOMS.iter().any(|a| head.ends_with(a));
+    for b in SECOND {
+        for (f, _) in text.match_indices(b) {
+            let (head, rest) = (&text[..f], &text[f + b.len()..]);
+            if numbered(text, f) || !head.ends_with(|c: char| c.is_ascii_lowercase()) || SECOND.iter().chain(CHAINS).any(|w| w.len() > b.len() && w.ends_with(b) && head.ends_with(&w[..w.len() - b.len()])) {
+                continue;
+            }
+            if let Some(a) = CHAINS.iter().find(|a| head.ends_with(**a) && !head[..head.len() - a.len()].ends_with("cyclo")) {
+                // ("Ethylhexyl" is the 2-ethylhexyl group.)
+                if (*a == "ethyl" && !head.ends_with("methyl") && *b == "hexyl") || !ring(rest) {
+                    continue;
+                }
+                return if atoms(&head[..head.len() - a.len()]) { Err(()) } else { Ok(Some(format!("{head}({b}){rest}"))) };
+            }
+            let Some((a, before)) = ATOMS.iter().find_map(|a| Some((*a, head.strip_suffix(*a)?))) else { continue };
+            if b.ends_with("oxy") || *b == "methyl" || !ring(rest) {
+                continue;
+            }
+            // ("Trifluoroethyl" and "trichloroethyl" have them all on the last atom.)
+            if let Some(h) = before.strip_suffix("tri").filter(|h| h.is_empty() || h.ends_with([' ', '('])) {
+                if *b == "ethyl" && ["fluoro", "chloro"].contains(&a) {
+                    return Ok(Some(format!("{h}(2,2,2-tri{a}{b}){rest}")));
+                }
+            }
+            return if *b == "ethyl" && (before.is_empty() || before.ends_with([' ', '('])) { Ok(Some(format!("{before}(2-{a}{b}){rest}"))) } else { Err(()) };
+        }
+    }
+    Ok(None)
+}
+
+/// "bromovanillin" as "bromo-4-hydroxy-3-methoxybenzaldehyde": parents whose usual names the
+/// reader takes with nothing before them only.
+fn usual_parent(text: &str) -> Option<String> {
+    const PARENTS: &[(&str, &str)] = &[
+        ("pyrocatechol", "benzene-1,2-diol"),
+        ("catechol", "benzene-1,2-diol"),
+        ("resorcinol", "benzene-1,3-diol"),
+        ("hydroquinone", "benzene-1,4-diol"),
+        ("guaiacol", "2-methoxyphenol"),
+        ("isovanillin", "3-hydroxy-4-methoxybenzaldehyde"),
+        ("vanillin", "4-hydroxy-3-methoxybenzaldehyde"),
+        ("thymol", "5-methyl-2-(propan-2-yl)phenol"),
+        ("cumene", "(propan-2-yl)benzene"),
+        ("cumenesulfonic acid", "(propan-2-yl)benzenesulfonic acid"),
+        ("cumenesulfonate", "(propan-2-yl)benzenesulfonate"),
+        ("diphenylamine", "-N-phenylaniline"),
+        ("diphenyl ether", "(phenoxy)benzene"),
+    ];
+    let (word, new) = PARENTS.iter().filter(|p| text.ends_with(p.0)).max_by_key(|p| p.0.len())?;
+    let head = &text[..text.len() - word.len()];
+    // (The groups stand right before it, or none does and the parent is open itself.)
+    let from = head.rfind(' ').map_or(0, |k| k + 1);
+    let groups = &head[from..];
+    let plain = groups.replace("tert-", "").replace("sec-", "").replace("di-", "di").replace("tri-", "tri");
+    if groups.is_empty() && !word.starts_with("cumenesulf") || !plain.chars().all(|c| c.is_ascii_lowercase() || "()".contains(c)) {
+        return None;
+    }
+    // ("Acetylguaiacol", "ethylvanillin": on oxygen, or in place of the methyl group.)
+    let oxygen = !word.starts_with("cumene") && !word.starts_with("diphenyl");
+    if oxygen && ["acetyl", "benzoyl", "tosyl", "allyl", "benzyl"].iter().any(|g| groups.ends_with(g)) || word.ends_with("vanillin") && groups.ends_with("yl") {
+        return None;
+    }
+    let gap = if new.starts_with(|c: char| c.is_ascii_digit()) { "-" } else { "" };
+    Some(format!("{head}{gap}{new}"))
 }
 
 /// "N-chlorophenyl-4-nitrobenzamide" as "N-(chlorophenyl)-4-nitrobenzamide".
@@ -1113,6 +1238,10 @@ fn linked(text: &str, deep: usize) -> Tried<Made> {
                 _ => continue,
             },
         };
+        // ("methylenedibenzene-4,1-diyl diisocyanate": bound at both ends, no unit of its own.)
+        if own.split(' ').next().is_some_and(|w| w.len() < own.len() && w.ends_with("yl")) {
+            continue;
+        }
         let Some(part) = ring_part(own, deep) else { continue };
         // (On other rings such names mean the nitrogen atom: "carbonyldiimidazole". Beside a
         // number the link is at place 1: "oxybis(2-methylbenzene)".)
@@ -1345,7 +1474,8 @@ fn without_numbers(name: &str, drop: &[(usize, usize)]) -> Option<String> {
     let mut out = String::new();
     let mut from = 0;
     for &(a, b) in drop {
-        out.push_str(&name[from..a]);
+        // (None for a number inside a group that has been copied: "2-(propan-2-yl)".)
+        out.push_str(name.get(from..a)?);
         from = b;
         if !out.ends_with('-') {
             continue;
@@ -1458,6 +1588,9 @@ fn alternatives(names: Vec<String>, or: &str) -> Option<String> {
         let (last, others) = cut.split_last()?;
         return Some(format!("{}{or}{}{}", others.iter().map(|x| x.1).collect::<Vec<_>>().join(", "), last.1, last.2));
     }
+    // ("(thiophen-2-yl)acetic acid or (thiophen-3-yl)acetic acid": the lower numbers first.)
+    let mut names = names;
+    names.sort_by_cached_key(|n| (n.split(|c: char| !c.is_ascii_digit()).filter_map(|x| x.parse().ok()).collect::<Vec<u32>>(), n.clone()));
     (names.len() <= 4).then(|| names.join(or))
 }
 

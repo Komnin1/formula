@@ -800,26 +800,6 @@ pub fn stated(d: &Doc) -> Doc {
     out
 }
 
-/// Take the group at the other end of bond `bi` off the ring atom `k` and draw it at any place of
-/// `rings`, the first of which the point is put in. The list of places is kept where the
-/// drawing by itself would say others.
-fn open_bond(d: &mut Doc, bi: usize, k: usize, rings: &[Vec<usize>]) -> usize {
-    let c = chem::centroid(d, &rings[0]);
-    let (size, grouped) = (d.atoms[k].size, d.atoms[k].grouped);
-    let mut all: Vec<usize> = rings.iter().flatten().copied().collect();
-    all.sort_unstable();
-    all.dedup();
-    let p = put_point(d, c, all, size, grouped);
-    let b = &mut d.bonds[bi];
-    if b.a == k {
-        b.a = p;
-    } else {
-        b.b = p;
-    }
-    b.stereo = crate::doc::Stereo::None;
-    p
-}
-
 /// Forget the lists of places that say no more than the drawing does.
 pub fn forget_lists(d: &mut Doc) {
     for i in (0..d.atoms.len()).filter(|&i| is_point(d, i)).collect::<Vec<_>>() {

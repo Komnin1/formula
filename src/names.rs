@@ -177,8 +177,11 @@ pub fn typed_name(name: &str) -> Result<Doc, bool> {
     match from_name(name) {
         Some(Said::Drawn(d)) => Ok(*d),
         Some(Said::Missing) => Err(true),
-        None => crate::readfix::repairs(name)
+        // ("Benzene, dichloro-", "2- chloro nitrobenzoic acid": in the words it would be read in.)
+        None => crate::readmore::ways(name)[1..]
             .iter()
+            .rev()
+            .chain(&crate::readfix::repairs(name))
             .find_map(|n| match from_variant(n)? {
                 Said::Drawn(d) => Some(*d),
                 Said::Missing => None,
@@ -199,8 +202,32 @@ fn read_copied(name: &str, reader: &dyn Fn(&str) -> Option<Doc>) -> Option<Doc> 
     read_copied_as(name, reader).map(|x| x.0)
 }
 
-/// The same with the name as it was read in the end.
+/// The same with the name as it was read in the end; no text where the compound was put
+/// together without the reader.
 fn read_copied_as(name: &str, reader: &dyn Fn(&str) -> Option<Doc>) -> Option<(Doc, String)> {
+    crate::multiplic::typed(|| {
+        let (d, text) = read_typed(name, reader)?;
+        Some((crate::readstereo::settled(name, d, reader)?, text))
+    })
+}
+
+/// The compound of such a name, before the configuration the name states is compared with it.
+fn read_typed(name: &str, reader: &dyn Fn(&str) -> Option<Doc>) -> Option<(Doc, String)> {
+    use crate::readfirst::First;
+    let same = |n: &str| reader(n).map(|d| (d, n.to_string()));
+    let changed = |n: &str| same(n).or_else(|| crate::readmore::read(n, reader).map(|d| (d, String::new())));
+    // What would come out as another compound, or without the configuration its usual name says.
+    match crate::readfirst::first(name, reader) {
+        Some(First::Drawn(d)) => return Some((d, String::new())),
+        Some(First::Refused) => return None,
+        Some(First::Only(n)) => return changed(&n),
+        Some(First::Read(n)) => {
+            if let Some(x) = changed(&n) {
+                return Some(x);
+            }
+        }
+        None => {}
+    }
     let read = reader(name);
     // "ethylacetate", "ethyl{[…]sulfanyl}acetate", "methyl-4-nitrobenzoate": an ester written
     // without its space. Read as it stands such a name is an anion's.
@@ -209,9 +236,14 @@ fn read_copied_as(name: &str, reader: &dyn Fn(&str) -> Option<Doc>) -> Option<(D
             return Some(e);
         }
     }
-    let same = |n: &str| reader(n).map(|d| (d, n.to_string()));
+    // (The ways of writing of `readmore` before the damage of copying: a name that is whole in
+    // one of them is not damaged.)
+    // (They are ways of naming compounds: in a group named alone, "oxydi-2,1-ethanediyl", the
+    // words would join up differently.)
+    let compound = |d: &Doc| d.atoms.iter().all(|a| a.radical == 0 || matches!(a.el, 7 | 8));
     read.map(|d| (d, name.to_string()))
         .or_else(|| ester_without_space(name))
+        .or_else(|| crate::readmore::read(name, reader).filter(compound).map(|d| (d, String::new())))
         .or_else(|| crate::readfix::repairs(name).iter().find_map(|n| same(n).filter(|d| net_charge(&d.0) == 0 || !n.ends_with("ate")).or_else(|| ester_without_space(n)).or_else(|| same(n))))
 }
 

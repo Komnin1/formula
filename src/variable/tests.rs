@@ -87,6 +87,20 @@ fn a_name_without_numbers_is_drawn_with_open_places() {
         ("hydroxymethoxybenzaldehyde", 10, 2),
         ("vinylaniline", 3, 1),
         ("bromomaleimide", 2, 1),
+        // Two chains side by side are two groups; one atom before "ethyl" is on its end.
+        ("butylmethylphenol", 10, 2),
+        ("methylpropylbenzene", 3, 1),
+        ("allylmethoxyphenol", 10, 2),
+        ("tert-butylmethylphenol", 10, 2),
+        ("bromoethylpyridine", 3, 1),
+        ("cyclopentylmethylphenol", 3, 1),
+        // Parents under usual names.
+        ("iodovanillin", 3, 1),
+        ("bromocatechol", 2, 1),
+        ("di-tert-butylresorcinol", 4, 2),
+        ("iododiphenylamine", 3, 1),
+        ("methylenediphenyl diisocyanate", 6, 2),
+        ("octylmethoxybenzoate", 3, 1),
         // Beside a number or a descriptor.
         ("2-bromopyridinecarboxylic acid", 4, 1),
         ("(2S)-2-amino-3-(iodophenyl)propanoic acid", 3, 1),
@@ -135,6 +149,14 @@ fn a_name_that_says_its_places_is_drawn_as_before() {
         "4-ethoxybenzenesulfonyl chloride",
         "(E)-4-(2-phenylethenyl)benzenesulfonamide",
         "bromomethyl[1,4'-bipiperidine]-1'-carboxylate",
+        // The groups of a ring cation are on nitrogen.
+        "dodecylpyridinium chloride",
+        "hexylmethylimidazolium bromide",
+        "ethylmethylpiperidinium iodide",
+        "methylenedibenzene-4,1-diyl diisocyanate",
+        "methylenedicyclohexane-4,1-diyl diisocyanate",
+        "(4-bromobenzyl)pyridinium chloride",
+        "phenacylpyridinium chloride",
     ] {
         let d = drawn(n);
         assert!(!any(&d), "{n}");
@@ -142,7 +164,7 @@ fn a_name_that_says_its_places_is_drawn_as_before() {
         assert!(names::same_structure(&d, &before), "{n}");
     }
     // One place only, or the first: names with no other reading.
-    for (n, smiles) in [("4-bromonitrobenzene", "Brc1ccc(cc1)[N+](=O)[O-]"), ("bromo-4-nitrobenzene", "Brc1ccc(cc1)[N+](=O)[O-]"), ("pentafluorobenzene", "Fc1cc(F)c(F)c(F)c1F")] {
+    for (n, smiles) in [("4-bromonitrobenzene", "Brc1ccc(cc1)[N+](=O)[O-]"), ("bromo-4-nitrobenzene", "Brc1ccc(cc1)[N+](=O)[O-]"), ("pentafluorobenzene", "Fc1cc(F)c(F)c(F)c1F"), ("trichloroethylbenzene", "ClC(Cl)(Cl)Cc1ccccc1")] {
         let d = drawn(n);
         assert!(!any(&d) && names::same_structure(&d, &formats::parse_smiles(smiles).unwrap()), "{n}");
     }

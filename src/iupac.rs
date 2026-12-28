@@ -1135,6 +1135,60 @@ fn wedge_by(d: &mut Doc, atom: usize, mark: Stereo, ring_bonds: &HashSet<usize>,
     true
 }
 
+/// The same for a caller outside this file.
+pub(crate) fn wedge_at(d: &mut Doc, atom: usize, mark: Stereo) -> bool {
+    wedge_first(d, atom, mark)
+}
+
+/// The letters of the descriptors a name states, those in a multiplied group once for each of
+/// the groups; "cis-" is Z and "trans-" is E.
+pub(crate) fn letters_stated(name: &str) -> Vec<char> {
+    let name = &plain_hyphens(name);
+    scan_descriptors(&nuclides_out(name)).0.into_iter().map(|x| x.1).chain(repeated_letters(name)).collect()
+}
+
+/// The drawings of all the configurations a compound can have: each of its double bonds as E
+/// and as Z, each of its centres with a wedged and with a hashed bond. None where there are
+/// more of them than `most`.
+pub(crate) fn every_configuration(d: &Doc, most: usize) -> Option<Vec<Doc>> {
+    let mut bare = d.clone();
+    bare.bonds.iter_mut().filter(|b| matches!(b.stereo, Stereo::Wedge | Stereo::Hash)).for_each(|b| b.stereo = Stereo::None);
+    let sites = stereo_sites(&bare);
+    let centres: Vec<usize> = sites.centres.iter().chain(&sites.pseudo).copied().collect();
+    let mut doubles = sites.all;
+    doubles.extend(sites.held);
+    doubles.sort();
+    doubles.dedup();
+    if centres.len() + doubles.len() > most.ilog2() as usize {
+        return None;
+    }
+    let mut forms = vec![bare];
+    for &(a, _) in &doubles {
+        forms = forms
+            .iter()
+            .flat_map(|f| {
+                let made: Vec<Doc> = ['E', 'Z'].into_iter().filter_map(|c| {
+                    let mut t = f.clone();
+                    draw_double_bond(&mut t, a, c).then_some(t)
+                }).collect();
+                if made.is_empty() { vec![f.clone()] } else { made }
+            })
+            .collect();
+    }
+    for &a in &centres {
+        forms = forms
+            .iter()
+            .flat_map(|f| {
+                [Stereo::Wedge, Stereo::Hash].into_iter().filter_map(|m| {
+                    let mut t = f.clone();
+                    wedge_first(&mut t, a, m).then_some(t)
+                })
+            })
+            .collect();
+    }
+    Some(forms)
+}
+
 /// The marks of a name's descriptors on the atoms of a drawing: the name with its descriptors
 /// written as marks is read, and must give the same drawing, atom for atom.
 fn read_marks(d: &Doc, tok: &str) -> Option<Vec<u32>> {
@@ -11727,6 +11781,11 @@ thread_local! {
 /// A parent met while a labelled name was made: its own name, the places of its atoms in
 /// the drawing, and those of the atoms its suffix names.
 type P8Parent = (String, Vec<(u32, u32)>, Vec<(u32, u32)>);
+
+/// Whether a name is being made at the moment.
+pub(crate) fn naming() -> bool {
+    NAME_DEPTH.with(|c| c.get()) > 0
+}
 
 /// Whether a labelled name is being made: the names read meanwhile are its own candidates.
 pub(crate) fn p8_naming() -> bool {

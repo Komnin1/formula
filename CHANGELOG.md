@@ -13,6 +13,42 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.199
+
+Name to Structure reads many more names as people type them, in the ways of catalogues, papers, CAS and PubChem.
+
+Names that are read now:
+
+- Well-known acids with their esters, salts, amides and chlorides: "propyl stearate", "trimethyl citrate", "ethyl gallate", "sodium oleate", "palmitoyl chloride". Where the usual name says a configuration, it is drawn: "propyl cinnamate", "methyl ferulate", "elaidic acid".
+- The style of PubChem, without brackets: "1-pyridin-3-ylpiperidine", "4-propan-2-ylaniline", "potassium;4-chlorobenzoate".
+- The order of CAS and its index names: "1,3-benzenediol", "2,6-piperidinedione", "1,2-ethanediyl", "Benzoic acid, 4-chloro-, methyl ester".
+- A chain with its ring in front: "cyclopentanemethanol", "benzenepropanoic acid", "4-morpholinepropanesulfonic acid".
+- Numbers that leave out a group: "p-bromonitrobenzene", "4-bromophenylacetic acid", "bromobenzene-4-sulfonic acid", "toluene-4-sulfonyl chloride", "4,4′-oxybis(bromobenzene)", "4-fluorophenylboronic acid", "4-bromobenzotrifluoride", "3-nitro-o-xylene".
+- Classes of compounds under their usual names: "acetanilide", "butyrophenone", "benzaldehyde diethyl acetal", "N-nitrosodiethylamine", "azoxybenzene", "acetone azine", "N,N′-diisopropylcarbodiimide", "1,3-diphenyl-2-thiourea", "tributylstibine", "trimethylarsine oxide", "dioctyltin oxide", "5,5-dipropylbarbituric acid", "potassium tetraphenylborate".
+- Reagents and other compounds with names of their own: "isobutane", "melamine", "pentaerythritol", "benzidine", "indan", "7-azaindole", "2-adamantanone", "choline chloride", "dansyl chloride", "2-chlorotrityl chloride", "phenacyl bromide", "8-bromocaffeine", "propylmagnesium bromide".
+- Rows of benzene rings, for which Formula itself writes phane names: "4-[4-(4-methoxyphenoxy)phenoxy]phenol", "1-bromo-4-[4-(4-bromophenoxy)phenoxy]benzene".
+- Like units on a centre, and esters of diols and triols: "[1,1′-biphenyl]-4,4′-diyldimethanamine", "2,2′-(butylazanediyl)diethanol", "1,2,3-propanetriyl tributyrate".
+- More names that leave a place open are drawn with a variable attachment: "bromovanillin", "nitrocatechol", "butylmethylphenol", "methylenediphenyl diisocyanate".
+
+Names that came out as another compound:
+
+- "Ethanol-d" and "butan-1-ol-d" have their deuterium atom on oxygen (was on carbon).
+- "N,N″-(Ethane-1,2-diyl)diacetohydrazide" is joined at the inner nitrogen atoms (was at the outer ones).
+- "Ethylmethylphenol" has an ethyl and a methyl group (was propylphenol), and "decylpyridinium chloride" and "hexylmethylimidazolium bromide" have their chains on nitrogen. Version 0.0.198 drew them on any atom of the ring.
+- "Methylenedibenzene-4,1-diyl diisocyanate" is the 4,4′-diisocyanate again.
+
+A stated configuration is no longer lost:
+
+- "trans-4-(trans-4-propylcyclohexyl)benzonitrile", "(1r)-1,3,5-triethylcyclohexane" and names of two like units of which one is Z and one E are drawn as they say.
+- A configuration the compound cannot have, as in "(2E)-butane" or "trans-cyclohexanol", leaves the name unread.
+
+Names that fit several compounds are not drawn any more: "dimethylpropanamide", "pentanone", "toluene-d", "4-bromomethylbenzene". Until now one of the compounds was drawn.
+
+Other changes:
+
+- Names of diol esters with long arms, "1,4-phenylenebis(oxyoctane-8,1-diyl) diacrylate" for example, are read at once (was up to 16 seconds), and a name whose label has no place is refused at once.
+- Naming a drawing with an open place no longer ends the program for some parents, such as thymol.
+
 ## 0.0.198
 
 Groups at an unknown place of a ring: a structure like "chlorobenzoic acid" can be drawn, saved, read and named.

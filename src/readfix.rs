@@ -779,6 +779,8 @@ const WORDS: &[(&str, &str)] = &[
     ("benzo[b]furan", "1-benzofuran"),
     ("benzofuran", "1-benzofuran"),
     ("1-1-benzofuran", "1-benzofuran"),
+    ("benzothiophen", "1-benzothiophen"),
+    ("1-1-benzothiophen", "1-benzothiophen"),
     ("tetrahydro-2h-pyran-", "oxan-"),
     ("tetrahydro-2h-pyran", "oxane"),
     ("tetrahydropyran-", "oxan-"),

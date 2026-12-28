@@ -53,8 +53,13 @@ mod nmrlearn;
 mod ole;
 mod phane;
 mod props;
+mod readfirst;
 mod readfix;
 mod readmarks;
+mod readmore;
+mod readstereo;
+mod readunits;
+mod readusual;
 mod readwords;
 mod recover;
 mod relative;
@@ -69,6 +74,8 @@ mod spirofused;
 mod xml;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_reader;
 #[cfg(all(test, windows))]
 mod tests_windows;
 
