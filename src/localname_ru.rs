@@ -507,8 +507,8 @@ fn adduct_readings(name: &str) -> Vec<String> {
 /// `ester_of_p_or_s`: "[2-(…)фенил]-диэтилфосфат" → "2-(…)phenyl diethyl phosphate",
 /// "этил-гидро-фенилфосфонат" → "ethyl hydrogen phenylphosphonate".
 fn ester_readings(name: &str) -> Vec<String> {
-    const CLASSES: [(&str, &str); 6] = [("дигидрофосфат", "dihydrogen phosphate"), ("гидрофосфат", "hydrogen phosphate"), ("фосфат", "phosphate"), ("фосфит", "phosphite"), ("гидросульфат", "hydrogen sulfate"), ("сульфат", "sulfate")];
-    if name.contains(' ') || !["фосфат", "фосфит", "фосфонат", "фосфинат", "сульфат"].iter().any(|c| name.ends_with(c)) {
+    const CLASSES: [(&str, &str); 10] = [("гидросульфит", "hydrogen sulfite"), ("сульфит", "sulfite"), ("гидрокарбонат", "hydrogen carbonate"), ("карбонат", "carbonate"), ("дигидрофосфат", "dihydrogen phosphate"), ("гидрофосфат", "hydrogen phosphate"), ("фосфат", "phosphate"), ("фосфит", "phosphite"), ("гидросульфат", "hydrogen sulfate"), ("сульфат", "sulfate")];
+    if name.contains(' ') || !["фосфат", "фосфит", "фосфонат", "фосфинат", "сульфат", "сульфит", "карбонат"].iter().any(|c| name.ends_with(c)) {
         return Vec::new();
     }
     // The parts joined by hyphens outside any brackets.
@@ -572,7 +572,10 @@ fn ester_readings(name: &str) -> Vec<String> {
             if g.is_empty() {
                 tails.push(en.to_string());
             } else {
-                for x in group(g).into_iter().take(2) {
+                // ("диэтилхлорфосфат" has no group "хлор": it is the acid's.)
+                tails.extend(two_esters(&last));
+                let is_group = |x: &String| ["yl", "ylene"].iter().any(|e| x.trim_end_matches([')', ']', '}']).ends_with(e));
+                for x in group(g).into_iter().filter(is_group).take(2) {
                     tails.push(format!("{x} {en}"));
                 }
             }
@@ -580,17 +583,22 @@ fn ester_readings(name: &str) -> Vec<String> {
         }
     }
     if last.ends_with("фосфонат") || last.ends_with("фосфинат") {
-        // "фенилфенилфосфонат": the group first, then the acid with its own group.
-        let ch: Vec<(usize, char)> = last.char_indices().collect();
-        for (k, _) in ch.iter().filter(|(k, _)| last[..*k].ends_with("ил")) {
-            let (g, acid) = last.split_at(*k);
+        // "фенилфенилфосфонат", "(4-нитрофенил)фенилфосфонат": the group first, then the acid
+        // with its own group. One group and the bare acid are the acid's anion first: "фенилфосфонат
+        // натрия" is the salt of phenylphosphonic acid, but "диметилфосфонат" an ester. So they are
+        // after two groups: "бис{…}-(…)фосфонат".
+        let mut later = Vec::new();
+        let full = parts.is_empty() || parts.iter().any(|p| p.starts_with("ди") || p.starts_with("бис"));
+        for k in super::back::group_ends(&last, "ил") {
+            let (g, acid) = last.split_at(k);
             for x in group(g).into_iter().take(1) {
-                for a in readings_plain(acid).into_iter().take(1) {
-                    tails.push(format!("{x} {hyd}{a}"));
-                }
+                let one = full && matches!(acid, "фосфонат" | "фосфинат") && !["di", "tri", "bis("].iter().any(|m| x.starts_with(m));
+                let to = if one { &mut later } else { &mut tails };
+                to.extend(readings_plain(acid).into_iter().take(1).map(|a| format!("{x} {hyd}{a}")));
             }
         }
         tails.extend(readings_plain(&last).into_iter().take(1).map(|a| format!("{hyd}{a}")));
+        tails.extend(later);
     }
     let mut out = Vec::new();
     for h in &heads {
@@ -874,10 +882,148 @@ const OLD_SPELLINGS: &[(&str, &str)] = &[
     ("phosphanium", "фосфоний"), ("iodanium", "иодоний"), ("iodanium", "иодониум"),
 ];
 
+/// Whether a name could be an ester's and an anion's: one of its words ends as the anions do
+/// ("фенилацетат", "диметилсульфит", "гидрат ацетата натрия").
+pub fn ester_or_anion(name: &str) -> bool {
+    name.split(' ').any(|w| ["ат", "ит", "ата", "ита"].iter().any(|e| unclosed(w).ends_with(e)))
+}
+
+/// Usual words of acids, of their anions and of groups, for names as people type them:
+/// "изопропилацетат", "диметилфталат", "метиловый эфир метакриловой кислоты". They are read,
+/// never written.
+const USUAL: &[(&str, &str)] = &[
+    ("isoprop", "изопроп"), ("isobut", "изобут"), ("isopent", "изопент"), ("neopent", "неопент"), ("isoamyl", "изоамил"), ("amyl", "амил"), ("vinyl", "винил"), ("propargyl", "пропаргил"),
+    ("tolyl", "толил"), ("phenethyl", "фенэтил"), ("cinnamyl", "циннамил"), ("furfuryl", "фурфурил"), ("geranyl", "геранил"), ("trityl", "тритил"), ("benzhydryl", "бензгидрил"),
+    ("lauryl", "лаурил"), ("cetyl", "цетил"), ("stearyl", "стеарил"), ("glycidyl", "глицидил"), ("ethylene glycol ", "этиленгликоль"),
+    ("carbonate", "карбонат"), ("phosphate", "фосфат"), ("borate", "борат"), ("nitrate", "нитрат"), ("nitrite", "нитрит"), ("sulfite", "сульфит"), ("phosphinate", "фосфинат"),
+    ("orthoformate", "ортоформиат"), ("orthoacetate", "ортоацетат"), ("orthosilicate", "ортосиликат"),
+    ("glycinate", "глицинат"), ("alaninate", "аланинат"), ("valinate", "валинат"), ("leucinate", "лейцинат"), ("phenylalaninate", "фенилаланинат"), ("prolinate", "пролинат"),
+    ("tyrosinate", "тирозинат"), ("serinate", "серинат"), ("glutamate", "глутамат"), ("aspartate", "аспартат"),
+    ("hexol", "гексаол"), ("sulfido", "сульфидо"), ("carboxylato", "карбоксилато"),
+    ("propionate", "пропионат"), ("butyrate", "бутират"), ("isobutyrate", "изобутират"), ("valerate", "валерат"), ("isovalerate", "изовалерат"), ("pivalate", "пивалат"),
+    ("caproate", "капронат"), ("caprylate", "каприлат"), ("caprate", "капринат"), ("laurate", "лаурат"), ("laurate", "лауринат"), ("myristate", "миристат"), ("palmitate", "пальмитат"),
+    ("stearate", "стеарат"), ("oleate", "олеат"), ("linoleate", "линолеат"), ("sorbate", "сорбат"), ("crotonate", "кротонат"), ("acrylate", "акрилат"), ("methacrylate", "метакрилат"),
+    ("oxalate", "оксалат"), ("malonate", "малонат"), ("succinate", "сукцинат"), ("glutarate", "глутарат"), ("adipate", "адипат"), ("adipate", "адипинат"), ("sebacate", "себацинат"),
+    ("maleate", "малеат"), ("fumarate", "фумарат"), ("itaconate", "итаконат"), ("lactate", "лактат"), ("glycolate", "гликолат"), ("mandelate", "манделат"), ("tartrate", "тартрат"), ("citrate", "цитрат"),
+    ("pyruvate", "пируват"), ("levulinate", "левулинат"), ("acetoacetate", "ацетоацетат"), ("salicylate", "салицилат"), ("acetylsalicylate", "ацетилсалицилат"), ("gallate", "галлат"),
+    ("anthranilate", "антранилат"), ("cinnamate", "циннамат"), ("nicotinate", "никотинат"), ("isonicotinate", "изоникотинат"), ("phthalate", "фталат"), ("isophthalate", "изофталат"),
+    ("terephthalate", "терефталат"), ("tosylate", "тозилат"), ("mesylate", "мезилат"), ("triflate", "трифлат"), ("ethanethioate", "тиоацетат"),
+    ("chloroformic", "хлоругольная"), ("acetoacetic", "ацетоуксусная"), ("cyanoacetic", "циануксусная"), ("ethanethioic", "тиоуксусная"), ("methacrylic", "метакриловая"), ("crotonic", "кротоновая"), ("isobutyric", "изомасляная"),
+    ("isovaleric", "изовалериановая"), ("pivalic", "пивалиновая"), ("caprylic", "каприловая"), ("capric", "каприновая"), ("lauric", "лауриновая"), ("myristic", "миристиновая"),
+    ("sebacic", "себациновая"), ("itaconic", "итаконовая"), ("mandelic", "миндальная"), ("anthranilic", "антраниловая"), ("isonicotinic", "изоникотиновая"), ("isophthalic", "изофталевая"), ("levulinic", "левулиновая"),
+];
+
+/// The parts that names are cut into, with the English ones.
+fn parts() -> &'static super::back::Parts {
+    static P: OnceLock<super::back::Parts> = OnceLock::new();
+    P.get_or_init(|| [CHAINS, ENDINGS, GROUPS, RINGS, HYDRIDES, OLD_SPELLINGS, USUAL].concat().into_iter().map(|(en, ru)| (ru.to_string(), en.to_string())).collect())
+}
+
+/// Readings of an ester of a dibasic acid with two unlike groups, written as one word:
+/// "метилэтилкарбонат", "бутилбензилфталат".
+fn two_esters(name: &str) -> Vec<String> {
+    const DIBASIC: [&str; 17] = ["карбонат", "оксалат", "малонат", "сукцинат", "глутарат", "адипат", "адипинат", "себацинат", "малеат", "фумарат", "итаконат", "фталат", "тартрат", "диоат", "дикарбоксилат", "сульфит", "сульфат"];
+    if !DIBASIC.iter().any(|a| name.ends_with(a)) {
+        return Vec::new();
+    }
+    let acid = |a: &str| if a == "сульфат" { vec!["sulfate".to_string()] } else { super::back::pieces(a, parts()) };
+    super::back::two_groups(name, "ил", parts()).into_iter().filter(|x| !x.1.is_empty()).flat_map(|(g, a)| acid(a).into_iter().take(4).map(move |a| format!("{g} {a}"))).collect()
+}
+
+/// Reads an ester in words, "этиловый эфир 3-метилбутановой кислоты", "диэтиловый эфир
+/// щавелевой кислоты", also with the acid first, "уксусная кислота, этиловый эфир", in the
+/// English form that names the two apart: "3-methylbutanoic acid ethyl ester". The other half
+/// must be an acid: "диметиловый эфир этиленгликоля" is an ether.
+fn worded_ester_readings(name: &str) -> Vec<String> {
+    if let Some((_, en)) = [("малоновый эфир", "diethyl malonate"), ("циануксусный эфир", "ethyl cyanoacetate")].iter().find(|x| x.0 == name) {
+        return vec![en.to_string()];
+    }
+    let halves = name.split_once("овый эфир ").map(|(g, a)| (g, nominatives(a))).or_else(|| {
+        let head = name.strip_suffix("овый эфир")?;
+        let (a, g) = head.split_once(" кислота, ").map(|(a, g)| (format!("{a} кислота"), g)).or_else(|| head.split_once(" кислоты ").and_then(|(a, g)| Some((nominatives(&format!("{a} кислоты")).pop()?, g))))?;
+        Some((g, vec![a]))
+    });
+    let Some((group, acids)) = halves else {
+        let Some(head) = name.strip_suffix("овый эфир") else { return Vec::new() };
+        // "уксусноэтиловый эфир": the acid's adjective, then the group.
+        if let Some((en, g)) = ENDINGS.iter().chain(USUAL).find_map(|(en, ru)| Some((en, head.strip_prefix(ru.strip_suffix("ая")?)?.strip_prefix('о')?.trim_start_matches('-')))) {
+            return readings(g).iter().filter(|g| !g.contains(' ')).take(4).map(|g| format!("{en} acid {g} ester")).collect();
+        }
+        // An ether: "метилфениловый эфир", "дифениловый эфир".
+        let mut out: Vec<String> = super::back::two_groups(head, "ил", parts()).into_iter().filter(|x| x.1.is_empty()).map(|x| format!("{} ether", x.0)).collect();
+        out.extend(readings(head).iter().filter(|g| !g.contains(' ')).take(4).map(|g| format!("{g} ether")));
+        return out;
+    };
+    const AMINO: [&str; 16] = ["glycine", "alanine", "valine", "leucine", "serine", "threonine", "tyrosine", "tryptophan", "proline", "methionine", "cysteine", "lysine", "arginine", "histidine", "asparagine", "glutamine"];
+    let groups = readings(group);
+    let mut out = Vec::new();
+    for acid in acids.iter().flat_map(|a| readings(a)).filter(|a| a.ends_with(" acid") || AMINO.iter().any(|w| a.ends_with(w))) {
+        for g in groups.iter().filter(|g| !g.contains(' ')).take(4) {
+            out.push(format!("{acid} {g} ester"));
+        }
+    }
+    out
+}
+
+/// The name with Latin letters where Russian ones of the same shape were typed for a locant, an
+/// element or a descriptor: "1Н-индол", "(Е)-бут-2-ен", "О-метил…", "4а,8а-дигидро…",
+/// "бензо[а]пирен". No Russian letter stands beside such a letter.
+pub fn latin_letters(name: &str) -> String {
+    const SAME: [(char, char); 17] = [
+        ('А', 'A'), ('В', 'B'), ('Е', 'E'), ('К', 'K'), ('М', 'M'), ('Н', 'H'), ('О', 'O'), ('Р', 'P'), ('С', 'C'), ('Т', 'T'), ('Х', 'X'),
+        ('а', 'a'), ('е', 'e'), ('о', 'o'), ('с', 'c'), ('р', 'p'), ('х', 'x'),
+    ];
+    let ch: Vec<char> = name.chars().collect();
+    let mut out = String::with_capacity(name.len());
+    let mut k = 0;
+    while k < ch.len() {
+        let mut end = k;
+        while end < ch.len() && ch[end].is_alphabetic() {
+            end += 1;
+        }
+        let (word, before, after) = (&ch[k..end], k.checked_sub(1).map(|i| ch[i]), ch.get(end));
+        let digit = before.is_some_and(|c| c.is_ascii_digit() || "′'".contains(c));
+        // (A small letter only after a number or before "]": "о-" at the start is "ortho".)
+        let meant = match word {
+            [c] => c.is_uppercase() || digit || after == Some(&']'),
+            [a, 'Н' | 'H'] => a.is_lowercase() && digit,
+            _ => false,
+        };
+        for &c in word {
+            out.push(SAME.iter().find(|s| meant && s.0 == c).map_or(c, |s| s.1));
+        }
+        if end == k {
+            out.push(ch[k]);
+            end += 1;
+        }
+        k = end;
+    }
+    out
+}
+
+/// "п-толил", "метил-п-толуолсульфонат", "(о-нитрофенил)ацетат", "пара-": the letters for two
+/// places of a ring, as English writes them, and "н-" of an unbranched chain.
+fn ring_letters(name: &str) -> String {
+    let mut out = String::with_capacity(name.len());
+    let mut rest = name;
+    while let Some(c) = rest.chars().next() {
+        let free = out.chars().last().is_none_or(|p| "-([{ ,".contains(p));
+        let word = [("орто-", "o-"), ("мета-", "m-"), ("пара-", "p-"), ("о-", "o-"), ("м-", "m-"), ("п-", "p-"), ("н-", "n-")].iter().find(|w| free && rest.starts_with(w.0));
+        let (put, len) = word.map_or((c.to_string(), c.len_utf8()), |w| (w.1.to_string(), w.0.len()));
+        out.push_str(&put);
+        rest = &rest[len..];
+    }
+    out
+}
+
 /// English readings of a whole Russian name, for Name to Structure: the usual names first,
 /// then the name cut into parts.
 pub fn readings(name: &str) -> Vec<String> {
     let mut r = readings_one(name);
+    let lettered = ring_letters(name);
+    if lettered != name {
+        r.extend(readings_one(&lettered));
+    }
     // "-олят" is the older way to write "-олат" ("фенолят", "селенолят"): read, never written.
     if name.contains("олят") {
         for x in readings_one(&name.replace("олят", "олат")) {
@@ -890,6 +1036,18 @@ pub fn readings(name: &str) -> Vec<String> {
 }
 
 fn readings_one(name: &str) -> Vec<String> {
+    // "фенилацетат-анион", "ацетат-ион": the anion, where the name alone is an ester's too.
+    if let Some(anion) = ["-анион", " анион", "-ион", " ион"].iter().find_map(|w| name.strip_suffix(w)).filter(|a| a.ends_with("ат")) {
+        let mut r = readings_one(anion);
+        r.retain(|x| !x.contains(' '));
+        return r;
+    }
+    if name.contains(" эфир") || name.ends_with("эфир") {
+        let r = worded_ester_readings(name);
+        if !r.is_empty() {
+            return r;
+        }
+    }
     // The ester readings first, then the others: names that read before still do.
     let mut r = ester_readings(name);
     for x in readings_plain(name) {
@@ -980,7 +1138,7 @@ fn readings_core(name: &str) -> Vec<String> {
         }
     }
     // Acid halides, glued: "пиридин-2-карбонилхлорид", "бутандиоилдихлорид".
-    for (ru, en) in [("фторид", "fluoride"), ("хлорид", "chloride"), ("бромид", "bromide"), ("иодид", "iodide")] {
+    for (ru, en) in [("фторид", "fluoride"), ("хлорид", "chloride"), ("бромид", "bromide"), ("иодид", "iodide"), ("цианид", "cyanide"), ("азид", "azide")] {
         let Some(head) = name.strip_suffix(ru) else { continue };
         for (mr, me) in [("тетра", "tetra"), ("три", "tri"), ("ди", "di"), ("", "")] {
             let Some(group) = head.strip_suffix(mr).filter(|g| g.ends_with("ил")) else { continue };
@@ -994,9 +1152,15 @@ fn readings_core(name: &str) -> Vec<String> {
     if let Some(base) = ["-n-оксид", " n-оксид", "-N-оксид", " N-оксид"].iter().find_map(|w| name.strip_suffix(w)) {
         return readings(base).into_iter().map(|r| format!("{r} N-oxide")).collect();
     }
-    static P: OnceLock<super::back::Parts> = OnceLock::new();
-    let parts = P.get_or_init(|| [CHAINS, ENDINGS, GROUPS, RINGS, HYDRIDES, OLD_SPELLINGS].concat().into_iter().map(|(en, ru)| (ru.to_string(), en.to_string())).collect());
-    let mut out: Vec<String> = super::ru_common::COMMON.iter().filter(|x| x.1 == name).map(|x| x.0.to_string()).collect();
+    let parts = parts();
+    // (Names come in small letters: "бисфенол а", "гамк".)
+    static USED: OnceLock<std::collections::HashMap<String, Vec<&'static str>>> = OnceLock::new();
+    let used = USED.get_or_init(|| {
+        let mut m: std::collections::HashMap<String, Vec<&'static str>> = Default::default();
+        super::ru_common::COMMON.iter().for_each(|x| m.entry(x.1.to_lowercase()).or_default().push(x.0));
+        m
+    });
+    let mut out: Vec<String> = used.get(&name.to_lowercase()).into_iter().flatten().map(|x| x.to_string()).collect();
     if let Some(a) = name.strip_suffix(" s-кислота").or_else(|| name.strip_suffix(" S-кислота")) {
         out.extend(super::back::pieces(a, parts).into_iter().map(|p| format!("{p} S-acid")));
         return out;
@@ -1005,9 +1169,22 @@ fn readings_core(name: &str) -> Vec<String> {
         out.extend(super::back::pieces(a, parts).into_iter().map(|p| format!("{p} acid")));
         return out;
     }
+    // "бензолсульфокислота": the older word for a sulfonic acid.
+    if let Some(a) = name.strip_suffix("сульфокислота") {
+        out.extend(super::back::pieces(&format!("{a}сульфоновая"), parts).into_iter().map(|p| format!("{p} acid")));
+        return out;
+    }
     out.extend(super::back::pieces(name, parts));
-    if name.ends_with("ат") {
+    if name.ends_with("ат") || name.ends_with("нитрит") || name.ends_with("сульфит") {
+        out.extend(two_esters(name));
         out.extend(super::back::glued_ester(name, "ил", parts));
+        // "1,4-фенилендиацетат", "этилендиацетат": two places of one group.
+        if let Some((head, acid)) = name.split_once("иленди") {
+            let head = format!("{head}илен");
+            for g in super::back::pieces(&head, parts).iter().take(4) {
+                out.extend(super::back::pieces(&format!("ди{acid}"), parts).into_iter().take(4).map(|a| format!("{g} {a}")));
+            }
+        }
     }
     out
 }
@@ -1074,6 +1251,73 @@ mod back {
         assert!(crate::localname::english_readings("(E)-1,2-дифенилэтен").iter().any(|r| r.starts_with("(E)-")));
         // And in English: "triethylazanium chloride".
         assert!(crate::names::name_to_structure("triethylazanium chloride").is_some());
+    }
+
+    /// An ester is one word in Russian, as the anion of an acid is: the ester is read, and the
+    /// anion where the name is its own, is said to be the anion's, or stands in a salt.
+    #[test]
+    fn russian_esters_are_read() {
+        for (name, smiles) in [
+            ("(пропан-2-ил)ацетат", "CC(C)OC(C)=O"),
+            ("Изопропилацетат", "CC(C)OC(C)=O"),
+            ("н-бутилацетат", "CCCCOC(C)=O"),
+            ("фенилацетат", "CC(=O)Oc1ccccc1"),
+            ("(4-нитрофенил)ацетат", "CC(=O)Oc1ccc([N+]([O-])=O)cc1"),
+            ("метилфенилацетат", "COC(=O)Cc1ccccc1"),
+            ("фенилбензоат", "O=C(Oc1ccccc1)c1ccccc1"),
+            ("метилпиридин-3-карбоксилат", "COC(=O)c1cccnc1"),
+            ("(этан-1,2-диил)диацетат", "CC(=O)OCCOC(C)=O"),
+            ("1,4-фенилендиацетат", "CC(=O)Oc1ccc(OC(C)=O)cc1"),
+            ("этил-N-фенилэтанимидат", "CCOC(C)=Nc1ccccc1"),
+            ("S-этилфенилкарбамотиоат", "CCSC(=O)Nc1ccccc1"),
+            ("метил-п-толуолсульфонат", "COS(=O)(=O)c1ccc(C)cc1"),
+            ("диэтилоксалат", "CCOC(=O)C(=O)OCC"),
+            ("бутилбензилфталат", "CCCCOC(=O)c1ccccc1C(=O)OCc1ccccc1"),
+            ("метилэтилкарбонат", "CCOC(=O)OC"),
+            ("диэтилфенилмалонат", "CCOC(=O)C(c1ccccc1)C(=O)OCC"),
+            ("диэтилхлорфосфат", "CCOP(=O)(Cl)OCC"),
+            ("диметилфосфонат", "COP(=O)OC"),
+            ("диметилметилфосфонат", "COP(C)(=O)OC"),
+            ("метил-(4-нитрофенил)фенилфосфонат", "COP(=O)(Oc1ccc([N+]([O-])=O)cc1)c1ccccc1"),
+            ("фенилфосфонат натрия", "[Na+].[Na+].[O-]P([O-])(=O)c1ccccc1"),
+            ("(4-нитрофенил)фосфонат натрия", "[Na+].[Na+].[O-]P([O-])(=O)c1ccc([N+]([O-])=O)cc1"),
+            ("этилдифенилфосфинат", "CCOP(=O)(c1ccccc1)c1ccccc1"),
+            ("диметилсульфит", "COS(=O)OC"),
+            ("метилсульфит натрия", "[Na+].COS([O-])=O"),
+            ("этилнитрат", "CCO[N+]([O-])=O"),
+            ("амилнитрит", "CCCCCON=O"),
+            ("триэтилборат", "CCOB(OCC)OCC"),
+            // In words.
+            ("этиловый эфир уксусной кислоты", "CCOC(C)=O"),
+            ("уксусная кислота, этиловый эфир", "CCOC(C)=O"),
+            ("уксусноэтиловый эфир", "CCOC(C)=O"),
+            ("диэтиловый эфир щавелевой кислоты", "CCOC(=O)C(=O)OCC"),
+            ("метиловый эфир п-толуолсульфокислоты", "COS(=O)(=O)c1ccc(C)cc1"),
+            ("метилфениловый эфир", "COc1ccccc1"),
+            ("дифениловый эфир", "c1ccc(Oc2ccccc2)cc1"),
+            // Anions.
+            ("3-метилбутаноат", "CC(C)CC([O-])=O"),
+            ("2-фенилацетат", "[O-]C(=O)Cc1ccccc1"),
+            ("фенилацетат-анион", "[O-]C(=O)Cc1ccccc1"),
+            ("ацетилсалицилат", "CC(=O)Oc1ccccc1C([O-])=O"),
+            ("(4-нитрофенил)ацетат натрия", "[Na+].[O-]C(=O)Cc1ccc([N+]([O-])=O)cc1"),
+            ("метилэтилпропандиоат", "CCOC(=O)CC(=O)OC"),
+            ("этил(метил)пропандиоат натрия", "[Na+].[Na+].CCC(C)(C([O-])=O)C([O-])=O"),
+            // Other names read since then: acyl cyanides, and Russian letters typed for Latin ones.
+            ("бензоилцианид", "N#CC(=O)c1ccccc1"),
+            ("бензолгексаол", "Oc1c(O)c(O)c(O)c(O)c1O"),
+            ("2-сульфидобензоат натрия", "[Na+].[Na+].[S-]c1ccccc1C([O-])=O"),
+            ("этил-1Н-индол-3-карбоксилат", "CCOC(=O)c1c[nH]c2ccccc12"),
+            ("бисфенол А", "CC(C)(c1ccc(O)cc1)c1ccc(O)cc1"),
+        ] {
+            let want = crate::formats::expand_labels(&crate::formats::parse_smiles(smiles).unwrap());
+            // As in English, some usual words are read by the app's route only ("amyl").
+            let typed = crate::names::typed_name(name).unwrap_or_else(|_| panic!("{name} not read"));
+            for (route, d) in [("typed", Some(typed)), ("inner", crate::names::name_to_structure(name))] {
+                let Some(d) = d else { continue };
+                assert!(crate::names::same_structure(&crate::formats::expand_labels(&d), &want), "{name} ({route}): {}", crate::formats::write_smiles(&d));
+            }
+        }
     }
 
     #[test]

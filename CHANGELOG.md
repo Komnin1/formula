@@ -13,6 +13,22 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.204
+
+Name to Structure, names in Russian:
+
+- Esters are read as esters. In Russian an ester is one word, as the anion of its acid is, and about one ester in four was drawn as another compound: "(пропан-2-ил)ацетат" as the anion of 3-methylbutanoic acid, "фенилбензоат" as an anion of a biphenylcarboxylic acid. Now the compound is drawn to which Formula itself gives the typed name, and otherwise the ester: "фенилацетат", "метилфенилацетат", "(этан-1,2-диил)диацетат", "S-этилфенилкарбамотиоат".
+- The anion is still read where the name is its own ("3-метилбутаноат"), in a salt ("фенилацетат натрия") and with the word "анион" ("фенилацетат-анион").
+- Usual words of acids and groups are read: "изопропилацетат", "диметилфталат", "этиллактат", "триэтилцитрат", "дифенилкарбонат", "триэтилборат", "амилнитрит", "метилсульфит натрия". So are "о-", "м-", "п-" and "н-" before a group: "метил-п-толуолсульфонат", "н-бутилацетат".
+- Two unlike groups of one acid are read: "метилэтилкарбонат", "бутилбензилфталат".
+- Esters and ethers named in words are read: "этиловый эфир уксусной кислоты", "уксусная кислота, этиловый эфир", "метилфениловый эфир".
+- "фенилфосфонат натрия" is the salt of phenylphosphonic acid (it was drawn as the salt of an ester), and "диэтилхлорфосфат" has its chlorine atom on phosphorus.
+- Acyl cyanides ("бензоилцианид"), sulfonic acids with the older ending ("бензолсульфокислота") and abbreviations in capital letters ("ДМСО", "ТГФ") are read.
+- Russian letters typed for Latin ones of the same shape are understood: "1Н-индол", "(Е)-бут-2-ен".
+- The name of a sugar without its configuration is drawn as the English name is, as the open chain: "глюкоза".
+
+The names that Formula writes have not changed.
+
 ## 0.0.203
 
 Compound names in Russian:

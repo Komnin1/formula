@@ -190,6 +190,81 @@ pub fn typed_name(name: &str) -> Result<Doc, bool> {
     }
 }
 
+/// The English readings of a name in Russian, None where it has none. (One with a letter of that
+/// alphabet left in it has not been understood, and would be read as the same name again.)
+fn local_readings(name: &str) -> Option<Vec<String>> {
+    let mut r = crate::localname::english_readings(name);
+    if r.is_empty() {
+        return None;
+    }
+    r.retain(|r| !r.chars().any(|c| ('\u{0400}'..='\u{04FF}').contains(&c)));
+    Some(r)
+}
+
+/// The reading that is meant, with its compound. One Russian name can be read as an ester and
+/// as an anion: "фенилацетат" is phenyl acetate and the anion of phenylacetic acid,
+/// "(пропан-2-ил)ацетат" isopropyl acetate, or, joined to one word, the anion of
+/// 3-methylbutanoic acid. The compound that Formula itself gives the typed name is meant, one
+/// without a charge first; where there is none, an ester goes before an anion alone.
+fn meant_reading(name: &str, readings: &[String], reader: &dyn Fn(&str) -> Option<Doc>) -> Option<(String, Doc)> {
+    let mut left = readings.iter();
+    let (text, first) = left.by_ref().find_map(|r| reader(r).map(|d| (r.clone(), d)))?;
+    if !crate::localname::ester_or_anion(name) {
+        return Some((text, first));
+    }
+    // (An anion's name must be the typed one to the letter: "метил(этил)пропандиоат" is the
+    // anion's, "метилэтилпропандиоат" the ester's.)
+    let rank = |d: &Doc| crate::localname::written_as(name, d).map(|k| (net_charge(d) != 0, k)).filter(|r| *r != (true, 1));
+    let own = rank(&first);
+    if own == Some((false, 0)) {
+        return Some((text, first));
+    }
+    let anion = net_charge(&first) < 0;
+    let mut found = vec![(own, text, first)];
+    for r in left.take(40) {
+        if found.len() > 6 {
+            break;
+        }
+        // (Beside an uncharged first reading only its like is of interest, and beside an anion
+        // only an ester, whose name has a space.)
+        let Some(d) = r.contains(' ').then(|| reader(r)).flatten() else { continue };
+        if net_charge(&d) != 0 || found.iter().any(|f| same_structure(&f.2, &d)) {
+            continue;
+        }
+        let k = rank(&d);
+        found.push((k, r.clone(), d));
+        if k == Some((false, 0)) {
+            break;
+        }
+    }
+    let best = match (0..found.len()).filter(|&k| found[k].0.is_some()).min_by_key(|&k| found[k].0) {
+        Some(k) => k,
+        None if anion => (1..found.len()).find(|&k| ester_as_said(&found[k].1, &found[k].2)).unwrap_or(0),
+        None => 0,
+    };
+    let (_, text, d) = found.swap_remove(best);
+    Some((text, d))
+}
+
+/// Whether the ester `d` is what "group acid" says, read from a name written as one word. Not
+/// where the group is an acyl group ("ацетилсалицилат" is no anhydride), where a number in
+/// front of it is not its own ("4-phenyl butanoate", from "4-фенилбутаноат"), or where more
+/// groups were drawn than named ("methyl succinate" as the dimethyl ester).
+fn ester_as_said(reading: &str, d: &Doc) -> bool {
+    let Some((group, acid)) = reading.rsplit_once(' ') else { return false };
+    if ["oyl", "carbonyl", "sulfonyl", "sulfinyl", "acetyl", "formyl"].iter().any(|e| group.trim_end_matches([')', ']', '}']).ends_with(e)) {
+        return false;
+    }
+    let bare = group.trim_start_matches(|c: char| c.is_ascii_digit());
+    if let Some(bare) = bare.strip_prefix('-').filter(|_| bare.len() < group.len()) {
+        if name_to_structure(&format!("{bare} {acid}")).is_some_and(|e| same_structure(&e, d)) {
+            return false;
+        }
+    }
+    let own = structure_names(d).0.unwrap_or_default();
+    !["di", "tri", "tetra"].iter().any(|m| own.starts_with(&format!("{m}{group} ")))
+}
+
 /// The structure of a name as it was typed or pasted: read as it stands (`name_to_structure`,
 /// which the app's own steps use), or, where that fails, without the damage of copying.
 pub fn name_to_structure_copied(name: &str) -> Option<Doc> {
@@ -205,6 +280,16 @@ fn read_copied(name: &str, reader: &dyn Fn(&str) -> Option<Doc>) -> Option<Doc> 
 /// The same with the name as it was read in the end; no text where the compound was put
 /// together without the reader.
 fn read_copied_as(name: &str, reader: &dyn Fn(&str) -> Option<Doc>) -> Option<(Doc, String)> {
+    // A name in Russian goes the whole way in the English words that are meant.
+    let local = local_readings(name).unwrap_or_default();
+    if let Some((english, _)) = meant_reading(name, &local, reader) {
+        return read_copied_as(&english, reader);
+    }
+    // ("триэтилцитрат": what only this way reads, the esters first.)
+    let (esters, others): (Vec<&String>, Vec<&String>) = local.iter().partition(|r| r.contains(' '));
+    if let Some(x) = esters.into_iter().chain(others).take(6).find_map(|r| read_copied_as(r, reader)) {
+        return Some(x);
+    }
     crate::multiplic::typed(|| {
         let (d, text) = read_typed(name, reader)?;
         Some((crate::readstereo::settled(name, d, reader)?, text))
@@ -1162,11 +1247,8 @@ fn name_to_structure_plain(name: &str) -> Option<Doc> {
         }
     }
     // A name in Russian: read through its English readings.
-    let readings = crate::localname::english_readings(name);
-    if !readings.is_empty() {
-        // (A reading with a letter of that alphabet left in it has not been understood, and
-        // would be read as the same name again.)
-        return readings.iter().filter(|r| !r.chars().any(|c| ('\u{0400}'..='\u{04FF}').contains(&c))).find_map(|r| name_to_structure(r));
+    if let Some(readings) = local_readings(name) {
+        return meant_reading(name, &readings, &name_to_structure).map(|m| m.1);
     }
     if name.contains("hydr") {
         if let Some(d) = adduct_structure(name) {

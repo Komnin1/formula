@@ -32,12 +32,38 @@ mod back;
 /// English readings of a name typed in a language other than English (now Russian), for
 /// Name to Structure; empty for an English name.
 pub fn english_readings(name: &str) -> Vec<String> {
-    if name.chars().any(|c| ('\u{0400}'..='\u{04FF}').contains(&c)) {
-        // Only the Russian letters in lower case: "(E)", "(1S,3aR)", "1H" stay as they are.
-        let low: String = name.trim().chars().map(|c| if ('\u{0400}'..='\u{04FF}').contains(&c) { c.to_lowercase().next().unwrap_or(c) } else { c }).collect();
-        return ru::readings(&low);
+    let russian = |s: &str| s.chars().any(|c| ('\u{0400}'..='\u{04FF}').contains(&c));
+    if !russian(name) {
+        return Vec::new();
     }
-    Vec::new()
+    // Only the Russian letters in lower case: "(E)", "(1S,3aR)", "1H" stay as they are.
+    let low = |s: &str| s.chars().map(|c| if ('\u{0400}'..='\u{04FF}').contains(&c) { c.to_lowercase().next().unwrap_or(c) } else { c }).collect::<String>();
+    let name = name.trim();
+    let mut out = ru::readings(&low(name));
+    let latin = ru::latin_letters(name);
+    if latin != name && russian(&latin) {
+        for r in ru::readings(&low(&latin)) {
+            if !out.contains(&r) {
+                out.push(r);
+            }
+        }
+    }
+    out
+}
+
+/// Whether Formula itself would give the compound the name that was typed in another language
+/// (now Russian): 0 for the same name, 1 where only brackets, hyphens or spaces differ.
+pub fn written_as(name: &str, d: &crate::doc::Doc) -> Option<u8> {
+    let own = names(grammar("ru"), || crate::names::structure_names(d)).0?;
+    let plain = |s: &str| s.trim().to_lowercase().replace(['\'', '’', '`'], "′");
+    let bare = |s: &str| s.chars().filter(|c| !" -()[]{}".contains(*c)).collect::<String>();
+    let (a, b) = (plain(&ru::latin_letters(name)), plain(&own));
+    if a == b { Some(0) } else { (bare(&a) == bare(&b)).then_some(1) }
+}
+
+/// Whether a name typed in another language could be an ester's and an anion's.
+pub fn ester_or_anion(name: &str) -> bool {
+    ru::ester_or_anion(&name.to_lowercase())
 }
 
 /// How one language writes names.

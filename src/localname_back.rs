@@ -74,9 +74,9 @@ pub fn pieces(s: &str, parts: &Parts) -> Vec<String> {
     out
 }
 
-/// Readings of an ester written as one word, the group first. It ends in `yl` or a bracket,
-/// outside all brackets.
-pub fn glued_ester(name: &str, yl: &str, parts: &Parts) -> Vec<String> {
+/// Where a group can end in a name written as one word: after `yl` or a bracket, outside all
+/// brackets, and not at the end of the name.
+pub fn group_ends(name: &str, yl: &str) -> Vec<usize> {
     let mut out = Vec::new();
     let mut level = 0;
     for (k, c) in name.char_indices() {
@@ -85,10 +85,43 @@ pub fn glued_ester(name: &str, yl: &str, parts: &Parts) -> Vec<String> {
             ')' | ']' | '}' => level -= 1,
             _ => {}
         }
-        let (head, tail) = name.split_at(k + c.len_utf8());
-        if level != 0 || tail.is_empty() || !(head.ends_with(yl) || head.ends_with([')', ']', '}'])) {
-            continue;
+        let head = &name[..k + c.len_utf8()];
+        if level == 0 && head.len() < name.len() && (head.ends_with(yl) || head.ends_with([')', ']', '}'])) {
+            out.push(head.len());
         }
+    }
+    out
+}
+
+/// Two unlike groups at the start of a name written as one word, with what follows them:
+/// "метил|этил|карбонат", "метил|трет-бутил|". Each is one group: no multiplier, no number
+/// before it.
+pub fn two_groups<'a>(name: &'a str, yl: &str, parts: &Parts) -> Vec<(String, &'a str)> {
+    let mut ends = group_ends(name, yl);
+    ends.push(name.len());
+    let group = |g: &str| -> Option<String> {
+        let g = g.strip_prefix('-').unwrap_or(g);
+        let inner = g.strip_prefix(['(', '[', '{']).and_then(|h| h.strip_suffix([')', ']', '}'])).unwrap_or(g);
+        let many = ["di", "tri", "tetra", "bis", "tris"].iter().any(|m| inner == g && pieces(g, parts).first().is_some_and(|r| r.starts_with(m)));
+        (!g.starts_with(|c: char| c.is_ascii_digit()) && !many).then(|| pieces(inner, parts)).and_then(|r| r.into_iter().find(|x| x.ends_with("yl")))
+    };
+    let mut out = Vec::new();
+    for (i, &a) in ends.iter().enumerate() {
+        for &b in &ends[i + 1..] {
+            if let (Some(x), Some(y)) = (group(&name[..a]), group(&name[a..b])) {
+                out.push((format!("{x} {y}"), name[b..].trim_start_matches('-')));
+            }
+        }
+    }
+    out
+}
+
+/// Readings of an ester written as one word, the group first. It ends in `yl` or a bracket,
+/// outside all brackets.
+pub fn glued_ester(name: &str, yl: &str, parts: &Parts) -> Vec<String> {
+    let mut out = Vec::new();
+    for k in group_ends(name, yl) {
+        let (head, tail) = name.split_at(k);
         let tail = tail.strip_prefix('-').unwrap_or(tail);
         // A group in brackets is written without them in English: "[(9Z)-…-3-ил]бензоат" →
         // "(9Z)-…-3-yl benzoate".
