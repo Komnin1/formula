@@ -13,6 +13,38 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.205
+
+Compound names in Russian:
+
+- An ester has a space before its acid where the name of the acid begins with a number, a letter for one, a bracket or a configuration: "этил 3-метилбутаноат", "диметил N-цианокарбонимидодитиоат", "диметил (4-хлорфенил)фосфонат" (there was a hyphen). Other esters stay one word: "метилацетат", "(пропан-2-ил)ацетат".
+- Water stands after the name of the salt or compound: "хлорид железа(II) дигидрат", "сульфат меди(II) пентагидрат", "гидрохлорид пиридин-2-амина дигидрат" (was "дигидрат хлорида железа(II)").
+- Esters that were left in English have Russian names: nitrates and nitrites ("этилнитрат", "этилнитрит"), carbonates ("метил-этил-карбонат", "ди(пиридин-2-ил)карбонат"), phosphinates ("этилметил(фенил)фосфинат"), esters of one acid with two alcohols ("метилэтилпропандиоат"), and esters of hydroquinones, catechols and resorcinols that carry other groups ("(2-хлор-1,4-фенилен)диацетат").
+- So have salts of amides, phosphanides and phosphinic acids ("N-(пропан-2-ил)пропан-2-аминид лития", "дифенилфосфанид лития", "дифенилфосфинат натрия"), phosphinic amides ("P,P-диметилфосфинамид"), arynes ("1,2-дидегидробензол") and azoxy compounds ("(Z)-дифенилдиазеноксид").
+- Compounds with the usual ring names adamantane, cubane, perylene, fluoranthene, pentacene and the like have Russian names ("1-бромадамантан", "8-метилфлуорантен"), and so have fused rings with several letters in their name ("7H-бензо[de]антрацен-7-он"), rings with a bridge ("1,4-дигидро-1,4-эпоксинафталин"), more ring prefixes ("фенантро", "изоиндоло", "хинолизино", "оксирено"), sulfanes ("диметилтрисульфан"), cyanamides, hydroxylamines, phosphinic, borinic and dithiocarboxylic acids ("дифенилфосфиновая кислота", "дифенилбориновая кислота", "бензолкарбодитиовая кислота").
+- Two like groups of an ester have one pair of brackets: "ди(пропан-2-ил)фосфонат", "ди(додецил)бутандиоат" (was "[ди(пропан-2-ил)]фосфонат").
+- The chloride of a thiophosphinic acid is left in English: it was written as one word that does not exist.
+
+Compound names in all languages:
+
+- Acetic acid and what is named after it have numbers where the carbon atom has a configuration: "(2S)-2-hydroxy-2-phenylacetic acid" (was "(S)-hydroxy(phenyl)acetic acid"), "ethyl (2E)-2-(hydroxyimino)acetate", "(2S)-2-hydroxy-2-phenylacetonitrile". Without a configuration the names stay as they were: "difluoroacetic acid".
+
+Name to Structure, names in Russian:
+
+- Older and spoken names are read: "метиловый спирт", "уксусный альдегид", "метилэтилкетон", "диметиловый эфир этиленгликоля", "оксим ацетона", "хлористый метил", "четыреххлористый углерод", "бензилхлорид", "окись этилена", "перекись бензоила", "п-крезол", "фурфурол", "йодоформ", "сахарин", "меламин", "ацетоуксусный эфир".
+- Usual names are read with groups on them: "4-нитроанизол", "4-нитрокоричная кислота", "5-фторурацил", "7-гидрокси-4-метилкумарин", "2-меркаптобензотиазол", "4-морфолинобензальдегид", "дифенилкарбинол". "окси" may stand for "гидрокси": "п-оксибензойная кислота".
+- Names with "адамантан", "перилен", "бензо[de]…", "эпокси" and "метано" in a ring, oxides of rings ("3-бромпиридин-1-оксид") and esters of more acids of phosphorus, sulfur and boron ("диэтилфосфорохлоридат", "диметилфенилборонат") are read.
+- So are the names of what is made of an acid, "хлорангидрид бензойной кислоты", "диметиламид муравьиной кислоты", "нитрил акриловой кислоты", "натриевая соль уксусной кислоты", "дихлорангидрид фенилфосфоновой кислоты", "янтарный ангидрид", and of salts and compounds of metals, "солянокислый анилин", "уксуснокислый натрий", "метилат натрия", "н-бутиллитий", "метилмагнийбромид".
+- Salts may have the cation first, as pharmacists write them: "натрия хлорид", "меди(II) сульфат пентагидрат", "анилина гидрохлорид".
+- More of the names that Formula itself writes are read back: metal complexes ("гексацианидоферрат(II)"), compounds of two parts ("1-бензофуран—трифторид бора (1/1)"), salts of two metals ("бутандиоат калия-натрия") and names with hydrogen behind a number ("…пирроло[3,4-b]индол-1,3(2H,3aH)-дион").
+- Esters of groups with several places, such as the acetates of sugars ("(…оксан-3,4,5-триил)триацетат"), are read in a second or two. Some took half a minute.
+- Esters with a hyphen and salts with the water in front are read as before.
+
+Name to Structure:
+
+- Compounds named after an acid are read: "benzoic acid chloride", "acetic acid dimethylamide", "butyric acid nitrile", "adipic acid dichloride", "succinic acid imide".
+- "1,1′-Oxybis(pentafluorobenzene)" and other names of two rings whose places are all taken are drawn as the one compound they are, not with open positions. "1,1′-Oxybis(dichlorobenzene)" stands for 21 compounds, not for 15.
+
 ## 0.0.204
 
 Name to Structure, names in Russian:

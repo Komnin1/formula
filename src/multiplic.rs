@@ -1800,7 +1800,11 @@ fn attachments(unit: &Doc, unit_text: &str, locant: Option<&str>) -> (Option<usi
             let (loc, text) = lower_nitrogen(&loc, &text);
             // (Enclosing marks aside: "tert-butoxydimethylsilane" and "(tert-butoxy)di(methyl)silane".)
             let flat = |t: &str| t.chars().filter(|c| !matches!(c, '(' | ')' | '[' | ']' | '{' | '}')).collect::<String>();
-            if !flat(&text).eq_ignore_ascii_case(&flat(unit_text)) {
+            // (Or its groups in another order than Formula's, where the name has no numbers:
+            // "dimethyl(ethoxy)silane".)
+            let letters = |t: &str| { let mut l: Vec<char> = flat(t).to_lowercase().chars().collect(); l.sort_unstable(); l };
+            let reordered = || locant.is_none() && reading_typed() && !unit_text.contains(|c: char| c.is_ascii_digit()) && letters(&text) == letters(unit_text);
+            if !flat(&text).eq_ignore_ascii_case(&flat(unit_text)) && !reordered() {
                 continue;
             }
             match locant {

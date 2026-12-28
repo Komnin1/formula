@@ -1033,6 +1033,19 @@ fn site_places(s: &str, at: usize, base: &Doc, alone: bool) -> Tried<Vec<Vec<usi
         }
         out.truncate(1);
     }
+    // The numbers put on two like units may lead to every atom of the second ring and only to
+    // half of the first, whose atoms are alike in pairs. With several groups on a ring the
+    // others count as well: "oxybis(pentafluorobenzene)" leaves nothing open.
+    if !alone {
+        for list in &mut out {
+            let known: Vec<Known> = list.iter().map(|&i| Known::new(put(base, i))).collect();
+            let own = list.first().map(|&i| system[i]);
+            let others = (0..base.atoms.len()).filter(|&i| in_ring(i) && Some(system[i]) == own && !list.contains(&i) && room(base, i) >= 1);
+            let like: Vec<usize> = others.filter(|&i| { let k = Known::new(put(base, i)); known.iter().any(|x| x.same(&k)) }).collect();
+            list.extend(like);
+            list.sort_unstable();
+        }
+    }
     if units != out.len() { Err(Fail::Missing) } else { Ok(out) }
 }
 

@@ -157,6 +157,10 @@ fn a_name_that_says_its_places_is_drawn_as_before() {
         "methylenedicyclohexane-4,1-diyl diisocyanate",
         "(4-bromobenzyl)pyridinium chloride",
         "phenacylpyridinium chloride",
+        // Every place of both rings is taken.
+        "1,1'-oxybis(pentafluorobenzene)",
+        "4,4'-oxybis(tetrafluoropyridine)",
+        "1,1'-methylenebis(pentachlorobenzene)",
     ] {
         let d = drawn(n);
         assert!(!any(&d), "{n}");

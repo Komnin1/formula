@@ -11640,7 +11640,7 @@ fn names_in_other_styles_keep_their_configuration() {
         ("(E)\u{2010}1\u{2010}chloro\u{2010}4\u{2010}(prop\u{2010}1\u{2010}en\u{2010}1\u{2010}yl)benzene", "1-chloro-4-[(1E)-prop-1-en-1-yl]benzene"),
         // Before the first word of an ester's name, for the acid.
         ("(E)-ethyl but-2-enoate", "ethyl (2E)-but-2-enoate"),
-        ("(2E)-Ethyl 2-(4-oxo-3-phenylthiazolidin-5-ylidene)acetate", "ethyl (E)-(4-oxo-3-phenyl-1,3-thiazolidin-5-ylidene)acetate"),
+        ("(2E)-Ethyl 2-(4-oxo-3-phenylthiazolidin-5-ylidene)acetate", "ethyl (2E)-2-(4-oxo-3-phenyl-1,3-thiazolidin-5-ylidene)acetate"),
         ("(1S*,6S*)-Ethyl 2-oxo-3-oxabicyclo[4.2.0]oct-7-ene-8-carboxylate", "rel-ethyl (1R,6R)-2-oxo-3-oxabicyclo[4.2.0]oct-7-ene-8-carboxylate"),
         ("(1R,2S)-2-methylcyclohexyl (E)-but-2-enoate", "(1R,2S)-2-methylcyclohexyl (2E)-but-2-enoate"),
         // Salts and esters of polyols, which are put together from parts.
@@ -12044,7 +12044,7 @@ fn names_built_on_amino_acids() {
         // A glycine with D or L has its group on the carbon atom; the letter is found from
         // the structure.
         ("L-allylglycine", "(2S)-2-aminopent-4-enoic acid"),
-        ("D-phenylglycine", "(R)-amino(phenyl)acetic acid"),
+        ("D-phenylglycine", "(2R)-2-amino-2-phenylacetic acid"),
         ("D-penicillamine", "(2S)-2-amino-3-methyl-3-sulfanylbutanoic acid"),
         // Racemates.
         ("methyl DL-valinate", "rac-methyl (2R)-2-amino-3-methylbutanoate"),
@@ -12182,7 +12182,7 @@ fn places_on_amino_acids() {
         ("α-methyl-L-proline", "(2S)-2-methylpyrrolidine-2-carboxylic acid"),
         ("α-methyl-DL-phenylalanine", "rac-(2R)-2-amino-2-methyl-3-phenylpropanoic acid"),
         ("2-methylalanine", "2-amino-2-methylpropanoic acid"),
-        ("2-(4-fluorophenyl)-D-glycine", "(R)-amino(4-fluorophenyl)acetic acid"),
+        ("2-(4-fluorophenyl)-D-glycine", "(2R)-2-amino-2-(4-fluorophenyl)acetic acid"),
         // Letter locants of the other nitrogen atoms.
         ("Nω-nitro-L-arginine", "(2S)-2-amino-5-[(N-nitrocarbamimidoyl)amino]pentanoic acid"),
         ("Nτ-benzyl-L-histidine", "(2S)-2-amino-3-(1-benzyl-1H-imidazol-4-yl)propanoic acid"),
@@ -13118,7 +13118,8 @@ fn imidates_and_imidoyl_halides_are_named_by_class() {
         ("CCSC(Cl)=Nc1ccccc1", "ethyl N-phenylcarbonochloridimidothioate"),
         ("BrC(Br)=NNc1ccccc1", "N-phenylcarbonohydrazonoyl dibromide"),
         // A carboxylic ester and an amide are senior.
-        ("CCOC(=O)C(C#N)=NOC", "ethyl (Ξ)-cyano(methoxyimino)acetate"),
+        // (With a configuration on acetic acid's carbon atom the numbers are cited.)
+        ("CCOC(=O)C(C#N)=NOC", "ethyl (2Ξ)-2-cyano-2-(methoxyimino)acetate"),
         ("NC(=O)C(C#N)=NOCC", "(2Ξ)-2-cyano-2-(ethoxyimino)acetamide"),
         // The groups as prefixes.
         ("OC(=O)c1cccc(C(=N)OCC)c1", "3-(C-ethoxycarbonimidoyl)benzoic acid"),
@@ -13178,8 +13179,8 @@ fn older_names_of_imidic_acid_derivatives_are_read() {
 fn imidates_in_russian() {
     let g = crate::localname::grammar("ru");
     for (smiles, want) in [
-        ("CCOC(CC)=Nc1ccccc1", "этил-N-фенилпропанимидат"),
-        ("CSC(CC)=Nc1ccccc1", "метил-N-фенилпропанимидотиоат"),
+        ("CCOC(CC)=Nc1ccccc1", "этил N-фенилпропанимидат"),
+        ("CSC(CC)=Nc1ccccc1", "метил N-фенилпропанимидотиоат"),
         ("ClC(Cl)=Nc1ccccc1", "N-фенилкарбонимидоилдихлорид"),
         ("Cl/C(c1ccccc1)=N\\O", "(Z)-N-гидроксибензолкарбоксимидоилхлорид"),
     ] {
@@ -14119,5 +14120,53 @@ fn like_groups_cited_by_their_configuration() {
         for seed in [3, 8] {
             assert_eq!(names::structure_names(&reordered(&d, seed)).0.as_deref(), Some(name), "{name} in another order of its atoms");
         }
+    }
+}
+
+/// Acetic acid needs no numbers for its groups, unless its carbon atom has a configuration.
+#[test]
+fn acetic_acid_with_a_configuration_has_numbers() {
+    for (smiles, want, older) in [
+        ("OC(=O)C(F)F", "difluoroacetic acid", "2,2-difluoroacetic acid"),
+        ("OC(=O)COc1ccccc1", "phenoxyacetic acid", "2-phenoxyacetic acid"),
+        ("O[C@@H](c1ccccc1)C(O)=O", "(2S)-2-hydroxy-2-phenylacetic acid", "(S)-hydroxy(phenyl)acetic acid"),
+        ("O[C@@H](c1ccccc1)C(=O)OC", "methyl (2S)-2-hydroxy-2-phenylacetate", "methyl (S)-hydroxy(phenyl)acetate"),
+        ("[Na+].O[C@@H](c1ccccc1)C(=O)[O-]", "sodium (2S)-2-hydroxy-2-phenylacetate", "sodium (S)-hydroxy(phenyl)acetate"),
+        ("O[C@@H](c1ccccc1)C#N", "(2S)-2-hydroxy-2-phenylacetonitrile", "(S)-hydroxy(phenyl)acetonitrile"),
+        ("O[C@@H](c1ccccc1)C=O", "(2S)-2-hydroxy-2-phenylacetaldehyde", "(S)-hydroxy(phenyl)acetaldehyde"),
+        ("OC(=O)C(=NO)c1ccccc1", "(2Ξ)-2-(hydroxyimino)-2-phenylacetic acid", "(Ξ)-(hydroxyimino)(phenyl)acetic acid"),
+        ("CCOC(=O)C=C1NC(=O)CS1", "ethyl (2Ξ)-2-(4-oxo-1,3-thiazolidin-2-ylidene)acetate", "ethyl (Ξ)-(4-oxo-1,3-thiazolidin-2-ylidene)acetate"),
+        ("O=C(N1CCC[C@H]1C(O)=O)[C@@H](O)c1ccccc1", "(2S)-1-[(2S)-2-hydroxy-2-phenylacetyl]pyrrolidine-2-carboxylic acid", "(2S)-1-[(S)-hydroxy(phenyl)acetyl]pyrrolidine-2-carboxylic acid"),
+        // One atom alone has no number to cite.
+        ("O[C@@H](c1ccccc1)c1ccc(Cl)cc1", "(S)-(4-chlorophenyl)(phenyl)methanol", "(S)-(4-chlorophenyl)(phenyl)methanol"),
+    ] {
+        let d = formats::parse_smiles(smiles).unwrap();
+        assert_eq!(names::structure_names(&d).0.as_deref(), Some(want), "{smiles}");
+        for name in [want, older] {
+            let back = names::name_to_structure(name).unwrap_or_else(|| panic!("{name} is not read"));
+            assert!(names::same_structure(&formats::expand_labels(&back), &d), "{name}");
+        }
+    }
+}
+
+/// Compounds named after an acid, "benzoic acid chloride", as they stand in older texts.
+#[test]
+fn compounds_named_after_an_acid_are_read() {
+    for (name, smiles) in [
+        ("benzoic acid chloride", "O=C(Cl)c1ccccc1"),
+        ("p-toluenesulfonic acid chloride", "Cc1ccc(cc1)S(=O)(=O)Cl"),
+        ("adipic acid dichloride", "O=C(Cl)CCCCC(=O)Cl"),
+        ("acetic acid dimethylamide", "CN(C)C(C)=O"),
+        ("oxalic acid diamide", "NC(=O)C(N)=O"),
+        ("butyric acid nitrile", "CCCC#N"),
+        ("malonic acid dinitrile", "N#CCC#N"),
+        ("isonicotinic acid hydrazide", "NNC(=O)c1ccncc1"),
+        ("succinic acid imide", "O=C1CCC(=O)N1"),
+        ("phthalic acid anhydride", "O=C1OC(=O)c2ccccc12"),
+        ("maleic acid anhydride", "O=C1OC(=O)C=C1"),
+    ] {
+        let want = formats::expand_labels(&formats::parse_smiles(smiles).unwrap());
+        let d = names::typed_name(name).unwrap_or_else(|_| panic!("{name} is not read"));
+        assert!(names::same_structure(&formats::expand_labels(&d), &want), "{name}: {}", formats::write_smiles(&d));
     }
 }

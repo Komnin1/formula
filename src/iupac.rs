@@ -28455,7 +28455,10 @@ impl<'a> Namer<'a> {
         // Groups on N and on carbon together keep all locants: "N-methyl-1-phenylmethanamine".
         let mixed = nb.prefixes.iter().any(|p| is_n_loc(&p.0)) && nb.prefixes.iter().any(|p| !is_n_loc(&p.0));
         // (All numbers or none, P-14.3.3: "6-methylbenzene-1,2,3,4,5-pentol".)
-        let omit = parent.omit_prefix_locants || (!has_locants(&parent.text) && self.locants_needless(&nb));
+        // (Not where that place has a configuration, whose descriptor needs the number: "ethyl
+        // (2E)-2-(hydroxyimino)acetate", "(2R)-2-hydroxy-2-phenylacetic acid", P-14.3.3.)
+        let marked = !stereo.is_empty() && nb.atoms.len() > 1 && !nb.principal.is_empty();
+        let omit = parent.omit_prefix_locants || (!has_locants(&parent.text) && !marked && self.locants_needless(&nb));
         // (The parent of an "ide" anion keeps them: the centre's own locant follows in the name,
         // "1-cyanoethan-1-ide".)
         let omit = omit && !(NO_SUFFIX.with(|c| c.get()) && nb.atoms.len() > 1);
@@ -31540,6 +31543,17 @@ impl<'a> Namer<'a> {
                 None => name,
             })
         };
+        // The groups on an acyl group of two carbon atoms have one place only, "(chloroacetyl)"
+        // (P-14.3.4.6). With a configuration there the number is needed, as in the acid's own
+        // name: "[(2R)-2-hydroxy-2-phenylacetyl]".
+        let placed = |rest: &[(String, String)], one_place: bool, base: &str| {
+            let short = fin(format!("({}{})", assemble_list(rest, one_place), base))?;
+            let (mark, _) = split_descriptors(strip_paren(&short));
+            if one_place && n == 2 && !mark.is_empty() && !mark.contains(|c: char| c.is_ascii_digit()) {
+                return fin(format!("({}{})", assemble_list(rest, false), base));
+            }
+            Some(short)
+        };
         // The groups on the nitrogen of an "N-methylanilino" group on the first carbon, each by
         // its own name: "methyl(phenyl)" for "[methyl(phenyl)carbamoyl]".
         let amine_groups = |r: &str| -> Option<String> {
@@ -31714,7 +31728,7 @@ impl<'a> Namer<'a> {
             // "[chloro(oxo)acetyl]" (P-14.3.4.6, P-65.1.7.4.2). An amide has its nitrogen
             // besides, and there they keep their numbers: "2-chloroacetamido".
             let one_place = on_n.is_empty() && (n == 1 || (n == 2 && self.may_omit() && !PLACES_HERE.with(|c| c.get())));
-            return fin(format!("({}{})", assemble_list(&rest, one_place), base));
+            return placed(&rest, one_place, &base);
         }
         // The groups of the imidic and hydrazonic acids on a ring: "(C-hydroxycarbonimidoyl)",
         // "(C,N-dihydroxycarbonimidoyl)", "(C-hydroxycarbonohydrazonoyl)" (P-65.1.3.1.2,
@@ -31815,7 +31829,7 @@ impl<'a> Namer<'a> {
                 return fin(format!("({})", base));
             }
             let one_place = on_n.is_empty() && (n == 1 || (n == 2 && self.may_omit() && !PLACES_HERE.with(|c| c.get())));
-            return fin(format!("({}{})", assemble_list(&rest, one_place), base));
+            return placed(&rest, one_place, &base);
         }
         // Common short names.
         let chiral = chain.iter().any(|c| self.desc.centres.contains_key(c));

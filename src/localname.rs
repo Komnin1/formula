@@ -20,6 +20,8 @@ use std::sync::RwLock;
 pub mod ru;
 #[path = "localname_ru_common.rs"]
 mod ru_common;
+#[path = "localname_ru_typed.rs"]
+mod ru_typed;
 #[path = "localname_latin.rs"]
 pub mod latin;
 #[path = "localname_asia.rs"]
@@ -36,13 +38,11 @@ pub fn english_readings(name: &str) -> Vec<String> {
     if !russian(name) {
         return Vec::new();
     }
-    // Only the Russian letters in lower case: "(E)", "(1S,3aR)", "1H" stay as they are.
-    let low = |s: &str| s.chars().map(|c| if ('\u{0400}'..='\u{04FF}').contains(&c) { c.to_lowercase().next().unwrap_or(c) } else { c }).collect::<String>();
     let name = name.trim();
-    let mut out = ru::readings(&low(name));
+    let mut out = ru::readings(&spelled(name));
     let latin = ru::latin_letters(name);
     if latin != name && russian(&latin) {
-        for r in ru::readings(&low(&latin)) {
+        for r in ru::readings(&spelled(&latin)) {
             if !out.contains(&r) {
                 out.push(r);
             }
@@ -51,14 +51,31 @@ pub fn english_readings(name: &str) -> Vec<String> {
     out
 }
 
+/// English readings of a Russian name of an older or a spoken kind ("метиловый спирт",
+/// "хлорангидрид бензойной кислоты"), for a name that `english_readings` leads nowhere with.
+pub fn typed_readings(name: &str) -> Vec<String> {
+    if !name.chars().any(|c| ('\u{0400}'..='\u{04FF}').contains(&c)) {
+        return Vec::new();
+    }
+    ru_typed::readings(&spelled(&ru::latin_letters(name.trim())))
+}
+
+/// A Russian name as the tables have it: its Russian letters small ("(E)", "(1S,3aR)" and "1H"
+/// stay as they are), "е" for "ё", "иод" for "йод".
+fn spelled(name: &str) -> String {
+    let low: String = name.chars().map(|c| if ('\u{0400}'..='\u{04FF}').contains(&c) { c.to_lowercase().next().unwrap_or(c) } else { c }).collect();
+    low.replace('ё', "е").replace("йод", "иод")
+}
+
 /// Whether Formula itself would give the compound the name that was typed in another language
 /// (now Russian): 0 for the same name, 1 where only brackets, hyphens or spaces differ.
 pub fn written_as(name: &str, d: &crate::doc::Doc) -> Option<u8> {
     let own = names(grammar("ru"), || crate::names::structure_names(d)).0?;
-    let plain = |s: &str| s.trim().to_lowercase().replace(['\'', '’', '`'], "′");
+    let plain = |s: &str| spelled(s.trim()).to_lowercase().replace(['\'', '’', '`'], "′");
     let bare = |s: &str| s.chars().filter(|c| !" -()[]{}".contains(*c)).collect::<String>();
+    // (Formula wrote "этил-3-метилбутаноат" up to 0.0.204: a hyphen for the space.)
     let (a, b) = (plain(&ru::latin_letters(name)), plain(&own));
-    if a == b { Some(0) } else { (bare(&a) == bare(&b)).then_some(1) }
+    if a == b || a.replace(' ', "-") == b.replace(' ', "-") { Some(0) } else { (bare(&a) == bare(&b)).then_some(1) }
 }
 
 /// Whether a name typed in another language could be an ester's and an anion's.
@@ -372,6 +389,8 @@ pub struct Lexicon {
     join: fn(&mut String, &str),
     /// Finishes a word after its last part.
     ending: fn(String) -> String,
+    /// Whether the letters of fused rings stay as they are.
+    fused: bool,
 }
 
 impl Lexicon {
@@ -391,11 +410,16 @@ impl Lexicon {
             }
         }
         let longest = parts.keys().map(|k| k.len()).max().unwrap_or(0);
-        Lexicon { parts, longest, join, ending: |w| w }
+        Lexicon { parts, longest, join, ending: |w| w, fused: false }
     }
 
     pub fn ending(self, ending: fn(String) -> String) -> Self {
         Lexicon { ending, ..self }
+    }
+
+    /// Several letters of a fusion descriptor stay as they are: "бензо[de]антрацен".
+    pub fn fused(self) -> Self {
+        Lexicon { fused: true, ..self }
     }
 
     /// A run of letters cut into the fewest parts, the first as long as possible.
@@ -451,7 +475,8 @@ impl Lexicon {
             let before = from.checked_sub(1).map(|k| ch[k]);
             let after = ch.get(i).copied();
             // Letters of fusion descriptors ("[2,3-b]") and locants ("4a", "8aH").
-            let locant = w.len() == 1
+            let locant = self.fused && (fusion_letters(&w, before, after) || (w == "s" || w == "as") && ch[i..].starts_with(&['-', 'i', 'n', 'd', 'a', 'c']))
+                || w.len() == 1
                 && (before.is_some_and(|c| c.is_ascii_digit() || c == '′')
                     || (before.is_none_or(|c| "-,[:′".contains(c)) && after.is_none_or(|c| "],-:′′″".contains(c)) && s.contains('[')));
             if locant {
@@ -462,6 +487,17 @@ impl Lexicon {
         }
         Some(out)
     }
+}
+
+/// Whether a run of letters names several sides of a ring in a fusion descriptor: "[de]",
+/// "[4,3,2-gh]", "[3,4,5,6-ija]", "[4,5-bcd:1,2-c′]". Such letters follow each other.
+pub fn fusion_letters(run: &str, before: Option<char>, after: Option<char>) -> bool {
+    let r = run.as_bytes();
+    r.len() > 1
+        && r.iter().all(u8::is_ascii_lowercase)
+        && r.windows(2).all(|p| p[0].abs_diff(p[1]) == 1 || p.contains(&b'a'))
+        && before.is_some_and(|c| "[-,:′".contains(c))
+        && after.is_some_and(|c| "],:′".contains(c))
 }
 
 /// Put a piece of a name in brackets, of the kind that follows those inside it: ( ), [ ], { }.

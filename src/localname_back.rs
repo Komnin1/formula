@@ -28,6 +28,20 @@ fn cuts<'a>(w: &str, parts: &'a Parts) -> Vec<Vec<&'a str>> {
     let mut out = Vec::new();
     go(w, parts, &mut Vec::new(), &mut out);
     out.sort_by_key(|c| c.len());
+    // ("phenyl" and "phen" + "yl" are one reading, "tetraphenyl" and "tetraphen(e)" + "yl" too.)
+    let mut seen = std::collections::HashSet::new();
+    out.retain(|c| {
+        let mut name = String::new();
+        for p in c {
+            if let Some(stem) = name.strip_suffix("(e)").map(str::len) {
+                let drop = p.starts_with(|c: char| "aeiouy".contains(c));
+                name.truncate(stem);
+                name.push_str(if drop { "" } else { "e" });
+            }
+            name.push_str(p);
+        }
+        seen.insert(name)
+    });
     out.truncate(16);
     out
 }
@@ -50,6 +64,11 @@ pub fn pieces(s: &str, parts: &Parts) -> Vec<String> {
             continue;
         }
         let w: String = ch[from..i].iter().collect();
+        // Several sides of a ring: "бензо[de]антрацен".
+        if super::fusion_letters(&w, from.checked_sub(1).map(|k| ch[k]), ch.get(i).copied()) || w == "as" && ch.get(i) == Some(&'-') {
+            out.iter_mut().for_each(|o| o.push_str(&w));
+            continue;
+        }
         let mut next = Vec::new();
         for c in cuts(&w, parts) {
             for o in &out {

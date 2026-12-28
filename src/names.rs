@@ -193,12 +193,27 @@ pub fn typed_name(name: &str) -> Result<Doc, bool> {
 /// The English readings of a name in Russian, None where it has none. (One with a letter of that
 /// alphabet left in it has not been understood, and would be read as the same name again.)
 fn local_readings(name: &str) -> Option<Vec<String>> {
+    // (The parts of a mixture are read one by one.)
+    if name.contains('—') {
+        return None;
+    }
     let mut r = crate::localname::english_readings(name);
     if r.is_empty() {
         return None;
     }
     r.retain(|r| !r.chars().any(|c| ('\u{0400}'..='\u{04FF}').contains(&c)));
     Some(r)
+}
+
+/// The English readings of a Russian name of an older or a spoken kind: "метиловый спирт".
+fn typed_readings(name: &str) -> Vec<String> {
+    if name.contains('—') {
+        return Vec::new();
+    }
+    let mut r = crate::localname::typed_readings(name);
+    r.retain(|r| !r.chars().any(|c| ('\u{0400}'..='\u{04FF}').contains(&c)));
+    r.truncate(40);
+    r
 }
 
 /// The reading that is meant, with its compound. One Russian name can be read as an ester and
@@ -208,13 +223,33 @@ fn local_readings(name: &str) -> Option<Vec<String>> {
 /// without a charge first; where there is none, an ester goes before an anion alone.
 fn meant_reading(name: &str, readings: &[String], reader: &dyn Fn(&str) -> Option<Doc>) -> Option<(String, Doc)> {
     let mut left = readings.iter();
-    let (text, first) = left.by_ref().find_map(|r| reader(r).map(|d| (r.clone(), d)))?;
     if !crate::localname::ester_or_anion(name) {
-        return Some((text, first));
+        return left.find_map(|r| reader(r).map(|d| (r.clone(), d)));
     }
     // (An anion's name must be the typed one to the letter: "метил(этил)пропандиоат" is the
     // anion's, "метилэтилпропандиоат" the ester's.)
     let rank = |d: &Doc| crate::localname::written_as(name, d).map(|k| (net_charge(d) != 0, k)).filter(|r| *r != (true, 1));
+    // The esters are looked at first, and one of exactly the typed name is taken at once: as one
+    // word, "{…cyclopentane-1,2,3-triyl}tribenzoate" is tried as every kind of multiplied parent,
+    // for many seconds.
+    let mut esters: Vec<(&String, Option<Doc>)> = Vec::new();
+    if readings.first().is_some_and(|r| !r.contains(' ')) {
+        for r in readings.iter().filter(|r| r.contains(' ')).take(40) {
+            let d = reader(r);
+            if let Some(d) = d.as_ref().filter(|d| net_charge(d) == 0 && counted_ester(r) || rank(d) == Some((false, 0))) {
+                return Some((r.clone(), d.clone()));
+            }
+            esters.push((r, d));
+            if esters.iter().filter(|e| e.1.is_some()).count() > 6 {
+                break;
+            }
+        }
+    }
+    let mut known = |r: &String| match esters.iter().position(|e| e.0 == r) {
+        Some(k) => esters.swap_remove(k).1,
+        None => reader(r),
+    };
+    let (text, first) = left.by_ref().find_map(|r| known(r).map(|d| (r.clone(), d)))?;
     let own = rank(&first);
     if own == Some((false, 0)) {
         return Some((text, first));
@@ -227,7 +262,7 @@ fn meant_reading(name: &str, readings: &[String], reader: &dyn Fn(&str) -> Optio
         }
         // (Beside an uncharged first reading only its like is of interest, and beside an anion
         // only an ester, whose name has a space.)
-        let Some(d) = r.contains(' ').then(|| reader(r)).flatten() else { continue };
+        let Some(d) = r.contains(' ').then(|| known(r)).flatten() else { continue };
         if net_charge(&d) != 0 || found.iter().any(|f| same_structure(&f.2, &d)) {
             continue;
         }
@@ -246,13 +281,24 @@ fn meant_reading(name: &str, readings: &[String], reader: &dyn Fn(&str) -> Optio
     Some((text, d))
 }
 
+/// Whether a name counts as many acids as its group has places, as only an ester's does:
+/// "propane-1,2,3-triyl triacetate".
+fn counted_ester(name: &str) -> bool {
+    let Some((group, acid)) = name.rsplit_once(' ') else { return false };
+    let group = group.trim_end_matches([')', ']', '}']);
+    [("di", "bis"), ("tri", "tris"), ("tetra", "tetrakis"), ("penta", "pentakis"), ("hexa", "hexakis")]
+        .iter()
+        .any(|(m, b)| (group.strip_suffix("yl").is_some_and(|g| g.ends_with(m)) || *m == "di" && group.ends_with("phenylene")) && (acid.starts_with(m) || acid.starts_with(b)))
+}
+
 /// Whether the ester `d` is what "group acid" says, read from a name written as one word. Not
-/// where the group is an acyl group ("ацетилсалицилат" is no anhydride), where a number in
+/// where the group is an acyl group ("ацетилсалицилат" is no anhydride) or on nitrogen
+/// ("(R)-[(ацетил)амино](фенил)ацетат" is an amino acid's anion), where a number in
 /// front of it is not its own ("4-phenyl butanoate", from "4-фенилбутаноат"), or where more
 /// groups were drawn than named ("methyl succinate" as the dimethyl ester).
 fn ester_as_said(reading: &str, d: &Doc) -> bool {
     let Some((group, acid)) = reading.rsplit_once(' ') else { return false };
-    if ["oyl", "carbonyl", "sulfonyl", "sulfinyl", "acetyl", "formyl"].iter().any(|e| group.trim_end_matches([')', ']', '}']).ends_with(e)) {
+    if ["oyl", "carbonyl", "sulfonyl", "sulfinyl", "acetyl", "formyl", "amino"].iter().any(|e| group.trim_end_matches([')', ']', '}']).ends_with(e)) {
         return false;
     }
     let bare = group.trim_start_matches(|c: char| c.is_ascii_digit());
@@ -288,6 +334,13 @@ fn read_copied_as(name: &str, reader: &dyn Fn(&str) -> Option<Doc>) -> Option<(D
     // ("триэтилцитрат": what only this way reads, the esters first.)
     let (esters, others): (Vec<&String>, Vec<&String>) = local.iter().partition(|r| r.contains(' '));
     if let Some(x) = esters.into_iter().chain(others).take(6).find_map(|r| read_copied_as(r, reader)) {
+        return Some(x);
+    }
+    let typed = typed_readings(name);
+    if let Some((english, _)) = meant_reading(name, &typed, reader) {
+        return read_copied_as(&english, reader);
+    }
+    if let Some(x) = typed.iter().take(6).find_map(|r| read_copied_as(r, reader)) {
         return Some(x);
     }
     crate::multiplic::typed(|| {
@@ -1248,7 +1301,7 @@ fn name_to_structure_plain(name: &str) -> Option<Doc> {
     }
     // A name in Russian: read through its English readings.
     if let Some(readings) = local_readings(name) {
-        return meant_reading(name, &readings, &name_to_structure).map(|m| m.1);
+        return meant_reading(name, &readings, &name_to_structure).or_else(|| meant_reading(name, &typed_readings(name), &name_to_structure)).map(|m| m.1);
     }
     if name.contains("hydr") {
         if let Some(d) = adduct_structure(name) {

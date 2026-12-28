@@ -415,6 +415,9 @@ const WORDS: &[(&str, &str)] = &[
     ("perbenzoic acid", "benzenecarboperoxoic acid"),
     ("hexamethyldisilazide", "bis(trimethylsilyl)azanide"),
     ("ethylenediamine", "ethane-1,2-diamine"),
+    ("1,2-phenylenediamine", "benzene-1,2-diamine"),
+    ("1,3-phenylenediamine", "benzene-1,3-diamine"),
+    ("1,4-phenylenediamine", "benzene-1,4-diamine"),
     ("2-picolinic acid", "picolinic acid"),
     ("3-nicotinic acid", "nicotinic acid"),
     ("4-isonicotinic acid", "isonicotinic acid"),
@@ -968,6 +971,91 @@ fn acid_ester(s: &str) -> String {
         return s.to_string();
     };
     format!("{groups} {ate}{after}")
+}
+
+/// "benzoic acid chloride" → "benzoyl chloride", "acetic acid dimethylamide" →
+/// "N,N-dimethylacetamide", "butanoic acid nitrile" → "butanenitrile": what is made of an acid,
+/// named after the acid.
+fn acid_class(s: &str) -> String {
+    let same = || s.to_string();
+    let Some((acid, class)) = s.split_once(" acid ").filter(|(a, c)| !a.contains(" acid") && !c.contains(' ')) else { return same() };
+    const CLASSES: [&str; 11] = ["chloride", "bromide", "fluoride", "iodide", "azide", "anhydride", "nitrile", "imide", "hydrazide", "anilide", "amide"];
+    let many = if class.strip_prefix("di").is_some_and(|c| CLASSES.contains(&c)) { "di" } else { "" };
+    let class = &class[many.len()..];
+    // The dibasic acids by their systematic names, which show both ends.
+    const DIBASIC: [(&str, &str); 14] = [
+        ("oxalic", "ethanedioic"), ("malonic", "propanedioic"), ("succinic", "butanedioic"), ("glutaric", "pentanedioic"), ("adipic", "hexanedioic"), ("pimelic", "heptanedioic"), ("suberic", "octanedioic"),
+        ("azelaic", "nonanedioic"), ("sebacic", "decanedioic"), ("maleic", "(2z)-but-2-enedioic"), ("fumaric", "(2e)-but-2-enedioic"), ("phthalic", "benzene-1,2-dicarboxylic"), ("isophthalic", "benzene-1,3-dicarboxylic"),
+        ("terephthalic", "benzene-1,4-dicarboxylic"),
+    ];
+    let dibasic = DIBASIC.iter().find(|x| x.0 == acid || x.1 == acid);
+    if class == "anhydride" {
+        return format!("{acid} anhydride");
+    }
+    if class == "imide" {
+        return dibasic.and_then(|x| x.0.strip_suffix("ic")).map_or_else(same, |st| format!("{st}imide"));
+    }
+    let acid = dibasic.map_or(acid, |x| x.1);
+    // (Of two like ends one alone is halogenated or a nitrile only where the name says so.)
+    let many = if dibasic.is_some() && !class.ends_with("amide") { "di" } else { many };
+    match class {
+        "chloride" | "bromide" | "fluoride" | "iodide" | "azide" => {
+            // Acids whose acyl group is not "…yl" after their own stem.
+            const OYL: [&str; 29] = [
+                "nicotin", "cinnam", "salicyl", "acryl", "anthranil", "stear", "palmit", "ole", "laur", "myrist", "croton", "sorb", "lact", "pival", "capr", "capro", "capryl", "gall", "hippur", "picolin", "mandel", "tolu",
+                "anis", "levulin", "linole", "glycol", "itacon", "veratr", "naphth",
+            ];
+            let acyl = if let Some(st) = acid.strip_suffix("carboxylic") {
+                format!("{st}carbonyl")
+            } else if let Some(st) = acid.strip_suffix("oic") {
+                format!("{st}oyl")
+            } else if let Some(st) = acid.strip_suffix("ic") {
+                format!("{st}{}", if OYL.iter().any(|o| st.ends_with(o)) { "oyl" } else { "yl" })
+            } else {
+                return same();
+            };
+            format!("{acyl} {many}{class}")
+        }
+        "nitrile" => {
+            if let Some(st) = acid.strip_suffix("carboxylic") {
+                format!("{st}carbonitrile")
+            } else if let Some((st, e)) = ["anoic", "enoic", "ynoic", "anedioic", "enedioic"].iter().find_map(|e| Some((acid.strip_suffix(e)?, e))) {
+                format!("{st}{}e{}nitrile", &e[..2], if e.contains("dioic") { "di" } else { "" })
+            } else if let Some(st) = acid.strip_suffix("oic").or_else(|| acid.strip_suffix("ic")) {
+                format!("{st}onitrile")
+            } else {
+                same()
+            }
+        }
+        _ => {
+            let (group, end) = match class {
+                "anilide" => ("phenyl", "amide"),
+                "hydrazide" => ("", "hydrazide"),
+                c => (c.strip_suffix("amide").unwrap_or("-"), "amide"),
+            };
+            if group == "-" || !(group.is_empty() || group.ends_with("yl") || group.ends_with("yl)")) {
+                return same();
+            }
+            let name = if let Some(st) = acid.strip_suffix("carboxylic") {
+                format!("{st}{}{end}", if end == "amide" { "carbox" } else { "carbo" })
+            } else if let Some((st, e)) = ["anedioic", "enedioic"].iter().find_map(|e| Some((acid.strip_suffix(e)?, e))) {
+                format!("{st}{}edi{end}", &e[..2])
+            } else if let Some(st) = acid.strip_suffix("oic").or_else(|| acid.strip_suffix("ic")) {
+                format!("{st}{}{end}", if end == "amide" { "" } else { "o" })
+            } else {
+                return same();
+            };
+            // One group on the nitrogen atom, or two; the same on each of two nitrogen atoms.
+            let place = match (group, many) {
+                ("", _) => return name,
+                (g, "") if g.starts_with("di") && !g.starts_with("diphenylmethyl") => "n,n-".to_string(),
+                (_, "") => "n-".to_string(),
+                _ => "n,n\u{2032}-di".to_string(),
+            };
+            let gap = if name.starts_with(|c: char| c.is_ascii_digit() || c == '(') { "-" } else { "" };
+            format!("{place}{group}{gap}{name}")
+        }
+    }
 }
 
 /// `s` with `new` in place of `s[from..to]`, and where the text goes on. A hyphen before it
@@ -3557,7 +3645,7 @@ fn old_biaryls(s: &str) -> String {
 
 /// The older words of a name (in small letters) put into those the reader knows.
 pub(crate) fn older(s: &str) -> String {
-    let mut s = fusion_words(&crate::phosphorus::spelled(&acid_ester(&old_biaryls(s))));
+    let mut s = fusion_words(&crate::phosphorus::spelled(&acid_class(&acid_ester(&old_biaryls(s)))));
     s = chain_groups(&s);
     s = ring_acids(&s);
     s = nucleobase_groups(&s);
