@@ -1865,13 +1865,18 @@ fn same_structure_drawn(a: &Doc, b: &Doc) -> bool {
     if let Some(b2) = crate::formats::usual_h_unsaid(b) {
         return same_structure_drawn(a, &b2);
     }
+    matched_atoms(a, b).is_some()
+}
+
+/// Two drawings of one compound: the atom of `b` that each atom of `a` is.
+pub(crate) fn matched_atoms(a: &Doc, b: &Doc) -> Option<Vec<usize>> {
     if a.atoms.len() != b.atoms.len() || a.bonds.len() != b.bonds.len() {
-        return false;
+        return None;
     }
     let fa = chem::atoms_formula(a, &(0..a.atoms.len()).collect::<Vec<_>>());
     let fb = chem::atoms_formula(b, &(0..b.atoms.len()).collect::<Vec<_>>());
     if fa != fb {
-        return false;
+        return None;
     }
     let (a, cp_a) = cp_rings(a);
     let (b, cp_b) = cp_rings(b);
@@ -1985,7 +1990,7 @@ fn same_structure_drawn(a: &Doc, b: &Doc) -> bool {
     let ok = |i: usize, j: usize| ca[i] == cb[j] && key(a, &adj_a, i) == key(b, &adj_b, j);
     let bond_ok = |x: usize, y: usize| order(a, &ar_a, x) == order(b, &ar_b, y);
     let mut steps = 0;
-    go(0, &order_a, a, b, &adj_a, &adj_b, &mut map, &mut used, &ok, &bond_ok, &mut steps)
+    go(0, &order_a, a, b, &adj_a, &adj_b, &mut map, &mut used, &ok, &bond_ok, &mut steps).then_some(map)
 }
 
 /// Name for one connected structure, if it can be worked out offline.

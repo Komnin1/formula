@@ -778,7 +778,7 @@ fn names_found_wrong_by_the_full_check_of_the_multiplicative_names() {
         // Two charges on one atom cite its locant twice (P-72.2.2.1).
         ("[C-2](c1ccccc1)c1ccccc1", "diphenylmethanediide"),
         ("C[C-2]C", "propane-2,2-diide"),
-        ("CN1[C-2]C=CC=CC2=C1C=CC=C2", "1-methyl-1,2-dihydro-1-benzazocine-2,2-diide"),
+        ("CN1[C-2]C=CC=CC2=C1C=CC=C2", "1-methyl-1-benzazocine-2,2(1H)-diide"),
         // The group on the other carbon of ethyne is cited with the centre (P-14.3.3).
         ("[C-]#Cc1ccccc1", "2-phenylethyn-1-ide"),
         ("[C-]#CC1CCCCC1", "2-cyclohexylethyn-1-ide"),
@@ -7407,7 +7407,7 @@ fn salts_of_amide_phosphide_and_carbon_anions() {
         ("NaHMDS", "sodium 1,1,1-trimethyl-N-(trimethylsilyl)silanaminide"),
         ("lithium anilide", "lithium benzenaminide"),
         ("magnesium bis(diethylamide)", "magnesium bis(N-ethylethanaminide)"),
-        ("potassium phthalimide", "potassium 1,3-dioxo-2,3-dihydro-1H-isoindol-2-ide"),
+        ("potassium phthalimide", "potassium 1,3-dioxo-1,3-dihydro-2H-isoindol-2-ide"),
         ("lithium diphenylphosphide", "lithium diphenylphosphanide"),
         ("ammonium dinitramide", "ammonium dinitroazanide"),
         ("succinimide", "pyrrolidine-2,5-dione"),
@@ -8522,7 +8522,7 @@ fn counted_groups_and_one_word_esters() {
         ("2-(N-methyl-1-phenylformamido)acetic acid", "(N-methylbenzamido)acetic acid"),
         ("thiourea dioxide", "amino(imino)methanesulfinic acid"),
         // (Not counted: one letter of the name takes three bytes.)
-        ("5′-phenyl-2,2′-disulfanylidene-1′,2′-dihydro-1H-spiro[indole-3,3′-pyrrole]", "5′-phenyl-1,1′-dihydrospiro[indole-3,3′-pyrrole]-2,2′-dithione"),
+        ("5′-phenyl-2,2′-disulfanylidene-1′,2′-dihydro-1H-spiro[indole-3,3′-pyrrole]", "5′-phenylspiro[indole-3,3′-pyrrole]-2,2′(1H,1′H)-dithione"),
     ] {
         let d = crate::names::name_to_structure(name).unwrap_or_else(|| panic!("{name} is not read"));
         assert_eq!(crate::names::structure_names(&d).0.as_deref(), Some(own), "{name}");
@@ -8808,7 +8808,7 @@ fn names_of_published_compound_classes() {
         ("CC(C)Cc1ccc(C(C)C(=O)OCCO[N+](=O)[O-])cc1", "2-(nitrooxy)ethyl 2-[4-(2-methylpropyl)phenyl]propanoate"),
         ("CS(=O)(=N)c1ccccc1", "(methanesulfonimidoyl)benzene"),
         ("N#CC(C#N)=c1cc(C(F)(F)F)n(-c2ccccc2)c(C(F)(F)F)c1", "[1-phenyl-2,6-bis(trifluoromethyl)pyridin-4(1H)-ylidene]propanedinitrile"),
-        ("O=C1C2C(C3=CC=CC=C3O1)C1(C(=O)NC3=CC=CC=C31)NC2", "2,3,3a,9b-tetrahydro-1′H-spiro[[1]benzopyrano[3,4-c]pyrrole-1,3′-indole]-2′,4-dione"),
+        ("O=C1C2C(C3=CC=CC=C3O1)C1(C(=O)NC3=CC=CC=C31)NC2", "2,3,3a,9b-tetrahydro-4H-spiro[[1]benzopyrano[3,4-c]pyrrole-1,3′-indole]-2′,4(1′H)-dione"),
         ("CC(C)(C)c1cc(C(C)(C)C)c(O)c(C(C)(C)C)c1", "2,4,6-tri-tert-butylphenol"),
         ("C[Si](O)(c1ccccc1)c1ccccc1", "methyldi(phenyl)silanol"),
         // 0.0.27.
@@ -8919,7 +8919,7 @@ fn names_of_published_compound_classes() {
         ("[2H]C(Cl)(Cl)Cl", "trichloro(²H₁)methane"),
         ("[2H]C1(CCCCCCCCCCCCC)CO1", "2-tridecyl(2-²H)oxirane"),
         ("[2H]C([2H])([2H])O", "(²H₃)methanol"),
-        ("O=C1N(c2ccccc2)[Se](=O)c2ccccc12", "2-phenyl-2H-1\u{3bb}\u{2074},2-benzoselenazole-1,3-dione"),
+        ("O=C1N(c2ccccc2)[Se](=O)c2ccccc12", "2-phenyl-1H-1\u{3bb}\u{2074},2-benzoselenazole-1,3(2H)-dione"),
         ("C1CC[N+]2(C1)Cc1ccccc1C2.[Br-]", "1,3-dihydro-2λ⁵-spiro[isoindole-2,1′-pyrrolidin]-2-ylium bromide"),
         ("C[Si]1(C)[Si](C)(C)[Si](C)(C)[Si]([Si](C)(C)C)([Si](C)(C)C)[Si](C)(C)[Si]1(C)C", "1,1,2,2,3,3,4,4,5,5-decamethyl-6,6-bis(trimethylsilyl)hexasilinane"),
         ("[Cl-].[Cl-].[Zn+2].CCO", "ethanol—zinc chloride (1/1)"),
@@ -11026,7 +11026,7 @@ fn parent_hydrides_of_p2_left_over_are_named() {
         ("C1CCC2CCCCC2C1", "decahydronaphthalene"),
         ("C1CC2CCC1C1CCCC21", "octahydro-1H-4,7-ethanoindene"),
         ("C1CCC2NCCC2C1", "octahydro-1H-indole"),
-        ("O=C1NC(=O)C2CCCCC12", "hexahydro-2H-isoindole-1,3-dione"),
+        ("O=C1NC(=O)C2CCCCC12", "hexahydro-1H-isoindole-1,3(2H)-dione"),
         ("OC1CCC2CCCCC2C1", "decahydronaphthalen-2-ol"),
         ("OC(=O)C1CCC2C(=O)OC(=O)C2C1C(O)=O", "1,3-dioxooctahydro-2-benzofuran-4,5-dicarboxylic acid"),
         // locants stay where a bridge saturates the fusion atoms
@@ -12432,7 +12432,7 @@ fn groups_on_carbohydrates() {
 fn glycosyl_groups_in_other_names() {
     let name = |written: &str| names::structure_names(&names::name_to_structure(written).unwrap_or_else(|| panic!("{written} doesn't read"))).0.unwrap_or_default();
     for (written, systematic) in [
-        ("1-(β-D-ribofuranosyl)uracil", "1-[(2R,3R,4S,5R)-3,4-dihydroxy-5-(hydroxymethyl)oxolan-2-yl]-1,3-dihydropyrimidine-2,4-dione"),
+        ("1-(β-D-ribofuranosyl)uracil", "1-[(2R,3R,4S,5R)-3,4-dihydroxy-5-(hydroxymethyl)oxolan-2-yl]pyrimidine-2,4(1H,3H)-dione"),
         ("9-(β-D-ribofuranosyl)adenine", "(2R,3R,4S,5R)-2-(6-amino-9H-purin-9-yl)-5-(hydroxymethyl)oxolane-3,4-diol"),
         ("9-β-D-arabinofuranosyladenine", "(2R,3S,4S,5R)-2-(6-amino-9H-purin-9-yl)-5-(hydroxymethyl)oxolane-3,4-diol"),
         ("6-chloro-9-(β-D-ribofuranosyl)purine", "(2R,3R,4S,5R)-2-(6-chloro-9H-purin-9-yl)-5-(hydroxymethyl)oxolane-3,4-diol"),
@@ -12453,12 +12453,12 @@ fn glycosyl_groups_in_other_names() {
         assert_eq!(name(one), name(other), "{one} and {other}");
     }
     // The nucleobases with groups on them.
-    assert_eq!(name("1-methyluracil"), "1-methyl-1,3-dihydropyrimidine-2,4-dione");
+    assert_eq!(name("1-methyluracil"), "1-methylpyrimidine-2,4(1H,3H)-dione");
     assert_eq!(name("9-ethyladenine"), "9-ethyl-9H-purin-6-amine");
     // A letter locant: a ring nitrogen atom by its number, the amino group by "N".
     assert_eq!(name("N9-propyladenine"), "9-propyl-9H-purin-6-amine");
     assert_eq!(name("N6-propyladenine"), "N-propyl-9H-purin-6-amine");
-    assert_eq!(name("N3-ethyluracil"), "3-ethyl-1,3-dihydropyrimidine-2,4-dione");
+    assert_eq!(name("N3-ethyluracil"), "3-ethylpyrimidine-2,4(1H,3H)-dione");
     assert_eq!(name("7-ethyladenine"), "7-ethyl-7H-purin-6-amine");
 }
 
@@ -12724,7 +12724,7 @@ fn fusion_names_in_other_styles() {
         ("OC1c2ccccc2[Se]c2ccccc12", "9H-selenoxanthen-9-ol"),
         ("C1=CC=CC2=[Te+]C3=CC=CC=C3C=C12", "telluroxanthylium"),
         ("CCc1cc2ccccc2[Te]1", "2-ethyl-1-benzotellurophene"),
-        ("O[Bi]1Oc2ccccc2O1", "2-hydroxy-2H-1,3,2-benzodioxabismole"),
+        ("O[Bi]1Oc2ccccc2O1", "2H-1,3,2-benzodioxabismol-2-ol"),
         ("C1=C2C(=O)c3ccccc3S(=O)(=O)N2CCCO1", "4,5-dihydro-3H-7λ⁶-benzo[5,6][1,2]thiazino[3,2-c][1,4]oxazepine-7,7,12-trione"),
     ] {
         assert_eq!(own(smiles).as_deref(), Some(name), "{smiles}");
@@ -12816,12 +12816,12 @@ fn phosphorus_names_of_papers() {
 fn nucleosides_and_phospholipids_by_name() {
     let own = |n: &str| crate::names::name_to_structure(n).and_then(|d| crate::names::structure_names(&d).0).unwrap_or_else(|| "unread".into());
     for (written, iupac) in [
-        ("5′-O-trityluridine", "1-{(2R,3R,4S,5R)-3,4-dihydroxy-5-[(triphenylmethoxy)methyl]oxolan-2-yl}-1,3-dihydropyrimidine-2,4-dione"),
-        ("3′-O-acetylthymidine", "(2R,3S,5R)-2-(hydroxymethyl)-5-(5-methyl-2,4-dioxo-1,2,3,4-tetrahydropyrimidin-1-yl)oxolan-3-yl acetate"),
+        ("5′-O-trityluridine", "1-{(2R,3R,4S,5R)-3,4-dihydroxy-5-[(triphenylmethoxy)methyl]oxolan-2-yl}pyrimidine-2,4(1H,3H)-dione"),
+        ("3′-O-acetylthymidine", "(2R,3S,5R)-2-(hydroxymethyl)-5-(5-methyl-2,4-dioxo-3,4-dihydropyrimidin-1(2H)-yl)oxolan-3-yl acetate"),
         ("2-iodoadenosine 5'-monophosphate", "[(2R,3S,4R,5R)-5-(6-amino-2-iodo-9H-purin-9-yl)-3,4-dihydroxyoxolan-2-yl]methyl dihydrogen phosphate"),
         ("7-deaza-2′-deoxyadenosine", "(2R,3S,5R)-5-(4-amino-7H-pyrrolo[2,3-d]pyrimidin-7-yl)-2-(hydroxymethyl)oxolan-3-ol"),
         ("N6-cyclopentyladenosine", "(2R,3R,4S,5R)-2-[6-(cyclopentylamino)-9H-purin-9-yl]-5-(hydroxymethyl)oxolane-3,4-diol"),
-        ("3′-amino-3′-deoxythymidine", "1-[(2R,4S,5S)-4-amino-5-(hydroxymethyl)oxolan-2-yl]-5-methyl-1,3-dihydropyrimidine-2,4-dione"),
+        ("3′-amino-3′-deoxythymidine", "1-[(2R,4S,5S)-4-amino-5-(hydroxymethyl)oxolan-2-yl]-5-methylpyrimidine-2,4(1H,3H)-dione"),
         ("1,2-dimyristoyl-sn-glycero-3-phosphocholine", "(2R)-2,3-bis(tetradecanoyloxy)propyl 2-(trimethylazaniumyl)ethyl phosphate"),
     ] {
         assert_eq!(own(written), iupac, "{written}");

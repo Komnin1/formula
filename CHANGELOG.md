@@ -13,6 +13,32 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.201
+
+Names follow the 2013 recommendations of IUPAC in the hydrogen atoms that a name of a ring gives, and in the groups on a ring's nitrogen atom. Name to Structure reads the new spellings and the old ones.
+
+Hydrogen that a suffix or a free valence needs beyond the ring's own stands behind its number:
+
+- "6-Bromopyrimidine-2,4(1H,3H)-dione" (was "6-bromo-1,3-dihydropyrimidine-2,4-dione"), "2-ethyl-1H-isoindole-1,3(2H)-dione" (was "2-ethyl-2H-isoindole-1,3-dione"), "5-bromo-1H-indene-1,3(2H)-dione".
+- "7a-Methyl-2,3,7,7a-tetrahydro-1H-indene-1,5(6H)-dione", "1-methylquinoline-2,4(1H,3H)-dione".
+- "3,4-Dihydroquinoline-1(2H)-carbonitrile", "tert-butyl 6-bromo-3,4-dihydroisoquinoline-2(1H)-carboxylate".
+- "1-(3,4-Dihydroquinolin-1(2H)-yl)propan-1-one", "3-(1,3-dioxo-1,3-dihydro-2H-isoindol-2-yl)propanoic acid", "3-(pyridin-1(4H)-yl)propanoic acid".
+- "3,3′-(2,3-Dihydroquinoxaline-1,4-diyl)dipropanoic acid", "3,3′-(quinazoline-1,3(2H,4H)-diyl)dipropanoic acid".
+- "Sodium 3,4-dihydroquinolin-1(2H)-ide", "2,4-dioxopyrimidine-1,3(2H,4H)-diide".
+
+Hydroxy, amino and sulfanyl groups on a nitrogen, boron, phosphorus or other hetero atom of a ring are suffixes, as they are on carbon:
+
+- "Pyrrolidin-1-amine" (was "1-aminopyrrolidine"), "pyrrolidin-1-ol", "pyrrolidine-1-thiol", "thiomorpholin-4-amine", "piperidine-1,4-diol".
+- "6-Methyl-1H-benzotriazol-1-ol", "2,1-benzoxaborol-1(3H)-ol".
+- They stay prefixes beside a senior group: "1-aminopyrrolidine-2,5-dione", "1-hydroxypiperidine-4-carbonitrile".
+
+A formyl group on a ring's nitrogen atom is a carbaldehyde: "pyrrolidine-1-carbaldehyde" (was "(pyrrolidin-1-yl)methanone"), "1-formylpiperidine-4-carboxylic acid".
+
+Name to Structure:
+
+- Keeps the configuration of an amide prefix with a group on its nitrogen atom, "(2S)-2-[(2R)-N,2-dimethylbutanamido]propanoic acid", that of a middle group whose name gives its hydrogen in another place, and that of a group on the middle group, "2,2′-(2-((1S,2R)-2-ethylcyclopropyl)ethane-1,1-diyl)dipyridine".
+- Reads middle groups in more spellings: "3,3′-(1H-indene-2,2(3H)-diyl)dipropanoic acid", "3,3′-(2-oxopyridine-1(2H),5-diyl)dipropanoic acid", "3,3′-(3-oxo-1,3-dihydroisobenzofuran-1,1-diyl)diphenol".
+
 ## 0.0.200
 
 Names follow the 2013 recommendations of IUPAC in two more points: which numbers a name needs, and how an amide is written as a prefix. Name to Structure reads the new spellings and the old ones.

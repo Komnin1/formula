@@ -2387,14 +2387,19 @@ pub(crate) fn central_places(d: &Doc, name: &str, starts: &[(usize, usize)]) -> 
             (depth == 0).then(|| [("-diyl", 2usize), ("-triyl", 3), ("-tetrayl", 4)].into_iter().find(|e| text[i..].starts_with(e.0)).map(|e| (i, e.1))).flatten().map(Some)
         });
         let Some(Some((at, k))) = end else { continue };
-        let Some((parent, locants)) = text[..at].rsplit_once('-') else { continue };
-        if parent.is_empty() || locants.split(',').count() != k || !locants.chars().all(|c| c.is_ascii_digit() || c == ',') {
-            continue;
-        }
-        let Some((word, el)) = [("iodo", 53u8), ("bromo", 35), ("chloro", 17), ("fluoro", 9)].into_iter().find(|w| !parent.contains(w.0)) else { continue };
-        let sep = if parent.starts_with(|c: char| c.is_ascii_digit() || "([{".contains(c)) { "-" } else { "" };
-        let helper = format!("{locants}-{}{word}{sep}{parent}", crate::rules::MULT[k]);
-        let Some(h) = crate::names::name_to_structure(&helper) else { continue };
+        // (With the hydrogen that goes with its free valences in front: "…-1,2(3H)-diyl".)
+        let heads = std::iter::once(text[..at].to_string()).chain(crate::iupac::sites_as_hydro(&format!("{}-", &text[..at])).into_iter().map(|h| h.trim_end_matches('-').to_string()));
+        let read = heads.into_iter().find_map(|head| {
+            let (parent, locants) = head.rsplit_once('-')?;
+            if parent.is_empty() || locants.split(',').count() != k || !locants.chars().all(|c| c.is_ascii_digit() || c == ',') {
+                return None;
+            }
+            let (word, el) = [("iodo", 53u8), ("bromo", 35), ("chloro", 17), ("fluoro", 9)].into_iter().find(|w| !parent.contains(w.0))?;
+            let sep = if parent.starts_with(|c: char| c.is_ascii_digit() || "([{".contains(c)) { "-" } else { "" };
+            let helper = format!("{locants}-{}{word}{sep}{parent}", crate::rules::MULT[k]);
+            Some((crate::names::name_to_structure(&helper)?, helper, el))
+        });
+        let Some((h, helper, el)) = read else { continue };
         let Some(places) = crate::iupac::stated_places(&h, &format!("{desc}-{helper}")) else { continue };
         let Some(places) = places.into_iter().map(|p| p.filter(|x| x.0 == x.1).map(|x| x.0)).collect::<Option<Vec<usize>>>() else { continue };
         let markers: Vec<usize> = (0..h.atoms.len()).filter(|&a| h.atoms[a].el == el && h.neighbors(a).len() == 1).collect();
@@ -3455,12 +3460,66 @@ fn centre_prefix(d: &Doc, centre: &[usize], attach: &[usize]) -> Option<String> 
 /// As `centre_prefix`, with the place each unit sat given, so that the geometry of a double
 /// bond in the centre survives into the name ("(1Z)-ethene-1,2-diyl").
 fn centre_prefix_at(d: &Doc, centre: &[usize], attach: &[usize], pos: Option<&[egui::Pos2]>) -> Option<String> {
-    marked_centre_prefix(d, centre, attach, pos, false)
+    held_ring_prefix(d, centre, attach, pos)
+        .or_else(|| marked_centre_prefix(d, centre, attach, pos, false))
         .or_else(|| substituted_carbon_centre(d, centre, attach))
         // A centre whose senior ring or chain is not the one the units hang on is still the
         // group of that one, the rest being its substituents (P-29.2):
         // "(1E)-1-(4-chlorophenyl)ethene-1,2-diyl", "2,2-dibenzylpropane-1,3-diyl".
         .or_else(|| marked_centre_prefix(d, centre, attach, pos, true))
+}
+
+thread_local! {
+    /// Set while the reader looks for a prefix in the older spelling, with all the hydrogen of a
+    /// ring in front: "1,2,3,4-tetrahydroquinoxaline-1,4-diyl".
+    static HYDRO_IN_FRONT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether a free valence at this atom of a ring takes the place of a double bond: a nitrogen or
+/// boron atom and a fusion carbon have no hydrogen atom to give for it in the mancude ring, nor
+/// has any ring atom two (P-31.1.4.3.4).
+pub(crate) fn valence_needs_hydrogen(d: &Doc, a: usize, valences: usize) -> bool {
+    let rings = crate::chem::sssr(d);
+    let ring_bonds = d.neighbors(a).into_iter().filter(|&b| rings.iter().any(|r| r.contains(&a) && r.contains(&b))).count();
+    match d.atoms[a].el {
+        _ if ring_bonds < 2 || d.atoms[a].charge != 0 => false,
+        5 | 7 | 15 | 33 | 51 | 83 => ring_bonds == 2,
+        6 | 14 | 32 | 50 | 82 => ring_bonds == 3 || valences > 1,
+        _ => false,
+    }
+}
+
+/// The group of a ring system with such free valences. A carboxy group on each place has the
+/// hydrogen said as it goes with a suffix: "2,3-dihydropyrazine-1,4-diyl",
+/// "1,3-dihydro-2H-indene-2,2-diyl", "3,4-dihydroquinoline-1,6(2H)-diyl" (P-32.2.3, P-58.2.3).
+fn held_ring_prefix(d: &Doc, centre: &[usize], attach: &[usize], pos: Option<&[egui::Pos2]>) -> Option<String> {
+    let k = attach.len();
+    let ending = ["", "yl", "diyl", "triyl", "tetrayl"].get(k).filter(|_| k > 1)?;
+    let valences = |a: usize| attach.iter().filter(|&&b| b == a).count();
+    if HYDRO_IN_FRONT.with(|h| h.get()) || !attach.iter().any(|&a| valence_needs_hydrogen(d, a, valences(a))) {
+        return None;
+    }
+    let sel = crate::doc::Selection { atoms: centre.iter().copied().collect(), ..Default::default() };
+    let core = d.extract(&sel);
+    let mut marked = core.clone();
+    let joint = JOINT.with(|j| j.get());
+    for (i, a) in attach.iter().enumerate() {
+        let p = centre.iter().position(|c| c == a)?;
+        if free_places(&marked, p) < 1 {
+            return None;
+        }
+        let at = pos.and_then(|v| v.get(i).copied()).unwrap_or(core.atoms[p].pos);
+        let c = marked.add_atom(at, 6);
+        let (o, h) = (marked.add_atom(at, 8), marked.add_atom(at, 8));
+        marked.add_bond(p, c, 1, joint)?;
+        marked.add_bond(c, o, 2, Default::default())?;
+        marked.add_bond(c, h, 1, Default::default())?;
+    }
+    let name = without(|| if crate::iupac::has_letters(d, centre) { crate::iupac::name_part(d, &marked, centre) } else { crate::iupac::structure_to_name(&marked) })?;
+    let head = name.strip_suffix("carboxylic acid")?.strip_suffix(crate::rules::MULT.get(k).copied()?)?.strip_suffix('-')?;
+    let (parent, locants) = head.rsplit_once('-')?;
+    let cited = locants.split_once('(').map_or(locants, |x| x.0);
+    (cited.split(',').count() == k && cited.chars().all(|c| c.is_ascii_alphanumeric() || c == ',' || "′″‴".contains(c))).then(|| format!("{parent}-{locants}-{ending}"))
 }
 
 /// The group of a polyol with a free valence on each of `sites`, one ring or chain that holds
@@ -4844,10 +4903,36 @@ fn centre_from_prefix(central: &str, k: usize) -> Option<(Doc, Vec<usize>)> {
             }
             return Some((parent, vec![a; k]));
         }
+        _ if crate::iupac::sites_and_added(head).is_some_and(|x| !x.2.is_empty()) => return with_hydrogen_in_front(central, head, k),
         _ => return None,
     };
+    centre_on_parent(central, parent_text, &locants, k).or_else(|| with_hydrogen_in_front(central, head, k))
+}
+
+/// A prefix that says apart what hydrogen goes with its free valences, "quinazoline-1,3(2H,4H)-
+/// diyl", or leaves out that of the places themselves, "2,3-dihydroquinoxaline-1,4-diyl"
+/// (P-32.2.3): its parent is read with all of it in front.
+fn with_hydrogen_in_front(central: &str, head: &str, k: usize) -> Option<(Doc, Vec<usize>)> {
+    crate::iupac::sites_as_hydro(&format!("{head}-")).into_iter().find_map(|h| {
+        let (parent, locants) = h.trim_end_matches('-').rsplit_once('-')?;
+        centre_on_parent(central, parent, locants, k)
+    })
+}
+
+/// The structure and the places of a prefix, from its parent and the locants.
+fn centre_on_parent(central: &str, parent_text: &str, locants: &str, k: usize) -> Option<(Doc, Vec<usize>)> {
     if locants.split(',').count() != k || parent_text.is_empty() {
         return None;
+    }
+    // With marks for its configuration a prefix is what it is without them, and its places are
+    // counted as the marks are: "2,3-" of norbornane could be 5,6 by another numbering.
+    let plain = crate::iupac::without_tags(parent_text);
+    if plain != parent_text {
+        let (doc, places) = centre_on_parent(&crate::iupac::without_tags(central), &plain, locants, k)?;
+        if let Some(x) = marked_parent(parent_text, locants, k, None).filter(|x| crate::names::matched_atoms(&x.0, &doc).is_some()) {
+            return Some(x);
+        }
+        return crate::names::name_to_structure(parent_text).filter(|t| crate::iupac::atom_for_atom(t, &doc)).map(|t| (t, places));
     }
     let spellings = crate::names::respelled_count();
     let parent = crate::names::name_to_structure(parent_text)?;
@@ -4866,16 +4951,26 @@ fn centre_from_prefix(central: &str, k: usize) -> Option<(Doc, Vec<usize>)> {
     // (The places of groups alike in any order: "2′,3,3″-trimethyl" is "3,2′,3″-trimethyl".
     // Nor does it say anything how like groups are counted: "didodecyl", "di(dodecyl)".)
     let canon = |p: &str| sorted_locants(&one_multiplier(&canon(p)));
-    let wanted = canon(central);
+    // (A mark for a configuration is no word of the prefix.)
+    let wanted = canon(&crate::iupac::without_tags(central));
     // (A configuration that the marked centre leaves unspecified is no part of the prefix.)
     // (Nor does it matter from which end the rings of an assembly are counted:
     // "2′-methyl[1,1′-biphenyl]-3,3′-diyl".)
     let other_way = crate::assembly::turned(&wanted).map(|t| sorted_locants(&t));
-    let same = |pick: &[usize]| {
+    let given_as = |pick: &[usize]| {
         centre_prefix(&parent, &all, pick).is_some_and(|p| {
             let p = canon(&crate::iupac::without_unspecified(&p).unwrap_or(p));
             p.eq_ignore_ascii_case(&wanted) || other_way.as_ref().is_some_and(|w| p.eq_ignore_ascii_case(w))
         })
+    };
+    // (Or with all the hydrogen in front: "1,2,3,4-tetrahydroquinoxaline-1,4-diyl".)
+    let same = |pick: &[usize]| {
+        given_as(pick) || pick.iter().any(|&a| valence_needs_hydrogen(&parent, a, 2)) && {
+            let before = HYDRO_IN_FRONT.with(|h| h.replace(true));
+            let found = given_as(pick);
+            HYDRO_IN_FRONT.with(|h| h.set(before));
+            found
+        }
     };
     // Only the choices that repeat an atom where the locants repeat one are worth a naming
     // ("1,1,1" is one atom three times, "1,2" two atoms).
@@ -4930,7 +5025,9 @@ fn centre_from_prefix(central: &str, k: usize) -> Option<(Doc, Vec<usize>)> {
             if let Some((doc, places)) = marked_parent(parent_text, &locants, k, None) {
                 let whole: Vec<usize> = (0..doc.atoms.len()).collect();
                 let given = centre_prefix(&doc, &whole, &places).map(|p| canon(&crate::iupac::without_unspecified(&p).unwrap_or(p)));
-                if given.as_ref().is_some_and(|p| p.eq_ignore_ascii_case(&wanted)) {
+                // (Where the hydrogen of a ring is cited says nothing of the places: "2-oxo-1,3-
+                // dihydro-2H-benzimidazole-1,3-diyl", "6-oxo-1,6-dihydropyridine-1,3-diyl".)
+                if given.as_ref().is_some_and(|p| p.eq_ignore_ascii_case(&wanted) || without_hydrogen(p) == without_hydrogen(&wanted)) {
                     return Some((doc, places));
                 }
                 // The places are these and no others where the two prefixes differ in their
@@ -4941,7 +5038,10 @@ fn centre_from_prefix(central: &str, k: usize) -> Option<(Doc, Vec<usize>)> {
                     return None;
                 }
                 // ("Isopropyl" and its kin are other words for the groups than the ones written here.)
-                if ["amino", "hydroxy", "phosph", "sulfanyl", "carb", "sulf", "isopropyl", "isobutyl", "sec-butyl", "neopentyl", "isopentyl", "tolyl"].iter().any(|w| wanted.contains(w)) && bare(&wanted) == wanted.to_ascii_lowercase() {
+                let other_words = ["amino", "hydroxy", "phosph", "sulfanyl", "carb", "sulf", "isopropyl", "isobutyl", "sec-butyl", "neopentyl", "isopentyl", "tolyl", "isobenzofuran", "isobenzothiophen", "indolin", "indan", "chroman"].iter().any(|w| wanted.contains(w));
+                // ("2-oxo-1,2-dihydropyridine-1,5-diyl": the same words with other numbers.)
+                let same_words = || given.as_ref().is_some_and(|p| letters(&without_hydrogen(p)) == letters(&without_hydrogen(&wanted)));
+                if (other_words || same_words()) && bare(&wanted) == wanted.to_ascii_lowercase() {
                     literal = Some((doc, places));
                 }
             }
@@ -4973,6 +5073,35 @@ fn centre_from_prefix(central: &str, k: usize) -> Option<(Doc, Vec<usize>)> {
     Some((parent, places))
 }
 
+/// A prefix without what it says of the hydrogen of its rings, for comparing two spellings:
+/// "2-oxo-1H-benzimidazole-1,3(2H)-diyl" and "2-oxo-2,3-dihydro-1H-benzimidazole-1,3-diyl" are
+/// both "2oxobenzimidazole1,3diyl".
+fn without_hydrogen(p: &str) -> String {
+    let place = |l: &str| l.strip_suffix(['H', 'h']).is_some_and(|x| x.starts_with(|c: char| c.is_ascii_digit()) && x.chars().all(|c| c.is_ascii_alphanumeric() || "′″".contains(c)));
+    let mut out: Vec<String> = Vec::new();
+    for part in p.split('-') {
+        let mut text = part.to_string();
+        // "1(2H)", "1(2H),5".
+        while let Some((from, to)) = text.rfind('(').and_then(|a| text[a..].find(')').map(|b| (a, a + b))).filter(|&(a, b)| text[a + 1..b].split(',').all(place)) {
+            text.replace_range(from..=to, "");
+        }
+        if !text.is_empty() && text.split(',').all(place) {
+            continue;
+        }
+        let hydro = text.find("hydro").filter(|&h| crate::rules::MULT.iter().skip(2).any(|m| *m == &text[..h]));
+        if let Some(h) = hydro {
+            if out.last().is_some_and(|l| l.starts_with(|c: char| c.is_ascii_digit())) {
+                out.pop();
+            }
+            text.replace_range(..h + "hydro".len(), "");
+        }
+        if !text.is_empty() {
+            out.push(text);
+        }
+    }
+    out.concat().to_ascii_lowercase()
+}
+
 /// The parent a polyvalent prefix names, read with a halogen at each of its locants: the
 /// structure without those markers, and the atoms they were on. With a configuration, the
 /// places the markers stood in as well.
@@ -4982,9 +5111,12 @@ fn marked_parent(parent: &str, locants: &str, k: usize, desc: Option<&str>) -> O
 
 fn marked_parent_at(parent: &str, locants: &str, k: usize, desc: Option<&str>) -> Option<(Doc, Vec<usize>, Vec<egui::Pos2>)> {
     let (word, el) = [("bromo", 35u8), ("iodo", 53), ("chloro", 17)].into_iter().find(|w| !parent.contains(w.0))?;
+    // (Marks for the configuration of the parent stay at the front of the name.)
+    let marks = parent.len() - parent.trim_start_matches(|c: char| crate::iupac::without_tags(&c.to_string()).is_empty()).len();
+    let (marks, parent) = parent.split_at(marks);
     let sep = if parent.starts_with(|c: char| c.is_ascii_digit() || "([{".contains(c)) { "-" } else { "" };
     let front = desc.map(|x| format!("({x})-")).unwrap_or_default();
-    let name = format!("{front}{locants}-{}{word}{sep}{parent}", crate::rules::MULT.get(k).copied()?);
+    let name = format!("{front}{marks}{locants}-{}{word}{sep}{parent}", crate::rules::MULT.get(k).copied()?);
     let full = crate::names::name_to_structure(&name)?;
     let markers: Vec<usize> = (0..full.atoms.len()).filter(|&a| full.atoms[a].el == el && full.neighbors(a).len() == 1).collect();
     if markers.len() != k || full.fragments().len() != 1 {

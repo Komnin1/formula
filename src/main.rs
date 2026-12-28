@@ -76,6 +76,8 @@ mod xml;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests_added;
+#[cfg(test)]
 mod tests_places;
 #[cfg(test)]
 mod tests_reader;

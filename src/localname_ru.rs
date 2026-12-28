@@ -193,7 +193,7 @@ fn anion(words: &[&str]) -> Option<String> {
     };
     // "гидрофталат", but "гидробензол-…" would be a hydrogenated benzene: only with the short names.
     // Also N⁻ and B⁻ anions: "5-фенил-2H-тетразол-2-ид", "трифтор(фенил)борануид".
-    let ring_ide = word.strip_suffix("-ide").is_some_and(|h| h.ends_with(|c: char| c.is_ascii_digit()));
+    let ring_ide = word.strip_suffix("-ide").is_some_and(crate::iupac::ends_in_locant);
     // And anions named as whole compounds: the cage borates ("…-1-борануидабицикло[2.2.2]октан"),
     // names with "oxido" or "sulfonato" ("N-[…-1-сульфонатоазетидин-3-ил]ацетамид").
     let whole_anion = word.contains("uida") || word.contains("oxido") || word.contains("sulfonato") || word.contains("phosphonato");

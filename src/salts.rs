@@ -1744,7 +1744,7 @@ fn hydride_anion(n: &str) -> bool {
     ];
     n.contains("uida")
         || WORDS.iter().any(|w| n.ends_with(w))
-        || ["-ide", "-diide"].iter().any(|w| n.strip_suffix(w).is_some_and(|h| h.ends_with(|c: char| c.is_ascii_digit())))
+        || ["-ide", "-diide"].iter().any(|w| n.strip_suffix(w).is_some_and(crate::iupac::ends_in_locant))
 }
 
 /// How many like units a multiplied name says, by the locants it starts with: 2 for
