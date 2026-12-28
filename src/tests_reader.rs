@@ -359,7 +359,7 @@ fn a_stated_configuration_is_drawn() {
         ("trans-4-(cis-4-propylcyclohexyl)cyclohexan-1-ol", "(1r,1′r,4r,4′s)-4′-propyl[1,1′-bi(cyclohexan)]-4-ol"),
         ("4-(trans-4-pentylcyclohexyl)cyclohexan-1-ol", "(1′s,4′r)-4′-pentyl[1,1′-bi(cyclohexan)]-4-ol"),
         ("(1E,4Z)-cyclopentacosa-1,4-diene", "(1Z,4E)-cyclopentacosa-1,4-diene"),
-        ("(2Z,2′E)-3,3′-(1,4-phenylene)diacrylic acid", "(2Z)-3-{4-[(1E)-2-carboxyethenyl]phenyl}prop-2-enoic acid"),
+        ("(2Z,2′E)-3,3′-(1,4-phenylene)diacrylic acid", "(2Z)-3-{4-[(1E)-2-carboxyethen-1-yl]phenyl}prop-2-enoic acid"),
         ("trans-decalin", "(4ar,8ar)-decahydronaphthalene"),
         ("cis-decalin", "(4as,8as)-decahydronaphthalene"),
         ("cis-octahydro-1H-indole", "rel-(3aR,7aR)-octahydro-1H-indole"),

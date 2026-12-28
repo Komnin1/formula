@@ -398,6 +398,10 @@ fn name_to_structure_any(name: &str) -> Option<Doc> {
     if let Some(primed) = crate::assembly::with_primes(name) {
         return name_to_structure(&primed);
     }
+    // "pyrazinecarboxylic acid", "benzenehexol": with the numbers they leave out.
+    if let Some(d) = crate::places::read_numbered(name, name_to_structure) {
+        return Some(d);
+    }
     // Deuterium written after the name of what carries it ("quinoline-2-d"), where the name
     // is not read as it stands: as the nuclide descriptor of the rules.
     crate::readwords::hydroxy_acids(name)

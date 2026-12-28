@@ -13,6 +13,38 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.200
+
+Names follow the 2013 recommendations of IUPAC in two more points: which numbers a name needs, and how an amide is written as a prefix. Name to Structure reads the new spellings and the old ones.
+
+Numbers are left out where only one place is possible, or where the same group takes every place:
+
+- One group on a ring whose atoms are all alike to it: "ethylthiirane", "bromopyrazine", "pyrazinecarbonitrile", "3-(thiiranylmethoxy)benzoic acid" (was "2-ethylthiirane", "2-bromopyrazine").
+- Groups on acetyl, ethynyl and ethyne: "3-(bromoacetyl)benzoic acid", "3-(chloroethynyl)benzoic acid", "chloro(iodo)ethyne".
+- Every place taken: "benzenehexathiol", "ethenetetramine", "cyclopropanetrione", "octafluorocyclopentene".
+- Rings of one hetero element but for one atom: "trithietane", "bromotrithietane", "pentathiane".
+
+Numbers are written where a name has another one, or where the parent needs it:
+
+- "3-[(1E)-2-Bromoethen-1-yl]benzoic acid" (was "…2-bromoethenyl…").
+- "1-(4-Chlorophenyl)methanamine", "1-cyclopentylmethanesulfonamide", "1,1,1-trichloromethanesulfonamide", "1,1′-(1,4-phenylene)dimethanamine".
+- "2,4,6-Trichloro-1,3,5-triazine" (was "trichloro-1,3,5-triazine"), "1-oxacyclotridecan-2-one".
+- The place of a double bond that joins a group: "N-[(2E)-pentan-2-ylidene]acetamide" (was "N-[(E)-pentan-2-ylidene]acetamide").
+
+An amide with a group on its nitrogen atom is one prefix, with all its groups in one alphabetical order:
+
+- "3-(2-Bromo-N-ethylacetamido)benzoic acid" (was "3-[(2-bromoacetyl)(ethyl)amino]benzoic acid"), "3-(N-ethylpyridine-4-carboxamido)benzoic acid", "3-(N-ethylbenzenesulfonamido)benzoic acid", "3-(N-hydroxypropanamido)benzoic acid".
+- With two acyl groups the senior one gives the name: "3-(N-acetylpropanamido)benzoic acid".
+- "3-(4-Chloro-N-ethylbenzene-1-sulfonimidoyl)benzoic acid" (was "3-(N-ethyl-4-chlorobenzene…").
+
+Acid halides as prefixes:
+
+- "3-Carbonochloridoylbenzoic acid" (was "3-(chlorocarbonyl)benzoic acid"), "3-carbonocyanidoylbenzoic acid", "3-carbonazidoylbenzoic acid", "3-(carbonobromidoyloxy)benzoic acid", "3-carbonochloridothioylbenzoic acid".
+- "3-[(Ethoxysulfonyl)amino]benzoic acid" (was "3-(ethoxysulfonamido)benzoic acid").
+- "3-(Chlorosulfinyl)benzoic acid" and "3-(morpholine-4-sulfinyl)benzoic acid" had no name.
+
+Names in the other languages: compounds with "…carboxamido", "…sulfonamido" and similar prefixes have a name in each language now; until now their names stayed in English.
+
 ## 0.0.199
 
 Name to Structure reads many more names as people type them, in the ways of catalogues, papers, CAS and PubChem.

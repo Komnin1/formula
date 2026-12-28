@@ -224,9 +224,10 @@ pub(crate) fn hw_name_as(els: &[u8], saturated: bool) -> Option<String> {
     // Locants in the order the prefixes are cited: "1,6,2-dioxazepane" (P-22.2.2.1.3).
     let locs: Vec<String> = present.iter().flat_map(|h| (0..n).filter(move |&k| els[k] == h.0)).map(|k| (k + 1).to_string()).collect();
     // In a three-membered ring two heteroatoms can only be neighbours: "oxazirene", "diazirine".
-    // A ring of one element throughout has no place to tell: "hexasilinane", "pentazolidine"
-    // (P-22.2.5).
-    Some(if locs.len() == 1 || n == 3 || (locs.len() == n && present.len() == 1) { text } else { format!("{}-{}", locs.join(","), text) })
+    // A ring of one element throughout has no place to tell, "hexasilinane", "pentazolidine"
+    // (P-22.2.5), nor has one with a single carbon atom, "trioxetane", "tetrathiolane"
+    // (P-14.3.4.4).
+    Some(if locs.len() == 1 || n == 3 || (locs.len() + 1 >= n && present.len() == 1) { text } else { format!("{}-{}", locs.join(","), text) })
 }
 
 /// A mancude heteromonocycle of more than ten members as a component of a fusion name: the
@@ -419,6 +420,14 @@ fn read_hw(name: &str) -> Option<Comp> {
         if whole.is_some() {
             return whole;
         }
+        // And one with a single carbon atom: "trioxetane", "pentazine".
+        let but_one = (4..=10usize).filter(|&n| name.starts_with(MULT[n - 1].trim_end_matches('a'))).find_map(|n| {
+            let locs: Vec<String> = (1..n).map(|k| k.to_string()).collect();
+            read_hw_with(&format!("{}-{name}", locs.join(",")), false).filter(|c| c.els.len() == n && c.els[n - 1] == 6 && c.els[..n - 1].iter().all(|&e| e == c.els[0] && e != 6))
+        });
+        if but_one.is_some() {
+            return but_one;
+        }
     }
     read_hw_with(name, false)
 }
@@ -464,9 +473,9 @@ fn read_hw_with(name: &str, three_only: bool) -> Option<Comp> {
             }
             for saturated in [true, false] {
             let made = hw_name_as(&els, saturated);
-            // (A ring of one element throughout is named without its locants; the spelling
-            // with them is read too.)
-            if made.as_deref() == Some(name) || ((n == 3 || k == n) && made.as_deref() == Some(rest)) {
+            // (A ring of one element throughout, or with one carbon atom, is named without its
+            // locants; the spelling with them is read too.)
+            if made.as_deref() == Some(name) || ((n == 3 || k + 1 >= n) && made.as_deref() == Some(rest)) {
                 // Also the numbering the namer would choose.
                 let best = (0..n).flat_map(|s| [true, false].map(move |d| (s, d))).map(|(s, d)| {
                     let e: Vec<u8> = (0..n).map(|i| els[if d { (s + i) % n } else { (s + n - i) % n }]).collect();

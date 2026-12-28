@@ -1600,7 +1600,7 @@ mod tests {
             ("c1ccccc1Oc1ccc(cc1)C=Cc1ccc(cc1)-c1ccccc1", "(3Ξ)-6-oxa-1,7(1),2,5(1,4)-tetrabenzenaheptaphan-3-ene"),
             ("C1=Cc2ccc(cc2)C=Cc2ccc1cc2", "1,4(1,4)-dibenzenacyclohexaphane-2,5-diene"),
             // The same for a row, and for any large ring, that is a group.
-            ("NCC(c1ccc(cc1)/C=C/c1ccccc1)c1ccc(cc1)/C=C/c1ccccc1", "[(2E,7E)-1,9(1),4,6(1,4)-tetrabenzenanonaphane-2,7-dien-5-yl]methanamine"),
+            ("NCC(c1ccc(cc1)/C=C/c1ccccc1)c1ccc(cc1)/C=C/c1ccccc1", "1-[(2E,7E)-1,9(1),4,6(1,4)-tetrabenzenanonaphane-2,7-dien-5-yl]methanamine"),
             ("OC(=O)CC1CC/C=C/CCCO1", "[(5E)-2,3,4,7,8,9-hexahydrooxonin-2-yl]acetic acid"),
         ] {
             assert_eq!(named(smiles).as_deref(), Some(name), "{smiles}");

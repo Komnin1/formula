@@ -14,6 +14,7 @@ mod carbohydrate;
 mod nucleic;
 mod peptide;
 mod phosphorus;
+mod places;
 mod polyol;
 mod thiocarbonic;
 mod imidic;
@@ -74,6 +75,8 @@ mod spirofused;
 mod xml;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_places;
 #[cfg(test)]
 mod tests_reader;
 #[cfg(all(test, windows))]

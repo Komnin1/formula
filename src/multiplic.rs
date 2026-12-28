@@ -1199,7 +1199,10 @@ fn make(d: &Doc, centre: &[usize], central: &str, nb: &[usize], parts: &[Vec<usi
     let primes = ["", "′", "″", "‴"];
     // (Beside a group on its nitrogen a one-carbon amine needs the locant of its carbon atom:
     // "1,1′-(1,4-phenylene)bis(N-methylmethanamine)".)
-    let locant_text = if mononuclear && locants[0] == "1" && !names[0].starts_with('N') {
+    // (So does any such unit whose nitrogen takes groups: "1,1′-(1,3-phenylene)dimethanamine",
+    // P-14.3.4.6.)
+    let on_nitrogen = ["amine", "imine", "aminium", "iminium", "sulfonamide", "sulfinamide"].iter().any(|w| names[0].ends_with(w));
+    let locant_text = if mononuclear && locants[0] == "1" && !names[0].starts_with('N') && !on_nitrogen {
         String::new()
     } else {
         // A unit with letter locants of its own up to N′, a hydrazide or a urea, leaves N″ and
