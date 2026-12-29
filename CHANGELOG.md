@@ -13,6 +13,26 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.206
+
+Name to Structure, names in Russian:
+
+- Esters of one group with several acids in brackets are drawn as what they are: "(этан-1,2-диил)бис(хлорацетат)", "1,4-фениленбис(4-метилбензоат)", "(бутан-1,4-диил)ди(метансульфонат)". Some of them were drawn as the anion of another acid, and others were not read.
+- Names that speak of one place of an acid with several are drawn as such: "моноэтиловый эфир малоновой кислоты", "мононатриевая соль щавелевой кислоты", "моноамид янтарной кислоты". Version 0.0.205 drew the diethyl ester, the disodium salt and the diamide.
+- Esters may be named after their alcohol: "диацетат этиленгликоля", "дибензоат диэтиленгликоля", "ретинола ацетат", "глицеринтриацетат".
+- More acids are read by their usual names, with their salts, esters and chlorides: "линоленовая кислота", "этиллиноленат", "диэтилсебацат", "стеароилхлорид", "оротат калия", "нипекотиновая кислота". So are peroxy acids ("этанпероксовая кислота"), mixed anhydrides ("уксусно-муравьиный ангидрид") and dianhydrides ("диангидрид пиромеллитовой кислоты").
+- Reagents are read: "боргидрид натрия", "литийалюминийгидрид", "триацетоксиборгидрид натрия", "бис(трифторметансульфонил)имид лития", "хлорхромат пиридиния", "эфират трифторида бора", "реактив Лоуссона", "дибутилоловодилаурат", "тетрабутиламмонийперхлорат".
+- Salts may be named after their base: "сульфат гидразина", "нитрат гуанидина", "новокаина гидрохлорид", "холинхлорид".
+- In older names the word tells the state of the metal: "хлористая медь" is copper(I) chloride and "хлорная медь" copper(II) chloride, "закись железа" iron(II) oxide and "окись железа" iron(III) oxide. "пятиокись фосфора", "серный ангидрид", "кислый сернокислый калий" and "медный купорос" are read as well, and so are "динатрийфосфат" and "трилон Б".
+- Names as they stand on the labels of reagents, with the noun first, are read: "натрий хлористый", "кислота серная", "спирт изопропиловый", "медь сернокислая 5-водная", "натрий сернокислый десятиводный", "натрий углекислый кислый", "железо(III) хлорид 6-водный".
+- More than 200 usual names are new, such as "аллен", "ацетоин", "фарнезол", "менадион", "тетратиафульвален" and "триолеин", and the letters that stand for solvents and reagents: "ДМФ", "ДХЭ", "ТЭА", "ДИПЭА", "ТФУ", "АИБН".
+- Salts of a metal with one usual state are read without it: "сульфат меди", "пентагидрат сульфата меди", "хлорид никеля", "ацетат палладия". So are alkoxides with their number, "тетраизопропилат титана".
+- A name that two compounds have is left unread: "хлорид меди", "сульфат железа", or "бензилат натрия", which may be a salt of benzilic acid or of benzyl alcohol.
+
+Name to Structure, all names:
+
+- "palladium trifluoroacetate", "copper triflate" and "lead dimethyldithiocarbamate" are no longer drawn with another anion: the "tri" and "di" were taken for the number of anions. Such a name needs the state of the metal, "palladium(II) trifluoroacetate", or the number in front of brackets, "copper bis(trifluoroacetate)".
+
 ## 0.0.205
 
 Compound names in Russian:

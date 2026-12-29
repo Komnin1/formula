@@ -14034,6 +14034,9 @@ fn spellings_the_check_of_0_0_195_found_unread() {
         "magnesium dioxide",
         "ethanaminium dichloride",
         "ethane-1,2-bis(aminium) tetrabromide",
+        "palladium trifluoroacetate",
+        "copper trifluoromethanesulfonate",
+        "lead dimethyldithiocarbamate",
     ] {
         assert!(names::name_to_structure(name).is_none(), "{name} is drawn");
     }

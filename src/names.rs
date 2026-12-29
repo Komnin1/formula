@@ -282,13 +282,13 @@ fn meant_reading(name: &str, readings: &[String], reader: &dyn Fn(&str) -> Optio
 }
 
 /// Whether a name counts as many acids as its group has places, as only an ester's does:
-/// "propane-1,2,3-triyl triacetate".
+/// "propane-1,2,3-triyl triacetate", "ethylene bis(chloroacetate)".
 fn counted_ester(name: &str) -> bool {
     let Some((group, acid)) = name.rsplit_once(' ') else { return false };
     let group = group.trim_end_matches([')', ']', '}']);
     [("di", "bis"), ("tri", "tris"), ("tetra", "tetrakis"), ("penta", "pentakis"), ("hexa", "hexakis")]
         .iter()
-        .any(|(m, b)| (group.strip_suffix("yl").is_some_and(|g| g.ends_with(m)) || *m == "di" && group.ends_with("phenylene")) && (acid.starts_with(m) || acid.starts_with(b)))
+        .any(|(m, b)| (group.strip_suffix("yl").is_some_and(|g| g.ends_with(m)) || *m == "di" && group.ends_with("ylene")) && (acid.starts_with(m) || acid.starts_with(b)))
 }
 
 /// Whether the ester `d` is what "group acid" says, read from a name written as one word. Not

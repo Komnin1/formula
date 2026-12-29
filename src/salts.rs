@@ -1513,8 +1513,17 @@ pub(crate) fn counted_anion(words: &str) -> Option<(u32, &str)> {
         let r = words.strip_prefix(times(n, complex)?)?;
         [('(', ')'), ('[', ']'), ('{', '}')].iter().find_map(|&(a, b)| r.strip_prefix(a).and_then(|r| r.strip_suffix(b))).map(|r| (n as u32, r))
     };
+    // An anion with groups on it has its number in front of a bracket, "tris(fluoroacetate)":
+    // "trifluoroacetate", "dimethyldithiocarbamate" and "dithiocarbonate" are one anion each.
+    const ITS_OWN: [&str; 38] = [
+        "fluoro", "chloro", "bromo", "iodo", "nitro", "amino", "hydroxy", "cyano", "azido", "oxo", "methoxy", "ethoxy", "phenoxy", "methyl", "ethyl", "propyl", "butyl", "pentyl", "hexyl", "heptyl", "octyl", "nonyl", "decyl",
+        "phenyl", "benzyl", "allyl", "vinyl", "cyclohexyl", "cyclopentyl", "isopropyl", "isobutyl", "thiocarb", "thiophosph", "thiobenz",
+        "thioacet", "thioform", "thioprop", "thiobut",
+    ];
+    // ("tin diethylhexanoate" is said of two 2-ethylhexanoates.)
+    let its_own = |r: &str| ITS_OWN.iter().any(|w| r.starts_with(w)) && r != "ethylhexanoate";
     // ("octanoate" is no eight anions, nor is "decanedioate" ten.)
-    let bare = |n: usize| words.strip_prefix(times(n, false)?).filter(|r| !r.starts_with(['(', '[', '{', '-']) && !["noate", "ne", "decan", "can"].iter().any(|w| r.starts_with(w))).map(|r| (n as u32, r));
+    let bare = |n: usize| words.strip_prefix(times(n, false)?).filter(|r| !r.starts_with(['(', '[', '{', '-']) && !["noate", "ne", "decan", "can"].iter().any(|w| r.starts_with(w)) && !its_own(r)).map(|r| (n as u32, r));
     (2..=20).find_map(|n| marked(n, true).or_else(|| marked(n, false))).or_else(|| (2..=20).rev().find_map(bare))
 }
 

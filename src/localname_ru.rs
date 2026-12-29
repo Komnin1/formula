@@ -139,7 +139,7 @@ pub(super) const ELEMENTS: &[(&str, &str, &str, &str)] = &[
 ];
 
 /// Anions of salts, and what binary compounds end in.
-const ANIONS: &[(&str, &str)] = &[
+pub(super) const ANIONS: &[(&str, &str)] = &[
     ("oxide", "оксид"), ("peroxide", "пероксид"), ("hydroxide", "гидроксид"), ("hydride", "гидрид"), ("fluoride", "фторид"), ("chloride", "хлорид"), ("bromide", "бромид"), ("iodide", "иодид"),
     ("sulfide", "сульфид"), ("selenide", "селенид"), ("telluride", "теллурид"), ("nitride", "нитрид"), ("phosphide", "фосфид"), ("azide", "азид"), ("cyanide", "цианид"), ("cyanate", "цианат"),
     ("thiocyanate", "тиоцианат"), ("nitrate", "нитрат"), ("nitrite", "нитрит"), ("sulfate", "сульфат"), ("sulfite", "сульфит"), ("thiosulfate", "тиосульфат"), ("disulfite", "дисульфит"),
@@ -521,9 +521,9 @@ fn stands_apart(acid: &str) -> bool {
     !acid.starts_with(|c: char| c.is_lowercase())
 }
 
-/// The readings of a group, of what stands inside its brackets first.
-fn group_readings(g: &str) -> Vec<String> {
-    let inner = g.strip_prefix(['(', '[', '{']).and_then(|x| x.strip_suffix([')', ']', '}'])).filter(|x| {
+/// What stands inside the brackets that enclose a whole piece of a name.
+fn in_brackets(g: &str) -> Option<&str> {
+    g.strip_prefix(['(', '[', '{']).and_then(|x| x.strip_suffix([')', ']', '}'])).filter(|x| {
         let mut d = 0;
         x.chars().all(|c| {
             match c {
@@ -533,8 +533,12 @@ fn group_readings(g: &str) -> Vec<String> {
             }
             d >= 0
         })
-    });
-    let mut r = inner.map(readings).unwrap_or_default();
+    })
+}
+
+/// The readings of a group, of what stands inside its brackets first.
+fn group_readings(g: &str) -> Vec<String> {
+    let mut r = in_brackets(g).map(readings).unwrap_or_default();
     r.extend(readings(g));
     r.retain(|x| !x.contains(' '));
     r
@@ -552,7 +556,7 @@ fn apart_readings(name: &str) -> Vec<String> {
             ')' | ']' | '}' => depth -= 1,
             ' ' | '-' if depth == 0 => {
                 let part = &name[from..k];
-                let group = ["ил", "илен", "амино"].iter().any(|e| unclosed(part).ends_with(e)) || matches!(part, "гидро" | "дигидро");
+                let group = ["ил", "илен", "амино"].iter().any(|e| unclosed(part).ends_with(e)) || matches!(part, "гидро" | "дигидро" | "тригидро");
                 if c == ' ' || group {
                     parts.push(part);
                     from = k + 1;
@@ -570,12 +574,48 @@ fn apart_readings(name: &str) -> Vec<String> {
         let words: Vec<String> = match p {
             "гидро" => vec!["hydrogen".to_string()],
             "дигидро" => vec!["dihydrogen".to_string()],
+            "тригидро" => vec!["trihydrogen".to_string()],
             _ => group_readings(p).into_iter().filter(|g| ["yl", "ylene", "amino"].iter().any(|e| unclosed(g).ends_with(e))).take(3).collect(),
         };
         heads = heads.iter().flat_map(|h| words.iter().map(move |w| if h.is_empty() { w.clone() } else { format!("{h} {w}") })).take(9).collect();
     }
     let acids: Vec<String> = readings(acid).into_iter().filter(|a| !a.contains(' ')).take(6).collect();
     acids.iter().flat_map(|a| heads.iter().map(move |h| format!("{h} {a}"))).collect()
+}
+
+/// Reads an ester of one group with several acids whose name is in brackets, written as one
+/// word: "(этан-1,2-диил)бис(хлорацетат)", "1,4-фениленбис(4-метилбензоат)",
+/// "(бутан-1,4-диил)ди(метансульфонат)".
+fn counted_acids_readings(name: &str) -> Vec<String> {
+    if !["ат", "ит"].iter().any(|e| unclosed(name).ends_with(e)) {
+        return Vec::new();
+    }
+    // Where the last bracket opens, and the multiplier in front of it.
+    let mut level = 0;
+    let open = name.char_indices().rev().find_map(|(k, c)| {
+        match c {
+            ')' | ']' | '}' => level += 1,
+            '(' | '[' | '{' => level -= 1,
+            _ => {}
+        }
+        (level == 0).then_some(k)
+    });
+    let Some(head) = open.filter(|_| name.ends_with([')', ']', '}'])).map(|k| &name[..k]) else { return Vec::new() };
+    const MANY: [(&str, &str); 8] = [("бис", "bis"), ("трис", "tris"), ("тетракис", "tetrakis"), ("пентакис", "pentakis"), ("гексакис", "hexakis"), ("ди", "di"), ("три", "tri"), ("тетра", "tetra")];
+    let Some((before, many)) = MANY.iter().find_map(|(m, en)| head.strip_suffix(m).map(|h| (h, *en))) else { return Vec::new() };
+    let group = before.trim_end_matches('-');
+    // (Not a parent named twice, whose numbers come first: "4,4′-(пропан-1,3-диил)бис(3-хлорбензоат)".)
+    let parent = group.trim_start_matches(|c: char| c.is_ascii_digit() || ",′'″".contains(c)).strip_prefix('-').is_some_and(|r| in_brackets(r).is_some());
+    if parent || !["ил", "илен", "илиден"].iter().any(|e| unclosed(group).ends_with(e)) {
+        return Vec::new();
+    }
+    let groups: Vec<String> = group_readings(group).into_iter().filter(|g| ["yl", "ylene", "ylidene"].iter().any(|e| unclosed(g).ends_with(e))).take(3).collect();
+    let mut acids: Vec<String> = readings(&name[before.len()..]).into_iter().filter(|a| !a.contains(' ')).take(6).collect();
+    // ("…бис(диэтилфосфат)", "…бис(дигидрофосфат)": the acid with its other groups.)
+    if let Some(acid) = in_brackets(&name[head.len()..]).filter(|a| a.ends_with("фосфат")) {
+        acids.splice(0..0, readings(acid).into_iter().filter(|a| a.contains(' ')).take(2).map(|a| format!("{many}({a})")));
+    }
+    acids.iter().flat_map(|a| groups.iter().map(move |g| format!("{g} {a}"))).collect()
 }
 
 /// Whether a word is one of the Russian words of a table.
@@ -685,8 +725,30 @@ fn salt_readings(name: &str) -> Vec<String> {
     name.split_once(' ').map(|(cat, an)| salt_of(an, cat)).unwrap_or_default()
 }
 
+/// Anions of reagents and older words for anions. They are read, never written.
+pub(super) const OTHER_ANIONS: &[(&str, &str)] = &[
+    ("borohydride", "боргидрид"), ("borohydride", "борогидрид"), ("aluminium hydride", "алюмогидрид"), ("aluminium hydride", "алюминийгидрид"),
+    ("cyanoborohydride", "цианборгидрид"), ("cyanoborohydride", "цианоборгидрид"), ("cyanoborohydride", "цианоборогидрид"), ("cyanoborohydride", "цианборогидрид"),
+    ("triacetoxyborohydride", "триацетоксиборгидрид"), ("triacetoxyborohydride", "триацетоксиборогидрид"), ("triethylborohydride", "триэтилборгидрид"),
+    ("triethylborohydride", "триэтилборогидрид"), ("tri-sec-butylborohydride", "три-втор-бутилборгидрид"), ("tri-sec-butylborohydride", "три-втор-бутилборогидрид"),
+    ("borodeuteride", "бородейтерид"), ("deuteride", "дейтерид"), ("bisulfate", "бисульфат"), ("disulfite", "метабисульфит"), ("disulfite", "пиросульфит"),
+    ("persulfate", "персульфат"), ("peroxydisulfate", "пероксидисульфат"), ("dithionite", "дитионит"), ("hypophosphite", "гипофосфит"), ("pyrophosphate", "пирофосфат"),
+    ("triphosphate", "триполифосфат"), ("hexafluoroantimonate", "гексафторантимонат"), ("hexafluoroarsenate", "гексафторарсенат"),
+    ("hexafluorosilicate", "гексафторсиликат"), ("hexafluorosilicate", "кремнефторид"), ("dichromate", "бихромат"), ("hydrogen phthalate", "бифталат"), ("chlorochromate", "хлорхромат"),
+    ("chlorochromate", "хлорохромат"), ("saccharinate", "сахаринат"), ("pyrrolidide", "пирролидид"), ("piperidide", "пиперидид"), ("morpholide", "морфолид"),
+    ("tetramethylpiperidide", "тетраметилпиперидид"), ("2,2,6,6-tetramethylpiperidide", "2,2,6,6-тетраметилпиперидид"), ("thiomethoxide", "тиометилат"),
+    ("thiomethoxide", "метилмеркаптид"), ("thioethoxide", "тиоэтилат"), ("thioethoxide", "этилмеркаптид"),
+    ("bis(trifluoromethanesulfonyl)imide", "бис(трифторметансульфонил)имид"), ("bis(trifluoromethanesulfonyl)imide", "бис(трифторметилсульфонил)имид"),
+    ("bis(trifluoromethanesulfonyl)imide", "трифлимид"), ("bis(fluorosulfonyl)imide", "бис(фторсульфонил)имид"), ("acetylacetonate", "ацетилацетонат"),
+    ("2-ethylhexanoate", "октоат"), ("acetylide", "ацетиленид"), ("phenylacetylide", "фенилацетиленид"), ("phenylacetylide", "фенилацетилид"),
+];
+
 /// The readings of a salt with this anion and this cation, which is in the genitive.
 fn salt_of(an: &str, cat: &str) -> Vec<String> {
+    // (A salt of benzilic acid and the alcoholate of benzyl alcohol have the same name.)
+    if an == "бензилат" {
+        return Vec::new();
+    }
     // (A cation is quickly told, and most names end in none.)
     let cations = cation_readings(cat);
     if cations.is_empty() {
@@ -696,7 +758,7 @@ fn salt_of(an: &str, cat: &str) -> Vec<String> {
     let mut anions: Vec<String> = Vec::new();
     for (pre_ru, pre_en) in [("", ""), ("гидро", "hydrogen "), ("дигидро", "dihydrogen ")] {
         if let Some(a) = an.strip_prefix(pre_ru) {
-            if let Some((en, _)) = ANIONS.iter().find(|x| x.1 == a) {
+            if let Some((en, _)) = ANIONS.iter().chain(OTHER_ANIONS).find(|x| x.1 == a) {
                 anions.push(format!("{pre_en}{en}"));
             }
         }
@@ -1168,9 +1230,48 @@ const USUAL: &[(&str, &str)] = &[
     ("phenacyl", "фенацил"), ("crotyl", "кротил"), ("prenyl", "пренил"), ("mesityl", "мезитил"), ("xylyl", "ксилил"), ("cumyl", "кумил"), ("piperonyl", "пиперонил"), ("menthyl", "ментил"),
     ("bornyl", "борнил"), ("farnesyl", "фарнезил"), ("dansyl", "дансил"), ("vinylidene", "винилиден"), ("adipoyl", "адипоил"), ("terephthaloyl", "терефталоил"), ("isophthaloyl", "изофталоил"),
     ("glutaryl", "глутарил"), ("isonicotinoyl", "изоникотиноил"), ("toluoyl", "толуоил"), ("naphthoyl", "нафтоил"), ("furoyl", "фуроил"), ("anisoyl", "анизоил"), ("salicyloyl", "салицилоил"),
+    // More acids and what is left of them, and usual parents: "олеиновая", "олеоил", "ацетон".
+    ("arachidic", "арахиновая"), ("margaric", "маргариновая"), ("cerotic", "церотиновая"), ("palmitoleic", "пальмитолеиновая"), ("myristoleic", "миристолеиновая"),
+    ("petroselinic", "петрозелиновая"), ("elaidic", "элаидиновая"), ("vaccenic", "вакценовая"), ("gondoic", "гондоиновая"), ("erucic", "эруковая"),
+    ("lignoceric", "лигноцериновая"), ("nervonic", "нервоновая"), ("linolenic", "линоленовая"), ("linolelaidic", "линолэлаидиновая"), ("brassidic", "брассидиновая"),
+    ("ricinoleic", "рицинолевая"), ("tiglic", "тиглиновая"), ("angelic", "ангеликовая"), ("senecioic", "сенециоевая"), ("geranic", "гераниевая"),
+    ("isocrotonic", "изокротоновая"), ("glyceric", "глицериновая"), ("glyoxylic", "глиоксалевая"), ("tropic", "троповая"), ("citraconic", "цитраконовая"),
+    ("tartronic", "тартроновая"), ("oxaloacetic", "щавелевоуксусная"), ("mesaconic", "мезаконовая"), ("suberic", "субериновая"), ("isovanillic", "изованилиновая"),
+    ("brassylic", "брассиловая"), ("resorcylic", "резорциловая"), ("gentisic", "гентизиновая"), ("orsellinic", "орселлиновая"), ("undecylenic", "ундециленовая"),
+    ("anisic", "анисовая"), ("isoferulic", "изоферуловая"), ("hemimellitic", "гемимеллитовая"), ("pyromellitic", "пиромеллитовая"), ("mellitic", "меллитовая"),
+    ("homophthalic", "гомофталевая"), ("pipecolic", "пипеколиновая"), ("cinchomeronic", "цинхомероновая"), ("nipecotic", "нипекотиновая"),
+    ("isonipecotic", "изонипекотиновая"), ("orotic", "оротовая"), ("quinolinic", "хинолиновая"), ("isovaleric", "изовалерияновая"), ("valeric", "валерияновая"),
+    ("gluconic", "глюконовая"), ("glucuronic", "глюкуроновая"), ("maleamic", "малеаминовая"), ("succinamic", "сукцинаминовая"), ("phthalamic", "фталаминовая"),
+    ("oxamic", "оксаминовая"), ("malonamic", "малонаминовая"), ("salicylhydroxamic", "салицилгидроксамовая"), ("chloranilic", "хлораниловая"), ("squaric", "квадратная"),
+    ("parabanic", "парабановая"), ("isocyanuric", "изоциануровая"), ("trichloroisocyanuric", "трихлоризоциануровая"), ("muconic", "муконовая"),
+    ("peroxoic", "пероксовая"), ("carboperoxoic", "карбопероксовая"),
+    ("lauroyl", "лауроил"), ("myristoyl", "миристоил"), ("palmitoyl", "пальмитоил"), ("stearoyl", "стеароил"), ("oleoyl", "олеоил"), ("linoleoyl", "линолеоил"),
+    ("behenoyl", "бегеноил"), ("crotonoyl", "кротоноил"), ("crotonyl", "кротонил"), ("sorboyl", "сорбоил"), ("galloyl", "галлоил"), ("feruloyl", "ферулоил"),
+    ("caffeoyl", "кофеоил"), ("vanilloyl", "ванилоил"), ("veratroyl", "вератроил"), ("trimesoyl", "тримезоил"), ("sebacoyl", "себацоил"), ("pimeloyl", "пимелоил"),
+    ("suberoyl", "субероил"), ("azelaoyl", "азелаоил"), ("itaconyl", "итаконил"), ("pyruvoyl", "пирувоил"), ("fumaroyl", "фумароил"), ("valeryl", "валерил"),
+    ("caproyl", "капроил"), ("capryloyl", "каприлоил"), ("picolinoyl", "пиколиноил"), ("triflyl", "трифлил"),
+    ("acetone", "ацетон"), ("vanillin", "ванилин"), ("furfural", "фурфурол"), ("anthraldehyde", "антральдегид"), ("biguanide", "бигуанид"),
+    ("butyrolactam", "бутиролактам"), ("valerolactam", "валеролактам"), ("propiolactam", "пропиолактам"), ("octalactone", "окталактон"), ("nonalactone", "ноналактон"),
+    ("decalactone", "декалактон"), ("undecalactone", "ундекалактон"), ("glyoxime", "глиоксим"), ("tropinone", "тропинон"), ("sulfolene", "сульфолен"),
+    ("dicyclohexano", "дициклогексано"), ("sulfamide", "сульфамид"), ("phenalen(e)", "фенален"), ("azodicarboxylate", "азодикарбоксилат"),
+    ("carbonochloridate", "хлоркарбонат"),
+    // What their salts and esters are called.
+    ("linolenate", "линоленат"), ("elaidate", "элаидат"), ("erucate", "эрукат"), ("enanthate", "энантат"), ("pelargonate", "пеларгонат"), ("behenate", "бегенат"),
+    ("arachidate", "арахинат"), ("ricinoleate", "рицинолеат"), ("undecylenate", "ундециленат"), ("tiglate", "тиглат"), ("angelate", "ангелат"), ("geranate", "геранат"),
+    ("glycerate", "глицерат"), ("mandelate", "миндалат"), ("benzilate", "бензилат"), ("tropate", "тропат"), ("citraconate", "цитраконат"), ("mesaconate", "мезаконат"),
+    ("oxaloacetate", "оксалоацетат"), ("pimelate", "пимелинат"), ("suberate", "суберат"), ("suberate", "суберинат"), ("azelate", "азелат"), ("azelate", "азелаинат"),
+    ("sebacate", "себацат"), ("maleate", "малеинат"), ("valerate", "валерианат"), ("isovalerate", "изовалерианат"), ("pivalate", "пивалоат"), ("vanillate", "ванилат"),
+    ("syringate", "сирингат"), ("veratrate", "вератрат"), ("anisate", "анисат"), ("4-methoxybenzoate", "анисат"), ("4-methoxybenzoic", "анисовая"), ("4-methoxybenzoyl", "анизоил"), ("anisoyl", "анисоил"), ("4-methoxybenzoyl", "анисоил"), ("orthoformic", "ортомуравьиная"), ("orthoacetic", "ортоуксусная"), ("orthosilicic", "ортокремниевая"),
+    ("caffeate", "кофеат"), ("sinapate", "синапат"), ("picolinate", "пиколинат"), ("orotate", "оротат"), ("pipecolate", "пипеколинат"), ("nipecotate", "нипекотат"),
+    ("isonipecotate", "изонипекотат"), ("trimellitate", "тримеллитат"), ("trimesate", "тримезат"), ("pyromellitate", "пиромеллитат"), ("homophthalate", "гомофталат"),
+    ("sulfanilate", "сульфанилат"), ("lysinate", "лизинат"), ("aspartate", "аспарагинат"), ("tryptophanate", "триптофанат"), ("besylate", "безилат"),
+    ("naphthoate", "нафтоат"), ("furoate", "фуроат"), ("dipicolinate", "дипиколинат"), ("quinolinate", "хинолинат"), ("gluconate", "глюконат"),
+    ("glucuronate", "глюкуронат"), ("p-toluenesulfonate", "паратолуолсульфонат"), ("p-toluenesulfonic", "паратолуолсульфоновая"),
     // Esters of phosphorus, sulfur, boron and thiocarbonic acids: "диэтилфосфорохлоридат".
     ("phosphonite", "фосфонит"), ("phosphinite", "фосфинит"), ("phosphoramidite", "фосфорамидит"), ("phosphorochloridite", "фосфорохлоридит"), ("phosphorodichloridite", "фосфородихлоридит"),
     ("phosphoramidate", "фосфорамидат"), ("phosphoramidate", "амидофосфат"), ("phosphonamidate", "фосфонамидат"), ("phosphorochloridate", "фосфорохлоридат"), ("phosphorodichloridate", "фосфородихлоридат"),
+    ("phosphorodiamidite", "фосфородиамидит"), ("phosphonamidite", "фосфонамидит"), ("phosphoroselenoate", "фосфороселеноат"), ("phosphorothioselenoate", "фосфоротиоселеноат"),
+    ("phosphorofluoridodithioate", "фосфорофторидодитиоат"), ("bromate", "бромат"), ("perchlorate", "перхлорат"), ("sulfinato", "сульфинато"),
     ("phosphorofluoridate", "фосфорофторидат"), ("phosphonochloridate", "фосфонохлоридат"), ("phosphonofluoridate", "фосфонофторидат"), ("phosphorothioate", "фосфоротиоат"), ("phosphorodithioate", "фосфородитиоат"),
     ("phosphonothioate", "фосфонотиоат"), ("phosphinothioate", "фосфинотиоат"), ("sulfuramidate", "сульфурамидат"), ("sulfurofluoridate", "сульфурофторидат"), ("sulfurochloridate", "сульфурохлоридат"),
     ("sulfonothioate", "сульфонотиоат"), ("borinate", "боринат"), ("boronate", "боронат"), ("carbonothioate", "карбонотиоат"), ("carbonodithioate", "карбонодитиоат"), ("carbonotrithioate", "карбонотритиоат"),
@@ -1242,6 +1343,11 @@ fn worded_ester_readings(name: &str) -> Vec<String> {
     let mut out = Vec::new();
     for acid in acids.iter().flat_map(|a| readings(a)).filter(|a| a.ends_with(" acid") || AMINO.iter().any(|w| a.ends_with(w))) {
         for g in groups.iter().filter(|g| !g.contains(' ')).take(4) {
+            // ("этиловый эфир угольной кислоты": both places, as of other acids.)
+            if acid == "carbonic acid" && !g.starts_with("di") && !g.starts_with("bis(") {
+                out.push(format!("di{g} carbonate"));
+                continue;
+            }
             // "этиловый эфир метилфосфоновой кислоты": what is left of the acid keeps its
             // hydrogen atoms.
             let two = g.starts_with("di") || g.starts_with("bis(");
@@ -1249,6 +1355,9 @@ fn worded_ester_readings(name: &str) -> Vec<String> {
                 "sulfuric acid" if !two => Some("hydrogen sulfate".to_string()),
                 "phosphoric acid" if two => Some("hydrogen phosphate".to_string()),
                 "phosphoric acid" if !g.starts_with("tri") => Some("dihydrogen phosphate".to_string()),
+                "orthoformic acid" | "orthoacetic acid" if g.starts_with("tri") => acid.strip_suffix("ic acid").map(|h| format!("{h}ate")),
+                "orthosilicic acid" if g.starts_with("tetra") => Some("orthosilicate".to_string()),
+                "phosphorous acid" if two => Some("phosphonate".to_string()),
                 a if !two => a.strip_suffix("phosphonic acid").map(|h| format!("hydrogen {h}phosphonate")),
                 _ => None,
             };
@@ -1534,7 +1643,7 @@ fn readings_core(name: &str) -> Vec<String> {
         return out;
     }
     out.extend(super::back::pieces(name, parts));
-    if ["ат", "нитрит", "сульфит", "фосфонит", "фосфинит", "фосфорамидит", "хлоридит"].iter().any(|e| name.ends_with(e)) {
+    if ["ат", "нитрит", "сульфит", "фосфонит", "фосфинит", "амидит", "хлоридит"].iter().any(|e| name.ends_with(e)) {
         out.extend(two_esters(name));
         out.extend(super::back::glued_ester(name, "ил", parts));
         // "1,4-фенилендиацетат", "этилендиацетат": two places of one group.
@@ -1545,6 +1654,7 @@ fn readings_core(name: &str) -> Vec<String> {
             }
         }
     }
+    out.extend(counted_acids_readings(name));
     out
 }
 
@@ -1641,6 +1751,19 @@ mod back {
             ("метилпиридин-3-карбоксилат", "COC(=O)c1cccnc1"),
             ("(этан-1,2-диил)диацетат", "CC(=O)OCCOC(C)=O"),
             ("1,4-фенилендиацетат", "CC(=O)Oc1ccc(OC(C)=O)cc1"),
+            // One group with several acids whose name is in brackets.
+            ("(пропан-1,3-диил)бис(хлорацетат)", "ClCC(=O)OCCCOC(=O)CCl"),
+            ("(этан-1,2-диил)бис(4-метилбензол-1-сульфонат)", "Cc1ccc(cc1)S(=O)(=O)OCCOS(=O)(=O)c1ccc(C)cc1"),
+            ("(бутан-1,4-диил)ди(метансульфонат)", "CS(=O)(=O)OCCCCOS(C)(=O)=O"),
+            ("(пропан-1,2,3-триил)трис(4-метоксибензоат)", "COc1ccc(cc1)C(=O)OCC(OC(=O)c1ccc(OC)cc1)COC(=O)c1ccc(OC)cc1"),
+            ("1,4-фениленбис(4-метилбензоат)", "Cc1ccc(cc1)C(=O)Oc1ccc(cc1)OC(=O)c1ccc(C)cc1"),
+            ("[1,4-фениленбис(метилен)]бис(4-хлорбензоат)", "Clc1ccc(cc1)C(=O)OCc1ccc(cc1)COC(=O)c1ccc(Cl)cc1"),
+            ("этиленбис(хлорацетат)", "ClCC(=O)OCCOC(=O)CCl"),
+            ("(пропан-1,3-диил)бис(диэтилфосфат)", "CCOP(=O)(OCC)OCCCOP(=O)(OCC)OCC"),
+            ("(2-цианоэтил)-N,N,N′,N′-тетра(пропан-2-ил)фосфородиамидит", "CC(C)N(C(C)C)P(OCCC#N)N(C(C)C)C(C)C"),
+            ("тригидро (1-гидроксиэтан-1,1-диил)бис(фосфонат) натрия", "[Na+].CC(O)(P(O)(O)=O)P(O)([O-])=O"),
+            ("3-сульфинатопропаноат натрия", "[Na+].[Na+].[O-]C(=O)CCS(=O)[O-]"),
+            ("4,4′-(пропан-1,3-диил)бис(3-хлорбензоат) натрия", "[Na+].[Na+].[O-]C(=O)c1ccc(c(Cl)c1)CCCc1ccc(cc1Cl)C(=O)[O-]"),
             ("этил-N-фенилэтанимидат", "CCOC(C)=Nc1ccccc1"),
             ("S-этилфенилкарбамотиоат", "CCSC(=O)Nc1ccccc1"),
             ("метил-п-толуолсульфонат", "COS(=O)(=O)c1ccc(C)cc1"),
