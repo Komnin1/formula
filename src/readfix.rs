@@ -574,7 +574,34 @@ pub fn rewrite(name: &str) -> Option<String> {
     if let Some(new) = crate::readwords::ring_methyl(&s) {
         s = new;
     }
+    s = ring_e(&s);
     (s != before).then_some(s)
+}
+
+/// Rings with one kind of heteroatom or more whose name is often written without its last
+/// letter: "1,4-dioxin", "dibenz[b,f]oxepin", "2,3-dihydro-1,4-benzodioxin-2-carboxylic acid".
+/// (Before a vowel, "…dioxin-2-amine", it does not belong there.)
+fn ring_e(s: &str) -> String {
+    const RINGS: [&str; 16] = [
+        "dioxin", "trioxin", "dithiin", "trithiin", "oxathiin", "oxepin", "thiepin", "dioxepin", "azepin", "oxocin", "thiocin", "azocin", "oxazin", "thiazin", "triazin", "tetrazin",
+    ];
+    let wants = |after: &str| {
+        let number = |c: char| c.is_ascii_digit() || matches!(c, ',' | '\'' | '′' | 'a' | 'b');
+        let suffix = after.strip_prefix('-').and_then(|r| r.trim_start_matches(number).strip_prefix('-'));
+        after.is_empty() || after.starts_with(' ') || suffix.is_some_and(|x| ["carb", "sulf", "di", "tri", "thio"].iter().any(|c| x.starts_with(c)))
+    };
+    let mut out = s.to_string();
+    for ring in RINGS {
+        let mut from = 0;
+        while let Some(k) = out[from..].find(ring).map(|k| from + k + ring.len()) {
+            // ("phenoxathiin" is spelt so.)
+            if wants(&out[k..]) && !out[..k].ends_with("phenoxathiin") {
+                out.insert(k, 'e');
+            }
+            from = k;
+        }
+    }
+    out
 }
 
 /// The words "cis" and "trans" in a row, one for each double bond of a diene or triene, as
@@ -766,6 +793,10 @@ const WORDS: &[(&str, &str)] = &[
     ("benzo[d]isothiazol", "1,2-benzothiazol"),
     ("benzo[d][1,3]dioxol", "1,3-benzodioxol"),
     ("benzo[d][1,3]dioxole", "1,3-benzodioxole"),
+    ("dibenzo-p-dioxin", "dibenzo[b,e][1,4]dioxin"),
+    ("dibenzo-1,4-dioxin", "dibenzo[b,e][1,4]dioxin"),
+    ("dibenzo[1,4]dioxin", "dibenzo[b,e][1,4]dioxin"),
+    ("1,4-benzodioxan", "2,3-dihydro-1,4-benzodioxin"),
     ("benzo[b][1,4]dioxin", "1,4-benzodioxin"),
     ("benzo[b][1,4]dioxepin", "1,5-benzodioxepin"),
     ("benzo[b][1,4]oxazin", "1,4-benzoxazin"),
@@ -777,10 +808,16 @@ const WORDS: &[(&str, &str)] = &[
     ("benzo[d][1,3]oxazin", "3,1-benzoxazin"),
     ("benzo[b]thiophen", "1-benzothiophen"),
     ("benzo[b]furan", "1-benzofuran"),
+    ("isobenzofuran", "2-benzofuran"),
+    ("benzo[c]furan", "2-benzofuran"),
     ("benzofuran", "1-benzofuran"),
     ("1-1-benzofuran", "1-benzofuran"),
+    ("2-1-benzofuran", "2-benzofuran"),
+    ("isobenzothiophen", "2-benzothiophen"),
+    ("benzo[c]thiophen", "2-benzothiophen"),
     ("benzothiophen", "1-benzothiophen"),
     ("1-1-benzothiophen", "1-benzothiophen"),
+    ("2-1-benzothiophen", "2-benzothiophen"),
     ("tetrahydro-2h-pyran-", "oxan-"),
     ("tetrahydro-2h-pyran", "oxane"),
     ("tetrahydropyran-", "oxan-"),

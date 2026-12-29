@@ -16,12 +16,18 @@ pub(crate) type Reader<'a> = &'a dyn Fn(&str) -> Option<Doc>;
 
 /// The name read after the ways of writing of this module are put into the reader's own words.
 pub(crate) fn read(name: &str, reader: Reader) -> Option<Doc> {
+    read_as(name, reader).map(|x| x.0)
+}
+
+/// The same with the name as it was read in the end: it may leave open where a group stands, as
+/// "nitronaphthol-1" does. No text for a compound drawn from its structure.
+pub(crate) fn read_as(name: &str, reader: Reader) -> Option<(Doc, String)> {
     let start = tidy(name);
     if start.len() > 600 || !start.chars().any(|c| c.is_ascii_alphabetic()) {
         return None;
     }
     if let Some(d) = crate::readusual::drawn(&start, reader) {
-        return Some(d);
+        return Some((d, String::new()));
     }
     let mut seen = ways(name);
     let now = seen.last()?.clone();
@@ -29,16 +35,16 @@ pub(crate) fn read(name: &str, reader: Reader) -> Option<Doc> {
         return None;
     }
     if let Some(d) = reader(&now) {
-        return Some(d);
+        return Some((d, now));
     }
     if now != start {
         if let Some(d) = crate::readusual::drawn(&now, reader) {
-            return Some(d);
+            return Some((d, String::new()));
         }
     }
     // A later rule may have gone too far: "4,7-methano-1H-indene" was a name already.
     seen.pop();
-    seen[1..].iter().rev().find_map(|n| reader(n))
+    seen[1..].iter().rev().find_map(|n| reader(n).map(|d| (d, n.clone())))
 }
 
 /// The name, the same with its marks in one form, and what the rules make of it one after another.
@@ -60,6 +66,7 @@ type Rule = fn(&str) -> Option<String>;
 const RULES: &[Rule] = &[
     inverted,
     crate::readusual::whole,
+    crate::readorder::number_last,
     phenylazo,
     ring_yl,
     link_places,
@@ -72,6 +79,7 @@ const RULES: &[Rule] = &[
     |n| by_word(n, crate::readusual::phenones),
     |n| by_word(n, crate::readusual::anilides),
     |n| by_word(n, greek_methyl),
+    |n| by_word(n, crate::readorder::greek_chain),
     |n| by_word(n, crate::readusual::benzenes),
     |n| by_word(n, benzene_last),
     |n| by_word(n, conjunctive),

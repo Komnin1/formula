@@ -976,6 +976,30 @@ impl Doc {
         0
     }
 
+    /// The hydrogens that a label states, kept where the atom holds a metal and has its usual
+    /// bonds without it: "NH3", "H2O", "NH2" of an amine. All others follow the bonds.
+    pub fn state_hydrogens(&mut self, i: usize, stated: Option<u8>) {
+        self.atoms[i].hydrogens = None;
+        let a = &self.atoms[i];
+        let usual = match a.el {
+            7 | 15 | 33 => 3,
+            8 | 16 | 34 => 2,
+            _ => return,
+        };
+        let Some(h) = stated.filter(|_| a.label.is_none() && a.charge == 0 && a.radical == 0) else { return };
+        let (mut metal, mut others) = (false, 0);
+        for b in self.bonds.iter().filter(|b| b.a == i || b.b == i) {
+            if is_metal_el(self.atoms[b.other(i)].el) {
+                metal = true;
+            } else {
+                others += b.order as i32;
+            }
+        }
+        if metal && others + h as i32 == usual {
+            self.atoms[i].hydrogens = Some(h);
+        }
+    }
+
     /// True when an atom has more bonds than any normal valence allows.
     pub fn valence_error(&self, i: usize) -> bool {
         let a = &self.atoms[i];

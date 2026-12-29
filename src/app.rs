@@ -1227,6 +1227,9 @@ impl App {
         }
         // "MeO", written for a bond on its right, is kept as "OMe".
         labels::settle(&mut self.doc, atom);
+        // "NH3" and "H2O" on a metal stay as they are typed.
+        let stated = cdx::stated_hydrogens(&t, self.doc.atoms[atom].el);
+        self.doc.state_hydrogens(atom, stated);
     }
 
     fn commit_edit(&mut self) {
@@ -1263,6 +1266,7 @@ impl App {
         let a = &mut self.doc.atoms[i];
         a.el = z;
         a.label = None;
+        a.hydrogens = None;
     }
 
     fn click_bond_tool(&mut self, order: u8, stereo: Stereo, hit: Option<Hit>, p: Pos2) {

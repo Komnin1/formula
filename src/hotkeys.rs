@@ -82,6 +82,7 @@ pub const HELP_BOND: &[(&str, &str)] = &[
 /// Set a label on an atom the way typing it would.
 pub fn set_label(doc: &mut Doc, i: usize, text: &str) {
     let a = &mut doc.atoms[i];
+    a.hydrogens = None;
     match text {
         "CH3" => {
             // Shown as "CH3" while terminal; becomes CH2, CH… as bonds are added.
@@ -100,6 +101,8 @@ pub fn set_label(doc: &mut Doc, i: usize, text: &str) {
             a.show = label.is_none() && text.trim() != "C";
             a.label = label;
             crate::labels::settle(doc, i);
+            let stated = cdx::stated_hydrogens(text, doc.atoms[i].el);
+            doc.state_hydrogens(i, stated);
         }
     }
 }

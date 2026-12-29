@@ -1104,6 +1104,11 @@ fn urea_places(low: &str) -> Option<String> {
     let (w, rest) = first_word(low);
     let parent = ["thiourea", "urea", "guanidine"].into_iter().find(|p| w.ends_with(p))?;
     let head = &w[..w.len() - parent.len()];
+    // "di-o-tolylguanidine", "di-1-naphthylurea": the letter or number is that of the group.
+    let own = |g: &&str| g.split_once('-').is_some_and(|(at, g)| ["o", "m", "p", "1", "2", "3", "4"].contains(&at) && ["tolyl", "anisyl", "phenetyl", "xylyl", "naphthyl", "pyridyl", "biphenylyl"].contains(&g));
+    if head.strip_prefix("di-").filter(own).is_some() {
+        return Some(format!("1,3-{w}{rest}"));
+    }
     let gs = plain_groups(head).or_else(|| ["diamino", "dinitro"].contains(&head).then(|| vec![Piece { text: head.into(), count: 2, kind: Kind::Atom, made: false }]))?;
     let [g] = &gs[..] else { return None };
     let fits = g.count == 2 && if parent == "guanidine" { g.kind != Kind::Chain } else { g.kind != Kind::Atom };
@@ -1373,6 +1378,10 @@ pub(crate) fn alumane(name: &str) -> Option<crate::doc::Doc> {
     let on: Vec<usize> = (0..d.atoms.len()).filter(|&a| d.atoms[a].el == 5).collect();
     let [b] = on[..] else { return None };
     d.atoms[b].el = 13;
+    // (A metal has no hydrogen atoms but those that are stated.)
+    if class.ends_with("hydride") {
+        d.atoms[b].hydrogens = u8::try_from(n).ok();
+    }
     Some(d)
 }
 

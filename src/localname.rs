@@ -39,6 +39,21 @@ pub fn english_readings(name: &str) -> Vec<String> {
         return Vec::new();
     }
     let name = name.trim();
+    // Names whose words, read as they stand, are another compound's.
+    const MEANT: [(&str, &str); 9] = [
+        ("этилгексилацетат", "2-ethylhexyl acetate"),
+        ("диэтилгексилфталат", "bis(2-ethylhexyl) phthalate"),
+        ("диэтилгексилтерефталат", "bis(2-ethylhexyl) terephthalate"),
+        ("диэтилгексиладипинат", "bis(2-ethylhexyl) adipate"),
+        ("диэтилгексиладипат", "bis(2-ethylhexyl) adipate"),
+        ("диэтилгексилсебацинат", "bis(2-ethylhexyl) sebacate"),
+        ("диэтилгексилмалеат", "bis(2-ethylhexyl) maleate"),
+        ("гидразид малеиновой кислоты", "maleic hydrazide"),
+        ("гидразид фталевой кислоты", "phthalic hydrazide"),
+    ];
+    if let Some(m) = MEANT.iter().find(|m| m.0 == spelled(name)) {
+        return vec![m.1.to_string()];
+    }
     let mut out = ru::readings(&spelled(name));
     let latin = ru::latin_letters(name);
     if latin != name && russian(&latin) {
@@ -48,6 +63,10 @@ pub fn english_readings(name: &str) -> Vec<String> {
             }
         }
     }
+    // ("хлороксихинолин" is a chlorine atom and a hydroxy group; the group of a hypochlorite
+    // stands in brackets.)
+    let hypochlorite = |r: &str| ["chlorooxy", "bromooxy", "fluorooxy"].iter().any(|g| r.match_indices(g).any(|(k, _)| !r[k + g.len()..].starts_with([')', ']', '}'])));
+    out.retain(|r| !hypochlorite(r));
     out
 }
 
@@ -64,7 +83,16 @@ pub fn typed_readings(name: &str) -> Vec<String> {
 /// stay as they are), "е" for "ё", "иод" for "йод".
 fn spelled(name: &str) -> String {
     let low: String = name.chars().map(|c| if ('\u{0400}'..='\u{04FF}').contains(&c) { c.to_lowercase().next().unwrap_or(c) } else { c }).collect();
-    low.replace('ё', "е").replace("йод", "иод")
+    let low: Vec<char> = low.replace('ё', "е").replace("йод", "иод").chars().collect();
+    // (A Latin letter that looks the same, in the middle of a word: "фeнол".)
+    const SAME: [(char, char); 7] = [('a', 'а'), ('c', 'с'), ('e', 'е'), ('o', 'о'), ('p', 'р'), ('x', 'х'), ('y', 'у')];
+    let within = |k: usize| k > 0 && [low.get(k - 1), low.get(k + 1)].iter().all(|n| n.is_some_and(|c| ('а'..='я').contains(c)));
+    low.iter().enumerate().map(|(k, c)| SAME.iter().find(|s| s.0 == *c && within(k)).map_or(*c, |s| s.1)).collect()
+}
+
+/// The English name of a compound that has a usual name in Russian, whole.
+pub fn usual_name(name: &str) -> Option<&'static str> {
+    crate::usualnames::from_russian(&spelled(name.trim()))
 }
 
 /// Whether Formula itself would give the compound the name that was typed in another language

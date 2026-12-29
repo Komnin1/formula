@@ -161,6 +161,11 @@ pub fn name_to_drawing(name: &str) -> Option<Doc> {
 /// drawing can show that.
 pub fn typed_name(name: &str) -> Result<Doc, bool> {
     use crate::variable::{Said, from_name, from_variant};
+    let even = even_letters(name);
+    let name = even.as_ref();
+    if let Some(d) = formula_in_russian_letters(name) {
+        return Ok(d);
+    }
     // A group at a place the name does not say: "chlorobenzoic acid".
     if let Some((d, text)) = read_copied_as(name, &|n| ester_alternatives(n).or_else(|| name_to_structure(n))) {
         // (Read as an ester without its space: "ethyl[1,1'-biphenyl]-4-carboxylate".)
@@ -190,6 +195,42 @@ pub fn typed_name(name: &str) -> Result<Doc, bool> {
     }
 }
 
+/// The text with "й" and the like in one piece, and with every letter whose small form takes
+/// another number of bytes ("İ", "ẞ", the kelvin sign) in its small form: the reader finds its
+/// places in the small letters and cuts the name itself there.
+pub(crate) fn even_letters(name: &str) -> std::borrow::Cow<'_, str> {
+    let odd = |c: char| c.to_lowercase().map(char::len_utf8).sum::<usize>() != c.len_utf8();
+    let loose = |c: char| ('\u{300}'..='\u{36f}').contains(&c);
+    if !name.chars().any(|c| odd(c) || loose(c)) {
+        return name.into();
+    }
+    const JOINED: [(&str, &str); 14] = [
+        ("и\u{306}", "й"), ("И\u{306}", "Й"), ("е\u{308}", "ё"), ("Е\u{308}", "Ё"), ("a\u{308}", "ä"), ("o\u{308}", "ö"), ("u\u{308}", "ü"),
+        ("A\u{308}", "Ä"), ("O\u{308}", "Ö"), ("U\u{308}", "Ü"), ("e\u{301}", "é"), ("e\u{300}", "è"), ("n\u{303}", "ñ"), ("c\u{327}", "ç"),
+    ];
+    let joined = JOINED.iter().fold(name.to_string(), |s, (a, b)| s.replace(a, b));
+    joined.chars().map(|c| if odd(c) { c.to_lowercase().to_string() } else { c.to_string() }).collect::<String>().into()
+}
+
+/// A formula typed with Russian letters that look like the Latin ones: "Н2О", "СаСО3", "КОН".
+/// Only what is a compound's formula in Latin letters, not a word or a SMILES.
+fn formula_in_russian_letters(name: &str) -> Option<Doc> {
+    const LIKE: [(char, char); 20] = [
+        ('А', 'A'), ('В', 'B'), ('С', 'C'), ('Е', 'E'), ('Н', 'H'), ('К', 'K'), ('М', 'M'), ('О', 'O'), ('Р', 'P'), ('Т', 'T'), ('Х', 'X'), ('У', 'Y'), ('І', 'I'),
+        ('а', 'a'), ('е', 'e'), ('о', 'o'), ('с', 'c'), ('р', 'p'), ('у', 'y'), ('і', 'i'),
+    ];
+    let russian = |c: char| ('\u{0400}'..='\u{04FF}').contains(&c);
+    let text = name.trim();
+    if !text.chars().any(russian) || text.contains(' ') || !text.starts_with(|c: char| c.is_uppercase() || c == '(' || c == '[') {
+        return None;
+    }
+    let latin: Option<String> = text.chars().map(|c| if russian(c) { LIKE.iter().find(|l| l.0 == c).map(|l| l.1) } else { Some(c) }).collect();
+    let latin = latin?;
+    let d = name_to_structure(&latin)?;
+    let smiles = formats::parse_smiles(&latin).ok();
+    (!smiles.is_some_and(|s| same_structure(&s, &d))).then_some(d)
+}
+
 /// The English readings of a name in Russian, None where it has none. (One with a letter of that
 /// alphabet left in it has not been understood, and would be read as the same name again.)
 fn local_readings(name: &str) -> Option<Vec<String>> {
@@ -207,8 +248,9 @@ fn local_readings(name: &str) -> Option<Vec<String>> {
 
 /// The English readings of a Russian name of an older or a spoken kind: "метиловый спирт".
 fn typed_readings(name: &str) -> Vec<String> {
+    // (The dash of a mixture, or of two surnames: "периодинан Десса — Мартина".)
     if name.contains('—') {
-        return Vec::new();
+        return crate::localname::usual_name(&name.replace(" — ", "-").replace('—', "-")).map(str::to_string).into_iter().collect();
     }
     let mut r = crate::localname::typed_readings(name);
     r.retain(|r| !r.chars().any(|c| ('\u{0400}'..='\u{04FF}').contains(&c)));
@@ -302,7 +344,10 @@ fn ester_as_said(reading: &str, d: &Doc) -> bool {
         return false;
     }
     let bare = group.trim_start_matches(|c: char| c.is_ascii_digit());
-    if let Some(bare) = bare.strip_prefix('-').filter(|_| bare.len() < group.len()) {
+    // ("2-methylpropan-2-yl" and "2-ethylhexyl" have their number, also where it goes without
+    // saying.)
+    let simple = |g: &&str| bare.len() < group.len() && !g.contains(|c: char| c.is_ascii_digit()) && *g != "ethylhexyl";
+    if let Some(bare) = bare.strip_prefix('-').filter(simple) {
         if name_to_structure(&format!("{bare} {acid}")).is_some_and(|e| same_structure(&e, d)) {
             return false;
         }
@@ -314,7 +359,7 @@ fn ester_as_said(reading: &str, d: &Doc) -> bool {
 /// The structure of a name as it was typed or pasted: read as it stands (`name_to_structure`,
 /// which the app's own steps use), or, where that fails, without the damage of copying.
 pub fn name_to_structure_copied(name: &str) -> Option<Doc> {
-    read_copied(name, &|n| name_to_structure(n))
+    read_copied(&even_letters(name), &|n| name_to_structure(n))
 }
 
 /// A name damaged in copying (a line break in it, the compound's number after it) is read by
@@ -353,7 +398,7 @@ fn read_copied_as(name: &str, reader: &dyn Fn(&str) -> Option<Doc>) -> Option<(D
 fn read_typed(name: &str, reader: &dyn Fn(&str) -> Option<Doc>) -> Option<(Doc, String)> {
     use crate::readfirst::First;
     let same = |n: &str| reader(n).map(|d| (d, n.to_string()));
-    let changed = |n: &str| same(n).or_else(|| crate::readmore::read(n, reader).map(|d| (d, String::new())));
+    let changed = |n: &str| same(n).or_else(|| crate::readmore::read_as(n, reader));
     // What would come out as another compound, or without the configuration its usual name says.
     match crate::readfirst::first(name, reader) {
         Some(First::Drawn(d)) => return Some((d, String::new())),
@@ -381,7 +426,7 @@ fn read_typed(name: &str, reader: &dyn Fn(&str) -> Option<Doc>) -> Option<(Doc, 
     let compound = |d: &Doc| d.atoms.iter().all(|a| a.radical == 0 || matches!(a.el, 7 | 8));
     read.map(|d| (d, name.to_string()))
         .or_else(|| ester_without_space(name))
-        .or_else(|| crate::readmore::read(name, reader).filter(compound).map(|d| (d, String::new())))
+        .or_else(|| crate::readmore::read_as(name, reader).filter(|x| compound(&x.0)))
         .or_else(|| crate::readfix::repairs(name).iter().find_map(|n| same(n).filter(|d| net_charge(&d.0) == 0 || !n.ends_with("ate")).or_else(|| ester_without_space(n)).or_else(|| same(n))))
 }
 
@@ -439,6 +484,9 @@ fn ester_alternatives(name: &str) -> Option<Doc> {
     // "ethyl phenylthiocarbamate" as "ethyl phenylcarbamothioate".
     let now = crate::thiocarbonic::older_words(t);
     let t = now.as_deref().unwrap_or(t);
+    // "ethyl thioacetate" as "ethyl ethanethioate".
+    let usual = [(" thioacetate", " ethanethioate"), (" thiobenzoate", " benzenecarbothioate"), (" thiopropionate", " propanethioate"), (" thiobutyrate", " butanethioate")].iter().find_map(|(old, new)| Some(format!("{}{new}", t.strip_suffix(old)?)));
+    let t = usual.as_deref().unwrap_or(t);
     let (words, acid) = t.rsplit_once(' ')?;
     let low = acid.to_lowercase();
     if !["thioate", "selenoate", "telluroate"].iter().any(|e| low.contains(e)) {
@@ -503,6 +551,8 @@ fn ester_alternatives(name: &str) -> Option<Doc> {
 /// "(1R*,2R*)-…", "(1RS,2RS)-…", "(±)-…", "trans-" for two groups on a ring) gives one
 /// enantiomer with the words "or enantiomer" or "and enantiomer" under it (P-93.1.2, P-93.1.3).
 pub fn name_to_structure(name: &str) -> Option<Doc> {
+    let even = even_letters(name);
+    let name = even.as_ref();
     // (A name that could be any of several compounds is not drawn as one of them.)
     if crate::readmarks::unclear(name) {
         return None;
@@ -586,7 +636,7 @@ fn name_to_structure_stated(name: &str) -> Option<Doc> {
         return Some(d);
     }
     // A carbohydrate name (P-102): "β-D-glucopyranose", "methyl α-D-mannopyranoside".
-    if let Some(d) = crate::carbohydrate::read(name) {
+    if let Some(d) = crate::carbohydrate::read(name).or_else(|| crate::readusual::beside_sugar(name)) {
         return Some(d);
     }
     if let Some(d) = crate::readmarks::alumane(name) {
@@ -2003,11 +2053,34 @@ fn same_structure_drawn(a: &Doc, b: &Doc) -> bool {
     matched_atoms(a, b).is_some()
 }
 
+/// Ammonia or phosphane on a metal may be drawn with its hydrogens stated, "[NH3][Cu]", or as a
+/// bare atom, which the names take to be the same: the drawing with all of them stated. None
+/// where there is nothing to state. (Not an amine: without its hydrogen, "CN(C)[Zn]" is the
+/// amide.)
+fn donors_with_hydrogens(d: &Doc) -> Option<Doc> {
+    let mut out: Option<Doc> = None;
+    for (i, a) in d.atoms.iter().enumerate() {
+        if !matches!(a.el, 7 | 15 | 33) || a.charge != 0 || a.radical != 0 || a.label.is_some() || a.hydrogens.is_some() {
+            continue;
+        }
+        let (mut to_metal, mut others) = (0, 0);
+        for b in d.bonds.iter().filter(|b| b.a == i || b.b == i) {
+            *(if crate::complex::is_metal(d.atoms[b.other(i)].el) { &mut to_metal } else { &mut others }) += b.order as i32;
+        }
+        if to_metal == 1 && others == 0 {
+            out.get_or_insert_with(|| d.clone()).atoms[i].hydrogens = Some(3);
+        }
+    }
+    out
+}
+
 /// Two drawings of one compound: the atom of `b` that each atom of `a` is.
 pub(crate) fn matched_atoms(a: &Doc, b: &Doc) -> Option<Vec<usize>> {
     if a.atoms.len() != b.atoms.len() || a.bonds.len() != b.bonds.len() {
         return None;
     }
+    let (full_a, full_b) = (donors_with_hydrogens(a), donors_with_hydrogens(b));
+    let (a, b) = (full_a.as_ref().unwrap_or(a), full_b.as_ref().unwrap_or(b));
     let fa = chem::atoms_formula(a, &(0..a.atoms.len()).collect::<Vec<_>>());
     let fb = chem::atoms_formula(b, &(0..b.atoms.len()).collect::<Vec<_>>());
     if fa != fb {
@@ -2944,7 +3017,23 @@ fn adduct_structure(name: &str) -> Option<Doc> {
         return None;
     }
     let base = name_to_structure(&rest)?;
-    formats::parse_smiles(&format!("{}{}", formats::write_smiles(&base), extra)).ok()
+    formats::parse_smiles(&with_adducts(&formats::write_smiles(&base), net_charge(&base), &extra)).ok()
+}
+
+/// A base with the acids and the water beside it (".Cl.O"). One that is an ion already takes the
+/// acid's anion: "berberine hydrochloride" is the chloride.
+pub(crate) fn with_adducts(base: &str, charge: i32, extra: &str) -> String {
+    let mut left = charge;
+    let parts: Vec<String> = extra
+        .split('.')
+        .filter(|p| !p.is_empty())
+        .map(|p| {
+            let anion = left > 0 && matches!(p, "Cl" | "Br" | "I" | "F");
+            left -= i32::from(anion);
+            if anion { format!("[{p}-]") } else { p.to_string() }
+        })
+        .collect();
+    format!("{base}.{}", parts.join("."))
 }
 
 /// A ferrocene drawn as Fe²⁺ with two cyclopentadienide rings, one of them substituted:

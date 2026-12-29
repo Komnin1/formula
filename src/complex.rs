@@ -1112,6 +1112,7 @@ fn add_ligand(d: &mut Doc, word: &str) -> Option<()> {
         let mut frag = crate::formats::parse_smiles(s.1).ok()?;
         match s.0 {
             "aqua" => frag.atoms[0].hydrogens = Some(2),
+            "ammine" => frag.atoms[0].hydrogens = Some(3),
             "hydrido" => frag.atoms[0].radical = 0,
             _ => {}
         }
@@ -1224,9 +1225,10 @@ fn add_ligand(d: &mut Doc, word: &str) -> Option<()> {
     let at = d.atoms.len();
     append(d, &frag);
     for x in donors {
-        // (A neutral alcohol or thiol keeps its hydrogen, which has to be shown.)
+        // (A neutral alcohol or thiol keeps its hydrogen, which has to be shown, and so does an
+        // amine, also that of an amino acid whose other donor is the anion.)
         let h = frag.implicit_h(x);
-        if !anionic && matches!(frag.atoms[x].el, 8 | 16 | 34) && h > 0 {
+        if (!anionic && matches!(frag.atoms[x].el, 8 | 16 | 34) || matches!(frag.atoms[x].el, 7 | 15 | 33)) && h > 0 {
             d.atoms[at + x].hydrogens = Some(h as u8);
         }
         d.bonds.push(bond(0, at + x, 1));

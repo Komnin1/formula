@@ -7150,11 +7150,92 @@ fn nuclide_mark_el(smiles: &str) -> Option<u8> {
     crate::elements::by_symbol(sym)
 }
 
+/// The places of `m` ketone groups without numbers on a chain of three or more carbon atoms. An
+/// end of a chain is no ketone, "3-methylbutanone" no aldehyde: butanone has its group at 2, and
+/// "1,3-diphenylprop-2-enone" at the end that carries a group. None where there is a choice.
+fn ketone_places(sk: &Skel, prefs: &Prefixes, m: usize) -> Option<Vec<usize>> {
+    let n = sk.len();
+    let at = |k: usize| prefs.list.iter().any(|p| p.locs.iter().any(|l| l.parse() == Ok(k)));
+    match (n, m) {
+        (3 | 4, 1) if sk.bonds[0] < 2 && sk.bonds[1] < 2 => Some(vec![2]),
+        (3 | 4, 1) if sk.bonds[0] < 2 && at(1) => Some(vec![1]),
+        (4, 2) if sk.bonds.iter().all(|b| *b < 2) && !at(1) && !at(4) => Some(vec![2, 3]),
+        (3, 2) if at(1) && at(3) => Some(vec![1, 3]),
+        _ => None,
+    }
+}
+
+/// How long the longest chain of an open alkyl group is, from the atom that is joined on: 1 for
+/// methyl, 2 for isopropyl. None for any other group.
+fn alkyl_length(smiles: &str) -> Option<usize> {
+    let (mut now, mut most, mut stack) = (0, 0, Vec::new());
+    for c in smiles.chars() {
+        match c {
+            'C' => {
+                now += 1;
+                most = most.max(now);
+            }
+            '(' => stack.push(now),
+            ')' => now = stack.pop()?,
+            _ => return None,
+        }
+    }
+    (most > 0).then_some(most)
+}
+
+/// The places of `count` like alkyl groups without numbers on a chain of carbon atoms: none that
+/// would make the chain longer, for "methylbutan-2-one" is no pentanone. None where the name
+/// leaves a choice ("methylpentane", "methylbutan-1-ol") or no place at all.
+fn alkyl_places(sk: &Skel, room: &[i32], suffix: &[usize], held: Option<usize>, count: usize, smiles: &str) -> Option<Vec<usize>> {
+    let n = sk.len();
+    let long = alkyl_length(smiles)?;
+    // (The nitrogen atom of an amine or amide could have the group too.)
+    if sk.branches.iter().flatten().any(|b| b.trim_start_matches('=') == "N") {
+        return None;
+    }
+    // "ethylhexanol", "ethylhexyl acrylate": always the 2-ethyl compound of industry.
+    if (smiles, count, n) == ("CC", 1, 6) && suffix == [0] && room[1] > 0 {
+        return Some(vec![2]);
+    }
+    let free = |k: usize| {
+        // The chain through the group, from either end, where it holds the suffix as well.
+        let left = suffix.iter().all(|&s| s <= k) && k + 1 + long > n;
+        let right = suffix.iter().all(|&s| s >= k) && n - k + long > n;
+        room[k] > 0 && (held == Some(k) || !left && !right)
+    };
+    let places: Vec<usize> = (0..n).filter(|&k| free(k)).collect();
+    // The chain may read the same from both ends.
+    let mirrored = held.is_none() && (0..n).all(|k| sk.branches[k] == sk.branches[n - 1 - k]) && (0..n - 1).all(|k| sk.bonds[k] == sk.bonds[n - 2 - k]);
+    let mut found: Option<Vec<usize>> = None;
+    let mut ways = vec![(0, Vec::new())];
+    while let Some((from, set)) = ways.pop() {
+        if set.len() == count {
+            let turned: Vec<usize> = set.iter().rev().map(|&k| n - 1 - k).collect();
+            match &found {
+                None => found = Some(set),
+                Some(f) if *f == set || mirrored && *f == turned => {}
+                Some(_) => return None,
+            }
+            continue;
+        }
+        for (i, &k) in places.iter().enumerate().skip(from) {
+            if (set.iter().filter(|&&x| x == k).count() as i32) < room[k] {
+                let mut more = set.clone();
+                more.push(k);
+                ways.push((i, more));
+            }
+        }
+    }
+    found.map(|f| f.iter().map(|k| k + 1).collect())
+}
+
 /// Hang the prefixes on a skeleton. Without locants, groups go to the first places (on a
 /// benzene with a group at atom 1, "o-/m-/p-" mean 2, 3 and 4).
 /// `held` is the atom whose free valence the skeleton does not show (the "yl" position).
 fn place_prefixes(sk: &mut Skel, list: &[Pref], first_taken: bool, held: Option<usize>) -> Option<()> {
     let n = sk.len();
+    let suffix: Vec<usize> = (0..n).filter(|&k| !sk.branches[k].is_empty() || held == Some(k)).collect();
+    let carbon_chain = !sk.ring && n > 2 && sk.atoms.iter().all(|a| *a == "C");
     for p in list {
         let mut locs: Vec<usize> = Vec::new();
         for l in &p.locs {
@@ -7251,6 +7332,18 @@ fn place_prefixes(sk: &mut Skel, list: &[Pref], first_taken: bool, held: Option<
                 // one structure.
                 if (sk.ring || hydrogen) && p.count as i32 != room.iter().map(|r| (*r).max(0)).sum::<i32>() {
                     return None;
+                }
+                if carbon_chain && alkyl_length(&p.smiles).is_some() {
+                    // (Beside another group without a number there is a choice, unless one atom
+                    // is left for all of them: "ethyl(methyl)propanedioic acid".)
+                    let others = list.iter().filter(|q| q.locs.is_empty() && nuclide_mark_el(&q.smiles).is_none()).count() > 1;
+                    if others && room.iter().filter(|r| **r > 0).count() > 1 {
+                        return None;
+                    }
+                    for l in alkyl_places(sk, &room, &suffix, held, p.count, &p.smiles)? {
+                        sk.branches[l - 1].push(p.smiles.clone());
+                    }
+                    continue;
                 }
                 for _ in 0..p.count {
                     let k = (0..n).find(|&k| room[k] > 0)?;
@@ -7448,7 +7541,13 @@ fn build(k: usize, ring: bool, t: &Tail, prefs: &Prefixes, ester: Option<&str>, 
             ls = parent_locs.take().unwrap_or_default();
         }
         if ls.is_empty() {
-            ls = if terminal && *m == 2 { vec![1, n] } else { (1..=*m).collect() };
+            ls = if terminal && *m == 2 {
+                vec![1, n]
+            } else if !ring && repl.is_empty() && n > 2 && matches!(suf, Suf::One | Suf::Thione | Suf::Chalcone(_)) {
+                ketone_places(&sk, prefs, *m)?
+            } else {
+                (1..=*m).collect()
+            };
         }
         if ls.len() != *m {
             return None;

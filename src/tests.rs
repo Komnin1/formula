@@ -14173,3 +14173,179 @@ fn compounds_named_after_an_acid_are_read() {
         assert!(names::same_structure(&formats::expand_labels(&d), &want), "{name}: {}", formats::write_smiles(&d));
     }
 }
+
+/// Names of textbooks, catalogues and labels, and names that leave open what is meant.
+#[test]
+fn names_of_textbooks_and_catalogues_are_read() {
+    for (name, smiles) in [
+        // Usual acids, their esters, salts and acyl groups.
+        ("ethyl isovalerate", "CCOC(=O)CC(C)C"),
+        ("dimethyl glutaconate", "COC(=O)CC=CC(=O)OC"),
+        ("methyl phenylpyruvate", "COC(=O)C(=O)Cc1ccccc1"),
+        ("propyl acetylsalicylate", "CCCOC(=O)c1ccccc1OC(C)=O"),
+        ("acetylsalicyloyl chloride", "ClC(=O)c1ccccc1OC(C)=O"),
+        ("succinoyl chloride", "ClC(=O)CCC(=O)Cl"),
+        ("phthaloyl dichloride", "ClC(=O)c1ccccc1C(=O)Cl"),
+        ("naphthionic acid", "Nc1ccc(c2ccccc12)S(=O)(=O)O"),
+        ("N-carbobenzoxyalanine", "CC(NC(=O)OCc1ccccc1)C(=O)O"),
+        ("N-propionylsarcosine", "CCC(=O)N(C)CC(=O)O"),
+        ("N-acetyl-3-aminophenol", "CC(=O)Nc1cccc(O)c1"),
+        ("N,N-diethyl-4-aminobenzoic acid", "CCN(CC)c1ccc(cc1)C(=O)O"),
+        ("furan-3-carboxaldehyde", "O=Cc1ccoc1"),
+        ("picolinic hydrazide", "NNC(=O)c1ccccn1"),
+        ("3-chlorobenzhydrazide", "NNC(=O)c1cccc(Cl)c1"),
+        ("3-tolyl acetate", "CC(=O)Oc1cccc(C)c1"),
+        // The number behind its word, Greek letters of a chain.
+        ("hexanol-3", "CCCC(O)CC"),
+        ("4-methylpentene-1", "C=CCC(C)C"),
+        ("naphthalenesulfonic acid-1", "OS(=O)(=O)c1cccc2ccccc12"),
+        ("β-phenylethyl benzoate", "O=C(OCCc1ccccc1)c1ccccc1"),
+        ("γ-chloropropyl acetate", "CC(=O)OCCCCl"),
+        // Metals whose state goes without saying, complexes.
+        ("nickel bromide", "[Ni+2].[Br-].[Br-]"),
+        ("cobalt nitrate", "[Co+2].[O-][N+](=O)[O-].[O-][N+](=O)[O-]"),
+        ("hexaamminenickel(II) iodide", "[Ni+2](N)(N)(N)(N)(N)N.[I-].[I-]"),
+        ("ammonium tetrachlorocuprate(II) dihydrate", "[NH4+].[NH4+].[Cu-2](Cl)(Cl)(Cl)Cl.O.O"),
+        ("tetrakis(triphenylphosphine)palladium", "[Pd](P(c1ccccc1)(c1ccccc1)c1ccccc1)(P(c1ccccc1)(c1ccccc1)c1ccccc1)(P(c1ccccc1)(c1ccccc1)c1ccccc1)P(c1ccccc1)(c1ccccc1)c1ccccc1"),
+        // Drugs and their salts from the table of usual names.
+        ("lidocaine hydrochloride monohydrate", "CCN(CC)CC(=O)Nc1c(C)cccc1C.Cl.O"),
+        ("strychnine", "O=C1CC2OCC=C3CN4CCC56C4CC3C2C5N1c1ccccc16"),
+        ("chloral hydrate", "OC(O)C(Cl)(Cl)Cl"),
+        ("diisobutylaluminium hydride", "CC(C)C[AlH]CC(C)C"),
+    ] {
+        let want = formats::expand_labels(&formats::parse_smiles(smiles).unwrap());
+        let d = names::typed_name(name).unwrap_or_else(|_| panic!("{name} is not read"));
+        assert!(names::same_structure(&formats::expand_labels(&d), &want), "{name}: {}", formats::write_smiles(&d));
+    }
+    for name in ["copper chloride", "iron sulfate", "copper thiocyanate", "tin chloride", "hexaamminecobalt chloride", "potassium hexacyanoferrate"] {
+        assert!(names::typed_name(name).is_err(), "{name}");
+    }
+}
+
+/// Ammonia and amines that hold a metal keep all their hydrogens when a name is read.
+#[test]
+fn amines_on_a_metal_keep_their_hydrogens() {
+    for (name, hydrogens) in [
+        ("tetraamminecopper(II)", 12),
+        ("диамминсеребро(I)", 6),
+        ("tris(ethane-1,2-diamine-κ²N)cobalt(III)", 24),
+        ("tris(ethylenediamine)nickel(II) sulfate", 24),
+        ("diamminedichloridoplatinum(II)", 6),
+        ("hexaaquairon(II)", 12),
+        ("tetrahydroxidozincate(2−)", 4),
+    ] {
+        let d = names::typed_name(name).unwrap_or_else(|_| panic!("{name} is not read"));
+        assert_eq!((0..d.atoms.len()).map(|i| d.implicit_h(i)).sum::<i32>(), hydrogens, "{name}: {}", formats::write_smiles(&d));
+    }
+}
+
+/// Water, ammonia, amines and alcohols on a metal keep the hydrogens of their labels in both
+/// ChemDraw formats and when they are typed; other labels follow the bonds.
+#[test]
+fn ligands_keep_their_hydrogens_in_files() {
+    for smiles in ["[NH3][Cu+2]([NH3])([NH3])[NH3]", "[OH2][Fe+3]([OH2])([OH2])([OH2])([OH2])[OH2]", "Cl[Pt]1(Cl)[NH2]CC[NH2]1", "C[OH][Zn](Cl)Cl", "[NH3][Co+2]([NH3])([NH3])([NH3])([NH3])O", "CC[NH][Mg]Br", "NCCO"] {
+        let d = formats::parse_smiles(smiles).unwrap();
+        let count = |d: &crate::doc::Doc| {
+            let mut v: Vec<(u8, i32)> = (0..d.atoms.len()).map(|i| (d.atoms[i].el, d.implicit_h(i))).collect();
+            v.sort();
+            v
+        };
+        let xml = cdx::read_cdxml(&cdx::write_cdxml(&d)).unwrap();
+        let binary = cdx::read_cdx(&cdx::write_cdx(&d)).unwrap();
+        assert_eq!(count(&xml), count(&d), "{smiles} as CDXML");
+        assert_eq!(count(&binary), count(&d), "{smiles} as CDX");
+    }
+    // "NH3" typed at the end of a bond from nickel, and at the end of one from carbon.
+    for (smiles, hydrogens) in [("[Ni]N", 3), ("CN", 2)] {
+        let mut d = formats::parse_smiles(smiles).unwrap();
+        crate::hotkeys::set_label(&mut d, 1, "NH3");
+        assert_eq!(d.implicit_h(1), hydrogens, "{smiles}");
+        crate::hotkeys::set_label(&mut d, 1, "NH2");
+        assert_eq!(d.implicit_h(1), 2, "{smiles}");
+    }
+}
+
+/// Names that the reader had drawn as another compound in both languages, found by comparing the
+/// lists of names with an outside source.
+#[test]
+fn names_that_were_drawn_as_another_compound() {
+    for (name, smiles) in [
+        ("lindane", "ClC1C(Cl)C(Cl)C(Cl)C(Cl)C1Cl"),
+        ("caproyl bromide", "CCCCCC(=O)Br"),
+        ("caprinoyl bromide", "CCCCCCCCCC(=O)Br"),
+        ("капроилбромид", "CCCCCC(=O)Br"),
+        ("ethyl caprate", "CCCCCCCCCC(=O)OCC"),
+        ("potassium glutamate", "[K+].NC(CCC(=O)O)C(=O)[O-]"),
+        ("глутамат натрия", "[Na+].NC(CCC(=O)O)C(=O)[O-]"),
+        ("disodium glutamate", "[Na+].[Na+].NC(CCC(=O)[O-])C(=O)[O-]"),
+        ("magnesium aspartate", "[Mg+2].NC(CC(=O)O)C(=O)[O-].NC(CC(=O)O)C(=O)[O-]"),
+        ("nitrogen dioxide", "[O]N=O"),
+        // Groups without a number on a chain: never at its end, where they would make it longer.
+        ("methylpropan-2-ol", "CC(C)(C)O"),
+        ("methylbutan-2-one", "CC(=O)C(C)C"),
+        ("methylbut-2-ene", "CC=C(C)C"),
+        ("ethylhexan-1-ol", "CCCCC(CC)CO"),
+        ("butyl(propyl)propanedioic acid", "CCCCC(CCC)(C(=O)O)C(=O)O"),
+        ("метилбутанон", "CC(=O)C(C)C"),
+        // A ketone of three or four carbon atoms, with numbered groups or not.
+        ("3-methylbutanone", "CC(=O)C(C)C"),
+        ("4-phenylbutanone", "CC(=O)CCc1ccccc1"),
+        ("butandione", "CC(=O)C(C)=O"),
+        // Salts of two metals of which one holds the anions, and salts of acetylene.
+        ("potassium nickel cyanide", "[K+].[K+].[Ni-2](C#N)(C#N)(C#N)C#N"),
+        ("ferric ammonium oxalate", "[NH4+].[NH4+].[NH4+].[Fe-3]123(OC(=O)C(=O)O1)(OC(=O)C(=O)O2)OC(=O)C(=O)O3"),
+        ("sodium aluminium fluoride", "[Na+].[Na+].[Na+].[Al-3](F)(F)(F)(F)(F)F"),
+        ("copper potassium sulfate", "[Cu+2].[K+].[K+].[O-]S(=O)(=O)[O-].[O-]S(=O)(=O)[O-]"),
+        ("иодид калия-ртути(II)", "[K+].[K+].[Hg-2](I)(I)(I)I"),
+        ("silver acetylide", "[Ag+].[Ag+].[C-]#[C-]"),
+        // Salts of a cation, and of a base with citric acid.
+        ("choline hydrochloride", "C[N+](C)(C)CCO.[Cl-]"),
+        ("thiamine hydrochloride", "CC1=C(SC=[N+]1CC2=CN=C(N=C2N)C)CCO.Cl.[Cl-]"),
+        ("nicotine citrate", "CN1CCCC1c1cccnc1.OC(CC(=O)O)(CC(=O)O)C(=O)O"),
+        // Words that look like others.
+        ("quinaldehyde thiosemicarbazone", "NC(=S)NN=Cc1ccc2ccccc2n1"),
+        ("homophthalonitrile", "N#CCc1ccccc1C#N"),
+        ("maleic hydrazide", "O=C1C=CC(=O)NN1"),
+        ("гидразид фталевой кислоты", "O=C1NNC(=O)c2ccccc12"),
+        ("indolylpropionic acid", "OC(=O)CCc1c[nH]c2ccccc12"),
+        ("индолил-3-уксусная кислота", "OC(=O)Cc1c[nH]c2ccccc12"),
+        ("этилгексилацетат", "CCCCC(CC)COC(C)=O"),
+        ("(2-метилпропан-2-ил)ацетат", "CC(C)(C)OC(C)=O"),
+        ("(2-метилбутан-2-ил)пропаноат", "CCC(C)(C)OC(=O)CC"),
+        ("диэтилгексилфталат", "CCCCC(CC)COC(=O)c1ccccc1C(=O)OCC(CC)CCCC"),
+        // Two groups, one on each nitrogen atom or on each side of the oxygen atom.
+        ("di-m-tolylthiourea", "Cc1cccc(c1)NC(=S)Nc1cccc(C)c1"),
+        ("ethyl-1-naphthyl ether", "CCOc1cccc2ccccc12"),
+        ("этил-4-нитрофениловый эфир", "CCOc1ccc(cc1)[N+](=O)[O-]"),
+        // A hydrazone of a compound with rings of its own.
+        ("4-ethylcyclohexanone phenylhydrazone", "CCC1CCC(CC1)=NNc1ccccc1"),
+        // Rings named without their last letter, and with an older word.
+        ("2,3-dihydro-1,4-benzodioxin-2-carboxylic acid", "OC(=O)C1COc2ccccc2O1"),
+        ("1,2-benzisothiazol-3(2H)-one", "O=C1NSc2ccccc12"),
+        ("3-phenylphthalide", "O=C1OC(c2ccccc2)c2ccccc12"),
+        ("2-хлордибензо-п-диоксин", "Clc1ccc2Oc3ccccc3Oc2c1"),
+        // Formulas typed with Russian letters.
+        ("Н2О", "O"),
+        ("КОН", "[K+].[OH-]"),
+    ] {
+        let d = names::typed_name(name).unwrap_or_else(|_| panic!("{name} is not read"));
+        let want = formats::parse_smiles(smiles).unwrap();
+        assert!(names::same_structure(&formats::expand_labels(&d), &formats::expand_labels(&want)), "{name}: {}", formats::write_smiles(&d));
+    }
+    let marks = |name: &str| formats::write_smiles_stereo(&names::typed_name(name).unwrap()).matches("[C@").count();
+    assert_eq!((marks("lindane"), marks("sodium L-glutamate monohydrate"), marks("sodium glutamate")), (6, 1, 0));
+    let own = |name: &str| names::structure_names(&formats::expand_labels(&names::typed_name(name).unwrap())).0.unwrap();
+    assert!(own("dithiothreitol").starts_with("rac-"));
+    assert_eq!((marks("morphine citrate"), marks("codeine phosphate"), marks("caffeine citrate")), (5, 5, 0));
+    // A place that the name leaves open is drawn so, or the name is not read at all.
+    for name in ["β-hydroxyethylpyridine", "nitronaphthol-1", "хлороксихинолин"] {
+        assert!(names::typed_name(name).unwrap().atoms.iter().any(|a| a.label.as_deref() == Some("*")), "{name}");
+    }
+    for name in ["methylpentane", "methylbutan-1-ol", "3-tolylpropanoic acid", "4-tolylpiperidine", "copper ammonium sulfate", "potassium cobalt(II) thiocyanate", "магнезия"] {
+        assert!(names::typed_name(name).is_err(), "{name}");
+    }
+    // Letters whose small form is longer, and formulas of no compound: no name, and no crash.
+    for name in ["ANİLİN", "N-İ-4-amino", "С6Н6", "STRAẞE", "2,4,5-Т"] {
+        assert!(names::typed_name(name).is_err(), "{name}");
+    }
+}

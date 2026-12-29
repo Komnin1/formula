@@ -445,6 +445,14 @@ pub fn interpret_label(text: &str) -> (u8, Option<String>) {
     (labels::main_element(t), Some(t.to_string()))
 }
 
+/// The hydrogens that a label states for its atom: 3 in "NH3" and "H3N", 1 in "OH".
+pub fn stated_hydrogens(text: &str, el: u8) -> Option<u8> {
+    let symbol = elements::ELEMENTS.get(el as usize)?.sym;
+    let t: String = text.split_whitespace().collect();
+    let count = t.strip_prefix(symbol).and_then(|r| r.strip_prefix('H')).or_else(|| t.strip_suffix(symbol)?.strip_prefix('H'))?;
+    if count.is_empty() { Some(1) } else { count.parse().ok() }
+}
+
 #[derive(Default)]
 struct Reader {
     doc: Doc,
@@ -626,6 +634,8 @@ impl Reader {
             // A carbon written out ("CH3"): keep showing it, the H count following its bonds.
             a.show = true;
         }
+        // (Kept only on a metal, see `finish_common`.)
+        a.hydrogens = label_text.as_deref().and_then(|t| stated_hydrogens(t, a.el));
         // A monomer of a biopolymer (node type 14), or a cap of its chain (connection type 9:
         // terminus, 12: unlinked branch): its code is not an element.
         let connection = match n.prop(P_EXT_CONNECTION).and_then(|d| d.first().copied()) {
@@ -855,6 +865,10 @@ impl Reader {
                 a.label = Some(text);
             }
             self.doc.atoms[i].simplify_label();
+        }
+        for i in 0..self.doc.atoms.len() {
+            let stated = self.doc.atoms[i].hydrogens;
+            self.doc.state_hydrogens(i, stated);
         }
         settle_labels(&mut self.doc);
         // Arrow objects replace older line graphics drawn at the same place;
@@ -2829,6 +2843,8 @@ impl XReader {
             // A carbon written out ("CH3"): keep showing it, the H count following its bonds.
             a.show = true;
         }
+        // (Kept only on a metal, see `finish_common`.)
+        a.hydrogens = label_text.as_deref().and_then(|t| stated_hydrogens(t, a.el));
         // A monomer of a biopolymer, or a cap of its chain: its code is not an element.
         let tags: HashMap<String, String> = n
             .elements()

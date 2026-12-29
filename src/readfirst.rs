@@ -23,6 +23,134 @@ pub(crate) enum First {
     Refused,
 }
 
+/// Salts of glutamic and aspartic acid. Each molecule of the acid gives one hydrogen ion, that of
+/// the carboxy group beside nitrogen, unless the name says "disodium": "sodium glutamate" is the
+/// flavour enhancer, and "magnesium aspartate" has two molecules of the acid.
+fn amino_diacid_salt(low: &str) -> Option<Doc> {
+    let (low, water) = [" monohydrate", " hydrate"].iter().find_map(|w| low.strip_suffix(w)).map_or((low, ""), |l| (l, ".O"));
+    let (metal, acid) = low.split_once(' ')?;
+    let (metal, one) = metal.strip_prefix("mono").map_or((metal, false), |m| (m, true));
+    let (cation, many) = match metal {
+        "sodium" => ("[Na+]", 1),
+        "potassium" => ("[K+]", 1),
+        "lithium" => ("[Li+]", 1),
+        "ammonium" => ("[NH4+]", 1),
+        "magnesium" => ("[Mg+2]", 2),
+        "calcium" => ("[Ca+2]", 2),
+        "zinc" => ("[Zn+2]", 2),
+        _ => return None,
+    };
+    let acid = acid.strip_prefix("hydrogen ").filter(|_| many == 1).unwrap_or(acid);
+    let (centre, acid) = [("l-", "N[C@@H]"), ("d-", "N[C@H]"), ("dl-", "NC")].iter().find_map(|f| Some((f.1, acid.strip_prefix(f.0)?))).unwrap_or(("NC", acid));
+    let arm = match acid.strip_prefix("di").filter(|_| many == 2).unwrap_or(acid) {
+        "glutamate" => "CCC(=O)O",
+        "aspartate" => "CC(=O)O",
+        _ => return None,
+    };
+    let anion = format!(".{centre}({arm})C(=O)[O-]").repeat(many);
+    (many == 1 || !one).then(|| formats::parse_smiles(&format!("{cation}{anion}{water}")).ok())?
+}
+
+/// Salts of two metals of which one holds the anions: "potassium nickel cyanide" is
+/// K₂[Ni(CN)₄], "potassium iron(III) oxalate" K₃[Fe(C₂O₄)₃], "sodium aluminium fluoride"
+/// cryolite. The words do not say how many ions there are, and one of each kind with the anions
+/// they need would be another compound. A cyanide or nitrite that is not in the list is refused.
+fn double_salt(low: &str) -> Option<First> {
+    // The metal, the anion, and the complex ion they make.
+    const HELD: &[(&str, &str, &str)] = &[
+        ("nickel;nickel(ii)", "cyanide", "tetracyanidonickelate(ii)"),
+        ("zinc", "cyanide", "tetracyanidozincate(ii)"),
+        ("cadmium", "cyanide", "tetracyanidocadmate(ii)"),
+        ("mercury(ii);mercuric", "cyanide", "tetracyanidomercurate(ii)"),
+        ("platinum(ii)", "cyanide", "tetracyanidoplatinate(ii)"),
+        ("palladium;palladium(ii)", "cyanide", "tetracyanidopalladate(ii)"),
+        ("silver;silver(i)", "cyanide", "dicyanidoargentate(i)"),
+        ("gold(i);aurous", "cyanide", "dicyanidoaurate(i)"),
+        ("gold(iii);auric", "cyanide", "tetracyanidoaurate(iii)"),
+        ("iron(iii);ferric", "cyanide", "hexacyanidoferrate(iii)"),
+        ("iron(ii);ferrous", "cyanide", "hexacyanidoferrate(ii)"),
+        ("cobalt;cobalt(iii);cobaltic", "cyanide", "hexacyanidocobaltate(iii)"),
+        ("chromium(iii);chromic", "cyanide", "hexacyanidochromate(iii)"),
+        ("cobalt;cobalt(iii);cobaltic", "nitrite", "hexanitrocobaltate(iii)"),
+        ("iron(iii);ferric", "oxalate", "tris(oxalato)ferrate(iii)"),
+        ("chromium;chromium(iii);chromic", "oxalate", "tris(oxalato)chromate(iii)"),
+        ("cobalt(iii);cobaltic", "oxalate", "tris(oxalato)cobaltate(iii)"),
+        ("aluminium;aluminum", "oxalate", "tris(oxalato)aluminate"),
+        ("titanium;titanium(iv)", "fluoride", "hexafluoridotitanate(iv)"),
+        ("zirconium;zirconium(iv)", "fluoride", "hexafluoridozirconate(iv)"),
+        ("platinum(ii)", "chloride", "tetrachloridoplatinate(ii)"),
+        ("platinum(iv)", "chloride", "hexachloridoplatinate(iv)"),
+        ("palladium;palladium(ii)", "chloride", "tetrachloridopalladate(ii)"),
+        ("palladium(iv)", "chloride", "hexachloridopalladate(iv)"),
+        ("iridium(iv)", "chloride", "hexachloridoiridate(iv)"),
+        ("iridium(iii)", "chloride", "hexachloridoiridate(iii)"),
+        ("rhodium(iii)", "chloride", "hexachloridorhodate(iii)"),
+        ("copper(ii);cupric", "chloride", "tetrachloridocuprate(ii)"),
+        ("mercury(ii);mercuric", "chloride", "tetrachloridomercurate(ii)"),
+        ("tin(iv);stannic", "chloride", "hexachloridostannate(iv)"),
+        ("titanium(iv)", "chloride", "hexachloridotitanate(iv)"),
+        ("platinum(ii)", "bromide", "tetrabromidoplatinate(ii)"),
+        ("platinum(iv)", "bromide", "hexabromidoplatinate(iv)"),
+        ("palladium;palladium(ii)", "bromide", "tetrabromidopalladate(ii)"),
+        ("mercury;mercury(ii);mercuric", "iodide", "tetraiodidomercurate(ii)"),
+        ("cadmium", "iodide", "tetraiodidocadmate(ii)"),
+    ];
+    const FIRM: [&str; 13] = ["iron", "ferr", "cobalt", "nickel", "copper(ii)", "cupric", "chrom", "mangan", "zinc", "cadmium", "platinum", "palladium", "mercur"];
+    let (metals, last) = low.split_once(' ').and_then(|(a, r)| r.split_once(' ').map(|(b, l)| ([a, b], l)))?;
+    let (anion, water) = last.split_once(' ').map_or((last, String::new()), |(a, w)| (a, format!(" {w}")));
+    if water.contains(' ') && !water.ends_with("hydrate") {
+        return None;
+    }
+    let one = |k: usize| (metals[k], metals[1 - k]);
+    let base = |m: &str| ["lithium", "sodium", "potassium", "rubidium", "caesium", "cesium", "ammonium", "barium", "calcium", "magnesium", "strontium"].contains(&m);
+    let (cation, held) = (0..2).map(one).find(|(c, h)| base(c) && !base(h))?;
+    // (With potassium it is KAlF₄ as well, and a zinc chloride of every kind there is.)
+    let complex = match (held, anion) {
+        ("aluminium" | "aluminum", "fluoride") if ["sodium", "lithium", "ammonium"].contains(&cation) => Some("hexafluoridoaluminate"),
+        ("zinc", "chloride") if cation == "ammonium" => Some("tetrachloridozincate(ii)"),
+        _ => HELD.iter().find(|h| h.1 == anion && h.0.split(';').any(|m| m == held)).map(|h| h.2),
+    };
+    if let Some(c) = complex {
+        return Some(crate::readcomplex::read(&format!("{cation} {c}{water}")).and_then(|s| formats::parse_smiles(&s).ok()).map_or(First::Refused, First::Drawn));
+    }
+    if ["cyanide", "nitrite", "thiocyanate"].contains(&anion) && FIRM.iter().any(|f| held.starts_with(f)) {
+        return Some(First::Refused);
+    }
+    // Copper is copper(II) in a double sulfate. ("copper ammonium sulfate" is tetraammine-
+    // copper(II) sulfate, too.)
+    (held == "copper" && anion == "sulfate").then(|| if cation == "ammonium" { First::Refused } else { First::Only(format!("copper(II) {cation} sulfate{water}")) })
+}
+
+/// Names whose groups are where the usual name has them and not where its words would put them:
+/// "indolylbutyric acid", with "β" or "3" for the place on indole; salts of acetylene with no
+/// hydrogen left.
+fn usual_places(low: &str) -> Option<First> {
+    let bare = ["β-", "beta-", "3-"].iter().find_map(|p| low.strip_prefix(p)).or_else(|| ["γ-", "gamma-"].iter().find_map(|p| low.strip_prefix(p)).filter(|r| r.contains("but"))).unwrap_or(low);
+    if let Some(acid) = bare.strip_prefix("indolyl").map(|r| r.strip_prefix("-3-").unwrap_or(r)) {
+        let new = match acid {
+            "acetic acid" => "(1H-indol-3-yl)acetic acid",
+            "propionic acid" | "propanoic acid" => "3-(1H-indol-3-yl)propanoic acid",
+            "butyric acid" | "butanoic acid" => "4-(1H-indol-3-yl)butanoic acid",
+            _ => return None,
+        };
+        return Some(First::Only(new.to_string()));
+    }
+    let salt = match low {
+        "calcium acetylide" => "[Ca+2].[C-]#[C-]",
+        "barium acetylide" => "[Ba+2].[C-]#[C-]",
+        "strontium acetylide" => "[Sr+2].[C-]#[C-]",
+        "magnesium acetylide" => "[Mg+2].[C-]#[C-]",
+        "silver acetylide" | "silver(i) acetylide" | "disilver acetylide" => "[Ag+].[Ag+].[C-]#[C-]",
+        "copper(i) acetylide" | "cuprous acetylide" | "dicopper(i) acetylide" => "[Cu+].[Cu+].[C-]#[C-]",
+        "disodium acetylide" => "[Na+].[Na+].[C-]#[C-]",
+        "dilithium acetylide" => "[Li+].[Li+].[C-]#[C-]",
+        "dipotassium acetylide" => "[K+].[K+].[C-]#[C-]",
+        // (The ester's enolate, and not a salt of 2-ethyl-3-oxobutanoic acid.)
+        _ => return low.strip_suffix(" ethylacetoacetate").filter(|m| !m.ends_with("yl")).map(|_| First::Refused),
+    };
+    formats::parse_smiles(salt).ok().map(First::Drawn)
+}
+
 pub(crate) fn first(name: &str, reader: Reader) -> Option<First> {
     let plain = crate::readmore::tidy(name);
     let low = plain.to_lowercase();
@@ -46,9 +174,27 @@ pub(crate) fn first(name: &str, reader: Reader) -> Option<First> {
         ("indolepropionic acid", "3-(1H-indol-3-yl)propanoic acid"),
         ("indolebutyric acid", "4-(1H-indol-3-yl)butanoic acid"),
         ("bis(trimethylsilyl)acetamide", "trimethylsilyl N-(trimethylsilyl)ethanimidate"),
+        ("chloral hydrate", "2,2,2-trichloroethane-1,1-diol"),
+        // (A small "l" in front is taken for a capital "I" or a one that was copied badly.)
+        ("lindane", "(1r,2R,3S,4r,5R,6S)-1,2,3,4,5,6-hexachlorocyclohexane"),
     ];
     if let Some((_, new)) = WHOLE.iter().find(|w| w.0 == low) {
         return Some(First::Read(new.to_string()));
+    }
+    if let Some(d) = crate::readusual::with_configuration(&low, reader) {
+        return Some(First::Drawn(d));
+    }
+    if let Some(d) = amino_diacid_salt(&low) {
+        return Some(First::Drawn(d));
+    }
+    if let Some(f) = double_salt(&low).or_else(|| usual_places(&low)) {
+        return Some(f);
+    }
+    // (Two ammonium ions and six nitrate ions, which the words do not say; thiamine is an ion
+    // that has its chloride besides the hydrogen chloride.)
+    if ["ceric ammonium nitrate", "ammonium cerium(iv) nitrate", "ammonium ceric nitrate", "thiamine hydrochloride", "thiamin hydrochloride", "vitamin b1 hydrochloride"].contains(&low.as_str()) {
+        let d = crate::usualnames::compound(&low).and_then(|n| crate::formats::parse_smiles(n.strip_prefix("smi:")?).ok());
+        return d.map(First::Drawn);
     }
     if let Some(f) = phthalic(&low).or_else(|| two_groups(&low)).or_else(|| four_groups(&plain, reader)) {
         return Some(f);
@@ -57,6 +203,14 @@ pub(crate) fn first(name: &str, reader: Reader) -> Option<First> {
     // acid in biochemistry.)
     if low.split_once(' ').is_some_and(|(g, a)| a == "citrate" && g.ends_with("yl") && !["mono", "di", "tri"].iter().any(|m| g.starts_with(m))) {
         return Some(First::Refused);
+    }
+    // "caffeine citrate": a base with one molecule of the acid, as its drugs are sold.
+    if let Some(base) = low.strip_suffix(" citrate").filter(|b| !b.contains(' ') && *b != "piperazine") {
+        let d = crate::readusual::with_configuration(base, reader).or_else(|| reader(base)).or_else(|| crate::readmore::read(base, reader)).map(|d| formats::expand_labels(&d));
+        if let Some(d) = d.filter(|d| d.fragments().len() == 1 && d.atoms.iter().any(|a| a.el == 7) && d.atoms.iter().all(|a| matches!(a.el, 1 | 6..=9 | 16 | 17) && a.charge == 0)) {
+            let both = format!("{}.OC(CC(=O)O)(CC(=O)O)C(=O)O", formats::write_smiles_stereo(&d));
+            return formats::parse_smiles(&both).ok().map(First::Drawn);
+        }
     }
     // "1,4-phenylenebis(oxydecane-10,1-diyl) diacrylate": put together from its parts, which
     // takes some milliseconds. The reader would look for a mark at every place of the arms.
@@ -211,6 +365,12 @@ fn two_groups(low: &str) -> Option<First> {
         return None;
     }
     let groups = || CHAINS.iter().chain(&OTHERS);
+    // "methyl-2-naphthyl ether", "phenyl-2-thienyl ketone": the number begins the second group.
+    // (But "propyl-2-yl ether" has one group.)
+    let second = |r: &&str| r.starts_with(|c: char| c.is_ascii_digit()) && r.ends_with("yl") && !r.ends_with("diyl") && r.trim_start_matches(|c: char| c.is_ascii_digit() || c == '-') != "yl";
+    if let Some((a, b)) = groups().find_map(|a| Some((a, word.strip_prefix(a)?.strip_prefix('-').filter(second)?))) {
+        return Some(First::Only(format!("{a} {b} {class}")));
+    }
     let (a, b) = groups().find_map(|a| word.strip_prefix(a).map(|r| r.trim_start_matches('-')).filter(|r| groups().any(|g| g == r)).map(|r| (*a, r)))?;
     if OTHERS.contains(&a) && CHAINS.contains(&b) {
         return Some(First::Refused);
@@ -270,7 +430,8 @@ fn open_places(low: &str) -> bool {
             return true;
         }
     }
-    if ["naphthaleneacetic acid", "naphthylacetic acid", "naphthaleneacetonitrile", "naphthylacetonitrile", "pyridylacetic acid", "pyridineacetic acid", "thiopheneacetic acid", "thienylacetic acid", "furylacetic acid", "furanacetic acid", "nitrosomethylamine", "nitrosoethylamine"].contains(&low) {
+    // ("citronitrile" is a perfumer's word for another nitrile.)
+    if ["citronitrile", "naphthaleneacetic acid", "naphthylacetic acid", "naphthaleneacetonitrile", "naphthylacetonitrile", "pyridylacetic acid", "pyridineacetic acid", "thiopheneacetic acid", "thienylacetic acid", "furylacetic acid", "furanacetic acid", "nitrosomethylamine", "nitrosoethylamine"].contains(&low) {
         return true;
     }
     if !low.contains(|c: char| c.is_ascii_digit()) {

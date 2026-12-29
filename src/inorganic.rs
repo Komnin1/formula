@@ -29,7 +29,7 @@ pub const NAMES: &[(&str, &str)] = &[
     ("dinitrogen pentaoxide", "[O-][N+](=O)O[N+]([O-])=O"),
     ("nitric oxide", "[N]=O"),
     ("nitrogen monoxide", "[N]=O"),
-    ("nitrogen dioxide", "[O][N+]([O-])"),
+    ("nitrogen dioxide", "[O]N=O"),
     ("dinitrogen trioxide", "O=N[N+](=O)[O-]"),
     // Phosphorus and arsenic.
     ("phosphoric acid", "OP(=O)(O)O"),

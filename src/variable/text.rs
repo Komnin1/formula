@@ -212,7 +212,7 @@ fn read(text: &str) -> Option<Doc> {
 /// that is read as something else.
 pub fn from_name(name: &str) -> Option<Said> {
     LEFT.set(ENOUGH);
-    from_variant(name)
+    from_variant(&names::even_letters(name))
 }
 
 /// The same for one more way to write the name given to `from_name` last.
@@ -223,7 +223,8 @@ pub fn from_variant(name: &str) -> Option<Said> {
     }
     let foreign = crate::localname::english_readings(name);
     if !foreign.is_empty() {
-        return foreign.iter().find_map(|n| from_variant(n));
+        // (One with a letter of that alphabet left in it would come back here for ever.)
+        return foreign.iter().filter(|n| crate::localname::english_readings(n).is_empty()).find_map(|n| from_variant(n));
     }
     // "Chlorobenzoic acid" at the start of a sentence.
     let mut ch = name.chars();

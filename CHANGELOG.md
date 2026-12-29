@@ -13,6 +13,50 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.207
+
+Name to Structure, names in English and in Russian:
+
+- Usual names of more than 500 compounds are new, 750 in English and 600 in Russian: drugs and their salts, hormones, alkaloids, pesticides, dyes, indicators, ligands, reagents named after people, letters that stand for reagents, and inorganic compounds, such as "strychnine", "doxorubicin", "lidocaine hydrochloride", "rhodamine B", "Dess–Martin periodinane", "Mohr's salt", "xenon tetrafluoride"; "стрихнин", "доксорубицин", "родамин Б", "соль Мора", "угарный газ".
+- Names of natural compounds that stand for one configuration are drawn with it: "cholesterol", "testosterone", "nicotine", "ascorbic acid", "quinine hydrochloride". They were drawn without.
+- Complex ions and their salts are read, with the ligands under their older names too: "tetraamminecopper(II) sulfate", "sodium tetrahydroxoaluminate", "potassium hexachloroplatinate(IV)", "tris(ethylenediamine)cobalt(III) chloride"; "тетрагидроксоцинкат натрия", "хлорид гексаамминкобальта(III)", "триоксалатоферрат(III) калия". The state of the metal may be left out where only one is possible. A chloride that is a word of its own is drawn on the metal where it fills a free place, "bis(triphenylphosphine)palladium(II) dichloride", and beside it where all places are taken, "tetraamminepalladium(II) chloride".
+- The number may stand after the word it belongs to, as in many textbooks: "butanol-1", "2-methylbutene-2", "butyne-2-diol-1,4"; "бутадиен-1,3", "нафталинсульфокислота-2". Greek letters count the atoms of a chain: "β-phenylethyl alcohol", "β-фенилэтиламин".
+- More acids are read by their usual names, with their salts, esters and chlorides: "ethyl isovalerate", "dimethyl glutarate", "methyl acetylsalicylate", "naphthionic acid", "camphorsulfonyl chloride".
+- "N-acetyl-4-aminobenzoic acid" is read as 4-acetamidobenzoic acid, and "N-acetylsarcosine" as a derivative of glycine.
+
+Name to Structure, names in English:
+
+- Salts of a metal with one usual state are read without it: "copper sulfate", "nickel chloride", "cobalt nitrate". "copper chloride" and "iron sulfate", which two compounds have, are left unread.
+- Words of catalogues are read: "thiophene-2-carboxaldehyde", "isonicotinic hydrazide", "4-nitrobenzhydrazide", "4-tolylboronic acid", "phthaloyl dichloride".
+- Rings may be written without their last letter, or by an older word: "1,4-dioxin", "dibenz[b,f]oxepin", "2,3-dihydro-1,4-benzodioxin", "dibenzo-p-dioxin", "1,4-benzodioxane", "phthalide", "1,2-benzisothiazol-3(2H)-one".
+
+Name to Structure, names in Russian:
+
+- Amino acids with groups on them, their esters and peptides are read: "N-ацетил-L-цистеин", "гидрохлорид метилового эфира L-валина", "глицил-L-аланин", "Boc-L-фенилаланин".
+- So are sugars, their glycosides and nucleosides: "D-глюкоза", "метил-α-D-глюкопиранозид", "2′-дезоксиаденозин".
+- Ketones, sulfides and sulfones of two groups may have a number: "метил-2-нафтилкетон", "4-хлорфенилметилсульфон".
+- Household names and names of minerals are read: "марганцовка", "кальцинированная сода", "мрамор", "плавиковый шпат".
+- A Latin letter typed among Russian ones of the same shape does no harm.
+
+Put right:
+
+- Ammonia and amines on a metal are drawn with all their hydrogens: "tetraamminecopper(II)" has four NH3 (they were NH2, and the formula lacked four hydrogens).
+- The same ligands, water and alcohols keep the hydrogens of their labels when a ChemDraw file is opened, and when the label is typed next to a metal. One hydrogen was lost, so that water became hydroxide.
+- "chloral hydrate" is 2,2,2-trichloroethane-1,1-diol, not chloral with water beside it. "ceric ammonium nitrate" has two ammonium ions and six nitrate ions. "diisobutylaluminium hydride" has its hydrogen on aluminium.
+- "nitrogen dioxide" and "оксид азота(IV)" have their double bond.
+- "lindane" is hexachlorocyclohexane with its configuration; it was drawn as indane. "caproyl chloride" has six carbon atoms, not ten. "sodium glutamate" and "глутамат натрия" have one sodium ion for each molecule of the acid, "disodium glutamate" two.
+- A formula typed with Russian letters that look like Latin ones, "Н2О", made Formula quit, and so did a name with a letter such as "İ". Such formulas are read now, "КОН" and "СаСО3" too.
+- A group without a number is no longer put at the end of a chain, which made the chain longer: "methylpropan-2-ol" is tert-butyl alcohol, "methylbutan-2-one" has a branch, "ethylhexanol" is 2-ethylhexan-1-ol. "methylpentane", which fits two compounds, is left unread.
+- "3-methylbutanone", "4-phenylbutanone" and "butandione" are ketones; they were drawn as aldehydes.
+- A place that a name of an older kind leaves open is drawn as open: "nitronaphthol-1", "β-hydroxyethylpyridine", "карбэтоксипиперидон-4". One place was chosen before.
+- Salts of two metals of which one holds the anions are drawn with the complex ion and with as many ions as it needs: "potassium nickel cyanide", "potassium iron(III) oxalate", "sodium aluminium fluoride", "иодид калия-ртути(II)".
+- "choline hydrochloride" and "berberine hydrochloride" have one chloride ion, "thiamine hydrochloride" has a molecule of hydrogen chloride besides. "caffeine citrate" has one molecule of citric acid for one of the base. "silver acetylide", "copper(I) acetylide" and "calcium acetylide" have no hydrogen left.
+- Phenylhydrazones of ketones with rings, "4-methylcyclohexanone phenylhydrazone", were drawn with the rings joined. "di-o-tolylguanidine" has one group on each of two nitrogen atoms. "methyl-2-naphthyl ether" has two different groups.
+- "quinaldehyde" and "muconitrile" are not made from quinic and mucic acid, "homophthalonitrile" has two nitrile groups, "maleic hydrazide" and "гидразид малеиновой кислоты" are rings, "indolylbutyric acid" is indole-3-butyric acid, "этилгексилацетат" is 2-ethylhexyl acetate.
+- "dithiothreitol" is drawn as the racemate.
+- "ethyl acetylsalicylate" was drawn with an open position, and "этилацетилсалицилат" as another compound.
+- "D-glucose monohydrate" keeps its configuration. "алюмокалиевые квасцы" have their twelve molecules of water.
+
 ## 0.0.206
 
 Name to Structure, names in Russian:

@@ -266,6 +266,7 @@ const ARYL: &[(&str, &str, bool)] = &[
     ("acryloyl", "{}prop-2-enoyl", true),
     ("methacrylamide", "{}2-methylprop-2-enamide", false),
     ("acrylamide", "{}prop-2-enamide", false),
+    ("methacrylonitrile", "{}2-methylprop-2-enenitrile", false),
     ("acrylonitrile", "{}prop-2-enenitrile", false),
     ("acrylaldehyde", "{}prop-2-enal", false),
     ("isobutyramido", "({}2-methylpropanoyl)amino", true),
@@ -342,6 +343,8 @@ const WORDS: &[(&str, &str)] = &[
     ("anisaldehyde", "4-methoxybenzaldehyde"),
     ("salicylaldehyde", "2-hydroxybenzaldehyde"),
     ("salicylamide", "2-hydroxybenzamide"),
+    ("acetylsalicylate", "2-(acetyloxy)benzoate"),
+    ("phenylpyruvate", "2-oxo-3-phenylpropanoate"),
     ("salicylate", "2-hydroxybenzoate"),
     ("salicylic acid", "2-hydroxybenzoic acid"),
     ("salicyloyl", "(2-hydroxybenzoyl)"),
@@ -542,6 +545,10 @@ const WORDS: &[(&str, &str)] = &[
     // Rings.
     ("isoxazolidin", "1,2-oxazolidin"),
     ("isothiazolidin", "1,2-thiazolidin"),
+    ("1,2-benzisoxazol", "1,2-benzoxazol"),
+    ("2,1-benzisoxazol", "2,1-benzoxazol"),
+    ("1,2-benzisothiazol", "1,2-benzothiazol"),
+    ("2,1-benzisothiazol", "2,1-benzothiazol"),
     ("benzisoxazol", "1,2-benzoxazol"),
     ("benzisothiazol", "1,2-benzothiazol"),
     ("benzoxazol", "1,3-benzoxazol"),
@@ -639,6 +646,8 @@ fn words(s: &str) -> String {
                 "cetyl" => out.ends_with('a'),
                 "ethylenediamine" => out.ends_with('m'),
                 "lactate" => out.ends_with(|c: char| c.is_ascii_alphabetic()),
+                // ("3-acetylsalicylate" has its acetyl group on the ring.)
+                "acetylsalicylate" | "phenylpyruvate" => !out.is_empty() && !out.ends_with(' '),
                 _ => false,
             };
             if part_of_word || located && out.ends_with(|c: char| c.is_ascii_digit() || c == ',' || c == '′') {
@@ -2504,6 +2513,23 @@ fn borane_adduct(plain: &str) -> Option<Doc> {
     formats::parse_smiles(&format!("{}.B", formats::write_smiles_stereo(&d))).ok()
 }
 
+/// A group to be written into another SMILES, its ring numbers raised past those in use there.
+fn rings_apart(smiles: &str) -> String {
+    let (mut out, mut inside, mut two) = (String::new(), false, 0);
+    for c in smiles.chars() {
+        match c {
+            '[' => inside = true,
+            ']' => inside = false,
+            '%' => two = 3,
+            c if c.is_ascii_digit() && !inside && two == 0 => out.push_str("%9"),
+            _ => {}
+        }
+        two -= i32::from(two > 0);
+        out.push(c);
+    }
+    out
+}
+
 /// "acetophenone oxime", "benzaldehyde O-methyl oxime", "acetone phenylhydrazone",
 /// "cyclohexanone tosylhydrazone", "benzaldehyde semicarbazone": the derivative of the one
 /// aldehyde or ketone group of the compound named first.
@@ -2555,6 +2581,8 @@ fn carbonyl_derivative(plain: &str) -> Option<Doc> {
         .collect();
     let [o] = carbonyl[..] else { return None };
     // The oxygen atom marked, and the nitrogen atom with its group written in its place.
+    // (A ring of the group must not close one of the ketone's that is still open there.)
+    let on_n = rings_apart(&on_n);
     d.atoms[o].el = 85;
     let marked = formats::write_smiles_stereo(&d);
     let smiles = if let Some(rest) = marked.strip_prefix("[At]") { format!("N({on_n}){rest}") } else { marked.replacen("[At]", &format!("N{on_n}"), 1) };

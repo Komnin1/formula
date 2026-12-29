@@ -740,7 +740,8 @@ pub(super) const OTHER_ANIONS: &[(&str, &str)] = &[
     ("thiomethoxide", "метилмеркаптид"), ("thioethoxide", "тиоэтилат"), ("thioethoxide", "этилмеркаптид"),
     ("bis(trifluoromethanesulfonyl)imide", "бис(трифторметансульфонил)имид"), ("bis(trifluoromethanesulfonyl)imide", "бис(трифторметилсульфонил)имид"),
     ("bis(trifluoromethanesulfonyl)imide", "трифлимид"), ("bis(fluorosulfonyl)imide", "бис(фторсульфонил)имид"), ("acetylacetonate", "ацетилацетонат"),
-    ("2-ethylhexanoate", "октоат"), ("acetylide", "ацетиленид"), ("phenylacetylide", "фенилацетиленид"), ("phenylacetylide", "фенилацетилид"),
+    ("metasilicate", "метасиликат"), ("picrate", "пикрат"), ("metavanadate", "метаванадат"), ("tetrahydroborate", "тетрагидроборат"), ("tetrahydroaluminate", "тетрагидроалюминат"),
+    ("hexamethyldisilazane", "гексаметилдисилазан"), ("bitartrate", "битартрат"), ("2-ethylhexanoate", "октоат"), ("acetylide", "ацетиленид"), ("phenylacetylide", "фенилацетиленид"), ("phenylacetylide", "фенилацетилид"),
 ];
 
 /// The readings of a salt with this anion and this cation, which is in the genitive.
@@ -1215,7 +1216,7 @@ const USUAL: &[(&str, &str)] = &[
     ("styrene", "стирол"), ("acetophenone", "ацетофенон"), ("propiophenone", "пропиофенон"), ("butyrophenone", "бутирофенон"), ("benzophenone", "бензофенон"), ("anisole", "анизол"),
     ("phenetole", "фенетол"), ("thioanisole", "тиоанизол"), ("veratrole", "вератрол"), ("thiocresol", "тиокрезол"), ("hydantoin", "гидантоин"), ("coumarin", "кумарин"), ("isatin", "изатин"),
     ("adenine", "аденин"), ("guanine", "гуанин"), ("uracil", "урацил"), ("thymine", "тимин"), ("cytosine", "цитозин"), ("xanthine", "ксантин"), ("hypoxanthine", "гипоксантин"), ("flavone", "флавон"),
-    ("isoflavone", "изофлавон"), ("chromone", "хромон"), ("xanthone", "ксантон"), ("thioxanthone", "тиоксантон"), ("chromen(e)", "хромен"), ("isochromen(e)", "изохромен"), ("thiochromen(e)", "тиохромен"),
+    ("isoflavone", "изофлавон"), ("chromone", "хромон"), ("phthalide", "фталид"), ("dibenzo-p-dioxin", "дибензо-п-диоксин"), ("dibenzo-1,4-dioxin", "дибензо-1,4-диоксин"), ("xanthone", "ксантон"), ("thioxanthone", "тиоксантон"), ("chromen(e)", "хромен"), ("isochromen(e)", "изохромен"), ("thiochromen(e)", "тиохромен"),
     ("indan(e)", "индан"), ("hydrindan(e)", "гидриндан"), ("tetralone", "тетралон"), ("tropan(e)", "тропан"), ("benzoquinone", "бензохинон"), ("naphthoquinone", "нафтохинон"), ("pyridone", "пиридон"),
     ("pyrrolidone", "пирролидон"), ("piperidone", "пиперидон"), ("rhodanine", "роданин"), ("antipyrine", "антипирин"), ("isoxazol(e)", "изоксазол"), ("isothiazol(e)", "изотиазол"),
     ("isobenzofuran", "изобензофуран"), ("benzisoxazol(e)", "бензизоксазол"), ("benzisothiazol(e)", "бензизотиазол"), ("bipyridyl", "бипиридил"), ("bipyridyl", "дипиридил"),
@@ -1284,6 +1285,47 @@ const USUAL: &[(&str, &str)] = &[
     ("anthranilate", "антранилат"), ("cinnamate", "циннамат"), ("nicotinate", "никотинат"), ("isonicotinate", "изоникотинат"), ("phthalate", "фталат"), ("isophthalate", "изофталат"),
     ("terephthalate", "терефталат"), ("tosylate", "тозилат"), ("mesylate", "мезилат"), ("triflate", "трифлат"), ("ethanethioate", "тиоацетат"),
     ("chloroformic", "хлоругольная"), ("acetoacetic", "ацетоуксусная"), ("cyanoacetic", "циануксусная"), ("ethanethioic", "тиоуксусная"), ("methacrylic", "метакриловая"), ("crotonic", "кротоновая"), ("isobutyric", "изомасляная"),
+    // Amino acids with groups on them and in peptides: "N-ацетил-L-цистеин", "глицил-L-аланин".
+    ("glycine", "глицин"), ("alanine", "аланин"), ("valine", "валин"), ("leucine", "лейцин"), ("isoleucine", "изолейцин"), ("serine", "серин"),
+    ("threonine", "треонин"), ("cysteine", "цистеин"), ("methionine", "метионин"), ("tyrosine", "тирозин"), ("tryptophan", "триптофан"), ("histidine", "гистидин"),
+    ("proline", "пролин"), ("lysine", "лизин"), ("arginine", "аргинин"), ("asparagine", "аспарагин"), ("glutamine", "глутамин"), ("glutamic", "глутаминовая"),
+    ("aspartic", "аспарагиновая"), ("ornithine", "орнитин"), ("citrulline", "цитруллин"), ("norvaline", "норвалин"), ("norleucine", "норлейцин"),
+    ("homoserine", "гомосерин"), ("homocysteine", "гомоцистеин"), ("penicillamine", "пеницилламин"), ("sarcosine", "саркозин"), ("glycyl", "глицил"),
+    ("alanyl", "аланил"), ("valyl", "валил"), ("leucyl", "лейцил"), ("isoleucyl", "изолейцил"), ("seryl", "серил"), ("threonyl", "треонил"),
+    ("cysteinyl", "цистеинил"), ("methionyl", "метионил"), ("tyrosyl", "тирозил"), ("tryptophyl", "триптофил"), ("histidyl", "гистидил"), ("prolyl", "пролил"),
+    ("lysyl", "лизил"), ("arginyl", "аргинил"), ("asparaginyl", "аспарагинил"), ("glutaminyl", "глутаминил"), ("aspartyl", "аспартил"), ("glutamyl", "глутамил"),
+    ("glycinamide", "глицинамид"), ("alaninamide", "аланинамид"), ("valinamide", "валинамид"), ("leucinamide", "лейцинамид"), ("prolinamide", "пролинамид"),
+    ("serinamide", "серинамид"), ("threoninamide", "треонинамид"), ("tyrosinamide", "тирозинамид"), ("tryptophanamide", "триптофанамид"),
+    ("methioninamide", "метионинамид"),
+    // Sugars, their glycosides and alcohols, and nucleosides: "метил-α-D-глюкопиранозид".
+    ("glucose", "глюкоза"), ("mannose", "манноза"), ("galactose", "галактоза"), ("fructose", "фруктоза"), ("ribose", "рибоза"), ("arabinose", "арабиноза"),
+    ("xylose", "ксилоза"), ("lyxose", "ликсоза"), ("allose", "аллоза"), ("altrose", "альтроза"), ("gulose", "гулоза"), ("idose", "идоза"), ("talose", "талоза"),
+    ("rhamnose", "рамноза"), ("fucose", "фукоза"), ("erythrose", "эритроза"), ("threose", "треоза"), ("sorbose", "сорбоза"), ("tagatose", "тагатоза"),
+    ("ribulose", "рибулоза"), ("xylulose", "ксилулоза"), ("maltose", "мальтоза"), ("lactose", "лактоза"), ("cellobiose", "целлобиоза"), ("trehalose", "трегалоза"),
+    ("sucrose", "сахароза"), ("gluco", "глюко"), ("manno", "манно"), ("galacto", "галакто"), ("fructo", "фрукто"), ("ribo", "рибо"), ("arabino", "арабино"),
+    ("xylo", "ксило"), ("lyxo", "ликсо"), ("rhamno", "рамно"), ("fuco", "фуко"), ("pyranose", "пираноза"), ("furanose", "фураноза"), ("pyranoside", "пиранозид"),
+    ("furanoside", "фуранозид"), ("pyranosyl", "пиранозил"), ("furanosyl", "фуранозил"), ("glucosamine", "глюкозамин"), ("galactosamine", "галактозамин"),
+    ("mannosamine", "маннозамин"), ("glucoside", "глюкозид"), ("galactoside", "галактозид"), ("mannoside", "маннозид"), ("deoxy", "дезокси"),
+    ("dideoxy", "дидезокси"), ("anhydro", "ангидро"), ("mannitol", "маннит"), ("mannitol", "маннитол"), ("sorbitol", "сорбит"), ("sorbitol", "сорбитол"),
+    ("xylitol", "ксилит"), ("xylitol", "ксилитол"), ("erythritol", "эритрит"), ("erythritol", "эритритол"), ("galactitol", "дульцит"), ("galactitol", "галактит"),
+    ("ribitol", "рибит"), ("arabitol", "арабит"), ("adenosine", "аденозин"), ("guanosine", "гуанозин"), ("cytidine", "цитидин"), ("uridine", "уридин"),
+    ("thymidine", "тимидин"), ("inosine", "инозин"), ("xanthosine", "ксантозин"),
+    ("benzothiazol(e)", "бензтиазол"), ("benzotriazol(e)", "бензтриазол"), ("benzothiophen(e)", "бензтиофен"), ("benzofuran", "бензфуран"), ("malononitrile", "малононитрил"),
+    ("chalcone", "халкон"), ("naphthaldehyde", "нафтальдегид"), ("benzhydrol", "бензгидрол"), ("theophylline", "теофиллин"), ("theobromine", "теобромин"),
+    // Acids of plants and metabolism, dyes and reagents, and what is made of them.
+    ("shikimic", "шикимовая"), ("shikimate", "шикимат"), ("quinic", "хинная"), ("quinate", "хинат"), ("chlorogenic", "хлорогеновая"), ("chlorogenate", "хлорогенат"),
+    ("abietic", "абиетиновая"), ("abietate", "абиетат"), ("camphoric", "камфорная"), ("camphorate", "камфорат"), ("camphorsulfonic", "камфорсульфоновая"),
+    ("camphorsulfonate", "камфорсульфонат"), ("camphorsulfonyl", "камфорсульфонил"), ("naphthoxy", "нафтокси"), ("naphthionic", "нафтионовая"),
+    ("naphthionate", "нафтионат"), ("metanilic", "метаниловая"), ("metanilate", "метанилат"), ("kynurenic", "кинуреновая"), ("kynurenate", "кинуренат"),
+    ("cacodylic", "какодиловая"), ("cacodylate", "какодилат"), ("jasmonic", "жасмоновая"), ("jasmonate", "жасмонат"), ("lipoic", "липоевая"), ("lipoate", "липоат"),
+    ("thioctic", "тиоктовая"), ("abscisic", "абсцизовая"), ("abscisate", "абсцизат"), ("chelidonic", "хелидоновая"), ("chelidonate", "хелидонат"),
+    ("meconic", "меконовая"), ("meconate", "меконат"), ("comenic", "коменовая"), ("comenate", "коменат"), ("mevalonic", "мевалоновая"), ("mevalonate", "мевалонат"),
+    ("mucic", "слизевая"), ("mucate", "мукат"), ("saccharic", "сахарная"), ("saccharate", "сахарат"), ("glucaric", "глюкаровая"), ("galactaric", "галактаровая"),
+    ("tetrolic", "тетроловая"), ("tetrolate", "тетролат"), ("isocitric", "изолимонная"), ("isocitrate", "изоцитрат"), ("aconitic", "аконитовая"),
+    ("aconitate", "аконитат"), ("muconate", "муконат"), ("quinaldic", "хинальдиновая"), ("quinaldate", "хинальдинат"), ("glutaconic", "глутаконовая"),
+    ("glutaconate", "глутаконат"), ("chrysanthemic", "хризантемовая"), ("chrysanthemate", "хризантемат"), ("nosylate", "нозилат"), ("brosylate", "брозилат"),
+    ("camsylate", "камзилат"), ("isovaleryl", "изовалерил"), ("isobutyroyl", "изобутироил"), ("succinoyl", "сукциноил"), ("glutaroyl", "глутароил"), ("carbobenzoxy", "карбобензокси"),
+    ("pantothenate", "пантотенат"), ("nitrosonium", "нитрозоний"), ("nitronium", "нитроний"),
     ("isovaleric", "изовалериановая"), ("pivalic", "пивалиновая"), ("caprylic", "каприловая"), ("capric", "каприновая"), ("lauric", "лауриновая"), ("myristic", "миристиновая"),
     ("sebacic", "себациновая"), ("itaconic", "итаконовая"), ("mandelic", "миндальная"), ("anthranilic", "антраниловая"), ("isonicotinic", "изоникотиновая"), ("isophthalic", "изофталевая"), ("levulinic", "левулиновая"),
 ];
@@ -1406,12 +1448,15 @@ pub fn latin_letters(name: &str) -> String {
 
 /// "п-толил", "метил-п-толуолсульфонат", "(о-нитрофенил)ацетат", "пара-": the letters for two
 /// places of a ring, as English writes them, and "н-" of an unbranched chain.
-fn ring_letters(name: &str) -> String {
+pub(super) fn ring_letters(name: &str) -> String {
     let mut out = String::with_capacity(name.len());
     let mut rest = name;
     while let Some(c) = rest.chars().next() {
         let free = out.chars().last().is_none_or(|p| "-([{ ,".contains(p));
-        let word = [("орто-", "o-"), ("мета-", "m-"), ("пара-", "p-"), ("о-", "o-"), ("м-", "m-"), ("п-", "p-"), ("н-", "n-")].iter().find(|w| free && rest.starts_with(w.0));
+        let word = [
+            ("орто-", "o-"), ("мета-", "m-"), ("пара-", "p-"), ("о-", "o-"), ("м-", "m-"), ("п-", "p-"), ("н-", "n-"), ("н.-", "n-"), ("н.", "n-"),
+            ("изо-", "изо"), ("третбут", "трет-бут"), ("вторбут", "втор-бут"),
+        ].iter().find(|w| free && rest.starts_with(w.0));
         let (put, len) = word.map_or((c.to_string(), c.len_utf8()), |w| (w.1.to_string(), w.0.len()));
         out.push_str(&put);
         rest = &rest[len..];
@@ -1422,6 +1467,13 @@ fn ring_letters(name: &str) -> String {
 /// English readings of a whole Russian name, for Name to Structure: the usual names first,
 /// then the name cut into parts.
 pub fn readings(name: &str) -> Vec<String> {
+    // "иодоксибензол" is the older word for "иодилбензол", C₆H₅IO₂.
+    if name.contains("иодокси") {
+        let r = readings_one(&ring_letters(&name.replace("иодокси", "иодил")));
+        if !r.is_empty() {
+            return r;
+        }
+    }
     let mut r = readings_one(name);
     let lettered = ring_letters(name);
     if lettered != name {
