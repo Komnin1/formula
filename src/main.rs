@@ -5,6 +5,7 @@
 
 #[macro_use]
 mod lang;
+mod lettering;
 mod rules;
 mod multiplic;
 mod access;

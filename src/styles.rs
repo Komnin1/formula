@@ -25,6 +25,8 @@ pub struct Preset {
     pub caption_font: LabelFont,
     /// Hide implicit hydrogens on atom labels.
     pub hide_h: bool,
+    /// Bonds and charge signs keep clear of the letters themselves (`Style::lettering`).
+    pub lettering: bool,
     pub page: Page,
 }
 
@@ -57,6 +59,7 @@ const fn p(name: &'static str, bond: f32, line: f32, bold: f32, hash: f32, margi
         dark: false,
         caption_font: LabelFont::Sans,
         hide_h: false,
+        lettering: false,
         page: LETTER_PAGE,
     }
 }
@@ -109,8 +112,23 @@ const fn no_h(mut x: Preset) -> Preset {
     x
 }
 
+const fn lettered(mut x: Preset) -> Preset {
+    x.lettering = true;
+    x
+}
+
+/// The style new drawings start with. It is Formula's own: IUPAC has neither made nor approved
+/// it, so its name must not say so. Its proportions are close to those of the pictures in the
+/// IUPAC drawing recommendations of 2008 and in the Blue Book of 2013: a bond three times as
+/// long as the letters are high, so that a good part of it is seen between two of them (GR-1.1),
+/// a line about 3 % of its length wide (GR-1.2), the second line of a double bond at 16 % of it
+/// (GR-1.6), hashes 2 to 4 line widths apart (GR-1.3), and letters of 10 points (GR-0.3).
+pub const NEW_DRAWINGS: &str = "Formula Document";
+
 pub const PRESETS: &[Preset] = &[
-    cd("ACS Document 1996", 0.508, 0.021, 0.071, 0.088, 0.056, 18.0, 10.0, 10.0),
+    lettered(cd(NEW_DRAWINGS, 0.762, 0.028, 0.1, 0.088, 0.071, 16.0, 10.0, 10.0)),
+    // The numbers the ACS publishes: IUPAC shows them among its preferred styles (Table I).
+    lettered(cd("ACS Document 1996", 0.508, 0.021, 0.071, 0.088, 0.056, 18.0, 10.0, 10.0)),
     page(times_captions(cd("Adv. Synth. Catal. Document", 0.6, 0.035, 0.071, 0.088, 0.056, 18.0, 12.0, 10.0)), LETTER, 4.293, 4.293, 1.27, 1.27),
     page(dark(cd("Dark Mode", 0.508, 0.057, 0.096, 0.088, 0.056, 18.0, 10.0, 10.0)), LETTER_WIDE, 1.27, 1.27, 1.27, 1.27),
     no_h(times_captions(cd("I Draw Styles", 1.058, 0.035, 0.141, 0.095, 0.071, 12.0, 12.0, 10.0))),
@@ -138,6 +156,23 @@ pub fn find(name: &str) -> Option<&'static Preset> {
     PRESETS.iter().find(|p| p.name == name)
 }
 
+/// The preset with the numbers and the label font of a style: a file stores these, not the
+/// style's name.
+pub fn with_numbers_of(st: &Style) -> Option<&'static Preset> {
+    let k = st.bond_length / BOND_LEN;
+    let near = |v: f32, want: f32, by: f32| (v - want).abs() <= by;
+    PRESETS.iter().find(|p| {
+        near(st.bond_length, p.bond, p.bond * 0.02)
+            && near(st.line_width * k, p.line, 0.03)
+            && near(st.bold_width * k, p.bold, 0.06)
+            && near(st.hash_spacing * k, p.hash, 0.06)
+            && near(st.margin * k, p.margin, 0.06)
+            && near(st.dbl_spacing, p.spacing, 0.005)
+            && near(st.label_size * k, p.label, 0.1)
+            && st.label_font == p.font
+    })
+}
+
 /// The preset as a style in drawing units.
 pub fn to_style(p: &Preset, keep_warnings: bool) -> Style {
     let k = BOND_LEN / p.bond;
@@ -160,6 +195,7 @@ pub fn to_style(p: &Preset, keep_warnings: bool) -> Style {
         dark: p.dark,
         caption_font: p.caption_font,
         hide_implicit_h: p.hide_h,
+        lettering: p.lettering,
         page: p.page,
     }
 }

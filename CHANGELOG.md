@@ -13,6 +13,27 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.209
+
+- The new style of 0.0.208 is named Formula Document. It is Formula's own style. Its proportions are close to those of the pictures in the IUPAC recommendations on structure diagrams, but IUPAC has neither made nor approved it.
+- Captions stay in place when a CDX or CDXML file is opened. They moved to the right, in ACS Document 1996 by a quarter of their width, and again each time the file was saved and opened. Only styles with bonds of 30 pt, such as New Document, had no such fault. Centred captions of other programs, for example the names ChemDraw writes under structures, stood half their width too far to the right.
+- A CDXML file saved as CDX keeps its captions; those that had not been changed were lost.
+- The sign of a charge in a file from ChemDraw is no longer written twice when the file is saved.
+- The pictures in the README and in the manual are new, and the README names phosphines as the program does. Some compound names and SMILES in this file had turned into links.
+
+## 0.0.208
+
+Bonds between two letters can be seen. In the style ACS Document 1996 the bond between two written atoms was often hidden by their letters: every third one showed less than a tenth of its length, and one in ten was missing altogether, as in nitro groups, azides, sulfonyl groups and N–N bonds. The numbers in brackets are the rules in the IUPAC recommendations of 2008 on structure diagrams that the changes follow.
+
+- A new style for new drawings has letters of 10 pt and bonds of 21.6 pt, three times as long as the letters are high (GR-1.1). About half of a bond between two letters is seen.
+- ACS Document 1996 keeps the numbers the ACS publishes, with bonds twice as long as the letters are high. What changes is how the bonds meet the letters. A bond stops beside the letter itself, not at a box around the label (GR-2.1.5), and where two letters leave little of it, its gaps close up: 30 % of it is seen.
+- In both styles the letters stand with their middle at the end of the bond; they stood a little too high.
+- In both styles a charge sign keeps out of the way of bonds and of other letters: it stands at the top right if there is room, else above the symbol, at the top left or below it (GR-5.1). It stood on the bond before, and the bond was cut short for it. After a label written from right to left it stands at the left, "⁺H3N–", and so it does on an atom at the left end of a chain, "⁻S–C≡N". A sign that has been dragged stays where it was put.
+- In both styles a bond ends before a mass number in its way (GR-2.1.3), and wavy bonds are round.
+- Files that were made in ACS Document 1996, by Formula or by ChemDraw, are shown in the new way. The other 20 styles draw as before.
+- Pictures (PDF, EPS, EMF, SVG, PNG) and the fitted view show a long label at the edge whole; "OTs" or "CO2Et" could be cut. In the two styles PDF, EPS and EMF have a minus sign for a negative charge, not a hyphen.
+- Clean Up and the drawings Formula makes itself keep five and six bonds at an atom evenly spread: hexafluorophosphate beside a crowded cation came out squeezed.
+
 ## 0.0.207
 
 Name to Structure, names in English and in Russian:
@@ -364,7 +385,7 @@ Name to Structure:
 SMILES:
 
 - A copied SMILES keeps E and Z where a ring closes at a double bond, as in "C1C/C=C/CC/C=C\1". The marks used to be left out of the whole molecule.
-- Arrows from a donor atom to a metal are read, and drawn as plain bonds: "[NH3]->[Pt]([Cl])([Cl])<-[NH3]".
+- Arrows from a donor atom to a metal are read, and drawn as plain bonds: `[NH3]->[Pt]([Cl])([Cl])<-[NH3]`.
 
 ## 0.0.194
 
@@ -438,10 +459,10 @@ Name to Structure:
 
 Drawings, SMILES and names:
 
-- A hydrogen atom drawn on a wedged or hashed bond, as is usual at the ring junctions of steroids, shows the configuration of the atom it is on. The name had left out the R or S of every such atom; now it gives them: "[H][C@](C)(O)CC" is "(2R)-butan-2-ol" (was "butan-2-ol"). A wavy bond to a hydrogen atom beside a double bond gives "Ξ".
-- Hydrogen atoms drawn as atoms on phosphorus, arsenic, sulfur, selenium or iodine are counted: "C[As](C)(C)([H])[H]" is "trimethyl-λ⁵-arsane" (was "trimethylarsane"), "[H]I(C)[H]" is "methyl-λ³-iodane" (was "iodomethane").
+- A hydrogen atom drawn on a wedged or hashed bond, as is usual at the ring junctions of steroids, shows the configuration of the atom it is on. The name had left out the R or S of every such atom; now it gives them: `[H][C@](C)(O)CC` is "(2R)-butan-2-ol" (was "butan-2-ol"). A wavy bond to a hydrogen atom beside a double bond gives "Ξ".
+- Hydrogen atoms drawn as atoms on phosphorus, arsenic, sulfur, selenium or iodine are counted: `C[As](C)(C)([H])[H]` is "trimethyl-λ⁵-arsane" (was "trimethylarsane"), `[H]I(C)[H]` is "methyl-λ³-iodane" (was "iodomethane").
 - A compound has one name however its charges are drawn: a phosphane oxide as P⁺–O⁻, a sulfone as S²⁺ with two O⁻, an isocyanide as "CN#C". These drawings had no name.
-- Hydrogen atoms on tin, lead, antimony, bismuth and other metals are kept, those written in SMILES and those a name brings: "CCCC[SnH](CCCC)CCCC", "Cl[ZnH]", "diethylstannane".
+- Hydrogen atoms on tin, lead, antimony, bismuth and other metals are kept, those written in SMILES and those a name brings: `CCCC[SnH](CCCC)CCCC`, `Cl[ZnH]`, "diethylstannane".
 
 Not covered yet: rings such as uracil, whose ketone groups bring hydrogen atoms with them, are named "1,3-dihydropyrimidine-2,4-dione"; IUPAC writes these hydrogen atoms after the locants of the ketones. Oxalic acid and its kin have systematic names. The configuration of a ligand is not stated in the name of a metal complex. The other languages keep their wording for the new salts where they have none of their own.
 
@@ -616,7 +637,7 @@ Structure to Name:
 
 Name to Structure:
 
-- Fusion names with their components in another order or of another kind ("4H-benzo[f][1,2,4]triazolo[4,3-a][1,4]diazepine" for a triazolobenzodiazepine), with older components ("4H-thieno[3,2-c]chromene"), with brackets, hyphens and locants set differently ("pyrrolo-[2,3-b]pyridine", "benzo[d](1,2,3)triazole"), and with numbers that belong to the name's own arrangement of the rings.
+- Fusion names with their components in another order or of another kind ("4H-benzo[f][1,2,4]triazolo[4,3-a][1,4]diazepine" for a triazolobenzodiazepine), with older components ("4H-thieno[3,2-c]chromene"), with brackets, hyphens and locants set differently ("pyrrolo-[2,3-b]pyridine", `benzo[d](1,2,3)triazole`), and with numbers that belong to the name's own arrangement of the rings.
 - Indicated hydrogen left out where it can be in one place only ("1-bromofluorene", "2-chlorobenzo[d][1,3,2]dioxaphosphole"), or given at the wrong nitrogen atom: "2-ethyl-1H-benzotriazole" is the 2H compound. Such a name used to give a nitrogen atom with four bonds.
 - Hydro prefixes before the other prefixes, as older names and CAS have them: "1,2,3,4-tetrahydro-1-ethylquinoline".
 - Former names of the ring systems above: "phenarsazine", "phenoxaphosphine", "10H-phenoxasilin", "phenoxathiin".
@@ -793,7 +814,7 @@ Isotopically substituted compounds, the rest of P-82: small molecules, salts, an
 - Anhydrides: each acid is cited with its own nuclides, and a nuclide on the linking oxygen stands before the last word: "(¹⁸O₁)acetic acetic anhydride", "acetic (¹⁸O)anhydride", "acetic propanoic (¹⁸O)anhydride".
 - Diesters of carbonic acid cite each group with the oxygen it is on, the nuclide itself being the locant of a group on a labelled oxygen (P-82.6.4): "O-ethyl O-methyl (¹⁸O₁)carbonate", "O-ethyl ¹⁸O-methyl (¹⁸O₂)carbonate", "¹⁸O-ethyl O-methyl (¹⁸O₁)carbonate", "diethyl (¹³C)carbonate".
 - Multiplicative names take the nuclide of the central group before that group: "2,2′-(¹⁸O)oxydi(ethan-1-ol)", "1,1′-(¹³C)methylenedibenzene", "4,4′-(¹⁸O)oxydibenzoic acid". These had no name or a substitutive one ("(¹⁸O)phenoxybenzene").
-- Hydro prefixes that are themselves the nuclide are cited as such, before the unlabelled ones (P-82.2.3): "2,3-di[(²H)hydro](2,3-²H₂,¹⁵N)-1H-indole", "6-methyl-2,3-di[(²H)hydro]-1,4-dihydro(2,3-²H₂)naphthalen-1-ol".
+- Hydro prefixes that are themselves the nuclide are cited as such, before the unlabelled ones (P-82.2.3): `2,3-di[(²H)hydro](2,3-²H₂,¹⁵N)-1H-indole`, "6-methyl-2,3-di[(²H)hydro]-1,4-dihydro(2,3-²H₂)naphthalen-1-ol".
 - The carbon of an acyl group that has no locant is named on its ring (P-82.6.3.2): "benzene(¹⁴C)carbonyl chloride", "[benzene(¹⁴C)carbonyl]phosphonic acid", "cyclohexane(¹³C)carbonyl chloride". The earlier "(O-¹⁴C)benzoyl chloride" was wrong and is no longer written or read.
 - Like labelled groups on a mononuclear parent hydride are enclosed as on any other parent: "di[(²H₃)methyl]di(methyl)silane".
 - Name to Structure reads all of these, and besides them "deuterium oxide", "heavy water", "deuterium", "tritium", "deuterium chloride" and its likes, "lithium aluminium deuteride", "acetic (²H)acid", and the elements as substances ("oxygen", "nitrogen", "hydrogen", "chlorine", "iodine").
@@ -1558,7 +1579,7 @@ Salts and esters by the Blue Book's P-65.6.
 ## 0.0.118
 
 - SMILES that leaves the program states the configuration of its stereocentres too, with "@"
-  and "@@": L-alanine goes out as "C[C@H](N)C(=O)O"-style SMILES and comes back (2S). Before,
+  and "@@": L-alanine goes out as `C[C@H](N)C(=O)O`-style SMILES and comes back (2S). Before,
   the wedges were lost on the way out.
 - Which of the two marks a centre gets is settled by reading: the mark written is the one that
   Formula's own SMILES reader turns back into the letter the drawing has, and a centre that the
@@ -2539,7 +2560,7 @@ Salts and esters by the Blue Book's P-65.6.
 - An amidine's nitrogens carry groups of their own (P-66.4.1.2.1.2): the imino nitrogen is
   marked "N′" and the amino one "N". "N′-methylethanimidamide",
   "N′-ethyl-N-methylbenzenecarboximidamide", "N′-methyl-N,N-diphenylbenzenecarboximidamide".
-  Before, such a compound was named by prefixes ("{[(Z)-ethylimino](methylamino)methyl}benzene").
+  Before, such a compound was named by prefixes (`{[(Z)-ethylimino](methylamino)methyl}benzene`).
 - Several hydrazides are named at once while none of them carries a group of its own:
   "butanedihydrazide", "benzene-1,4-dicarbohydrazide", "ethane-1,1,1-tricarbohydrazide".
 - Name to Structure reads all of the above.
@@ -3123,7 +3144,7 @@ Source package: `dist/Formula-0.0.7-source.zip` (see `BUILD.md`), rebuilt with t
   - with heteroatoms: 8-methyl-8-azabicyclo[3.2.1]octan-3-ol (tropine), 1,4-diazabicyclo[2.2.2]octane, the penicillin and scopolamine cores;
   - with ring double bonds: 2,6,6-trimethylbicyclo[3.1.1]hept-2-ene (α-pinene), 1,8-diazabicyclo[5.4.0]undec-7-ene (DBU);
   - spiro compounds: spiro[4.5]decane, 1-oxa-8-azaspiro[4.5]decane.
-  The Name ▸ Structure box reads these names too, written with superscripts or as "1(3,7)", "1^3,7" or "1~3,7~".
+  The Name ▸ Structure box reads these names too, written with superscripts or as `1(3,7)`, `1^3,7` or `1~3,7~`.
 - More named ring systems:
   - small rings: oxirane, aziridine, oxetane, azetidine;
   - seven-membered rings: azepane, azepin-2-one (caprolactam), 1,4-diazepane;

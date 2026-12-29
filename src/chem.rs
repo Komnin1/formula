@@ -1624,6 +1624,12 @@ pub fn relax(doc: &mut Doc, atoms: &[usize], iters: usize, keep_center: bool) {
         let deg = nb.len();
         let linear = adj[c].iter().any(|x| doc.bonds[x.1].order == 3)
             || adj[c].iter().filter(|x| doc.bonds[x.1].order == 2).count() >= 2;
+        // Where each neighbour stands in the round about the atom.
+        let turn = |k: usize| {
+            let d = doc.atoms[nb[k]].pos - doc.atoms[c].pos;
+            crate::doc::norm_angle(d.y.atan2(d.x))
+        };
+        let place: Vec<usize> = (0..deg).map(|k| (0..deg).filter(|&o| (turn(o), o) < (turn(k), k)).count()).collect();
         for x in 0..deg {
             for y in x + 1..deg {
                 let (i, j) = (nb[x], nb[y]);
@@ -1634,9 +1640,13 @@ pub fn relax(doc: &mut Doc, atoms: &[usize], iters: usize, keep_center: bool) {
                     PI
                 } else if deg <= 3 {
                     2.0 * PI / 3.0
+                } else if deg == 4 {
+                    // Spread evenly, allowing ring angles to win.
+                    PI / 2.0
                 } else {
-                    // Four or more: spread evenly, allowing ring angles to win.
-                    2.0 * PI / deg as f32
+                    // Five or more keep their order (PF6⁻, a pentafluorosulfanyl group).
+                    let apart = place[x].abs_diff(place[y]);
+                    2.0 * PI * apart.min(deg - apart) as f32 / deg as f32
                 };
                 let t = 2.0 * l * (ang / 2.0).sin();
                 pairs.insert(key(i, j));

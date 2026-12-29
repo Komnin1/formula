@@ -4,7 +4,9 @@ use crate::chem;
 use crate::doc::*;
 use crate::elements;
 use crate::labels;
+use crate::lettering::{self, Ink};
 use egui::{Color32, Pos2, Rect, Vec2, pos2, vec2};
+use std::cell::OnceCell;
 use std::collections::HashSet;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -194,6 +196,16 @@ pub struct LabelLayout {
     /// Where the second bond of a label between two others leads: the middle of its last symbol
     /// (GR-2.3.2), "CONH": the nitrogen.
     tail: Option<Pos2>,
+    /// The letters as drawn, and which of them are the symbol the bonds point at (first and
+    /// one past the last), for the styles with `lettering`.
+    letters: Vec<Ink>,
+    core: (usize, usize),
+    /// The mass number before the symbol, which a bond may run close under.
+    number: Vec<Ink>,
+    /// The signs, until they have found their place.
+    sign: Option<Signs>,
+    /// How far the charge sign stands from its usual place, which a bond took.
+    pub moved: Vec2,
 }
 
 pub fn shows_label(doc: &Doc, i: usize) -> bool {
@@ -291,6 +303,8 @@ struct LabelParts {
     letter: Option<bool>,
     /// The part the second bond of a label between two others points at.
     tail: Option<usize>,
+    /// Written from the bond to the left: "H3N", "HOOC".
+    reversed: bool,
 }
 
 fn label_parts(doc: &Doc, i: usize) -> LabelParts {
@@ -303,9 +317,11 @@ fn label_parts(doc: &Doc, i: usize) -> LabelParts {
     let mut parts = Vec::new();
     let (s, e);
     let mut tail = None;
+    let mut reversed = false;
     if let Some(l) = &a.label {
         // (A label between two others is read from left to right.)
         let spans = labels::spans(doc, i);
+        reversed = labels::bond_on_right(doc, i) && !spans;
         match labels::shown(l, labels::bond_on_right(doc, i) && !spans) {
             Some((toks, anchor_tok)) => {
                 let mut anchor = (0, 0);
@@ -339,6 +355,7 @@ fn label_parts(doc: &Doc, i: usize) -> LabelParts {
         let h = if doc.style.hide_implicit_h { 0 } else { doc.implicit_h(i) };
         let side = if h > 0 { h_side(doc, i) } else if attach_right && doc.degree(i) > 0 { HSide::Left } else { HSide::Right };
         let h_left = side == HSide::Left;
+        reversed = h_left && h > 0 && doc.degree(i) > 0;
         if matches!(side, HSide::Above | HSide::Below) {
             let mut line = vec![Part { text: "H".into(), kind: PartKind::Normal, mark: None }];
             if h > 1 {
@@ -389,7 +406,7 @@ fn label_parts(doc: &Doc, i: usize) -> LabelParts {
         t.push(if a.charge > 0 { '+' } else { '−' });
         parts.push(Part { text: t, kind: PartKind::Sup, mark: Some(AtomMark::Charge) });
     }
-    LabelParts { parts, anchor: (s, e), stack, letter, tail }
+    LabelParts { parts, anchor: (s, e), stack, letter, tail, reversed }
 }
 
 /// Where an atom's radical dot goes: straight out from the atom on the side away from its
@@ -461,10 +478,83 @@ fn draw_radical(doc: &Doc, i: usize, lab: Option<&LabelLayout>, cv: &mut dyn Can
 }
 
 pub fn layout_label(doc: &Doc, i: usize, cv: &mut dyn Canvas) -> LabelLayout {
+    layout_beside(doc, i, cv, &OnceCell::new(), 2)
+}
+
+/// The rings of a drawing, looked for once and only when a label needs them.
+type Rings = OnceCell<Vec<Vec<usize>>>;
+
+/// A label with its signs beside those of the atoms written before it (looking `deep` atoms
+/// back: their places depend on others in turn).
+fn layout_beside(doc: &Doc, i: usize, cv: &mut dyn Canvas, rings: &Rings, deep: usize) -> LabelLayout {
+    let mut l = layout_parts(doc, i, cv);
+    if let Some(sign) = l.sign.take() {
+        place_sign(doc, i, sign, &mut l, cv, rings, deep);
+    }
+    l
+}
+
+/// The charge sign and the radical dot of a label, at their usual place: their pieces, the box
+/// of their ink, and how the label is written.
+struct Signs {
+    pieces: Vec<usize>,
+    ink: Rect,
+    full: Rect,
+    line: Rect,
+    reversed: bool,
+}
+
+/// Put the signs of a label at a free place beside it (`lettering::free_place`).
+fn place_sign(doc: &Doc, i: usize, s: Signs, l: &mut LabelLayout, cv: &mut dyn Canvas, rings: &Rings, deep: usize) {
+    let a = &doc.atoms[i];
+    let near = |j: usize, by: f32| j != i && (doc.atoms[j].pos - a.pos).length() < BOND_LEN * by * a.size;
+    let mut others: Vec<Ink> = Vec::new();
+    for j in (0..doc.atoms.len()).filter(|&j| near(j, 3.0) && doc.atoms[j].monomer.is_none() && shows_label(doc, j)) {
+        if deep > 0 && j < i && near(j, 2.2) && doc.atoms[j].charge != 0 {
+            let b = layout_beside(doc, j, cv, rings, deep - 1);
+            others.extend(b.marks.iter().filter(|m| m.0 == AtomMark::Charge).map(|m| Ink { at: m.1, round: false, small: true }));
+            others.extend(b.letters);
+        } else {
+            others.extend(layout_parts(doc, j, cv).letters);
+        }
+    }
+    let symbol = l.letters[l.core.0..l.core.1].iter().fold(Rect::NOTHING, |r, k| r.union(k.at));
+    // (A typed label may have nothing to see at its atom.)
+    let symbol = if symbol.is_positive() { symbol } else { l.symbol_box };
+    let own: Vec<Ink> = l.letters.iter().chain(&l.number).copied().collect();
+    let sign = lettering::Sign {
+        at: s.ink,
+        symbol,
+        line: s.line,
+        own: &own,
+        others: &others,
+        reversed: s.reversed,
+        charge: a.charge as i32,
+        dot: a.radical != 0,
+        isotope: a.isotope != 0 && !s.reversed,
+    };
+    let by = lettering::free_place(doc, i, rings.get_or_init(|| chem::sssr(doc)), &sign);
+    for &k in &s.pieces {
+        l.pieces[k].0 += by;
+    }
+    for (m, r) in &mut l.marks {
+        if *m == AtomMark::Charge && a.charge_off == [0.0; 2] {
+            *r = r.translate(by);
+        }
+    }
+    l.radical = l.radical.map(|p| p + by);
+    l.full_box = l.full_box.union(s.full.translate(by));
+    l.moved = by;
+}
+
+/// A label with its signs at their usual place.
+fn layout_parts(doc: &Doc, i: usize, cv: &mut dyn Canvas) -> LabelLayout {
     // Scaled structures carry their own size (Object ▸ Scale, the selection's corners).
     let size = doc.atoms[i].label_size(doc.style.label_size);
     let face = label_face(&doc.style);
-    let LabelParts { parts, anchor: (s, e), stack, letter, tail } = label_parts(doc, i);
+    let fitted = doc.style.lettering;
+    let serif = doc.style.label_font == LabelFont::Serif;
+    let LabelParts { parts, anchor: (s, e), stack, letter, tail, reversed } = label_parts(doc, i);
     let small = size * 0.68;
     let mut width = |p: &Part| match p.kind {
         PartKind::Dot => size * 0.3,
@@ -493,7 +583,12 @@ pub fn layout_label(doc: &Doc, i: usize, cv: &mut dyn Canvas) -> LabelLayout {
     };
     let mut x = pos.x - pre - aim;
     let symbol_mid = x + pre + anchor_w / 2.0;
-    let top = pos.y - h * 0.5;
+    // The middle of the letters lies at the atom, or that of the line of text.
+    let top = pos.y - if fitted { lettering::middle(h, size, serif) } else { h * 0.5 };
+    let (mut letters, mut number): (Vec<Ink>, Vec<Ink>) = (Vec::new(), Vec::new());
+    let mut core = (0, 0);
+    let mut sign = Signs { pieces: Vec::new(), ink: Rect::NOTHING, full: Rect::NOTHING, line: Rect::NOTHING, reversed };
+    let ink = |t: &str, at: Pos2, w: f32, sz: f32| if fitted { lettering::inks(t, at, vec2(w, h * sz / size), sz, serif) } else { Vec::new() };
     let mut pieces = Vec::new();
     let mut marks = Vec::new();
     let mut full = Rect::NOTHING;
@@ -508,25 +603,49 @@ pub fn layout_label(doc: &Doc, i: usize, cv: &mut dyn Canvas) -> LabelLayout {
         for (k, p) in line.iter().enumerate() {
             let (y, sz, hh) = if p.kind == PartKind::Normal { (y0, size, h) } else { (y0 + h * 0.42, small, h * 0.7) };
             pieces.push((pos2(hx, y), p.text.clone(), sz));
+            letters.extend(ink(&p.text, pos2(hx, y), stack_widths[k], sz).into_iter().map(|l| Ink { small: p.kind != PartKind::Normal, ..l }));
             full.extend_with(pos2(hx, y + hh * 0.12));
             full.extend_with(pos2(hx + stack_widths[k], y + hh * 0.92));
             hx += stack_widths[k];
         }
     }
+    let in_line = letters.len();
     for (k, p) in parts.iter().enumerate() {
         let (y, sz) = match p.kind {
             PartKind::Normal => (top, size),
             PartKind::Sub => (top + h * 0.42, small),
             PartKind::Sup => (top - h * 0.22, small),
             PartKind::Dot => {
-                radical = Some(pos2(x + widths[k] / 2.0, top + h * 0.24));
-                full.extend_with(pos2(x, top + h * 0.12));
-                full.extend_with(pos2(x + widths[k], top + h * 0.36));
+                let at = pos2(x + widths[k] / 2.0, top + h * 0.24);
+                radical = Some(at);
+                let r = Rect::from_min_max(pos2(x, top + h * 0.12), pos2(x + widths[k], top + h * 0.36));
+                if fitted {
+                    sign.ink = sign.ink.union(Rect::from_center_size(at, Vec2::splat(size * 0.18)));
+                    sign.full = sign.full.union(r);
+                } else {
+                    full = full.union(r);
+                }
                 x += widths[k];
                 continue;
             }
         };
         let hh = if p.kind == PartKind::Normal { h } else { h * 0.7 };
+        // A sign written after the symbol looks for its place; a dragged one has found it.
+        let looks = fitted && p.kind == PartKind::Sup && k >= e && (p.mark.is_none() || doc.atoms[i].charge_off == [0.0; 2]);
+        if looks {
+            sign.pieces.push(pieces.len());
+            sign.ink = ink(&p.text, pos2(x, y), widths[k], sz).iter().fold(sign.ink, |r, l| r.union(l.at));
+        } else if p.mark == Some(AtomMark::Isotope) {
+            number.extend(ink(&p.text, pos2(x, y), widths[k], sz));
+        } else if p.mark.is_none() {
+            if k == s {
+                core.0 = letters.len();
+            }
+            letters.extend(ink(&p.text, pos2(x, y), widths[k], sz).into_iter().map(|l| Ink { small: p.kind != PartKind::Normal, ..l }));
+            if k + 1 == e {
+                core.1 = letters.len();
+            }
+        }
         if let Some(mk) = p.mark {
             let a = &doc.atoms[i];
             let o = match mk {
@@ -544,8 +663,13 @@ pub fn layout_label(doc: &Doc, i: usize, cv: &mut dyn Canvas) -> LabelLayout {
         } else {
             pieces.push((pos2(x, y), p.text.clone(), sz));
         }
-        full.extend_with(pos2(x, y + hh * 0.12));
-        full.extend_with(pos2(x + widths[k], y + hh * 0.92));
+        let r = Rect::from_min_max(pos2(x, y + hh * 0.12), pos2(x + widths[k], y + hh * 0.92));
+        if looks {
+            sign.full = sign.full.union(r);
+            x += widths[k];
+            continue;
+        }
+        full = full.union(r);
         if p.kind == PartKind::Sup && k >= e {
             let r = Rect::from_min_max(pos2(x, y + hh * 0.3), pos2(x + widths[k], y + hh * 0.8));
             raised = Some(raised.map_or(r, |q| q.union(r)));
@@ -555,7 +679,10 @@ pub fn layout_label(doc: &Doc, i: usize, cv: &mut dyn Canvas) -> LabelLayout {
     let cap = h * 0.36;
     let symbol_box = Rect::from_center_size(pos2(symbol_mid, pos.y), vec2(anchor_w.max(size * 0.55), cap * 2.0));
     let line = doc.atoms[i].label.is_some().then(|| symbol_box.union(Rect::from_min_max(pos2(start, symbol_box.min.y), pos2(x, symbol_box.max.y))));
-    LabelLayout { pieces, symbol_box, full_box: full, marks, radical, raised, line, tail }
+    // The line of text the signs stand in, without hydrogens on a line of their own.
+    sign.line = letters[in_line..].iter().chain(&number).fold(Rect::NOTHING, |r, l| r.union(l.at));
+    let sign = (fitted && sign.ink.is_positive()).then_some(sign);
+    LabelLayout { pieces, symbol_box, full_box: full, marks, radical, raised, line, tail, letters, core, number, sign, moved: Vec2::ZERO }
 }
 
 /// Where a charge on an unlabelled carbon goes before it is dragged: beside the corner,
@@ -607,6 +734,37 @@ fn clip_dist(lab: &Option<LabelLayout>, from: Pos2, dir: Vec2, margin: f32) -> f
             tx.min(ty).max(0.0)
         }
     }
+}
+
+/// How far from its two atoms a bond begins, clear of the letters of their labels
+/// (`lettering::ends`).
+#[allow(clippy::too_many_arguments)]
+fn clear_of_letters(doc: &Doc, b: &Bond, bi: usize, labels: &[Option<LabelLayout>], rings: &[Vec<usize>], (pa, pb): (Pos2, Pos2), st: &Style, k: f32) -> (f32, f32) {
+    let side = if b.order == 2 { double_side(doc, bi, rings) } else { 0.0 };
+    let (sa, sb) = lettering::sides(b, side, st, k);
+    let all = |at: usize| labels[at].as_ref().map_or(&[][..], |l| &l.letters[..]);
+    let (mut ca, mut cb) = lettering::ends(all(b.a), all(b.b), pa, pb, &sa, &sb, st.margin);
+    let len = (pb - pa).length();
+    if len - ca - cb > len * 0.1 {
+        // It ends before a mass number in its way (GR-2.1.3), if a piece of it is left.
+        let dir = (pb - pa) / len.max(1e-3);
+        let past = |at: usize, p: Pos2, d: Vec2, s: &[f32]| labels[at].as_ref().map_or(0.0, |l| lettering::past_number(&l.number, p, d, s, st.margin));
+        let (na, nb) = (ca.max(past(b.a, pa, dir, &sa)), cb.max(past(b.b, pb, -dir, &sb)));
+        if len - na - nb > len * 0.08 {
+            (ca, cb) = (na, nb);
+        }
+        return (ca, cb);
+    }
+    // Hydrogens in its way, or the numbers of a typed label ("SO2"), would hide the bond: it
+    // ends at the symbols.
+    let symbols = |at: usize| -> Vec<Ink> {
+        match &labels[at] {
+            Some(l) if doc.atoms[at].label.is_none() => l.letters[l.core.0..l.core.1].to_vec(),
+            Some(l) => l.letters.iter().filter(|k| !k.small).copied().collect(),
+            None => Vec::new(),
+        }
+    };
+    lettering::ends(&symbols(b.a), &symbols(b.b), pa, pb, &sa, &sb, st.margin)
 }
 
 /// How far along `dir` from the atom the raised marks of its label reach, widened by `reach`
@@ -771,18 +929,20 @@ pub fn draw_doc(doc: &Doc, cv: &mut dyn Canvas, opts: &RenderOpts) {
     }
     let has_monomers = doc.atoms.iter().any(|a| a.monomer.is_some());
     let mr = if has_monomers { monomer_radius(doc) } else { 0.0 };
+    let rings: Rings = OnceCell::from(chem::sssr(doc));
     let labels: Vec<Option<LabelLayout>> = (0..doc.atoms.len())
         .map(|i| match doc.atoms[i].monomer.as_ref().filter(|m| m.role == MonomerRole::Unit) {
             // Bonds stop at a monomer's shape.
             Some(m) => {
                 let bx = monomer_box(m, doc.atoms[i].pos, mr);
-                Some(LabelLayout { pieces: vec![], symbol_box: bx, full_box: bx, marks: vec![], radical: None, raised: None, line: None, tail: None })
+                let letters = vec![Ink { at: bx, round: false, small: false }];
+                Some(LabelLayout { pieces: vec![], symbol_box: bx, full_box: bx, marks: vec![], radical: None, raised: None, line: None, tail: None, letters, core: (0, 1), number: vec![], sign: None, moved: Vec2::ZERO })
             }
-            None if shows_label(doc, i) => Some(layout_label(doc, i, cv)),
+            None if shows_label(doc, i) => Some(layout_beside(doc, i, cv, &rings, 2)),
             None => None,
         })
         .collect();
-    let rings = chem::sssr(doc);
+    let rings = rings.into_inner().unwrap_or_default();
     let margin = st.margin;
     // The bonds of variable attachments pass over the sides of their rings.
     let opens = crate::variable::opens(doc);
@@ -880,13 +1040,7 @@ fn draw_bond(
     let k = (doc.atoms[b.a].size + doc.atoms[b.b].size) * 0.5;
     let scaled;
     let st = if (k - 1.0).abs() > 1e-4 {
-        let mut s = doc.style.clone();
-        s.line_width *= k;
-        s.bold_width *= k;
-        s.hash_spacing *= k;
-        s.wedge_width *= k;
-        s.margin *= k;
-        scaled = s;
+        scaled = doc.style.scaled(k);
         &scaled
     } else {
         &doc.style
@@ -907,11 +1061,17 @@ fn draw_bond(
         return;
     }
     let dir = d / len;
-    let mut ca = clip_dist(&labels[b.a], pa0, dir, margin) + crate::variable::clip(doc, b.a, dir);
-    let mut cb = clip_dist(&labels[b.b], pb0, -dir, margin) + crate::variable::clip(doc, b.b, -dir);
+    let (la, lb) = if st.lettering {
+        clear_of_letters(doc, b, bi, labels, rings, (pa0, pb0), st, k)
+    } else {
+        (clip_dist(&labels[b.a], pa0, dir, margin), clip_dist(&labels[b.b], pb0, -dir, margin))
+    };
+    let mut ca = la + crate::variable::clip(doc, b.a, dir);
+    let mut cb = lb + crate::variable::clip(doc, b.b, -dir);
     // The outer lines of a double or triple bond would run through a charge written after
-    // the symbol on the bond's side: the bond starts beyond it.
-    if b.order >= 2 {
+    // the symbol on the bond's side: the bond starts beyond it. (With `lettering` the charge
+    // keeps out of the way.)
+    if b.order >= 2 && !st.lettering {
         let reach = doc.style.dbl_spacing * BOND_LEN * k + margin * 0.5;
         ca = ca.max(clear_of_raised(&labels[b.a], pa0, dir, reach));
         cb = cb.max(clear_of_raised(&labels[b.b], pb0, -dir, reach));
@@ -1077,7 +1237,8 @@ fn draw_single(b: &Bond, pa: Pos2, pb: Pos2, cv: &mut dyn Canvas, st: &Style, co
         Stereo::Bold => cv.line(pa, pb, bw, col),
         Stereo::Dashed => cv.dashed(pa, pb, lw, col, 3.0, 2.5),
         Stereo::Wavy => {
-            let n = ((len / 2.0) as usize).max(8);
+            // (Enough points for round waves in the styles after IUPAC's pictures, GR-1.3.)
+            let n = ((len / if st.lettering { 0.4 } else { 2.0 }) as usize).max(8);
             let waves = (len / 6.0).max(2.0);
             let pts: Vec<Pos2> = (0..=n)
                 .map(|k| {
@@ -1781,8 +1942,18 @@ impl Canvas for SvgCanvas<'_> {
     }
 }
 
+/// What a picture of the drawing shows: everything drawn with `margin` around it, and every
+/// atom label whole, also one that reaches beyond the margin.
+pub fn picture_bounds(doc: &Doc, margin: f32) -> Rect {
+    let b = doc.bounds_of(None).unwrap_or(Rect::from_min_size(Pos2::ZERO, vec2(100.0, 100.0))).expand(margin);
+    let rings = OnceCell::new();
+    (0..doc.atoms.len())
+        .filter(|&i| doc.atoms[i].monomer.is_none() && shows_label(doc, i))
+        .fold(b, |r, i| r.union(layout_beside(doc, i, &mut lettering::Ruler, &rings, 2).full_box.expand(BOND_LEN * 0.1)))
+}
+
 pub fn to_svg(doc: &Doc, ctx: &egui::Context, color_atoms: bool) -> String {
-    let bounds = doc.bounds_of(None).unwrap_or(Rect::from_min_size(Pos2::ZERO, vec2(100.0, 100.0))).expand(BOND_LEN);
+    let bounds = picture_bounds(doc, BOND_LEN);
     let mut cv = SvgCanvas { out: String::new(), ctx, offset: -bounds.min.to_vec2() };
     draw_doc(doc, &mut cv, &RenderOpts { color_atoms, warnings: false, hide_caption: None });
     // Printed size follows the style's bond length.

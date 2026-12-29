@@ -594,6 +594,9 @@ impl Reader {
                 T_GRAPHIC if c.i16(P_GRAPHICTYPE) == Some(6) && c.prop(P_BBOX).is_some() => {
                     self.graphic(c);
                 }
+                // The sign of an atom's charge is written anew when saving: kept, it would be
+                // there twice.
+                T_GRAPHIC if c.i16(P_GRAPHICTYPE) == Some(7) && c.prop(P_REPRESENTS).is_some_and(|d| d.len() >= 6 && u16::from_le_bytes([d[4], d[5]]) == P_CHARGE) => {}
                 _ => unknown.push(c.raw.clone()),
             }
         }
@@ -697,11 +700,12 @@ impl Reader {
         let size = if size > 0.5 { size } else { 10.0 };
         let marks = marks_from_runs(&runs, text.chars().count());
         let align = align_from_cdx(t.prop(P_JUSTIFICATION).and_then(|v| v.first()).map(|&b| b as i8).unwrap_or(0));
+        let sides = t.prop(P_BBOX).filter(|d| d.len() >= 16).map(|d| (rd_i32(d, 1), rd_i32(d, 3)));
         self.doc.captions.push(Caption {
             align,
             marks,
             grouped: 0,
-            pos: pos2(base.x, base.y - size * 0.8),
+            pos: pos2(text_left(base.x, sides), base.y - size * 0.8),
             text: text.clone(),
             size,
             bold: face & 1 != 0,
@@ -715,6 +719,7 @@ impl Reader {
                 id: t.id,
                 cdx_props: t.props.iter().filter(|p| p.0 != P_POS2D && p.0 != P_BBOX).cloned().collect(),
                 cdx_children: t.children.iter().map(|c| c.raw.clone()).collect(),
+                text_width: sides.map_or(0.0, |(l, r)| (r - l) / size),
                 ..Default::default()
             })),
         });
@@ -926,8 +931,9 @@ impl Reader {
         // Snapped so saving and reopening gives the same scale (no drift).
         let med = ((med * 10.0).round() / 10.0).max(0.1);
         let s = BOND_LEN / med;
-        let all = self.doc.select_all();
-        self.doc.transform(&all, |p| pos2(p.x * s, p.y * s));
+        // (A caption's text grows from its corner, so the corner is what moves, not the middle.)
+        let rest = Selection { captions: Default::default(), ..self.doc.select_all() };
+        self.doc.transform(&rest, |p| pos2(p.x * s, p.y * s));
         crate::variable::forget_lists(&mut self.doc);
         for a in &mut self.doc.atoms {
             for o in [&mut a.charge_off, &mut a.iso_off] {
@@ -936,6 +942,7 @@ impl Reader {
             }
         }
         for c in &mut self.doc.captions {
+            c.pos = pos2(c.pos.x * s, c.pos.y * s);
             c.size *= s;
             let look = c.look();
             if let Some(e) = c.extra.as_mut() {
@@ -1012,6 +1019,9 @@ impl Reader {
         let serif = |id: Option<u16>| if id.is_some_and(|i| self.serif_fonts.contains(&i)) { LabelFont::Serif } else { LabelFont::Sans };
         st.label_font = serif(font_of("LabelFont", P_LABELSTYLE));
         st.caption_font = serif(font_of("CaptionFont", P_CAPTIONSTYLE));
+        // (The style's name is not in the file, but its numbers are.)
+        let by_numbers = crate::styles::with_numbers_of(st).is_some_and(|p| p.lettering);
+        st.lettering = fx.xml_doc_attrs.iter().find(|(k, _)| k == LETTERING_NOTE).map_or(by_numbers, |(_, v)| v == "yes");
         // The page: the file gives the whole document's size and how many pages it spans;
         // the margins stay as they are and the paper is the drawing area plus them.
         let pa = |k: &str| fx.xml_page_attrs.iter().find(|(a, _)| a == k).map(|(_, v)| v.as_str());
@@ -1032,6 +1042,33 @@ impl Reader {
             }
         }
     }
+}
+
+/// The left edge of a caption: its point is there, or in the middle of centred text, or at the
+/// right end of text set to the right, which the `sides` of its box tell. Without a box (files
+/// of Formula before 0.0.209) the point is the left edge.
+fn text_left(x: f32, sides: Option<(f32, f32)>) -> f32 {
+    match sides {
+        Some((l, r)) if r > l && x - l > (r - l) * 0.1 => l,
+        _ => x,
+    }
+}
+
+/// The point of a caption in a file (see `text_left`), on its first base line, and its box.
+fn text_place(c: &Caption, cx: &Ctx) -> (Pos2, egui::Rect) {
+    let r = crate::doc::caption_rect(c);
+    let mut b = egui::Rect::from_min_max(cx.p(r.min), cx.p(r.max));
+    let size = c.size / cx.scale;
+    // (Text that is still the file's keeps the width it had there, so centred text its middle.)
+    if let Some(e) = c.extra.as_ref().filter(|e| e.text_width > 0.0 && e.source_label.as_deref() == Some(c.look().as_str())) {
+        b.max.x = b.min.x + e.text_width * size;
+    }
+    let x = match c.align {
+        crate::doc::TextAlign::Center => b.center().x,
+        crate::doc::TextAlign::Right => b.max.x,
+        _ => b.min.x,
+    };
+    (pos2(x, b.min.y + size * 0.8), b)
 }
 
 /// Set a numeric attribute unless the file already holds (nearly) the same value.
@@ -1635,6 +1672,9 @@ const ATOM_SIZE_NOTE: &str = "FormulaSize";
 /// Where a dragged charge sign and isotope number sit, relative to their usual place
 /// ("charge-x charge-y isotope-x isotope-y", in points).
 const MARKS_NOTE: &str = "FormulaMarkOffsets";
+/// Whether bonds and signs keep clear of the letters (`Style::lettering`), where the numbers
+/// of the style say otherwise.
+const LETTERING_NOTE: &str = "FormulaLettering";
 
 /// Arrow properties Formula writes itself (binary): the rest of a file's arrow is kept as is.
 const ARROW_PROPS: [u16; 18] = [
@@ -2389,9 +2429,7 @@ pub fn write_cdx(doc: &Doc) -> Vec<u8> {
         marks.push((body.out.len(), a.grouped));
         let id = cx.id(Some(atom_ids[i] | 0x0100_0000));
         body.obj(T_GRAPHIC, id);
-        let size = a.label_size(doc.style.label_size) / cx.scale;
-        let p = cx.p(a.pos);
-        let s = pos2(p.x + size * 0.55, p.y - size * 0.55);
+        let s = sign_spot(doc, i, &cx);
         body.prop(P_BBOX, &rect4(s.y, s.x, s.y, s.x));
         let mut rep = atom_ids[i].to_le_bytes().to_vec();
         rep.extend_from_slice(&P_CHARGE.to_le_bytes());
@@ -2405,9 +2443,12 @@ pub fn write_cdx(doc: &Doc) -> Vec<u8> {
         let id = cx.id(c.extra.as_ref().map(|e| e.id));
         body.obj(T_TEXT, id);
         let size = c.size / cx.scale;
-        let p = cx.p(c.pos);
-        body.prop(P_POS2D, &point2d(pos2(p.x, p.y + size * 0.8)));
-        let unchanged = c.extra.as_ref().map(|e| e.source_label.as_deref() == Some(c.look().as_str())).unwrap_or(false);
+        let (p, b) = text_place(c, &cx);
+        body.prop(P_POS2D, &point2d(p));
+        body.prop(P_BBOX, &rect4(b.min.y, b.min.x, b.max.y, b.max.x));
+        // (The text itself is among them only if the caption comes from a CDX file.)
+        let has_text = |e: &Extra| e.cdx_props.iter().any(|p| matches!(p.0, P_TEXT | P_UTF8TEXT));
+        let unchanged = c.extra.as_ref().map(|e| e.source_label.as_deref() == Some(c.look().as_str()) && has_text(e)).unwrap_or(false);
         if let Some(e) = &c.extra {
             for (t, d) in &e.cdx_props {
                 if matches!(*t, P_TEXT | P_UTF8TEXT | P_JUSTIFICATION) && !unchanged {
@@ -2796,6 +2837,8 @@ impl XReader {
                 "graphic" if c.attr("GraphicType") == Some("Bracket") && nums(c.attr("BoundingBox")).len() >= 4 => {
                     self.graphic(c);
                 }
+                // The sign of an atom's charge is written anew when saving, see `Reader`.
+                "graphic" if c.attr("GraphicType") == Some("Symbol") && c.elements().any(|r| r.name == "represent" && r.attr("attribute") == Some("Charge")) => {}
                 _ => unknown.push(xml::to_string(c)),
             }
         }
@@ -2892,11 +2935,13 @@ impl XReader {
             "Full" => crate::doc::TextAlign::Justify,
             _ => crate::doc::TextAlign::Left,
         };
+        let bb = nums(t.attr("BoundingBox"));
+        let sides = (bb.len() >= 4).then(|| (bb[0], bb[2]));
         self.doc.captions.push(Caption {
             align,
             marks,
             grouped: 0,
-            pos: pos2(base.x, base.y - size * 0.8),
+            pos: pos2(text_left(base.x, sides), base.y - size * 0.8),
             text: text.clone(),
             size,
             bold: face & 1 != 0,
@@ -2910,6 +2955,7 @@ impl XReader {
                 id: id_of(t),
                 xml_attrs: keep_attrs(t, &["id", "p", "BoundingBox", "Justification"]),
                 xml_children: t.elements().map(xml::to_string).collect(),
+                text_width: sides.map_or(0.0, |(l, r)| (r - l) / size.max(0.5)),
                 ..Default::default()
             })),
         });
@@ -3139,6 +3185,21 @@ fn wrap_groups_xml(page: &mut Node, tags: &[u32], cx: &mut Ctx) {
     }
 }
 
+/// Where the charge symbol of an atom stands in the file: beside the atom, or where the style
+/// draws it when it looks for a free place.
+fn sign_spot(doc: &Doc, i: usize, cx: &Ctx) -> egui::Pos2 {
+    let a = &doc.atoms[i];
+    if doc.style.lettering {
+        let marks = crate::render::atom_marks(doc, i, &mut crate::lettering::Ruler);
+        if let Some((_, r)) = marks.iter().find(|m| m.0 == AtomMark::Charge) {
+            return cx.p(r.center());
+        }
+    }
+    let size = a.label_size(doc.style.label_size) / cx.scale;
+    let p = cx.p(a.pos);
+    pos2(p.x + size * 0.55, p.y - size * 0.55)
+}
+
 pub fn write_cdxml(doc: &Doc) -> String {
     let mut cx = Ctx::new(doc);
     let fx = doc.file.as_deref();
@@ -3189,6 +3250,10 @@ pub fn write_cdxml(doc: &Doc) -> String {
         set_num_attr(&mut root.attrs, "BondSpacing", st.dbl_spacing * 100.0);
         set_num_attr(&mut root.attrs, "LabelSize", st.label_size / k);
         set_num_attr(&mut root.attrs, "CaptionSize", st.caption_size / k);
+        root.attrs.retain(|(a, _)| a != LETTERING_NOTE);
+        if st.lettering != crate::styles::with_numbers_of(st).is_some_and(|p| p.lettering) {
+            root.attrs.push((LETTERING_NOTE.into(), if st.lettering { "yes" } else { "no" }.into()));
+        }
     }
     let mut page = Node { name: "page".into(), ..Default::default() };
     page.attrs = fx.map(|f| f.xml_page_attrs.clone()).unwrap_or_default();
@@ -3357,9 +3422,8 @@ pub fn write_cdxml(doc: &Doc) -> String {
             continue;
         }
         let id = cx.id(Some(atom_ids[i] | 0x0100_0000));
-        let size = a.label_size(doc.style.label_size) / cx.scale;
-        let p = cx.p(a.pos);
-        let (x, y) = (f2(p.x + size * 0.55), f2(p.y - size * 0.55));
+        let s = sign_spot(doc, i, &cx);
+        let (x, y) = (f2(s.x), f2(s.y));
         let mut g = xml::el(
             "graphic",
             vec![
@@ -3376,8 +3440,9 @@ pub fn write_cdxml(doc: &Doc) -> String {
     for c in &doc.captions {
         let id = cx.id(c.extra.as_ref().map(|e| e.id));
         let size = c.size / cx.scale;
-        let p = cx.p(c.pos);
-        let mut t = xml::el("t", vec![("id", id.to_string()), ("p", format!("{} {}", f2(p.x), f2(p.y + size * 0.8)))]);
+        let (p, b) = text_place(c, &cx);
+        let place = format!("{} {} {} {}", f2(b.min.x), f2(b.min.y), f2(b.max.x), f2(b.max.y));
+        let mut t = xml::el("t", vec![("id", id.to_string()), ("p", format!("{} {}", f2(p.x), f2(p.y))), ("BoundingBox", place)]);
         let unchanged = c.extra.as_ref().map(|e| e.source_label.as_deref() == Some(c.look().as_str()) && !e.xml_children.is_empty()).unwrap_or(false);
         if let Some(e) = &c.extra {
             t.attrs.extend(clean_attrs(&e.xml_attrs));

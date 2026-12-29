@@ -14,6 +14,9 @@ struct PageCanvas<'a> {
     ps: bool,
     /// Points per drawing unit (from the style's bond length).
     k: f32,
+    /// Charge signs are drawn as on screen: the standard fonts have only a hyphen for a minus,
+    /// and a plus that stands lower.
+    signs: bool,
 }
 
 impl PageCanvas<'_> {
@@ -231,7 +234,8 @@ impl Canvas for PageCanvas<'_> {
         };
         let size = size * self.k;
         self.color(c, false);
-        if !is_latin(s) && self.outlines(s, x, y, size, face) {
+        let sign = self.signs && (s.contains('−') || (s.ends_with('+') && s[..s.len() - 1].chars().all(|c| c.is_ascii_digit())));
+        if (sign || !is_latin(s)) && self.outlines(s, x, y, size, face) {
             return;
         }
         if self.ps {
@@ -254,7 +258,7 @@ impl Canvas for PageCanvas<'_> {
 }
 
 pub(crate) fn page_bounds(doc: &Doc) -> Rect {
-    doc.bounds_of(None).unwrap_or(Rect::from_min_size(Pos2::ZERO, vec2(100.0, 100.0))).expand(BOND_LEN * 0.8)
+    render::picture_bounds(doc, BOND_LEN * 0.8)
 }
 
 /// Drawing coordinates are scaled to points so a standard bond has the style's printed length.
@@ -262,7 +266,7 @@ fn draw_ops(doc: &Doc, ctx: &egui::Context, ps: bool, color_atoms: bool) -> (Str
     let b = page_bounds(doc);
     let k = doc.style.bond_length.max(1.0) / BOND_LEN;
     let (w, h) = (b.width() * k, b.height() * k);
-    let mut cv = PageCanvas { ops: String::new(), ctx, height: h, offset: -b.min.to_vec2(), ps, k };
+    let mut cv = PageCanvas { ops: String::new(), ctx, height: h, offset: -b.min.to_vec2(), ps, k, signs: doc.style.lettering };
     if doc.style.dark {
         // Background first.
         cv.poly(&[b.min, pos2(b.max.x, b.min.y), b.max, pos2(b.min.x, b.max.y)], doc.style.paper());
@@ -289,7 +293,7 @@ pub fn to_pdf_with_data(doc: &Doc, ctx: &egui::Context, color_atoms: bool, cdxml
 /// A one-page PDF or PostScript picture of `size` points, drawn by `draw` in points from the
 /// top left.
 pub fn page(ctx: &egui::Context, size: Vec2, ps: bool, draw: impl FnOnce(&mut dyn Canvas)) -> Vec<u8> {
-    let mut cv = PageCanvas { ops: String::new(), ctx, height: size.y, offset: Vec2::ZERO, ps, k: 1.0 };
+    let mut cv = PageCanvas { ops: String::new(), ctx, height: size.y, offset: Vec2::ZERO, ps, k: 1.0, signs: false };
     draw(&mut cv);
     if ps { eps_file(&cv.ops, size.x, size.y).into_bytes() } else { pdf_file(&cv.ops, size.x, size.y, None) }
 }

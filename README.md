@@ -9,7 +9,7 @@ Developed by Arkadiy Bazhin with the help of CraftAnything and Claude Code.
 [Manual](docs/MANUAL.md) · [Support](docs/SUPPORT.md) · [Privacy policy](docs/PRIVACY.md) ·
 [What is new](CHANGELOG.md)
 
-![Formula with the ACS Document 1996 style](shots/acs.png)
+![Nine structures in Formula, in the style new drawings start with](shots/window.png)
 
 ## Download
 
@@ -80,14 +80,18 @@ the analysis, NMR and naming tools.
 
 ### Styles and pages
 
-- 21 built-in document styles modelled on common journal formats (ACS 1996, Wiley,
-  Nature Research, RSC 1- and 2-column, Synthesis/Synlett, Adv. Synth. Catal., J. Het. Chem.,
-  Helv. Chim. Acta and others), plus Dark Mode.
+- 22 built-in document styles. New drawings start with Formula Document, Formula's own style,
+  whose long bonds are well seen between two letters. The others are modelled on common journal
+  formats (ACS 1996, Wiley, Nature Research, RSC 1- and 2-column, Synthesis/Synlett, Adv. Synth.
+  Catal., J. Het. Chem., Helv. Chim. Acta and others), and there is a Dark Mode.
 - Adjustable bond length, line and bold widths, hash and double-bond spacing, label and
   caption fonts and sizes.
 - Page size (Letter, A4 or custom, portrait or landscape) with margins, shown on the canvas.
 
-![Formula in dark mode](shots/dark.png)
+<p>
+  <img src="shots/acs.png" alt="The structures of the first picture in the style ACS Document 1996" width="49%">
+  <img src="shots/dark.png" alt="Formula in dark mode" width="49%">
+</p>
 
 ### Analysis
 
@@ -128,19 +132,21 @@ the analysis, NMR and naming tools.
   systematic and usual names in that language, with the prefixes in the order of its alphabet:
   "3-метил-4-этилгексан" for 3-ethyl-4-methylhexane, "1-metil-4-yodobenceno" for
   1-iodo-4-methylbenzene. Chinese, Japanese and Korean names ("3-乙基-4-甲基己烷",
-  "3-エチル-4-メチルヘキサン", "3-에틸-4-메틸헥세인") keep the English order. The Russian
-  names have been checked by a native speaker, the others have not. Russian names can also be
-  typed into Name ▸ Structure ("гидрохлорид пиридин-2-амина", "хлорид триэтилазания"); in the
-  other languages names are typed in English.
+  "3-エチル-4-メチルヘキサン", "3-에틸-4-메틸헥세인") keep the English order. Most of the Russian
+  names have been checked by a native speaker, the names in the other languages have not.
+  Russian names can also be typed into Name ▸ Structure ("гидрохлорид пиридин-2-амина",
+  "хлорид триэтилазания"); in the other languages names are typed in English.
 - **Name-to-structure conversion (and vice versa).** Systematic IUPAC names are generated
   for most drawn structures, including bridged, caged and spiro ring systems
   (bicyclo[2.2.1]heptane, tricyclo[3.3.1.1³,⁷]decane, spiro[4.5]decane). *R*/*S* and *E*/*Z*
   descriptors are supported. About 300 well-known compounds (drugs, vitamins, natural
   products, reagents) also get their trivial names, shown next to the systematic one:
-  "2-(acetyloxy)benzoic acid (aspirin)". Checked against 28,791 compounds from published NMR
-  spectra, 99.98 % get a name that reads back to the same structure; the rest are drawings
-  with errors. Ring anions and zwitterions, salts and adducts, isotope labels, cyclic
-  sulfoximines, iodine(III) rings and ferrocenes with groups on both rings are named too.
+  "2-(acetyloxy)benzoic acid (aspirin)". Checked with 39,403 structures from recent articles:
+  99.7 % get a name that reads back to the same structure, and most of the others get no name.
+  Ring anions and zwitterions, salts and adducts, isotope labels, cyclic sulfoximines,
+  iodine(III) rings and ferrocenes with groups on both rings are named too.
+- **Usual names** of many drugs, pesticides, dyes, ligands and reagents are read as well, in
+  English and in Russian: "lidocaine hydrochloride", "rhodamine B", "стрихнин".
 - The letters IUPAC prints in italics are italic in names: indicated hydrogen ("2*H*-pyran"),
   heteroatom locants ("*N*,*N*-"), stereodescriptors, "*tert*-" and fusion letters.
 - **Metal complexes** with one d-block metal get additive names (IUPAC Red Book, IR-9):
@@ -157,13 +163,9 @@ the analysis, NMR and naming tools.
   cyclopentadienyl, cycloheptatrienyl and allyl ligands (with groups on them), and ligands
   bound through all their C=C bonds, are named. Complexes with more than one metal or with
   bridging ligands are not named.
-- **Where Formula departs from IUPAC: phosphines.** Compounds of three-bonded phosphorus
-  carrying only carbon groups are named with the traditional parent "phosphine", and their
-  oxides as "phosphine oxide": "triphenylphosphine", "triphenylphosphine oxide". The 2013
-  IUPAC recommendations prefer "phosphane" and λ⁵ names ("triphenylphosphane",
-  "triphenyl-λ⁵-phosphanone", P-68.3) and keep "phosphine" for general use only. Formula
-  uses the traditional names because they are the ones found in papers and catalogues; the
-  Name ▸ Structure box reads both forms.
+- **Phosphines** get the names that the 2013 IUPAC recommendations prefer (P-68.3):
+  "triphenylphosphane", "triphenyl-λ⁵-phosphanone". The Name ▸ Structure box also reads
+  "triphenylphosphine" and "triphenylphosphine oxide", the names in papers and catalogues.
 - Paste or type SMILES, Molfile or CDXML text to get a structure; copy SMILES out.
 
 ![Systematic name with stereodescriptor, pasted under the structure](shots/luciferin.png)
@@ -233,7 +235,7 @@ guesses and may differ from other programs.
 ## Trademarks
 
 Formula is an independent project and is not affiliated with, endorsed by or
-sponsored by any chemistry software company or scientific publisher. File
+sponsored by IUPAC, any chemistry software company or scientific publisher. File
 format and journal names appear only to describe compatibility and remain the
 property of their owners.
 

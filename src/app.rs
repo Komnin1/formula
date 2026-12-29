@@ -810,12 +810,12 @@ impl App {
         if !self.canvas.is_positive() {
             return;
         }
-        let Some(b) = self.doc.bounds_of(None) else {
+        if self.doc.bounds_of(None).is_none() {
             self.zoom = 1.5;
             self.pan = self.canvas.size() / 2.0;
             return;
-        };
-        let b = b.expand(BOND_LEN);
+        }
+        let b = render::picture_bounds(&self.doc, BOND_LEN);
         let z = (self.canvas.width() / b.width()).min(self.canvas.height() / b.height()).clamp(0.2, 4.0);
         self.zoom = z;
         self.pan = self.canvas.size() / 2.0 - b.center().to_vec2() * z;
@@ -3790,6 +3790,10 @@ impl App {
                 Some(Drag::Rotate { pivot, start_ang: angle_of(start - pivot), orig: Box::new(self.doc.clone()), angle: 0.0 })
             } else if let Some((atom, mark)) = self.mark_at(start, ctx).filter(|_| matches!(self.tool, Tool::Lasso | Tool::Marquee)) {
                 self.checkpoint();
+                if mark == AtomMark::Charge && self.doc.atoms[atom].charge_off == [0.0; 2] {
+                    // It starts from where it stands, which need not be its usual place.
+                    self.doc.atoms[atom].charge_off = self.sign_moved(atom, ctx);
+                }
                 Some(Drag::Mark { atom, mark, last: start })
             } else { match self.tool {
                 Tool::Lasso | Tool::Marquee => match hit {
@@ -4256,6 +4260,16 @@ impl App {
             .find_map(|i| render::atom_marks(&self.doc, i, &mut cv).into_iter().find(|(_, r)| r.expand(slack).contains(p)).map(|(m, _)| (i, m)))
     }
 
+    /// How far a charge sign has moved from its usual place to a free one by itself.
+    fn sign_moved(&self, atom: usize, ctx: &egui::Context) -> [f32; 2] {
+        if !render::shows_label(&self.doc, atom) {
+            return [0.0; 2];
+        }
+        let painter = egui::Painter::new(ctx.clone(), egui::LayerId::background(), Rect::EVERYTHING);
+        let mut cv = EguiCanvas { painter: &painter, origin: Pos2::ZERO, zoom: 1.0 };
+        render::layout_label(&self.doc, atom, &mut cv).moved.into()
+    }
+
     fn merge_overlaps(&mut self) {
         let moved: Vec<usize> = self.sel.atoms.iter().copied().collect();
         let mut pairs = Vec::new();
@@ -4685,7 +4699,7 @@ impl App {
                 let img = self.shot.lock().unwrap().take();
                 if let Some(img) = img {
                     let ppp = ctx.pixels_per_point();
-                    let b = self.doc.bounds_of(None).unwrap_or(Rect::ZERO).expand(BOND_LEN * 0.6);
+                    let b = render::picture_bounds(&self.doc, BOND_LEN * 0.6);
                     let r = Rect::from_two_pos(self.to_screen(b.min), self.to_screen(b.max)).intersect(self.canvas);
                     let crop = Rect::from_min_max((r.min.to_vec2() * ppp).to_pos2(), (r.max.to_vec2() * ppp).to_pos2());
                     let p = self.export_pending.take().unwrap();
@@ -4959,12 +4973,10 @@ fn open_in_system(p: &std::path::Path) {
     };
 }
 
-/// An empty drawing in the style new documents start with: ACS Document 1996, as in the
-/// original's "Untitled ACS Document 1996" windows (bonds 14.4 pt, labels 10 pt), so labels
-/// are in proportion to bonds and an N is taller than a triple bond.
+/// An empty drawing in the style new documents start with (`styles::NEW_DRAWINGS`).
 pub fn new_drawing() -> Doc {
     let mut d = Doc::default();
-    if let Some(p) = styles::find("ACS Document 1996") {
+    if let Some(p) = styles::find(styles::NEW_DRAWINGS) {
         d.style = styles::to_style(p, d.style.show_warnings);
     }
     d

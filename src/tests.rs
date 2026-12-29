@@ -2206,7 +2206,16 @@ fn built_in_styles_use_the_originals_numbers() {
     assert!((get("Dark Mode").bond - 14.4).abs() < 0.05);
     assert!(get("I Draw Styles").hide_h);
     assert!(get("Phytomedicine Document").label_bold);
-    assert_eq!(crate::styles::PRESETS.len(), 21);
+    assert_eq!(crate::styles::PRESETS.len(), 22);
+    // Formula's own style must not look like one that IUPAC has made or approved.
+    assert!(crate::styles::PRESETS.iter().all(|p| !p.name.to_uppercase().contains("IUPAC")));
+    assert_eq!(crate::styles::NEW_DRAWINGS, crate::styles::PRESETS[0].name);
+    // ACS Document 1996 as the ACS gives it: bond 14.4 pt, lines 0.6 and 2, hashes 2.5,
+    // margin 1.6 pt, 18 %, Arial 10.
+    let a = get("ACS Document 1996");
+    for (is, want, by) in [(a.bond, 14.4, 0.01), (a.line, 0.6, 0.01), (a.bold, 2.0, 0.02), (a.hash, 2.5, 0.01), (a.margin, 1.6, 0.02), (a.spacing, 0.18, 1e-4), (a.label, 10.0, 1e-4)] {
+        assert!((is - want).abs() <= by, "{is} for {want}");
+    }
 }
 
 #[test]
@@ -2812,10 +2821,13 @@ fn cumulated_double_bonds_are_centred() {
 }
 
 #[test]
-fn new_drawings_use_acs_proportions_and_radicals_sit_clear_of_bonds() {
-    // New drawings start in ACS Document 1996: a triple bond is narrower than an N is tall.
+fn new_drawings_have_iupac_proportions_and_radicals_sit_clear_of_bonds() {
+    // New drawings start in the style after IUPAC's pictures: a triple bond is narrower than
+    // an N is tall, and a bond three times as long as that.
     let d = crate::app::new_drawing();
-    assert_eq!(d.style.name, "ACS Document 1996");
+    assert_eq!(d.style.name, "Formula Document");
+    let times = crate::doc::BOND_LEN / (d.style.label_size * 0.716);
+    assert!((2.9..3.1).contains(&times), "{times}");
     let triple_width = 2.0 * d.style.dbl_spacing * crate::doc::BOND_LEN;
     let n_height = d.style.label_size * 0.72;
     assert!(triple_width < n_height, "triple {} vs N {}", triple_width, n_height);
@@ -2826,20 +2838,7 @@ fn new_drawings_use_acs_proportions_and_radicals_sit_clear_of_bonds() {
     let n = m.atoms.iter().position(|a| a.el == 7).unwrap();
     let o = m.atoms.iter().position(|a| a.el == 8).unwrap();
     assert_eq!(m.atoms[n].radical, 1);
-    struct Measure;
-    impl crate::render::Canvas for Measure {
-        fn line(&mut self, _: egui::Pos2, _: egui::Pos2, _: f32, _: egui::Color32) {}
-        fn polyline(&mut self, _: &[egui::Pos2], _: f32, _: egui::Color32) {}
-        fn poly(&mut self, _: &[egui::Pos2], _: egui::Color32) {}
-        fn circle(&mut self, _: egui::Pos2, _: f32, _: Option<egui::Color32>, _: Option<(f32, egui::Color32)>) {}
-        fn rect(&mut self, _: egui::Rect, _: f32, _: egui::Color32, _: f32) {}
-        fn ellipse(&mut self, _: egui::Rect, _: f32, _: egui::Color32) {}
-        fn text(&mut self, _: egui::Pos2, _: &str, _: f32, _: egui::Color32, _: crate::render::Face) {}
-        fn measure(&mut self, t: &str, size: f32, _: crate::render::Face) -> egui::Vec2 {
-            egui::vec2(t.chars().count() as f32 * size * 0.62, size)
-        }
-    }
-    let lab = crate::render::layout_label(&m, n, &mut Measure);
+    let lab = crate::render::layout_label(&m, n, &mut crate::lettering::Ruler);
     let (spot, _) = crate::render::radical_spot(&m, n, Some(&lab));
     // The dot follows the symbol, raised (IUPAC 2008, GR-5.3): to the right of the N and above
     // its middle line, wherever the bond lies.
@@ -9677,6 +9676,95 @@ fn italic_letters_survive_files() {
     }
 }
 
+/// A caption stays where it is when a drawing is saved and opened again, in every style and
+/// however its lines are set. The point of a centred caption in a file is its middle.
+#[test]
+fn captions_stay_in_place_when_a_file_is_opened() {
+    use crate::doc::TextAlign;
+    for style in ["Formula Document", "ACS Document 1996", "New Document", "J. Het. Chem"] {
+        for align in [TextAlign::Left, TextAlign::Center, TextAlign::Right, TextAlign::Justify] {
+            let mut d = styled("CCO", style);
+            let text = "N,N-diethylethanamine hydrochloride\nlot 7";
+            let extra = None;
+            d.captions.push(crate::doc::Caption { pos: egui::pos2(12.0, 70.0), text: text.into(), size: 12.0, bold: false, italic: false, serif: false, formula: false, color: None, extra, seq: None, align, marks: Vec::new(), grouped: 0 });
+            let place = |d: &crate::doc::Doc| d.captions[0].pos - d.atoms[0].pos;
+            let mut again = d.clone();
+            for round in 0..4 {
+                again = if round % 2 == 0 { cdx::read_cdxml(&cdx::write_cdxml(&again)).unwrap() } else { cdx::read_cdx(&cdx::write_cdx(&again)).unwrap() };
+                let off = (place(&again) - place(&d)).length();
+                assert!(off < 0.3, "{style}, {align:?}, round {round}: moved by {off}");
+                assert!((again.captions[0].size - 12.0).abs() < 0.1 && again.captions[0].align == align);
+            }
+        }
+    }
+    // As the original writes them: the point is the middle of centred text and the right end of
+    // text set to the right. Without a box (an older Formula) it is the left edge.
+    let file = r#"<?xml version="1.0" encoding="UTF-8" ?>
+<CDXML BondLength="14.4"><page>
+<fragment><n id="1" p="50 40"/><n id="2" p="62.47 47.2" Element="7" NumHydrogens="3" Charge="1"/><b id="3" B="1" E="2"/>
+<graphic id="8" BoundingBox="70 42 70 42" GraphicType="Symbol" SymbolType="Plus"><represent attribute="Charge" object="2"/></graphic></fragment>
+<t id="4" p="100 80" BoundingBox="60.5 72.7 139.5 82.1" Justification="Center"><s font="3" size="10">a centred caption</s></t>
+<t id="5" p="140 100" BoundingBox="60.5 92.7 140 102.1" Justification="Right"><s font="3" size="10">one at the right</s></t>
+<t id="6" p="60 120" BoundingBox="60.6 112.7 139.5 122.1"><s font="3" size="10">a usual caption</s></t>
+<t id="7" p="60 140" Justification="Center"><s font="3" size="10">an older caption</s></t>
+</page></CDXML>"#;
+    let d = cdx::read_cdxml(file).unwrap();
+    let left: Vec<f32> = d.captions.iter().map(|c| (c.pos.x - d.atoms[0].pos.x) * 14.4 / crate::doc::BOND_LEN + 50.0).collect();
+    for (got, want) in left.iter().zip([60.5, 60.5, 60.0, 60.0]) {
+        assert!((got - want).abs() < 0.1, "{left:?}");
+    }
+    assert_eq!(left.len(), 4);
+    // Saved in the other format, the captions keep their text, and the charge has one sign.
+    let other = cdx::read_cdx(&cdx::write_cdx(&d)).unwrap();
+    // The points go back to where they were: the middle and the right end.
+    let x_of = |file: &str, what: &str| -> f32 {
+        let at = file.find(what).unwrap_or_else(|| panic!("{what} in {file}")) + what.len();
+        file[at..].split(' ').next().unwrap().parse().unwrap()
+    };
+    for d in [&d, &other] {
+        let out = cdx::write_cdxml(d).split_whitespace().collect::<Vec<_>>().join(" ");
+        let first = x_of(&out, "<n id=\"1\" p=\"");
+        for (id, want) in [(4, 50.0), (5, 90.0), (6, 10.0), (7, 10.0)] {
+            let got = x_of(&out, &format!("<t id=\"{id}\" p=\"")) - first;
+            assert!((got - want).abs() < 0.1 || id == 7, "{id}: {got}, not {want}");
+        }
+    }
+    assert_eq!(other.captions.iter().map(|c| c.text.as_str()).collect::<Vec<_>>(), d.captions.iter().map(|c| c.text.as_str()).collect::<Vec<_>>());
+    for d in [&d, &other] {
+        assert_eq!(cdx::write_cdxml(d).matches("SymbolType=\"Plus\"").count(), 1);
+    }
+}
+
+/// GitHub makes a link of every "[…](…)" in a document, so also of compound names and SMILES
+/// such as "[C@](C)", and strikes out what stands between two "~". These belong between back
+/// quotes. Every real link and picture must lead somewhere.
+#[test]
+fn documents_have_no_false_links() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut links = 0;
+    for name in [
+        "README.md", "CHANGELOG.md", "BUILD.md", "THIRD-PARTY.md", "docs/MANUAL.md", "docs/SUPPORT.md", "docs/PRIVACY.md",
+        "lang/README.md", "installer/macos/README.md", "installer/windows/README.md", "installer/windows/WORD-OBJECTS.md",
+    ] {
+        let file = root.join(name);
+        let Ok(text) = std::fs::read_to_string(&file) else { continue };
+        let text = text.replace("\r\n", "\n");
+        for par in text.split("\n\n").filter(|p| !p.trim_start().starts_with("```") && !p.starts_with("    ")) {
+            let plain = par.split('`').step_by(2).collect::<Vec<_>>().join("…");
+            let mut targets: Vec<&str> = plain.split("](").skip(1).map(|t| t.split(')').next().unwrap()).collect();
+            targets.extend(plain.split("src=\"").skip(1).map(|t| t.split('"').next().unwrap()));
+            for t in targets {
+                links += 1;
+                let leads = ["https://", "http://", "mailto:", "#"].iter().any(|s| t.starts_with(s))
+                    || (!t.is_empty() && file.parent().unwrap().join(t.split('#').next().unwrap()).exists());
+                assert!(leads, "{name}: no such place as {t:?} in\n{par}");
+            }
+            assert!(plain.matches('~').count() < 2, "{name}: struck out in\n{par}");
+        }
+    }
+    assert!(links == 0 || links > 20, "{links}");
+}
+
 /// Drawings for the README screenshots, written to FORMULA_SHOTS_OUT: luciferin with its name
 /// under it, a peptide and a DNA strand as HELM monomers, each with its sequence block.
 #[test]
@@ -14347,5 +14435,374 @@ fn names_that_were_drawn_as_another_compound() {
     // Letters whose small form is longer, and formulas of no compound: no name, and no crash.
     for name in ["ANİLİN", "N-İ-4-amino", "С6Н6", "STRAẞE", "2,4,5-Т"] {
         assert!(names::typed_name(name).is_err(), "{name}");
+    }
+}
+
+/// The lines of a drawing and the ink of its letters, as they come out.
+#[derive(Default)]
+struct Drawn {
+    lines: Vec<(egui::Pos2, egui::Pos2)>,
+    letters: Vec<(char, egui::Rect)>,
+}
+
+impl crate::render::Canvas for Drawn {
+    fn line(&mut self, a: egui::Pos2, b: egui::Pos2, _: f32, _: egui::Color32) {
+        self.lines.push((a, b));
+    }
+    fn polyline(&mut self, p: &[egui::Pos2], _: f32, _: egui::Color32) {
+        self.lines.extend(p.windows(2).map(|w| (w[0], w[1])));
+    }
+    fn poly(&mut self, p: &[egui::Pos2], _: egui::Color32) {
+        self.lines.extend((0..p.len()).map(|k| (p[k], p[(k + 1) % p.len()])));
+    }
+    fn circle(&mut self, _: egui::Pos2, _: f32, _: Option<egui::Color32>, _: Option<(f32, egui::Color32)>) {}
+    fn rect(&mut self, _: egui::Rect, _: f32, _: egui::Color32, _: f32) {}
+    fn ellipse(&mut self, _: egui::Rect, _: f32, _: egui::Color32) {}
+    fn text(&mut self, at: egui::Pos2, t: &str, size: f32, _: egui::Color32, face: crate::render::Face) {
+        let wide = self.measure(t, size, face);
+        let ink = crate::lettering::inks(t, at, wide, size, false);
+        self.letters.extend(t.chars().zip(ink).map(|(c, k)| (c, k.at)));
+    }
+    fn measure(&mut self, t: &str, size: f32, face: crate::render::Face) -> egui::Vec2 {
+        crate::render::Canvas::measure(&mut crate::lettering::Ruler, t, size, face)
+    }
+}
+
+impl Drawn {
+    fn of(d: &crate::doc::Doc) -> Drawn {
+        let mut r = Drawn::default();
+        crate::render::draw_doc(d, &mut r, &crate::render::RenderOpts { color_atoms: false, warnings: false, hide_caption: None });
+        r
+    }
+    /// The part of a bond that is drawn.
+    fn seen(&self, d: &crate::doc::Doc, b: &crate::doc::Bond) -> f32 {
+        let (p, q) = (d.atoms[b.a].pos, d.atoms[b.b].pos);
+        let len = (q - p).length();
+        let v = (q - p) / len;
+        let on = |x: egui::Pos2| ((x - p).dot(v), ((x - p).x * v.y - (x - p).y * v.x).abs());
+        let mut span = (f32::MAX, f32::MIN);
+        for (a, e) in &self.lines {
+            let ((ta, oa), (te, oe)) = (on(*a), on(*e));
+            if oa.max(oe) < len * 0.2 && ta.min(te) > -0.01 && ta.max(te) < len + 0.01 {
+                span = (span.0.min(ta.min(te)), span.1.max(ta.max(te)));
+            }
+        }
+        ((span.1 - span.0) / len).max(0.0)
+    }
+    /// How far the nearest line passes from a box, in points of the style.
+    fn nearest(&self, d: &crate::doc::Doc, r: egui::Rect) -> f32 {
+        let far = |(a, e): &(egui::Pos2, egui::Pos2)| (0..=40).map(|k| r.distance_to_pos(*a + (*e - *a) * (k as f32 / 40.0))).fold(f32::MAX, f32::min);
+        self.lines.iter().map(far).fold(f32::MAX, f32::min) * d.style.bond_length / crate::doc::BOND_LEN
+    }
+    fn find(&self, c: char) -> Vec<egui::Rect> {
+        self.letters.iter().filter(|l| l.0 == c).map(|l| l.1).collect()
+    }
+}
+
+fn styled(smiles: &str, style: &str) -> crate::doc::Doc {
+    let mut d = formats::parse_smiles(smiles).unwrap();
+    d.style = crate::styles::to_style(crate::styles::find(style).unwrap(), false);
+    d
+}
+
+const LETTERED: [&str; 2] = ["Formula Document", "ACS Document 1996"];
+
+/// Groups with bonds between two written atoms.
+const LETTER_BONDS: [&str; 14] = [
+    "CC(C)CO[N+](=O)[O-]", "CC1CCC(CC1)N=[N+]=[N-]", "CN(C)S(=O)(=O)OC", "CC(=O)NNC(C)=O", "CN(C)[N+](=O)[O-]", "COP(=S)(OC)SC",
+    "CC[N+]([O-])=NCC", "OOC1CCCC1", "COS(=O)(=O)[O-].[K+]", "O=[N+]([O-])c1cccc(c1)S(N)(=O)=O", "C#[N+][O-]", "NN", "[O-][Cl+3]([O-])([O-])[O-]", "CC(C)=[N+]=[N-]",
+];
+
+#[test]
+fn a_bond_between_two_letters_is_always_seen() {
+    let on: Vec<&str> = crate::styles::PRESETS.iter().filter(|p| p.lettering).map(|p| p.name).collect();
+    assert_eq!(on, LETTERED);
+    // (IUPAC 2008, GR-1.1 and GR-2.1.6.)
+    for (style, least) in LETTERED.into_iter().zip([0.4, 0.29]) {
+        for smiles in LETTER_BONDS {
+            let d = styled(smiles, style);
+            let r = Drawn::of(&d);
+            for b in &d.bonds {
+                if crate::render::shows_label(&d, b.a) && crate::render::shows_label(&d, b.b) {
+                    let seen = r.seen(&d, b);
+                    assert!(seen >= least, "{style}: {smiles}: {}-{} {seen}", d.atoms[b.a].el, d.atoms[b.b].el);
+                }
+            }
+        }
+    }
+    // The other styles draw as before: in "Dark Mode", with the lengths of the ACS style, a
+    // bond of an azide or a nitro group can be hidden.
+    let least = LETTER_BONDS.iter().map(|s| styled(s, "Dark Mode")).flat_map(|d| {
+        let r = Drawn::of(&d);
+        d.bonds.iter().filter(|b| crate::render::shows_label(&d, b.a) && crate::render::shows_label(&d, b.b)).map(|b| r.seen(&d, b)).collect::<Vec<_>>()
+    });
+    assert!(least.fold(1.0, f32::min) < 0.1);
+}
+
+#[test]
+fn a_bond_points_at_the_middle_of_a_letter_and_stops_beside_it() {
+    for style in LETTERED {
+        for smiles in ["CCO", "CCN(CC)CC", "CSC", "CC(=O)Cl", "CCF"] {
+            let d = styled(smiles, style);
+            let r = Drawn::of(&d);
+            for (i, a) in d.atoms.iter().enumerate().filter(|(i, _)| crate::render::shows_label(&d, *i)) {
+                let c = a.pos;
+                let own = r.letters.iter().map(|l| l.1).find(|k| k.contains(c)).unwrap_or_else(|| panic!("{smiles}: no letter at atom {i}"));
+                // The letter (the first of "Cl") stands with its middle at the height of the atom.
+                assert!((own.center().y - c.y).abs() < 0.4, "{style}: {smiles}: {own:?} at {c:?}");
+                let gap = r.nearest(&d, own);
+                let margin = d.style.margin * d.style.bond_length / crate::doc::BOND_LEN;
+                assert!((margin * 0.6..margin * 1.9).contains(&gap), "{style}: {smiles}: the bond stops {gap} pt from its letter");
+            }
+        }
+    }
+}
+
+#[test]
+fn charge_signs_keep_clear_of_bonds_and_letters() {
+    let ions = ["C[N+](C)(C)CC([O-])=O", "[N-]=[N+]=[N-]", "C[n+]1ccccc1", "F[B-](F)(F)F", "[O-][N+]#[N+][O-]", "CS(=O)(=O)[N-]C(C)=O", "C[NH+]1CCOCC1", "F[P-](F)(F)(F)(F)F"];
+    for style in LETTERED {
+        for smiles in LETTER_BONDS.iter().chain(&ions) {
+            let d = styled(smiles, style);
+            let r = Drawn::of(&d);
+            for (k, (c, at)) in r.letters.iter().enumerate().filter(|(_, l)| matches!(l.0, '+' | '−')) {
+                let gap = r.nearest(&d, *at);
+                assert!(gap > 0.35, "{style}: {smiles}: a line passes {gap} pt from {c}");
+                for (j, (o, other)) in r.letters.iter().enumerate() {
+                    assert!(j == k || !other.shrink(0.1).intersects(at.shrink(0.1)), "{style}: {smiles}: {c} on {o}");
+                }
+            }
+        }
+    }
+    // In the other styles the sign stays where it was.
+    let d = styled("CN(C)[N+](=O)[O-]", "New Document");
+    for i in (0..d.atoms.len()).filter(|&i| d.atoms[i].charge != 0) {
+        assert_eq!(crate::render::layout_label(&d, i, &mut crate::lettering::Ruler).moved, egui::Vec2::ZERO);
+    }
+}
+
+#[test]
+fn charge_signs_stand_where_iupac_puts_them() {
+    for style in LETTERED {
+        // At the top right, where nothing is in the way (GR-5.1).
+        let r = Drawn::of(&styled("CC[O-]", style));
+        let (o, minus) = (r.find('O')[0], r.find('−')[0]);
+        assert!(minus.min.x > o.max.x - 0.5 && minus.center().y < o.center().y, "{style}: {o:?} {minus:?}");
+        // After the hydrogens, on the side they are written on: "NH3+", "+H3N".
+        for smiles in ["[NH3+]CC(C)C", "CC(C)C[NH3+]", "[NH3+]CC([O-])=O", "OC(=O)C[NH3+]"] {
+            let r = Drawn::of(&styled(smiles, style));
+            let (n, plus) = (r.find('N')[0], r.find('+')[0]);
+            let h = r.find('H').into_iter().min_by(|a, b| (a.center() - n.center()).length().total_cmp(&(b.center() - n.center()).length())).unwrap();
+            assert!((h.center().x < n.center().x) == (plus.center().x < h.center().x), "{style}: {smiles}");
+        }
+        // Left of an atom at the left end of a level bond: "−S–C≡N".
+        let r = Drawn::of(&styled("[S-]C#N", style));
+        let (s, minus, n) = (r.find('S')[0], r.find('−')[0], r.find('N')[0]);
+        assert!((n.center().x > s.center().x) == (minus.center().x < s.center().x), "{style}: {s:?} {minus:?}");
+        // Above the middle atom of a chain, never between two symbols, where it would read as
+        // the next atom's.
+        let d = styled("[N-]=[N+]=[N-]", style);
+        let r = Drawn::of(&d);
+        let i = d.atoms.iter().position(|a| a.charge > 0).unwrap();
+        assert!((r.find('+')[0].center().x - d.atoms[i].pos.x).abs() < d.style.label_size * 0.45, "{style}");
+    }
+}
+
+#[test]
+fn a_charge_sign_is_nearest_to_its_own_atom() {
+    let apart = |a: &egui::Rect, b: &egui::Rect| (a.min.x - b.max.x).max(b.min.x - a.max.x).max(0.0).hypot((a.min.y - b.max.y).max(b.min.y - a.max.y).max(0.0));
+    // Among them a boron with two nitrogens beside it, one of them charged.
+    for smiles in ["F[B-]1(F)n2cccc2C=C2C=CC=[N+]12", "CN(C)[N+](=O)[O-]", "C[N+](C)(C)[B-](F)(F)F", "C[N+]1([O-])CCOCC1", "C[N-][N+](C)(C)C", "[N-]=[N+]=NC"] {
+        for style in LETTERED {
+            for turn in 0..18 {
+                let mut d = styled(smiles, style);
+                for a in &mut d.atoms {
+                    a.pos = crate::doc::rot(a.pos.to_vec2(), (turn as f32 * 20.0).to_radians()).to_pos2();
+                }
+                let r = Drawn::of(&d);
+                let em = d.style.label_size;
+                let symbol = |i: usize| r.letters.iter().find(|l| !matches!(l.0, '+' | '−') && l.1.expand(0.5).contains(d.atoms[i].pos)).map(|l| l.1);
+                for i in (0..d.atoms.len()).filter(|&i| d.atoms[i].charge != 0) {
+                    let c = if d.atoms[i].charge > 0 { '+' } else { '−' };
+                    let own = symbol(i).unwrap();
+                    let sign = r.find(c).into_iter().min_by(|a, b| apart(a, &own).total_cmp(&apart(b, &own))).unwrap();
+                    let other = (0..d.atoms.len()).filter(|&j| j != i && crate::render::shows_label(&d, j)).filter_map(symbol).map(|s| apart(&sign, &s)).fold(f32::MAX, f32::min);
+                    assert!(apart(&sign, &own) < other + em * 0.05, "{style}: {smiles} turned by {}°: {c} is {} from its atom and {other} from another", turn * 20, apart(&sign, &own));
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn charge_signs_in_a_pdf_are_drawn_as_on_screen() {
+    let ctx = egui::Context::default();
+    crate::app::setup_fonts(&ctx, None);
+    ctx.run_ui(Default::default(), |_| {}).textures_delta.clear();
+    let pdf = |style: &str| String::from_utf8_lossy(&crate::export::to_pdf(&styled("CC[N+](=O)[O-]", style), &ctx, false)).into_owned();
+    // PDF's own letters have a hyphen for a minus sign and a plus sign that stands lower.
+    for style in LETTERED {
+        let p = pdf(style);
+        assert!(p.contains("(N) Tj") && !p.contains("(+) Tj") && !p.contains("(-) Tj"), "{style}");
+    }
+    let p = pdf("New Document");
+    assert!(p.contains("(+) Tj") && p.contains("(-) Tj"));
+}
+
+#[test]
+fn a_charge_sign_is_picked_up_where_it_stands() {
+    use crate::doc::AtomMark;
+    let sign = |d: &crate::doc::Doc, i: usize| crate::render::atom_marks(d, i, &mut crate::lettering::Ruler).into_iter().find(|m| m.0 == AtomMark::Charge).unwrap().1.center();
+    let mut moved = 0;
+    for style in LETTERED {
+        for smiles in ["CN(C)[N+](=O)[O-]", "C[S+]([O-])C", "C[N+]1([O-])CCOCC1", "[NH3+]CC([O-])=O"] {
+            let d = styled(smiles, style);
+            for i in (0..d.atoms.len()).filter(|&i| d.atoms[i].charge != 0) {
+                let by = crate::render::layout_label(&d, i, &mut crate::lettering::Ruler).moved;
+                if by == egui::Vec2::ZERO {
+                    continue;
+                }
+                moved += 1;
+                // What a drag starts from (`App::sign_moved`), and where it leads.
+                let mut e = d.clone();
+                e.atoms[i].charge_off = by.into();
+                assert!((sign(&e, i) - sign(&d, i)).length() < 0.05, "{style}: {smiles}: the sign jumps");
+                e.atoms[i].charge_off[0] += 4.0;
+                assert!((sign(&e, i) - sign(&d, i) - egui::vec2(4.0, 0.0)).length() < 0.05, "{style}: {smiles}");
+                assert_eq!(crate::render::layout_label(&e, i, &mut crate::lettering::Ruler).moved, egui::Vec2::ZERO);
+            }
+        }
+    }
+    assert!(moved >= 4, "only {moved} signs had to move");
+}
+
+#[test]
+fn files_keep_how_bonds_meet_the_letters() {
+    use crate::doc::{Doc, Style};
+    use crate::styles::{apply, find, to_style};
+    let saved = |d: &Doc, binary: bool| if binary { cdx::read_cdx(&cdx::write_cdx(d)).unwrap() } else { cdx::read_cdxml(&cdx::write_cdxml(d)).unwrap() };
+    let made = |style: &str, change: fn(&mut Style)| {
+        let mut d = formats::parse_smiles("CN(C)[N+](=O)[O-]").unwrap();
+        apply(&mut d, to_style(find(style).unwrap(), true));
+        change(&mut d.style);
+        d
+    };
+    for binary in [false, true] {
+        for style in LETTERED {
+            let d = made(style, |_| {});
+            let back = saved(&d, binary);
+            assert!(back.style.lettering, "{style}, binary {binary}");
+            // The same picture, except that a file rounds its numbers.
+            let (a, b) = (Drawn::of(&d), Drawn::of(&back));
+            assert_eq!((a.lines.len(), a.letters.len()), (b.lines.len(), b.letters.len()));
+            let shift = b.letters[0].1.center() - a.letters[0].1.center();
+            for (x, y) in a.letters.iter().zip(&b.letters) {
+                assert!(x.0 == y.0 && (y.1.center() - shift - x.1.center()).length() < 0.3, "{style}, binary {binary}: {x:?} {y:?}");
+            }
+        }
+        for style in ["New Document", "Wiley Document", "Dark Mode"] {
+            assert!(!saved(&made(style, |_| {}), binary).style.lettering, "{style}, binary {binary}");
+        }
+    }
+    // A style with other numbers of the user's own, and one with the numbers of ACS Document
+    // 1996 that is not among the two, keep theirs in a CDXML file.
+    let own = made("ACS Document 1996", |s| s.line_width *= 1.5);
+    let mut back = saved(&own, false);
+    assert!(back.style.lettering && cdx::write_cdxml(&back).contains("FormulaLettering=\"yes\""));
+    assert!(!saved(&made("Labeled Monomers", |_| {}), false).style.lettering);
+    // Another style leaves nothing of it behind.
+    apply(&mut back, to_style(find("Wiley Document").unwrap(), true));
+    assert!(!cdx::write_cdxml(&back).contains("FormulaLettering") && !saved(&back, false).style.lettering);
+}
+
+#[test]
+fn a_charge_symbol_in_a_file_stands_where_it_is_drawn() {
+    for style in LETTERED {
+        let mut d = formats::parse_smiles("CC(C)O[N+](=O)[O-]").unwrap();
+        crate::styles::apply(&mut d, crate::styles::to_style(crate::styles::find(style).unwrap(), true));
+        let text = cdx::write_cdxml(&d);
+        let spots: Vec<egui::Pos2> = text
+            .split("<graphic")
+            .skip(1)
+            .filter(|g| g.split('>').next().unwrap().contains("Symbol"))
+            .map(|g| {
+                let b = g.split("BoundingBox=\"").nth(1).unwrap().split('"').next().unwrap();
+                let v: Vec<f32> = b.split_whitespace().map(|x| x.parse().unwrap()).collect();
+                egui::pos2((v[0] + v[2]) / 2.0, (v[1] + v[3]) / 2.0)
+            })
+            .collect();
+        let r = Drawn::of(&d);
+        let (plus, minus) = (r.find('+')[0].center(), r.find('−')[0].center());
+        assert_eq!(spots.len(), 2, "{style}");
+        // The file counts in points from another corner: only the distance can be compared.
+        let k = d.style.bond_length / crate::doc::BOND_LEN;
+        let apart = (minus - plus) * k;
+        let in_file = if (spots[1] - spots[0] - apart).length() < (spots[0] - spots[1] - apart).length() { spots[1] - spots[0] } else { spots[0] - spots[1] };
+        assert!((in_file - apart).length() < 0.8, "{style}: {in_file:?} for {apart:?}");
+    }
+}
+
+#[test]
+fn a_bond_ends_before_a_mass_number() {
+    // (IUPAC 2008, GR-2.1.3.) From the upper left the bond would run through the number.
+    // Between two written atoms the short bonds of the ACS style leave no room for that.
+    for (style, smiles) in [("Formula Document", "CC[13CH3]"), ("ACS Document 1996", "CC[13CH3]"), ("Formula Document", "CO[13CH3]")] {
+        let mut d = styled(smiles, style);
+        let i = d.atoms.iter().position(|a| a.isotope == 13).unwrap();
+        let n = d.neighbors(i)[0];
+        let far = (0..3).find(|&k| k != i && k != n).unwrap();
+        for angle in [200f32, 210.0, 215.0, 230.0] {
+            let a = angle.to_radians();
+            d.atoms[n].pos = d.atoms[i].pos + egui::vec2(a.cos(), a.sin()) * crate::doc::BOND_LEN;
+            d.atoms[far].pos = d.atoms[n].pos - egui::vec2(crate::doc::BOND_LEN, 0.0);
+            let r = Drawn::of(&d);
+            for c in ['1', '3'] {
+                let number = r.find(c).into_iter().min_by(|x, y| x.center().y.total_cmp(&y.center().y)).unwrap();
+                assert!(r.nearest(&d, number) > 0.2, "{style}, {smiles}, {angle}°: the bond runs through the {c}");
+            }
+            let b = d.bonds.iter().find(|b| b.a == i || b.b == i).unwrap();
+            assert!(r.seen(&d, b) > 0.07, "{style}, {smiles}, {angle}°: no bond");
+        }
+    }
+}
+
+#[test]
+fn a_picture_shows_every_label_whole() {
+    let ctx = egui::Context::default();
+    crate::app::setup_fonts(&ctx, None);
+    ctx.run_ui(Default::default(), |_| {}).textures_delta.clear();
+    for style in ["Formula Document", "ACS Document 1996", "New Document"] {
+        let mut d = styled("CCO", style);
+        let o = d.atoms.iter().position(|a| a.el == 8).unwrap();
+        d.atoms[o].label = Some("OSO2CF3".into());
+        let b = crate::render::picture_bounds(&d, crate::doc::BOND_LEN * 0.8);
+        for (c, at) in Drawn::of(&d).letters {
+            assert!(b.contains_rect(at), "{style}: {c} at {at:?} in {b:?}");
+        }
+        // Nothing changes for a drawing whose labels stay within the usual margin.
+        let e = styled("CCO", style);
+        assert_eq!(crate::render::picture_bounds(&e, crate::doc::BOND_LEN), e.bounds_of(None).unwrap().expand(crate::doc::BOND_LEN));
+    }
+}
+
+#[test]
+fn five_and_six_bonds_stay_spread_when_a_drawing_is_tidied() {
+    use crate::doc::BOND_LEN;
+    for (smiles, bonds) in [("F[P-](F)(F)(F)(F)F", 6), ("CS(F)(F)(F)(F)F", 6), ("CP(F)(F)(F)F", 5)] {
+        let mut d = formats::parse_smiles(smiles).unwrap();
+        let c = (0..d.atoms.len()).max_by_key(|&i| d.degree(i)).unwrap();
+        // Pushed about a little, as beside a crowded part of the same drawing.
+        for (k, a) in d.atoms.iter_mut().enumerate() {
+            a.pos += egui::vec2((k as f32 * 2.3).sin(), (k as f32 * 1.7).cos()) * 3.0;
+        }
+        let all: Vec<usize> = (0..d.atoms.len()).collect();
+        chem::relax(&mut d, &all, 300, true);
+        let mut turns: Vec<f32> = d.neighbors(c).iter().map(|&n| { let v = d.atoms[n].pos - d.atoms[c].pos; assert!((v.length() - BOND_LEN).abs() < 0.6, "{smiles}: a bond of {}", v.length()); v.angle().to_degrees() }).collect();
+        turns.sort_by(f32::total_cmp);
+        assert_eq!(turns.len(), bonds);
+        for k in 0..bonds {
+            let step = (turns[(k + 1) % bonds] - turns[k]).rem_euclid(360.0);
+            assert!((step - 360.0 / bonds as f32).abs() < 3.0, "{smiles}: {turns:?}");
+        }
     }
 }

@@ -45,6 +45,8 @@ struct EmfCanvas<'a> {
     offset: Vec2,
     /// Points per drawing unit.
     k: f32,
+    /// A minus sign is written as a dash, which every font has, not as a hyphen.
+    dash: bool,
 }
 
 fn le(out: &mut Vec<u8>, v: u32) {
@@ -190,7 +192,8 @@ impl Canvas for EmfCanvas<'_> {
         self.rec_u32s(EMR_SETTEXTCOLOR, &[colorref(c)]);
         // Text with explicit advances so it lines up like on screen.
         let chars: Vec<char> = s.chars().map(|ch| if (ch as u32) > 0xFFFF { '?' } else { ch }).collect();
-        let units: Vec<u16> = chars.iter().map(|&ch| if ch == '−' { '-' as u16 } else { ch as u16 }).collect();
+        let minus = if self.dash { '–' } else { '-' };
+        let units: Vec<u16> = chars.iter().map(|&ch| if ch == '−' { minus as u16 } else { ch as u16 }).collect();
         let dx: Vec<u32> = chars.iter().map(|ch| (self.measure(&ch.to_string(), size, face).x * self.k * LPP).round().max(0.0) as u32).collect();
         let n = units.len() as u32;
         let off_string = 76u32;
@@ -238,7 +241,7 @@ pub fn to_emf(doc: &Doc, ctx: &egui::Context, color_atoms: bool, data: Option<&[
     let b = crate::export::page_bounds(doc);
     let k = doc.style.bond_length.max(1.0) / BOND_LEN;
     let (wpt, hpt) = (b.width() * k, b.height() * k);
-    let mut cv = EmfCanvas { out: Vec::new(), records: 0, ctx, offset: -b.min.to_vec2(), k };
+    let mut cv = EmfCanvas { out: Vec::new(), records: 0, ctx, offset: -b.min.to_vec2(), k, dash: doc.style.lettering };
     let (wl, hl) = ((wpt * LPP).round() as u32, (hpt * LPP).round() as u32);
     let (wpx, hpx) = ((wpt * 96.0 / 72.0).round() as u32, (hpt * 96.0 / 72.0).round() as u32);
     cv.rec_u32s(EMR_SETMAPMODE, &[8]); // MM_ANISOTROPIC

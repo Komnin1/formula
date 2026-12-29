@@ -372,6 +372,9 @@ pub struct Extra {
     /// nickname of the user's own): the label stands for that structure.
     #[serde(default)]
     pub behind: bool,
+    /// How wide the file says a caption is, in letter sizes; 0 if it does not say.
+    #[serde(default)]
+    pub text_width: f32,
 }
 
 /// File-level pass-through data.
@@ -801,6 +804,9 @@ pub struct Style {
     pub caption_font: LabelFont,
     /// Atom labels without their implicit hydrogens ("N" rather than "NH").
     pub hide_implicit_h: bool,
+    /// Bonds stop at the letters themselves and always keep a visible part, and charge signs
+    /// keep out of their way (`lettering`).
+    pub lettering: bool,
     pub page: Page,
 }
 
@@ -825,12 +831,24 @@ impl Default for Style {
             dark: false,
             caption_font: LabelFont::Sans,
             hide_implicit_h: false,
+            lettering: false,
             page: Page::default(),
         }
     }
 }
 
 impl Style {
+    /// The style at the size of a scaled structure: line widths, wedges, hashes and margins
+    /// follow it, so the structure keeps its proportions.
+    pub fn scaled(&self, k: f32) -> Style {
+        let mut s = self.clone();
+        s.line_width *= k;
+        s.bold_width *= k;
+        s.hash_spacing *= k;
+        s.wedge_width *= k;
+        s.margin *= k;
+        s
+    }
     /// Drawing colour for lines and text without their own colour.
     pub fn ink(&self) -> egui::Color32 {
         if self.dark { egui::Color32::from_rgb(235, 235, 235) } else { egui::Color32::BLACK }

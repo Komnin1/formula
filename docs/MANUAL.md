@@ -70,7 +70,10 @@ drawn into the ring can be read as a methyl group.
 - The name, formula and masses are those of the compounds the drawing stands for. NMR spectra are
   not predicted, because each isomer has its own.
 
-**Charges and radicals.** Use the ⊕, ⊖ and dot tools on an atom, or press `+` and `−` over it.
+**Charges and radicals.** Use the ⊕, ⊖ and dot tools on an atom, or press `+` and `−` over it. In
+the styles Formula Document and ACS Document 1996 the sign takes a free place beside its atom by
+itself.
+With a selection tool you can drag a sign elsewhere; a double-click sends it back.
 
 **Isotopes.** Right-click an atom ▸ Isotope, use Structure ▸ Isotope, or type `13C` in the label.
 The masses and the NMR spectra take isotopes into account.
@@ -180,8 +183,12 @@ wheel and the RGB and hex values. *By Element* colours the atoms by their elemen
 
 ## 6. Document styles and the page
 
-The *Document* tab sets bond length, line widths, fonts and sizes. *Style* at the top has 21
-ready-made styles modelled on common journal formats; new drawings start with ACS Document 1996.
+The *Document* tab sets bond length, line widths, fonts and sizes. *Style* at the top has 22
+ready-made styles. New drawings start with Formula Document, Formula's own style: letters of 10 pt
+and bonds of 21.6 pt, so that the bond between two letters is well seen. (The proportions are close
+to those of the pictures in the IUPAC recommendations on structure diagrams, but IUPAC has neither
+made nor approved this style.) The other 21 are modelled on common journal formats; for a
+manuscript in the format of the ACS take ACS Document 1996, with bonds of 14.4 pt.
 To start a drawing in another style, use File ▸ New from Stationery; to change an open one, use
 File ▸ Apply Document Settings from.
 
