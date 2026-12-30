@@ -155,6 +155,9 @@ const WHOLE: &[(&str, &str)] = &[
     ("фосфорный ангидрид", "phosphorus pentoxide"), ("хромовый ангидрид", "chromium trioxide"), ("мышьяковистый ангидрид", "arsenic trioxide"),
     ("мышьяковый ангидрид", "arsenic pentoxide"), ("борный ангидрид", "boron trioxide"), ("азотный ангидрид", "dinitrogen pentoxide"),
     ("азотистый ангидрид", "dinitrogen trioxide"), ("селенистый ангидрид", "selenium dioxide"), ("пятиокись азота", "dinitrogen pentoxide"),
+    ("пентаоксид диазота", "dinitrogen pentoxide"), ("пентоксид диазота", "dinitrogen pentoxide"), ("тетраоксид диазота", "dinitrogen tetroxide"),
+    ("тетроксид диазота", "dinitrogen tetroxide"), ("триоксид диазота", "dinitrogen trioxide"), ("декаоксид тетрафосфора", "tetraphosphorus decaoxide"),
+    ("гексаоксид тетрафосфора", "tetraphosphorus hexaoxide"),
     ("четырехокись азота", "dinitrogen tetroxide"), ("трехокись азота", "dinitrogen trioxide"), ("веселящий газ", "nitrous oxide"), ("хлорокись углерода", "phosgene"),
     ("хлорангидрид серной кислоты", "sulfuryl chloride"), ("хлорангидрид сернистой кислоты", "thionyl chloride"), ("хлорангидрид угольной кислоты", "phosgene"),
     ("хлористоводородная кислота", "hydrogen chloride"), ("бромистоводородная кислота", "hydrogen bromide"), ("иодистоводородная кислота", "hydrogen iodide"),
@@ -807,6 +810,11 @@ pub fn readings(name: &str) -> Vec<String> {
     }
     let mut out = complexes(name);
     out.extend(one_place(name));
+    // "4-иодотолуол", "(диацетоксииодо)бензол", "2-хлороэтанол": the halogen with a vowel.
+    let short = [("иодо", "иод"), ("бромо", "бром"), ("хлоро", "хлор"), ("фторо", "фтор")].iter().fold(name.to_string(), |t, (long, plain)| t.replace(long, plain));
+    if short != name && !name.contains("иодони") {
+        out.extend(inner(&short));
+    }
     if let Some(new) = old_hydroxy(name) {
         out.extend(inner(&new));
     }

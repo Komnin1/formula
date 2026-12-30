@@ -357,6 +357,17 @@ fn parse_smiles_with(s: &str, orient: Option<&dyn Fn(&mut Doc)>) -> Result<Doc, 
             {
                 d.atoms[k].hydrogens = Some(*h as u8);
             }
+            // An amine oxide with its oxygen atom drawn by a double bond, and the hydrogens written:
+            // "CC[NH2]=O" is no nitroso compound.
+            if el == 7 && *h > 0 && d.atoms[k].charge == 0 && d.atoms[k].label.is_none() && used + *h == 5 {
+                let oxo = d.neighbors(k).into_iter().find(|&o| d.atoms[o].el == 8 && d.atoms[o].charge == 0 && d.neighbors(o).len() == 1 && d.find_bond(k, o).is_some_and(|b| d.bonds[b].order == 2));
+                if let Some((o, b)) = oxo.and_then(|o| Some((o, d.find_bond(k, o)?))) {
+                    d.bonds[b].order = 1;
+                    d.atoms[k].charge = 1;
+                    d.atoms[o].charge = -1;
+                    continue;
+                }
+            }
             // The hydrogens of a metal hydride ion: "[MgH+]".
             if imp == 0 && d.atoms[k].charge > 0 && (1..=3).contains(h) && matches!(el, 4 | 12 | 13 | 20 | 30 | 31 | 38 | 48 | 49 | 50 | 56 | 80 | 81 | 82) {
                 d.atoms[k].hydrogens = Some(*h as u8);
@@ -394,7 +405,9 @@ fn parse_smiles_with(s: &str, orient: Option<&dyn Fn(&mut Doc)>) -> Result<Doc, 
             }
             if imp > *h && d.atoms[k].label.is_none() {
                 let diff = imp - h;
-                if d.atoms[k].el == elements::C || d.atoms[k].el == elements::N || d.atoms[k].el == elements::O || (diff == 1 && !elements::valences(d.atoms[k].el).is_empty()) {
+                // (Two short on a half-metal or phosphorus that holds something: "C[Si]C".)
+                let held = diff == 2 && matches!(el, 5 | 14 | 15 | 32 | 33) && (*h > 0 || !d.neighbors(k).is_empty());
+                if matches!(el, elements::C | elements::N | elements::O) || held || (diff == 1 && !elements::valences(el).is_empty()) {
                     d.atoms[k].radical = diff.min(2) as u8;
                 }
             }

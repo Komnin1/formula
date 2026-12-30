@@ -226,9 +226,28 @@ pub fn spelling(prefix: &str) -> String {
 /// the systematic one can't be written in `g`. `name` works the two names out.
 pub fn names(g: Option<&'static Grammar>, name: impl Fn() -> (Option<String>, Option<String>)) -> (Option<String>, Option<String>) {
     let Some(g) = g else { return name() };
+    let english = std::cell::Cell::new(false);
+    let first = names_in(g, &name, &english);
+    // A class the language has no word for ("diphenylphosphinous hydrazide"): the name without
+    // it, where the language can write that one.
+    if english.get() && first.0.as_deref().is_some_and(crate::smallacids::newer) {
+        english.set(false);
+        let second = crate::smallacids::without(|| names_in(g, &name, &english));
+        if !english.get() && second.0.is_some() {
+            return second;
+        }
+    }
+    first
+}
+
+/// The two names, and whether they are English ones.
+fn names_in(g: &'static Grammar, name: &impl Fn() -> (Option<String>, Option<String>), in_english: &std::cell::Cell<bool>) -> (Option<String>, Option<String>) {
     // What is shown where the language has no words for a name: the English name, with its anions
     // counted. (Phane names are left out there too: see below.)
-    let english = || crate::phane::without(&name);
+    let english = || {
+        in_english.set(true);
+        crate::phane::without(name)
+    };
     // The other languages are written from the English name with every "a" of its multiplying
     // prefixes in place ("tetraone"), which English itself elides (P-16.7.1 c).
     let name = || {
@@ -412,6 +431,8 @@ pub fn one(g: Option<&'static Grammar>, name: impl Fn() -> Option<String>) -> Op
 /// without its final "e"; "al$" for one that only ends a word.
 pub struct Lexicon {
     parts: HashMap<String, (String, bool)>,
+    /// The parts that are bridges of a ring system, "methano&": never before "yl".
+    bridges: Vec<&'static str>,
     longest: usize,
     /// Puts the next part of a word after those before it.
     join: fn(&mut String, &str),
@@ -425,7 +446,9 @@ impl Lexicon {
     /// `short` gives the form a part takes where English drops the "e" ("benceno", "bencen").
     pub fn new(table: impl Iterator<Item = (&'static str, &'static str)>, short: fn(&str) -> String, join: fn(&mut String, &str)) -> Self {
         let mut parts = HashMap::new();
+        let mut bridges = Vec::new();
         for (en, local) in table {
+            let en = en.strip_suffix('&').inspect(|b| bridges.push(*b)).unwrap_or(en);
             let (en, end) = en.strip_suffix('$').map_or((en, false), |e| (e, true));
             match en.strip_suffix("(e)") {
                 Some(stem) => {
@@ -438,7 +461,7 @@ impl Lexicon {
             }
         }
         let longest = parts.keys().map(|k| k.len()).max().unwrap_or(0);
-        Lexicon { parts, longest, join, ending: |w| w, fused: false }
+        Lexicon { parts, bridges, longest, join, ending: |w| w, fused: false }
     }
 
     pub fn ending(self, ending: fn(String) -> String) -> Self {
@@ -462,7 +485,7 @@ impl Lexicon {
         for i in (0..n).rev() {
             for len in (1..=self.longest.min(n - i)).rev() {
                 let Some(&(_, end)) = self.parts.get(&w[i..i + len]) else { continue };
-                if end && i + len < n {
+                if end && i + len < n || w[i + len..].starts_with("yl") && self.bridges.contains(&&w[i..i + len]) {
                     continue;
                 }
                 if let Some((k, _)) = best[i + len] {

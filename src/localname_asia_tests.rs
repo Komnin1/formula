@@ -198,8 +198,16 @@ fn names_in_japanese_and_korean() {
         // Names of two organic parts.
         ("acetyl chloride", ["塩化アセチル", "염화 아세틸"]),
         ("3-methylbutanoyl chloride", ["3-メチルブタノイル=クロリド", "염화 3-메틸뷰탄오일"]),
+        ("4-ethanoylphenol", ["4-エタノイルフェノール", "4-에탄오일페놀"]),
         ("triphenylphosphine oxide", ["トリフェニルホスフィンオキシド", "트라이페닐포스핀 옥사이드"]),
         ("p-xylene", ["p-キシレン", "p-자일렌"]),
+        // Retained names and classes of 0.0.210.
+        ("4′-chlorochalcone", ["4′-クロロカルコン", "4′-클로로칼콘"]),
+        ("cyclohexyl thiocyanate", ["チオシアン酸シクロヘキシル", "싸이오사이안산 사이클로헥실"]),
+        ("N-methylsulfamic acid", ["N-メチルスルファミン酸", "N-메틸설팜산"]),
+        ("pyridine-3-carbothiohydrazide", ["ピリジン-3-カルボチオヒドラジド", "피리딘-3-카보싸이오하이드라자이드"]),
+        ("sodium methoxide", ["ナトリウムメトキシド", "소듐 메톡사이드"]),
+        ("1,4-dihydro-1,4-methanonaphthalene", ["1,4-ジヒドロ-1,4-メタノナフタレン", "1,4-다이하이드로-1,4-메타노나프탈렌"]),
         ("butane or 2-methylpropane", ["ブタンまたは2-メチルプロパン", "뷰테인 또는 2-메틸프로페인"]),
     ] {
         assert_eq!([whole::<JA>(en), whole::<KO>(en)].map(|n| n.unwrap_or_default()), local, "{en}");

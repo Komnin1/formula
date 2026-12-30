@@ -2236,7 +2236,7 @@ fn before_plain(name: &str) -> Option<String> {
     if ascii == "hydrazin-1-ylium" {
         return Some("hydrazinylium".into());
     }
-    if let Some(new) = phosphino_groups(name).or_else(|| ring_methyl(name)).or_else(|| ethyl_places(name)).or_else(|| crate::readmarks::said(name)) {
+    if let Some(new) = crate::oldwords::first(name).or_else(|| phosphino_groups(name)).or_else(|| ring_methyl(name)).or_else(|| ethyl_places(name)).or_else(|| crate::readmarks::said(name)) {
         return Some(new);
     }
     let mut out = name.to_string();
@@ -3188,7 +3188,7 @@ fn diyl_centres(s: &str) -> String {
 /// "4-nitrostilbene", "4,4′-difluorobenzophenone", "4-aminoazobenzene", "4′-methoxychalcone":
 /// two benzene rings and what joins them, the groups with primed locants on the second ring.
 fn two_rings(s: &str) -> String {
-    for word in ["stilbene", "benzophenone", "azobenzene", "chalcone"] {
+    for word in ["stilbene", "benzophenone", "azobenzene", "dihydrochalcone", "chalcone"] {
         let Some(k) = s.find(word) else { continue };
         let tail = &s[k + word.len()..];
         if !(tail.is_empty() || tail.starts_with([' ', ')', ']'])) || s[..k].ends_with("hydro") || s[..k].ends_with("thio") {
@@ -3206,7 +3206,9 @@ fn two_rings(s: &str) -> String {
             }
             "benzophenone" => format!("{}{}methanone", ring(&plain).replacen("phenyl", "(phenyl)", plain.is_empty() as usize), ring(&primed).replacen("phenyl", "(phenyl)", primed.is_empty() as usize)),
             "azobenzene" => format!("1-{}-2-{}diazene", ring(&plain), ring(&primed)),
-            _ => format!("1-{}-3-{}prop-2-en-1-one", ring(&primed), ring(&plain)),
+            "dihydrochalcone" => format!("1-{}-3-{}propan-1-one", ring(&primed), ring(&plain)),
+            // (Its double bond is E, the name says so by itself: P-64.2.1.1.)
+            _ => format!("(2E)-1-{}-3-{}prop-2-en-1-one", ring(&primed), ring(&plain)),
         };
         return format!("{}{new}{tail}", &s[..start]);
     }

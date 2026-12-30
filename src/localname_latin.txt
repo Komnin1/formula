@@ -3,6 +3,8 @@
 # "benzen(e)" is the part with and without its final "e", which English drops before a vowel.
 # The other languages drop theirs in the same places (benceno, bencen-; benzène, benzén-), so
 # only the full form is given here. "al$" is a part that only ends a word.
+# "methano&" is a bridge, which stands before a ring and never before "yl" ("methanoyl" is
+# something else).
 # Everything is in small letters; German names get their capital later, except in [common],
 # which holds whole names written exactly as they appear.
 
@@ -135,6 +137,24 @@ sulfonimidamid(e) | sulfonimidamid | sulfonimidamide | sulfonimidamida | sulfoni
 sulfonamid(e) | sulfonamid | sulfonamide | sulfonamida | sulfonamida
 sulfinamid(e) | sulfinamid | sulfinamide | sulfinamida | sulfinamida
 hydrazid(e) | hydrazid | hydrazide | hidrazida | hidrazida
+sulfonohydrazid(e) | sulfonohydrazid | sulfonohydrazide | sulfonohidrazida | sulfono-hidrazida
+sulfinohydrazid(e) | sulfinohydrazid | sulfinohydrazide | sulfinohidrazida | sulfino-hidrazida
+carbothiohydrazid(e) | carbothiohydrazid | carbothiohydrazide | carbotiohidrazida | carbotio-hidrazida
+thiohydrazid(e) | thiohydrazid | thiohydrazide | tiohidrazida | tio-hidrazida
+oxalohydrazid(e) | oxalohydrazid | oxalohydrazide | oxalohidrazida | oxalo-hidrazida
+oxalonitrile | oxalonitril | oxalonitrile | oxalonitrilo | oxalonitrila
+cyanohydrazid(e) | cyanohydrazid | cyanohydrazide | cianohidrazida | ciano-hidrazida
+oxamid(e) | oxamid | oxamide | oxamida | oxamida
+oxamat(e) | oxamat | oxamate | oxamato | oxamato
+sulfamat(e) | sulfamat | sulfamate | sulfamato | sulfamato
+cyanat(e) | cyanat | cyanate | cianato | cianato
+thiocyanat(e) | thiocyanat | thiocyanate | tiocianato | tiocianato
+selenocyanat(e) | selenocyanat | sélénocyanate | selenocianato | selenocianato
+peroxoat(e) | peroxoat | peroxoate | peroxoato | peroxoato
+carboperoxoat(e) | carboperoxoat | carboperoxoate | carboperoxoato | carboperoxoato
+thiouronium | thiouronium | thiouronium | tiouronio | tiourônio
+uronium | uronium | uronium | uronio | urônio
+guanidinium | guanidinium | guanidinium | guanidinio | guanidínio
 ferrocen(e) | ferrocen | ferrocène | ferroceno | ferroceno
 ferrocenyl | ferrocenyl | ferrocényl | ferrocenil | ferrocenil
 carbothioamid(e) | carbothioamid | carbothioamide | carbotioamida | carbotioamida
@@ -159,6 +179,12 @@ thiolat(e) | thiolat | thiolate | tiolato | tiolato
 ium | ium | ium | io | io
 oic | säure | oïque | oico | oico
 carboxylic | carbonsäure | carboxylique | carboxílico | carboxílico
+peroxoic | peroxosäure | peroxoïque | peroxoico | peroxoico
+carboperoxoic | carboperoxosäure | carboperoxoïque | carboperoxoico | carboperoxoico
+sulfamic | sulfamidsäure | sulfamique | sulfámico | sulfâmico
+oxamic | oxamidsäure | oxamique | oxámico | oxâmico
+carbamimidic | carbamimidsäure | carbamimidique | carbamimídico | carbamimídico
+carbamimidothioic | carbamimidothiosäure | carbamimidothioïque | carbamimidotioico | carbamimidotioico
 sulfonimidic | sulfonimidsäure | sulfonimidique | sulfonimídico | sulfonimídico
 sulfonic | sulfonsäure | sulfonique | sulfónico | sulfônico
 sulfinic | sulfinsäure | sulfinique | sulfínico | sulfínico
@@ -187,6 +213,22 @@ ylidene | yliden | ylidène | ilideno | ilideno
 sulfanylidene | sulfanyliden | sulfanylidène | sulfanilideno | sulfanilideno
 selanylidene | selanyliden | sélanylidène | selanilideno | selanilideno
 ylidyne | ylidin | ylidyne | ilidino | ilidino
+methano& | methano | méthano | metano | metano
+ethano& | ethano | éthano | etano | etano
+propano& | propano | propano | propano | propano
+butano& | butano | butano | butano | butano
+metheno& | metheno | méthéno | meteno | meteno
+etheno& | etheno | éthéno | eteno | eteno
+epoxy& | epoxy | époxy | epoxi | epoxi
+epidioxy& | epidioxy | épidioxy | epidioxi | epidioxi
+epithio& | epithio | épithio | epitio | epitio
+epimino& | epimino | épimino | epimino | epimino
+azano& | azano | azano | azano | azano
+sulfano& | sulfano | sulfano | sulfano | sulfano
+acetohydrazido | acetohydrazido | acétohydrazido | acetohidrazido | aceto-hidrazido
+benzohydrazido | benzohydrazido | benzohydrazido | benzohidrazido | benzo-hidrazido
+carbohydrazido | carbohydrazido | carbohydrazido | carbohidrazido | carbo-hidrazido
+hydrazido | hydrazido | hydrazido | hidrazido | hidrazido
 oyl | oyl | oyl | oil | oil
 oxy | oxy | oxy | oxi | oxi
 fluoro | fluor | fluoro | fluoro | fluoro
@@ -214,6 +256,14 @@ isocyanato | isocyanato | isocyanato | isocianato | isocianato
 isoselenocyanato | isoselenocyanato | isosélénocyanato | isoselenocianato | isoselenocianato
 thiocyanato | thiocyanato | thiocyanato | tiocianato | tiocianato
 isothiocyanato | isothiocyanato | isothiocyanato | isotiocianato | isotiocianato
+selenocyanato | selenocyanato | sélénocyanato | selenocianato | selenocianato
+oxamoyl | oxamoyl | oxamoyl | oxamoil | oxamoil
+oxalo | oxalo | oxalo | oxalo | oxalo
+iodosyl | iodosyl | iodosyl | yodosil | iodosil
+iodyl | iodyl | iodyl | yodil | iodil
+chlorosyl | chlorosyl | chlorosyl | clorosil | clorosil
+chloryl | chloryl | chloryl | cloril | cloril
+perchloryl | perchloryl | perchloryl | percloril | percloril
 phenyl | phenyl | phényl | fenil | fenil
 benzyl | benzyl | benzyl | bencil | benzil
 benzylidene | benzyliden | benzylidène | bencilideno | benzilideno
@@ -281,6 +331,7 @@ benzen(e) | benzol | benzène | benceno | benzeno
 phenol | phenol | phénol | fenol | fenol
 anilin(e) | anilin | aniline | anilina | anilina
 toluen(e) | toluol | toluène | tolueno | tolueno
+chalcone | chalkon | chalcone | chalcona | chalcona
 naphthalen(e) | naphthalin | naphtalène | naftaleno | naftaleno
 anthracen(e) | anthracen | anthracène | antraceno | antraceno
 phenanthren(e) | phenanthren | phénanthrène | fenantreno | fenantreno
@@ -315,6 +366,8 @@ piperidin(e) | piperidin | pipéridine | piperidina | piperidina
 piperazin(e) | piperazin | pipérazine | piperazina | piperazina
 morpholin(e) | morpholin | morpholine | morfolina | morfolina
 thiomorpholin(e) | thiomorpholin | thiomorpholine | tiomorfolina | tiomorfolina
+selenomorpholin(e) | selenomorpholin | sélénomorpholine | selenomorfolina | selenomorfolina
+telluromorpholin(e) | telluromorpholin | telluromorpholine | teluromorfolina | teluromorfolina
 indol(e) | indol | indole | indol | indol
 isoindol(e) | isoindol | isoindole | isoindol | isoindol
 indolizin(e) | indolizin | indolizine | indolizina | indolizina
@@ -625,6 +678,12 @@ uranate | uranat | uranate | uranato | uranato
 oxide | oxid | oxyde | óxido | óxido
 peroxide | peroxid | peroxyde | peróxido | peróxido
 hydroxide | hydroxid | hydroxyde | hidróxido | hidróxido
+methoxide | methoxid | méthoxyde | metóxido | metóxido
+ethoxide | ethoxid | éthoxyde | etóxido | etóxido
+propoxide | propoxid | propoxyde | propóxido | propóxido
+butoxide | butoxid | butoxyde | butóxido | butóxido
+tert-butoxide | tert-butoxid | tert-butoxyde | terc-butóxido | terc-butóxido
+phenoxide | phenoxid | phénoxyde | fenóxido | fenóxido
 hydride | hydrid | hydrure | hidruro | hidreto
 fluoride | fluorid | fluorure | fluoruro | fluoreto
 chloride | chlorid | chlorure | cloruro | cloreto

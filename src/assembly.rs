@@ -97,7 +97,9 @@ fn name_system_as(d: &Doc, a: &[usize], b: &[usize], ja: usize, jb: usize, stric
     // von Baeyer name or carries locants of its own. Joined by a double bond the components
     // are "ylidene" groups: "bi(cyclopentylidene)", "bi(bicyclo[2.2.1]heptanylidene)",
     // "bifuranylidene".
-    let enclosed = name_a.starts_with("cyclo") || name_a.contains('[') || name_a.contains('-');
+    // ("2,2′-bi-3,1,5-benzoxadiarsepine", "3,3′-bipyrano[3,2-e][1,4]dioxepine", "5,5′-bi-1,2-oxazole",
+    // but "2,2′-bi(bicyclo[2.2.2]octane)".)
+    let enclosed = name_a.contains("cyclo[") || name_a.starts_with("cyclo") && !name_a.contains('[') || name_a.contains("spiro") || dbl && (name_a.contains('[') || name_a.contains('-'));
     let word = if dbl {
         let base = match name_a.strip_suffix("ane").filter(|_| name_a.starts_with("cyclo")) {
             Some(x) => x,
@@ -108,6 +110,8 @@ fn name_system_as(d: &Doc, a: &[usize], b: &[usize], ja: usize, jb: usize, stric
         "phenyl".to_string()
     } else if enclosed {
         format!("({})", name_a)
+    } else if name_a.starts_with(|c: char| c.is_ascii_digit()) {
+        format!("-{}", name_a)
     } else {
         name_a.clone()
     };
@@ -409,7 +413,7 @@ fn component(d: &Doc, atoms: &[usize], dbl: bool, strict: bool) -> Option<Part> 
         let mut a = d.atoms[i].clone();
         a.hydrogens = None;
         // The component is weighed as the plain ring: a charge on it is the assembly's own,
-        // written as a suffix on the whole ("4,4′-bipyridine-1,1′-diium", P-73.2.1).
+        // written as a suffix on the whole ("[4,4′-bipyridine]-1,1′-diium", P-73.2.1).
         a.charge = 0;
         sub.atoms.push(a);
     }
@@ -618,6 +622,26 @@ pub fn read(s: &str) -> Vec<Reading> {
             if k >= 3 {
                 forms.push((tail[..k].to_string(), k));
             }
+            // A name with numbers or fusion letters of its own, without marks round it:
+            // "2,2'-bi-3,1,5-benzoxadiarsepine", "3,3'-bipyrano(3,2-e)(1,4)dioxepine".
+            let from = usize::from(tail.starts_with('-'));
+            if tail[from..].starts_with(|c: char| c.is_ascii_digit()) && from == 1 || tail[k..].starts_with('(') || tail.starts_with('(') {
+                let mut depth = 0i32;
+                for (x, c) in tail.char_indices().skip(from) {
+                    match c {
+                        '(' => depth += 1,
+                        ')' => depth -= 1,
+                        _ => {}
+                    }
+                    let last = x + c.len_utf8() == tail.len() || !tail[x + c.len_utf8()..].starts_with(|n: char| n.is_ascii_alphabetic());
+                    if depth < 0 || forms.len() > 12 {
+                        break;
+                    }
+                    if depth == 0 && c.is_ascii_alphabetic() && last && x + 1 > k.max(from + 3) {
+                        forms.push((tail[from..=x].to_string(), x + 1));
+                    }
+                }
+            }
         }
         for (word, len) in forms {
             // With the component's final "e", without it before a vowel suffix, and the "e" kept
@@ -758,7 +782,7 @@ fn closing(s: &str) -> Option<usize> {
 /// A ring assembly whose name leaves out the indicated hydrogen of its rings, or writes a ring
 /// with locants of its own without enclosing marks: "2,2'-biimidazole" is 2,2′-bi(1H-imidazole),
 /// not the compound with a double bond between the rings, and "2,2'-bi-1,3-benzoxazole" is
-/// 2,2′-bi(1,3-benzoxazole).
+/// 2,2′-bi-1,3-benzoxazole.
 pub(crate) fn usual_hydrogen(name: &str) -> Option<String> {
     for (at, _) in name.match_indices("-bi") {
         // The joint before it: "2,2'", "3a,3'a".

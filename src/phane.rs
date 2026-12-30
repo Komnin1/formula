@@ -1415,7 +1415,9 @@ pub(crate) fn rows(d: &Doc) -> Vec<Row> {
         near[b.b].push((b.a, b.order));
     }
     // An atom that can be a node of the skeleton: carbon, or a heteroatom with its standard
-    // number of single bonds.
+    // number of single bonds. (Not the phosphorus atom of an ester or amide, "tri([1,1′-bi-
+    // phenyl]-4-yl) phosphite", nor the silicon atom of a silicate: these classes come before
+    // every parent hydride, P-41.)
     let node = |a: usize| -> bool {
         let x = &d.atoms[a];
         if of[a].is_some() || x.charge != 0 || x.radical != 0 || x.label.is_some() {
@@ -1425,8 +1427,9 @@ pub(crate) fn rows(d: &Doc) -> Vec<Row> {
         match x.el {
             6 => near[a].iter().all(|&(b, o)| o == 1 || d.atoms[b].el == 6 || (o == 2 && matches!(d.atoms[b].el, 8 | 16) && near[b].len() == 1)),
             8 | 16 | 34 | 52 => bonds == 2 && near[a].iter().all(|y| y.1 == 1),
-            7 | 15 | 33 => bonds <= 3 && near[a].iter().all(|y| y.1 == 1) && !(x.el == 7 && near[a].iter().any(|y| matches!(d.atoms[y.0].el, 7 | 8))),
-            14 | 32 | 50 => near[a].iter().all(|y| y.1 == 1),
+            7 => bonds <= 3 && near[a].iter().all(|y| y.1 == 1 && !matches!(d.atoms[y.0].el, 7 | 8)),
+            15 | 33 => bonds <= 3 && near[a].iter().all(|y| y.1 == 1 && !matches!(d.atoms[y.0].el, 7 | 8 | 9 | 16 | 17 | 34 | 35 | 52 | 53)),
+            14 | 32 | 50 => near[a].iter().all(|y| y.1 == 1) && !(near[a].len() == 4 && near[a].iter().all(|y| d.atoms[y.0].el == 8)),
             _ => false,
         }
     };

@@ -11,6 +11,7 @@ mod multiplic;
 mod access;
 mod amidium;
 mod aminoacid;
+mod apart;
 mod carbohydrate;
 mod nucleic;
 mod peptide;
@@ -75,6 +76,10 @@ mod usualnames;
 mod variable;
 mod sequence;
 mod spectrum;
+mod ionwords;
+mod oldwords;
+mod moreesters;
+mod smallacids;
 mod spirofused;
 mod xml;
 #[cfg(test)]

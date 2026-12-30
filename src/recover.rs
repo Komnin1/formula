@@ -145,7 +145,9 @@ pub fn ago(t: SystemTime) -> String {
 pub fn install_panic_hook() {
     let default = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
-        if let Some(dir) = crash_dir() {
+        // (An error in the names' own thread gives no name, and the app goes on.)
+        let apart = std::thread::current().name() == Some(crate::apart::THREAD);
+        if let Some(dir) = crash_dir().filter(|_| !apart) {
             let _ = std::fs::create_dir_all(&dir);
             let secs = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
             let msg = info.payload().downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| info.payload().downcast_ref::<String>().cloned()).unwrap_or_else(|| "unknown error".into());

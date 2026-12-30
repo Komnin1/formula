@@ -12,7 +12,7 @@ fn words() -> Vec<(String, Vec<String>)> {
         }
     };
     for &(en, zh) in &table()["parts"] {
-        let en = en.trim_end_matches('$');
+        let en = en.trim_end_matches(['$', '&']);
         // Chains and rings with other atoms are read on their own; so are the numbers.
         if zh.contains(['~', '^', '*', '@', '#', '·']) || zh.chars().count() == 1 && CHAINS.contains(zh) || zh.starts_with('%') || matches!(en, "tert" | "sec") {
             continue;
@@ -307,6 +307,14 @@ fn names_in_chinese() {
         ("benzyl cyanide", "苄基氰"),
         ("triphenylphosphine oxide", "三苯基氧化膦"),
         ("p-xylene", "对二甲苯"),
+        // Retained names and classes of 0.0.210.
+        ("4′-chlorochalcone", "4′-氯查耳酮"),
+        ("cyclohexyl thiocyanate", "硫氰酸环己酯"),
+        ("N-methylsulfamic acid", "N-甲基氨基磺酸"),
+        ("pyridine-3-carbothiohydrazide", "吡啶-3-硫代甲酰肼"),
+        ("sodium methoxide", "甲醇钠"),
+        ("methoxide", "甲醇根"),
+        ("1,4-dihydro-1,4-methanonaphthalene", "1,4-二氢-1,4-甲桥萘"),
         ("butane or 2-methylpropane", "丁烷或2-甲基丙烷"),
     ] {
         assert_eq!(whole(en).unwrap_or_default(), zh, "{en}");

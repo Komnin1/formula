@@ -34,6 +34,11 @@ const ENDINGS: &[(&str, &str)] = &[
     ("phosphinat(e)", "фосфинат"), ("phosphinamid(e)", "фосфинамид"),
     ("selone", "селон"), ("tellone", "теллон"), ("peroxol", "пероксол"), ("carbodithioic", "карбодитиовая"), ("carbothialdehyde", "карботиальдегид"),
     ("phosphinic", "фосфиновая"), ("phosphinous", "фосфинистая"), ("phosphonous", "фосфонистая"), ("borinic", "бориновая"),
+    ("sulfonohydrazid(e)", "сульфоногидразид"), ("sulfinohydrazid(e)", "сульфиногидразид"), ("carbothiohydrazid(e)", "карботиогидразид"), ("thiohydrazid(e)", "тиогидразид"),
+    ("oxalohydrazid(e)", "оксалогидразид"), ("cyanohydrazid(e)", "цианогидразид"), ("oxalonitrile", "оксалонитрил"), ("oxamid(e)", "оксамид"), ("oxamic", "оксаминовая"), ("oxamat(e)", "оксамат"), ("carbamimidic", "карбамимидовая"), ("carbamimidothioic", "карбамимидотиовая"), ("oxalat(e)", "оксалат"),
+    ("sulfamic", "сульфаминовая"), ("sulfamat(e)", "сульфамат"), ("silicat(e)", "силикат"), ("cyanat(e)", "цианат"), ("thiocyanat(e)", "тиоцианат"), ("selenocyanat(e)", "селеноцианат"),
+    ("peroxoic", "пероксовая"), ("carboperoxoic", "карбопероксовая"), ("peroxoat(e)", "пероксоат"), ("carboperoxoat(e)", "карбопероксоат"),
+    ("thiouronium", "тиоуроний"), ("uronium", "уроний"), ("guanidinium", "гуанидиний"),
     ("hydrazonamid(e)", "гидразонамид"), ("carbohydrazonamid(e)", "карбогидразонамид"), ("hydrazonohydrazid(e)", "гидразоногидразид"), ("imidohydrazid(e)", "имидогидразид"), ("carboximidohydrazid(e)", "карбоксимидогидразид"),
 ];
 
@@ -44,6 +49,8 @@ const GROUPS: &[(&str, &str)] = &[
     ("hydroxy", "гидрокси"), ("methoxy", "метокси"), ("ethoxy", "этокси"), ("propoxy", "пропокси"), ("butoxy", "бутокси"), ("phenoxy", "фенокси"),
     ("oxo", "оксо"), ("thioxo", "тиоксо"), ("amino", "амино"), ("imino", "имино"), ("nitro", "нитро"), ("nitroso", "нитрозо"), ("cyano", "циано"), ("azido", "азидо"), ("diazo", "диазо"),
     ("isocyano", "изоциано"), ("cyanato", "цианато"), ("isocyanato", "изоцианато"), ("thiocyanato", "тиоцианато"), ("isothiocyanato", "изотиоцианато"), ("isoselenocyanato", "изоселеноцианато"),
+    ("acetohydrazido", "ацетогидразидо"), ("benzohydrazido", "бензогидразидо"), ("carbohydrazido", "карбогидразидо"), ("hydrazido", "гидразидо"),
+    ("selenocyanato", "селеноцианато"), ("oxamoyl", "оксамоил"), ("oxalo", "оксало"), ("iodosyl", "иодозил"), ("iodyl", "иодил"), ("chlorosyl", "хлорозил"), ("chloryl", "хлорил"), ("perchloryl", "перхлорил"),
     ("phenyl", "фенил"), ("benzyl", "бензил"), ("benzylidene", "бензилиден"), ("benzoyl", "бензоил"), ("allyl", "аллил"), ("anilino", "анилино"), ("phen", "фен"),
     ("formyl", "формил"), ("acetyl", "ацетил"), ("acetamido", "ацетамидо"), ("formamido", "формамидо"), ("benzamido", "бензамидо"), ("amido", "амидо"),
     ("carboxamido", "карбоксамидо"), ("sulfonamido", "сульфонамидо"), ("sulfinamido", "сульфинамидо"), ("carbothioamido", "карботиоамидо"), ("thioamido", "тиоамидо"), ("carboximidamido", "карбоксимидамидо"), ("imidamido", "имидамидо"),
@@ -61,13 +68,14 @@ const GROUPS: &[(&str, &str)] = &[
 
 /// Rings with names of their own, and the parts ring names are built from.
 const RINGS: &[(&str, &str)] = &[
+    ("chalcone", "халкон"),
     ("benzen(e)", "бензол"), ("phenol", "фенол"), ("anilin(e)", "анилин"), ("toluen(e)", "толуол"), ("naphthalen(e)", "нафталин"), ("anthracen(e)", "антрацен"),
     ("chroman(e)", "хроман"), ("isochroman(e)", "изохроман"), ("thiochroman(e)", "тиохроман"), ("benziodoxol(e)", "бензиодоксол"), ("benziodazol(e)", "бензиодазол"), ("phenanthren(e)", "фенантрен"), ("azulen(e)", "азулен"), ("pentalen(e)", "пентален"), ("inden(e)", "инден"), ("fluoren(e)", "флуорен"), ("pyren(e)", "пирен"),
     ("chrysen(e)", "хризен"), ("tetracen(e)", "тетрацен"), ("annulen(e)", "аннулен"), ("acenaphthylen(e)", "аценафтилен"),
     ("furan", "фуран"), ("pyran", "пиран"), ("thiophen(e)", "тиофен"), ("selenophen(e)", "селенофен"), ("tellurophen(e)", "теллурофен"), ("thiopyran", "тиопиран"), ("selenopyran", "селенопиран"), ("telluropyran", "теллуропиран"),
     ("pyrrol(e)", "пиррол"), ("pyrrolidin(e)", "пирролидин"), ("imidazol(e)", "имидазол"), ("imidazolidin(e)", "имидазолидин"), ("pyrazol(e)", "пиразол"), ("pyrazolidin(e)", "пиразолидин"),
     ("pyridin(e)", "пиридин"), ("pyridazin(e)", "пиридазин"), ("pyrimidin(e)", "пиримидин"), ("pyrazin(e)", "пиразин"), ("piperidin(e)", "пиперидин"), ("piperazin(e)", "пиперазин"),
-    ("morpholin(e)", "морфолин"), ("thiomorpholin(e)", "тиоморфолин"), ("indol(e)", "индол"), ("isoindol(e)", "изоиндол"), ("indolizin(e)", "индолизин"), ("indazol(e)", "индазол"),
+    ("morpholin(e)", "морфолин"), ("thiomorpholin(e)", "тиоморфолин"), ("selenomorpholin(e)", "селеноморфолин"), ("telluromorpholin(e)", "теллуроморфолин"), ("indol(e)", "индол"), ("isoindol(e)", "изоиндол"), ("indolizin(e)", "индолизин"), ("indazol(e)", "индазол"),
     ("benzimidazol(e)", "бензимидазол"), ("purin(e)", "пурин"), ("quinolin(e)", "хинолин"), ("isoquinolin(e)", "изохинолин"), ("quinazolin(e)", "хиназолин"), ("quinoxalin(e)", "хиноксалин"),
     ("quinolizin(e)", "хинолизин"), ("cinnolin(e)", "циннолин"), ("phthalazin(e)", "фталазин"), ("naphthyridin(e)", "нафтиридин"), ("pteridin(e)", "птеридин"), ("pyrrolizin(e)", "пирролизин"),
     ("acridin(e)", "акридин"), ("carbazol(e)", "карбазол"), ("xanthen(e)", "ксантен"), ("thioxanthen(e)", "тиоксантен"), ("selenoxanthen(e)", "селеноксантен"), ("telluroxanthen(e)", "теллуроксантен"), ("phenothiazin(e)", "фенотиазин"), ("porphyrin", "порфирин"), ("phenoxazin(e)", "феноксазин"),
@@ -991,9 +999,9 @@ fn class(words: &[&str]) -> Option<String> {
             let acid = piece(b).filter(|x| x.ends_with("ат"))?;
             return Some(format!("{}{}{acid}", enclose(&first), if stands_apart(&acid) { " " } else { "-" }));
         }
-        // ("(2-хлор-1,4-фенилен)диацетат": one group for two acids.)
-        let phenylene = first.ends_with("фенилен") && b.starts_with("di");
-        if !phenylene && !["ил", "окси", "циано", ")", "]", "}"].iter().any(|e| first.ends_with(e)) {
+        // ("(2-хлор-1,4-фенилен)диацетат", "метилендиацетат": one group for two acids.)
+        let two_acids = ["фенилен", "метилен"].iter().any(|e| first.ends_with(e)) && ["di", "bis("].iter().any(|m| b.starts_with(m));
+        if !two_acids && !["ил", "окси", "циано", ")", "]", "}"].iter().any(|e| first.ends_with(e)) {
             return None;
         }
         // Nitrates and nitrites, and carbonates of two like groups: "этилнитрат",
@@ -1058,6 +1066,21 @@ fn names_in_russian() {
         ("C1=CC2OC1c1ccccc12", "1,4-дигидро-1,4-эпоксинафталин"),
         ("C1CC2CC1c1ccccc12", "1,2,3,4-тетрагидро-1,4-метанонафталин"),
         ("CSSSC", "диметилтрисульфан"),
+        // Retained names and classes of 0.0.210.
+        ("O=C(/C=C/c1ccccc1)c1ccc(F)cc1", "4′-фторхалкон"),
+        ("N#CSC1CCCCC1", "циклогексилтиоцианат"),
+        ("CC(C)OS(N)(=O)=O", "(пропан-2-ил)сульфамат"),
+        ("CNS(=O)(=O)O", "N-метилсульфаминовая кислота"),
+        ("NNC(=S)c1cccnc1", "пиридин-3-карботиогидразид"),
+        ("NNS(=O)(=O)c1ccc(Cl)cc1", "4-хлорбензол-1-сульфоногидразид"),
+        ("CC(C)(C)OOC(C)=O", "трет-бутилэтанпероксоат"),
+        ("CCOC(=O)C(=O)OCC", "диэтилоксалат"),
+        ("NC(=O)C(=O)O", "оксаминовая кислота"),
+        ("CCCO[Si](OCCC)(OCCC)OCCC", "тетрапропилсиликат"),
+        // (Classes without a settled Russian form: the name is made without them.)
+        ("NNP(c1ccccc1)c1ccccc1", "(дифенилфосфанил)гидразин"),
+        ("N#CSCCSC#N", "1,2-бис(тиоцианато)этан"),
+        ("CCNCl", "N-хлорэтанамин"),
         ("CN(C)C#N", "диметилцианамид"),
         ("OP(=O)(c1ccccc1)c1ccccc1", "дифенилфосфиновая кислота"),
         ("OB(c1ccccc1)c1ccccc1", "дифенилбориновая кислота"),
@@ -1237,7 +1260,7 @@ const USUAL: &[(&str, &str)] = &[
     ("lignoceric", "лигноцериновая"), ("nervonic", "нервоновая"), ("linolenic", "линоленовая"), ("linolelaidic", "линолэлаидиновая"), ("brassidic", "брассидиновая"),
     ("ricinoleic", "рицинолевая"), ("tiglic", "тиглиновая"), ("angelic", "ангеликовая"), ("senecioic", "сенециоевая"), ("geranic", "гераниевая"),
     ("isocrotonic", "изокротоновая"), ("glyceric", "глицериновая"), ("glyoxylic", "глиоксалевая"), ("tropic", "троповая"), ("citraconic", "цитраконовая"),
-    ("tartronic", "тартроновая"), ("oxaloacetic", "щавелевоуксусная"), ("mesaconic", "мезаконовая"), ("suberic", "субериновая"), ("isovanillic", "изованилиновая"),
+    ("tartronic", "тартроновая"), ("oxaloacetic", "щавелевоуксусная"), ("oxalosuccinic", "щавелевоянтарная"), ("mesaconic", "мезаконовая"), ("suberic", "субериновая"), ("isovanillic", "изованилиновая"),
     ("brassylic", "брассиловая"), ("resorcylic", "резорциловая"), ("gentisic", "гентизиновая"), ("orsellinic", "орселлиновая"), ("undecylenic", "ундециленовая"),
     ("anisic", "анисовая"), ("isoferulic", "изоферуловая"), ("hemimellitic", "гемимеллитовая"), ("pyromellitic", "пиромеллитовая"), ("mellitic", "меллитовая"),
     ("homophthalic", "гомофталевая"), ("pipecolic", "пипеколиновая"), ("cinchomeronic", "цинхомероновая"), ("nipecotic", "нипекотиновая"),
@@ -1260,7 +1283,7 @@ const USUAL: &[(&str, &str)] = &[
     ("linolenate", "линоленат"), ("elaidate", "элаидат"), ("erucate", "эрукат"), ("enanthate", "энантат"), ("pelargonate", "пеларгонат"), ("behenate", "бегенат"),
     ("arachidate", "арахинат"), ("ricinoleate", "рицинолеат"), ("undecylenate", "ундециленат"), ("tiglate", "тиглат"), ("angelate", "ангелат"), ("geranate", "геранат"),
     ("glycerate", "глицерат"), ("mandelate", "миндалат"), ("benzilate", "бензилат"), ("tropate", "тропат"), ("citraconate", "цитраконат"), ("mesaconate", "мезаконат"),
-    ("oxaloacetate", "оксалоацетат"), ("pimelate", "пимелинат"), ("suberate", "суберат"), ("suberate", "суберинат"), ("azelate", "азелат"), ("azelate", "азелаинат"),
+    ("oxaloacetate", "оксалоацетат"), ("oxalosuccinate", "оксалосукцинат"), ("pimelate", "пимелинат"), ("suberate", "суберат"), ("suberate", "суберинат"), ("azelate", "азелат"), ("azelate", "азелаинат"),
     ("sebacate", "себацат"), ("maleate", "малеинат"), ("valerate", "валерианат"), ("isovalerate", "изовалерианат"), ("pivalate", "пивалоат"), ("vanillate", "ванилат"),
     ("syringate", "сирингат"), ("veratrate", "вератрат"), ("anisate", "анисат"), ("4-methoxybenzoate", "анисат"), ("4-methoxybenzoic", "анисовая"), ("4-methoxybenzoyl", "анизоил"), ("anisoyl", "анисоил"), ("4-methoxybenzoyl", "анисоил"), ("orthoformic", "ортомуравьиная"), ("orthoacetic", "ортоуксусная"), ("orthosilicic", "ортокремниевая"),
     ("caffeate", "кофеат"), ("sinapate", "синапат"), ("picolinate", "пиколинат"), ("orotate", "оротат"), ("pipecolate", "пипеколинат"), ("nipecotate", "нипекотат"),

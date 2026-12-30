@@ -214,3 +214,294 @@ fn every_language_takes_the_hydrogen_along() {
         }
     }
 }
+
+/// Halogen atoms with oxygen atoms or further bonds of their own (P-61.3.2.3, P-68.5).
+#[test]
+fn halogen_groups_and_iodanes() {
+    for (smiles, name) in [
+        ("O=Ic1ccc(F)cc1", "1-fluoro-4-iodosylbenzene"),
+        ("O=I(=O)c1cccnc1", "3-iodylpyridine"),
+        ("Cc1ccccc1Cl(=O)(=O)=O", "1-methyl-2-perchlorylbenzene"),
+        ("CC(=O)OI(OC(C)=O)c1ccc(F)cc1", "bis(acetyloxy)(4-fluorophenyl)-λ³-iodane"),
+        ("OI(O)c1ccc(C)cc1", "(4-methylphenyl)-λ³-iodanediol"),
+        ("OC(=O)c1ccc(cc1)I(Cl)Cl", "4-(dichloro-λ³-iodanyl)benzoic acid"),
+        ("CCCN(Cl)CC", "ethyl(propyl)hypochlorous amide"),
+        ("CCN(C)Br(=O)=O", "ethyl(methyl)bromic amide"),
+        ("CC(=O)N(C)Cl", "N-chloro-N-methylacetamide"),
+        ("OI1(=O)OC(=O)c2cc(F)ccc12", "5-fluoro-1-hydroxy-1λ⁵,2-benziodoxole-1,3-dione"),
+    ] {
+        let d = drawn(smiles);
+        assert_eq!(structure_names(&d).0.as_deref(), Some(name), "{smiles}");
+        let back = name_to_drawing(name).unwrap_or_else(|| panic!("{name} is not read"));
+        assert!(crate::names::same_structure(&crate::formats::expand_labels(&back), &d), "{name} reads as another structure");
+    }
+    // The older words for the same groups.
+    for (written, name) in [
+        ("(diacetoxyiodo)benzene", "bis(acetyloxy)(phenyl)-λ³-iodane"),
+        ("4-iodosotoluene", "1-iodosyl-4-methylbenzene"),
+        ("2-iodoxybenzoic acid", "2-iodylbenzoic acid"),
+        ("N-chloroethanamine", "ethylhypochlorous amide"),
+    ] {
+        let d = name_to_drawing(written).unwrap_or_else(|| panic!("{written} is not read"));
+        assert_eq!(structure_names(&d).0.as_deref(), Some(name), "{written}");
+    }
+}
+
+/// Chalcone, the ketone with a retained name: groups on its rings only, and only the E isomer
+/// (P-64.2.1.1).
+#[test]
+fn chalcones() {
+    for (smiles, name) in [
+        ("O=C(/C=C/c1ccccc1)c1ccccc1", "chalcone"),
+        ("O=C(/C=C/c1ccc(N(C)C)cc1)c1ccccc1O", "4-(dimethylamino)-2′-hydroxychalcone"),
+        ("COc1cc(OC)cc(/C=C/C(=O)c2ccc(F)cc2)c1", "4′-fluoro-3,5-dimethoxychalcone"),
+        ("O=C(/C=C/c1ccccc1Cl)c1ccc(cc1)-c1ccncc1", "2-chloro-4′-(pyridin-4-yl)chalcone"),
+        // With another ketone, a senior group or another configuration it is no chalcone.
+        ("O=C(/C=C\\c1ccccc1)c1ccccc1", "(2Z)-1,3-diphenylprop-2-en-1-one"),
+        ("O=C(C=Cc1ccccc1)c1ccccc1", "(2Ξ)-1,3-diphenylprop-2-en-1-one"),
+        ("CC(=O)c1ccc(/C=C/C(=O)c2ccccc2)cc1", "(2E)-3-(4-acetylphenyl)-1-phenylprop-2-en-1-one"),
+        ("O=C(/C(C)=C/c1ccccc1)c1ccccc1", "(2E)-2-methyl-1,3-diphenylprop-2-en-1-one"),
+        ("OC(=O)c1ccc(cc1)/C=C/C(=O)c1ccccc1", "4-[(1E)-3-oxo-3-phenylprop-1-en-1-yl]benzoic acid"),
+    ] {
+        let d = drawn(smiles);
+        assert_eq!(structure_names(&d).0.as_deref(), Some(name), "{smiles}");
+        let back = name_to_drawing(name).unwrap_or_else(|| panic!("{name} is not read"));
+        assert!(crate::names::same_structure(&crate::formats::expand_labels(&back), &d), "{name} reads as another structure");
+    }
+}
+
+/// Bridges over fused rings: benzo heterocycles keep their numbers, a bridge of more than one
+/// element is a composite one, and the fused rings have as few heteroatoms as they can
+/// (P-25.4.2.3, P-25.4.3.4.2).
+#[test]
+fn bridged_heterocycles_and_composite_bridges() {
+    for (smiles, name) in [
+        ("C1NC2CC(C1)c1ccc(F)cc1C2", "9-fluoro-1,2,3,4,5,6-hexahydro-2,6-methano-3-benzazocine"),
+        ("CN1CC2CC(C1)c1ccccc12", "3-methyl-2,3,4,5-tetrahydro-1H-1,5-methano-3-benzazepine"),
+        ("C1CCC23CCNC(C2C1)Cc1ccccc13", "1,3,4,9,10,10a-hexahydro-2H-10,4a-(azanoethano)phenanthrene"),
+        ("C1CCC23NCCC(C2C1)Cc1ccccc13", "1,3,4,9,10,10a-hexahydro-2H-4a,10-(azanoethano)phenanthrene"),
+        ("C1OC2C=CC1c1ccccc12", "1,4-dihydro-1,4-(epoxymethano)naphthalene"),
+        ("C1=CC2OOC1c1ccccc12", "1,4-dihydro-1,4-epidioxynaphthalene"),
+        ("C1=CC2N=NC1c1ccccc12", "1,4-dihydro-1,4-diazenonaphthalene"),
+    ] {
+        let d = drawn(smiles);
+        assert_eq!(structure_names(&d).0.as_deref(), Some(name), "{smiles}");
+        let back = name_to_drawing(name).unwrap_or_else(|| panic!("{name} is not read"));
+        assert!(crate::names::same_structure(&crate::formats::expand_labels(&back), &d), "{name} reads as another structure");
+    }
+}
+
+/// Hydrazides of the acids of phosphorus, arsenic and sulfur: their nitrogens are 1 and 2
+/// (P-67.1.2.6.1), and beside an ester, a halide or an amide they are an infix.
+#[test]
+fn hydrazides_of_phosphorus_acids() {
+    for (smiles, name) in [
+        ("CCN(N)P(=O)(N(CC)N)N(CC)N", "1,1′,1′′-triethylphosphoric trihydrazide"),
+        ("CN(C)NP(=O)(c1ccccc1)c1ccccc1", "2,2-dimethyl-P,P-diphenylphosphinic hydrazide"),
+        ("NNP(c1ccccc1)c1ccccc1", "diphenylphosphinous hydrazide"),
+        ("CP(=S)(NN)NN", "methylphosphonothioic dihydrazide"),
+        ("CCOP(=O)(NN)OCC", "diethyl phosphorohydrazidate"),
+        ("CCOP(=S)(OCC)NN(C)C", "O,O-diethyl 2,2-dimethylphosphorohydrazidothioate"),
+        ("NNP(=O)(Cl)Cl", "phosphorohydrazidic dichloride"),
+        ("CN(C)P(=O)(N(C)C)NN", "N,N,N′,N′-tetramethylphosphorohydrazidic diamide"),
+        ("NNS(=O)(=O)NN", "sulfuric dihydrazide"),
+        // The hydrazide of a carboxylic acid is senior.
+        ("CC(=O)NNP(=O)(c1ccccc1)c1ccccc1", "N′-(diphenylphosphinoyl)acetohydrazide"),
+    ] {
+        let d = drawn(smiles);
+        assert_eq!(structure_names(&d).0.as_deref(), Some(name), "{smiles}");
+        let back = name_to_drawing(name).unwrap_or_else(|| panic!("{name} is not read"));
+        assert!(crate::names::same_structure(&crate::formats::expand_labels(&back), &d), "{name} reads as another structure");
+    }
+}
+
+/// Names with groups on both ends of a carbothiohydrazide, and sulfamates with an anilino group:
+/// what is written is read.
+#[test]
+fn names_of_carbothiohydrazides_and_sulfamates_read_back() {
+    let name = |s: &str| {
+        let (d, _) = crate::formats::parse_smiles(s).map(|d| (d, ())).unwrap();
+        crate::names::structure_names(&d).0.unwrap_or_default()
+    };
+    for (smi, want) in [
+        ("CNS(=O)(=O)OCC(=O)Nc1cccc(C(N)=O)c1", "2-(3-carbamoylanilino)-2-oxoethyl N-methylsulfamate"),
+        ("Cc1cccc(NCCOS(N)(=O)=O)c1", "2-(3-methylanilino)ethyl sulfamate"),
+        ("c1ccccc1NNC(=S)N=Nc1ccccc1", "(1Ξ)-N′,2-diphenyldiazene-1-carbothiohydrazide"),
+        ("CC(C)=NNC(=S)NNc1ccccc1", "N′-phenyl-2-(propan-2-ylidene)hydrazine-1-carbothiohydrazide"),
+        ("c1ccccc1/C=N/NC(=S)N/N=C/c1ccco1", "(2E)-N′-[(E)-benzylidene]-2-[(furan-2-yl)methylidene]hydrazine-1-carbothiohydrazide"),
+    ] {
+        assert_eq!(name(smi), want, "{smi}");
+        let back = crate::names::name_to_drawing(want).unwrap_or_else(|| panic!("{want} is not read"));
+        assert_eq!(crate::names::structure_names(&back).0.as_deref(), Some(want), "{want} read back");
+    }
+}
+
+/// Two amidines in one name number the marks of their nitrogen atoms, "N′¹" and "N′⁴"; a group
+/// there is never left out. "Didehydro" on a saturated ring is a double bond, and a salt whose
+/// cation is not counted is that of the suffix alone.
+#[test]
+fn marks_of_two_amidines_and_other_small_readings() {
+    let same = |name: &str, smiles: &str| {
+        let back = name_to_drawing(name).unwrap_or_else(|| panic!("{name} is not read"));
+        assert!(crate::names::same_structure(&crate::formats::expand_labels(&back), &drawn(smiles)), "{name} reads as another structure");
+    };
+    for (smiles, name) in [
+        ("ON=C(N)c1ccc(C(N)=NO)cc1", "N′¹,N′⁴-dihydroxybenzene-1,4-dicarboximidamide"),
+        ("ON=C(N)CCC(N)=NO", "N′¹,N′⁴-dihydroxybutanediimidamide"),
+        ("c1ccc(-c2ccc(OP(Oc3ccc(-c4ccccc4)cc3)Oc3ccc(-c4ccccc4)cc3)cc2)cc1", "tri([1,1′-biphenyl]-4-yl) phosphite"),
+        ("c1ccc(-c2ccc(OP(C)C)cc2)cc1", "[1,1′-biphenyl]-4-yl dimethylphosphinite"),
+    ] {
+        assert_eq!(structure_names(&drawn(smiles)).0.as_deref(), Some(name), "{smiles}");
+        same(name, smiles);
+    }
+    same("N'1,N'3-dimethylisophthalimidamide", "CN=C(N)c1cccc(C(N)=NC)c1");
+    same("N¹-ethyl-N′⁴-hydroxybenzene-1,4-dicarboximidamide", "CCNC(=N)c1ccc(C(N)=NO)cc1");
+    same("N′¹,N′⁴-dimethylbenzene-1,4-dicarbohydrazonamide", "CNN=C(N)c1ccc(C(N)=NNC)cc1");
+    same("3,4-didehydropiperidine", "C1NCC=CC1");
+    same("2,3-didehydrooxolane", "C1=COCC1");
+    same("sodium 2-phosphonoacetate", "[Na+].[O-]C(=O)CP(=O)(O)O");
+    same("trisodium 2-phosphonoacetate", "[Na+].[Na+].[Na+].[O-]C(=O)CP(=O)([O-])[O-]");
+    same("sodium 2-(phosphonooxy)acrylate", "[Na+].[O-]C(=O)C(=C)OP(=O)(O)O");
+}
+
+/// Names copied from a PDF, with one sign for "fi" and "fl"; "tert-butane" with a suffix; and
+/// the oxides of nitrogen and phosphorus by the Russian names Formula writes.
+#[test]
+fn letters_of_a_pdf_and_russian_oxides() {
+    for (name, smiles) in [
+        ("tri\u{fb02}uoroacetic acid", "FC(F)(F)C(=O)O"),
+        ("4-\u{fb02}uorobenzaldehyde", "Fc1ccc(C=O)cc1"),
+        ("diethyl ketomalonate", "CCOC(=O)C(=O)C(=O)OCC"),
+        ("tert-butanethiol", "CC(C)(C)S"),
+        ("(R)-tert-butanesulfinamide", "CC(C)(C)[S@@](=O)N"),
+        ("N-benzylidene-tert-butanesulfinamide", "CC(C)(C)S(=O)N=Cc1ccccc1"),
+        ("t-butylsulfonamide", "CC(C)(C)S(N)(=O)=O"),
+        ("N-tert-butylbenzenesulfonamide", "CC(C)(C)NS(=O)(=O)c1ccccc1"),
+        ("пентаоксид диазота", "O=[N+]([O-])O[N+](=O)[O-]"),
+        ("тетраоксид диазота", "O=[N+]([O-])[N+](=O)[O-]"),
+        ("триоксид диазота", "O=N[N+](=O)[O-]"),
+        ("декаоксид тетрафосфора", "O=P12OP3(=O)OP(=O)(O1)OP(=O)(O3)O2"),
+        ("гексаоксид тетрафосфора", "P12OP3OP(O1)OP(O3)O2"),
+    ] {
+        let back = name_to_drawing(name).unwrap_or_else(|| panic!("{name} is not read"));
+        assert!(crate::names::same_structure(&crate::formats::expand_labels(&back), &drawn(smiles)), "{name} reads as another structure");
+    }
+}
+
+/// Iminium ions with the same group on nitrogen and on carbon, with branched groups, with two
+/// unlike groups and with a second double bond (P-73.1.2.1).
+#[test]
+fn iminium_ions_with_merged_and_unlike_groups() {
+    for (smi, want) in [
+        ("C[N+](C)=C1CCC(C)CC1", "N,N,4-trimethylcyclohexan-1-iminium"),
+        ("C[N+](C)=CC=C(C)C", "N,N,3-trimethylbut-2-en-1-iminium"),
+        ("CC[N+](CC)=C1CCC(CC)CC1", "N,N,4-triethylcyclohexan-1-iminium"),
+        ("CN(C)c1ccc2c(c1)[Si](C)(C)c1cc(ccc1=C2c1ccccc1)=[N+](C)C", "7-(dimethylamino)-N,N,5,5-tetramethyl-10-phenyldibenzo[b,e]silin-3(5H)-iminium"),
+        ("CC(C)[N+](C(C)C)=C", "N,N-di(propan-2-yl)methaniminium"),
+        ("ClCC[N+](CCCl)=C", "N,N-bis(2-chloroethyl)methaniminium"),
+        ("CC[N+](C)=C1CCCCC1", "N-ethyl-N-methylcyclohexaniminium"),
+        ("CC[N+](C)=C1CCC(CC)CC1", "N,4-diethyl-N-methylcyclohexan-1-iminium"),
+        ("C/[N+](c1ccccc1)=C/C", "(Z)-N-methyl-N-phenylethaniminium"),
+        ("C[N+](OC)=C", "N-methoxy-N-methylmethaniminium"),
+        ("C=[N+](C)CCOC(=O)c1ccc(OC)cc1", "N-{2-[(4-methoxybenzoyl)oxy]ethyl}-N-methylmethaniminium"),
+        ("C=[N+](CCOC(C)=O)CCOC(C)=O", "N,N-bis[2-(acetyloxy)ethyl]methaniminium"),
+        ("C[N+](C)=C/C=C/N(C)C", "(2E)-3-(dimethylamino)-N,N-dimethylprop-2-en-1-iminium"),
+        ("C[N+](C)=CC=CN(C)C", "(2Ξ)-3-(dimethylamino)-N,N-dimethylprop-2-en-1-iminium"),
+        ("C[N+](C)(C)C(=O)c1ccc(C)cc1", "N,N,N,4-tetramethylbenzamidium"),
+        ("C[N+](C)=C(c1ccc(C)cc1)N(C)C", "N,N,N′,N′,4-pentamethylbenzene-1-carboximidamidium"),
+        // (A group whose ring has a letter with a prime.)
+        ("C1=CCOc2cc3OCC=Cc3c(CCSC(N)=[NH2+])c12", "S-[2-(2H,8H-benzo[1,2-b:5,4-b′]dipyran-5-yl)ethyl]thiouronium"),
+        ("[CH2]c1c2ccoc2cc2occc12", "(benzo[1,2-b:5,4-b′]difuran-4-yl)methyl"),
+        // (With oxygen on the carbon atom it is no imine's ion.)
+        ("CC[N+](CC)=C(C)O", "diethyl(1-hydroxyethylidene)azanium"),
+    ] {
+        let d = crate::formats::parse_smiles(smi).unwrap();
+        assert_eq!(crate::iupac::structure_to_name(&d).as_deref(), Some(want), "{smi}");
+        let back = crate::names::name_to_structure(want).unwrap_or_else(|| panic!("{want} is not read"));
+        assert_eq!(crate::iupac::structure_to_name(&back).as_deref(), Some(want), "{want} does not read back");
+    }
+}
+
+/// Morpholine with selenium or tellurium for its oxygen (P-22.2.1), the anilide of oxalic acid
+/// (P-65.1.6.2), and an ester group on a hydrazinyl group, which makes no "…hydrazido".
+#[test]
+fn selenomorpholine_anilides_and_ester_groups_on_hydrazine() {
+    for (smiles, name) in [
+        ("C1CNCC[Se]1", "selenomorpholine"),
+        ("CCN1CC[Te]CC1", "4-ethyltelluromorpholine"),
+        ("OC(=O)CCN1CC[Se]CC1", "3-(selenomorpholin-4-yl)propanoic acid"),
+        ("CCOC(=O)C(=O)Nc1ccccc1", "ethyl anilino(oxo)acetate"),
+        ("CCOC(=O)C(=O)NC1CCCCC1", "ethyl cyclohexyloxamate"),
+        ("CCOC(=O)NNCCC(=O)O", "3-[2-(ethoxycarbonyl)hydrazin-1-yl]propanoic acid"),
+        ("CC(C)(C)OC(=O)NN(C)CCC(=O)O", "3-[2-(tert-butoxycarbonyl)-1-methylhydrazin-1-yl]propanoic acid"),
+        ("CC(=O)NNCCC(=O)O", "3-acetohydrazidopropanoic acid"),
+        ("c1ccc2c(c1)Oc1ccccc1[SbH]2", "10H-phenoxastibinine"),
+    ] {
+        let d = drawn(smiles);
+        assert_eq!(structure_names(&d).0.as_deref(), Some(name), "{smiles}");
+        let back = name_to_drawing(name).unwrap_or_else(|| panic!("{name} is not read"));
+        assert!(crate::names::same_structure(&crate::formats::expand_labels(&back), &d), "{name} reads as another structure");
+    }
+    // A double-bonded group takes two of the bonds that the mark counts.
+    for (name, smiles) in [
+        ("oxo-λ⁵-phosphane", "O=[PH3]"),
+        ("(oxo-λ⁵-phosphanyl)benzene", "O=[PH2]c1ccccc1"),
+        ("[methyl(oxo)-λ⁵-phosphanyl]benzene", "C[PH](=O)c1ccccc1"),
+        ("dimethyl(oxo)-λ⁶-sulfane", "C[SH2](C)=O"),
+        ("(dioxo-λ⁵-iodanyl)benzene", "O=I(=O)c1ccccc1"),
+        ("3-[2-(oxo-λ⁵-azanyl)ethyl]benzoic acid", "O=[NH2]CCc1cccc(c1)C(=O)O"),
+        ("trimethyl(methylidene)-λ⁵-phosphane", "C=P(C)(C)C"),
+    ] {
+        let back = name_to_drawing(name).unwrap_or_else(|| panic!("{name} is not read"));
+        assert!(crate::names::same_structure(&crate::formats::expand_labels(&back), &drawn(smiles)), "{name} reads as another structure");
+    }
+    let bare = name_to_drawing("phenoxastibinine").expect("the name without its hydrogen");
+    assert_eq!(structure_names(&bare).0.as_deref(), Some("10H-phenoxastibinine"));
+}
+
+/// Like rings with nitrogen on one atom of phosphorus, silicon, boron or the like are named
+/// together (P-41, P-51.3.1); rings of a lower class are groups on that atom.
+#[test]
+fn like_rings_on_one_phosphorus_or_silicon_atom() {
+    for (smiles, name) in [
+        ("P(c1cccnc1)(c1cccnc1)c1cccnc1", "3,3′,3″-phosphanetriyltripyridine"),
+        ("CCP(c1ccncc1)c1ccncc1", "4,4′-(ethylphosphanediyl)dipyridine"),
+        ("c1ccncc1P(c1ccccc1)c1cccnc1", "3,3′-(phenylphosphanediyl)dipyridine"),
+        ("P(N1CCCC1)(N1CCCC1)N1CCCC1", "1,1′,1″-phosphanetriyltripyrrolidine"),
+        ("C[As](c1ccccn1)c1ccccn1", "2,2′-(methylarsanediyl)dipyridine"),
+        ("B(c1ccncc1)(c1ccncc1)c1ccncc1", "4,4′,4″-boranetriyltripyridine"),
+        ("[SiH2](c1ccccn1)c1ccccn1", "2,2′-silanediyldipyridine"),
+        ("C[Si](c1cccnc1)(c1cccnc1)c1cccnc1", "3,3′,3″-(methylsilanetriyl)tripyridine"),
+        ("C(P(c1ccccn1)c1ccccn1)CP(c1ccccn1)c1ccccn1", "2,2′,2″,2‴-[ethane-1,2-diylbis(phosphanetriyl)]tetrapyridine"),
+        ("P(c1ccoc1)(c1ccoc1)c1ccoc1", "tri(furan-3-yl)phosphane"),
+        ("P(c1ccccc1)(c1ccccc1)c1ccccn1", "2-(diphenylphosphanyl)pyridine"),
+    ] {
+        let d = drawn(smiles);
+        assert_eq!(structure_names(&d).0.as_deref(), Some(name), "{smiles}");
+        let back = name_to_drawing(name).unwrap_or_else(|| panic!("{name} is not read"));
+        assert!(crate::names::same_structure(&crate::formats::expand_labels(&back), &d), "{name} reads as another structure");
+    }
+}
+
+/// Small names: an imine whose groups are all on its centre writes no letters, a triple bond
+/// counts with the double ones in a bridged ring, groups on hydrazine and nitramide.
+#[test]
+fn small_names_of_imines_and_hydrazines() {
+    for (smiles, name) in [
+        ("CS(=N)(=N)CC", "ethyl(methyl)-λ⁶-sulfanediimine"),
+        ("CS(=N)(=NC)C", "N,S,S-trimethyl-λ⁶-sulfanediimine"),
+        ("CCP(CC)(CC)=N", "P,P,P-triethyl-λ⁵-phosphanimine"),
+        ("CCP(CC)(CC)=[N-]", "triethyl-λ⁵-phosphaniminide"),
+        ("CCP(CC)(CC)=[N]", "triethyl-λ⁵-phosphaniminyl"),
+        ("C12C#CCCCCCCCCCCCC(CCC1)C2", "bicyclo[13.3.1]nonadec-2-yne"),
+        ("FNN=[SiH2]", "fluoro(silylidene)hydrazine"),
+        ("O=C=NN(C)[N+](=O)[O-]", "isocyanato(methyl)nitramide"),
+        ("N#CO[Si](O)(O)O", "cyanatosilicic acid"),
+        ("N=NC(=O)NNCC(=O)O", "(diazenecarbohydrazido)acetic acid"),
+    ] {
+        let d = drawn(smiles);
+        assert_eq!(structure_names(&d).0.as_deref(), Some(name), "{smiles}");
+        let back = name_to_drawing(name).unwrap_or_else(|| panic!("{name} is not read"));
+        assert!(crate::names::same_structure(&crate::formats::expand_labels(&back), &d), "{name} reads as another structure");
+    }
+}

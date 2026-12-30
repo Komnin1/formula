@@ -70,6 +70,18 @@ const BRIDGES: &[(&str, &[u8], bool)] = &[
     ("silano", &[SI], true),
     ("germano", &[GE], true),
     ("stannano", &[SN], true),
+    ("plumbano", &[82], true),
+    ("borano", &[5], true),
+    ("arsano", &[33], true),
+    ("stibano", &[51], true),
+    ("trioxy", &[O, O, O], true),
+    ("triazano", &[N, N, N], true),
+];
+
+/// Bridge words that are read only: older ones, and the forms of the later parts of a composite
+/// bridge, which `composite_word` makes.
+const READ_ONLY: &[&str] = &[
+    "oxy", "thio", "imino", "nitrilo", "azo", "dioxy", "dithio", "hydrazino", "trioxy", "triazano", "epithio", "epidithio", "episeleno", "epitelluro", "epimino", "epidiazano", "epiphosphano",
 ];
 
 /// A bridge read from a name: where it is attached and what it is made of.
@@ -117,16 +129,21 @@ fn build(parent: &Template, bridges: &[Bridge]) -> Option<(Vec<u8>, Vec<(usize, 
         }
         let pos = |l: &str| labels.iter().position(|x| x == l);
         let (mut x, mut y) = (pos(&b.at[0])?, pos(&b.at[1])?);
-        // The chain is numbered from the end on the higher-numbered bridgehead.
+        // The chain is numbered from the end on the higher-numbered bridgehead, and its atoms
+        // stand in the order of the name, which begins at the locant cited first:
+        // "5,3-(epoxymethano)" has the oxygen atom on 5, "3,5-(epoxymethano)" on 3.
+        let mut chain = b.els.clone();
         if crate::hetero::locant_key(&labels[x]) > crate::hetero::locant_key(&labels[y]) {
             std::mem::swap(&mut x, &mut y);
+        } else {
+            chain.reverse();
         }
         if x == y {
             return None;
         }
         let top = top_locant(&labels);
         let mut prev = y;
-        for (k, &e) in b.els.iter().enumerate() {
+        for (k, &e) in chain.iter().enumerate() {
             els.push(e);
             labels.push((top + k + 1).to_string());
             let at = els.len() - 1;
@@ -151,7 +168,12 @@ fn parent_of(name: &str) -> Option<&'static Template> {
     } else {
         n
     };
-    parent_named(&n)
+    // Or the other way round, a benzo heterocycle with its locants in brackets: "1,7-ethano-
+    // [4,1,2]benzoxadiazine".
+    parent_named(&n).or_else(|| {
+        let (l, rest) = n.strip_prefix('(')?.split_once(')')?;
+        (rest.starts_with("benz") && l.starts_with(|c: char| c.is_ascii_digit())).then(|| parent_named(&format!("{l}-{rest}"))).flatten()
+    })
 }
 
 fn parent_named(n: &str) -> Option<&'static Template> {
@@ -357,17 +379,38 @@ pub fn read(s: &str) -> Vec<crate::bridged::Reading> {
 }
 
 /// The prefix for a bridge the namer may use: a saturated chain of one element ("methano",
-/// "epoxy", "disulfano") or the two carbons of "etheno". The longer unsaturated bridges of
-/// P-25.4.2.1.1, whose names carry the locant of their own double bond, are read but not
-/// written: the saturated name and "etheno" cover what Formula draws.
+/// "epoxy", "disulfano"), or two atoms with a double bond, "etheno" and "diazeno". The longer
+/// unsaturated bridges of P-25.4.2.1.1, whose names carry the locant of their own double bond,
+/// are read but not written: the saturated name and "etheno" cover what Formula draws.
 fn bridge_word(els: &[u8], saturated: bool) -> Option<&'static str> {
-    if !saturated && !(els == [C, C] || els == [C]) {
+    if !saturated && !(els == [C, C] || els == [C] || els == [N, N]) {
         return None;
     }
-    BRIDGES
-        .iter()
-        .find(|(w, e, sat)| *e == els && *sat == saturated && !w.starts_with("epi") && !matches!(*w, "oxy" | "thio" | "imino" | "nitrilo" | "azo" | "dioxy" | "dithio" | "hydrazino"))
-        .map(|(w, _, _)| *w)
+    BRIDGES.iter().find(|(w, e, sat)| *e == els && *sat == saturated && !READ_ONLY.contains(w)).map(|(w, _, _)| *w)
+}
+
+/// A composite bridge (P-25.4.2.3): a saturated chain of more than one element, written as the
+/// simple bridges it is made of, "(epoxymethano)", "(azanoethano)", from the end with the senior
+/// one: the earlier heteroatom, then the longer chain. With the word, whether that is the order
+/// of `els`; none where the two ends are alike, as in "(methanooxymethano)".
+fn composite_word(els: &[u8]) -> Option<(String, Option<bool>)> {
+    let parts = |els: &[u8]| -> Option<Vec<(usize, std::cmp::Reverse<usize>, &'static str)>> {
+        let rank = |e: u8| crate::rules::REPLACEMENT_PREFIXES.iter().position(|h| h.0 == e).unwrap_or(usize::MAX);
+        els.chunk_by(|a, b| a == b).map(|run| Some((rank(run[0]), std::cmp::Reverse(run.len()), bridge_word(run, true)?))).collect()
+    };
+    let there = parts(els)?;
+    let back = parts(&els.iter().rev().copied().collect::<Vec<u8>>())?;
+    if there.len() < 2 {
+        return None;
+    }
+    let way = match there.cmp(&back) {
+        std::cmp::Ordering::Equal => None,
+        o => Some(o == std::cmp::Ordering::Less),
+    };
+    // Only the first part keeps its "ep" or "epi": "(epoxysulfanooxy)".
+    let later = |w: &'static str| if w == "epoxy" { "oxy" } else { w.strip_prefix("epi").unwrap_or(w) };
+    let text: String = if way == Some(false) { &back } else { &there }.iter().enumerate().map(|(k, p)| if k == 0 { p.2 } else { later(p.2) }).collect();
+    Some((format!("({text})"), way))
 }
 
 /// Name a ring system as a fused one with a bridge across it: the bridge is a chain of atoms
@@ -467,18 +510,20 @@ fn name_plain(atoms: &[usize], el: &dyn Fn(usize) -> u8, ring_nbs: &dyn Fn(usize
     };
     let mut best: Option<(Vec<i64>, String)> = None;
     let mut consider = |bridges: &[&(usize, usize, Vec<usize>)], best: &mut Option<(Vec<i64>, String)>| {
-        let mut words: Vec<&'static str> = Vec::new();
+        // The word for each bridge, and which way round it is read, where that matters.
+        let mut words: Vec<(String, Option<bool>)> = Vec::new();
         for (_, _, inner) in bridges {
             let els: Vec<u8> = inner.iter().map(|&k| el(atoms[k])).collect();
             let sat = inner.iter().all(|&k| sat_at(k));
-            // "etheno" is a double bond between the bridge's two atoms; a triple bond there is
-            // no bridge this module names.
+            // "etheno" and "diazeno" are a double bond between the bridge's two atoms; a triple
+            // bond there is no bridge this module names.
             // "metheno" is one carbon atom with a double bond to a bridgehead.
             let metheno = inner.len() == 1 && els == [C];
             if !sat && !metheno && !(inner.len() == 2 && matches!(order(atoms[inner[0]], atoms[inner[1]]), 2 | 4)) {
                 return;
             }
-            let Some(word) = bridge_word(&els, sat) else { return };
+            let word = bridge_word(&els, sat).map(|w| (w.to_string(), None)).or_else(|| sat.then(|| composite_word(&els)).flatten());
+            let Some(word) = word else { return };
             words.push(word);
         }
         let gone = |k: usize| bridges.iter().any(|b| b.2.contains(&k));
@@ -490,6 +535,15 @@ fn name_plain(atoms: &[usize], el: &dyn Fn(usize) -> u8, ring_nbs: &dyn Fn(usize
         let rest_nbs = |a: usize| ring_nbs(a).into_iter().filter(|&b| pos(b).is_some_and(|k| !gone(k))).collect::<Vec<_>>();
         let rest_bonds: usize = rest_atoms.iter().map(|&a| rest_nbs(a).len()).sum::<usize>() / 2;
         if rest_bonds + 1 < rest_atoms.len() + 2 {
+            return;
+        }
+        // A chain between two neighbours that have no other ring in common is one more ring fused
+        // on at the side, not a bridge: that is a fusion name's own affair.
+        let beside = |b: &(usize, usize, Vec<usize>)| {
+            let two = |k: usize| adj[k].iter().filter(|x| !gone(**x)).count() == 2;
+            adj[b.0].contains(&b.1) && two(b.0) && two(b.1)
+        };
+        if bridges.iter().any(|b| beside(b)) {
             return;
         }
         // What three bridges leave must be a fused system at all, which is quick to tell,
@@ -536,15 +590,17 @@ fn name_plain(atoms: &[usize], el: &dyn Fn(usize) -> u8, ring_nbs: &dyn Fn(usize
         for map in &pmaps {
             let label = |a: usize| map.iter().position(|&x| x == a).map(|k| ptpl.atoms[k].1.to_string());
             // Each bridge with its two locants; divalent symmetric bridges cite them in
-            // numerical order (P-25.4.3.2.1).
-            let mut cited: Vec<(&str, u32, u32, String, String)> = Vec::new();
-            for (b, w) in bridges.iter().zip(&words) {
+            // numerical order (P-25.4.3.2.1), the others in the order of their words
+            // (P-25.4.3.2.2).
+            let mut cited: Vec<(&str, u32, u32, String, String, &str)> = Vec::new();
+            for (b, (w, way)) in bridges.iter().zip(&words) {
                 let (Some(la), Some(lb)) = (label(atoms[b.0]), label(atoms[b.1])) else { return };
                 let (ka, kb) = (crate::hetero::locant_key(&la), crate::hetero::locant_key(&lb));
-                if ka <= kb {
-                    cited.push((w, ka, kb, la, lb));
+                let bare = w.trim_start_matches('(');
+                if way.unwrap_or(ka <= kb) {
+                    cited.push((bare, ka, kb, la, lb, w));
                 } else {
-                    cited.push((w, kb, ka, lb, la));
+                    cited.push((bare, kb, ka, lb, la, w));
                 }
             }
             // Bridges go in alphabetical order, like ones together (P-25.4.3.1).
@@ -572,13 +628,15 @@ fn name_plain(atoms: &[usize], el: &dyn Fn(usize) -> u8, ring_nbs: &dyn Fn(usize
                 }
                 // (The book sets "metheno" in parentheses after a multiplying prefix:
                 // "12,19:13,18-di(metheno)dinaphtho[2,3-a:2′,3′-o]pentaphene", P-25.5.3.)
-                let word = if same > 1 && cited[k].0 == "metheno" { "(metheno)".to_string() } else { cited[k].0.to_string() };
-                name.push_str(&format!("{}-{}{}", pairs.join(":"), ["", "di", "tri"][(same - 1).min(2)], word));
+                let word = if same > 1 && cited[k].0 == "metheno" { "(metheno)".to_string() } else { cited[k].5.to_string() };
+                let times = if cited[k].5.starts_with('(') { ["", "bis", "tris"] } else { ["", "di", "tri"] };
+                name.push_str(&format!("{}-{}{}", pairs.join(":"), times[(same - 1).min(2)], word));
                 k += same;
             }
             // A benzo heterocycle keeps its locants as it has them, after a hyphen:
-            // "4a,7-ethano-1-benzopyran", "3a,7a-methano-2-benzofuran" (P-25.7.1.3.3, P-31.1.4.3.4).
-            if ptpl.name.starts_with(|c: char| c.is_ascii_digit()) && ptpl.name.contains("-benzo") {
+            // "4a,7-ethano-1-benzopyran", "3a,7a-methano-2-benzofuran" (P-25.7.1.3.3, P-31.1.4.3.4),
+            // "1,5-methano-3-benzazepine".
+            if ptpl.name.starts_with(|c: char| c.is_ascii_digit()) && ptpl.name.contains("-benz") {
                 name.push('-');
                 name.push_str(ptpl.name);
             } else {

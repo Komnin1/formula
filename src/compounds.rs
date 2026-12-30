@@ -244,6 +244,7 @@ pub const MORE: &[(&str, &str)] = &[
     ("sulfolane", "O=S1(=O)CCCC1"),
     ("ethylene oxide", "C1CO1"),
     ("propylene oxide", "CC1CO1"),
+    ("hexafluoropropylene oxide", "FC1(F)OC1(F)C(F)(F)F"),
     ("epichlorohydrin", "ClCC1CO1"),
     ("caprolactam", "O=C1CCCCCN1"),
     ("gamma-butyrolactone", "O=C1CCCO1"),

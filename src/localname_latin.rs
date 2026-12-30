@@ -117,6 +117,10 @@ fn group<const L: usize>(s: &str) -> Option<String> {
     if let Some(inner) = s.strip_suffix(')').filter(|i| i.ends_with("yl") || i.ends_with("il")) {
         return Some(format!("{inner}{end})"));
     }
+    // One group for two acids: "diacétate de 1,4-phénylène", "diacetato de metileno".
+    if s.ends_with(["\0", "ylène", "ileno", "ileno"][L]) {
+        return Some(s.to_string());
+    }
     (s.ends_with("yl") || s.ends_with("il")).then(|| format!("{s}{end}"))
 }
 
@@ -223,7 +227,7 @@ fn two_classes<const L: usize>(positive: &[String], negative: &str) -> String {
         let mut s = String::new();
         for w in positive.iter().map(String::as_str).chain([negative]) {
             // "Eisen(III)-chlorid", "Natrium-3-methylbutanoat", but "Natriumacetat".
-            if !s.is_empty() && (s.ends_with(')') || !w.starts_with(|c: char| c.is_lowercase())) {
+            if !s.is_empty() && (s.ends_with(')') || w.starts_with("tert-") || !w.starts_with(|c: char| c.is_lowercase())) {
                 s.push('-');
             }
             s += w;

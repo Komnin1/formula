@@ -1207,7 +1207,7 @@ fn name_parts(comps: Vec<(Vec<usize>, Vec<usize>)>, kinds: Vec<Kind>, el: &dyn F
     // Every numbering of every component, and the order of citation it leads to. Keep the
     // first in this order: names in alphanumerical order, the lowest spiro locants in order of
     // citation, the lowest locants for replacement prefixes (P-24.5.4).
-    type Sig = (Vec<String>, Vec<String>, Vec<u32>, Vec<u32>, Vec<u32>);
+    type Sig = (Vec<String>, Vec<(String, Vec<u32>, String)>, Vec<u32>, Vec<u32>, Vec<u32>);
     type Best = (Sig, Vec<usize>, Vec<Join>, Vec<(usize, u8)>, Vec<Vec<usize>>);
     let mut best: Option<Best> = None;
     let mut combos: Vec<Vec<usize>> = vec![vec![]];
@@ -1314,7 +1314,16 @@ fn name_parts(comps: Vec<(Vec<usize>, Vec<usize>)>, kinds: Vec<Kind>, el: &dyn F
             ene_keys.sort();
             // (In the order of the names as they are written: "adamantane" for its von Baeyer name.)
             let names: Vec<String> = ids.iter().map(|&i| shown(&parts[i].comp.name)).collect();
-            let sig: Sig = (names.iter().map(|x| alpha(x)).collect(), names, spiro_keys, repl_keys, ene_keys);
+            // (Of two names with the same letters, the one whose heteroatoms have the lower set of
+            // locants: 3,1-benzoxazine before 2,3-benzoxazine, P-24.5.3.)
+            let by_locants = |x: &String| {
+                let text = x.strip_prefix('[').unwrap_or(x);
+                let k = text.find(|c: char| !(c.is_ascii_digit() || c == ',')).unwrap_or(0);
+                let mut at: Vec<u32> = text[..k].split(',').filter(|l| !l.is_empty()).map(locant_key).collect();
+                at.sort();
+                (text[k..].trim_start_matches(['-', ']']).to_string(), at, x.clone())
+            };
+            let sig: Sig = (names.iter().map(|x| alpha(x)).collect(), names.iter().map(by_locants).collect(), spiro_keys, repl_keys, ene_keys);
             match &mut best {
                 Some(b) if b.0 < sig => {}
                 Some(b) if b.0 == sig => {
@@ -1803,7 +1812,7 @@ pub fn read(s: &str) -> Vec<Reading> {
         let mut from = 0;
         for i in 0..=seps.len() {
             let to = seps.get(i).map_or(inner.len(), |x| x.0);
-            let Some((c, m, f)) = read_item(&inner[from..to], i == seps.len()) else { break };
+            let Some((c, m, f)) = inner.get(from..to).and_then(|t| read_item(t, i == seps.len())) else { break };
             if i == seps.len() {
                 full = f;
             }

@@ -314,12 +314,12 @@ fn amide_of(acid: &str) -> Option<String> {
     ending("carboxylic", "carboxamide")
         .or_else(|| ending("sulfonic", "sulfonamide"))
         .or_else(|| ending("sulfinic", "sulfinamide"))
-        .or_else(|| ending("acetic", "acetamide"))
+        .or_else(|| ["acetic", "acrylic", "propionic", "butyric", "salicylic", "nicotinic", "cinnamic"].iter().find_map(|w| ending(w, &format!("{}amide", w.strip_suffix("ic")?))))
         .or_else(|| ending("oic", "amide").filter(|_| !acid.ends_with("thioic") && !acid.ends_with("selenoic") && !acid.ends_with("telluroic")))
 }
 
 fn suffix_sites_with(name: &str, d: &Doc, sites: &[usize], halides: bool) -> Option<Vec<usize>> {
-    const PREFIXES: &[&str] = &["hydroxy", "sulfanyl", "mercapto", "selanyl", "tellanyl", "carboxy", "sulfo", "sulfino", "oxal"];
+    const PREFIXES: &[&str] = &["hydroxy", "sulfanyl", "mercapto", "selanyl", "tellanyl", "carboxy", "sulfo", "sulfino", "oxal", "phosphono", "arsono"];
     // An acid of phosphorus, arsenic, antimony or boron: the places on that atom, whatever other
     // acid group is a prefix ("hydrogen (3-carboxypropyl)phosphonate").
     let bare = name.trim_end_matches([')', ']', '}']);
@@ -521,6 +521,9 @@ fn organic_anion(s: &str) -> Option<Anion> {
     if (["silanolate", "germanolate", "stannanolate"].iter().any(|w| s_low.ends_with(w)) || s_low.contains("oxido") || s_low.contains("sulfonato") || s_low.contains("sulfinato") || s_low.contains("phosphonato") || s_low.ends_with("fluoridodithioate") || hydride_anion(&s_low)) && keep == 0 {
         let d = formats::expand_labels(&crate::names::name_to_structure(s)?);
         return Some(Anion::Organic(d, Vec::new(), 0, 0));
+    }
+    if s_low.ends_with("aminoxide") {
+        return Some(Anion::Organic(formats::expand_labels(&crate::ionwords::read(s)?), Vec::new(), 0, 0));
     }
     // The hydroxy groups of a multiplied name have all lost their hydrogen:
     // "4,4′-(propane-2,2-diyl)diphenolate" is read with its charges.
@@ -1546,7 +1549,7 @@ fn multiplied_inorganic(name: &str, n: usize) -> String {
 /// The reverse of `multiplied_anion`, for one metal: "calcium diacetate", "germanium
 /// tetraacetate", "antimony tris(3-carboxypropanoate)". The number of anions gives the metal
 /// its charge. An organic cation has the charge its name says, and the number must fit it:
-/// "1,1′-dimethyl-4,4′-bipyridine-1,1′-diium bis(tetrafluoroborate)".
+/// "1,1′-dimethyl[4,4′-bipyridine]-1,1′-diium bis(tetrafluoroborate)".
 pub(crate) fn multiplied_anion_salt(cats: &[CatWord], words: &str) -> Option<String> {
     let &[c] = cats else { return counted_ions(cats, &[words]) };
     let (z, named) = match c.cat {
@@ -1720,7 +1723,7 @@ fn name_cation(p: &Doc, q: i32) -> Option<String> {
     None
 }
 
-fn same_ion(p: &Doc, smi: &str) -> bool {
+pub(crate) fn same_ion(p: &Doc, smi: &str) -> bool {
     let Ok(t) = formats::parse_smiles(smi) else { return false };
     let n = p.atoms.len();
     let all = |d: &Doc| crate::chem::atoms_formula(d, &(0..d.atoms.len()).collect::<Vec<_>>());
@@ -1870,6 +1873,12 @@ fn name_anion(p: &Doc, q: i32) -> Option<String> {
     let other_h = |i: usize| matches!(p.atoms[i].el, 8 | 16 | 34 | 52) && p.atoms[i].charge == 0 && p.degree(i) == 1 && p.implicit_h(i) == 1;
     if (0..p.atoms.len()).any(lone_s) && ((0..p.atoms.len()).any(other_h) || p.atoms.iter().any(|a| a.el == 8 && a.charge == -1)) {
         if let Some(n) = crate::iupac::structure_to_name(p).filter(|n| n.ends_with("ate") || n.ends_with("ate)")) {
+            return Some(n);
+        }
+    }
+    // The anion of a hydroxylamine: "sodium diethylaminoxide" (P-72.2.2.2.2).
+    if q == 1 && p.atoms.iter().enumerate().any(|(i, a)| a.el == 8 && a.charge == -1 && p.neighbors(i).iter().any(|&n| p.atoms[n].el == 7 && p.atoms[n].charge == 0)) {
+        if let Some(n) = crate::ionwords::name(p) {
             return Some(n);
         }
     }

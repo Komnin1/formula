@@ -464,7 +464,7 @@ pub fn whole(name: &str) -> Option<String> {
     // An anion of the table on its own: "六氟磷酸根".
     if let Some(a) = find("anions", name) {
         // (A one-atom anion's salt word "溴化" stands alone as "溴离子".)
-        return Some(if a.ends_with('酸') { format!("{a}根") } else if let Some(h) = a.strip_suffix('化') { format!("{h}离子") } else { a.to_string() });
+        return Some(if a.ends_with(['酸', '醇', '酚']) { format!("{a}根") } else if let Some(h) = a.strip_suffix('化') { format!("{h}离子") } else { a.to_string() });
     }
     match words[..] {
         // An ending that belongs before "acid" doesn't stand alone.
@@ -489,6 +489,11 @@ fn class(words: &[&str]) -> Option<String> {
     if b == "sulfide" || b == "selenide" {
         let w = if b == "sulfide" { "硫化" } else { "硒化" };
         return first.strip_suffix('膦').map(|r| format!("{r}{w}膦"));
+    }
+    // (One group for two acids: "二乙酸亚甲基酯", "二乙酸1,4-亚苯基酯".)
+    let two_acids = a.ends_with("ylene") && b.ends_with("ate") && ["di", "bis("].iter().any(|m| b.starts_with(m));
+    if two_acids {
+        return Some(format!("{}{first}酯", acid(b)?));
     }
     if !a.ends_with("yl") {
         return None;

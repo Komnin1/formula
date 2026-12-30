@@ -2156,7 +2156,7 @@ fn fusion_name(els: &[u8], adj: &[Vec<usize>], c: &Cata) -> Vec<String> {
             let mut both: Vec<((usize, usize, Vec<String>, String), (String, String, Vec<u32>))> = descs.into_iter().zip(higher).collect();
             // A component is cited by the whole of its prefix, the ones fused onto it first
             // ("furo[2′,3′:4,5]pyrrolo[2,3-b]imidazo[4,5-e]pyrazine", P-25.3.4.2.3).
-            both.sort_by(|x, y| format!("{}{}", x.1.0, x.0.3).cmp(&format!("{}{}", y.1.0, y.0.3)).then(x.0.0.cmp(&y.0.0)));
+            both.sort_by(|x, y| citation_key(&format!("{}{}", x.1.0, x.0.3)).cmp(&citation_key(&format!("{}{}", y.1.0, y.0.3))).then(x.0.0.cmp(&y.0.0)));
             let (mut descs, higher): (Vec<_>, Vec<_>) = both.into_iter().unzip();
             // The attached components are cited in alphanumerical order (P-25.3.2.3): sorted above.
             let _ = &mut descs;
@@ -3014,7 +3014,7 @@ fn kids_text(c: &Cata, host: &Branch, map: &[usize], adj: &[Vec<usize>], depth: 
         k.extend(key);
         items.push((names, k, text, plain.then(|| hosts.clone()), (!own.is_empty()).then_some((own, hosts))));
     }
-    items.sort_by(|x, y| x.0.cmp(&y.0).then(x.1.cmp(&y.1)));
+    items.sort_by(|x, y| citation_key(&x.0).cmp(&citation_key(&y.0)).then(x.1.cmp(&y.1)));
     // Two of one name on one host are written together: "dibenzo[4,5:6,7]cycloocta". Where
     // they cite locants of their own ("dithieno[2′,3′:3,4;2″,3″:6,7]") that is not done yet.
     let mut text = String::new();
@@ -3047,6 +3047,14 @@ fn kids_text(c: &Cata, host: &Branch, map: &[usize], adj: &[Vec<usize>], depth: 
         k += same;
     }
     Some((items.iter().flat_map(|i| i.1.clone()).collect(), names, text))
+}
+
+/// What fusion prefixes are put in order by: their letters first, so that "indolo" comes before
+/// "[1,2,3]triazolo" and an indacene goes under "i"; the numbers of the heteroatoms and the
+/// italic letters only between prefixes with the same letters (P-25.3.4.2.3).
+fn citation_key(names: &str) -> (String, String) {
+    let roman = names.replace("as-indacen", "indacen").replace("s-indacen", "indacen");
+    (roman.chars().filter(char::is_ascii_alphabetic).collect(), names.to_string())
 }
 
 fn letter_char(l: usize) -> char {

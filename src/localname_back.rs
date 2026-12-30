@@ -27,7 +27,8 @@ fn cuts<'a>(w: &str, parts: &'a Parts) -> Vec<Vec<&'a str>> {
     }
     let mut out = Vec::new();
     go(w, parts, &mut Vec::new(), &mut out);
-    out.sort_by_key(|c| c.len());
+    // (A bridge, "metano&", is told from the chain by what the name reads as: it comes last.)
+    out.sort_by_key(|c| (c.iter().filter(|p| p.ends_with('&')).count(), c.len()));
     // ("phenyl" and "phen" + "yl" are one reading, "tetraphenyl" and "tetraphen(e)" + "yl" too.)
     let mut seen = std::collections::HashSet::new();
     out.retain(|c| {
@@ -74,7 +75,7 @@ pub fn pieces(s: &str, parts: &Parts) -> Vec<String> {
             for o in &out {
                 let mut t = o.clone();
                 for p in &c {
-                    t.push_str(p.trim_end_matches('$'));
+                    t.push_str(p.trim_end_matches(['$', '&']));
                 }
                 next.push(t);
             }

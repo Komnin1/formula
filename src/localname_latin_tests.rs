@@ -147,6 +147,14 @@ fn names_in_four_languages() {
         ("acetyl chloride", ["Acetylchlorid", "chlorure d’acétyle", "cloruro de acetilo", "cloreto de acetila"]),
         ("triphenylphosphine oxide", ["Triphenylphosphinoxid", "oxyde de triphénylphosphine", "óxido de trifenilfosfina", "óxido de trifenilfosfina"]),
         ("p-xylene", ["p-Xylol", "p-xylène", "p-xileno", "p-xileno"]),
+        // Retained names and classes of 0.0.210.
+        ("4′-chlorochalcone", ["4′-Chlorchalkon", "4′-chlorochalcone", "4′-clorochalcona", "4′-clorochalcona"]),
+        ("cyclohexyl thiocyanate", ["Cyclohexylthiocyanat", "thiocyanate de cyclohexyle", "tiocianato de ciclohexilo", "tiocianato de ciclo-hexila"]),
+        ("N-methylsulfamic acid", ["N-Methylsulfamidsäure", "acide N-méthylsulfamique", "ácido N-metilsulfámico", "ácido N-metilsulfâmico"]),
+        ("pyridine-3-carbothiohydrazide", ["Pyridin-3-carbothiohydrazid", "pyridine-3-carbothiohydrazide", "piridina-3-carbotiohidrazida", "piridina-3-carbotio-hidrazida"]),
+        ("tert-butyl ethaneperoxoate", ["tert-Butylethanperoxoat", "éthaneperoxoate de tert-butyle", "etanoperoxoato de terc-butilo", "etanoperoxoato de terc-butila"]),
+        ("potassium tert-butoxide", ["Kalium-tert-butoxid", "tert-butoxyde de potassium", "terc-butóxido de potasio", "terc-butóxido de potássio"]),
+        ("1,4-dihydro-1,4-methanonaphthalene", ["1,4-Dihydro-1,4-methanonaphthalin", "1,4-dihydro-1,4-méthanonaphtalène", "1,4-dihidro-1,4-metanonaftaleno", "1,4-di-hidro-1,4-metanonaftaleno"]),
         ("butane or 2-methylpropane", ["Butan oder 2-Methylpropan", "butane ou 2-méthylpropane", "butano o 2-metilpropano", "butano ou 2-metilpropano"]),
     ] {
         assert_eq!([whole::<DE>(en), whole::<FR>(en), whole::<ES>(en), whole::<PT>(en)].map(|n| n.unwrap_or_default()), local, "{en}");

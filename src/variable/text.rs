@@ -1227,7 +1227,9 @@ fn open(text: &str, deep: usize, pick: usize) -> Tried<Made> {
         let q = q + after;
         let end = level_end(text, q);
         let Some((a, token, ring)) = RING_GROUPS.iter().filter_map(|&(t, r)| Some((text[q..end].find(t)?, t, r))).min_by_key(|x| (x.0, std::cmp::Reverse(x.1.len()))) else { continue };
-        let own = format!("{}{ring}", &text[q..q + a]);
+        // ("Dichloroindolyl": "dichloro-1H-indole", with its hyphen.)
+        let joint = if ring.starts_with(|c: char| c.is_ascii_digit()) && text[q..q + a].ends_with(|c: char| c.is_ascii_lowercase() || c == ')') { "-" } else { "" };
+        let own = format!("{}{joint}{ring}", &text[q..q + a]);
         let rest = format!("{}{RING_YL}{}", &text[..q], &text[q + a + token.len()..]);
         let Some(rest) = whole(&rest, deep) else { continue };
         let Some(part) = ring_part(&own, deep) else { continue };

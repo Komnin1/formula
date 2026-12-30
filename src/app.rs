@@ -1154,7 +1154,7 @@ impl App {
                 cdx::read_cdxml(text).ok()
             } else {
                 formats::parse_smiles(text).ok().or_else(|| {
-                    names::typed_name(text).map_err(|open| open_place = open).ok()
+                    crate::apart::typed_name(text).map_err(|open| open_place = open).ok()
                 })
             }
         });
@@ -1962,12 +1962,8 @@ impl App {
             }
             parts.push(chem::formula_string(&formula, charge));
             let ion = chem::ms_ion(&formula, charge);
-            let english = if f.len() <= 60 { names::structure_names(&sub) } else { (None, None) };
             // The report has the English name, the panels the one in the language chosen.
-            let names_of = match crate::localname::current() {
-                Some(g) if f.len() <= 60 => crate::localname::names(Some(g), || names::structure_names(&sub)),
-                _ => english.clone(),
-            };
+            let (english, names_of) = if f.len() <= 60 { crate::apart::structure_names(&sub) } else { Default::default() };
             lines.push(FragmentInfo {
                 mz: chem::isotope_pattern(&ion.formula, ion.charge),
                 ion_formula: chem::formula_string(&ion.formula, ion.charge),
@@ -1996,8 +1992,12 @@ impl App {
             // Then whatever else names the parts together: a complex with ferrocenyl ligands,
             // "zinc chloride—ethanol (1/1)". Each compound with the words that belong to it:
             // "rac-… chloride".
-            let local = |x: &Doc| crate::localname::one(crate::localname::current(), || names::name_together(x));
-            crate::relative::joint_name(&self.doc, &frags, &words, &names::name_together, &local)
+            let doc = self.doc.clone();
+            let work = move || {
+                let local = |x: &Doc| crate::localname::one(crate::localname::current(), || names::name_together(x));
+                crate::relative::joint_name(&doc, &frags, &words, &names::name_together, &local)
+            };
+            crate::apart::apart(crate::apart::LIMIT, work).flatten()
         } else {
             None
         };
@@ -3355,7 +3355,7 @@ impl App {
         let r = ui.add(egui::TextEdit::singleline(&mut self.name_input).hint_text(tr("name")).desired_width(f32::INFINITY));
         let go = ui.button(tr("Insert Structure")).clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)));
         if go && !self.name_input.trim().is_empty() {
-            match names::typed_name(&self.name_input).or_else(|e| parse_alkane_name(&self.name_input).ok_or(e)) {
+            match crate::apart::typed_name(&self.name_input).or_else(|e| parse_alkane_name(&self.name_input).ok_or(e)) {
                 Ok(d) => {
                     let n = self.name_input.clone();
                     let open = crate::variable::any(&d);

@@ -66,12 +66,14 @@ type Rule = fn(&str) -> Option<String>;
 const RULES: &[Rule] = &[
     inverted,
     crate::readusual::whole,
+    crate::oldwords::said,
     crate::readorder::number_last,
     phenylazo,
     ring_yl,
     link_places,
     link_ylidenes,
     bridge_first,
+    |n| by_word(n, tert_butane),
     |n| by_word(n, alkylamine),
     crate::readusual::acids,
     dihalide,
@@ -1525,6 +1527,26 @@ fn first_carbon_groups(name: &str) -> Option<String> {
             continue;
         }
         return Some(format!("{}({})methyl{}", &name[..i + 1], &name[i + 1..i + 1 + h.len()], &name[end..]));
+    }
+    None
+}
+
+/// "tert-butanethiol", "N-benzylidene-tert-butanesulfinamide", "tert-butylsulfonamide": the
+/// branched chain by its numbers, "2-methylpropane-2-sulfinamide".
+fn tert_butane(w: &str) -> Option<String> {
+    let low = w.to_ascii_lowercase();
+    for start in ["tert-", "t-"] {
+        for (word, suffix) in [("butanethiol", "thiol"), ("butanesulf", "sulf"), ("butaneselen", "selen"), ("butylsulfinamide", "sulfinamide"), ("butylsulfonamide", "sulfonamide")] {
+            let Some(k) = low.find(&format!("{start}{word}")) else { continue };
+            let (before, tail) = (&w[..k], &w[k + start.len() + word.len()..]);
+            // (Not on the nitrogen atom, "N-tert-butylsulfonamide", nor inside a longer word.)
+            let apart = before.is_empty()
+                || before.ends_with(['(', '[', '{'])
+                || before.strip_suffix('-').is_some_and(|b| b.ends_with(|c: char| c.is_ascii_lowercase() || matches!(c, ')' | ']' | '}')));
+            if apart && (word.starts_with("butane") || tail.is_empty()) {
+                return Some(format!("{before}2-methylpropane-2-{suffix}{tail}"));
+            }
+        }
     }
     None
 }

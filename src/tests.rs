@@ -15,9 +15,9 @@ fn interior_atoms_of_a_fused_system_are_numbered_by_distance() {
     // with them as well.
     for (name, smiles, given) in [
         ("2a,2a\u{b9},3,4,5,5a,6,7a-octahydro-2H-furo[2,3,4-cd][2]benzofuran", "O1C2OCC3CCCC(C1)C23", "octahydro-2H-furo[2,3,4-cd][2]benzofuran"),
-        ("3,3a,3a\u{b9},4,5,6,8,9,10,10a-decahydro-1H,2H-pyrido[3,2,1-ij][1,6]naphthyridine", "C1NCC2CCCN3CCCC1C23", "decahydro-1H,2H-pyrido[3,2,1-ij][1,6]naphthyridine"),
+        ("3,3a,3a\u{b9},4,5,6,8,9,10,10a-decahydro-1H,2H-pyrido[3,2,1-ij][1,6]naphthyridine", "C1NCC2CCCN3CCCC1C23", "decahydro-1H,4H-pyrido[3,2,1-ij][1,6]naphthyridine"),
         ("2a,2a\u{b9},3,5a,6,7a-hexahydro-2H-furo[2,3,4-cd][2]benzofuran", "O1C2OCC3CC=CC(C1)C23", ""),
-        ("3,3a,3a\u{b9},4,5,6,10,10a-octahydro-1H,2H-pyrido[3,2,1-ij][1,6]naphthyridine", "C1NCC2CC=CN3CCCC1C23", ""),
+        ("3,3a,3a\u{b9},4,5,6,10,10a-octahydro-1H,2H-pyrido[3,2,1-ij][1,6]naphthyridine", "C1NCC2CC=CN3CCCC1C23", "2,3,3a,3a\u{b9},5,6,10,10a-octahydro-1H,4H-pyrido[3,2,1-ij][1,6]naphthyridine"),
     ] {
         let want = crate::formats::expand_labels(&crate::formats::parse_smiles(smiles).unwrap());
         for read in [name, given] {
@@ -334,7 +334,7 @@ fn ions_of_hydrides_and_groups_follow_p72_and_p73() {
         ("CC=[N-]", "ethaniminide"),
         ("[S-]C1=CC=CC=C1", "benzenethiolate"),
         ("[Se-]C1=CC=CC=C1", "benzeneselenolate"),
-        ("[O-]C1=CC=CC=C1", "phenolate"),
+        ("[O-]C1=CC=CC=C1", "phenoxide"),
         ("CC([O-])C", "propan-2-olate"),
         ("[NH-]CC[NH-]", "ethane-1,2-bis(aminide)"),
         ("[S-]C1=CC=CC=C1[S-]", "benzene-1,2-bis(thiolate)"),
@@ -600,7 +600,7 @@ fn ring_assemblies_are_named_as_p28_has_them() {
         ("CNc1ccc(cc1)-c1ccc(N)cc1", "N⁴-methyl[1,1′-biphenyl]-4,4′-diamine"),
         ("CNc1ccc(cc1)-c1ccc(NC)cc1", "N⁴,N⁴′-dimethyl[1,1′-biphenyl]-4,4′-diamine"),
         // Charges on the two rings: the assembly's own suffix (paraquat).
-        ("C[n+]1ccc(cc1)-c1cc[n+](C)cc1", "1,1′-dimethyl-4,4′-bipyridine-1,1′-diium"),
+        ("C[n+]1ccc(cc1)-c1cc[n+](C)cc1", "1,1′-dimethyl[4,4′-bipyridine]-1,1′-diium"),
     ] {
         let d = formats::expand_labels(&formats::parse_smiles(smiles).unwrap());
         assert_eq!(names::structure_names(&d).0.as_deref(), Some(name), "{smiles}");
@@ -886,8 +886,8 @@ fn onium_ions_on_heteroatom_chains_follow_p73_1_1_2() {
     for (smiles, name) in [
         ("CS[S+](SC)C", "1,2,3-trimethyltrisulfan-2-ium"),
         ("ClP([P+](C)(C)C)Cl", "2,2-dichloro-1,1,1-trimethyldiphosphan-1-ium"),
-        ("C[N+](=[N+](C)C)C", "1,1,2,2-tetramethyldiazene-1,2-diium"),
-        ("CN([N+](C)(C)C)C", "1,1,1,2,2-pentamethylhydrazin-1-ium"),
+        ("C[N+](=[N+](C)C)C", "tetramethyldiazene-1,2-diium"),
+        ("CN([N+](C)(C)C)C", "pentamethylhydrazinium"),
         ("C[NH2+]NC1=CC=CC=C1", "1-methyl-2-phenylhydrazin-1-ium"),
         ("C(C1=CC=CC=C1)(=O)O[OH2+]", "2-benzoyldioxidan-1-ium"),
         // The chains themselves, which the book names the same way (P-68.3.1).
@@ -3743,7 +3743,7 @@ fn heteroatom_chains_follow_iupac_2013() {
         ("ClC[SiH2]C", "(chloromethyl)(methyl)silane"),
         ("CC(C)(C)[Si](C)(C)OCC", "tert-butyl(ethoxy)di(methyl)silane"),
         ("C[Si](C)(C)Oc1ccccc1", "trimethyl(phenoxy)silane"),
-        ("CO[Si](OC)(OC)OC", "tetramethoxysilane"),
+        ("CO[Si](OC)(OC)OC", "tetramethyl silicate"),
         // the same groups as substituent prefixes
         ("C[Si](C)(C)CCO", "2-(trimethylsilyl)ethan-1-ol"),
         ("C[Si](Cl)(Cl)CCO", "2-[dichloro(methyl)silyl]ethan-1-ol"),
@@ -3841,7 +3841,7 @@ fn acyl_prefixes_of_the_chalcogen_acids() {
         ("C(C)(=S)Cl", "ethanethioyl chloride"),
         ("C(C)(=S)NC(C)=S", "N-(ethanethioyl)ethanethioamide"),
         ("C(N)(=S)NCCC(=O)O", "3-(carbamothioylamino)propanoic acid"),
-        ("C(/C1=CC=CC=C1)=N\\NC(=S)NN", "(1E)-1-benzylidene-2-(hydrazinecarbothioyl)hydrazine"),
+        ("C(/C1=CC=CC=C1)=N\\NC(=S)NN", "(2E)-2-benzylidenehydrazine-1-carbothiohydrazide"),
         // A cyano group on the carbon is named with an infix in the acid's name, which this
         // namer does not write, so the group keeps its substituted-hydride name.
         ("CCOC(=O)C1=CC=CC(NC(=S)C#N)=C1", "ethyl 3-(carbonocyanidothioylamino)benzoate"),
@@ -5432,7 +5432,7 @@ fn hydrazone_prefixes_leave_out_the_locant_they_do_not_need() {
         ("C1(=CC=CC=C1)NN=C1CCC(CC1)C(=O)O", "4-(phenylhydrazinylidene)cyclohexane-1-carboxylic acid"),
         ("CC(C)=NNC1=C(C(=O)O)C=CC=C1", "2-[(propan-2-ylidene)hydrazinyl]benzoic acid"),
         ("CC(C)=NN=C1CCC(CC1)C(=O)O", "4-[(propan-2-ylidene)hydrazinylidene]cyclohexane-1-carboxylic acid"),
-        ("CN(N=CC1=CC=CC=N1)C", "2-{[(\u{39e})-2,2-dimethylhydrazinylidene]methyl}pyridine"),
+        ("CN(N=CC1=CC=CC=N1)C", "2-{[(\u{39e})-dimethylhydrazinylidene]methyl}pyridine"),
     ];
     for (smi, want) in cases {
         assert_eq!(name(smi), want, "{smi}");
@@ -6518,7 +6518,10 @@ fn italic_letters_of_names() {
 #[ignore]
 fn dump_names() {
     let Some(out) = std::env::var_os("FORMULA_NAMES_OUT") else { return };
-    let mut smiles: Vec<String> = crate::names::all_names().map(|(_, s)| s.to_string()).collect();
+    // (A run in parts leaves the app's own list to one of them, and no language names each
+    // structure once instead of twice.)
+    let own = std::env::var_os("FORMULA_SMILES_ONLY").is_none();
+    let mut smiles: Vec<String> = crate::names::all_names().filter(|_| own).map(|(_, s)| s.to_string()).collect();
     if let Some(f) = std::env::var_os("FORMULA_SMILES_IN") {
         smiles.extend(std::fs::read_to_string(f).unwrap().lines().map(str::to_string));
     }
@@ -6528,7 +6531,7 @@ fn dump_names() {
         let Ok(d) = formats::parse_smiles(&s) else { continue };
         let Ok((i, t)) = std::panic::catch_unwind(|| crate::names::structure_names(&d)) else { continue };
         let g = std::env::var("FORMULA_NAMES_LANG").ok().and_then(|c| crate::localname::grammar(&c));
-        let (li, lt) = crate::localname::names(g, || crate::names::structure_names(&d));
+        let (li, lt) = if g.is_some() { crate::localname::names(g, || crate::names::structure_names(&d)) } else { (None, None) };
         text += &format!("{}\t{}\t{}\t{}\t{}\n", s, i.unwrap_or_default(), t.unwrap_or_default(), li.unwrap_or_default(), lt.unwrap_or_default());
     }
     std::fs::write(out, text).unwrap();
@@ -7960,8 +7963,8 @@ fn usual_names_the_review_found_misread() {
         ("N1,N1'-(ethane-1,2-diyl)bis(N2,N2-dimethylethane-1,2-diamine)", "N²,N²′-(ethane-1,2-diyl)bis(N¹,N¹-dimethylethane-1,2-diamine)"),
         ("2,2'-bi(1H-indole)", "1H,1′H-2,2′-biindole"),
         ("3,3'-bi(1H-indole)", "1H,1′H-3,3′-biindole"),
-        ("1,1'-diethyl-4,4'-bipyridinium dichloride", "1,1′-diethyl-4,4′-bipyridine-1,1′-diium dichloride"),
-        ("1,1'-dibenzyl-4,4'-bipyridinium dibromide", "1,1′-dibenzyl-4,4′-bipyridine-1,1′-diium dibromide"),
+        ("1,1'-diethyl-4,4'-bipyridinium dichloride", "1,1′-diethyl[4,4′-bipyridine]-1,1′-diium dichloride"),
+        ("1,1'-dibenzyl-4,4'-bipyridinium dibromide", "1,1′-dibenzyl[4,4′-bipyridine]-1,1′-diium dibromide"),
         ("potassium trimethylsilanolate", "potassium trimethylsilanolate"),
         ("sodium triethylsilanolate", "sodium triethylsilanolate"),
         ("[(1R,2S)-cyclohexane-1,2-diyl]bis(diphenylphosphane)", "[(1R,2S)-cyclohexane-1,2-diyl]bis(diphenylphosphane)"),
@@ -7989,12 +7992,12 @@ fn usual_names_the_review_found_misread() {
         ("aminohexanoic acid", "6-aminohexanoic acid"),
         ("3-aminopropyltriethoxysilane", "3-(triethoxysilyl)propan-1-amine"),
         ("3-chloropropyltrimethoxysilane", "(3-chloropropyl)tri(methoxy)silane"),
-        ("N'-(propan-2-ylidene)-4-methylbenzenesulfonohydrazide", "1-(4-methylbenzene-1-sulfonyl)-2-(propan-2-ylidene)hydrazine"),
-        ("N'-benzylidene-4-methylbenzenesulfonohydrazide", "(1Ξ)-1-benzylidene-2-(4-methylbenzene-1-sulfonyl)hydrazine"),
-        ("tert-butyl furan-2-carboperoxoate", "2-[(tert-butylperoxy)carbonyl]furan"),
-        ("tert-butyl perbenzoate", "[(tert-butylperoxy)carbonyl]benzene"),
-        ("tert-butyl peroxybenzoate", "[(tert-butylperoxy)carbonyl]benzene"),
-        ("tert-butyl peracetate", "2-(acetylperoxy)-2-methylpropane"),
+        ("N'-(propan-2-ylidene)-4-methylbenzenesulfonohydrazide", "4-methyl-N′-(propan-2-ylidene)benzene-1-sulfonohydrazide"),
+        ("N'-benzylidene-4-methylbenzenesulfonohydrazide", "N′-[(Ξ)-benzylidene]-4-methylbenzene-1-sulfonohydrazide"),
+        ("tert-butyl furan-2-carboperoxoate", "tert-butyl furan-2-carboperoxoate"),
+        ("tert-butyl perbenzoate", "tert-butyl benzenecarboperoxoate"),
+        ("tert-butyl peroxybenzoate", "tert-butyl benzenecarboperoxoate"),
+        ("tert-butyl peracetate", "tert-butyl ethaneperoxoate"),
         ("N,N-dimethylmethaniminium iodide", "N,N-dimethylmethaniminium iodide"),
         ("N-(chloromethylene)-N-methylmethanaminium chloride", "(chloromethylidene)di(methyl)azanium chloride"),
         ("trimethylsilyldiazomethane", "(diazomethyl)tri(methyl)silane"),
@@ -8009,11 +8012,11 @@ fn usual_names_the_review_found_misread() {
         ("N1,N1'-(ethane-1,2-diyl)bis(N2-methylethane-1,2-diamine)", "N¹,N¹′-(ethane-1,2-diyl)bis(N²-methylethane-1,2-diamine)"),
         ("N1,N1'-(propane-1,3-diyl)bis(propane-1,3-diamine)", "N¹,N¹′-(propane-1,3-diyl)di(propane-1,3-diamine)"),
         ("N,N'-(ethane-1,2-diyl)bis(N',N'-dimethylethane-1,2-diamine)", "N²,N²′-(ethane-1,2-diyl)bis(N¹,N¹-dimethylethane-1,2-diamine)"),
-        ("N1-chloro-N2,N2-dimethylethane-1,2-diamine", "N²-chloro-N¹,N¹-dimethylethane-1,2-diamine"),
-        ("N1-bromo-N2,N2-dimethylethane-1,2-diamine", "N²-bromo-N¹,N¹-dimethylethane-1,2-diamine"),
-        ("N1-bromo-N2-methylethane-1,2-diamine", "N¹-bromo-N²-methylethane-1,2-diamine"),
-        ("N-bromo-N',N'-dimethylethane-1,2-diamine", "N²-bromo-N¹,N¹-dimethylethane-1,2-diamine"),
-        ("n¹-bromo-n²,n²-dimethylethane-1,2-diamine", "N²-bromo-N¹,N¹-dimethylethane-1,2-diamine"),
+        ("N1-chloro-N2,N2-dimethylethane-1,2-diamine", "[2-(dimethylamino)ethyl]hypochlorous amide"),
+        ("N1-bromo-N2,N2-dimethylethane-1,2-diamine", "[2-(dimethylamino)ethyl]hypobromous amide"),
+        ("N1-bromo-N2-methylethane-1,2-diamine", "[2-(methylamino)ethyl]hypobromous amide"),
+        ("N-bromo-N',N'-dimethylethane-1,2-diamine", "[2-(dimethylamino)ethyl]hypobromous amide"),
+        ("n¹-bromo-n²,n²-dimethylethane-1,2-diamine", "[2-(dimethylamino)ethyl]hypobromous amide"),
         ("2-(4-fluorophenyl)acetophenone", "2-(4-fluorophenyl)-1-phenylethan-1-one"),
         ("2-(4-methoxyphenyl)acetophenone", "2-(4-methoxyphenyl)-1-phenylethan-1-one"),
         ("2-phenylacetophenone", "1,2-diphenylethan-1-one"),
@@ -8060,7 +8063,7 @@ fn ring_assemblies_without_their_hydrogen() {
         ("2,2'-dibromo-6,6'-bipyridine", "6,6′-dibromo-2,2′-bipyridine"),
         ("6,6'-dimethyl-2,2'-bipyridine", "6,6′-dimethyl-2,2′-bipyridine"),
         ("5,5'-dibromo-2,2'-bithiophene", "5,5′-dibromo-2,2′-bithiophene"),
-        ("2,2'-dimethyl-4,4'-bithiazole", "2,2′-dimethyl-4,4′-bi(1,3-thiazole)"),
+        ("2,2'-dimethyl-4,4'-bithiazole", "2,2′-dimethyl-4,4′-bi-1,3-thiazole"),
         ("5-bromo-2,2'-bithiophene", "5-bromo-2,2′-bithiophene"),
         ("2,2'-dimethoxy-1,1'-binaphthalene", "2,2′-dimethoxy-1,1′-binaphthalene"),
         ("5,5'-bi-1H-tetrazole", "1H,1′H-5,5′-bitetrazole"),
@@ -8077,15 +8080,15 @@ fn ring_assemblies_without_their_hydrogen() {
         ("2,3'-bithiophene", "2,3′-bithiophene"),
         ("5'-bromo-2,3'-bithiophene", "5′-bromo-2,3′-bithiophene"),
         ("4'-methyl-2,2':6',2''-terpyridine", "2⁴-methyl-1²,2²:2⁶,3²-terpyridine"),
-        ("2,2'-bi(1,3-benzothiazole)", "2,2′-bi(1,3-benzothiazole)"),
-        ("2,2'-bi-1,3-benzoxazole", "2,2′-bi(1,3-benzoxazole)"),
-        ("2,2'-bibenzothiazole", "2,2′-bi(1,3-benzothiazole)"),
-        ("3,3'-bi-2H-chromene", "2H,2′H-3,3′-bi(1-benzopyran)"),
+        ("2,2'-bi(1,3-benzothiazole)", "2,2′-bi-1,3-benzothiazole"),
+        ("2,2'-bi-1,3-benzoxazole", "2,2′-bi-1,3-benzoxazole"),
+        ("2,2'-bibenzothiazole", "2,2′-bi-1,3-benzothiazole"),
+        ("3,3'-bi-2H-chromene", "2H,2′H-3,3′-bi-1-benzopyran"),
         ("4,4'-bipiperidine", "4,4′-bipiperidine"),
         ("1,1'-bipyrrole", "1,1′-bipyrrole"),
         ("1,1'-bi(1H-pyrrole)", "1,1′-bipyrrole"),
-        ("2,2'-bithiazole", "2,2′-bi(1,3-thiazole)"),
-        ("3,3'-bi(1,2,4-triazole)", "1H,1′H-3,3′-bi(1,2,4-triazole)"),
+        ("2,2'-bithiazole", "2,2′-bi-1,3-thiazole"),
+        ("3,3'-bi(1,2,4-triazole)", "1H,1′H-3,3′-bi-1,2,4-triazole"),
     ] {
         assert_eq!(own(written), iupac, "{written}");
     }
@@ -8108,8 +8111,8 @@ fn multiplied_units_and_metals_read() {
         ("4,4'-sulfonylbis(methylbenzene)", "1,1′-sulfonylbis(4-methylbenzene)"),
         ("(E)-4,4'-(ethene-1,2-diyl)bis(methoxybenzene)", "1,1′-[(1E)-ethene-1,2-diyl]bis(4-methoxybenzene)"),
         ("4,4'-oxybis(methoxybenzene)", "1,1′-oxybis(4-methoxybenzene)"),
-        ("2,2'-bi-1,3-benzoxazole", "2,2′-bi(1,3-benzoxazole)"),
-        ("4,4'-bi-1,2,4-triazole", "4,4′-bi(1,2,4-triazole)"),
+        ("2,2'-bi-1,3-benzoxazole", "2,2′-bi-1,3-benzoxazole"),
+        ("4,4'-bi-1,2,4-triazole", "4,4′-bi-1,2,4-triazole"),
         ("3,3'-methylenebis(nitrobenzene)", "1,1′-methylenebis(3-nitrobenzene)"),
         ("2,2'-disulfanediylbis(nitrobenzene)", "1,1′-disulfanediylbis(2-nitrobenzene)"),
         ("4,4'-methylenebis(N,N-dimethylaniline)", "4,4′-methylenebis(N,N-dimethylaniline)"),
@@ -8814,7 +8817,7 @@ fn names_of_published_compound_classes() {
         ("[O-]S(=O)(=O)CCC[n+]1ccccc1", "3-(pyridin-1-ium-1-yl)propane-1-sulfonate"),
         // Paraquat: the two pyridine rings are a ring assembly, which the name takes as its
         // parent, and the charges are the assembly's own suffix (P-28.2.1, P-73.2.1).
-        ("C[n+]1ccc(cc1)-c1cc[n+](C)cc1", "1,1′-dimethyl-4,4′-bipyridine-1,1′-diium"),
+        ("C[n+]1ccc(cc1)-c1cc[n+](C)cc1", "1,1′-dimethyl[4,4′-bipyridine]-1,1′-diium"),
         ("C[N+](C)(C)CC(=O)[O-]", "(trimethylazaniumyl)acetate"),
         ("NC(=[NH2+])Nc1ccccc1.[Cl-]", "N-phenylguanidinium chloride"),
         ("[Br-].C[S+](CC(=O)C1=CC=CC=C1)C", "dimethyl(2-oxo-2-phenylethyl)sulfanium bromide"),
@@ -8843,10 +8846,10 @@ fn names_of_published_compound_classes() {
         ("C1CSC2=[N+]1C=CC=C2.[Br-]", "2,3-dihydro-4\u{3bb}\u{2075}-[1,3]thiazolo[3,2-a]pyridin-4-ylium bromide"),
         ("Cn1cc[n+]2ccccc12.[Br-]", "1-methyl-1H-4\u{3bb}\u{2075}-imidazo[1,2-a]pyridin-4-ylium bromide"),
         ("ONC(=N)c1ccccc1", "N-hydroxybenzenecarboximidamide"),
-        ("ClNc1ccccc1", "N-chloroaniline"),
+        ("ClNc1ccccc1", "phenylhypochlorous amide"),
         // The hydrazine is the parent, benzene being a carbocycle (P-44.1.2.2); the PIN
         // "benzenesulfonohydrazide" needs a suffix the namer has not got yet.
-        ("NNS(=O)(=O)c1ccccc1", "(benzenesulfonyl)hydrazine"),
+        ("NNS(=O)(=O)c1ccccc1", "benzenesulfonohydrazide"),
         ("CS(C)(=O)=CC(=O)c1ccccc1", "2-[dimethyl(oxo)-λ⁶-sulfanylidene]-1-phenylethan-1-one"),
         ("OC(=O)CCC(=NS(=O)(=O)C)C", "4-[(methanesulfonyl)imino]pentanoic acid"),
         ("c1ccccc1Cn1cc(CCC)c(I)n1", "1-benzyl-3-iodo-4-propyl-1H-pyrazole"),
@@ -8858,7 +8861,7 @@ fn names_of_published_compound_classes() {
         // "N-(trimethylsilyl)aniline" as well.)
         ("C[Si](C)(C)Nc1ccccc1", "1,1,1-trimethyl-N-phenylsilanamine"),
         ("c1ccc(cc1)-c1c2ccc(n2)c(-c2ccccc2)c2ccc([nH]2)c(-c2ccccc2)c2ccc(n2)c(-c2ccccc2)c2ccc1[nH]2", "5,10,15,20-tetraphenyl-21H,23H-porphyrin"),
-        ("CCSC(N)=[NH2+].[Br-]", "[amino(ethylsulfanyl)methylidene]azanium bromide"),
+        ("CCSC(N)=[NH2+].[Br-]", "S-ethylthiouronium bromide"),
         ("CCOC(=S)[S-].[K+]", "potassium O-ethyl carbonodithioate"),
         ("CCOP(OCC)OCC", "triethyl phosphite"),
         ("c1ccccc1P(c1ccccc1)(c1ccccc1)=NC(=O)c1ccccc1", "N-(triphenyl-λ⁵-phosphanylidene)benzamide"),
@@ -8882,7 +8885,7 @@ fn names_of_published_compound_classes() {
         ("Cl[Au-2]=C1N(C)C=CN1C", "chlorido(1,3-dimethyl-1,3-dihydro-2H-imidazol-2-ylidene)gold(I)"),
         ("c1ccccc1[Hg]Cl", "chlorido(phenyl)mercury(II)"),
         ("Cc1ccc(cc1)[N+]#N.[Cl-]", "4-methylbenzene-1-diazonium chloride"),
-        ("CS(=O)(=O)[N-]S(=O)(=O)C.[Na+]", "sodium bis(methanesulfonyl)azanide"),
+        ("CS(=O)(=O)[N-]S(=O)(=O)C.[Na+]", "sodium di(methanesulfonyl)azanide"),
         ("CS(=O)(=O)NS(=O)(=O)C", "N-(methanesulfonyl)methanesulfonamide"),
         ("F[B-](F)(F)c1ccccc1.[K+]", "potassium trifluoro(phenyl)boranuide"),
         // The preferred name of a ring B⁻ carries the "uide" suffix, not the "boranuida"
@@ -8914,7 +8917,7 @@ fn names_of_published_compound_classes() {
         ("CC(=O)[C-]1C=CC=C1.CC(=O)[C-]1C=CC=C1.[Fe+2]", "1-(1′-acetylferrocen-1-yl)ethan-1-one"),
         ("N1=C(C=CC2=CC=CC=C12)[C-]1C=CC=C1.OC(C)[C-]1C=CC=C1.[Fe+2]", "1-[1′-(quinolin-2-yl)ferrocen-1-yl]ethan-1-ol"),
         ("c1ccc2c(c1)C#Cc1ccccc1C2", "tricyclo[9.4.0.0³,⁸]pentadeca-1(15),3,5,7,11,13-hexaen-9-yne"),
-        ("C1CC2CCC1C#C2", "bicyclo[2.2.2]oct-7-yne"),
+        ("C1CC2CCC1C#C2", "bicyclo[2.2.2]oct-2-yne"),
         ("[2H]C(Cl)(Cl)Cl", "trichloro(²H₁)methane"),
         ("[2H]C1(CCCCCCCCCCCCC)CO1", "2-tridecyl(2-²H)oxirane"),
         ("[2H]C([2H])([2H])O", "(²H₃)methanol"),
@@ -10238,7 +10241,7 @@ fn parent_hydrides_without_carbon_are_named_and_read() {
         ("[TeH][TeH]", "ditellane"),
         ("OOO", "trioxidane"),
         ("NNN", "triazane"),
-        ("NN=N", "(1Ξ)-triaz-1-ene"),
+        ("NN=N", "triazene"),
         ("N=NN=N", "(1Ξ,3Ξ)-tetraaza-1,3-diene"),
         ("PP=P", "(1Ξ)-triphosph-1-ene"),
         ("[SiH3][SiH3]", "disilane"),
@@ -12329,7 +12332,7 @@ fn greek_letters_on_chain_acids() {
         ("ethyl α-bromoisobutyrate", "ethyl 2-bromo-2-methylpropanoate"),
         ("β-aminopropionitrile", "3-aminopropanenitrile"),
         ("3-phenylbutyric acid", "3-phenylbutanoic acid"),
-        ("2-methylsuccinic acid", "2-methylbutanedioic acid"),
+        ("2-methylsuccinic acid", "methylbutanedioic acid"),
         ("5-aminolevulinic acid", "5-amino-4-oxopentanoic acid"),
     ] {
         assert_eq!(name(written), want, "{written}");
@@ -12756,7 +12759,7 @@ fn names_in_common_use_are_read() {
         ("piperazine 2HCl", "piperazine dihydrochloride"),
         ("pyridine·HCl", "pyridine hydrochloride"),
         ("benzylamine TFA salt", "phenylmethanaminium trifluoroacetate"),
-        ("tosyl hydrazide", "(4-methylbenzene-1-sulfonyl)hydrazine"),
+        ("tosyl hydrazide", "4-methylbenzene-1-sulfonohydrazide"),
         ("benzoyl hydrazine", "benzohydrazide"),
         // A xanthine that leaves its hydro prefixes unsaid.
         ("ethyl 2-(1,3-dimethyl-2,6-dioxopurin-7-yl)acetate", "ethyl (1,3-dimethyl-2,6-dioxo-2,3,6,7-tetrahydro-1H-purin-7-yl)acetate"),
@@ -13170,7 +13173,7 @@ fn assemblies_of_three_and_more_rings() {
         // "tert-butyl" after a raised figure is no row of rings.
         ("N³-tert-butylquinoline-3,4-diamine", "N³-tert-butylquinoline-3,4-diamine"),
         ("1⁴-tert-butyl-1¹,2¹:2⁴,3¹-terphenyl", "1⁴-tert-butyl-1¹,2¹:2⁴,3¹-terphenyl"),
-        ("N,N'-diethyloxalamide", "N¹,N²-diethylethanediamide"),
+        ("N,N'-diethyloxalamide", "N¹,N²-diethyloxamide"),
         ("N,N'-diphenyladipamide", "N¹,N⁶-diphenylhexanediamide"),
         ("N-methyl-N'-phenylfumaramide", "(2E)-N¹-methyl-N⁴-phenylbut-2-enediamide"),
         ("2,2'-[1,1'-biphenyl]-3,3'-diylbis[1,3-dioxolane]", "2,2′-([1,1′-biphenyl]-3,3′-diyl)bis(1,3-dioxolane)"),
@@ -13477,7 +13480,7 @@ fn anions_of_organic_polycations_are_counted() {
     for (smi, want) in [
         ("C[N+](C)(C)CC[N+](C)(C)C.[Br-].[Br-]", "N¹,N¹,N¹,N²,N²,N²-hexamethylethane-1,2-bis(aminium) dibromide"),
         ("[NH3+]CC[NH3+].[O-]C(C)=O.[O-]C(C)=O", "ethane-1,2-bis(aminium) diacetate"),
-        ("C[n+]1ccc(cc1)-c1cc[n+](C)cc1.F[B-](F)(F)F.F[B-](F)(F)F", "1,1′-dimethyl-4,4′-bipyridine-1,1′-diium bis(tetrafluoroborate)"),
+        ("C[n+]1ccc(cc1)-c1cc[n+](C)cc1.F[B-](F)(F)F.F[B-](F)(F)F", "1,1′-dimethyl[4,4′-bipyridine]-1,1′-diium bis(tetrafluoroborate)"),
         ("[NH3+]CC[NH3+].OS(=O)(=O)[O-].OS(=O)(=O)[O-]", "ethane-1,2-bis(aminium) bis(hydrogen sulfate)"),
         ("[NH3+]c1cc([NH3+])cc([NH3+])c1.[Br-].[Br-].[Br-]", "benzene-1,3,5-tris(aminium) tribromide"),
         // One formula unit is named, however many are drawn, and one anion needs no number.
@@ -13989,8 +13992,8 @@ fn anions_on_one_of_several_charged_rings() {
         ("[O-]C(=O)CC[n+]1cccc(c1)C(=O)[O-].[Na+]", "sodium 1-(2-carboxylatoethyl)pyridin-1-ium-3-carboxylate"),
         ("[O-]S(=O)(=O)CCC[N+]1=C(C)C(C)(C)c2cc(S(=O)(=O)[O-])ccc12.[K+]", "potassium 2,3,3-trimethyl-1-(3-sulfonatopropyl)-3H-indol-1-ium-5-sulfonate"),
         ("[O-]C(=O)C[N+](C)(C)CC(=O)[O-].[Na+]", "sodium [(carboxylatomethyl)di(methyl)azaniumyl]acetate"),
-        ("[O-]C(=O)CC([NH3+])C(=O)[O-].[K+]", "potassium 2-azaniumylbutanedioate"),
-        ("[O-]C(=O)CC([NH3+])C(=O)[O-].[O-]C(=O)CC([NH3+])C(=O)[O-].[Ca+2]", "calcium bis(2-azaniumylbutanedioate)"),
+        ("[O-]C(=O)CC([NH3+])C(=O)[O-].[K+]", "potassium azaniumylbutanedioate"),
+        ("[O-]C(=O)CC([NH3+])C(=O)[O-].[O-]C(=O)CC([NH3+])C(=O)[O-].[Ca+2]", "calcium bis(azaniumylbutanedioate)"),
     ] {
         let d = formats::expand_labels(&formats::parse_smiles(smiles).unwrap());
         assert_eq!(names::structure_names(&d).0.as_deref(), Some(want), "{smiles}");

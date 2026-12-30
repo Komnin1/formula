@@ -1255,11 +1255,12 @@ fn other_classes(name: &str) -> Option<String> {
         let marked = if group.starts_with(['(', '[', '{']) { group.to_string() } else { format!("({group})") };
         return Some(format!("{desc}1-({}{rest}sulfonyl)-2-{marked}hydrazine", &stem[..k]));
     }
-    // "N'-phenylhydrazinecarbohydrazide".
-    if let Some(h) = low.strip_suffix("carbohydrazide").map(|h| h.strip_suffix("-1-").unwrap_or(h)).filter(|h| h.ends_with("hydrazine") && h.starts_with("n'")) {
+    // "N'-phenylhydrazinecarbohydrazide", "N'-benzylidene-2-phenyldiazene-1-carbothiohydrazide".
+    let acyl = [("carbohydrazide", "carbonyl"), ("carbothiohydrazide", "carbothioyl")].iter().find_map(|e| low.strip_suffix(e.0).map(|h| (h.strip_suffix("-1-").unwrap_or(h), e.1)));
+    if let Some((h, acyl)) = acyl.filter(|h| (h.0.ends_with("hydrazine") || h.0.ends_with("diazene")) && h.0.starts_with("n'")) {
         let stem = &name[..h.len()];
         let list = &low[..low.find('-')?];
-        let after = &stem[list.len() + 1..];
+        let after = stem.get(list.len() + 1..)?;
         let (group, rest) = match list {
             "n'" => lettered_group(after).map(|(g, r)| (g.to_string(), r.to_string()))?,
             // "N',2-diphenylhydrazine…": one on each.
@@ -1270,7 +1271,13 @@ fn other_classes(name: &str) -> Option<String> {
             }
             _ => return None,
         };
-        return Some(format!("1-({})-2-({rest}-1-carbonyl)hydrazine", group.trim_matches(['(', ')'])));
+        let group = if group.starts_with('(') && crate::readwords::level_end(&group, 1) + 1 == group.len() { &group[1..group.len() - 1] } else { &group[..] };
+        // (On the double bond of diazene the group is "(phenyldiazenyl)carbonothioyl".)
+        if let Some(r) = rest.strip_suffix("diazene") {
+            let on = r.strip_prefix("2-").unwrap_or(r);
+            return Some(format!("1-({group})-2-[({on}diazenyl){}]hydrazine", if acyl == "carbonyl" { acyl } else { "carbonothioyl" }));
+        }
+        return Some(format!("1-({group})-2-({rest}-1-{acyl})hydrazine"));
     }
     // The amides of hydrazine- and diazenedicarboxylic acid with like groups on both.
     let ends: [(&str, &str); 5] = [("hydrazine-1,2-dicarboxamide", "hydrazine"), ("hydrazinedicarboxamide", "hydrazine"), ("diazene-1,2-dicarboxamide", "diazene"), ("diazenedicarboxamide", "diazene"), ("azodicarboxamide", "diazene")];
@@ -1288,7 +1295,8 @@ fn other_classes(name: &str) -> Option<String> {
         return Some(format!("{}benzene-1-carboperoxoic acid", &name[..h.len()]));
     }
     // Peroxy esters.
-    if let Some((group, acid)) = low.rsplit_once(' ').filter(|x| !x.0.contains(' ') && x.1.contains("per")) {
+    // (Those with several groups are read by `moreesters`.)
+    if let Some((group, acid)) = low.rsplit_once(' ').filter(|x| !x.0.contains(' ') && x.1.contains("per") && !["di", "tri", "tetra"].iter().any(|k| x.1.contains(&format!("{k}carboperoxoate")))) {
         let ends = [
             ("benzoperoxoate", "benzoyl"),
             ("benzene-1-carboperoxoate", "benzoyl"),
@@ -1525,7 +1533,7 @@ fn ring_pairs(name: &str) -> Option<String> {
     }
     // Hydro prefixes, twice as many.
     let tail = &inner_low[end + 1..];
-    let (word, twice) = [("dihydro", "tetrahydro"), ("tetrahydro", "octahydro"), ("hexahydro", "dodecahydro")].into_iter().find(|w| tail.starts_with(w.0))?;
+    let (word, twice) = [("dihydro", "tetrahydro"), ("tetrahydro", "octahydro"), ("hexahydro", "dodecahydro")].into_iter().find(|w| tail.strip_prefix(w.0).is_some_and(|r| !r.starts_with("xy")))?;
     let n = [("dihydro", 2), ("tetrahydro", 4), ("hexahydro", 6)].iter().find(|w| w.0 == word)?.1;
     if places.len() != n || !places.iter().all(|p| p.starts_with(|c: char| c.is_ascii_digit())) {
         return None;

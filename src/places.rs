@@ -160,7 +160,7 @@ fn numbered(name: &str) -> Option<String> {
             }
         }
     }
-    for place in [on_ethenyl, on_joined_ring] {
+    for place in [on_ethenyl, on_joined_ring, on_diketone] {
         if let Some(n) = place(&out) {
             out = n;
             changed = true;
@@ -320,6 +320,50 @@ fn on_joined_ring(name: &str) -> Option<String> {
     changed.then_some(out)
 }
 
+/// "diphenylethanedione", "(4-chlorophenyl)(phenyl)ethanedione": one group on each of the two
+/// carbon atoms.
+fn on_diketone(name: &str) -> Option<String> {
+    let (head, end) = ["one", "thione", "selone", "tellone"].iter().find_map(|w| name.strip_suffix(&format!("ethanedi{w}")).map(|h| (h, *w)))?;
+    if head.is_empty() || head.contains(' ') {
+        return None;
+    }
+    // The groups: bracketed ones, and words of small letters with "tert-" or "sec-" before them.
+    let (mut parts, mut depth, mut from) = (Vec::new(), 0i32, 0);
+    for (k, c) in head.char_indices() {
+        match c {
+            '(' | '[' | '{' => {
+                if depth == 0 && k > from {
+                    parts.push(&head[from..k]);
+                    from = k;
+                }
+                depth += 1;
+            }
+            ')' | ']' | '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    parts.push(&head[from..=k]);
+                    from = k + 1;
+                }
+            }
+            '-' if depth == 0 && matches!(&head[from..k], "tert" | "sec" | "ditert" | "disec") => {}
+            _ if depth == 0 && !c.is_ascii_lowercase() => return None,
+            _ => {}
+        }
+        if depth < 0 {
+            return None;
+        }
+    }
+    if from < head.len() {
+        parts.push(&head[from..]);
+    }
+    match parts[..] {
+        [g] if g.starts_with("di") => Some(format!("1,2-{g}ethane-1,2-di{end}")),
+        ["di" | "bis", g] => Some(format!("1,2-{}{g}ethane-1,2-di{end}", if g.contains(|c: char| c.is_ascii_digit()) { "bis" } else { "di" })),
+        [x, y] => Some(format!("1-{}-2-{}ethane-1,2-di{end}", bare(x), bare(y))),
+        _ => None,
+    }
+}
+
 /// Where the group begins whose bracket closes this text, its multiplier included.
 fn opening(text: &str) -> usize {
     let mut depth = 0i32;
@@ -356,11 +400,15 @@ mod tests {
             ("(dibutylcycloprop-2-en-1-ylidene)acetic acid", "(2,3-dibutylcycloprop-2-en-1-ylidene)acetic acid"),
             ("[bis(4-bromophenyl)cycloprop-2-en-1-ylidene]acetic acid", "[2,3-bis(4-bromophenyl)cycloprop-2-en-1-ylidene]acetic acid"),
             ("(hexafluorocyclobutylidene)acetic acid", "(2,2,3,3,4,4-hexafluorocyclobutylidene)acetic acid"),
+            ("dicyclohexylethanedione", "1,2-dicyclohexylethane-1,2-dione"),
+            ("bis(4-fluorophenyl)ethanedione", "1,2-bis(4-fluorophenyl)ethane-1,2-dione"),
+            ("(4-fluorophenyl)(phenyl)ethanedione", "1-(4-fluorophenyl)-2-phenylethane-1,2-dione"),
+            ("tert-butyl(furan-2-yl)ethanedithione", "1-tert-butyl-2-(furan-2-yl)ethane-1,2-dithione"),
         ] {
             assert_eq!(super::numbered(name).as_deref(), Some(want), "{name}");
         }
         // Names that say too little, or have their numbers.
-        for name in ["4-[1-bromo-2-(propan-2-ylidene)ethenyl]phenol", "[2-(diphenylmethylidene)ethenyl]benzene", "pyrazinedicarboxylic acid", "chlorooxirane", "chlorooxiranyl", "benzenediol", "4-(2-oxoethenyl)phenol", "4-(2-pyrazinyl)phenol", "pyrazinamide", "phenyloxirane", "(methylcycloprop-2-en-1-ylidene)acetic acid", "(2,3-dibutylcycloprop-2-en-1-ylidene)acetic acid"] {
+        for name in ["4-[1-bromo-2-(propan-2-ylidene)ethenyl]phenol", "[2-(diphenylmethylidene)ethenyl]benzene", "pyrazinedicarboxylic acid", "chlorooxirane", "chlorooxiranyl", "benzenediol", "4-(2-oxoethenyl)phenol", "4-(2-pyrazinyl)phenol", "pyrazinamide", "phenyloxirane", "(methylcycloprop-2-en-1-ylidene)acetic acid", "(2,3-dibutylcycloprop-2-en-1-ylidene)acetic acid", "phenylethanedione", "ethanedione", "1,2-diphenylethanedione"] {
             assert_eq!(super::numbered(name), None, "{name}");
         }
     }

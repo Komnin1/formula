@@ -1122,7 +1122,10 @@ fn read_at(s: &str, at: usize) -> Option<Reading> {
             break;
         }
         let e = ended?;
-        if (total > 1) != several {
+        // (With one double bond and a triple bond the "a" is left out: "heptadec-2-en-11-yne";
+        // it is read there as well.)
+        let first = if doubles.is_empty() { triples.len() } else { doubles.len() };
+        if several && total < 2 || !several && first > 1 {
             return None;
         }
         full = e;

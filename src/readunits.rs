@@ -361,7 +361,7 @@ pub(crate) fn esters(name: &str, reader: Reader) -> Option<Doc> {
     };
     let count = |a: &str| -> Option<(usize, String)> {
         for (m, n) in [("bis(", 2), ("tris(", 3), ("bis[", 2), ("tris[", 3)] {
-            if a.to_ascii_lowercase().starts_with(m) {
+            if a.to_ascii_lowercase().starts_with(m) && a.ends_with([')', ']']) {
                 return Some((n, a[m.len()..a.len() - 1].to_string()));
             }
         }

@@ -161,6 +161,11 @@ pub fn name_to_drawing(name: &str) -> Option<Doc> {
 /// drawing can show that.
 pub fn typed_name(name: &str) -> Result<Doc, bool> {
     use crate::variable::{Said, from_name, from_variant};
+    // A pasted page is no name. (The longest of 262,000 names has 449 letters, and the one copied
+    // with most labels around it 53 words. A page full of names would take minutes to try.)
+    if name.chars().nth(1500).is_some() || name.split_whitespace().nth(60).is_some() {
+        return Err(false);
+    }
     let even = even_letters(name);
     let name = even.as_ref();
     if let Some(d) = formula_in_russian_letters(name) {
@@ -197,14 +202,16 @@ pub fn typed_name(name: &str) -> Result<Doc, bool> {
 
 /// The text with "й" and the like in one piece, and with every letter whose small form takes
 /// another number of bytes ("İ", "ẞ", the kelvin sign) in its small form: the reader finds its
-/// places in the small letters and cuts the name itself there.
+/// places in the small letters and cuts the name itself there. The one sign that a PDF has for
+/// "fi" or "fl" becomes its letters.
 pub(crate) fn even_letters(name: &str) -> std::borrow::Cow<'_, str> {
     let odd = |c: char| c.to_lowercase().map(char::len_utf8).sum::<usize>() != c.len_utf8();
     let loose = |c: char| ('\u{300}'..='\u{36f}').contains(&c);
-    if !name.chars().any(|c| odd(c) || loose(c)) {
+    if !name.chars().any(|c| odd(c) || loose(c) || ('\u{fb00}'..='\u{fb04}').contains(&c)) {
         return name.into();
     }
-    const JOINED: [(&str, &str); 14] = [
+    const JOINED: [(&str, &str); 19] = [
+        ("\u{fb00}", "ff"), ("\u{fb01}", "fi"), ("\u{fb02}", "fl"), ("\u{fb03}", "ffi"), ("\u{fb04}", "ffl"),
         ("и\u{306}", "й"), ("И\u{306}", "Й"), ("е\u{308}", "ё"), ("Е\u{308}", "Ё"), ("a\u{308}", "ä"), ("o\u{308}", "ö"), ("u\u{308}", "ü"),
         ("A\u{308}", "Ä"), ("O\u{308}", "Ö"), ("U\u{308}", "Ü"), ("e\u{301}", "é"), ("e\u{300}", "è"), ("n\u{303}", "ñ"), ("c\u{327}", "ç"),
     ];
@@ -451,7 +458,9 @@ fn ester_without_space(name: &str) -> Option<(Doc, String)> {
             b')' | b']' | b'}' => depth -= 1,
             _ => {}
         }
-        if depth != 0 || !low.is_char_boundary(i + 1) || !low[..=i].ends_with("yl") {
+        // ("(cyclohexyl)-4-fluorobenzoate": the group in marks too.)
+        let marked = b[i] == b')' && b[0] == b'(' && crate::readwords::level_end(&low, 1) == i && low[..i].ends_with("yl") && b.get(i + 1) == Some(&b'-');
+        if depth != 0 || !low.is_char_boundary(i + 1) || !(low[..=i].ends_with("yl") || marked) {
             continue;
         }
         let (group, rest) = (&t[..=i], &t[i + 1..]);
@@ -1330,6 +1339,7 @@ fn thial_structure(name: &str) -> Option<Doc> {
 }
 
 fn name_to_structure_plain(name: &str) -> Option<Doc> {
+    let _level = crate::apart::Level::down()?;
     if let Some(plain) = crate::phane::plain_locants(name) {
         return name_to_structure_plain(&plain);
     }
@@ -1340,7 +1350,8 @@ fn name_to_structure_plain(name: &str) -> Option<Doc> {
         return name_to_structure_plain(&plain);
     }
     // "5-hexenol", "6-chloro-9-methylpurine": what the name leaves unsaid, said.
-    if let Some(said) = crate::readwords::before(name) {
+    // (Never by the same name once more.)
+    if let Some(said) = crate::readwords::before(name).filter(|s| s != name) {
         return respelled(name_to_structure_plain(&said));
     }
     // A labelled metal or one-atom ion, in any language: "хлорид [⁶⁴Cu]меди(II)".
@@ -1375,6 +1386,14 @@ fn name_to_structure_plain(name: &str) -> Option<Doc> {
     }
     let n = crate::readfix::pre(&name.trim().to_lowercase());
     let plain = n.replace(['\u{2010}', '\u{2011}', '\u{2013}'], "-");
+    // "cyanic acid", "ethyl phenyloxamate", "oxalonitrile": small acids with retained names.
+    if let Some(d) = crate::smallacids::structure(&plain).or_else(|| crate::smallacids::written_out(&plain).and_then(|n| name_to_structure_plain(&n))) {
+        return Some(d);
+    }
+    // "tert-butyl benzenecarboperoxoate", "tetraethyl silicate".
+    if let Some(d) = crate::moreesters::structure(&plain) {
+        return Some(d);
+    }
     // The acids of carbon with sulfur in place of oxygen: "S-ethyl phenylcarbamothioate".
     if let Some(d) = crate::thiocarbonic::structure(&plain) {
         return Some(d);
@@ -2223,6 +2242,11 @@ fn binary_name(d: &Doc) -> Option<String> {
     if f.values().filter(|n| **n > 0).count() != 2 {
         return None;
     }
+    // (A compound of carbon and nitrogen alone is a nitrile, an azide or a ring, no "carbon
+    // tetranitride".)
+    if e.atoms.len() > 2 && e.atoms.iter().all(|a| matches!(a.el, 6 | 7)) {
+        return None;
+    }
     // A ring drawn with nothing on it is a parent hydride and is named as one
     // ("1,3,5,2,4,6-triazatriphosphinine", P-22.2.6), not from its formula.
     let n = e.atoms.len();
@@ -3016,8 +3040,10 @@ fn adduct_structure(name: &str) -> Option<Doc> {
     if !found || rest.is_empty() {
         return None;
     }
+    // (With the configuration the base's name has by itself: "4-aminochalcone hydrochloride".)
     let base = name_to_structure(&rest)?;
-    formats::parse_smiles(&with_adducts(&formats::write_smiles(&base), net_charge(&base), &extra)).ok()
+    let smiles = if crate::variable::any(&base) { formats::write_smiles(&base) } else { formats::write_smiles_stereo(&base) };
+    formats::parse_smiles(&with_adducts(&smiles, net_charge(&base), &extra)).ok()
 }
 
 /// A base with the acids and the water beside it (".Cl.O"). One that is an ion already takes the
@@ -3415,7 +3441,7 @@ fn structure_names_whole(d: &Doc) -> (Option<String>, Option<String>) {
     // An oxoacid with no carbon at all, which the general namer's parent hydride needs
     // ("phosphorodichloridic acid").
     if let Some(n) = crate::iupac::inorganic_oxoacid_name(d) {
-        return (Some(n), None);
+        return (Some(crate::smallacids::retained(&n, &|x| x.to_string()).unwrap_or(n)), None);
     }
     // Oxides, halides and other inorganic molecules, by their formula ("V2O5").
     (inorganic_name(d), None)

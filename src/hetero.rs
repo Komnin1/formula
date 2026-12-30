@@ -149,6 +149,8 @@ pub static TEMPLATES: &[Template] = &[
     t!("1,3,5-triazinane", &[(N, L6[0]), (C, L6[1]), (N, L6[2]), (C, L6[3]), (N, L6[4]), (C, L6[5])], R6, 0, sat),
     t!("morpholine", &[(O, L6[0]), (C, L6[1]), (C, L6[2]), (N, L6[3]), (C, L6[4]), (C, L6[5])], R6, 0, sat),
     t!("thiomorpholine", &[(S, L6[0]), (C, L6[1]), (C, L6[2]), (N, L6[3]), (C, L6[4]), (C, L6[5])], R6, 0, sat),
+    t!("selenomorpholine", &[(SE, L6[0]), (C, L6[1]), (C, L6[2]), (N, L6[3]), (C, L6[4]), (C, L6[5])], R6, 0, sat),
+    t!("telluromorpholine", &[(TE, L6[0]), (C, L6[1]), (C, L6[2]), (N, L6[3]), (C, L6[4]), (C, L6[5])], R6, 0, sat),
     t!("oxane", &[(O, L6[0]), (C, L6[1]), (C, L6[2]), (C, L6[3]), (C, L6[4]), (C, L6[5])], R6, 0, sat),
     t!("thiane", &[(S, L6[0]), (C, L6[1]), (C, L6[2]), (C, L6[3]), (C, L6[4]), (C, L6[5])], R6, 0, sat),
     t!("selenane", &[(SE, L6[0]), (C, L6[1]), (C, L6[2]), (C, L6[3]), (C, L6[4]), (C, L6[5])], R6, 0, sat),

@@ -75,6 +75,8 @@ fn a_name_without_numbers_is_drawn_with_open_places() {
         ("oxydianiline", 6, 2),
         ("nitrophenylacetic acid", 3, 1),
         ("(dibromophenyl)methanol", 6, 2),
+        ("(dibromothiazolyl)methanol", 3, 3),
+        ("(chloroindolyl)methanol", 42, 2),
         ("2-ethylnitroimidazole", 2, 1),
         // Old names, and groups that stand on the ring though they could stand elsewhere.
         ("tolylpyridine", 9, 2),

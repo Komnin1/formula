@@ -222,6 +222,10 @@ fn anion<const L: usize>(words: &[&str]) -> Option<(String, bool)> {
     if let Some(a) = find::<L>("anions", word) {
         return Some((format!("{a}{hydrogen}"), true));
     }
+    // By sound, after the metal: "ナトリウムメトキシド", "소듐 메톡사이드".
+    if hydrogen.is_empty() && ["methoxide", "ethoxide", "propoxide", "butoxide", "tert-butoxide", "phenoxide"].contains(&word) {
+        return Some((piece::<L>(word)?, false));
+    }
     if !hydrogen.is_empty() || !word.trim_end_matches(|c: char| "()0IV".contains(c)).ends_with("ate") {
         return None;
     }
@@ -381,8 +385,9 @@ fn class<const L: usize>(words: &[&str]) -> Option<String> {
     if b == "selenide" {
         return Some(format!("{first}{space}{}", ["セレニド", "셀레나이드"][L]));
     }
-    // "bis(propan-2-yl) …phosphonate" too.
-    if !a.ends_with("yl") && !a.ends_with("yl)") {
+    // "bis(propan-2-yl) …phosphonate" too, and one group for two acids: "二酢酸メチレン".
+    let two_acids = a.ends_with("ylene") && b.ends_with("ate") && ["di", "bis("].iter().any(|m| b.starts_with(m));
+    if !a.ends_with("yl") && !a.ends_with("yl)") && !two_acids {
         return None;
     }
     if b.ends_with("ate") {

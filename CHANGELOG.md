@@ -13,6 +13,33 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.210
+
+A batch of small corrections to names, found by going through the IUPAC recommendations of 2013 chapter by chapter. The numbers in brackets are their sections.
+
+- Small acids and hydrocarbons have the names the recommendations keep for them, and so have their derivatives: "acetylene", "propyne", "oxalic acid", "oxamide", "ethyl oxamate", "oxalohydrazide", "formic anhydride" (P-65.1.1.1), "sulfamic acid", "benzyl sulfamate" (P-67.1.2.4.1.1). Chalcone keeps its name with groups on it, "4′-chlorochalcone" (P-64.2.1.1).
+- Esters of thiocyanic acid and its relatives are named as esters whatever group they carry: "1H-indol-3-yl thiocyanate", "ethane-1,2-diyl bis(thiocyanate)" (P-65.6.3.3.7.2). So are peroxy esters, "tert-butyl benzenecarboperoxoate", "OO-tert-butyl O-ethyl carbonoperoxoate", "diethyl 2-peroxydicarbonate", and compounds of silicon and tin such as "tetraethyl silicate" and "diethylstannanediyl diacetate".
+- Hydrazides of sulfonic, thio and phosphorus acids have names of their own: "4-methylbenzene-1-sulfonohydrazide", "3-methylbutanethiohydrazide", "diethyl phosphorohydrazidate" (P-66.3, P-67.1.2.6.1). Two amidines or hydrazides in one compound are named together, with numbers on their nitrogen atoms: "N′¹,N′⁴-dihydroxybenzene-1,4-dicarboximidamide" (P-66.4.1.4.1).
+- Iodine with three or five bonds is the parent of its compounds: "bis(acetyloxy)(phenyl)-λ³-iodane" (P-68.5.1). Groups of a halogen with oxygen have names, "iodosylbenzene", "chlorylbenzene", and so have the amides of halogen acids, "butylhypochlorous amide" (P-68.5.3).
+- Ions of alcohols, hydroxylamines, ureas, guanidines and imines: "methoxide", "diethylaminoxide", "S-ethylthiouronium bromide", "O-ethyl-N,N,N′,N′-tetramethyluronium", "N-ethyl-N,4-dimethylcyclohexan-1-iminium" (P-72.2.2.2.2, P-73.1.2.1).
+- Bridges over a benzene ring joined to a larger ring with a heteroatom: "1,2,3,4,5,6-hexahydro-3,6-methano-1-benzazocine" (P-25.4). A bridge may have several parts, "1,2,3,4-tetrahydro-1,4-(epoxymethano)naphthalene", and so the skeleton of morphine has such a name too.
+- The prefixes of a fused ring stand in alphabetical order (P-25.3.4.1.1), and the hydrogen a ring needs is named at the lowest place where the ring can have it, "octahydro-2H-quinolizine" (P-31.1.4.2). A triple bond in a bicycle gets the lowest number too, "bicyclo[2.2.2]oct-2-yne".
+- Numbers that say nothing are left out: "bis(4-methylphenyl)ethanedione", "bromobutanedioic acid" (P-14.3.4).
+- An acyl group on the nitrogen atom of a pyrazole or a similar ring makes a ketone, "1-(1H-pyrazol-1-yl)ethan-1-one" (P-64.3).
+- Like rings with nitrogen on one phosphorus, silicon or boron atom are named together, "3,3′,3″-phosphanetriyltripyridine", "2,2′-(methylphosphanediyl)dipyridine" (P-41, P-51.3.1).
+- Morpholine with selenium or tellurium in place of oxygen keeps its name, "4-methylselenomorpholine" (P-22.2.1), and hydrazine with a cyano group is "cyanohydrazide", "N′-methylcyanohydrazide" (P-66.3.1.2.1).
+
+Name to Structure:
+
+- All these names are read, and more than 200 older ones: "hexamethylphosphoric acid triamide", "N,N′-dibenzyldithiooxamide", "N-succinimidyl 4-iodobenzoate", "O-(benzotriazol-1-yl)-N,N,N′,N′-tetramethyluronium hexafluorophosphate", "adipic dihydrazide", "cumyl hydroperoxide", "phenyliodine diacetate", "N-fluorobenzenesulfonimide", "tert-butanesulfinamide", "triptycene", "7-oxanorbornadiene", "17-methylmorphinan-3-ol", "7,8-didehydro-4,5-epoxy-3-methoxy-17-methylmorphinan-6-ol".
+- Names copied from a PDF are read when one sign stands there for "fi" or "fl".
+- The name of a group on its own is read whatever brackets it has: "{[tert-butyldi(methyl)silyl]oxy}methyl", "2-(benzo[1,2-b:4,5-b′]difuran-4-yl)ethyl".
+- Names that were read as another compound: "(chloromethylene)dimethylammonium chloride", "N-butylthiophosphoric triamide", "3,4-didehydropiperidine", which has a double bond and not a triple one, "sodium 2-phosphonoacetate", which has one sodium ion and not three, and "(dioxo-λ⁵-iodanyl)benzene", which has no hydrogen on its iodine atom.
+- More of these: "4-(diethylamino)pyridine N-oxide", whose oxygen is on the ring, "dibutylthiophosphinic acid", which has no butylthio groups, "3-bromopropylene oxide", "adipohydroxamic acid" with both its acid groups, "3-(2-pyridyldithio)propionic acid", a disulfide, and "N-(dichlorobenzenesulfonyl)acetamide", which has one such group. The places of its chlorine atoms stay open, and so do those of the groups in "(dibromothiazolyl)methanol".
+- An error in the reading or the naming of a compound no longer closes Formula: it says that the name can't be read and goes on. A name that takes longer than 20 seconds is given up, and a pasted page of text is not tried as a name at all.
+
+The other languages have the new words too, for example "4′-хлорхалкон", "бензилтиоцианат", "4-метилбензол-1-сульфоногидразид", "Benzylthiocyanat", "oxalate de diéthyle". In German, French, Spanish, Portuguese, Japanese, Korean and Chinese, names of bridged rings and of alkoxides had stayed in English; they are translated now, "Natriummethoxid". In Japanese, Korean and Chinese "methylene" and "phenylene" had been spelled wrongly in the middle of a name, and in Russian a halogen's name is read with a vowel at its end too, "4-бромотолуол".
+
 ## 0.0.209
 
 - The new style of 0.0.208 is named Formula Document. It is Formula's own style. Its proportions are close to those of the pictures in the IUPAC recommendations on structure diagrams, but IUPAC has neither made nor approved it.
