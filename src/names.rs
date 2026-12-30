@@ -3193,20 +3193,38 @@ fn ferrocene_two_rings(d: &Doc, a: &[usize], b: &[usize]) -> Option<(String, Str
 
 /// Characters of a name written in italics (as char positions), as IUPAC prints them (P-14.7,
 /// P-16.6): the "H" of indicated and added hydrogen ("2H-pyran", "quinolin-2(1H)-one"),
-/// heteroatom locants ("N,N-dimethyl", "N′-", "S-acid"), stereodescriptors ("(2R,3S)-",
-/// "(E)-"), "tert-", "sec-", "cis-", "trans-" (also in Russian), fusion letters
-/// ("pyrazolo[1,5-a]pyrimidine") and "NNO-azoxy".
+/// the letters of atoms as locants ("N,N-dimethyl", "N′-", "S-acid", "C-hydroxycarbonimidoyl"),
+/// stereodescriptors ("(2R,3S)-", "(E)-", "(3aR,3′aR)-", "[3(3′)E]-"), "tert-", "sec-", "cis-",
+/// "trans-" (also in Russian), fusion letters ("pyrazolo[1,5-a]pyrimidine") and "NNO-azoxy".
 pub fn italic_positions(name: &str) -> Vec<usize> {
     let c: Vec<char> = name.chars().collect();
     let n = c.len();
     let mut out: Vec<usize> = Vec::new();
     // A word boundary before position k.
     let starts = |k: usize| k == 0 || matches!(c[k - 1], '-' | ',' | '(' | '[' | '{' | ' ' | '—' | '\n');
+    let mark = |x: char| "′″‴⁗'⁰¹²³⁴⁵⁶⁷⁸⁹ᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿ".contains(x);
     let primes = |mut k: usize| {
-        while k < n && matches!(c[k], '′' | '″' | '‴' | '\'' | '¹' | '²' | '³' | '⁴' | '⁵' | '⁶' | '⁷' | '⁸' | '⁹' | '⁰') {
+        while k < n && mark(c[k]) {
             k += 1;
         }
         k
+    };
+    // The end of the number that starts at k: "2", "4a", "1′", "5′a", "4a′", "2¹", "1³ᵃ".
+    let number = |k: usize| {
+        let mut e = k;
+        while e < n && c[e].is_ascii_digit() {
+            e += 1;
+        }
+        if e == k {
+            return k;
+        }
+        e = primes(e);
+        // (A letter with something behind it: "3aR", "3a′R", "4a(5)E", "12(12a)Z". In "4s" it is the descriptor.)
+        let inner = k > 0 && c[k - 1] == '(' && k > 1 && (c[k - 2].is_ascii_alphanumeric() || mark(c[k - 2]));
+        if e + 1 < n && c[e].is_ascii_lowercase() && (c[e + 1].is_ascii_alphabetic() || mark(c[e + 1]) || c[e + 1] == '(' || inner && c[e + 1] == ')') && !c[e..].starts_with(&['s', 'e', 'q']) {
+            e = primes(e + 1);
+        }
+        e
     };
     for k in 0..n {
         // The donor atoms of a κ term (IR-9.2.4.2): "κ²O", "κ³N¹,N⁴,N⁷", "κ²N,O".
@@ -3233,28 +3251,16 @@ pub fn italic_positions(name: &str) -> Vec<usize> {
                 }
             }
         }
-        // Indicated hydrogen: a locant ("2", "4a", "1′") right before "H".
-        if c[k] == 'H' && c.get(k + 1).is_none_or(|x| matches!(x, '-' | ',' | ')' | ' ' | ']')) {
-            let mut j = k;
-            while j > 0 && matches!(c[j - 1], '′' | '″' | '\'') {
-                j -= 1;
-            }
-            if j > 0 && c[j - 1].is_ascii_lowercase() {
-                j -= 1;
-            }
-            let digits_end = j;
-            while j > 0 && c[j - 1].is_ascii_digit() {
-                j -= 1;
-            }
-            if j < digits_end && (j == 0 || matches!(c[j - 1], '-' | ',' | '(' | '[' | ' ' | '\n')) {
-                out.push(k);
-            }
-        }
         if !starts(k) {
             continue;
         }
+        // Indicated hydrogen: a locant ("2", "4a", "1′", "8′a", "2¹") right before "H".
+        let e = number(k);
+        if e > k && c.get(e) == Some(&'H') && c.get(e + 1).is_none_or(|x| matches!(x, '-' | ',' | ')' | ' ' | ']' | '\n')) {
+            out.push(e);
+        }
         // Heteroatom locants: "N-", "N,N′-", "N¹-", "S-acid", "O-methyl", "Se-".
-        for el in ["Se", "Te", "N", "O", "S", "P", "B"] {
+        for el in ["Se", "Te", "As", "Sb", "Bi", "Si", "Ge", "N", "O", "S", "P", "B", "C"] {
             let w: Vec<char> = el.chars().collect();
             if c[k..].starts_with(&w) {
                 let e = primes(k + w.len());
@@ -3279,36 +3285,46 @@ pub fn italic_positions(name: &str) -> Vec<usize> {
             }
         }
     }
-    // Stereodescriptors: "(2R,3S)-", "(E)-", "(1R,2E)-", "(RS)".
-    let mut k = 0;
-    while k < n {
-        if c[k] == '(' {
-            if let Some(len) = c[k + 1..].iter().position(|&x| x == ')') {
-                let inner: String = c[k + 1..k + 1 + len].iter().collect();
-                let ok = !inner.is_empty()
-                    && inner.split(',').all(|it| {
-                        let it = it.trim_start_matches(|x: char| x.is_ascii_digit());
-                        // "4aR": the letter of the locant.
-                        let it = if it.len() > 1 && it.starts_with(|x: char| x.is_ascii_lowercase()) && it[1..].starts_with(|x: char| x.is_ascii_uppercase()) { &it[1..] } else { it };
-                        let it = it.trim_start_matches(['′', '\'']);
-                        let it = it.trim_start_matches(|x: char| "⁰¹²³⁴⁵⁶⁷⁸⁹".contains(x));
-                        matches!(it, "R" | "S" | "E" | "Z" | "RS" | "SR" | "r" | "s" | "M" | "P" | "seqCis" | "seqTrans" | "\u{39e}" | "\u{3be}")
-                            // (With a locant: "(m)" and "(p)" are places on a ring.)
-                            || matches!(it, "m" | "p") && inner != it
-                    })
-                    && c.get(k + 1 + len + 1).is_none_or(|x| matches!(x, '-' | ' ' | ')' | ']'));
-                if ok {
-                    // The descriptor letters only, not a locant's "a" ("3aR").
-                    for j in k + 1..k + 1 + len {
-                        let word = |w: &str| (0..w.len()).any(|i| j >= i && c[j - i..].iter().take(w.len()).copied().eq(w.chars()));
-                        if c[j].is_ascii_uppercase() || (matches!(c[j], 'r' | 's' | 'm' | 'p') && matches!(c[j + 1], ',' | ')')) || word("seqCis") || word("seqTrans") {
-                            out.push(j);
-                        }
-                    }
+    // Stereodescriptors: "(2R,3S)-", "(E)-", "(1R,2E)-", "(RS)", and in square brackets where a
+    // number holds round ones: "[3(3′)E]-", "[1(1′)E,4s,4′s]-". The letters only, not the "a" of
+    // "3aR"; the Greek letters stay upright.
+    for k in 0..n {
+        let close = match c[k] {
+            '(' => ')',
+            '[' => ']',
+            _ => continue,
+        };
+        let (mut e, mut found, mut double) = (k + 1, Vec::new(), false);
+        let whole = loop {
+            let at = e;
+            e = number(e);
+            if e > at && c.get(e) == Some(&'(') {
+                let other = number(e + 1);
+                if other == e + 1 || c.get(other) != Some(&')') {
+                    break false;
                 }
+                (e, double) = (other + 1, true);
             }
+            let word: String = c[e.min(n)..].iter().take_while(|x| x.is_alphabetic()).collect();
+            let known = matches!(word.as_str(), "R" | "S" | "E" | "Z" | "RS" | "SR" | "r" | "s" | "M" | "P" | "seqCis" | "seqTrans" | "\u{39e}" | "\u{3be}");
+            // (With a number: "(m)" and "(p)" are places on a ring.)
+            if !known && !(matches!(word.as_str(), "m" | "p") && e > at) {
+                break false;
+            }
+            let len = word.chars().count();
+            if word.is_ascii() {
+                found.extend(e..e + len);
+            }
+            e += len;
+            match c.get(e) {
+                Some(',') => e += 1,
+                Some(&x) if x == close => break c.get(e + 1).is_none_or(|x| matches!(x, '-' | ' ' | ')' | ']')),
+                _ => break false,
+            }
+        };
+        if whole && (close == ')' || double) {
+            out.extend(found);
         }
-        k += 1;
     }
     // Fusion letters: "[b]", "[1,2-a]", "[2,1-c:1′,2′-f]", "[de]", after a ring prefix.
     let mut k = 0;
@@ -3317,7 +3333,8 @@ pub fn italic_positions(name: &str) -> Vec<usize> {
             if let Some(len) = c[k + 1..].iter().position(|&x| x == ']') {
                 let inner = &c[k + 1..k + 1 + len];
                 let letters_ok = inner.iter().all(|x| x.is_ascii_digit() || x.is_ascii_lowercase() || matches!(x, ',' | '-' | ':' | '′' | '″' | '\''));
-                let runs_ok = inner.split(|x| !x.is_ascii_lowercase()).all(|r| r.len() <= 3) && inner.iter().any(|x| x.is_ascii_lowercase());
+                // ("[3,4,5,6,7-defg]": a longer run is one side after the other.)
+                let runs_ok = inner.split(|x| !x.is_ascii_lowercase()).all(|r| r.len() <= 3 || r.windows(2).all(|w| w[1] as u32 == w[0] as u32 + 1)) && inner.iter().any(|x| x.is_ascii_lowercase());
                 if letters_ok && runs_ok {
                     for j in k + 1..k + 1 + len {
                         if c[j].is_ascii_lowercase() {

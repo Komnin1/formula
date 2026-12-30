@@ -13,6 +13,14 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.212
+
+The compound names are those of 0.0.211. More of their letters are in italics, as the IUPAC recommendations print them, in the side panel and in names put into a drawing.
+
+- All stereodescriptors: "(3R,3″R)-", "(3aR,3′aR,8aS,8′aS)-", "[3(3′)E]-", "(1³ᵃR,1⁴S)-". Only those with simple numbers, "(2R,3S)-", were in italics before.
+- The "H" of indicated hydrogen behind such numbers: "8′aH", "2¹H".
+- "C", "As", "Sb", "Si" and "Ge" where they say which atom holds a group: "4-(C-hydroxycarbonimidoyl)benzoic acid". "N", "O", "S" and "P" were in italics already.
+
 ## 0.0.211
 
 Two or more like rings joined to each other are now named together when one of them holds more hydrogen than the other. The numbers in brackets are the sections of the IUPAC recommendations of 2013.

@@ -6484,6 +6484,9 @@ fn italic_letters_of_names() {
     assert_eq!(it("1H,3H-benzo[de]isochromene"), "HHde");
     assert_eq!(it("quinolin-2(1H)-one"), "H");
     assert_eq!(it("4aH-carbazole"), "H");
+    assert_eq!(it("[5,8′-bi-1-benzopyran]-2′(4H,8′aH)-one"), "HH");
+    assert_eq!(it("1¹H,2¹H-1²,2²:2⁵,3²-terpyrrole"), "HH");
+    assert_eq!(it("3-{1H-indol-3-yl}propanoic acid"), "H");
     assert_eq!(it("5-фенил-2H-тетразол-2-ид натрия"), "H");
     // A Russian salt of a quaternary ammonium ion: the locant "N" is italic there too.
     assert_eq!(it("гидросульфат N-бутил-N,N-диэтилбутан-1-аминия"), "NNN");
@@ -6493,9 +6496,25 @@ fn italic_letters_of_names() {
     assert_eq!(it("benzenecarbothioic S-acid"), "S");
     assert_eq!(it("(2R,3S)-2,3-dibromobutane"), "RS");
     assert_eq!(it("(2E)-but-2-enoic acid"), "E");
+    // Numbers with primes and letters, and a double bond between two rings (P-93.5.1.4.2).
+    assert_eq!(it("(3R,3″R)-1,1″-(ethane-1,2-diyl)bis(1,2,3,4,5,6-hexahydro-3,3′-bipyridine)"), "RR");
+    assert_eq!(crate::names::italic_positions("(3aR,3′aS,8a′R)-"), vec![3, 8, 13]);
+    assert_eq!(it("[3(3′)E]-[3,3′-biindolylidene]-2,2′(1H,1′H)-dione"), "EHH");
+    assert_eq!(it("[1(1′)Z,4s,4′r]-4,4′-dimethyl-1,1′-bi(cyclohexylidene)"), "Zsr");
+    assert_eq!(it("[1(15)\u{39e},2R]-bicyclo[8.5.1]hexadec-1(15)-en-2-ol"), "R");
+    assert_eq!(it("(1⁴r,2⁴′S)-"), "rS");
+    assert_eq!(it("(1³ᵃR,1⁶ᵃS)-1²H-"), "RSH");
+    assert_eq!(it("[1(14a)E,4S,8\u{39e}]-4-methyl-4,5,6,7-tetrahydro-2H-3-benzoxacyclododecine"), "ESH");
+    assert_eq!(it("(2seqCis)-"), "seqCis");
+    assert_eq!(it("[1,1′-biphenyl]-4(3H)-one"), "H");
+    assert_eq!(it("[S]"), "");
+    assert_eq!(it("4-(C-hydroxycarbonimidoyl)benzoic acid"), "C");
+    assert_eq!(it("As,As,As-trimethyl-λ⁵-arsanimine"), "AsAsAs");
     assert_eq!(it("tert-butyl (2-hydroxyethyl)carbamate"), "tert");
     assert_eq!(it("трет-бутанол"), "трет");
     assert_eq!(it("pyrazolo[1,5-a]pyrimidine"), "a");
+    assert_eq!(it("2H,6H-quinolizino[3,4,5,6,7-defg]acridine"), "HHdefg");
+    assert_eq!(it("methyl[1,1′-biphenyl]"), "");
     assert_eq!(it("3,7-diamino-7H-[1,2,4]triazolo[5,1-c][1,2,4]triazol-2-ium"), "Hc");
     assert_eq!(it("4-[phenyl-NNO-azoxy]benzoic acid"), "NNO");
     assert_eq!(it("spiro[cyclopentane-1,1′-indene]"), "");
