@@ -23,7 +23,7 @@ const LIGANDS: [Ligand; 19] = [
     ("nitrito-κn;nitro", "нитрито-κN;нитро", "[N+](=O)[O-]", -1, 1),
     ("oxalato;ethanedioato", "оксалато;этандиоато", "OC(=O)C(=O)O*", -2, 2),
     ("ethane-1,2-diamine;1,2-ethanediamine;ethylenediamine", "этан-1,2-диамин;этилендиамин", "[NH2]CC[NH2]*", 0, 2),
-    ("2,2'-bipyridine;2,2′-bipyridine;2,2'-bipyridyl;2,2′-bipyridyl;bipyridine;bipyridyl", "2,2′-бипиридин;2,2'-бипиридин;2,2′-бипиридил;2,2'-бипиридил;2,2′-дипиридил;бипиридин;бипиридил;дипиридил", "N1=CC=CC=C1C1=CC=CC=N1*", 0, 2),
+    ("2,2'-bipyridine;2,2′-bipyridine;2,2'-bipyridyl;2,2′-bipyridyl;2,2'-bipyridinyl;2,2′-bipyridinyl;[2,2']bipyridine;[2,2′]bipyridine;[2,2']bipyridinyl;[2,2′]bipyridinyl;[2,2']bipyridyl;[2,2′]bipyridyl;2,2'-dipyridyl;2,2′-dipyridyl;bipyridine;bipyridyl", "2,2′-бипиридин;2,2'-бипиридин;2,2′-бипиридил;2,2'-бипиридил;2,2′-дипиридил;бипиридин;бипиридил;дипиридил", "N1=CC=CC=C1C1=CC=CC=N1*", 0, 2),
     ("1,10-phenanthroline;phenanthroline;o-phenanthroline", "1,10-фенантролин;фенантролин;о-фенантролин", "N1=CC=CC2=C1C1=N*C=CC=C1C=C2", 0, 2),
     ("pyridine", "пиридин", "N1=CC=CC=C1", 0, 1),
     ("acetonitrile", "ацетонитрил", "N#CC", 0, 1),

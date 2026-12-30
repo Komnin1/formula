@@ -1726,13 +1726,15 @@ fn salt(low: &str, reader: Reader) -> Option<Doc> {
         ("paraquat dichloride", "[Cl-].[Cl-].C[n+]1ccc(cc1)-c1cc[n+](C)cc1"),
         ("methyl viologen", "C[n+]1ccc(cc1)-c1cc[n+](C)cc1"),
         ("methyl viologen dichloride", "[Cl-].[Cl-].C[n+]1ccc(cc1)-c1cc[n+](C)cc1"),
+        ("ethyl viologen", "CC[n+]1ccc(cc1)-c1cc[n+](CC)cc1"),
+        ("benzyl viologen", "c1ccccc1C[n+]1ccc(cc1)-c1cc[n+](Cc2ccccc2)cc1"),
         ("tropylium tetrafluoroborate", "F[B-](F)(F)F.c1ccc[cH+]cc1"),
     ];
     if let Some((_, s)) = PAIRS.iter().find(|p| p.0 == low) {
         return smiles(s);
     }
-    // The dihalides of diquat and paraquat, under any of their names.
-    if let Some((front, x)) = [(" dibromide", "[Br-]"), (" dichloride", "[Cl-]"), (" diiodide", "[I-]")].into_iter().find_map(|(e, x)| low.strip_suffix(e).map(|f| (f, x))) {
+    // The salts of diquat and paraquat, under any of their names.
+    if let Some((front, x)) = [(" dibromide", "[Br-]"), (" dichloride", "[Cl-]"), (" diiodide", "[I-]"), (" diperchlorate", "[O-]Cl(=O)(=O)=O"), (" bis(hexafluorophosphate)", "F[P-](F)(F)(F)(F)F")].into_iter().find_map(|(e, x)| low.strip_suffix(e).map(|f| (f, x))) {
         if let Some((_, s)) = PAIRS.iter().find(|p| p.0 == front && p.1.matches("[n+]").count() == 2 && !p.1.contains('.')) {
             return smiles(&format!("{x}.{x}.{s}"));
         }
@@ -2180,6 +2182,9 @@ const POLYOLS: &[(&str, &str)] = &[
     ("pyrogallol", "Oc1cccc(O)c1O"),
     ("phloroglucinol", "Oc1cc(O)cc(O)c1"),
     ("bisphenol a", "CC(C)(c1ccc(O)cc1)c1ccc(O)cc1"),
+    ("1,1'-bi-2-naphthol", "Oc1ccc2ccccc2c1-c1c(O)ccc2ccccc12"),
+    ("2,2'-biphenol", "Oc1ccccc1-c1ccccc1O"),
+    ("4,4'-biphenol", "Oc1ccc(cc1)-c1ccc(O)cc1"),
     ("1,4-cyclohexanedimethanol", "OCC1CCC(CO)CC1"),
 ];
 

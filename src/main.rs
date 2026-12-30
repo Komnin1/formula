@@ -77,6 +77,7 @@ mod variable;
 mod sequence;
 mod spectrum;
 mod ionwords;
+mod oldpairs;
 mod oldwords;
 mod moreesters;
 mod smallacids;

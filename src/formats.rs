@@ -827,7 +827,7 @@ fn parse_bracket(s: &str) -> Result<(u8, bool, i32, i32, u16, u8), String> {
     }
     let (z, arom) = if ch[i].is_ascii_lowercase() {
         let two: String = ch[i..(i + 2).min(ch.len())].iter().collect();
-        if two == "se" || two == "as" {
+        if ["se", "as", "te"].contains(&two.as_str()) {
             i += 2;
             (elements::by_symbol_loose(&two).unwrap(), true)
         } else {
@@ -900,7 +900,7 @@ fn kekulize(d: &mut Doc, arom: &[bool], bond_arom: &[bool], explicit_h: &[Option
             6 => a.charge == 0 || (deg + h) < 3,
             7 | 15 => (a.charge == 0 && deg + h == 2) || (a.charge == 1 && deg + h == 3),
             5 => false,
-            8 | 16 | 34 => a.charge == 1 && deg == 2,
+            8 | 16 | 34 | 52 => a.charge == 1 && deg == 2,
             _ => false,
         };
         // Aromatic carbon written in brackets with an H already has its 3 connections.

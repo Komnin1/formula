@@ -35,7 +35,7 @@ fn cuts<'a>(w: &str, parts: &'a Parts) -> Vec<Vec<&'a str>> {
         let mut name = String::new();
         for p in c {
             if let Some(stem) = name.strip_suffix("(e)").map(str::len) {
-                let drop = p.starts_with(|c: char| "aeiouy".contains(c));
+                let drop = p.starts_with(|c: char| "aeiouy".contains(c)) && !name[..stem].ends_with("yliden");
                 name.truncate(stem);
                 name.push_str(if drop { "" } else { "e" });
             }
@@ -45,6 +45,15 @@ fn cuts<'a>(w: &str, parts: &'a Parts) -> Vec<Vec<&'a str>> {
     });
     out.truncate(16);
     out
+}
+
+/// Whether an ending with a vowel comes next, after its locants: "]-2,2′(1H,1′H)-dione" has none,
+/// "]-2-one" and "-2-amine" have one, and "-2-oxo" and "-2-amino" are groups.
+fn ending_follows(rest: &str) -> bool {
+    let Some(rest) = rest.trim_start_matches([']', ')']).strip_prefix('-') else { return false };
+    let word = rest.trim_start_matches(|c: char| !c.is_lowercase());
+    let word = word.strip_prefix("a-").or_else(|| word.strip_prefix("b-")).unwrap_or(word);
+    ["on", "ol", "yl", "amin", "imin"].iter().any(|w| word.strip_prefix(w).is_some_and(|t| !t.starts_with('o')))
 }
 
 /// English readings of one word of a name.
@@ -87,7 +96,9 @@ pub fn pieces(s: &str, parts: &Parts) -> Vec<String> {
     out.iter_mut().for_each(|o| {
         while let Some(k) = o.find("(e)") {
             let next = o[k + 3..].replace("H)", "").chars().find(|c| c.is_ascii_lowercase() || ")]} ".contains(*c));
-            let drop = next.is_some_and(|c| "aeiouy".contains(c));
+            // (That of a group stays: "3-methylideneoxolane", "4-methylidene-2-oxo…"; the
+            // "ylidene" of two joined rings loses it before an ending.)
+            let drop = if o[..k].ends_with("yliden") { ending_follows(&o[k + 3..]) } else { next.is_some_and(|c| "aeiouy".contains(c)) };
             o.replace_range(k..k + 3, if drop { "" } else { "e" });
         }
     });

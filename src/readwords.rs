@@ -552,6 +552,8 @@ const WORDS: &[(&str, &str)] = &[
     ("benzisoxazol", "1,2-benzoxazol"),
     ("benzisothiazol", "1,2-benzothiazol"),
     ("benzoxazol", "1,3-benzoxazol"),
+    ("benzooxazol", "1,3-benzoxazol"),
+    ("benzoimidazol", "benzimidazol"),
     ("benzothiazol", "1,3-benzothiazol"),
     ("1,3-1,3-benzo", "1,3-benzo"),
     ("1,2-1,3-benzo", "1,2-benzo"),
@@ -1669,7 +1671,9 @@ fn compound_prefixes(s: &str) -> String {
             // Its own word, or in enclosing marks already.
             let own_word = before.is_none_or(|c| c == ' ') && after.is_none_or(|c| c == ' ');
             let enclosed = matches!((before, after), (Some('('), Some(')')) | (Some('['), Some(']')) | (Some('{'), Some('}')));
-            let begins = before.is_none_or(|c| matches!(c, ' ' | '(' | '[' | '{')) || (before == Some('-') && start >= 2 && s.as_bytes()[start - 2].is_ascii_alphanumeric());
+            // (After a number, primed or not: "2'-dicyclohexylphosphino-2,6-dimethoxybiphenyl".)
+            let numbered = s[..start].strip_suffix('-').is_some_and(|t| t.trim_end_matches(['\'', '′']).ends_with(|c: char| c.is_ascii_alphanumeric()));
+            let begins = before.is_none_or(|c| matches!(c, ' ' | '(' | '[' | '{')) || numbered;
             if own_word || !begins || (enclosed && tail.is_empty()) {
                 continue;
             }
@@ -2216,6 +2220,9 @@ pub(crate) fn before(name: &str) -> Option<String> {
 }
 
 fn before_plain(name: &str) -> Option<String> {
+    if let Some(new) = crate::oldpairs::plain(name) {
+        return Some(new);
+    }
     const STEMS: [&str; 12] = ["undec", "dodec", "tridec", "tetradec", "prop", "but", "pent", "hex", "hept", "oct", "non", "dec"];
     // Two rings with a double bond each, which are no biphenyl.
     let bare: String = name.trim().to_ascii_lowercase().replace('′', "'");
@@ -3080,25 +3087,53 @@ fn many_acids(s: &str) -> String {
     new.unwrap_or_else(|| s.to_string())
 }
 
+/// Older words for the middle piece between two like parts, and what they are now.
+const MIDDLES: &[(&str, &str)] = &[
+    ("1-methylethylidene", "propane-2,2-diyl"),
+    ("isopropylidene", "propane-2,2-diyl"),
+    ("propan-2-ylidene", "propane-2,2-diyl"),
+    ("ethenylidene", "ethene-1,1-diyl"),
+    ("vinylidene", "ethene-1,1-diyl"),
+    ("ethylidene", "ethane-1,1-diyl"),
+    ("propylidene", "propane-1,1-diyl"),
+    ("butylidene", "butane-1,1-diyl"),
+    ("cyclopropylidene", "cyclopropane-1,1-diyl"),
+    ("cyclobutylidene", "cyclobutane-1,1-diyl"),
+    ("cyclopentylidene", "cyclopentane-1,1-diyl"),
+    ("cyclohexylidene", "cyclohexane-1,1-diyl"),
+    ("3,3,5-trimethylcyclohexylidene", "3,3,5-trimethylcyclohexane-1,1-diyl"),
+    ("1-methylpropylidene", "butane-2,2-diyl"),
+    ("1-ethylpropylidene", "pentane-3,3-diyl"),
+    ("1,3-dimethylbutylidene", "4-methylpentane-2,2-diyl"),
+    ("2-ethylhexylidene", "2-ethylhexane-1,1-diyl"),
+    ("9-fluorenylidene", "9h-fluorene-9,9-diyl"),
+    ("9h-fluoren-9-ylidene", "9h-fluorene-9,9-diyl"),
+    ("benzylidene", "phenylmethylene"),
+    ("vinylene", "ethene-1,2-diyl"),
+    ("ethenylene", "ethene-1,2-diyl"),
+];
+
+/// A multiplicative name behind its locants with such a middle piece in today's words: "(1-methyl-
+/// ethylidene)bis[…]" is "(propane-2,2-diyl)bis[…]", and "(1,3-dihydro-2H-inden-2-ylidene)bis…"
+/// is "(1,3-dihydro-2H-indene-2,2-diyl)bis…".
+pub(crate) fn older_middle(rest: &str) -> Option<String> {
+    let units = |after: &str| after.strip_prefix("bis").is_some_and(|a| a.starts_with(['(', '[', '{']));
+    let word = MIDDLES.iter().find_map(|(w, diyl)| {
+        let after = rest.strip_prefix(w).or_else(|| rest.strip_prefix('(')?.strip_prefix(w)?.strip_prefix(')'));
+        after.filter(|a| units(a)).map(|a| format!("({diyl}){a}"))
+    });
+    word.or_else(|| {
+        let (inside, after) = rest.strip_prefix('(')?.split_once("-ylidene)")?;
+        let (stem, place) = inside.rsplit_once('-')?;
+        let ring = stem.ends_with(|c: char| c.is_ascii_lowercase()) && !stem.contains(['(', ')']) && !place.is_empty() && place.bytes().all(|b| b.is_ascii_digit());
+        (ring && units(after)).then(|| format!("({stem}e-{place},{place}-diyl){after}"))
+    })
+}
+
 /// The middle piece between two like parts under its older word, one atom or two that hold them
 /// both: "4,4'-isopropylidenediphenol", "4,4'-(1-methylethylidene)bisphenol",
 /// "1,1'-ethenylidenebisbenzene", "4,4'-vinylenedipyridine".
 fn ylidene_centres(s: &str) -> String {
-    const WORDS: &[(&str, &str)] = &[
-        ("1-methylethylidene", "propane-2,2-diyl"),
-        ("isopropylidene", "propane-2,2-diyl"),
-        ("propan-2-ylidene", "propane-2,2-diyl"),
-        ("ethenylidene", "ethene-1,1-diyl"),
-        ("vinylidene", "ethene-1,1-diyl"),
-        ("ethylidene", "ethane-1,1-diyl"),
-        ("propylidene", "propane-1,1-diyl"),
-        ("butylidene", "butane-1,1-diyl"),
-        ("cyclopentylidene", "cyclopentane-1,1-diyl"),
-        ("cyclohexylidene", "cyclohexane-1,1-diyl"),
-        ("benzylidene", "phenylmethylene"),
-        ("vinylene", "ethene-1,2-diyl"),
-        ("ethenylene", "ethene-1,2-diyl"),
-    ];
     // Two locants, the second one primed: "4,4'-", "2,2′-".
     let digits = |t: &str| !t.is_empty() && t.len() < 3 && t.bytes().all(|c| c.is_ascii_digit());
     let Some((locants, rest)) = s.split_once('-') else { return s.to_string() };
@@ -3107,7 +3142,7 @@ fn ylidene_centres(s: &str) -> String {
         return s.to_string();
     }
     let (open, body) = rest.strip_prefix('(').map_or((false, rest), |r| (true, r));
-    let found = WORDS.iter().find_map(|(w, diyl)| {
+    let found = MIDDLES.iter().find_map(|(w, diyl)| {
         let after = body.strip_prefix(w)?;
         let after = if open { after.strip_prefix(')')? } else { after };
         let part = after.strip_prefix("bis").or_else(|| after.strip_prefix("di"))?;

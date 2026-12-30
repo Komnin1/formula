@@ -1523,6 +1523,14 @@ fn ring_pairs(name: &str) -> Option<String> {
     let inner_low = &low[open..shut];
     let marks = |ring: &str| if ring.chars().all(|c| c.is_ascii_lowercase()) && !ring.starts_with("cyclo") { ring.to_string() } else { format!("({ring})") };
     let (front, joint, rest) = (&name[..joint], &name[joint..k], &name[shut + 1..]);
+    // (The hydrogen stands before the marks round the assembly: "1H,1'H-[3,3'-biindole]-…".)
+    let (front, mark) = match front.strip_suffix(['[', '(']).filter(|_| rest.starts_with([']', ')'])) {
+        Some(f) => (f, &front[f.len()..]),
+        None => (front, ""),
+    };
+    let joint = format!("{mark}{joint}");
+    // ("4,5-dihydro[1,1'-bi(1H-pyrrol)]-…")
+    let front = if front.is_empty() || front.ends_with(['-', '(', '[', '{', ' ']) { front.to_string() } else { format!("{front}-") };
     let end = inner.find('-')?;
     let places: Vec<&str> = inner[..end].split(',').collect();
     // The indicated hydrogen.

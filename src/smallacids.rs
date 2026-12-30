@@ -68,7 +68,9 @@ const READ: &[(&str, &str)] = &[
 ];
 
 thread_local! {
-    /// Set while another language names a compound for which it has no words of these classes.
+    /// Set while another language names a compound for which it has no words of these classes, or
+    /// no way to write them: an oxide of a ring pair by its class, an ester of two alcohols with
+    /// the locants of both on a ring pair.
     static OFF: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
@@ -91,7 +93,7 @@ pub(crate) fn off() -> bool {
 
 /// Whether an English name may have such a class name.
 pub(crate) fn newer(name: &str) -> bool {
-    ["hydrazid", " amide", "cyanate)", " dicyanate", "silicate", "silicic", "carbononitridic", "cyanic acid", "nitramide", "idothioic", "peroxoate", "dicarbonate", "anediyl "].iter().any(|w| name.contains(w))
+    ["hydrazid", " amide", "cyanate)", " dicyanate", "silicate", "silicic", "carbononitridic", "cyanic acid", "nitramide", "idothioic", "peroxoate", "dicarbonate", "anediyl ", "-oxide", "carboxylate"].iter().any(|w| name.contains(w))
 }
 
 /// The retained name for a finished one, where the compound has it. `carbamates` writes the

@@ -177,6 +177,8 @@ pub fn typed_name(name: &str) -> Result<Doc, bool> {
         let joined = text.replace("- ", "-");
         let ester = (net_charge(&d) == 0 && joined.ends_with("ate") && !joined.trim().contains(' ')).then(|| ester_without_space(&joined)).flatten();
         let text = ester.map_or(text, |e| e.1);
+        // ("[2,2']bi(1H-benzimidazolyl)": the ring in marks is no group without a place.)
+        let text = crate::oldpairs::plain(&text).unwrap_or(text);
         return match from_name(&text) {
             Some(Said::Drawn(d)) => Ok(*d),
             Some(Said::Missing) => Err(true),
@@ -200,11 +202,25 @@ pub fn typed_name(name: &str) -> Result<Doc, bool> {
     }
 }
 
+/// A straight double quote after a place, typed for a double prime: "2,2':6',2"-terpyridine".
+fn double_primes(name: &str) -> Option<String> {
+    let ch: Vec<char> = if name.contains('"') { name.chars().collect() } else { return None };
+    let place = |k: usize| match ch[k] {
+        c if c.is_ascii_digit() || matches!(c, '\'' | '\u{2032}' | '\u{2033}' | '"') => true,
+        c => matches!(c, 'N' | 'O' | 'P' | 'S' | 'n' | 'a'..='h') && (k == 0 || !ch[k - 1].is_alphabetic()),
+    };
+    let is = |k: usize| ch[k] == '"' && k > 0 && place(k - 1) && ch.get(k + 1).is_some_and(|c| ",:-)]'\"".contains(*c));
+    (0..ch.len()).any(is).then(|| (0..ch.len()).map(|k| if is(k) { "''".to_string() } else { ch[k].to_string() }).collect())
+}
+
 /// The text with "й" and the like in one piece, and with every letter whose small form takes
 /// another number of bytes ("İ", "ẞ", the kelvin sign) in its small form: the reader finds its
 /// places in the small letters and cuts the name itself there. The one sign that a PDF has for
 /// "fi" or "fl" becomes its letters.
 pub(crate) fn even_letters(name: &str) -> std::borrow::Cow<'_, str> {
+    if let Some(n) = double_primes(name) {
+        return even_letters(&n).into_owned().into();
+    }
     let odd = |c: char| c.to_lowercase().map(char::len_utf8).sum::<usize>() != c.len_utf8();
     let loose = |c: char| ('\u{300}'..='\u{36f}').contains(&c);
     if !name.chars().any(|c| odd(c) || loose(c) || ('\u{fb00}'..='\u{fb04}').contains(&c)) {

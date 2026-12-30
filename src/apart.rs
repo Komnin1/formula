@@ -78,6 +78,11 @@ thread_local! {
     static LEVEL: std::cell::Cell<(usize, bool)> = const { std::cell::Cell::new((0, false)) };
 }
 
+/// Whether the name being read is given up because names in it went too deep.
+pub(crate) fn too_deep() -> bool {
+    LEVEL.with(|l| l.get().1)
+}
+
 /// A name read within another, for as long as this lives.
 pub(crate) struct Level;
 

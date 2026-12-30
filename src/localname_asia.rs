@@ -387,7 +387,7 @@ fn class<const L: usize>(words: &[&str]) -> Option<String> {
     }
     // "bis(propan-2-yl) …phosphonate" too, and one group for two acids: "二酢酸メチレン".
     let two_acids = a.ends_with("ylene") && b.ends_with("ate") && ["di", "bis("].iter().any(|m| b.starts_with(m));
-    if !a.ends_with("yl") && !a.ends_with("yl)") && !two_acids {
+    if !a.trim_end_matches([')', ']', '}']).ends_with("yl") && !two_acids {
         return None;
     }
     if b.ends_with("ate") {

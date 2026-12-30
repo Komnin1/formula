@@ -3571,6 +3571,9 @@ fn bridged_and_spiro_names_follow_iupac_2013() {
         ("C1CC12CCC3(CC3)CCC3(CC3)CC2", "trispiro[2.2.2⁶.2.2¹¹.2³]pentadecane"),
         ("C1CCC12C3(CCC3)CC3(CCC3)C2", "trispiro[3.0.3⁵.1.3¹⁰.1⁴]tetradecane"),
         ("C1CCC2(C1)OCC1(CCCC1)CO2", "6,14-dioxadispiro[4.2.4⁸.2⁵]tetradecane"),
+        // A benzene ring in the bridged part, drawn in either Kekulé form: the lowest places.
+        ("C1CNC2(C1)C1C3OC(C1C2)C1=CC=CC=C13", "13′-oxaspiro[pyrrolidine-2,10′-tetracyclo[6.4.1.0²,⁷.0⁹,¹²]tridecane]-2′,4′,6′-triene"),
+        ("C1CNC2(C1)C1C3OC(C1C2)C=1C=CC=CC=13", "13′-oxaspiro[pyrrolidine-2,10′-tetracyclo[6.4.1.0²,⁷.0⁹,¹²]tridecane]-2′,4′,6′-triene"),
     ];
     for (smi, want) in cases {
         assert_eq!(name(smi), want, "{smi}");
@@ -7714,13 +7717,13 @@ fn ring_anions_with_groups() {
         ("C[B-]1(C)CCCCC1.C[N+](C)(C)C", "N,N,N-trimethylmethanaminium 1,1-dimethylborinan-1-uide"),
         ("C[B-](C)(C)C.C[N+](C)(C)C", "N,N,N-trimethylmethanaminium tetramethylboranuide"),
         ("C[B-](C)(C)C.[Li+]", "lithium tetramethylboranuide"),
-        ("C1(=CCCCC1)C1=CCCCC1", "1-(cyclohex-1-en-1-yl)cyclohex-1-ene"),
-        ("C1(=CCCC1)C1=CCCC1", "1-(cyclopent-1-en-1-yl)cyclopent-1-ene"),
-        ("C1CC=CCC1C1CCCCC1", "4-cyclohexylcyclohex-1-ene"),
-        ("C1(=CCCCC1)C1CCCCC1", "1-cyclohexylcyclohex-1-ene"),
-        ("C1(=CCCCC1)C1=CC=CCC1", "1-(cyclohex-1-en-1-yl)cyclohexa-1,3-diene"),
-        ("C1(=CCCCCC1)C1=CCCCCC1", "1-(cyclohept-1-en-1-yl)cyclohept-1-ene"),
-        ("CC1(CCCCC1)C1=CCCCC1", "1-(1-methylcyclohexyl)cyclohex-1-ene"),
+        ("C1(=CCCCC1)C1=CCCCC1", "[1,1′-bi(cyclohexane)]-1,1′-diene"),
+        ("C1(=CCCC1)C1=CCCC1", "[1,1′-bi(cyclopentane)]-1,1′-diene"),
+        ("C1CC=CCC1C1CCCCC1", "[1,1′-bi(cyclohexan)]-3-ene"),
+        ("C1(=CCCCC1)C1CCCCC1", "[1,1′-bi(cyclohexan)]-1-ene"),
+        ("C1(=CCCCC1)C1=CC=CCC1", "[1,1′-bi(cyclohexane)]-1,1′,3-triene"),
+        ("C1(=CCCCCC1)C1=CCCCCC1", "[1,1′-bi(cycloheptane)]-1,1′-diene"),
+        ("CC1(CCCCC1)C1=CCCCC1", "1′-methyl[1,1′-bi(cyclohexan)]-1-ene"),
         ("CN(C)CCNCCNCCN(C)C", "N²,N²′-(ethane-1,2-diyl)bis(N¹,N¹-dimethylethane-1,2-diamine)"),
     ], &[]);
 }
@@ -7977,8 +7980,8 @@ fn usual_names_the_review_found_misread() {
         ("iodine bromide", "iodine bromide"),
         ("boron triiodide", "boron triiodide"),
         ("bromine trifluoride", "bromine trifluoride"),
-        ("1,1'-bi(cyclohexene)", "1-(cyclohex-1-en-1-yl)cyclohex-1-ene"),
-        ("1,1'-bi(cyclopentene)", "1-(cyclopent-1-en-1-yl)cyclopent-1-ene"),
+        ("1,1'-bi(cyclohexene)", "[1,1′-bi(cyclohexane)]-1,1′-diene"),
+        ("1,1'-bi(cyclopentene)", "[1,1′-bi(cyclopentane)]-1,1′-diene"),
         ("tributylstannyl benzoate", "tributylstannyl benzoate"),
         ("trimethylstannyl acetate", "trimethylstannyl acetate"),
         ("tributylstannyl isonicotinate", "tributylstannyl pyridine-4-carboxylate"),

@@ -103,6 +103,8 @@ const RULES: &[Rule] = &[
     chain_first,
     lettered_chain,
     first_carbon_groups,
+    crate::oldpairs::unmarked_group,
+    crate::oldpairs::numbers_in_biphenyl,
 ];
 
 /// The name with its marks as this module looks for them: hyphens and primes in one form,
@@ -897,6 +899,10 @@ fn hydro_last(w: &str) -> Option<String> {
         return None;
     }
     let groups = low[head..at].trim_end_matches('-');
+    // (The hydrogen of a pair is not that of each ring: "4,5-dihydro-1,2'-bi-1,2,3-triazole".)
+    if ["bi", "ter", "quater"].iter().any(|n| groups.strip_suffix(n).is_some_and(|g| g.is_empty() || g.ends_with('-'))) {
+        return None;
+    }
     let hydro = if first.at.is_empty() { word.to_string() } else { format!("{}-{word}", first.at.join(",")) };
     // (Case kept in the ring: "2(1H)".)
     let tail = &w[at..];
@@ -1691,7 +1697,9 @@ fn inverted(name: &str) -> Option<String> {
         return None;
     }
     let mut parent = items[0].to_string();
-    if !parent.starts_with(|c: char| c.is_ascii_alphanumeric()) || parent.contains(" (") {
+    // ("[1,1'-Biphenyl]-4-amine, 3'-chloro-": a pair of rings in its marks.)
+    let marked = parent.strip_prefix('[').is_some_and(|t| t.starts_with(|c: char| c.is_ascii_digit()));
+    if !marked && !parent.starts_with(|c: char| c.is_ascii_alphanumeric()) || parent.contains(" (") {
         return None;
     }
     let mut prefix = String::new();

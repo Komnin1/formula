@@ -567,6 +567,8 @@ pub(crate) fn first(name: &str) -> Option<String> {
     oxalo_acid(name, &low).or_else(|| iminium(name, &low)).or_else(|| acyloxy_iodo(name, &low)).or_else(|| iodoarene(name, &low)).or_else(|| joined_esters(&low)).or_else(|| two_on_sulfamate(&low))
         .or_else(|| propylene_oxide(&low))
         .or_else(|| two_hydroxamic(&low))
+        .or_else(|| aryl_ketone(name, &low))
+        .or_else(|| lettered_azines(name, &low))
         // ("Ethyl phenylsulfamate"; one word alone may be the ester as well.)
         .or_else(|| sulfamic(name, &low).filter(|_| name.contains(' ') && !low.starts_with(|c: char| c == '(' || c == '[')))
 }
@@ -584,6 +586,67 @@ fn thio_acid_of_phosphorus(name: &str, low: &str) -> Option<String> {
         _ => ["acid", "chloride", "dichloride", "fluoride", "difluoride", "bromide", "dibromide"].contains(&class),
     };
     sure.then(|| format!("{}{new}{}", &name[..k], &name[k + old.len()..]))
+}
+
+/// "Phenylethanone", "(4-chlorophenyl)ethanone", "pyridin-2-yl-propan-1-one": a ketone has its
+/// oxygen between two carbon atoms, so a carbon group without a number stands on the same atom as
+/// the oxygen. ("2-Phenylethan-1-one" says the aldehyde; "chloroethanone" and "diphenylethanone"
+/// leave it open.)
+fn aryl_ketone(name: &str, low: &str) -> Option<String> {
+    const CHAINS: [&str; 8] = ["ethan-1-one", "propan-1-one", "butan-1-one", "pentan-1-one", "hexan-1-one", "heptan-1-one", "octan-1-one", "prop-2-en-1-one"];
+    let (head, chain) = match low.strip_suffix("ethanone") {
+        Some(h) => (h, CHAINS[0]),
+        None => CHAINS.iter().find_map(|c| Some((low.strip_suffix(c)?, *c)))?,
+    };
+    if head.ends_with('m') || low.len() != name.len() {
+        return None;
+    }
+    let group = name[..head.len()].trim_end_matches('-');
+    let mut depth = 0i32;
+    let shut = group.char_indices().find_map(|(i, c)| {
+        depth += i32::from(matches!(c, '(' | '[' | '{')) - i32::from(matches!(c, ')' | ']' | '}'));
+        (depth == 0).then_some(i + c.len_utf8())
+    });
+    let marked = group.starts_with(['(', '[', '{']) && shut == Some(group.len());
+    // ("[1,1'-biphenyl]-4-yl-ethanone")
+    let pair = group.starts_with('[') && shut.and_then(|e| group[e..].strip_prefix('-')?.strip_suffix("-yl")).is_some_and(|l| l.chars().all(|c| c.is_ascii_digit() || "'′″".contains(c)));
+    // One group: "phenyl", "p-tolyl", "pyridin-2-yl", "1h-indol-3-yl", "4-chlorophenyl"; but in
+    // "2-chlorophenylethanone" the chlorine may be on the ethane, and "bromo-phenyl-" is two.
+    let word = |w: &str| w.len() > 2 && w.chars().all(|c| c.is_ascii_lowercase());
+    let number = |l: &str| l.starts_with(|c: char| c.is_ascii_digit()) && l.chars().all(|c| c.is_ascii_digit() || "h,'ab".contains(c));
+    let one = match &low[..group.len()].split('-').collect::<Vec<_>>()[..] {
+        [w] => word(w),
+        ["o" | "m" | "p" | "n" | "tert" | "sec", w] => word(w),
+        [w, l, "yl"] => word(w) && number(l),
+        [h, w, l, "yl"] => h.ends_with('h') && number(h) && word(w) && number(l),
+        // (But "3-chloro-1-phenyl-" has numbers of the ethane.)
+        [l, .., w] => number(l) && word(w) && w.strip_suffix("phenyl").is_some_and(|x| !x.is_empty()) && low[..group.len()].split(|c: char| !c.is_ascii_digit()).any(|n| n.parse::<u32>().is_ok_and(|n| n > 2)),
+        _ => false,
+    };
+    if !(marked || pair || one) || low.starts_with("di") && !low.starts_with("dibenz") || low.starts_with("tri") {
+        return None;
+    }
+    let d = crate::names::name_to_structure(if marked { &group[1..group.len() - 1] } else { group })?;
+    let mut open = (0..d.atoms.len()).filter(|&a| d.atoms[a].radical != 0);
+    let at = open.next().filter(|&a| d.atoms[a].el == 6 && open.next().is_none())?;
+    // (A chain on propan-1-one makes it a longer ketone: "methylpropan-1-one" is left alone.)
+    if chain != CHAINS[0] && !crate::chem::sssr(&d).iter().any(|r| r.contains(&at)) {
+        return None;
+    }
+    Some(if marked { format!("1-{group}{chain}") } else { format!("1-({group}){chain}") })
+}
+
+/// "s-Triazine", "sym-triazine", "as-triazine", "s-tetrazine": the places of the nitrogen atoms by
+/// letters, symmetrical, asymmetrical and next to each other ("v").
+fn lettered_azines(name: &str, low: &str) -> Option<String> {
+    const RINGS: [(&str, &str); 7] = [
+        ("sym-triazin", "1,3,5-triazin"), ("as-triazin", "1,2,4-triazin"), ("asym-triazin", "1,2,4-triazin"), ("s-triazin", "1,3,5-triazin"),
+        ("v-triazin", "1,2,3-triazin"), ("sym-tetrazin", "1,2,4,5-tetrazin"), ("s-tetrazin", "1,2,4,5-tetrazin"),
+    ];
+    // (Not the end of a word: "tris-triazinyl".)
+    let at = |w: &str| low.match_indices(w).map(|x| x.0).find(|&k| k == 0 || low[..k].ends_with(['-', '(', '[', '{', ' ', ',']));
+    let (k, old, new) = RINGS.iter().find_map(|(old, new)| Some((at(old)?, old, new)))?;
+    (low.len() == name.len()).then(|| format!("{}{new}{}", &name[..k], &name[k + old.len()..]))
 }
 
 /// "3-chloropropylene oxide", "3,3,3-trifluoropropylene oxide": the third carbon atom of propylene is
@@ -713,6 +776,19 @@ mod tests {
             ("sodium oxaloacetate", "disodium 2-oxobutanedioate"),
             ("diethyl 3-methyloxaloacetate", "diethyl 2-methyl-3-oxobutanedioate"),
             ("triethyl oxalosuccinate", "triethyl 1-oxopropane-1,2,3-tricarboxylate"),
+            ("phenylethanone", "acetophenone"),
+            ("(4-chlorophenyl)ethanone", "1-(4-chlorophenyl)ethan-1-one"),
+            ("3,4-dimethoxyphenylethanone", "1-(3,4-dimethoxyphenyl)ethan-1-one"),
+            ("pyridin-2-yl-ethanone", "1-(pyridin-2-yl)ethan-1-one"),
+            ("phenylethanone oxime", "acetophenone oxime"),
+            ("[1,1'-biphenyl]-4-yl-ethanone", "1-([1,1'-biphenyl]-4-yl)ethan-1-one"),
+            ("(4-fluorophenyl)propan-1-one", "1-(4-fluorophenyl)propan-1-one"),
+            ("3-phenylpropan-1-one", "3-phenylpropanal"),
+            ("2,4,6-trichloro-s-triazine", "2,4,6-trichloro-1,3,5-triazine"),
+            ("3,6-dimethyl-s-tetrazine", "3,6-dimethyl-1,2,4,5-tetrazine"),
+            ("2-phenylethan-1-one", "phenylacetaldehyde"),
+            ("trifluoro-1-phenylethanone", "2,2,2-trifluoro-1-phenylethan-1-one"),
+            ("1H-indol-3-yl-ethanone", "1-(1H-indol-3-yl)ethan-1-one"),
         ] {
             assert!(crate::names::same_structure(&crate::formats::expand_labels(&typed(old)), &crate::formats::expand_labels(&typed(new))), "{old} is not {new}");
         }

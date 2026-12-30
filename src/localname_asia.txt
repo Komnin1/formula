@@ -241,7 +241,7 @@ acetaldehyde | アセトアルデヒド | 아세트알데하이드
 formaldehyde | ホルムアルデヒド | 폼알데하이드
 benzaldehyde | ベンズアルデヒド | 벤즈알데하이드
 yl | iル | 일
-ylidene | iリデン | 일리덴
+yliden(e) | iリデン | 일리덴
 sulfanylidene | スルファニリデン | 설파닐리덴
 selanylidene | セラニリデン | 셀라닐리덴
 ylidyne | iリジン | 일리다인
@@ -377,6 +377,7 @@ thiomorpholin(e) | チオモルホリn | 싸이오모르폴린
 selenomorpholin(e) | セレノモルホリn | 셀레노모르폴린
 telluromorpholin(e) | テルロモルホリn | 텔루로모르폴린
 indol(e) | インドール | 인돌
+indolyliden(e) | インドリリデン | 인돌릴리덴
 isoindol(e) | イソインドール | 아이소인돌
 indolizin(e) | インドリジn | 인돌리진
 indazol(e) | インダゾール | 인다졸
@@ -487,7 +488,7 @@ onan(e) | oナn | 오네인
 ecan(e) | eカn | 에케인
 irin(e) | iリn | 이린
 iren(e) | iレn | 이렌
-ete | eト | 에트
+et(e) | eト | 에트
 ol(e) | oール | 올
 # Rings whose names would otherwise be cut in the wrong place ("thiol" + "ane").
 thiolan(e) | チオラn | 싸이올레인

@@ -113,9 +113,11 @@ fn of<const L: usize>(s: &str) -> String {
 /// The group of an ester as a word of its own: "éthyle", "etilo", "etila".
 fn group<const L: usize>(s: &str) -> Option<String> {
     let end = ["", "e", "o", "a"][L];
-    // "bis(propan-2-yl)" → "bis(propan-2-yle)".
-    if let Some(inner) = s.strip_suffix(')').filter(|i| i.ends_with("yl") || i.ends_with("il")) {
-        return Some(format!("{inner}{end})"));
+    // "bis(propan-2-yl)" → "bis(propan-2-yle)", "bis[2-(…)éthyl]" → "bis[2-(…)éthyle]".
+    for mark in [')', ']', '}'] {
+        if let Some(inner) = s.strip_suffix(mark).filter(|i| i.ends_with("yl") || i.ends_with("il")) {
+            return Some(format!("{inner}{end}{mark}"));
+        }
     }
     // One group for two acids: "diacétate de 1,4-phénylène", "diacetato de metileno".
     if s.ends_with(["\0", "ylène", "ileno", "ileno"][L]) {

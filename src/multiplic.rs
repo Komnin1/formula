@@ -662,9 +662,13 @@ fn gate(d: &Doc, centre: &[usize], central: Option<&str>, nb: &[usize], parts: &
     // (P-66.1.2.1, P-66.4.1.6).
     if centre.len() == 1 && d.atoms[c].el == 7 {
         // Unless the units are acids, which are senior to the amide:
-        // "3,3′-azanediylbis(3-oxopropanoic acid)".
+        // "3,3′-azanediylbis(3-oxopropanoic acid)". (A double bond to a nitrogen of the unit's
+        // own ring makes no imidoyl carbon, and which of an aromatic ring's bonds are drawn
+        // double says nothing.)
+        let rings = crate::chem::sssr(d);
         let double = |x: usize| -> Vec<usize> {
-            d.neighbors(x).into_iter().filter(|&y| y != c && matches!(d.atoms[y].el, 7 | 8 | 16 | 34 | 52) && d.find_bond(x, y).is_some_and(|k| d.bonds[k].order == 2)).collect()
+            let outside = |y: usize| !rings.iter().any(|r| r.contains(&x) && r.contains(&y));
+            d.neighbors(x).into_iter().filter(|&y| y != c && matches!(d.atoms[y].el, 7 | 8 | 16 | 34 | 52) && d.find_bond(x, y).is_some_and(|k| d.bonds[k].order == 2) && outside(y)).collect()
         };
         let plain_acyl = nb.iter().any(|&x| {
             let gone = double(x);
@@ -1177,7 +1181,10 @@ fn make(d: &Doc, centre: &[usize], central: &str, nb: &[usize], parts: &[Vec<usi
     }
     // A urea, thiourea or guanidine is joined by the N of the lower locant, its own groups
     // taking the other one: "N,N″-(1,4-phenylene)bis(N′-methylurea)".
+    // (A unit with letter locants of its own up to N′, a hydrazide or a urea, leaves N″ and N‴ to
+    // the second one: "N′,N‴-methylenediacetohydrazide", P-15.3.2.2.1; a guanidine has three.)
     let step = if ["urea", "hydrazide", "imidamide"].iter().any(|w| names[0].ends_with(w)) { 2 } else if names[0].ends_with("guanidine") { 3 } else { 1 };
+    let sets = number_sets(&names[0]);
     (locants[0], names[0]) = lower_nitrogen(&locants[0], &names[0]);
     let unit = &names[0];
     // "di" or "bis": "bis" when "di" + the unit's name would read as another compound
@@ -1211,7 +1218,6 @@ fn make(d: &Doc, centre: &[usize], central: &str, nb: &[usize], parts: &[Vec<usi
         unit.clone()
     };
     // The locants of attachment: primed for the second unit, doubly primed for the third.
-    let primes = ["", "′", "″", "‴"];
     // (Beside a group on its nitrogen a one-carbon amine needs the locant of its carbon atom:
     // "1,1′-(1,4-phenylene)bis(N-methylmethanamine)".)
     // (So does any such unit whose nitrogen takes groups: "1,1′-(1,3-phenylene)dimethanamine",
@@ -1220,27 +1226,11 @@ fn make(d: &Doc, centre: &[usize], central: &str, nb: &[usize], parts: &[Vec<usi
     let locant_text = if mononuclear && locants[0] == "1" && !names[0].starts_with('N') && !on_nitrogen {
         String::new()
     } else {
-        // A unit with letter locants of its own up to N′, a hydrazide or a urea, leaves N″ and
-        // N‴ to the second one: "N′,N‴-methylenediacetohydrazide" (P-15.3.2.2.1).
-        let list: Vec<String> = match locants[0].strip_suffix('′') {
-            Some(base) if count == 2 && !base.ends_with('′') => vec![locants[0].clone(), format!("{base}‴")],
-            Some(_) => return None,
-            // The third nitrogen of two guanidines: two primes and three more, "N″,N‴″-(ethane-
-            // 1,2-diyl)bis(N,N,N′,N′-tetramethylguanidine)".
-            None if step == 3 && locants[0] == "N″" => {
-                if count != 2 {
-                    return None;
-                }
-                vec!["N″".to_string(), "N‴″".to_string()]
-            }
-            None if step > 1 && locants[0] == "N" => {
-                if (count - 1) * step > 4 {
-                    return None;
-                }
-                (0..count).map(|i| format!("N{}", ["", "′", "″", "‴", "‴′"][i * step])).collect()
-            }
-            None => (0..count).map(|i| format!("{}{}", locants[0], primes.get(i).copied().unwrap_or(""))).collect(),
-        };
+        // (The third nitrogen of two guanidines has two primes and three more: "N″,N‴″-(ethane-
+        // 1,2-diyl)bis(N,N,N′,N′-tetramethylguanidine)".)
+        let step = if locants[0].starts_with('N') && !locants[0].contains(|c: char| "⁰¹²³⁴⁵⁶⁷⁸⁹".contains(c)) { step } else { sets };
+        let step = step.max(primes_apart(&locants[0]).1 + 1);
+        let list: Vec<String> = (0..count).map(|i| with_primes(&locants[0], i * step)).collect();
         format!("{}-", list.join(","))
     };
     // A central group with locants of its own is enclosed: "(ethane-1,2-diyl)di…".
@@ -1267,15 +1257,9 @@ fn make(d: &Doc, centre: &[usize], central: &str, nb: &[usize], parts: &[Vec<usi
     let front = if fronts[0].is_empty() {
         String::new()
     } else {
-        let mut items = fronts[0].clone();
-        items.sort_by_key(|x| x.0.parse::<usize>().unwrap_or(0));
-        let mut cited = Vec::new();
-        for (loc, letter) in &items {
-            for i in 0..count {
-                cited.push(format!("{loc}{}{letter}", primes.get(i).copied()?));
-            }
-        }
-        format!("({})-", cited.join(","))
+        let mut items: Vec<(String, char)> = (0..count).flat_map(|i| fronts[0].iter().map(move |(loc, letter)| (with_primes(loc, i * sets), *letter))).collect();
+        items.sort_by_key(|x| place_in_order(&x.0));
+        format!("({})-", items.iter().map(|(loc, letter)| format!("{loc}{letter}")).collect::<Vec<_>>().join(","))
     };
     let cand = crate::iupac::nest_enclosures(&format!("{}{}{}{}{}", front, locant_text, central_text, mult, unit_text));
     let back = crate::names::name_to_structure(&cand);
@@ -1458,7 +1442,7 @@ fn unit_front(text: &str) -> Option<(Vec<(String, char)>, String)> {
             '\u{3be}' => '\u{39e}',
             c => c,
         };
-        if loc.is_empty() || !loc.chars().all(|c| c.is_ascii_digit()) || !matches!(letter, 'E' | 'Z' | 'R' | 'S' | 'r' | 's' | '\u{39e}') {
+        if !numbered(loc) || !matches!(letter, 'E' | 'Z' | 'R' | 'S' | 'r' | 's' | '\u{39e}') {
             return None;
         }
         items.push((loc.to_string(), letter));
@@ -1486,10 +1470,10 @@ fn marked_numbering(unit: &Doc, index: usize, pos: Option<egui::Pos2>) -> Option
 fn unit_items(d: &Doc, part: &[usize], unit: &Doc, index: usize, pos: Option<egui::Pos2>, items: &[(String, char)]) -> Option<Vec<(String, char)>> {
     let map = marked_numbering(unit, index, pos)?;
     let desc = crate::cip::descriptors(d);
-    let number = |l: &str| l.parse::<usize>().ok();
+    let number = |l: &str| numbered(l).then(|| place_in_order(l));
     let mut out = Vec::new();
     for (loc, letter) in items {
-        let at: Vec<usize> = (0..unit.atoms.len()).filter(|u| map.get(u).is_some_and(|l| l == loc)).collect();
+        let at: Vec<usize> = (0..unit.atoms.len()).filter(|u| map.get(u).is_some_and(|l| primes_apart(l) == primes_apart(loc))).collect();
         let [u] = at[..] else { return None };
         let x = *part.get(u)?;
         let found = if crate::cip::is_centre(*letter) {
@@ -1847,14 +1831,16 @@ fn place_by_number(unit: &Doc, locant: Option<&str>, other: Option<usize>) -> Op
             _ => other,
         };
     }
-    if l.is_empty() || !l.chars().all(|c| c.is_ascii_digit()) {
+    if !numbered(l) {
         return other;
     }
+    // (With primes, "4′", it is an atom of the second ring or of none.)
+    let l = primes_apart(l);
     let (_, numbers) = crate::iupac::structure_to_name_raw_plain(unit)?;
     if !numbers.values().any(|x| x.starts_with(|c: char| c.is_ascii_digit())) {
-        return other;
+        return other.filter(|_| l.1 == 0);
     }
-    let mut at: Vec<usize> = numbers.iter().filter(|(_, x)| x.as_str() == l).map(|(&a, _)| a).filter(|&a| a < unit.atoms.len() && free_places(unit, a) >= 1).collect();
+    let mut at: Vec<usize> = numbers.iter().filter(|(_, x)| primes_apart(x) == l).map(|(&a, _)| a).filter(|&a| a < unit.atoms.len() && free_places(unit, a) >= 1).collect();
     at.sort();
     at.first().copied()
 }
@@ -1866,7 +1852,7 @@ fn place_by_number(unit: &Doc, locant: Option<&str>, other: Option<usize>) -> Op
 fn stated_attachment(base: &Doc, unit_text: &str, locant: Option<&str>) -> Option<(Doc, usize)> {
     // ("N1", "N′": the nitrogen atom so called in "N1,N1′-…bis(N2,N2-dimethylethane-1,2-diamine)".)
     let lettered = |l: &str| l.starts_with(['N', 'n']) && l.chars().count() > 1 && l.chars().skip(1).all(|c| c.is_ascii_digit() || "⁰¹²³⁴⁵⁶⁷⁸⁹′'".contains(c));
-    let l = locant.filter(|l| !l.is_empty() && (l.chars().all(|c| c.is_ascii_digit()) || lettered(l)))?;
+    let l = locant.filter(|l| numbered(l) || lettered(l))?;
     let (word, el) = [("bromo", 35u8), ("iodo", 53), ("chloro", 17), ("fluoro", 9)].into_iter().find(|w| !unit_text.contains(w.0))?;
     let front: &str = unit_text.split(['-', ',']).next().unwrap_or("");
     let sep = if unit_text.starts_with(|c: char| c.is_ascii_digit() || "([{".contains(c)) || front.eq_ignore_ascii_case("n") || lettered(front) { "-" } else { "" };
@@ -1958,6 +1944,69 @@ mod tests {
 #[cfg(test)]
 mod more_tests {
     use crate::formats;
+
+    /// A pair or a row of like rings as the unit, joined by an atom of its second ring.
+    #[test]
+    fn units_joined_at_a_primed_place() {
+        for (name, smiles) in [
+            ("4',4'''-oxybis(4-methyl-1,1'-biphenyl)", "Cc1ccc(cc1)-c1ccc(cc1)Oc1ccc(cc1)-c1ccc(C)cc1"),
+            ("3',3'''-methylenebis(3-chlorobiphenyl)", "Clc1cccc(c1)-c1cccc(c1)Cc1cccc(c1)-c1cccc(Cl)c1"),
+            ("6',6'''-(propane-1,3-diyl)bis(6-methoxy-2,2'-bipyridine)", "COc1cccc(n1)-c1cccc(n1)CCCc1cccc(n1)-c1cccc(OC)n1"),
+            ("5',5'''-(1,4-phenylene)bis(5-ethyl-2,2'-bithiophene)", "CCc1ccc(s1)-c1ccc(s1)-c1ccc(cc1)-c1ccc(s1)-c1ccc(s1)CC"),
+            ("6',6'''-(1,4-phenylene)bis([3,3'-biindolinylidene]-2,2'-dione)", "O=C1Nc2ccccc2C1=C1C(=O)Nc2cc(ccc12)-c1ccc(cc1)-c1ccc2c(c1)NC(=O)C2=C1C(=O)Nc2ccccc12"),
+            // Three rings in each unit: the second unit has three primes more.
+            ("4',4''''-(1,3-phenylene)bis(2,2':6',2''-terpyridine)", "c1ccnc(c1)-c1cc(cc(n1)-c1ccccn1)-c1cccc(c1)-c1cc(nc(c1)-c1ccccn1)-c1ccccn1"),
+            // Counted from the centre on; the 4 of each unit is taken.
+            ("4',4''-methylenebis(4-methyl-1,1'-biphenyl)", "Cc1ccc(cc1)-c1ccc(cc1)Cc1ccc(cc1)-c1ccc(C)cc1"),
+            ("4',4''-methylenebis(1,1'-biphenyl)", "c1ccccc1-c1ccc(cc1)Cc1ccc(cc1)-c1ccccc1"),
+            // The number of the first ring as before.
+            ("4,4''-oxybis(4'-methyl-1,1'-biphenyl)", "Cc1ccc(cc1)-c1ccc(cc1)Oc1ccc(cc1)-c1ccc(C)cc1"),
+            ("4,4'-oxybis(3-methylbenzoic acid)", "OC(=O)c1ccc(c(C)c1)Oc1ccc(cc1C)C(=O)O"),
+        ] {
+            let got = crate::names::name_to_structure(name).unwrap_or_else(|| panic!("{name} is not read"));
+            assert!(crate::names::same_structure(&got, &formats::parse_smiles(smiles).unwrap()), "{name} is read as {}", formats::write_smiles(&got));
+        }
+        // No place of the unit, or one of two: no structure is better than a wrong one.
+        for name in ["4',4''-methylenebis(2-methyl-1,1'-biphenyl)", "4',4'''-oxybis(4,4'-dimethyl-1,1'-biphenyl)"] {
+            assert!(crate::names::name_to_structure(name).is_none(), "{name}");
+        }
+    }
+
+    /// The second unit's numbers have as many primes more as the unit has sets of numbers
+    /// (P-16.9.4), and the letter of a fusion atom stays behind the primes.
+    #[test]
+    fn numbers_of_the_second_unit() {
+        for (smiles, want) in [
+            ("c1ccccc1-c1ccc(cc1)Oc1ccc(cc1)-c1ccccc1", "4,4″-oxybis(1,1′-biphenyl)"),
+            ("OC(=O)c1ccc(cc1)-c1ccc(cc1)N(c1ccc(cc1)-c1ccc(cc1)C(=O)O)c1ccc(cc1)-c1ccc(cc1)C(=O)O", "4′,4‴,4‴″-nitrilotri([1,1′-biphenyl]-4-carboxylic acid)"),
+            ("C(CN1CCC[C@@H](C1)c1cccnc1)N1CCC[C@@H](C1)c1cccnc1", "(3R,3″R)-1,1″-(ethane-1,2-diyl)bis(1,2,3,4,5,6-hexahydro-3,3′-bipyridine)"),
+            ("C(CN1CCC[C@@H](C1)[C@H]1CCCN(C)C1)N1CCC[C@@H](C1)[C@H]1CCCN(C)C1", "(3R,3′R,3″R,3‴R)-1,1″-(ethane-1,2-diyl)bis(1′-methyl-3,3′-bipiperidine)"),
+            // A spiro compound of two ring systems has two sets of numbers, one ring system has one.
+            ("C1CN(C)C[C@@]12C(=O)N(c1ccccc12)CCN1C(=O)[C@]2(CCN(C)C2)c2ccccc12", "(3R,3″R)-1,1″-(ethane-1,2-diyl)bis(1′-methylspiro[indole-3,3′-pyrrolidin]-2(1H)-one)"),
+            ("C(CN1C[C@H](F)CC12CC2)N1C[C@H](F)CC12CC2", "(6R,6′R)-4,4′-(ethane-1,2-diyl)bis(6-fluoro-4-azaspiro[2.4]heptane)"),
+            ("C1CCC2CCCCC2(C1)CCC12CCCCC1CCCC2", "4a,4′a-(ethane-1,2-diyl)bis(decahydronaphthalene)"),
+            ("C(C1=N[C@H]2[C@H](Cc3ccccc23)O1)C1=N[C@H]2[C@H](Cc3ccccc23)O1", "(3aR,3′aR,8aS,8′aS)-2,2′-methylenebis(3a,8a-dihydro-8H-indeno[1,2-d][1,3]oxazole)"),
+            // On a nitrogen, whichever of the ring's double bonds are drawn.
+            ("O=C1C(C=2N=C(C=CC=2)NC=2C=CC=C(N=2)C=2C(=O)NCCC=2)=CCCN1", "6,6″-azanediylbis(5′,6′-dihydro[2,3′-bipyridin]-2′(1′H)-one)"),
+            ("O=C1C(C2=NC(=CC=C2)NC=2N=C(C=CC=2)C=2C(=O)NCCC=2)=CCCN1", "6,6″-azanediylbis(5′,6′-dihydro[2,3′-bipyridin]-2′(1′H)-one)"),
+        ] {
+            let named = crate::names::structure_names(&formats::parse_smiles(smiles).unwrap()).0;
+            assert_eq!(named.as_deref(), Some(want), "{smiles}");
+            assert_eq!(round_trip(want).as_deref(), Some(want), "{want} read back");
+        }
+        // The same with the primes of older names, and with older words for the middle.
+        for (name, want) in [
+            ("4,4'-oxybis(1,1'-biphenyl)", "4,4″-oxybis(1,1′-biphenyl)"),
+            ("(3R,3'R)-1,1'-(ethane-1,2-diyl)bis(1,2,3,4,5,6-hexahydro-3,3'-bipyridine)", "(3R,3″R)-1,1″-(ethane-1,2-diyl)bis(1,2,3,4,5,6-hexahydro-3,3′-bipyridine)"),
+            ("4a,4a'-(ethane-1,2-diyl)bis(decahydronaphthalene)", "4a,4′a-(ethane-1,2-diyl)bis(decahydronaphthalene)"),
+            ("(3aS,3a'S,8aR,8a'R)-2,2'-(1-methylethylidene)bis[3a,8a-dihydro-8H-indeno[1,2-d]oxazole]", "(3aS,3′aS,8aR,8′aR)-2,2′-(propane-2,2-diyl)bis(3a,8a-dihydro-8H-indeno[1,2-d][1,3]oxazole)"),
+            ("(3aR,3'aR,8aS,8'aS)-2,2'-(1,3-dihydro-2H-inden-2-ylidene)bis[8,8a-dihydro-3aH-indeno[1,2-d]oxazole]", "(3aR,3′aR,8aS,8′aS)-2,2′-(1,3-dihydro-2H-indene-2,2-diyl)bis(3a,8a-dihydro-8H-indeno[1,2-d][1,3]oxazole)"),
+            ("4,4'-(1-methylpropylidene)bisphenol", "4,4′-(butane-2,2-diyl)diphenol"),
+            ("4,4'-(9-fluorenylidene)diphenol", "4,4′-(9H-fluorene-9,9-diyl)diphenol"),
+        ] {
+            assert_eq!(round_trip(name).as_deref(), Some(want), "{name}");
+        }
+    }
 
     /// What a name reads as, named again.
     fn round_trip(name: &str) -> Option<String> {
@@ -2540,7 +2589,11 @@ fn read_marked(name: &str) -> Option<String> {
     // that of the whole compound. A unit is read with a marker where the centre goes, and a
     // marker may rank otherwise than the centre does, so the other letters are tried as well
     // and the structure that has the stated ones is kept.
-    if let Some((items, units, rest, others)) = front_descriptors(&lower) {
+    // (A unit with two or three sets of numbers of its own leaves the next ones to the second
+    // unit: "(3R,3″R)-1,1″-…bis(1′-methyl-3,3′-bipiperidine)".)
+    let mut stated = false;
+    for sets in 1..=3 {
+        let Some((items, units, rest, others)) = front_descriptors(&lower, sets) else { continue };
         let n = items.len();
         if n > 8 {
             return None;
@@ -2574,9 +2627,9 @@ fn read_marked(name: &str) -> Option<String> {
                 }
             }
         }
-        return None;
+        stated = true;
     }
-    read_plain(&lower, None)
+    if stated { None } else { read_plain(&lower, None) }
 }
 
 /// A name in lower case with the letters of its stereodescriptors capital again: "(2r)" is
@@ -2592,8 +2645,7 @@ fn upper_descriptors(name: &str) -> String {
                 let split = |item: &str| -> Option<(String, char)> {
                     let letter = item.chars().last()?;
                     let head = &item[..item.len() - letter.len_utf8()];
-                    let loc = head.trim_end_matches(['′', '″', '‴']);
-                    (matches!(letter, 'r' | 's' | 'e' | 'z') && (loc.is_empty() || unit_locant(loc))).then(|| (head.to_string(), letter.to_ascii_uppercase()))
+                    (matches!(letter, 'r' | 's' | 'e' | 'z') && (head.is_empty() || numbered(head))).then(|| (head.to_string(), letter.to_ascii_uppercase()))
                 };
                 let items: Vec<Option<(String, char)>> = inner.split(',').map(split).collect();
                 // (One without a locant, "(r)-", is a descriptor where a hyphen follows it.)
@@ -2638,7 +2690,7 @@ impl Drop for OwnLetters {
 /// first unit, how many units there are, the rest of the name, and the letters of the later
 /// units where not all are the same.
 #[allow(clippy::type_complexity)]
-fn front_descriptors(name: &str) -> Option<(Vec<(String, char)>, usize, &str, Vec<Vec<char>>)> {
+fn front_descriptors(name: &str, sets: usize) -> Option<(Vec<(String, char)>, usize, &str, Vec<Vec<char>>)> {
     if !name.starts_with('(') {
         return None;
     }
@@ -2649,16 +2701,8 @@ fn front_descriptors(name: &str) -> Option<(Vec<(String, char)>, usize, &str, Ve
     let mut lists: Vec<Vec<(String, char)>> = vec![Vec::new(); 4];
     for item in inner.split(',') {
         let letter = item.chars().last()?;
-        let head = &item[..item.len() - letter.len_utf8()];
-        let loc = head.trim_end_matches(['′', '″', '‴']);
-        let primes: usize = head[loc.len()..]
-            .chars()
-            .map(|c| match c {
-                '′' => 1,
-                '″' => 2,
-                _ => 3,
-            })
-            .sum();
+        let (loc, primes) = primes_apart(&item[..item.len() - letter.len_utf8()]);
+        let unit = primes / sets;
         let letter = match letter {
             'e' => 'E',
             'z' => 'Z',
@@ -2667,10 +2711,10 @@ fn front_descriptors(name: &str) -> Option<(Vec<(String, char)>, usize, &str, Ve
             '\u{3be}' => '\u{39e}',
             c => c,
         };
-        if !unit_locant(loc) || !matches!(letter, 'E' | 'Z' | 'R' | 'S' | 'r' | 's' | '\u{39e}') || primes > 3 {
+        if !unit_locant(&loc) || !matches!(letter, 'E' | 'Z' | 'R' | 'S' | 'r' | 's' | '\u{39e}') || unit > 3 {
             return None;
         }
-        lists[primes].push((loc.to_string(), letter));
+        lists[unit].push((with_primes(&loc, primes % sets), letter));
     }
     let units = lists.iter().take_while(|l| !l.is_empty()).count();
     let places = |l: &[(String, char)]| l.iter().map(|x| x.0.clone()).collect::<Vec<_>>();
@@ -2745,7 +2789,7 @@ fn read_unit_any(unit_text: &str, locant: Option<&str>) -> Option<(Doc, usize, O
         // configuration.
         // (The unit's letters are checked in the finished compound, so the name may be in any
         // style: "4-((R)-butan-2-yl)benzene", "N-((R)-1-phenylethyl)acetamide" on its nitrogen.)
-        if let Some(l) = locant.filter(|l| l.chars().all(|c| c.is_ascii_digit()) || l.eq_ignore_ascii_case("n")).filter(|_| !descriptor_letters(unit_text).is_empty()) {
+        if let Some(l) = locant.filter(|l| numbered(l) || l.eq_ignore_ascii_case("n")).filter(|_| !descriptor_letters(unit_text).is_empty()) {
             for (word, el) in [("bromo", 35u8), ("iodo", 53), ("chloro", 17), ("fluoro", 9)] {
                 if unit_text.contains(word) {
                     continue;
@@ -2799,7 +2843,7 @@ fn read_unit_any(unit_text: &str, locant: Option<&str>) -> Option<(Doc, usize, O
         // (A unit without locants, "methylbenzene", has the numbers of its own name; with a
         // number put before it, "4-bromomethylbenzene", it would be another compound.)
         if !unit_text.contains(|c: char| c.is_ascii_digit())
-            && let Some(a) = locant.filter(|l| l.chars().all(|c| c.is_ascii_digit())).and_then(|_| place_by_number(&unit, locant, None))
+            && let Some(a) = locant.filter(|l| numbered(l)).and_then(|_| place_by_number(&unit, locant, None))
         {
             return Some((unit, a, None));
         }
@@ -2810,7 +2854,7 @@ fn read_unit_any(unit_text: &str, locant: Option<&str>) -> Option<(Doc, usize, O
         return Some((unit, attach, None));
     };
     // (Joined by its nitrogen too: "(2E,2′E)-N,N′-(ethane-1,2-diyl)di(but-2-enamide)".)
-    let locant = locant.filter(|l| l.chars().all(|c| c.is_ascii_digit()) || l.eq_ignore_ascii_case("n"))?;
+    let locant = locant.filter(|l| numbered(l) || l.eq_ignore_ascii_case("n"))?;
     let locant = if locant.eq_ignore_ascii_case("n") { "N" } else { locant };
     let mask = FLIP.with(|f| f.get());
     let other = |c: char| match c {
@@ -2956,27 +3000,96 @@ fn read_plain(lower: &str, front: Option<(&str, usize)>) -> Option<String> {
     let _level = Level::enter(2)?;
     // (a) the locants of attachment, all the same number with more primes each time.
     let mut rest = lower;
-    let mut locant: Option<String> = None;
+    let mut locants: Vec<Option<String>> = vec![None];
     if let Some(dash) = lower.find('-') {
         let head = &lower[..dash];
         // Locants may be on nitrogen too: "N¹,N¹′-methylenedi(ethane-1,2-diamine)".
         // And on the oxygen of hydroxylamine: "O,O′-(ethane-1,2-diyl)bis(hydroxylamine)".
-        if !head.is_empty() && head.chars().all(|c| c.is_ascii_digit() || c == ',' || c == '′' || c == '″' || c == '‴' || c == '\'' || c == 'N' || c == 'n' || c == 'O' || c == 'o' || "¹²³⁴⁵⁶⁷⁸⁹".contains(c)) {
-            let parts: Vec<&str> = head.split(',').collect();
-            let base = parts[0].trim_end_matches(['′', '″', '‴', '\'']);
-            if !base.is_empty() && parts.iter().all(|p| p.trim_end_matches(['′', '″', '‴', '\'']) == base) {
-                // "N′,N‴-": the units' own locant is the primed one (a hydrazide's N′).
-                let count = |p: &str| p.chars().map(|c| match c {
-                    '′' | '\'' => 1,
-                    '″' => 2,
-                    '‴' => 3,
-                    _ => 0,
-                }).sum::<usize>();
-                locant = Some(if parts.len() == 2 && count(parts[0]) == 1 && count(parts[1]) == 3 { format!("{base}′") } else { base.to_string() });
+        // And at a fusion atom: "4a,4′a-methylenebis(decahydronaphthalene)".
+        if head.split(',').all(numbered) || !head.is_empty() && head.chars().all(|c| c.is_ascii_digit() || c == ',' || c == '′' || c == '″' || c == '‴' || c == '⁗' || c == '\'' || c == 'N' || c == 'n' || c == 'O' || c == 'o' || "¹²³⁴⁵⁶⁷⁸⁹".contains(c)) {
+            let parts: Vec<(String, usize)> = head.split(',').map(primes_apart).collect();
+            let (base, own) = parts[0].clone();
+            if !base.is_empty() && parts.iter().all(|p| p.0 == base) {
+                let steps: Vec<usize> = parts.windows(2).map(|w| w[1].1.saturating_sub(w[0].1)).collect();
+                let even = steps.windows(2).all(|w| w[0] == w[1]);
+                let (primed, plain) = (head.split(',').next().unwrap_or(&base).to_string(), base.clone());
+                locants = match steps.first() {
+                    // The unit's own locant has primes where the next unit has more of them than
+                    // that: "N′,N‴-" (a hydrazide's N′), "4′,4‴-" of two pairs of rings, and
+                    // "4′,4⁗-" of two rows of three.
+                    Some(&s) if own > 0 && even && s > own => vec![Some(primed)],
+                    // "4′,4″-" may be meant for the 4′ of each unit, or be counted from the
+                    // centre on: the unit has only one of the two free, or the name is not read.
+                    Some(&1) if own == 1 && even && numbered(&primed) => vec![Some(primed), Some(plain)],
+                    _ => vec![Some(plain)],
+                };
                 rest = &lower[dash + 1..];
             }
         }
     }
+    let older = crate::readwords::older_middle(rest);
+    let rest = older.as_deref().unwrap_or(rest);
+    let mut found = locants.iter().filter_map(|l| read_joined(rest, l.as_deref(), front));
+    let first = found.next()?;
+    let same = |other: &String| matches!((crate::formats::parse_smiles(&first), crate::formats::parse_smiles(other)), (Ok(a), Ok(b)) if crate::names::same_structure(&a, &b));
+    found.all(|other| same(&other)).then_some(first)
+}
+
+/// A locant without its primes, and how many it has: "4″" is ("4", 2), and "4′a", at a fusion
+/// atom, is ("4a", 1). (The primes of older names stand after the letter: "4a′".)
+fn primes_apart(locant: &str) -> (String, usize) {
+    let count = |c: char| match c {
+        '\'' | '′' => 1,
+        '″' => 2,
+        '‴' => 3,
+        '⁗' => 4,
+        _ => 0,
+    };
+    (locant.chars().filter(|&c| count(c) == 0).collect(), locant.chars().map(count).sum())
+}
+
+/// A locant with so many primes more, which stand before the letter of a fusion atom and come
+/// in groups of three (P-16.9.4, P-16.9.6): "4′" and two are "4‴", "4a" and one are "4′a".
+fn with_primes(locant: &str, more: usize) -> String {
+    let (base, own) = primes_apart(locant);
+    let number = base.trim_end_matches(|c: char| ('a'..='h').contains(&c));
+    let n = own + more;
+    format!("{number}{}{}{}", "‴".repeat(n / 3), ["", "′", "″"][n % 3], &base[number.len()..])
+}
+
+/// The place of a locant in a list: by its number, the letter of a fusion atom, its primes.
+fn place_in_order(locant: &str) -> (usize, String, usize) {
+    let (base, primes) = primes_apart(locant);
+    let digits = base.chars().take_while(char::is_ascii_digit).count();
+    (base[..digits].parse().unwrap_or(0), base[digits..].to_string(), primes)
+}
+
+/// How many sets of numbers a unit has: two where it is a pair of rings, with a 4 and a 4′, or a
+/// spiro compound of two ring systems, and one for most. The numbers of the next unit have so
+/// many primes more (P-16.9.4): "4,4″-oxybis(1,1′-biphenyl)", "4′,4‴-…".
+fn number_sets(unit: &str) -> usize {
+    let primed = unit.char_indices().any(|(k, c)| matches!(c, '′' | '″' | '‴') && unit[..k].ends_with(|c: char| c.is_ascii_digit()));
+    let numbers = |d: Doc| crate::iupac::structure_to_name_raw_plain(&crate::formats::expand_labels(&d));
+    match primed.then(|| crate::names::name_to_structure(unit).and_then(numbers)).flatten() {
+        Some((_, numbers)) => 1 + numbers.values().map(|l| primes_apart(l).1).max().unwrap_or(0),
+        None => 1,
+    }
+}
+
+/// Whether a name begins with a place of its units' own second ring, "4′,4‴-" or "4′,4″-".
+pub(crate) fn primed_front(name: &str) -> bool {
+    let places: Vec<(String, usize)> = name.split('-').next().unwrap_or("").split(',').map(primes_apart).collect();
+    places.len() > 1 && places[0].1 > 0 && numbered(&places[0].0) && places.windows(2).all(|w| w[0].0 == w[1].0 && w[0].1 < w[1].1)
+}
+
+/// Whether a locant is a number, with primes and the letter of a fusion atom or without: "4",
+/// "4′", "4a", "4′a".
+fn numbered(locant: &str) -> bool {
+    unit_locant(&primes_apart(locant).0)
+}
+
+/// Reads "(ethane-1,2-diyl)bis(6-methyl-2,2′-bipyridine)", each unit joined at the locant.
+fn read_joined(rest: &str, locant: Option<&str>, front: Option<(&str, usize)>) -> Option<String> {
     // The central group may be enclosed when it carries locants: "(ethane-1,2-diyl)di…".
     // The brackets come off here rather than by reading the name again, which the depth
     // guard would refuse while the namer is checking its own name.
@@ -2999,7 +3112,7 @@ fn read_plain(lower: &str, front: Option<(&str, usize)>) -> Option<String> {
             let Some(unit_text) = unit_of(unit_text) else { continue };
             let Some(owned) = fronted(unit_text, k, front) else { continue };
             let unit_text = owned.as_str();
-            for smi in [build_on_centre(inner, k, unit_text, locant.as_deref()), build_composite(inner, k, unit_text, locant.as_deref())].into_iter().flatten() {
+            for smi in [build_on_centre(inner, k, unit_text, locant), build_composite(inner, k, unit_text, locant)].into_iter().flatten() {
                 return Some(smi);
             }
         }
@@ -3024,7 +3137,7 @@ fn read_plain(lower: &str, front: Option<(&str, usize)>) -> Option<String> {
                     }
                     let Some(unit_text) = unit_of(unit_text) else { continue };
                     let Some(owned) = fronted(unit_text, k, front) else { continue };
-                    for smi in [build_on_centre(central, k, &owned, locant.as_deref()), build_composite(central, k, &owned, locant.as_deref())].into_iter().flatten() {
+                    for smi in [build_on_centre(central, k, &owned, locant), build_composite(central, k, &owned, locant)].into_iter().flatten() {
                         return Some(smi);
                     }
                 }
@@ -3039,7 +3152,7 @@ fn read_plain(lower: &str, front: Option<(&str, usize)>) -> Option<String> {
                 let Some(unit_text) = after.strip_prefix(mult).filter(|u| !u.is_empty()) else { continue };
                 let Some(unit_text) = unit_of(unit_text) else { continue };
                 let Some(owned) = fronted(unit_text, 2, front) else { continue };
-                if let Some(smi) = build_on_centre(central, 2, &owned, locant.as_deref()) {
+                if let Some(smi) = build_on_centre(central, 2, &owned, locant) {
                     return Some(smi);
                 }
             }
@@ -3052,7 +3165,7 @@ fn read_plain(lower: &str, front: Option<(&str, usize)>) -> Option<String> {
             let Some(unit_text) = unit_of(unit_text) else { continue };
             let Some(owned) = fronted(unit_text, k, front) else { continue };
             let unit_text = owned.as_str();
-            if let Some(smi) = build_on_centre("hydrazinediylidene", k, unit_text, locant.as_deref()) {
+            if let Some(smi) = build_on_centre("hydrazinediylidene", k, unit_text, locant) {
                 return Some(smi);
             }
         }
@@ -3069,7 +3182,7 @@ fn read_plain(lower: &str, front: Option<(&str, usize)>) -> Option<String> {
             let Some(unit_text) = unit_of(unit_text) else { continue };
             let Some(owned) = fronted(unit_text, k, front) else { continue };
             let unit_text = owned.as_str();
-            if let Some(smi) = build(smiles, sites, unit_text, locant.as_deref()) {
+            if let Some(smi) = build(smiles, sites, unit_text, locant) {
                 return Some(smi);
             }
         }

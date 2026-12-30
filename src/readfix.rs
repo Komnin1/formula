@@ -1241,6 +1241,11 @@ fn substituted_benzyl(s: &str) -> String {
 /// the second ring.
 fn biphenyl(s: &str) -> String {
     let mut s = s.to_string();
+    // (In "4′,4″-methylenebis(2-methyl-1,1′-biphenyl)" the units are joined by a number that
+    // the second ring would lose.)
+    if crate::multiplic::primed_front(&s) {
+        return s;
+    }
     for word in ["[1,1′-biphenyl]", "1,1′-biphenyl", "biphenyl"] {
         let Some(k) = s.find(word) else { continue };
         // The prefixes written right before it (a run that starts at a word start or an

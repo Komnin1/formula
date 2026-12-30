@@ -209,7 +209,7 @@ acetaldehyde | acetaldehyd | acétaldéhyde | acetaldehído | acetaldeído
 formaldehyde | formaldehyd | formaldéhyde | formaldehído | formaldeído
 benzaldehyde | benzaldehyd | benzaldéhyde | benzaldehído | benzaldeído
 yl | yl | yl | il | il
-ylidene | yliden | ylidène | ilideno | ilideno
+yliden(e) | yliden | ylidène | ilideno | ilideno
 sulfanylidene | sulfanyliden | sulfanylidène | sulfanilideno | sulfanilideno
 selanylidene | selanyliden | sélanylidène | selanilideno | selanilideno
 ylidyne | ylidin | ylidyne | ilidino | ilidino
@@ -478,7 +478,7 @@ onan(e) | onan | onane | onano | onano
 ecan(e) | ecan | écane | ecano | ecano
 irin(e) | irin | irine | irina | irina
 iren(e) | iren | irène | ireno | ireno
-ete | et | ète | eto | eto
+et(e) | et | ète | eto | eto
 ol(e) | ol | ole | ol | ol
 in(e) | in | ine | ina | ina
 inin(e) | inin | inine | inina | inina

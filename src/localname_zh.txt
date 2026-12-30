@@ -240,7 +240,7 @@ acetaldehyde | 乙醛
 formaldehyde | 甲醛
 benzaldehyde | 苯甲醛
 yl | +基
-ylidene | +亚基
+yliden(e) | +亚基
 sulfanylidene | 硫亚基
 selanylidene | 硒亚基
 ylidyne | +次基
@@ -481,7 +481,7 @@ onan(e) | @9s
 ecan(e) | @0s
 irin(e) | @3u
 iren(e) | @3u
-ete | @4u
+et(e) | @4u
 ole | @5u
 in(e) | @6u
 inin(e) | @6u

@@ -349,7 +349,9 @@ pub fn read_monocycle(s: &str) -> Vec<Reading> {
             continue;
         }
         // At the start, after a hyphen or bracket (locants), or inside a run of letters.
-        let lead_digit = b[st].is_ascii_digit() && (st == 0 || matches!(b[st - 1], b'-' | b'(' | b' '));
+        // (Or right after a nuclide or a mark: "(2-¹³C)-1,4-dithiane".)
+        let after_mark = || s[..st].chars().next_back().is_some_and(crate::iupac::is_nuc_char);
+        let lead_digit = b[st].is_ascii_digit() && (st == 0 || matches!(b[st - 1], b'-' | b'(' | b' ') || after_mark());
         if !lead_digit && !starts.iter().any(|w| s[st..].starts_with(w)) {
             continue;
         }

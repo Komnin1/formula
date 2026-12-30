@@ -494,6 +494,19 @@ pub fn locant_key(l: &str) -> u32 {
     n * LOCANT + letter * 4 + primes.min(3)
 }
 
+/// Whether the second locant follows the first by this many places in the same ring: "2" and "3",
+/// "2′" and "3′", "1²" and "1³".
+pub fn follows(first: &str, second: &str, by: u32) -> bool {
+    let split = |l: &str| -> Option<(String, u32)> {
+        if let Some((ring, at)) = composite(l) {
+            return Some((format!("{ring}:"), at.parse().ok()?));
+        }
+        let k = l.find(|c: char| !c.is_ascii_digit()).unwrap_or(l.len());
+        Some((l[k..].to_string(), l[..k].parse().ok()?))
+    };
+    matches!((split(first), split(second)), (Some(a), Some(b)) if a.0 == b.0 && b.1 == a.1 + by)
+}
+
 /// What one whole number of a locant is worth in its sort key: room for the letter and the
 /// primes, and for the place in a ring of a composite locant ("3" < "4²" < "4³ᵃ" < "5").
 pub(crate) const LOCANT: u32 = 4096;
@@ -505,7 +518,7 @@ pub fn stem(name: &str) -> std::borrow::Cow<'_, str> {
         return format!("{}]", head).into();
     }
     // And a ring assembly in the ring its marks hold: "[1,1′-bi(cyclohexane)]" → "…cyclohexan)]".
-    if name.contains("-bi(") {
+    if ["-bi(", "-ter(", "-quater(", "-quinque(", "-sexi("].iter().any(|w| name.contains(w)) {
         if let Some((head, close)) = [")]", ")"].iter().find_map(|c| Some((name.strip_suffix(c)?.strip_suffix('e')?, *c))) {
             return format!("{head}{close}").into();
         }

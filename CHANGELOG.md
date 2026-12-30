@@ -13,6 +13,40 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.211
+
+Two or more like rings joined to each other are now named together when one of them holds more hydrogen than the other. The numbers in brackets are the sections of the IUPAC recommendations of 2013.
+
+- The parent is the fully unsaturated pair, and "hydro" prefixes say the rest: "1,2,3,4,5,6-hexahydro-2,2′-bipyridine", which was "2-(piperidin-2-yl)pyridine", "2,3,4,5-tetrahydro-1,1′-biphenyl", "5,6-dihydro[1,1′-biphenyl]-3(4H)-one", "3′-hydroxy-1′,3′-dihydro-1H,2′H-[3,3′-biindol]-2′-one" (P-31.2.3.3.5, P-54.3, P-54.4.3).
+- Carbon rings without a benzene ring among them take their double bonds as endings: "[1,1′-bi(cyclohexane)]-1,1′-diene", "[1,1′-bi(cyclopentan)]-1′-en-2-ol" (P-31.1.7). A benzene ring with one cyclohexane ring is still "cyclohexylbenzene" (P-31.2.3.3.5.1).
+- Rows of three rings and more: "1⁴-fluoro-2¹,2²,2³,2⁴,2⁵,2⁶-hexahydro-1¹,2¹:2⁴,3¹-terphenyl", "[1¹,2¹:2³,3¹-terphenyl]-2²,2⁵-dione", and rings that a double bond joins: "[3(3′)E]-5-methyl[3,3′-biindolylidene]-2,2′(1H,1′H)-dione" (P-28.2.2, P-28.3).
+- An oxide of one ring nitrogen in such a pair is named by its class: "3-methyl-2,2′-bipyridine 1-oxide" (P-62.5).
+- The λ marks of a sulfoxide or a sulfone stand in front of the pair: "[1λ⁶,1′λ⁶-2,2′-bi-1,3-dithiole]-1,1,1′,1′(2H,2′H)-tetrone". One of them stood within the name before.
+- Where a middle group joins two such pairs, the numbers of the second pair have two primes more: "4,4″-oxybis(1,1′-biphenyl)", "(3R,3″R)-1,1″-(ethane-1,2-diyl)bis(1,2,3,4,5,6-hexahydro-3,3′-bipyridine)" (P-16.9.4). The older form, "4,4′-oxybis(1,1′-biphenyl)", is still read.
+- The name no longer depends on which of the two ways an aromatic ring is drawn in. Some spiro compounds had higher numbers in one of them.
+- Long rows of unlike rings that hold a sulfone, a phosphane oxide or a sulfonium atom have the phane name that other such rows have (P-52.2.5.1).
+- Esters with two different alcohols on a pair of rings or on a spiro compound have both in front: "1′-tert-butyl 5-ethyl 3′,4′,5′,6′-tetrahydro[2,4′-bipyridine]-1′,5(2′H)-dicarboxylate" (P-65.6.3.2.1). The second one was a prefix before.
+
+Name to Structure:
+
+- All these names are read, and the older ways to write such pairs: "5-chloro-[2,3′]bipyridinyl", "4-[1,4′]bipiperidinyl-1′-yl-6-chloroquinazoline", "4,4′-bipyridyl 1,1′-dioxide", "bicyclohexylidene", "2,2′-bi(indane-1,3-dione)", "3,3′-bi(pyridin-2-one)", "7,7′-dihydroxy-3,3′-bicoumarin", "Δ2,2′-bi-1,3-dithiole".
+- Pairs whose numbers or brackets were left out: "N-methylbiphenyl-4-amine", "4-biphenylyl acetate", "[2,2′-bithiophen]-5-ylboronic acid", "2′-dicyclohexylphosphino-2,6-dimethoxybiphenyl", "(2-biphenyl)di-tert-butylphosphine", "decafluorobiphenyl", "2,2′-dipyridylamine".
+- The parent first, as in an index: "[1,1′-Biphenyl]-4-carboxylic acid, 4′-chloro-, methyl ester".
+- Two pairs on a middle group, joined at the second ring of each: "6′,6‴-(ethane-1,2-diyl)bis(6-methyl-2,2′-bipyridine)" was read as another compound, and "4′,4⁗-(1,4-phenylene)bis(2,2′:6′,2″-terpyridine)" was not read.
+- A straight double quote stands for a double prime: "2,2':6',2"-terpyridine".
+- Ligands such as "(3aR,3′aR,8aS,8′aS)-2,2′-methylenebis(8,8a-dihydro-3aH-indeno[1,2-d]oxazole)" keep their configuration. More names of bisphenols are read: "4,4′-(1-methylpropylidene)bisphenol", "4,4′-(9H-fluoren-9-ylidene)bisphenol".
+- Usual names of such compounds: "isoindigo", "indirubin", "anatabine", "diphenic acid", "ellagic acid", "honokiol", "dicoumarol", "bathocuproine", "bicinchoninic acid", "diphenoquinone", "ethyl viologen", in English and in Russian.
+- Rings whose own name says that they hold hydrogen keep it. "3,3′-Biindoline", "2,2′-bichromane", "1,1′-biindane", "4,4′-bi-4H-pyran" and "2,2′-bi-2-oxazoline" were read as other compounds, with double bonds they don't have.
+- "Phenylethanone", "(4-chlorophenyl)ethanone" and "(4-fluorophenyl)propan-1-one" are read as the ketones; they gave aldehydes. "s-Triazine", "as-triazine" and "s-tetrazine" are read.
+- The λ mark of a ring stays with it when a like ring stands in front: "3-(2,5-dihydrothiophen-3-yl)-1λ⁶-thiolane-1,1-dione".
+- A charged nitrogen atom with four single bonds may stand where two rings meet: "1-methyl-1′H-[1,4′-biindol]-1-ium", "4H-quinolizin-5-ium".
+- An isotope is read in front of rings such as 1,3-oxazinane and 1,4-dithiane: "(2-¹³C)-1,3-oxazinane". These compounds have names now, which they had not.
+- A mistyped name of such a pair is given up in a second or two. Some held the window for 20 seconds.
+
+SMILES with an aromatic tellurium atom, "c1cc[te]c1", can be opened.
+
+The other languages write these names too: "1,2,3,4,5,6-гексагидро-2,2′-бипиридин", "[1,1′-Bi(cyclohexan)]-1,1′-dien". In Russian the hydrogen of an acid ester is written in one word with its alcohol, "этилгидро (4-хлорфенил)фосфонат"; the form with a hyphen is read as before.
+
 ## 0.0.210
 
 A batch of small corrections to names, found by going through the IUPAC recommendations of 2013 chapter by chapter. The numbers in brackets are their sections.
