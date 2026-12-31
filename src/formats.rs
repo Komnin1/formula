@@ -413,16 +413,27 @@ fn parse_smiles_with(s: &str, orient: Option<&dyn Fn(&mut Doc)>) -> Result<Doc, 
             }
         }
     }
+    let bare = (orient.is_none() && !dirs.is_empty()).then(|| d.clone());
     chem::layout(&mut d);
     if let Some(orient) = orient {
         orient(&mut d);
     }
     let before: Vec<egui::Pos2> = d.atoms.iter().map(|a| a.pos).collect();
-    let otherwise = set_double_bond_geometry(&mut d, &dirs);
+    let mut otherwise = set_double_bond_geometry(&mut d, &dirs);
     // Turning a double bond to its written configuration changes the shape of the drawing:
     // it is oriented again (unless the caller has its own orientation).
     if orient.is_none() && d.atoms.iter().zip(&before).any(|(a, p)| (a.pos - *p).length() > 0.5) {
-        chem::reorient(&mut d);
+        chem::reorient(&mut d, true);
+        // (Letters were parted before the turn; where they meet again, the drawing made without
+        // that may have more room.)
+        if let Some(mut plain) = bare.filter(|_| crate::rows::crowded(&d)) {
+            chem::layout_plainly(&mut plain);
+            let other = set_double_bond_geometry(&mut plain, &dirs);
+            chem::reorient(&mut plain, false);
+            if crate::rows::roomier(&mut d, plain) {
+                otherwise = other;
+            }
+        }
     }
     // The lone pair of a sulfoxide or a phosphane stands where an unwritten hydrogen would.
     for c in 0..d.atoms.len() {

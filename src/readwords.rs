@@ -110,6 +110,19 @@ const GROUPS: &[(&str, &str)] = &[
     ("phenanthrenyl", "phenanthren-{}-yl"),
     ("phenanthryl", "phenanthren-{}-yl"),
     ("pyrenyl", "pyren-{}-yl"),
+    ("aziridinyl", "aziridin-{}-yl"),
+    ("azetidinyl", "azetidin-{}-yl"),
+    ("azepanyl", "azepan-{}-yl"),
+    ("oxiranyl", "oxiran-{}-yl"),
+    ("oxetanyl", "oxetan-{}-yl"),
+    ("thietanyl", "thietan-{}-yl"),
+    ("thiomorpholinyl", "thiomorpholin-{}-yl"),
+    ("isoxazolyl", "1,2-oxazol-{}-yl"),
+    ("isothiazolyl", "1,2-thiazol-{}-yl"),
+    ("tetrazolyl", "1h-tetrazol-{}-yl"),
+    ("benzotriazolyl", "1h-benzotriazol-{}-yl"),
+    ("acridinyl", "acridin-{}-yl"),
+    ("purinyl", "9h-purin-{}-yl"),
     ("fluorenyl", "9h-fluoren-{}-yl"),
     ("carbazolyl", "9h-carbazol-{}-yl"),
     ("adamantyl", "adamantan-{}-yl"),
@@ -478,6 +491,9 @@ const WORDS: &[(&str, &str)] = &[
     ("guanidino", "(carbamimidoylamino)"),
     ("tetrahydropyranyl", "(oxan-2-yl)"),
     ("furfuryl", "(furan-2-ylmethyl)"),
+    ("selenophosphinoyl", "phosphoroselenoyl"),
+    ("selenophosphinyl", "phosphoroselenoyl"),
+    ("selenophosphoryl", "phosphoroselenoyl"),
     ("phosphinothioyl", "phosphorothioyl"),
     ("phosphinoyl", "phosphoryl"),
     ("phosphinyl", "phosphoryl"),
@@ -1914,8 +1930,25 @@ pub(crate) fn ring_methyl(name: &str) -> Option<String> {
     changed.then_some(out)
 }
 
-/// "N-(hydroxyethyl)aniline", "aminoethanol", "phenylethyl acetate": the group on the ethyl
-/// chain without its place is on the atom away from the free valence or the suffix.
+/// More groups that everyday names put at the end of a chain without a number, besides those in the
+/// lists of `ethyl_places` and `readmarks::chain_end`: "butoxyethanol", "sulfopropyl
+/// methacrylate", "tris(carboxyethyl)phosphine", "isocyanatoethyl methacrylate".
+pub(crate) const AT_CHAIN_END: &[&str] = &[
+    "propoxy", "isopropoxy", "butoxy", "isobutoxy", "sec-butoxy", "tert-butoxy", "pentyloxy", "hexyloxy", "octyloxy", "decyloxy", "dodecyloxy", "allyloxy", "vinyloxy", "acryloyloxy", "methacryloyloxy", "acryloxy", "methacryloxy",
+    "benzoyloxy", "propionyloxy", "tosyloxy", "mesyloxy", "isocyanato", "isothiocyanato", "morpholino", "piperidino", "pyrrolidino", "cyclohexylamino", "carboxy", "sulfo", "phosphono", "methylthio", "ethylthio", "phenylthio",
+    "trimethylsilyl",
+];
+
+/// The group as it stands after its number: "(butoxy)", "(methylthio)", but "hydroxy", "carboxy".
+pub(crate) fn after_number(group: &str) -> String {
+    let low = group.to_ascii_lowercase();
+    let parts = low.ends_with("amino") && low.len() > 5 || low.ends_with("amido") || low.ends_with("oxy") && low != "hydroxy" && low != "carboxy" || low.ends_with("thio") || low.ends_with("silyl");
+    if parts { format!("({group})") } else { group.to_string() }
+}
+
+/// "N-(hydroxyethyl)aniline", "aminoethanol", "phenylethyl acetate", "aminoethanesulfonic acid":
+/// the group on the ethyl chain without its place is on the atom away from the free valence or
+/// the suffix.
 fn ethyl_places(name: &str) -> Option<String> {
     const GROUPS: &[&str] = &[
         "dimethylamino", "diethylamino", "diisopropylamino", "methylamino", "ethylamino", "trifluoroacetamido", "acetamido", "benzamido", "amino", "hydroxy", "methoxy", "ethoxy", "phenoxy", "benzyloxy", "acetoxy", "chloro", "bromo", "iodo",
@@ -1930,17 +1963,35 @@ fn ethyl_places(name: &str) -> Option<String> {
         let after = &low[k + 3..];
         // The free valence of the group, or the suffix of the whole name.
         let group = after.strip_prefix("yl").is_some_and(|t| t.is_empty() || t.starts_with([')', ']', '}', ' ', '(']) || ["amino", "oxy", "phosph", "carbam", "thio", "sulf"].iter().any(|w| t.starts_with(w)));
-        let parent = ["anol", "an-1-ol", "ylamine", "anamine", "an-1-amine", "anethiol", "ane-1-thiol"].contains(&after);
+        let newer = !crate::smallacids::off();
+        let sulfonic = newer && ["anesulfonic acid", "anesulfonate", "anesulfonamide", "anesulfonyl chloride"].contains(&after);
+        let parent = sulfonic || ["anol", "an-1-ol", "ylamine", "anamine", "an-1-amine", "anethiol", "ane-1-thiol"].contains(&after);
         if !group && !parent {
             continue;
         }
-        let Some(g) = GROUPS.iter().find(|g| low[..k].ends_with(**g)) else { continue };
-        let start = k - g.len();
-        let head = &low[..start];
-        if !(head.is_empty() || head.ends_with(['(', '[', '{', ' ']) || head.ends_with("n-")) || parent && (!head.is_empty() || *g == "phenyl") {
+        let longest = |t: &str| GROUPS.iter().chain(AT_CHAIN_END.iter().filter(|_| newer)).filter(|g| t.ends_with(**g)).max_by_key(|g| g.len());
+        // "butoxyethoxyethanol", "aminoethoxyethanol": the units hang on each other's ends.
+        let (mut row, mut units) = (&low[..k], 0);
+        while let Some(r) = row.strip_suffix("ethoxy").filter(|r| !(r.is_empty() || r.ends_with(['m', '(', '[', '{', ' ']) || r.ends_with("n-"))) {
+            (row, units) = (r, units + 1);
+        }
+        let Some(g) = longest(row) else { continue };
+        if units > 0 && !newer {
             continue;
         }
-        let new = if g.ends_with("amino") && g.len() > 5 || g.ends_with("amido") || g.ends_with("oxy") && *g != "hydroxy" { format!("2-({})", &out[start..k]) } else { format!("2-{}", &out[start..k]) };
+        let start = row.len() - g.len();
+        let head = &low[..start];
+        if !(head.is_empty() || head.ends_with(['(', '[', '{', ' ']) || head.ends_with("n-")) || parent && (!(head.is_empty() || sulfonic && head.ends_with(' ')) || *g == "phenyl") {
+            continue;
+        }
+        // ("N-carboxyethyl" is as often the group of alanine.)
+        if *g == "carboxy" && head.ends_with("n-") {
+            continue;
+        }
+        let mut new = format!("2-{}", after_number(&out[start..start + g.len()]));
+        for _ in 0..units {
+            new = format!("2-({new}ethoxy)");
+        }
         // ("n-hydroxyethyl…": in brackets of its own.)
         let (open, close) = if head.ends_with("n-") && group { ("(", ")") } else { ("", "") };
         let end = if group { k + 5 } else { k + 3 };

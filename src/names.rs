@@ -501,7 +501,10 @@ fn ester_without_space(name: &str) -> Option<(Doc, String)> {
             None if plain && bare => rest,
             None => continue,
         };
-        if acid.is_empty() {
+        // ("N-butyl-N-ethylcarbamate", "N-butyl-P-methylphosphonamidate": where the acid's groups
+        // have letters, so has this one, and it is no n-butyl ester.)
+        let on_nitrogen = group.rsplit(' ').next().is_some_and(|w| w.starts_with("N-")) && ["N-", "N,", "N'", "N′", "P-", "P,"].iter().any(|l| acid.starts_with(l));
+        if acid.is_empty() || on_nitrogen {
             continue;
         }
         let spaced = format!("{group} {acid}");

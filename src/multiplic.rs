@@ -1959,7 +1959,7 @@ pub(crate) fn typed<T>(f: impl FnOnce() -> T) -> T {
 }
 
 /// Whether a typed name is being read, and not a candidate inside the making of a name.
-fn reading_typed() -> bool {
+pub(crate) fn reading_typed() -> bool {
     TYPED.with(|t| t.get()) && !crate::iupac::naming()
 }
 

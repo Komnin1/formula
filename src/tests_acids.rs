@@ -1385,3 +1385,214 @@ fn other_languages_keep_their_names() {
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
+
+/// Esters that keep hydrogen atoms of their acid: "mono" says so, and a class name "… acid …
+/// ester". Elsewhere "mono" says no more than the name does without it.
+#[test]
+fn half_esters_and_the_word_mono() {
+    read_as(&[
+        ("monopropyl phosphate", "CCCOP(=O)(O)O"),
+        ("mono-n-pentyl phosphate", "CCCCCOP(=O)(O)O"),
+        ("mono(3-methylbutyl) phenylphosphonate", "CC(C)CCOP(=O)(O)c1ccccc1"),
+        ("monopropyl phenyl phosphonate", "CCCOP(=O)(O)c1ccccc1"),
+        ("monopropyl phosphonate", "CCCO[PH](=O)O"),
+        ("monobutyl phosphite", "CCCCO[PH](=O)O"),
+        ("monohexyl sulfate", "CCCCCCOS(=O)(=O)O"),
+        ("monopropyl carbonate", "CCCOC(=O)O"),
+        ("monopropyl diphosphate", "CCCOP(=O)(O)OP(=O)(O)O"),
+        ("monomethyl propylboronate", "COB(O)CCC"),
+        // (Without a letter both esters are drawn, with "and/or" between them.)
+        ("monoethyl phosphorothioate", "CCOP(=S)(O)O.CCSP(=O)(O)O"),
+        ("mono-O-ethyl phosphorothioate", "CCOP(=S)(O)O"),
+        ("monoethyl butylpropanedioate", "CCOC(=O)C(CCCC)C(=O)O"),
+        ("monopropyl hydrogen sulfate", "CCCOS(=O)(=O)O"),
+        ("monoethyl monopropyl phosphate", "CCOP(=O)(O)OCCC"),
+        ("phosphoric acid dipropyl ester", "CCCOP(=O)(O)OCCC"),
+        ("phosphoric acid tripropyl ester", "CCCOP(=O)(OCCC)OCCC"),
+        ("sulfuric acid monopropyl ester", "CCCOS(=O)(=O)O"),
+        ("malonic acid monopropyl ester", "CCCOC(=O)CC(=O)O"),
+        ("propylsulfuric acid", "CCCOS(=O)(=O)O"),
+        ("monopropylphosphoric acid", "CCCOP(=O)(O)O"),
+        ("моногексилфосфат", "CCCCCCOP(=O)(O)O"),
+        ("пропилсерная кислота", "CCCOS(=O)(=O)O"),
+        // The metal counts the hydrogen atoms that are gone.
+        ("disodium monopropyl phosphate", "[Na+].[Na+].CCCOP(=O)([O-])[O-]"),
+        ("sodium monoethyl propylphosphonate", "[Na+].CCOP(=O)([O-])CCC"),
+        ("sodium monopropyl terephthalate", "[Na+].CCCOC(=O)c1ccc(cc1)C(=O)[O-]"),
+        // Without the word it is the ion.
+        ("propyl phosphate", "CCCOP(=O)([O-])[O-]"),
+        ("monochlorocyclohexane", "ClC1CCCCC1"),
+        ("monobromoacetamide", "NC(=O)CBr"),
+        ("monopropylhydrazine", "CCCNN"),
+        ("monoethyl hydrazine", "CCNN"),
+        ("monopropylaniline", "CCCNc1ccccc1"),
+        ("potassium monofluorophosphate", "[K+].[K+].[O-]P(=O)([O-])F"),
+        ("монопропиланилин", "CCCNc1ccccc1"),
+        ("моно(3-метилбутил)фталат", "CC(C)CCOC(=O)c1ccccc1C(=O)O"),
+        ("моно(3-метилбутил)фосфат", "CC(C)CCOP(=O)(O)O"),
+        ("монопропилгидромалонат", "CCCOC(=O)CC(=O)O"),
+        // A metal with its charge is no group, and all groups there may be are no half ester.
+        ("copper(II) monopropyl phosphate", "[Cu+2].CCCOP(=O)([O-])[O-]"),
+        ("Diphenyl monopropyl phosphate", "CCCOP(=O)(Oc1ccccc1)Oc1ccccc1"),
+        ("di(3-methylbutyl) monophenyl phosphate", "CC(C)CCOP(=O)(OCCC(C)C)Oc1ccccc1"),
+        ("Phosphoric Acid Di(3-methylbutyl) Ester", "CC(C)CCOP(=O)(O)OCCC(C)C"),
+        ("phthalic acid bis-(3-methylbutyl) ester", "CC(C)CCOC(=O)c1ccccc1C(=O)OCCC(C)C"),
+        ("Hexanedioic acid, di(3-methylbutyl) ester", "CC(C)CCOC(=O)CCCCC(=O)OCCC(C)C"),
+        // Without a number the ester of both carboxy groups, and of phosphorus the half ester.
+        ("phthalic acid propyl ester", "CCCOC(=O)c1ccccc1C(=O)OCCC"),
+        ("пропиловый эфир малоновой кислоты", "CCCOC(=O)CC(=O)OCCC"),
+        ("phosphoric acid propyl ester", "CCCOP(=O)(O)O"),
+        ("phosphorous acid monopropyl ester", "CCCO[PH](=O)O"),
+        // The group on arsenic, as in use.
+        ("monopropyl arsonate", "CCC[As](=O)([O-])[O-]"),
+        ("monopropylarsonic acid", "CCC[As](=O)(O)O"),
+        ("sodium monopropyl malonate", "[Na+].CCCOC(=O)CC(=O)[O-]"),
+        // The number of anions against the one charge of the metal.
+        ("aluminium tris(monopropyl phosphate)", "[Al+3].CCCOP(=O)(O)[O-].CCCOP(=O)(O)[O-].CCCOP(=O)(O)[O-]"),
+        ("magnesium bis(propyl phosphate)", "[Mg+2].CCCOP(=O)(O)[O-].CCCOP(=O)(O)[O-]"),
+    ]);
+    // Which of several unlike acid groups has the ester, or the place of a group, is not said.
+    for name in [
+        "monomethyl itaconate", "monoethyl citrate", "monobutyl sulfosuccinate", "monoacetylmorphine", "N-monomethyl-L-arginine", "monomethyllysine", "sodium monopropyl itaconate", "potassium monopropyl malate",
+        "ethylmethylsulfuric acid", "calcium tris(bromoacetate)",
+    ] {
+        assert!(crate::apart::typed_name(name).is_err(), "{name} is read");
+    }
+}
+
+/// A group of a chain that has no number in an everyday name is at the end of the chain, and rows
+/// of "ethoxy" hang together end to end. Some names in trade mean another place.
+#[test]
+fn groups_at_the_end_of_a_chain() {
+    read_as(&[
+        ("isobutoxyethanol", "CC(C)COCCO"),
+        ("tris(propoxyethyl) phosphate", "CCCOCCOP(=O)(OCCOCCC)OCCOCCC"),
+        ("tripropoxyethylamine", "CCCOC(N)(OCCC)COCCC"),
+        ("sulfobutyl methacrylate", "CC(=C)C(=O)OCCCCS(=O)(=O)O"),
+        ("tris(carboxypropyl)phosphine", "OC(=O)CCCP(CCCC(=O)O)CCCC(=O)O"),
+        ("isothiocyanatoethyl acrylate", "C=CC(=O)OCCN=C=S"),
+        ("piperidinopropanesulfonic acid", "OS(=O)(=O)CCCN1CCCCC1"),
+        ("cyclohexylaminoethanesulfonic acid", "OS(=O)(=O)CCNC1CCCCC1"),
+        ("potassium bromoethanesulfonate", "[K+].[O-]S(=O)(=O)CCBr"),
+        ("propoxyethoxyethanol", "CCCOCCOCCO"),
+        ("methoxyethoxyethoxyethyl acetate", "COCCOCCOCCOC(C)=O"),
+        ("bis(chloroethoxyethyl) phthalate", "ClCCOCCOC(=O)c1ccccc1C(=O)OCCOCCCl"),
+        ("methoxyethyl benzoate", "COCCOC(=O)c1ccccc1"),
+        ("butoxypropanol", "CCCCOCC(C)O"),
+        ("butoxypropylamine", "CCCCOCCCN"),
+        ("propyl cellosolve", "CCCOCCO"),
+        ("Метоксипропилацетат", "COCC(C)OC(C)=O"),
+        ("рибозо-5-фосфат", "O=C[C@H](O)[C@H](O)[C@H](O)COP(=O)(O)O"),
+        ("fructose-2,6-bisphosphate", "OC[C@@]1(OP(=O)(O)O)O[C@H](COP(=O)(O)O)[C@@H](O)[C@@H]1O"),
+    ]);
+}
+
+/// Compounds with one centre named on the hydride, amides in one word, the hydrogen of an acid salt
+/// without its space, and the halides of thiophosphoric acid.
+#[test]
+fn names_of_drawing_programs_and_joined_words() {
+    read_as(&[
+        ("1,1-dibutylphosphanamine", "CCCCP(CCCC)N"),
+        ("N-ethyl-1,1-dipropylphosphinamine", "CCCP(CCC)NCC"),
+        ("1-chloro-N,N,N',N'-tetraethylphosphanediamine", "CCN(CC)P(Cl)N(CC)CC"),
+        ("N,N,N',N',N″,N″-hexaethylphosphanetriamine", "CCN(CC)P(N(CC)CC)N(CC)CC"),
+        ("1,1-dibromo-N,N-dibutylphosphanamine", "CCCCN(CCCC)P(Br)Br"),
+        ("dibutylphosphanol", "CCCCP(CCCC)O"),
+        ("butylphosphanediol", "CCCCP(O)O"),
+        ("1,1,1-tributyl-N-phenyl-λ5-phosphanimine", "CCCCP(CCCC)(CCCC)=Nc1ccccc1"),
+        ("N,1,1,1-tetraethyl-λ5-phosphanimine", "CCN=P(CC)(CC)CC"),
+        ("1,1'-(propane-1,3-diyl)bis(1,1-diethyl-N-phenyl-λ5-phosphanimine)", "CCP(CC)(CCCP(CC)(CC)=Nc1ccccc1)=Nc1ccccc1"),
+        ("P,P-dibutylphosphinamide", "CCCCP(N)(=O)CCCC"),
+        ("N-benzyl-P,P-dibutylphosphinamide", "CCCCP(=O)(CCCC)NCc1ccccc1"),
+        ("P,P-dibutylphosphinothioamide", "CCCCP(N)(=S)CCCC"),
+        ("hexaethylphosphoramide", "CCN(CC)P(=O)(N(CC)CC)N(CC)CC"),
+        ("hexaethylphosphorus triamide", "CCN(CC)P(N(CC)CC)N(CC)CC"),
+        ("tributylphosphoramide", "CCCCNP(=O)(NCCCC)NCCCC"),
+        ("N,N-dibutyl-1,1,1-trimethylstannanamine", "CCCCN(CCCC)[Sn](C)(C)C"),
+        ("1,1-dibutylarsanamine", "CCCC[As](CCCC)N"),
+        ("1,1,1-tributylsilanol", "CCCC[Si](CCCC)(CCCC)O"),
+        ("1,1-dibutylsilanediol", "CCCC[Si](CCCC)(O)O"),
+        ("N-butyl-P-ethylphosphonamidate", "CCCCNP(=O)(CC)[O-]"),
+        ("N-butyl-N-propylcarbamate", "CCCCN(CCC)C(=O)[O-]"),
+        ("n-butyl N-propylcarbamate", "CCCCOC(=O)NCCC"),
+        ("methyl hydrogensulfate", "COS(=O)(=O)O"),
+        ("propyl hydrogenphthalate", "CCCOC(=O)c1ccccc1C(=O)O"),
+        ("potassium hydrogentartrate", "[K+].OC(C(O)C(=O)[O-])C(=O)O"),
+        ("N-butylbenzaldimine", "CCCCN=Cc1ccccc1"),
+        ("N-(dibutylphosphinoyl)-4-chlorobenzaldimine", "CCCCP(=O)(CCCC)N=Cc1ccc(Cl)cc1"),
+        ("N-phenyl-3,5-dichlorosalicylaldimine", "Oc1c(Cl)cc(Cl)cc1C=Nc1ccccc1"),
+        ("thiophosphoryl chloride", "S=P(Cl)(Cl)Cl"),
+        ("P,P-дибутилфосфинамид", "CCCCP(N)(=O)CCCC"),
+        ("1,1-дибутилфосфанамин", "CCCCP(CCCC)N"),
+        ("гексаэтилфосфорамид", "CCN(CC)P(=O)(N(CC)CC)N(CC)CC"),
+        ("N-бутилсалицилальдимин", "CCCCN=Cc1ccccc1O"),
+        ("тиофосфорилхлорид", "S=P(Cl)(Cl)Cl"),
+    ]);
+}
+
+/// Groups of chains and rings with the number in front of the whole name, and halides of
+/// phosphorus and sulfur under the names of the trade.
+#[test]
+fn older_groups_of_chains_and_halides_of_the_trade() {
+    read_as(&[
+        ("2-hexyl benzoate", "CCCCC(C)OC(=O)c1ccccc1"),
+        ("1-ethoxy-2-butyl acetate", "CCOCC(CC)OC(C)=O"),
+        ("bis(1-bromo-2-propyl) ether", "CC(CBr)OC(C)CBr"),
+        ("4-(2-pentyl)phenol", "CCCC(C)c1ccc(O)cc1"),
+        ("N-(1-phenoxy-2-propyl)benzamide", "CC(COc1ccccc1)NC(=O)c1ccccc1"),
+        ("di-2-butyl phthalate", "CCC(C)OC(=O)c1ccccc1C(=O)OC(C)CC"),
+        ("tris(1-bromo-2-propyl) phosphate", "CC(CBr)OP(=O)(OC(C)CBr)OC(C)CBr"),
+        ("2-(4-bromophenyl)-2-propyl acetate", "CC(=O)OC(C)(C)c1ccc(Br)cc1"),
+        ("2-pentylmagnesium bromide", "CCCC(C)[Mg]Br"),
+        ("hexafluoro-2-propyl benzoate", "FC(F)(F)C(OC(=O)c1ccccc1)C(F)(F)F"),
+        // (The numbers of a ring, of a longer chain and of an acid stay what they are.)
+        ("1-butyl 2-methyl benzene-1,2-dicarboxylate", "CCCCOC(=O)c1ccccc1C(=O)OC"),
+        ("1-propyl 4-methyl 2-chlorobutanedioate", "CCCOC(=O)C(Cl)CC(=O)OC"),
+        ("2-propylphenol", "CCCc1ccccc1O"),
+        ("methyl 2-butyl-4-chlorobenzoate", "CCCCc1cc(Cl)ccc1C(=O)OC"),
+        ("tris(1-aziridinyl)phosphine oxide", "O=P(N1CC1)(N1CC1)N1CC1"),
+        ("N-(3-oxetanyl)benzamide", "O=C(NC1COC1)c1ccccc1"),
+        ("4-(5-tetrazolyl)phenol", "Oc1ccc(cc1)c1nnn[nH]1"),
+        ("butylphosphonyl dichloride", "CCCCP(=O)(Cl)Cl"),
+        ("butylthiophosphonyl dichloride", "CCCCP(=S)(Cl)Cl"),
+        ("dibutylphosphine chloride", "CCCCP(CCCC)Cl"),
+        ("butylphosphine dichloride", "CCCCP(Cl)Cl"),
+        ("tributylphosphine dibromide", "CCCCP(CCCC)(CCCC)(Br)Br"),
+        ("chlorodipropylphosphite", "CCCOP(Cl)OCCC"),
+        ("dibutyl phosphoryl azide", "CCCCOP(=O)(OCCCC)N=[N+]=[N-]"),
+        ("4-(dibutylthiophosphinoyl)phenol", "CCCCP(=S)(CCCC)c1ccc(O)cc1"),
+        ("dibutylthiophosphinoyl chloride", "CCCCP(=S)(CCCC)Cl"),
+        ("3-(dibutylthiophosphino)phenol", "CCCCP(=S)(CCCC)c1cccc(O)c1"),
+        ("3-[bis(butylthio)phosphino]phenol", "CCCCSP(SCCCC)c1cccc(O)c1"),
+        ("phosphorous pentachloride", "ClP(Cl)(Cl)(Cl)Cl"),
+        ("phosphorus acid", "OP(O)O"),
+        ("thionyl bromide", "BrS(Br)=O"),
+        ("carbonyl fluoride", "FC(F)=O"),
+    ]);
+}
+
+/// Signs of two and three bytes ("′", "β", "é") where a name is cut, and numbers that a chain does
+/// not have: such names are read or refused, without an error on the way.
+#[test]
+fn signs_of_several_bytes_and_numbers_too_large_do_no_harm() {
+    read_as(&[
+        ("ribose 5'-phosphate", "O=C[C@H](O)[C@H](O)[C@H](O)COP(=O)(O)O"),
+        ("2-deoxyribose 5′-phosphate", "O=CC[C@H](O)[C@H](O)COP(=O)(O)O"),
+    ]);
+    for name in [
+        "sucrose 6'-phosphate",
+        "trehalose 6′-phosphate",
+        "lactose 3'-sulfate",
+        "glucose β-phosphate",
+        "α-D-glucose α-phosphate",
+        "2-deoxy-D-ribose 5'-triphosphate",
+        "α(4-fluorophenyl)(phenyl)ethanedione",
+        "p-é-toluenesulfonic acid",
+        "п-β-толуолсульфокислота",
+        "1-(acetyldisulfan-3-yl)propan-1-one",
+        "4-(trisilan-4-yl)benzoic acid",
+        "2-(diphosphan-3-yl)phenol",
+    ] {
+        assert!(crate::names::typed_name(name).is_err(), "{name} is read");
+    }
+}

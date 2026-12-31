@@ -122,8 +122,7 @@ fn double_salt(low: &str) -> Option<First> {
 }
 
 /// Names whose groups are where the usual name has them and not where its words would put them:
-/// "indolylbutyric acid", with "β" or "3" for the place on indole; salts of acetylene with no
-/// hydrogen left.
+/// "indolylbutyric acid", with "β" or "3" for the place on indole; the salts of acetylene.
 fn usual_places(low: &str) -> Option<First> {
     let bare = ["β-", "beta-", "3-"].iter().find_map(|p| low.strip_prefix(p)).or_else(|| ["γ-", "gamma-"].iter().find_map(|p| low.strip_prefix(p)).filter(|r| r.contains("but"))).unwrap_or(low);
     if let Some(acid) = bare.strip_prefix("indolyl").map(|r| r.strip_prefix("-3-").unwrap_or(r)) {
@@ -145,10 +144,108 @@ fn usual_places(low: &str) -> Option<First> {
         "disodium acetylide" => "[Na+].[Na+].[C-]#[C-]",
         "dilithium acetylide" => "[Li+].[Li+].[C-]#[C-]",
         "dipotassium acetylide" => "[K+].[K+].[C-]#[C-]",
+        "monosodium acetylide" => "[Na+].[C-]#C",
+        "monolithium acetylide" => "[Li+].[C-]#C",
         // (The ester's enolate, and not a salt of 2-ethyl-3-oxobutanoic acid.)
         _ => return low.strip_suffix(" ethylacetoacetate").filter(|m| !m.ends_with("yl")).map(|_| First::Refused),
     };
     formats::parse_smiles(salt).ok().map(First::Drawn)
+}
+
+/// Whether it goes without saying which hydrogen atoms an acid keeps in its half ester.
+fn sure_of_place(h: &crate::readmore::AcidHydrogens, acid: &str) -> bool {
+    h.centres == 1 || h.alike || acid.ends_with("phosphate") || acid.ends_with("phosphoric")
+}
+
+/// The acid of an ion: "phosphate" → "phosphoric acid", "phosphonite" → "phosphonous acid",
+/// "methylenebis(phosphonate)" → "methylenebis(phosphonic acid)".
+fn acid_of(ion: &str) -> Option<String> {
+    let low = ion.to_ascii_lowercase();
+    let (stem, mark) = low.strip_suffix(')').map_or((low.as_str(), ""), |s| (s, ")"));
+    let (stem, ous) = stem.strip_suffix("ate").map(|s| (s, false)).or_else(|| stem.strip_suffix("ite").map(|s| (s, true)))?;
+    let more = if stem.ends_with("phosph") { "or" } else if stem.ends_with("sulf") || stem.ends_with("sulph") { "ur" } else { "" };
+    Some(format!("{}{more}{} acid{mark}", ion.get(..stem.len())?, if ous { "ous" } else { "ic" }))
+}
+
+/// Whether one ester group of this acid can be at one kind of place only: "malonate",
+/// "propylphosphonate", but not "itaconate".
+pub(crate) fn one_kind_of_place(ion: &str) -> bool {
+    acid_of(ion).is_some_and(|acid| {
+        let h = crate::readmore::acid_hydrogens(&acid);
+        h.n > 0 && sure_of_place(&h, &ion.to_ascii_lowercase())
+    })
+}
+
+/// An ester that leaves hydrogen atoms of its acid: "monoethyl phosphate", "mono(2-ethylhexyl)
+/// phenylphosphonate", "monododecyl sulfate", "mono-tert-butyl succinate". Without "mono" the
+/// words are those of the ion (P-65.6.3.2.3). "phosphoric acid dibutyl ester" is the acid too, as
+/// with a comma in an index.
+fn half_ester(name: &str, low: &str) -> Option<First> {
+    if crate::smallacids::off() {
+        return None;
+    }
+    let count = crate::readmore::acid_hydrogens;
+    if let Some((acid, groups)) = low.strip_suffix(" ester").and_then(|l| l.rsplit_once(" acid ")) {
+        let (head, tail) = (name.get(..acid.len())?, name.get(acid.len() + " acid ".len()..low.len() - " ester".len())?);
+        // (Not "pinacol ester", of a diol.)
+        if groups.contains(',') || !groups.trim_end_matches([')', ']', '}']).ends_with("yl") {
+            return None;
+        }
+        let h = count(&format!("{head} acid"));
+        let named = crate::readmore::groups_of_ester(groups);
+        // ("phthalic acid methyl ester", with no number, is as a rule the ester of both groups.)
+        if h.n <= named || !sure_of_place(&h, acid) || h.centres > 1 && named == 1 && !groups.starts_with("mono") {
+            return None;
+        }
+        // (With its hydrogen atom on phosphorus, as "monoethyl phosphite".)
+        if acid == "phosphorous" && named == 1 {
+            let one = if groups.starts_with("mono") { tail["mono".len()..].trim_start_matches('-') } else { tail };
+            return Some(First::Only(format!("{one} hydrogen phosphonate")));
+        }
+        let tail = ["bis", "tris", "di"].iter().find_map(|m| groups.starts_with(&format!("{m}-(")).then(|| format!("{}{}", &tail[..m.len()], &tail[m.len() + 1..]))).unwrap_or_else(|| tail.to_string());
+        return Some(First::Only(format!("{head} acid, {tail} ester")));
+    }
+    if !low.starts_with("mono") && !low.contains(" mono") {
+        return None;
+    }
+    let words = crate::phosphorus::split_words(name);
+    let (acid, groups) = words.split_last()?;
+    // The groups, without "mono".
+    let mut bare: Vec<&str> = Vec::new();
+    let mut of_one = false;
+    for (k, g) in groups.iter().enumerate() {
+        let one = g.get(..4).is_some_and(|m| m.eq_ignore_ascii_case("mono"));
+        let b = if one { g[4..].trim_start_matches('-') } else { g };
+        // ("monomethyl hydrogen phthalate" says itself what is left.)
+        if of_one && k + 1 == groups.len() && ["hydrogen", "dihydrogen", "trihydrogen"].contains(&b) {
+            return Some(First::Only(format!("{} {b} {acid}", bare.join(" "))));
+        }
+        // (Nor a metal with its charge: "copper(II) monobutyl phosphate" is a salt.)
+        if !b.ends_with("yl") && !b.ends_with([')', ']', '}']) || crate::salts::states_charge(b) {
+            return None;
+        }
+        of_one |= one;
+        bare.push(b);
+    }
+    if !of_one {
+        return None;
+    }
+    let ion = acid.to_ascii_lowercase();
+    let in_marks = |g: &str| if g.starts_with(|c: char| c.is_ascii_digit()) { format!("({g})") } else { g.to_string() };
+    // "monoethyl phenyl phosphonate": the second group belongs to the acid.
+    if let ([one, more], true) = (&bare[..], !low.contains(" mono") && ["phosphonate", "phosphonite", "arsonate", "boronate"].contains(&ion.as_str())) {
+        return Some(First::Only(format!("{one} hydrogen {}{ion}", in_marks(more))));
+    }
+    // "monomethyl arsonate": what is meant is methylarsonate, with the group on arsenic.
+    if let ([one], "arsonate") = (&bare[..], ion.as_str()) {
+        return Some(First::Only(format!("{}arsonate", in_marks(one))));
+    }
+    // (A phosphite with a hydrogen atom left has it on phosphorus.)
+    let acid = if ion == "phosphite" { "phosphonate" } else { acid };
+    let h = count(&acid_of(acid)?);
+    let named: usize = bare.iter().map(|g| crate::readmore::groups_of_ester(g)).sum();
+    let left = ["", "hydrogen", "dihydrogen", "trihydrogen", "tetrahydrogen"].get(h.n.checked_sub(named)?).filter(|w| !w.is_empty() && sure_of_place(&h, &acid.to_ascii_lowercase()))?;
+    Some(First::Only(format!("{} {left} {acid}", bare.join(" "))))
 }
 
 pub(crate) fn first(name: &str, reader: Reader) -> Option<First> {
@@ -171,6 +268,23 @@ pub(crate) fn first(name: &str, reader: Reader) -> Option<First> {
     }
     // The usual names whose words say something else.
     const WHOLE: &[(&str, &str)] = &[
+        // Ethers of glycols, as they are sold.
+        ("methoxypropanol", "1-methoxypropan-2-ol"),
+        ("ethoxypropanol", "1-ethoxypropan-2-ol"),
+        ("propoxypropanol", "1-propoxypropan-2-ol"),
+        ("butoxypropanol", "1-butoxypropan-2-ol"),
+        ("phenoxypropanol", "1-phenoxypropan-2-ol"),
+        ("methoxypropyl acetate", "1-methoxypropan-2-yl acetate"),
+        ("methoxybutanol", "3-methoxybutan-1-ol"),
+        ("methoxyethoxymethyl chloride", "1-(chloromethoxy)-2-methoxyethane"),
+        ("trimethylsilylethoxymethyl chloride", "[2-(chloromethoxy)ethyl]tri(methyl)silane"),
+        ("methoxybutyl acetate", "3-methoxybutyl acetate"),
+        ("tributoxyethyl phosphate", "tris(2-butoxyethyl) phosphate"),
+        ("dimethoxyethyl phthalate", "bis(2-methoxyethyl) phthalate"),
+        ("diethoxyethyl phthalate", "bis(2-ethoxyethyl) phthalate"),
+        ("dibutoxyethyl phthalate", "bis(2-butoxyethyl) phthalate"),
+        ("dibutoxyethyl adipate", "bis(2-butoxyethyl) hexanedioate"),
+        ("dibutoxyethyl sebacate", "bis(2-butoxyethyl) decanedioate"),
         ("tetramethylethylenediamine", "N1,N1,N2,N2-tetramethylethane-1,2-diamine"),
         ("tetraacetylethylenediamine", "N,N'-(ethane-1,2-diyl)bis(N-acetylacetamide)"),
         // (Its four groups are on the nitrogen atoms, not on the ring.)
@@ -186,6 +300,19 @@ pub(crate) fn first(name: &str, reader: Reader) -> Option<First> {
         ("indolebutyric acid", "4-(1H-indol-3-yl)butanoic acid"),
         ("bis(trimethylsilyl)acetamide", "trimethylsilyl N-(trimethylsilyl)ethanimidate"),
         ("chloral hydrate", "2,2,2-trichloroethane-1,1-diol"),
+        // (With one halogen atom in the words, and three in the compound.)
+        ("thiophosphoryl chloride", "phosphorothioic trichloride"),
+        ("thiophosphoryl bromide", "phosphorothioic tribromide"),
+        ("thiophosphoryl fluoride", "phosphorothioic trifluoride"),
+        ("thiophosphoryl trichloride", "phosphorothioic trichloride"),
+        ("phosphorothioyl chloride", "phosphorothioic trichloride"),
+        ("phosphorothioyl bromide", "phosphorothioic tribromide"),
+        ("phosphorothioyl trichloride", "phosphorothioic trichloride"),
+        ("phosphorus sulfochloride", "phosphorothioic trichloride"),
+        ("phosphorus thiochloride", "phosphorothioic trichloride"),
+        // (Reagents: the esters of phosphorus acids, not compounds with silicon or carbon on phosphorus.)
+        ("bis(trimethylsilyl)phosphonite", "bis(trimethylsilyl) phosphonite"),
+        ("diethylphosphoryl cyanide", "diethyl phosphorocyanidate"),
         // (A small "l" in front is taken for a capital "I" or a one that was copied badly.)
         ("lindane", "(1r,2R,3S,4r,5R,6S)-1,2,3,4,5,6-hexachlorocyclohexane"),
     ];
@@ -206,6 +333,9 @@ pub(crate) fn first(name: &str, reader: Reader) -> Option<First> {
     }
     if let Some(d) = amino_diacid_salt(&low) {
         return Some(First::Drawn(d));
+    }
+    if let Some(f) = half_ester(&plain, &low) {
+        return Some(f);
     }
     if let Some(f) = double_salt(&low).or_else(|| usual_places(&low)) {
         return Some(f);
@@ -303,7 +433,7 @@ fn at_place_one(name: &str) -> Option<String> {
     ];
     let low = name.to_ascii_lowercase();
     // "2-toluenesulfonyl": the number in front is the suffix's, too.
-    if let Some(k) = low.find("-toluenesulfon").filter(|&k| k > 0 && ["2", "3", "4"].contains(&&low[k - 1..k]) && !low[..k - 1].ends_with(|c: char| c == ',' || c.is_ascii_digit())) {
+    if let Some(k) = low.find("-toluenesulfon").filter(|&k| k > 0 && low.get(k - 1..k).is_some_and(|n| ["2", "3", "4"].contains(&n)) && !low[..k - 1].ends_with(|c: char| c == ',' || c.is_ascii_digit())) {
         return Some(format!("{}-methylbenzene-1-{}", &name[..k], &name[k + 8..]));
     }
     let group = |g: &str| certain(&Part { at: vec!["1".into()], group: g.to_string() }).map(|p| p.group);

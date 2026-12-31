@@ -70,6 +70,7 @@ const RULES: &[Rule] = &[
     crate::readorder::number_last,
     phenylazo,
     ring_yl,
+    chain_yl,
     link_places,
     link_ylidenes,
     bridge_first,
@@ -92,6 +93,7 @@ const RULES: &[Rule] = &[
     |n| by_word(n, two_phenyls),
     |n| by_word(n, crate::readusual::diamines),
     crate::readusual::mono_ester,
+    crate::readusual::one_group,
     crate::readusual::usual_words,
     |n| by_word(n, crate::readusual::cinnamics),
     |n| by_word(n, crate::readusual::linked),
@@ -105,6 +107,8 @@ const RULES: &[Rule] = &[
     first_carbon_groups,
     crate::oldphosphorus::said,
     crate::ylides::said,
+    joined_hydrogen,
+    |n| by_word(n, aldimine),
     |n| by_word(n, phosphonic),
     crate::oldpairs::unmarked_group,
     crate::oldpairs::numbers_in_biphenyl,
@@ -195,6 +199,52 @@ pub(crate) fn words(name: &str) -> Vec<String> {
 }
 
 /// A rule for one word, put to each word of the name in turn.
+/// The hydrogen of an acid salt or of a half ester written together with the ion's name:
+/// "potassium hydrogenphthalate", "ethyl hydrogenmalonate", "methyl hydrogensulfate".
+fn joined_hydrogen(name: &str) -> Option<String> {
+    let mut ws = words(name);
+    let k = ws.iter().position(|w| {
+        let low = w.to_ascii_lowercase();
+        let ion = ["hydrogen", "dihydrogen", "trihydrogen"].iter().find_map(|h| low.strip_prefix(h));
+        ion.is_some_and(|i| i.starts_with(|c: char| c.is_ascii_lowercase() || "([{".contains(c) || c.is_ascii_digit()) && ["ate", "ite", "sulfide", "selenide"].iter().any(|e| i.ends_with(e)))
+    })?;
+    let at = ws[k].to_ascii_lowercase().find("hydrogen")? + "hydrogen".len();
+    ws[k].insert(at, ' ');
+    Some(ws.join(" "))
+}
+
+/// Imines named after their aldehydes: "N-phenylbenzaldimine", "N-(diphenylphosphinoyl)-4-
+/// nitrobenzaldimine", "N-benzylsalicylaldimine", "N-methylformaldimine".
+fn aldimine(name: &str) -> Option<String> {
+    let low = name.to_ascii_lowercase();
+    let head = low.strip_suffix("aldimine")?;
+    let (stem, parent) = [("benz", "phenyl"), ("salicyl", "2-hydroxyphenyl"), ("form", "methanimine"), ("acet", "ethan-1-imine")].into_iter().find(|s| head.ends_with(s.0))?;
+    let head = &name[..head.len() - stem.len()];
+    // The group on the nitrogen atom, then those of the ring.
+    let (on_n, ring) = match head.strip_prefix("N-") {
+        None => (None, head),
+        Some(r) if r.starts_with(['(', '[', '{']) => {
+            let end = crate::readwords::level_end(r, 1) + 1;
+            (r.get(..end).map(str::to_string), r.get(end..)?.trim_start_matches('-'))
+        }
+        Some(r) if r.starts_with(|c: char| c.is_ascii_digit()) => (Some(format!("({})", r.trim_end_matches('-'))), ""),
+        Some(r) => {
+            let digit = r.char_indices().find(|(i, c)| c.is_ascii_digit() && r[..*i].ends_with('-')).map_or(r.len(), |x| x.0);
+            (Some(format!("({})", r[..digit].trim_end_matches('-'))), &r[digit..])
+        }
+    };
+    if on_n.as_deref() == Some("()") {
+        return None;
+    }
+    let front = on_n.map_or(String::new(), |g| format!("N-{g}"));
+    if parent.ends_with("imine") {
+        return ring.is_empty().then(|| if front.is_empty() { parent.to_string() } else { format!("{front}{parent}") });
+    }
+    let dash = if front.is_empty() { "" } else { "-" };
+    let join = if ring.is_empty() || !parent.starts_with('2') || ring.ends_with('-') { "" } else { "-" };
+    Some(format!("{front}{dash}1-({ring}{join}{parent})methanimine"))
+}
+
 pub(crate) fn by_word(name: &str, rule: Rule) -> Option<String> {
     let ws = words(name);
     for (k, w) in ws.iter().enumerate() {
@@ -864,6 +914,65 @@ fn ring_yl(name: &str) -> Option<String> {
             continue;
         }
         return Some(if after.is_empty() { format!("{}1,1'-bi({parent})", &name[..head.len()]) } else { format!("{}[1,1'-bi({parent})]{}", name[..head.len()].trim_end_matches('-'), &name[k + word.len()..]) });
+    }
+    None
+}
+
+/// Groups of chains with their number before the whole name, as papers and catalogues have them,
+/// where the group fills its word or its marks: "2-butyl acetate" → "butan-2-yl acetate",
+/// "1-methoxy-2-propyl acetate", "4-(2-propyl)phenol", "bis(1-chloro-2-propyl) ether",
+/// "2-propylmagnesium bromide". (Not "2-propylphenol", where the number is the ring's.)
+fn chain_yl(name: &str) -> Option<String> {
+    const CHAINS: [(&str, usize); 14] = [
+        ("eth", 2), ("prop", 3), ("but", 4), ("pent", 5), ("hex", 6), ("hept", 7), ("oct", 8), ("non", 9), ("dec", 10), ("undec", 11), ("dodec", 12), ("tetradec", 14), ("hexadec", 16), ("octadec", 18),
+    ];
+    // What stands before the number: groups of the chain, each with its own place.
+    const ENDS: [&str; 14] = ["yl", "oxy", "fluoro", "chloro", "bromo", "iodo", "amino", "hydroxy", "nitro", "azido", "cyano", ")", "]", "}"];
+    let low = name.to_ascii_lowercase();
+    for (k, _) in low.match_indices("yl") {
+        let end = k + 2;
+        let after = &low[end..];
+        let marks = after.starts_with([')', ']', '}']);
+        let word = after.strip_prefix(' ').is_some_and(|t| ["ate", "ite", "ide", "ether", "alcohol", "ketone", "acid"].iter().any(|e| t.ends_with(e)));
+        // ("1-butyl 2-methyl benzene-1,2-dicarboxylate": the numbers are those of the acid.)
+        let numbered = |w: &str| w.starts_with(|c: char| c.is_ascii_digit()) && w.trim_end_matches([')', ']', '}']).ends_with("yl");
+        if word && low.split(' ').filter(|w| numbered(w)).count() > 1 {
+            continue;
+        }
+        if !(marks || word || ["magnesium", "lithium", "zinc"].iter().any(|m| after.starts_with(m))) {
+            continue;
+        }
+        let mut start = crate::oldphosphorus::unit_start(&low, k);
+        if !marks {
+            // (The last word before the end, outside enclosing marks.)
+            let mut depth = 0i32;
+            for (i, c) in low[start..k].char_indices().rev() {
+                match c {
+                    ')' | ']' | '}' => depth += 1,
+                    '(' | '[' | '{' => depth -= 1,
+                    ' ' if depth == 0 => {
+                        start += i + 1;
+                        break;
+                    }
+                    _ => {}
+                }
+            }
+        }
+        let text = &low[start..k];
+        let Some((stem, n)) = CHAINS.iter().filter(|c| text.ends_with(c.0)).max_by_key(|c| c.0.len()) else { continue };
+        let Some(front) = text[..text.len() - stem.len()].strip_suffix('-') else { continue };
+        let groups = front.trim_end_matches(|c: char| c.is_ascii_digit());
+        let Some(at) = front[groups.len()..].parse::<usize>().ok().filter(|at| (1..*n).contains(at)) else { continue };
+        let chain = format!("{stem}an-{at}-yl");
+        let new = match groups.strip_suffix('-') {
+            None if groups.is_empty() => chain,
+            Some(m @ ("di" | "tri" | "tetra")) => format!("{m}({chain})"),
+            Some("hexafluoro") if (*stem, at) == ("prop", 2) => format!("1,1,1,3,3,3-hexafluoro{chain}"),
+            // ("1-chloro-2-propyl": the groups begin with a place of the chain.)
+            Some(g) if ENDS.iter().any(|e| g.ends_with(e)) && g.starts_with(|c: char| c.is_ascii_digit()) => format!("{}{chain}", &name[start..start + g.len()]),
+            _ => continue,
+        };
+        return Some(format!("{}{new}{}", &name[..start], &name[end..]));
     }
     None
 }
@@ -1677,14 +1786,14 @@ fn greek_methyl(w: &str) -> Option<String> {
 /// The acid hydrogen atoms of an acid: how many, whether they are all alike, and on how many
 /// atoms their groups are; `carbon` when all of these are carbon atoms.
 #[derive(Clone, Copy, Default)]
-struct AcidHydrogens {
-    n: usize,
-    alike: bool,
-    centres: usize,
+pub(crate) struct AcidHydrogens {
+    pub(crate) n: usize,
+    pub(crate) alike: bool,
+    pub(crate) centres: usize,
     carbon: bool,
 }
 
-fn acid_hydrogens(acid: &str) -> AcidHydrogens {
+pub(crate) fn acid_hydrogens(acid: &str) -> AcidHydrogens {
     let read = crate::names::name_to_structure(acid).or_else(|| read_as(acid, &crate::names::name_to_structure).map(|x| x.0));
     let Some(d) = read.map(|d| crate::formats::expand_labels(&d)) else { return AcidHydrogens::default() };
     let heavy = |a: usize| matches!(d.atoms[a].el, 8 | 16 | 34 | 52);
@@ -1704,8 +1813,8 @@ fn acid_hydrogens(acid: &str) -> AcidHydrogens {
 
 /// How many groups an ester's words give: "diethyl", "O,O-diethyl", "monoethyl", "1-ethyl",
 /// "O,O-diethyl O-(4-nitrophenyl)".
-fn groups_of_ester(words: &str) -> usize {
-    crate::phosphorus::split_words(words).into_iter().map(groups_of_word).sum()
+pub(crate) fn groups_of_ester(words: &str) -> usize {
+    crate::phosphorus::split_words(&words.to_ascii_lowercase()).into_iter().map(groups_of_word).sum()
 }
 
 /// Groups an index names without a number in them.
@@ -1713,7 +1822,7 @@ const PLAIN: &[&str] = &[
     "methyl", "ethyl", "propyl", "butyl", "pentyl", "hexyl", "heptyl", "octyl", "nonyl", "decyl", "undecyl", "dodecyl", "tridecyl", "tetradecyl", "pentadecyl",
     "hexadecyl", "heptadecyl", "octadecyl", "nonadecyl", "eicosyl", "docosyl", "isopropyl", "isobutyl", "isopentyl", "isoamyl", "amyl", "neopentyl", "isooctyl",
     "isononyl", "isodecyl", "ethenyl", "vinyl", "allyl", "propargyl", "glycidyl", "phenyl", "tolyl", "cresyl", "naphthyl", "benzyl", "cyclopentyl", "cyclohexyl",
-    "tert-butyl", "sec-butyl",
+    "tert-butyl", "sec-butyl", "methallyl", "phenethyl", "lauryl", "myristyl", "cetyl", "palmityl", "stearyl", "isostearyl", "oleyl", "isotridecyl",
 ];
 
 /// How many like groups an index means by "diethyl", "di-n-butyl" or "bis(2-ethylhexyl)"; none
@@ -1722,7 +1831,7 @@ fn several_groups(word: &str) -> Option<usize> {
     if PLAIN.contains(&word) {
         return None;
     }
-    let marked = [("bis", 2), ("tris", 3), ("tetrakis", 4)].iter().find(|m| word.strip_prefix(m.0).is_some_and(|r| r.starts_with(['(', '['])));
+    let marked = [("bis", 2), ("tris", 3), ("tetrakis", 4), ("di", 2), ("tri", 3), ("tetra", 4)].iter().find(|m| word.strip_prefix(m.0).is_some_and(|r| r.trim_start_matches('-').starts_with(['(', '['])));
     let plain = || [("di", 2), ("tri", 3), ("tetra", 4)].iter().find(|m| word.strip_prefix(m.0).is_some_and(|r| r.starts_with('-') || PLAIN.contains(&r)));
     marked.copied().or_else(|| plain().copied()).map(|m| m.1)
 }

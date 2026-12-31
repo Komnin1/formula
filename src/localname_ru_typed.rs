@@ -810,6 +810,14 @@ pub fn readings(name: &str) -> Vec<String> {
     }
     let mut out = complexes(name);
     out.extend(one_place(name));
+    // "глюкозо-6-фосфат", "фруктозо-1,6-бисфосфат": the sugar's name as the first part of a word.
+    if let Some(k) = name.find("озо-").filter(|k| name[k + "озо-".len()..].starts_with(|c: char| c.is_ascii_digit()) && (name.ends_with("фосфат") || name.ends_with("сульфат"))) {
+        out.extend(inner(&format!("{}оза-{}", &name[..k], &name[k + "озо-".len()..])));
+    }
+    // "этилсерная кислота", "лаурилсерная кислота": the half ester.
+    if let Some(g) = name.strip_suffix("серная кислота").map(|g| g.strip_prefix("моно").unwrap_or(g)).filter(|g| g.ends_with("ил")) {
+        out.extend(groups(g).into_iter().map(|g| format!("{g} hydrogen sulfate")));
+    }
     // "4-иодотолуол", "(диацетоксииодо)бензол", "2-хлороэтанол": the halogen with a vowel.
     let short = [("иодо", "иод"), ("бромо", "бром"), ("хлоро", "хлор"), ("фторо", "фтор")].iter().fold(name.to_string(), |t, (long, plain)| t.replace(long, plain));
     if short != name && !name.contains("иодони") {
@@ -927,6 +935,17 @@ fn one_of(name: &str) -> Vec<String> {
     if metal || name.ends_with(" кислоты") || [" эфир", " соль "].iter().any(|w| name.contains(w)) {
         return Vec::new();
     }
+    // ("монометиланилин": the group is on nitrogen.)
+    const ON_N: [&str; 12] = ["метил", "этил", "пропил", "изопропил", "бутил", "изобутил", "втор-бутил", "трет-бутил", "аллил", "бензил", "гексил", "октил"];
+    if k == 0 && after.strip_suffix("анилин").is_some_and(|g| ON_N.contains(&g)) {
+        return inner(&format!("N-{after}"));
+    }
+    // ("моно(2-этилгексил)фталат": one place of two, as `one_place` reads it, and never both.)
+    // ("моноэтилгидромалонат" says it twice.)
+    let twice = ["илгидро", "ил)гидро", "илдигидро", "ил)дигидро"].iter().any(|w| after.contains(w));
+    if name.ends_with("ат") && after.contains("ил") && !twice {
+        return Vec::new();
+    }
     inner(&name.replace("моно", ""))
 }
 
@@ -953,8 +972,10 @@ fn one_place(name: &str) -> Vec<String> {
         return Vec::new();
     }
     let mut out = Vec::new();
+    let rest = rest.trim_start_matches('-');
     for (k, _) in rest.match_indices("ил") {
-        let (g, acid) = rest.split_at(k + "ил".len());
+        let end = k + "ил".len();
+        let (g, acid) = rest.split_at(end + usize::from(rest[end..].starts_with(')')));
         let anions = anion_words(acid.trim_start_matches('-'));
         if !anions.is_empty() {
             out.extend(left(&groups(g), &anions));

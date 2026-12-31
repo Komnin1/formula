@@ -449,10 +449,33 @@ pub fn layout(doc: &mut Doc) {
         return crate::variable::lay_out(doc);
     }
     let rings = sssr(doc);
+    let rows = crate::rows::find(doc, &rings);
+    place_atoms(doc, &rings, &rows, true);
+    // (Large groups side by side on a straight row: they may have more room on a zigzag chain.)
+    if !rows.is_empty() && crate::rows::crowded(doc) {
+        let mut plain = doc.clone();
+        place_atoms(&mut plain, &rings, &Default::default(), true);
+        crate::rows::roomier(doc, plain);
+    }
+}
+
+/// The same with no care for letters that meet: the second choice where they meet all the same.
+pub fn layout_plainly(doc: &mut Doc) {
+    if doc.atoms.is_empty() || crate::variable::any(doc) {
+        return layout(doc);
+    }
+    let rings = sssr(doc);
+    place_atoms(doc, &rings, &Default::default(), false);
+}
+
+/// Give all atoms their places; the chains of `rows` are drawn straight, and letters that meet
+/// are parted if `part` says so.
+fn place_atoms(doc: &mut Doc, rings: &[Vec<usize>], rows: &crate::rows::Rows, part: bool) {
+    let n = doc.atoms.len();
     let adj = doc.adjacency();
     let mut placed = vec![false; n];
     let mut ring_done = vec![false; rings.len()];
-    let units = bicycles(doc, &rings);
+    let units = bicycles(doc, rings);
     // One-atom bridges drawn inside a ring with two groups on them: the groups go out side by
     // side through the far edge of the ring, closer together than elsewhere.
     let mut narrow: std::collections::HashSet<usize> = std::collections::HashSet::new();
@@ -543,6 +566,8 @@ pub fn layout(doc: &mut Doc) {
                 let sum = pdirs[0] + pdirs[1];
                 let out = if sum.length() > 1e-3 { -sum.normalized() } else { rot(pdirs[0], std::f32::consts::FRAC_PI_2) };
                 vec![rot(out, 25f32.to_radians()), rot(out, -25f32.to_radians())]
+            } else if let Some(v) = rows.dirs(doc, u, &near, &pdirs, &todo, &placed, *flip.get(&u).unwrap_or(&false)) {
+                v
             } else {
                 spread_dirs(doc, u, &near, &pdirs, &todo, &flip, &rings)
             };
@@ -565,6 +590,7 @@ pub fn layout(doc: &mut Doc) {
             }
         }
         orient(doc, comp, &rings);
+        rows.level(doc, comp);
         // Ethane, ethene and ethyne: one bond with nothing at its ends would be a stray
         // line, so both carbons are written out (IUPAC 2008, GR-2.1.2).
         if comp.len() == 2 && comp.iter().all(|&i| doc.atoms[i].el == crate::elements::C && doc.atoms[i].label.is_none() && doc.atoms[i].monomer.is_none()) {
@@ -573,10 +599,19 @@ pub fn layout(doc: &mut Doc) {
             }
         }
     }
+    // Letters on letters are parted last, once no atom lies on another any more.
+    let crowded = comps.iter().any(|c| has_overlaps(doc, c));
+    let adj = doc.adjacency();
+    if part && !crowded {
+        comps.iter().for_each(|c| crate::rows::settle(doc, c, rings, &adj));
+    }
     arrange_parts(doc, &comps);
     let all: Vec<usize> = (0..n).collect();
-    if has_overlaps(doc, &all) {
+    if crowded || has_overlaps(doc, &all) {
         relax(doc, &all, 300, false);
+        if part {
+            comps.iter().for_each(|c| crate::rows::settle(doc, c, rings, &adj));
+        }
     }
 }
 
@@ -645,7 +680,7 @@ fn spread_dirs(doc: &Doc, u: usize, near: &[usize], pdirs: &[Vec2], todo: &[usiz
 }
 
 /// How many atoms hang on `v` when it is reached from `u` (counted up to 40).
-fn branch_size(doc: &Doc, u: usize, v: usize) -> usize {
+pub(crate) fn branch_size(doc: &Doc, u: usize, v: usize) -> usize {
     let mut seen = vec![u, v];
     let mut k = 1;
     while k < seen.len() && seen.len() < 41 {
@@ -1225,12 +1260,19 @@ fn orient(doc: &mut Doc, comp: &[usize], rings: &[Vec<usize>]) {
 }
 
 /// Orient the parts of a drawing again and put them side by side: for a drawing whose shape
-/// was changed after `layout` (a double bond turned to the configuration written).
-pub fn reorient(doc: &mut Doc) {
+/// was changed after `layout` (a double bond turned to the configuration written). Letters that
+/// meet are parted if `part` says so.
+pub fn reorient(doc: &mut Doc, part: bool) {
     let rings = sssr(doc);
     let comps = doc.fragments();
+    let rows = crate::rows::find(doc, &rings);
+    let adj = doc.adjacency();
     for comp in &comps {
         orient(doc, comp, &rings);
+        if part {
+            rows.level(doc, comp);
+            crate::rows::settle(doc, comp, &rings, &adj);
+        }
     }
     if !comps.is_empty() {
         arrange_parts(doc, &comps);
@@ -1584,6 +1626,36 @@ fn has_overlaps(doc: &Doc, atoms: &[usize]) -> bool {
 
 /// Tidy up bond lengths and angles of the given atoms (others stay where they are).
 pub fn relax(doc: &mut Doc, atoms: &[usize], iters: usize, keep_center: bool) {
+    relax_with(doc, atoms, iters, keep_center, false);
+}
+
+/// The groups on the two ends of each double bond, as they stand to each other: on one side
+/// (2 bond lengths apart) or on opposite sides (√7). Not of the bonds of small rings.
+fn across_double_bonds(doc: &Doc, adj: &[Vec<(usize, usize)>], rings: &[Vec<usize>]) -> Vec<(usize, usize, bool)> {
+    let mut out = Vec::new();
+    for b in doc.bonds.iter().filter(|b| b.order == 2) {
+        if rings.iter().any(|r| r.len() < 8 && r.contains(&b.a) && r.contains(&b.b)) {
+            continue;
+        }
+        let axis = doc.atoms[b.b].pos - doc.atoms[b.a].pos;
+        let side = |x: usize, from: usize| {
+            let v = doc.atoms[x].pos - doc.atoms[from].pos;
+            Some(axis.x * v.y - axis.y * v.x).filter(|s| s.abs() > 0.1 * axis.length() * v.length()).map(|s| s > 0.0)
+        };
+        for x in adj[b.a].iter().map(|x| x.0).filter(|&x| x != b.b) {
+            for y in adj[b.b].iter().map(|y| y.0).filter(|&y| y != b.a && y != x) {
+                if let (Some(s), Some(t)) = (side(x, b.a), side(y, b.b)) {
+                    out.push((x, y, s == t));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// `relax`, where `hold` keeps the groups on their sides of the double bonds. A large ring with
+/// an E double bond then has no regular shape to go to.
+fn relax_with(doc: &mut Doc, atoms: &[usize], iters: usize, keep_center: bool, hold: bool) {
     use std::f32::consts::PI;
     let set: HashSet<usize> = atoms.iter().copied().collect();
     let rings = sssr(doc);
@@ -1597,9 +1669,11 @@ pub fn relax(doc: &mut Doc, atoms: &[usize], iters: usize, keep_center: bool) {
             pairs.insert(key(b.a, b.b));
         }
     }
+    let adj = doc.adjacency();
+    let across = if hold { across_double_bonds(doc, &adj, &rings) } else { Vec::new() };
     // Ring shape: all pairs in the ring at regular polygon distances.
     for r in &rings {
-        if !r.iter().any(|a| set.contains(a)) {
+        if !r.iter().any(|a| set.contains(a)) || r.len() > 7 && across.iter().any(|x| !x.2 && r.contains(&x.0) && r.contains(&x.1)) {
             continue;
         }
         let n = r.len();
@@ -1617,8 +1691,14 @@ pub fn relax(doc: &mut Doc, atoms: &[usize], iters: usize, keep_center: bool) {
             }
         }
     }
-    // Angles at each atom.
-    let adj = doc.adjacency();
+    for (x, y, same) in across {
+        if pairs.insert(key(x, y)) {
+            cons.push((x, y, if same { 2.0 * l } else { 7f32.sqrt() * l }, 0.5));
+        }
+    }
+    // Angles at each atom. (A row of acid centres is straight.)
+    let rows = crate::rows::find(doc, &rings);
+    let straight = rows.lines(doc, atoms);
     for &c in atoms {
         let nb: Vec<usize> = adj[c].iter().map(|x| x.0).collect();
         let deg = nb.len();
@@ -1638,6 +1718,8 @@ pub fn relax(doc: &mut Doc, atoms: &[usize], iters: usize, keep_center: bool) {
                 }
                 let ang = if linear && deg == 2 {
                     PI
+                } else if let Some(a) = rows.angle(doc, c, i, j) {
+                    a
                 } else if deg <= 3 {
                     2.0 * PI / 3.0
                 } else if deg == 4 {
@@ -1671,6 +1753,19 @@ pub fn relax(doc: &mut Doc, atoms: &[usize], iters: usize, keep_center: bool) {
                 (true, false) => doc.atoms[i].pos += corr,
                 (false, true) => doc.atoms[j].pos -= corr,
                 _ => {}
+            }
+        }
+        // (Lengths alone hardly pull a bent line straight.)
+        for line in &straight {
+            let (first, last) = (line[0], line[line.len() - 1]);
+            for (k, &a) in line.iter().enumerate().take(line.len() - 1).skip(1) {
+                let t = k as f32 / (line.len() - 1) as f32;
+                let off = doc.atoms[first].pos + (doc.atoms[last].pos - doc.atoms[first].pos) * t - doc.atoms[a].pos;
+                for (i, by) in [(a, 0.25), (first, -0.25 * (1.0 - t)), (last, -0.25 * t)] {
+                    if set.contains(&i) {
+                        doc.atoms[i].pos += off * by;
+                    }
+                }
             }
         }
         // Push apart atoms that are too close.
@@ -1710,6 +1805,40 @@ pub fn centroid(doc: &Doc, atoms: &[usize]) -> Pos2 {
     (s / atoms.len() as f32).to_pos2()
 }
 
+/// The atoms of a chain that was drawn in one line step aside by turns, for nothing else says to
+/// which side it bends. (Not those that are in line by nature: at a triple bond, between two double
+/// bonds, in a row of acid centres, at a metal.)
+fn bend_lines(doc: &mut Doc, atoms: &[usize]) {
+    let adj = doc.adjacency();
+    let rows = crate::rows::find(doc, &sssr(doc));
+    let aside = |c: usize| -> Option<Vec2> {
+        let [(a, x), (b, y)] = adj[c][..] else { return None };
+        let orders = (doc.bonds[x].order, doc.bonds[y].order);
+        if orders.0 == 3 || orders.1 == 3 || orders == (2, 2) || crate::doc::is_metal_el(doc.atoms[c].el) || rows.angle(doc, c, a, b).is_some() {
+            return None;
+        }
+        let (p, q) = (doc.atoms[a].pos - doc.atoms[c].pos, doc.atoms[b].pos - doc.atoms[c].pos);
+        let sine = (p.x * q.y - p.y * q.x) / (p.length() * q.length()).max(1e-6);
+        // (The same direction for both ways along the line.)
+        let along = if q.x < -1e-3 || q.x.abs() <= 1e-3 && q.y < 0.0 { -q } else { q };
+        (sine.abs() < 0.02 && p.dot(q) < 0.0).then(|| vec2(-along.y, along.x).normalized())
+    };
+    let mut by: HashMap<usize, Vec2> = HashMap::new();
+    for &start in atoms {
+        let mut todo = vec![(start, 1.0)];
+        while let Some((c, side)) = todo.pop() {
+            if by.contains_key(&c) || !atoms.contains(&c) {
+                continue;
+            }
+            if let Some(n) = aside(c) {
+                by.insert(c, n * side * 0.1 * BOND_LEN);
+                todo.extend(adj[c].iter().map(|x| (x.0, -side)));
+            }
+        }
+    }
+    by.into_iter().for_each(|(c, d)| doc.atoms[c].pos += d);
+}
+
 /// Clean up a structure: regularise bond lengths and angles.
 pub fn clean(doc: &mut Doc, atoms: &[usize]) {
     if crate::variable::any(doc) {
@@ -1733,7 +1862,36 @@ pub fn clean(doc: &mut Doc, atoms: &[usize]) {
         if part.len() < 2 {
             continue;
         }
-        relax(doc, &part, 500, true);
+        // The compound stays the same. In a crowded place, or in a large ring, a double bond may
+        // be turned over on the way: then its groups are held on their sides in a second trial,
+        // and if that does not help either this part stays as it was drawn. A double bond drawn in
+        // one line with its groups says nothing of its configuration, and goes on saying nothing,
+        // with a wavy bond.
+        let whole = crate::doc::Selection { atoms: f.iter().copied().collect(), ..Default::default() };
+        let order: Vec<usize> = whole.atoms.iter().copied().collect();
+        let before: Vec<Pos2> = part.iter().map(|&i| doc.atoms[i].pos).collect();
+        let first = doc.extract(&whole);
+        let said = crate::formats::write_smiles_stereo(&first);
+        for hold in [false, true] {
+            bend_lines(doc, &part);
+            relax_with(doc, &part, 500, true, hold);
+            let mut now = doc.extract(&whole);
+            if crate::formats::write_smiles_stereo(&now) == said {
+                break;
+            }
+            crate::cip::keep_open(&first, &mut now);
+            if crate::cip::still_says(&first, &now) {
+                for b in now.bonds.iter().filter(|b| b.stereo == crate::doc::Stereo::Wavy) {
+                    let (x, y) = (order[b.a], order[b.b]);
+                    if let Some(k) = doc.find_bond(x, y).filter(|&k| doc.bonds[k].stereo == crate::doc::Stereo::None) {
+                        let bond = &mut doc.bonds[k];
+                        (bond.a, bond.b, bond.stereo) = (x, y, crate::doc::Stereo::Wavy);
+                    }
+                }
+                break;
+            }
+            part.iter().zip(&before).for_each(|(&i, p)| doc.atoms[i].pos = *p);
+        }
     }
 }
 

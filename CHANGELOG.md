@@ -13,6 +13,33 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.214
+
+The letters of di- and triphosphates and of bisphosphonates no longer lie on each other, "monoethyl phosphate" is read as the acid that it is, and "butoxyethanol" and "thiophosphoryl chloride" as the compounds that are sold under these names. The numbers in brackets are the rules in the IUPAC recommendations of 2008 on structure diagrams.
+
+- A row of acid centres is drawn as one straight line, with the double bonds above it and the other groups below: diphosphoric acid, ATP, NAD⁺, the diphosphates of terpenes. In the zigzag chain drawn before, the OH groups of neighbouring phosphorus atoms lay on each other (GR-3.2, GR-4.3). So are rows with arsenic, mixed rows with sulfur, and disilicic acid. Siloxanes and the anhydrides of sulfonic acids keep their zigzag, and so does a row whose large groups have more room on it.
+- Where letters would still meet, as in bisphosphonates or where a trifluoromethyl group stands beside an OH group, the groups at the end take other places about their atom. Two phosphonic acid groups on one atom are drawn as mirror images of each other. Of 10,000 acids made up for a test, 796 had letters on each other before and 41 have now.
+- Clean Up keeps such a row straight. A chain that you drew as a zigzag keeps its angles.
+- Clean Up no longer changes the compound. It made a large ring round, and with that turned every E double bond in it into Z, as in "(7E)-1-oxacyclododec-7-en-2-one"; in a crowded place it could turn over a double bond of a chain. The groups on a double bond now keep their sides, and a ring with an E double bond gets even bonds and angles all the same.
+- Clean Up makes a zigzag of a chain that was drawn in one line. It left such a chain straight. A double bond drawn in one line with its groups says neither E nor Z, and it says so afterwards with a wavy bond.
+
+Name to Structure:
+
+- "Mono" before the group of an ester says that the acid keeps its other hydrogen atoms. "Monoethyl phosphate", "monobutyl methylphosphonate" and "monobutyl phosphite" were read as ions, and "monododecyl sulfate", "monoethyl carbonate" and "mono-tert-butyl succinate" were not read. "Phosphoric acid dibutyl ester" was read as an ion too; "sulfuric acid monomethyl ester" and "malonic acid monoethyl ester" were not read.
+- "Mono" is left out where it says nothing that the name does not say without it: "monochloroacetic acid", "monoethanolamine", "monomethylhydrazine", "monomethylaniline", "monoethylene glycol", "sodium monofluorophosphate".
+- "Ethylsulfuric acid" and "laurylsulfuric acid" are half esters of sulfuric acid. "Monomethyl arsonate" is methylarsonate, with the group on arsenic.
+- A butoxy, carboxy, sulfo, isocyanato or like group that has no number is at the end of its chain, as everyday names mean it: "butoxyethanol", "tris(butoxyethyl) phosphate", "isocyanatoethyl methacrylate", "sulfopropyl methacrylate", "tris(carboxyethyl)phosphine", "morpholinoethanesulfonic acid". It was put on the first carbon atom, which is another compound. The same goes for each unit of a row: "butoxyethoxyethanol", "aminoethoxyethanol". "Methoxypropanol" and "methoxypropyl acetate" are the solvents of these names, 1-methoxypropan-2-ol and its acetate.
+- More everyday names: "butyl cellosolve", "butyl carbitol", "PGMEA", "MEM chloride", "isopropanolamine", "thioglycerol", "monolaurin", "monoolein", "monobenzone", "perphthalic acid"; and phosphates of sugars, "glucose 1-phosphate", "fructose 2,6-bisphosphate", "trehalose 6-phosphate", "glycerol-3-phosphate", "inositol trisphosphate".
+- The number of a chain may stand before its whole name where the group fills its word or its brackets: "2-butyl acetate", "1-methoxy-2-propyl acetate", "tris(1-chloro-2-propyl) phosphate", "4-(2-propyl)phenol". So may the number of a ring: "tris(1-aziridinyl)phosphine oxide", "N-(3-oxetanyl)acetamide", "4-(5-tetrazolyl)phenol".
+- Compounds with one phosphorus atom under the names that drawing programs give them: "1,1-diphenylphosphanamine", "1,1,1-triphenyl-N-tosyl-λ⁵-phosphanimine", "diphenylphosphanol"; and amides in one word, "P,P-diphenylphosphinamide", "hexaethylphosphoramide".
+- Reagents: "thiophosphoryl chloride" is PSCl₃, and was read as an acid with one chlorine atom. "Chlorodiethylphosphite" had its chlorine atom on oxygen, "diethylphosphoryl cyanide" its ethyl groups on phosphorus. "Triphenylphosphine dibromide", "phenylphosphonyl dichloride", "diphenyl phosphoryl azide", "thionyl bromide", "sulfuryl fluoride", "potassium bifluoride" and others were not read.
+- The hydrogen of an acid salt or half ester written together with the ion's name: "potassium hydrogenphthalate", "methyl hydrogensulfate". Imines named after their aldehydes: "N-phenylbenzaldimine", "N-benzylsalicylaldimine".
+- "N-butyl-P-methylphosphonamidate" and "N-butyl-N-ethylcarbamate" have the butyl group on nitrogen. They were read as butyl esters, the letter taken for the "n" of a straight chain.
+- A metal that has one charge only keeps it. "Aluminium tris(ethyl phosphate)" was read with a charge of 6 on aluminium, and is the salt of the half ester now. "Calcium tris(chloroacetate)" is no longer read.
+- "Ribose 5'-phosphate" is read. A sugar's name with a prime or a Greek letter before "-phosphate" or "-sulfate" stopped the program in versions 0.0.184 to 0.0.209, and was not understood after that. A few names with a sign such as "β" in an unusual place stopped it as well.
+
+In Russian the same names are read: "этилсерная кислота", "монометиланилин", "моно(2-этилгексил)фталат", "метоксипропанол", "целлозольвацетат", "1-метокси-2-пропилацетат", "глюкозо-6-фосфат", "изопропаноламин", "тиоглицерин", "монолаурин", "надфталевая кислота", "тиофосфорилхлорид".
+
 ## 0.0.213
 
 Acids with two or more atoms of phosphorus, sulfur, arsenic, boron or silicon, compounds with several like acid groups, phosphine oxides, phosphine imides and ylides have the names that the rules give them. The numbers in brackets are the sections of the IUPAC recommendations of 2013.
@@ -64,7 +91,7 @@ Name to Structure:
 - Double bonds whose letters or words have no numbers of their own: "ethyl (E,Z)-2,4-decadienoate", "trans,cis-2,6-nonadienal", "cis-9,trans-11-octadecadienoic acid", "all-cis-5,8,11,14-eicosatetraenoic acid". They were drawn without a configuration, or not read.
 - "Quinolizin-5-ium-3-carboxylate" and other names with a cation at the joint of two rings were read with the double bonds in wrong places.
 - "Methyl(phenyl)phosphinate" and "methyl(phenyl)phosphinothioate", with two groups in one word, are the ions; they were read as esters.
-- An index name that begins with a letter such as "ß" by mistake and leaves its brackets open stopped the program. It is refused now.
+- An index name that begins with a letter such as "ß" by mistake and leaves its brackets open stopped the program in versions 0.0.199 to 0.0.209.
 - Names that leave the numbers out because every free place has the same group: "tetramethyl[2,2′-bipyrimidine]-5,5′-dicarboxylic acid", "hexafluoro-2,2'-bipyrimidine". Formula asked for the missing places.
 - Reagents: "BOP reagent", "PyBOP", "PyAOP", "PyBrOP", "Bestmann ylide", "Corey-Chaykovsky reagent", "BOP-Cl".
 - Acids with their groups on nitrogen: "o-phenylenediaminetetraacetic acid", "N-benzyliminodiacetic acid", and "tetraacetylethylenediamine", which was read with the acetyl groups on carbon. Their anhydrides: "N-methyliminodiacetic anhydride", "EDTA dianhydride".

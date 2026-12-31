@@ -2484,6 +2484,50 @@ pub(crate) fn mono_ester(name: &str) -> Option<String> {
     (known && LIKE.contains(&acid)).then(|| format!("{group} hydrogen {acid}"))
 }
 
+/// "monochloroacetic acid", "monoethanolamine", "monomethylhydrazine", "sodium
+/// monofluorophosphate": the "mono" that says there is one such group and no more, left out. Only
+/// before parents where it says nothing else: in an ether it means one place of several, and
+/// "monomethylarginine" has its group at a place of its own. Of the esters only the salts that
+/// have one kind of place: "sodium monoethyl malonate".
+pub(crate) fn one_group(name: &str) -> Option<String> {
+    const ALKYLS: [&str; 30] = [
+        "methyl", "ethyl", "vinyl", "propyl", "isopropyl", "n-propyl", "allyl", "butyl", "isobutyl", "n-butyl", "sec-butyl", "tert-butyl", "t-butyl", "pentyl", "n-pentyl", "amyl", "hexyl", "n-hexyl", "cyclohexyl", "octyl", "n-octyl", "2-ethylhexyl", "(2-ethylhexyl)",
+        "decyl", "dodecyl", "lauryl", "phenyl", "benzyl", "cyclopentyl", "hexadecyl",
+    ];
+    const ALKYLS_ON: [&str; 30] = [
+        "amine", "aniline", "hydrazine", "urea", "guanidine", "formamide", "acetamide", "silane", "germane", "phosphine", "phosphane", "arsine", "arsane", "benzene", "tin trichloride", "tin tribromide", "phosphoric acid", "phosphonic acid", "phosphinic acid",
+        "arsonic acid", "arsonate", "arsonous acid", "arsonite", "boronic acid", "ammonium chloride", "ammonium bromide", "trimethylammonium chloride", "trimethylammonium bromide", "ethanolamine", "hydroxylamine",
+    ];
+    const GROUPS: [&str; 9] = ["chlor", "brom", "fluor", "iod", "nitro", "hydroxy", "methoxy", "ethoxy", "amino"];
+    const GROUPS_ON: [&str; 27] = [
+        "acetic acid", "acetate", "acetamide", "acetone", "acetonitrile", "acetyl chloride", "benzene", "toluene", "phenol", "benzoic acid", "aniline", "silane", "methane", "ethane", "ethylene", "ethene", "propane", "borane", "phosphate", "phosphoric acid",
+        "cyclohexane", "cyclopentane", "naphthalene", "pyridine", "anisole", "succinic acid", "malonic acid",
+    ];
+    const WHOLE: [&str; 9] = ["ethanolamine", "propanolamine", "isopropanolamine", "silane", "germane", "thioglycerol", "thiobenzoic acid", "ethylene glycol", "propylene glycol"];
+    if crate::smallacids::off() {
+        return None;
+    }
+    let low = name.to_ascii_lowercase();
+    // ("monopotassium monoethyl malonate": the second one.)
+    let (k, _) = low.match_indices("mono").find(|x| (x.0 == 0 || low[..x.0].ends_with(' ') || low[..x.0] == *"n-") && !low[x.0..].starts_with("monosodium ") && !low[x.0..].starts_with("monopotassium "))?;
+    let end = k + "mono".len();
+    let cut = end + usize::from(low[end..].starts_with('-'));
+    let before = &low[..k];
+    let of_metal = ["sodium ", "disodium ", "potassium ", "dipotassium ", "lithium ", "ammonium "].contains(&before.trim_start_matches("mono"));
+    let rest = [" hydrochloride", " hydrobromide", " hydroiodide"].iter().find_map(|h| low[cut..].strip_suffix(h)).unwrap_or(&low[cut..]);
+    // (The group, and what it is on: "monomethyl hydrazine" is written in two words as well.)
+    let on = |group: &str| rest.strip_prefix(group);
+    let alkyl = ALKYLS.iter().filter_map(|g| on(g)).any(|r| ALKYLS_ON.contains(&r.trim_start_matches(' ')) || of_metal && r.starts_with(' ') && r.ends_with("ate") && crate::readfirst::one_kind_of_place(&r[1..]));
+    let other = GROUPS.iter().filter_map(|g| on(g)).any(|r| GROUPS_ON.iter().any(|p| r.ends_with(p)));
+    if !(k == 0 || of_metal || before == "n-") || !(alkyl || other || WHOLE.contains(&rest)) {
+        return None;
+    }
+    // ("monomethylaniline": the group is on nitrogen, where toluidines have a name of their own.)
+    let on_nitrogen = alkyl && rest.ends_with("aniline") && before != "n-";
+    let joined = if alkyl && !of_metal { name[cut..].replacen("yl ", "yl", 1) } else { name[cut..].to_string() };
+    Some(format!("{}{}{joined}", &name[..k], if on_nitrogen { "N-" } else { "" }))
+}
+
 /// Salts of a metal whose state goes without saying, "copper sulfate", "nickel chloride", "lead
 /// nitrate" (not "copper chloride" or "iron sulfate": there are two), and the acetylacetonates,
 /// whose ligands the metal holds: "copper(II) acetylacetonate" →

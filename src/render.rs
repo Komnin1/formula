@@ -481,6 +481,12 @@ pub fn layout_label(doc: &Doc, i: usize, cv: &mut dyn Canvas) -> LabelLayout {
     layout_beside(doc, i, cv, &OnceCell::new(), 2)
 }
 
+/// The boxes of the letters and signs of an atom's label, measured without a window.
+pub(crate) fn letter_boxes(doc: &Doc, i: usize, rings: &OnceCell<Vec<Vec<usize>>>) -> Vec<Rect> {
+    let l = layout_beside(doc, i, &mut lettering::Ruler, rings, 2);
+    l.letters.iter().map(|k| k.at).chain(l.marks.iter().map(|m| m.1)).collect()
+}
+
 /// The rings of a drawing, looked for once and only when a label needs them.
 type Rings = OnceCell<Vec<Vec<usize>>>;
 

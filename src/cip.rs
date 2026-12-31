@@ -636,6 +636,33 @@ pub fn same_arrangement(a: &([usize; 4], bool), b: &([usize; 4], bool)) -> bool 
     a.1 == (b.1 ^ odd)
 }
 
+/// Whether a second drawing of a structure says of its centres and double bonds all that the first
+/// one says. It may say more.
+pub fn still_says(was: &Doc, now: &Doc) -> bool {
+    let (centres, now_centres) = (arrangement(was), arrangement(now));
+    let (said, now_said) = (descriptors(was), descriptors(now));
+    centres.iter().all(|(c, x)| now_centres.get(c).is_some_and(|y| same_arrangement(x, y)))
+        && said.bonds.iter().all(|(b, l)| *l == UNDEFINED || now_said.bonds.get(b) == Some(l))
+        && said.axes.iter().all(|x| now_said.axes.contains(x))
+}
+
+/// Marks in a second drawing of a structure the double bonds whose configuration the first one
+/// left open, where the second would state one.
+pub fn keep_open(was: &Doc, now: &mut Doc) {
+    let said = descriptors(was);
+    if !said.bonds.values().any(|l| *l == UNDEFINED) {
+        return;
+    }
+    let states = descriptors(now);
+    let open: Vec<usize> = (0..now.bonds.len())
+        .filter(|&k| {
+            let (a, b) = (now.bonds[k].a, now.bonds[k].b);
+            said.bond(a, b) == Some(UNDEFINED) && states.bond(a, b).is_some_and(|l| l != UNDEFINED)
+        })
+        .collect();
+    mark_undefined(now, &open);
+}
+
 /// The groups on the two ends of a double bond or of a run of them: one or two atoms on each,
 /// with a hydrogen that is not drawn. None where an end has other than two.
 fn run_ends(g: &Around, run: &[usize]) -> Option<(Vec<usize>, Vec<usize>)> {

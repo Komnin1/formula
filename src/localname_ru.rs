@@ -1509,6 +1509,7 @@ const USUAL: &[(&str, &str)] = &[
     ("phosphorodiamidite", "фосфородиамидит"), ("phosphonamidite", "фосфонамидит"), ("phosphoroselenoate", "фосфороселеноат"), ("phosphorothioselenoate", "фосфоротиоселеноат"),
     ("phosphorofluoridodithioate", "фосфорофторидодитиоат"), ("bromate", "бромат"), ("perchlorate", "перхлорат"), ("sulfinato", "сульфинато"),
     ("phosphorofluoridate", "фосфорофторидат"), ("phosphonochloridate", "фосфонохлоридат"), ("phosphonofluoridate", "фосфонофторидат"), ("phosphorothioate", "фосфоротиоат"), ("phosphorodithioate", "фосфородитиоат"),
+    ("phosphoramide", "фосфорамид"), ("thiophosphoramide", "тиофосфорамид"), ("phosphinothioamide", "фосфинотиоамид"), ("benzaldimine", "бензальдимин"), ("salicylaldimine", "салицилальдимин"),
     ("phosphonothioate", "фосфонотиоат"), ("phosphinothioate", "фосфинотиоат"), ("sulfuramidate", "сульфурамидат"), ("sulfurofluoridate", "сульфурофторидат"), ("sulfurochloridate", "сульфурохлоридат"),
     ("sulfonothioate", "сульфонотиоат"), ("borinate", "боринат"), ("boronate", "боронат"), ("carbonothioate", "карбонотиоат"), ("carbonodithioate", "карбонодитиоат"), ("carbonotrithioate", "карбонотритиоат"),
     ("propionate", "пропионат"), ("butyrate", "бутират"), ("isobutyrate", "изобутират"), ("valerate", "валерат"), ("isovalerate", "изовалерат"), ("pivalate", "пивалат"),

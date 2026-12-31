@@ -1018,8 +1018,8 @@ fn whole(t: &str, st: &mut St) -> Option<String> {
         let lower = t.to_ascii_lowercase();
         let head = lower.strip_suffix(word)?;
         let head = MULTS.iter().find_map(|(m, _)| head.strip_suffix(m)).unwrap_or(head).strip_suffix('-')?;
-        let from = head.rfind(|c: char| !(c.is_ascii_digit() || c == ','))?;
-        (from + 1 < head.len() && head[..=from].ends_with("ose-")).then(|| format!("{} {}", &t[..from], &t[from + 1..]))
+        let from = head.trim_end_matches(|c: char| c.is_ascii_digit() || c == ',').strip_suffix('-').filter(|h| h.ends_with("ose"))?.len();
+        (from + 1 < head.len()).then(|| format!("{} {}", &t[..from], &t[from + 1..]))
     });
     let t = apart.as_deref().unwrap_or(t);
     let ws = words(t);

@@ -4214,10 +4214,12 @@ fn n_groups(g: &str) -> Option<(usize, &str)> {
 /// "boranecarbonitrile", "trimethylsilanecarboxylic acid". Groups on the centre have the locant
 /// 1 or none, those on a nitrogen N, N′ and so on.
 fn hetero_suffix_smiles(s: &str) -> Option<String> {
-    const PARENTS: [(&str, &str, usize); 9] = [
+    const PARENTS: [(&str, &str, usize); 11] = [
         ("borane", "B", 3),
         ("silane", "Si", 4),
         ("germane", "Ge", 4),
+        ("stannane", "Sn", 4),
+        ("plumbane", "Pb", 4),
         ("λ⁵-phosphane", "P", 5),
         ("λ⁵-arsane", "As", 5),
         ("λ⁵-stibane", "Sb", 5),
@@ -4228,6 +4230,11 @@ fn hetero_suffix_smiles(s: &str) -> Option<String> {
     // (A stereodescriptor's mark takes no place.)
     let used = |g: &[String]| g.iter().map(|g| if nuclide_mark_el(g).is_some() { 0 } else if g.starts_with('#') { 3 } else if g.starts_with('=') { 2 } else { 1 }).sum::<usize>();
     for (word, sym, val) in PARENTS {
+        // ("N,N-diethyl-1,1,1-trimethylstannanamine": typed names only, for Formula names the
+        // amines of tin and lead with a prefix.)
+        if matches!(sym, "Sn" | "Pb") && !crate::multiplic::reading_typed() {
+            continue;
+        }
         let stem = word.strip_suffix('e')?;
         // (how many suffix groups, the suffix, the group's SMILES or None for an amine)
         let mut forms: Vec<(usize, String, Option<&str>)> = vec![(1, format!("{stem}amine"), None)];
@@ -5095,7 +5102,8 @@ fn compound(s: &str, yl: bool, ester: Option<&str>, depth: usize) -> Option<(Bui
     if let Some(hit) = MEMO.with(|m| m.borrow().get(&key).cloned()) {
         return hit;
     }
-    let got = compound_uncached(s, yl, ester, depth);
+    // (No free valence at a number the chain does not have: "disulfan-3-yl".)
+    let got = compound_uncached(s, yl, ester, depth).filter(|(sk, root)| *root < match sk { Built::S(s) => s.atoms.len(), Built::G(g) => g.atoms.len() });
     MEMO.with(|m| {
         let mut m = m.borrow_mut();
         if m.len() > 20_000 {

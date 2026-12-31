@@ -28,6 +28,7 @@ const RULES: &[Rule] = &[
     phosphoryl_chloride,
     morphinan,
     hemisulfate,
+    alkylsulfuric,
     thiosulfuric,
     chain_esters,
     chain_with_two,
@@ -462,7 +463,7 @@ pub(crate) fn other_compound(name: &str, low: &str) -> Option<String> {
     if crate::smallacids::off() {
         return None;
     }
-    group_on_centre(name, low).filter(|_| low.starts_with("mono")).or_else(|| on_three_sulfurs(name, low)).or_else(|| one_word_phosphite(name, low)).or_else(|| chain_esters(name, low).filter(|_| !low.contains(' '))).or_else(|| crate::oldphosphorus::letters_of_centre(name, low)).or_else(|| butenedioyl(name, low))
+    group_on_centre(name, low).filter(|_| low.starts_with("mono")).or_else(|| on_three_sulfurs(name, low)).or_else(|| one_word_phosphite(name, low)).or_else(|| crate::oldphosphorus::chloro_diester(low)).or_else(|| crate::oldphosphorus::thiophosphinoyl(name, low)).or_else(|| chain_esters(name, low).filter(|_| !low.contains(' '))).or_else(|| crate::oldphosphorus::letters_of_centre(name, low)).or_else(|| butenedioyl(name, low))
 }
 
 /// The usual words for the two forms of butenedioic acid between like units keep their
@@ -562,6 +563,20 @@ fn thiosulfuric(name: &str, low: &str) -> Option<String> {
         return None;
     }
     Some(if acid { format!("{} hydrogen sulfurothioate", &name[..k]) } else { format!("{} sulfurothioate", &name[..k]) })
+}
+
+/// "ethylsulfuric acid", "lauryl sulfuric acid": the half ester, for the acid has no other place
+/// for a group (P-67.1.3.2), as with "butylphosphoric acid".
+fn alkylsulfuric(name: &str, low: &str) -> Option<String> {
+    if crate::smallacids::off() {
+        return None;
+    }
+    let group = low.strip_suffix("sulfuric acid").or_else(|| low.strip_suffix("sulphuric acid"))?.trim_end();
+    let group = group.strip_prefix("mono").map_or(group, |g| g.trim_start_matches('-'));
+    let from = low.find(group)?;
+    // (Not "ethylmethylsulfuric acid", which says nothing.)
+    let plain = group.contains(|c: char| c.is_ascii_digit() || c == '(') || group.matches("yl").count() == 1;
+    (plain && (group.ends_with("yl") || group.ends_with("yl)")) && !group.contains(' ') && crate::readmore::groups_of_ester(group) == 1).then(|| format!("{} hydrogen sulfate", &name[from..from + group.len()]))
 }
 
 pub(crate) fn said(name: &str) -> Option<String> {
@@ -935,15 +950,23 @@ fn ring_imine(name: &str, low: &str) -> Option<String> {
     Some(format!("{}{hyphen}{at}-epimino{}e", &name[..cut], &name[cut..ring.len()]))
 }
 
-/// "diphenyl phosphoryl chloride": with the esters' groups in a word of their own it is the
-/// chloride of phosphoric acid, not of a phosphinic acid.
+/// "diphenyl phosphoryl chloride", "diethyl phosphoryl cyanide": with the esters' groups in a word
+/// of their own it is the chloride of phosphoric acid, not of a phosphinic acid.
 fn phosphoryl_chloride(_: &str, low: &str) -> Option<String> {
-    let groups = low.strip_suffix(" phosphoryl chloride").or_else(|| low.strip_suffix(" phosphorochloride"))?;
+    const WORDS: [(&str, &str); 6] = [
+        (" phosphoryl chloride", "phosphorochloridate"),
+        (" phosphorochloride", "phosphorochloridate"),
+        (" phosphoryl bromide", "phosphorobromidate"),
+        (" phosphoryl fluoride", "phosphorofluoridate"),
+        (" phosphoryl azide", "phosphorazidate"),
+        (" phosphoryl cyanide", "phosphorocyanidate"),
+    ];
+    let (groups, ester_of) = WORDS.iter().find_map(|w| low.strip_suffix(w.0).map(|g| (g, w.1)))?;
     // ("Bis(dimethylamino) phosphoryl chloride" has its groups on phosphorus, "diphenylmethyl" is
     // one group.)
     let ester = groups.trim_end_matches([')', ']', '}']).ends_with("yl");
     let two = groups.starts_with("bis(") || groups.starts_with("di") && crate::phosphorus::groups(groups, None).is_some_and(|g| g.len() == 2);
-    (two && ester && !groups.contains(' ')).then(|| format!("{groups} phosphorochloridate"))
+    (two && ester && !groups.contains(' ')).then(|| format!("{groups} {ester_of}"))
 }
 
 /// Morphinan, whose own numbers are not those of the bridged phenanthrene it is: "17-methyl-

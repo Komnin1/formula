@@ -12,7 +12,9 @@
 //! - the esters of polyols that carry their acid's groups: "tetraethyl ethylene bisphosphate";
 //! - the index names of the aminoacetic and aminophosphonic acids that hold metals:
 //!   "[[(carboxymethyl)imino]bis(2,1-ethanediylnitrilo)]tetraacetic acid",
-//!   "[1,2-ethanediylbis[nitrilobis(methylene)]]tetrakisphosphonic acid".
+//!   "[1,2-ethanediylbis[nitrilobis(methylene)]]tetrakisphosphonic acid";
+//! - compounds with one centre named on the hydride, "1,1-diphenylphosphanamine", and the amides
+//!   of its acids in one word, "P,P-diphenylphosphinamide".
 
 use crate::doc::Doc;
 use crate::readmore::Reader;
@@ -23,7 +25,188 @@ pub(crate) fn said(name: &str) -> Option<String> {
     if low.len() != name.len() {
         return None;
     }
-    [after_ylidene, before_alkylene, thiolates, imidodiphosphinic, bisboronic, bisphosphate, aminoacetic, nitrilotrimethylene, imides].iter().find_map(|r| r(name, &low))
+    [after_ylidene, before_alkylene, thiolates, imidodiphosphinic, bisboronic, bisphosphate, aminoacetic, nitrilotrimethylene, imides, one_centre, halides].iter().find_map(|r| r(name, &low))
+}
+
+/// "2-(diphenylthiophosphinoyl)aniline", "1,1'-bis(diphenylthiophosphino)ferrocene": the sulfur atom
+/// is that of P=S, and the groups before it are no thioethers.
+pub(crate) fn thiophosphinoyl(name: &str, low: &str) -> Option<String> {
+    let k = low.find("ylthiophosphino").filter(|_| low.len() == name.len())? + 2;
+    let after = &name[k + "thiophosphino".len()..];
+    let after = after.strip_prefix("yl").unwrap_or(after);
+    // (Not the acids and what is named after them: "thiophosphinous", "thiophosphinothioate".)
+    if ["us", "thi", "sel", "hydr"].iter().any(|w| after.starts_with(w)) {
+        return None;
+    }
+    Some(format!("{}phosphinothioyl{after}", &name[..k]))
+}
+
+/// "chlorodiethylphosphite", "chlorodiphenylphosphate": the chlorine atom is on phosphorus, as in
+/// "diethyl chlorophosphite", and not on an oxygen atom.
+pub(crate) fn chloro_diester(low: &str) -> Option<String> {
+    let g = low.strip_prefix("chlorodi").filter(|g| !g.contains([' ', '(', '-']))?;
+    ["phosphite", "phosphate"].iter().find_map(|a| g.strip_suffix(a).filter(|g| g.ends_with("yl")).map(|g| format!("di{g} chloro{a}")))
+}
+
+/// Halides of phosphorus under the names of the trade: "phenylphosphonyl dichloride",
+/// "methylthiophosphonyl dichloride", "diphenylphosphine chloride", "triphenylphosphine dibromide";
+/// and "phosphorous" and "phosphorus" put for each other.
+fn halides(_: &str, low: &str) -> Option<String> {
+    const OF_ELEMENT: [&str; 10] = ["pentachloride", "pentabromide", "pentafluoride", "oxychloride", "oxybromide", "pentoxide", "pentasulfide", "trioxide", "sulfochloride", "thiochloride"];
+    if low == "phosphorus acid" {
+        return Some("phosphorous acid".to_string());
+    }
+    if let Some(x) = low.strip_prefix("phosphorous ").or_else(|| low.strip_prefix("phosphorus(v) ").filter(|x| x.starts_with("oxy"))).filter(|x| OF_ELEMENT.contains(x)) {
+        return Some(format!("phosphorus {x}"));
+    }
+    let (head, halide) = low.rsplit_once(' ')?;
+    let (many, one) = halide.strip_prefix("di").map_or((1, halide), |h| (2, h));
+    if !["fluoride", "chloride", "bromide", "iodide"].contains(&one) || head.contains(' ') {
+        return None;
+    }
+    let of_group = |g: &str| g.ends_with("yl") || g.ends_with([')', ']', '}', '-']);
+    for (word, acid, n) in [("thiophosphonyl", "phosphonothioic", 2), ("phosphonothioyl", "phosphonothioic", 2), ("phosphonyl", "phosphonic", 2), ("thiophosphinoyl", "phosphinothioic", 1)] {
+        if let Some(g) = head.strip_suffix(word) {
+            return (n == many && of_group(g)).then(|| format!("{g}{acid} {halide}"));
+        }
+    }
+    let g = head.strip_suffix("phosphine")?;
+    match (crate::phosphorus::groups(g, None)?.len(), many) {
+        (1, 2) => Some(format!("{g}phosphonous {halide}")),
+        (2, 1) => Some(format!("{g}phosphinous {halide}")),
+        (3, 2) if g.starts_with("tri") => Some(format!("di{}o{g}phosphorane", one.strip_suffix("ide")?)),
+        _ => None,
+    }
+}
+
+/// Where the unit of a name begins whose last word begins at the byte `k`: after the mark that
+/// opens it ("P,P'-methylenebis[… phosphine imide]"), or at the start of the name.
+pub(crate) fn unit_start(name: &str, k: usize) -> usize {
+    let mut depth = 0i32;
+    for (i, c) in name[..k].char_indices().rev() {
+        match c {
+            ')' | ']' | '}' => depth += 1,
+            '(' | '[' | '{' if depth == 0 => return i + 1,
+            '(' | '[' | '{' => depth -= 1,
+            _ => {}
+        }
+    }
+    0
+}
+
+/// The number 1 among the places of the groups on a hydride of one atom, outside enclosing marks,
+/// as the atom's letter ("1,1-diphenyl" → "P,P-diphenyl", "N,1,1,1-tetraphenyl"), or left out where
+/// the parent takes none.
+fn ones(groups: &str, letter: &str) -> String {
+    let (mut out, mut depth, mut i) = (String::new(), 0i32, 0);
+    while let Some(c) = groups[i..].chars().next() {
+        let rest = &groups[i..];
+        if depth == 0 && (i == 0 || groups[..i].ends_with('-')) {
+            let end = rest.find(|c: char| !matches!(c, '1' | ',' | '\'' | '′' | '″' | 'N' | 'n')).unwrap_or(rest.len());
+            let (all, after): (Vec<&str>, &str) = (rest[..end].split(',').collect(), &rest[end..]);
+            let places = after.starts_with('-') && all.contains(&"1") && all.iter().all(|p| *p == "1" || p.starts_with(['N', 'n']));
+            // (Not the number of a chain: "propan-1-yl", "prop-1-en-1-yl".)
+            if places && !["-yl", "-en", "-yn", "-ol", "-on", "-amin"].iter().any(|w| after.starts_with(w)) {
+                let new: Vec<&str> = all.iter().map(|p| if *p == "1" { letter } else { *p }).filter(|p| !p.is_empty()).collect();
+                out.push_str(&new.join(","));
+                i += end + usize::from(new.is_empty());
+                continue;
+            }
+        }
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth -= 1,
+            _ => {}
+        }
+        out.push(c);
+        i += c.len_utf8();
+    }
+    out
+}
+
+/// Compounds with one atom of phosphorus, arsenic or antimony named as the hydride with a suffix,
+/// as drawing programs do ("1,1-diphenylphosphanamine", "diphenylphosphanol", "1,1,1-triphenyl-
+/// N-tosyl-λ⁵-phosphanimine"); the amides of its acids in one word ("P,P-diphenylphosphinamide",
+/// "hexaethylphosphoramide"); and the hydroxides of silicon and its kin with the number 1 of an
+/// index ("1,1,1-trimethylsilanol").
+fn one_centre(name: &str, low: &str) -> Option<String> {
+    const WORDS: &[(&str, &str, &str)] = &[
+        ("phosphanamine", "phosphinous amide", "P"),
+        ("phosphinamine", "phosphinous amide", "P"),
+        ("phosphanediamine", "phosphonous diamide", "P"),
+        ("phosphinediamine", "phosphonous diamide", "P"),
+        ("phosphanetriamine", "phosphorous triamide", "P"),
+        ("phosphinetriamine", "phosphorous triamide", "P"),
+        ("phosphanol", "phosphinous acid", ""),
+        ("phosphanediol", "phosphonous acid", ""),
+        ("phosphanetriol", "phosphorous acid", ""),
+        ("phosphanethiol", "phosphinothious acid", ""),
+        ("phosphanedithiol", "phosphonodithious acid", ""),
+        ("phosphinamide", "phosphinic amide", "P"),
+        ("phosphinothioamide", "phosphinothioic amide", "P"),
+        ("thiophosphinamide", "phosphinothioic amide", "P"),
+        ("phosphinoselenoamide", "phosphinoselenoic amide", "P"),
+        ("phosphoramide", "phosphoric triamide", "P"),
+        ("thiophosphoramide", "phosphorothioic triamide", "P"),
+        ("phosphorus triamide", "phosphorous triamide", "P"),
+        ("phosphanimine", "phosphanimine", "P"),
+        ("arsanamine", "arsinous amide", "As"),
+        ("arsinamine", "arsinous amide", "As"),
+        ("arsanediamine", "arsonous diamide", "As"),
+        ("arsanetriamine", "arsorous triamide", "As"),
+        ("arsanol", "arsinous acid", ""),
+        ("arsanediol", "arsonous acid", ""),
+        ("arsinamide", "arsinic amide", "As"),
+        ("arsanimine", "arsanimine", "As"),
+        ("stibanamine", "stibinous amide", "Sb"),
+        ("stibanediamine", "stibonous diamide", "Sb"),
+        ("stibanetriamine", "stiborous triamide", "Sb"),
+        ("stibanimine", "stibanimine", "Sb"),
+        ("silanol", "silanol", ""),
+        ("silanediol", "silanediol", ""),
+        ("silanetriol", "silanetriol", ""),
+        ("silanethiol", "silanethiol", ""),
+        ("germanol", "germanol", ""),
+        ("germanediol", "germanediol", ""),
+        ("stannanol", "stannanol", ""),
+        ("stannanediol", "stannanediol", ""),
+        ("stannanethiol", "stannanethiol", ""),
+        ("plumbanol", "plumbanol", ""),
+        ("boranediol", "boranediol", ""),
+    ];
+    let text = low.trim_end_matches([')', ']', '}']);
+    let (word, said, letter) = WORDS.iter().filter(|w| text.ends_with(w.0)).max_by_key(|w| w.0.len())?;
+    let k = text.len() - word.len();
+    let start = unit_start(name, k);
+    let groups = &name[start..k];
+    let small = groups.to_ascii_lowercase();
+    // (Not the end of a longer word: "diphosphanamine", "cyclophosphamide".)
+    const ENDS: [&str; 17] = ["yl", "oxy", "fluoro", "chloro", "bromo", "iodo", "amino", "anilino", "idino", "lino", "nitro", "azido", "cyano", "-", ")", "]", "}"];
+    if groups.contains(' ') || !(groups.is_empty() || ENDS.iter().any(|e| small.ends_with(e))) {
+        return None;
+    }
+    // (The hydride with five bonds has an amine of its own.)
+    if small.contains('λ') && !word.ends_with("imine") {
+        return None;
+    }
+    // ("triphenylphosphoramide" has one group on each nitrogen atom; "diphenylphosphoramide" may
+    // mean the ester's amide.)
+    let three = word.ends_with("phosphoramide") && small.starts_with("tri");
+    if word.ends_with("phosphoramide") && !(three || small.is_empty() || small.starts_with("hexa") || small.starts_with("n-") || small.starts_with("n,") || small.contains("-n")) {
+        return None;
+    }
+    let mut front = name[..start].to_string();
+    if !letter.is_empty() {
+        for one in ["1,1'-", "1,1′-"] {
+            if let Some(rest) = front.strip_prefix(one) {
+                front = format!("{letter},{letter}′-{rest}");
+                break;
+            }
+        }
+    }
+    let each = if three { "N,N′,N″-" } else { "" };
+    let new = format!("{front}{each}{}{said}{}", ones(groups, letter), &name[text.len()..]);
+    (new != name).then_some(new)
 }
 
 /// Names whose words the readers of these acids would take for others, in words they do not:
@@ -307,20 +490,7 @@ fn imides(name: &str, low: &str) -> Option<String> {
     if !after.is_empty() && !after.starts_with([')', ']', '}']) {
         return None;
     }
-    // (The unit of a multiplied name stands in marks: "P,P'-methylenebis[… phosphine imide]".)
-    let mut depth = 0i32;
-    let mut start = 0;
-    for (i, c) in name[..k].char_indices().rev() {
-        match c {
-            ')' | ']' | '}' => depth += 1,
-            '(' | '[' | '{' if depth == 0 => {
-                start = i + 1;
-                break;
-            }
-            '(' | '[' | '{' => depth -= 1,
-            _ => {}
-        }
-    }
+    let start = unit_start(name, k);
     let groups = name[start..k].trim_end_matches(['-', ' ']);
     if groups.is_empty() || groups.contains(' ') {
         return None;

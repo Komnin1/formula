@@ -370,7 +370,7 @@ fn opening(text: &str) -> usize {
     for (k, c) in text.char_indices().rev() {
         depth += i32::from(")]}".contains(c)) - i32::from("([{".contains(c));
         if depth == 0 {
-            return text[..k].rfind(|c: char| !c.is_ascii_lowercase()).map_or(0, |k| k + 1);
+            return text[..k].trim_end_matches(|c: char| c.is_ascii_lowercase()).len();
         }
     }
     0

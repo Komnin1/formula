@@ -1157,7 +1157,8 @@ fn chain_end(name: &str) -> Option<String> {
     ];
     const STEMS: &[(&str, usize)] = &[("undec", 11), ("dodec", 12), ("prop", 3), ("but", 4), ("pent", 5), ("hex", 6), ("hept", 7), ("oct", 8), ("non", 9), ("dec", 10)];
     let low = name.to_ascii_lowercase();
-    for g in GROUPS {
+    let newer = !crate::smallacids::off();
+    for g in GROUPS.iter().chain(crate::readwords::AT_CHAIN_END.iter().filter(|_| newer)) {
         for (k, _) in low.match_indices(g) {
             let head = &low[..k];
             let opens = head.is_empty() || head.ends_with(['(', '[', '{', ' ']);
@@ -1169,14 +1170,13 @@ fn chain_end(name: &str) -> Option<String> {
             let end = &after[stem.len()..];
             let group = end.strip_prefix("yl").is_some_and(|t| t.is_empty() || t.starts_with([')', ']', '}', ' ', '(']) || ["amino", "oxy", "sulf", "thio", "carbam", "phosph"].iter().any(|w| t.starts_with(w)));
             let oxy = end.starts_with("oxy") && end[3..].starts_with([')', ']', '}']);
-            let parent = head.is_empty() && ["anol", "an-1-ol", "ylamine", "anamine", "an-1-amine", "anethiol", "ane-1-thiol"].contains(&end);
+            let sulfonic = newer && ["anesulfonic acid", "anesulfonate", "anesulfonamide", "anesulfonyl chloride"].contains(&end);
+            let parent = sulfonic && opens || head.is_empty() && ["anol", "an-1-ol", "ylamine", "anamine", "an-1-amine", "anethiol", "ane-1-thiol"].contains(&end);
             // (Hydroxypropyl groups are as often the 2-hydroxy ones: `unclear`.)
             if !(group || oxy || parent) || *g == "hydroxy" && (*n == 3 || parent) {
                 continue;
             }
-            let compound = g.ends_with("amino") && g.len() > 5 || g.ends_with("amido") || g.ends_with("oxy") && *g != "hydroxy";
-            let text = &name[k..k + g.len()];
-            let made = if compound { format!("{n}-({text})") } else { format!("{n}-{text}") };
+            let made = format!("{n}-{}", crate::readwords::after_number(&name[k..k + g.len()]));
             let stop = k + g.len() + stem.len();
             if group && !opens {
                 return Some(format!("{}({made}{}yl){}", &name[..k], &name[k + g.len()..stop], &name[stop + 2..]));
@@ -1601,6 +1601,10 @@ fn carbamate_with_hyphen(name: &str) -> Option<String> {
     }
     let k = ["-N-", "-N,N-"].iter().filter_map(|w| name.find(w)).min()?;
     let head = &name[..k];
+    // ("N-ethyl-N-methylcarbamate": both groups are on the nitrogen atom.)
+    if head.starts_with("N-") {
+        return None;
+    }
     let depth = head.matches(['(', '[', '{']).count() == head.matches([')', ']', '}']).count();
     (depth && (head.ends_with("yl") || head.ends_with(')'))).then(|| format!("{head} {}", &name[k + 1..]))
 }

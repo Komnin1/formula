@@ -225,6 +225,8 @@ fn anilides_acetals_and_ethers_of_glycols() {
         ("benzaldehyde dimethyl acetal", "(dimethoxymethyl)benzene"),
         ("cyclohexanone ethylene ketal", "1,4-dioxaspiro[4.5]decane"),
         ("ethylene glycol dimethyl ether", "1,2-dimethoxyethane"),
+        // (The ether at the end of the chain, as it is sold.)
+        ("propylene glycol monomethyl ether", "1-methoxypropan-2-ol"),
         ("hydroquinone diacetate", "1,4-phenylene diacetate"),
         ("bisphenol A diglycidyl ether", "=CC(C)(c1ccc(OCC2CO2)cc1)c1ccc(OCC2CO2)cc1"),
         ("4,4'-diaminodiphenylmethane", "4,4′-methylenedianiline"),
@@ -233,7 +235,7 @@ fn anilides_acetals_and_ethers_of_glycols() {
         ("4,4'-thiodianiline", "4,4′-sulfanediyldianiline"),
         ("triallyl isocyanurate", "1,3,5-tri(prop-2-en-1-yl)-1,3,5-triazinane-2,4,6-trione"),
     ]);
-    refused(&["2-chloroacetanilide", "propylene glycol monomethyl ether", "2,3-pentanedione monoxime"]);
+    refused(&["2-chloroacetanilide", "2,3-pentanedione monoxime"]);
 }
 
 #[test]

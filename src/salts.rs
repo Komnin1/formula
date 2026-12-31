@@ -1033,6 +1033,8 @@ fn acid_by_name(name: &str) -> Option<Doc> {
 pub(crate) fn lone_ion(name: &str) -> Option<Doc> {
     let last = name.rsplit(' ').next()?.trim_end_matches([')', ']', '}']).to_lowercase();
     let acid = ["phosph", "ars", "stib", "boron", "borin", "borate", "borothio", "sulfurothio", "sulfurodithio", "sulfuroseleno"].iter().any(|w| last.contains(w));
+    // ("N-ethyl-N-methylcarbamate": with both letters it is no ester without its space.)
+    let acid = acid || last.contains("carbam") && last.starts_with("n-") && last.matches("n-").count() == 2;
     if !acid || !last.ends_with("ate") && !last.ends_with("ite") || crate::smallacids::off() || NO_LONE_ION.with(|b| b.get()) {
         return None;
     }
@@ -1143,7 +1145,7 @@ fn times(n: usize, complex: bool) -> Option<&'static str> {
 
 /// Whether a cation's name has its charge in it, "iron(III)", "ferrocenium(1+)", which says how
 /// many of the other ions there are.
-fn states_charge(name: &str) -> bool {
+pub(crate) fn states_charge(name: &str) -> bool {
     name.ends_with("+)") || name.rsplit_once('(').is_some_and(|(_, r)| roman_value(&r.trim_end_matches(')').to_lowercase()).is_some())
 }
 
@@ -1987,7 +1989,22 @@ pub(crate) fn multiplied_anion_salt(cats: &[CatWord], words: &str) -> Option<Str
     if (k * aq) % x != 0 {
         return None;
     }
-    let q = (k * aq / x) as i32;
+    let mut q = (k * aq / x) as i32;
+    // A metal of one charge only: with too many anions these keep hydrogen atoms, "aluminium
+    // tris(ethyl phosphate)" being that of the half ester; "calcium tris(chloroacetate)" is none.
+    let own = match z {
+        4 | 12 | 20 | 30 | 38 | 48 | 56 | 88 => Some(2),
+        13 | 21 | 31 | 39 | 57 => Some(3),
+        _ => None,
+    };
+    let mut kept = 0;
+    if let Some(own) = own.filter(|o| *o != q) {
+        let each = own as u32 * x / k;
+        if each == 0 || each * k != own as u32 * x || each > aq || !matches!(an, Anion::Organic(..)) {
+            return None;
+        }
+        (q, kept) = (own, aq - each);
+    }
     // (An alkali metal has one charge and no more: "sodium diacetate" is no salt of Na²⁺.)
     if matches!(z, 3 | 11 | 19 | 37 | 55 | 87) && q != 1 {
         return None;
@@ -2003,7 +2020,7 @@ pub(crate) fn multiplied_anion_salt(cats: &[CatWord], words: &str) -> Option<Str
     let asmi = match &an {
         Anion::Organic(d, sites, keep, own) => {
             let mut d = d.clone();
-            for &i in sites.iter().take(*own - *keep as usize) {
+            for &i in sites.iter().take((*own - *keep as usize).checked_sub(kept as usize)?) {
                 d.atoms[i].charge = -1;
             }
             formats::write_smiles_stereo(&d)
