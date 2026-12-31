@@ -394,6 +394,10 @@ fn read_copied(name: &str, reader: &dyn Fn(&str) -> Option<Doc>) -> Option<Doc> 
 /// The same with the name as it was read in the end; no text where the compound was put
 /// together without the reader.
 fn read_copied_as(name: &str, reader: &dyn Fn(&str) -> Option<Doc>) -> Option<(Doc, String)> {
+    // A usual name in Russian, whole: "оксиэтилидендифосфоновая кислота" has a hydroxy group.
+    if let Some(x) = crate::localname::usual_name(name).filter(|n| *n != name).and_then(|n| read_copied_as(n, reader)) {
+        return Some(x);
+    }
     // A name in Russian goes the whole way in the English words that are meant.
     let local = local_readings(name).unwrap_or_default();
     if let Some((english, _)) = meant_reading(name, &local, reader) {
@@ -437,7 +441,13 @@ fn read_typed(name: &str, reader: &dyn Fn(&str) -> Option<Doc>) -> Option<(Doc, 
     let read = reader(name);
     // "ethylacetate", "ethyl{[…]sulfanyl}acetate", "methyl-4-nitrobenzoate": an ester written
     // without its space. Read as it stands such a name is an anion's.
-    if let Some(d) = read.as_ref().filter(|d| net_charge(d) < 0) {
+    // (But the ions of "1-ethyl-3-phenyldiphosphonate" are what they say, and so is that of an acid
+    // with two groups, the second of them in marks: "ethyl(methyl)phosphinate".)
+    let two_groups = |n: &str| {
+        let rest = n.rfind([')', ']', '}']).map_or("", |k| &n[k + 1..]);
+        ["phosphin", "arsin", "stibin", "borin"].iter().any(|w| rest.starts_with(w)) && (rest.ends_with("ate") || rest.ends_with("ite"))
+    };
+    if let Some(d) = read.as_ref().filter(|d| net_charge(d) < 0 && !crate::polyacid::numbered(name) && !two_groups(name.trim())) {
         if let Some(e) = ester_without_space(name).filter(|e| net_charge(&e.0) == 0 && e.0.atoms.len() == d.atoms.len()) {
             return Some(e);
         }
@@ -515,6 +525,10 @@ fn ester_alternatives(name: &str) -> Option<Doc> {
     let (words, acid) = t.rsplit_once(' ')?;
     let low = acid.to_lowercase();
     if !["thioate", "selenoate", "telluroate"].iter().any(|e| low.contains(e)) {
+        return None;
+    }
+    // (A hydrogen atom is no such group: "hydrogen propylphosphonothioate".)
+    if words.split(' ').all(|w| w.ends_with("hydrogen")) && !crate::smallacids::off() {
         return None;
     }
     // A letter in front of any organyl word: the name says where its group is.
@@ -651,6 +665,16 @@ fn name_to_structure_stated(name: &str) -> Option<Doc> {
     // (A name read on the way to another is read as it is written.)
     if crate::iupac::reading_relative() {
         return name_to_structure_written(name);
+    }
+    if let Some(d) = crate::phosphorus::letter_alone(name) {
+        return Some(d);
+    }
+    if let Some(d) = crate::oldphosphorus::plainer(name).or_else(|| crate::oldphosphorus::primed_letters(name)).and_then(|n| name_to_structure_stated(&n)) {
+        return Some(d);
+    }
+    // The ion of a thio acid with two groups in one word: "methyl(phenyl)phosphinothioate".
+    if let Some(d) = crate::salts::two_groups_on_thio_acid(name) {
+        return Some(d);
     }
     // The phosphorus atom's own letter, "(Rp)-", "(Sₚ)-".
     let lettered = crate::phosphorus::centre_letters(name);
@@ -1111,6 +1135,9 @@ fn labelled_anhydride_link(name: &str) -> Option<Doc> {
 /// group's atoms are the ones that have no twin: each nuclide goes on the atoms of its
 /// element that stand alone.
 fn labelled_centre_structure(name: &str) -> Option<Doc> {
+    if let Some(d) = labelled_joining_atom(name) {
+        return Some(d);
+    }
     let i = ["′-(", "″-(", "‴-("].iter().filter_map(|m| name.find(m).map(|k| k + m.len() - 1)).min()?;
     if !name[..i].chars().all(|c| c.is_ascii_digit() || ",′″‴-NOSP".contains(c)) {
         return None;
@@ -1139,6 +1166,32 @@ fn labelled_centre_structure(name: &str) -> Option<Doc> {
                 return None;
             }
             heavy.extend(at.into_iter().map(|a| (a, mass)));
+        }
+    }
+    Some(crate::iupac::doc_with_nuclides(&d, &heavy, &hyd))
+}
+
+/// The same where the atom that joins the units has groups of its own, the descriptor standing
+/// before its word: "2,2′-[benzyl(¹⁵N)azanediyl]diacetic acid", "4,4′-[phenyl(¹³C)methylene]dibenzoic acid".
+fn labelled_joining_atom(name: &str) -> Option<Doc> {
+    let i = ["′-", "″-", "‴-"].iter().filter_map(|m| name.find(m).map(|k| k + m.len())).min()?;
+    if crate::smallacids::off() || !name[..i].chars().all(|c| c.is_ascii_digit() || ",′″‴-NOSP".contains(c)) {
+        return None;
+    }
+    let (inner, rest) = crate::multiplic::enclosed(&name[i..])?;
+    let (groups, word) = crate::multiplic::groups_and_word(inner)?;
+    let at = groups.rfind('(').filter(|&k| groups.ends_with(')') && k > 0)?;
+    let loose = crate::iupac::nuclides_of_descriptor(&groups[at + 1..groups.len() - 1])?;
+    let d = formats::expand_labels(&name_to_structure(&crate::iupac::nest_enclosures(&format!("{}({}{word}){rest}", &name[..i], &groups[..at])))?);
+    let c = crate::multiplic::joining_atom(&d)?;
+    let (mut heavy, mut hyd) = (Vec::new(), Vec::new());
+    for (el, mass, count) in loose {
+        if el == 1 && count <= d.implicit_h(c) as usize {
+            hyd.extend(std::iter::repeat_n((c, mass), count));
+        } else if el == d.atoms[c].el && count == 1 {
+            heavy.push((c, mass));
+        } else {
+            return None;
         }
     }
     Some(crate::iupac::doc_with_nuclides(&d, &heavy, &hyd))
@@ -1410,6 +1463,10 @@ fn name_to_structure_plain(name: &str) -> Option<Doc> {
     if let Some(d) = crate::moreesters::structure(&plain) {
         return Some(d);
     }
+    // Acids with several acid atoms in a row: "methyl trihydrogen diphosphate".
+    if let Some(d) = crate::polyacid::structure(&plain).or_else(|| crate::polyanhydride::structure(&plain)).or_else(|| crate::polyesters::structure(&plain)) {
+        return Some(d);
+    }
     // The acids of carbon with sulfur in place of oxygen: "S-ethyl phenylcarbamothioate".
     if let Some(d) = crate::thiocarbonic::structure(&plain) {
         return Some(d);
@@ -1505,7 +1562,11 @@ fn name_to_structure_plain(name: &str) -> Option<Doc> {
     }
     // The name of a class after the names of its groups: "ethyl phenyl ether", "allyl alcohol",
     // "acetophenone oxime"; an amine after the groups on its nitrogen atom: "dibenzylamine".
-    if let Some(d) = respelled(crate::readwords::class_structure(&plain).or_else(|| crate::readwords::amine_structure(&plain)).or_else(|| crate::phosphorus::structure(&plain.replace('\'', "′"))).or_else(|| crate::nucleic::structure(&plain.replace('\'', "′")))) {
+    if let Some(d) = respelled(crate::readwords::class_structure(&plain).or_else(|| crate::readwords::amine_structure(&plain)).or_else(|| crate::phosphorus::structure(&plain.replace('\'', "′"))).or_else(|| crate::phosphorus::kin(&plain)).or_else(|| crate::nucleic::structure(&plain.replace('\'', "′")))) {
+        return Some(d);
+    }
+    // An anion that the readers of its salts know: "ethylboronate", "N-ethylphosphoramidate".
+    if let Some(d) = crate::salts::lone_ion(&plain) {
         return Some(d);
     }
     // Plain SMILES typed into the name box.
@@ -1771,11 +1832,30 @@ fn five_bonded_nitrogen(d: &Doc) -> Option<Doc> {
 /// (A sulfoxide drawn as S⁺–O⁻ is taken care of where it is named.)
 pub(crate) fn usual_charges(d: &Doc) -> Option<Doc> {
     let plain = |i: usize| d.atoms[i].label.is_none() && d.atoms[i].radical == 0;
-    if !d.atoms.iter().any(|a| a.charge > 0) && !d.bonds.iter().any(|b| b.order == 3) {
+    // (The ion of a dialkyl phosphite drawn with its charge on phosphorus, (RO)₂P⁻=O, is the one
+    // with the charge on oxygen.)
+    let on_centre = |i: usize| -> Option<usize> {
+        if !matches!(d.atoms[i].el, 15 | 33 | 51) || d.atoms[i].charge != -1 || !plain(i) || crate::smallacids::off() {
+            return None;
+        }
+        let on: Vec<usize> = (0..d.bonds.len()).filter(|&k| d.bonds[k].a == i || d.bonds[k].b == i).collect();
+        let double: Vec<usize> = on.iter().copied().filter(|&k| d.bonds[k].order == 2).collect();
+        let [k] = double[..] else { return None };
+        let o = d.bonds[k].other(i);
+        (on.len() == 3 && on.iter().all(|&b| d.bonds[b].order <= 2) && d.atoms[o].el == 8 && d.atoms[o].charge == 0 && d.neighbors(o).len() == 1 && plain(o)).then_some(k)
+    };
+    let moved: Vec<(usize, usize)> = (0..d.atoms.len()).filter_map(|i| on_centre(i).map(|k| (i, k))).collect();
+    if moved.is_empty() && !d.atoms.iter().any(|a| a.charge > 0) && !d.bonds.iter().any(|b| b.order == 3) {
         return None;
     }
     let mut out = d.clone();
-    let mut any = false;
+    let mut any = !moved.is_empty();
+    for (i, k) in moved {
+        out.bonds[k].order = 1;
+        out.atoms[out.bonds[k].other(i)].charge = -1;
+        out.atoms[i].charge = 0;
+        out.atoms[i].hydrogens = None;
+    }
     for i in (0..d.atoms.len()).filter(|&i| plain(i)) {
         let on: Vec<usize> = (0..d.bonds.len()).filter(|&k| d.bonds[k].a == i || d.bonds[k].b == i).collect();
         let sum: i32 = on.iter().map(|&k| d.bonds[k].order as i32).sum();
@@ -1788,13 +1868,15 @@ pub(crate) fn usual_charges(d: &Doc) -> Option<Doc> {
             _ => continue,
         };
         if most > 0 {
+            // (And the carbon atom of a sulfoxonium ylide, S⁺(=O)–C⁻, which is S(=O)=C.)
+            let oxo = matches!(d.atoms[i].el, 16 | 34 | 52) && sum == 5 && on.iter().any(|&k| d.bonds[k].order == 2 && d.atoms[d.bonds[k].other(i)].el == 8);
             let ends: Vec<usize> = on
                 .iter()
                 .copied()
                 .filter(|&k| {
                     let y = d.bonds[k].other(i);
                     let few = d.neighbors(y).len();
-                    d.bonds[k].order == 1 && d.atoms[y].charge == -1 && plain(y) && (matches!(d.atoms[y].el, 8 | 16 | 34 | 52) && few == 1 || d.atoms[y].el == 7 && few <= 2)
+                    d.bonds[k].order == 1 && d.atoms[y].charge == -1 && plain(y) && (oxo && d.atoms[y].el == 6 || matches!(d.atoms[y].el, 8 | 16 | 34 | 52) && few == 1 || d.atoms[y].el == 7 && few <= 2)
                 })
                 .collect();
             let sulfoxide = d.atoms[i].el == 16 && q == 1 && sum == 3 && ends.iter().any(|&k| d.atoms[d.bonds[k].other(i)].el == 8);
@@ -1928,10 +2010,20 @@ pub(crate) fn same_structure(a: &Doc, b: &Doc) -> bool {
             return true;
         }
     }
+    // The hydrogen atoms of a "hydrogen diphosphate" have no place of their own.
+    let (ha, hb) = (crate::polyacid::settled(a), crate::polyacid::settled(b));
+    if (ha.is_some() || hb.is_some()) && same_structure_inner(ha.as_ref().unwrap_or(a), hb.as_ref().unwrap_or(b)) {
+        return true;
+    }
     // Nor do P⁺–O⁻ and P=O differ, or the two ways to draw an isocyanide.
     let (ua, ub) = (usual_charges(a), usual_charges(b));
     if ua.is_some() || ub.is_some() {
         return same_structure(ua.as_ref().unwrap_or(a), ub.as_ref().unwrap_or(b));
+    }
+    // Nor P⁺–C⁻ and P=C, or S⁺–C⁻ and S=C.
+    let (ya, yb) = (crate::ylides::all_apart(a), crate::ylides::all_apart(b));
+    if ya.is_some() || yb.is_some() {
+        return same_structure(ya.as_ref().unwrap_or(a), yb.as_ref().unwrap_or(b));
     }
     // S⁺–O⁻ and S=O are one compound.
     let sa = crate::iupac::neutral_sulfoxide(a);
@@ -2634,7 +2726,7 @@ fn isotopes_of(d: &Doc) -> Vec<(u8, u16)> {
 /// The compound without its nuclides: labelled atoms plain, the hydrogen isotopes (and any
 /// hydrogen drawn out) back among the implicit ones. With it, for each atom of the drawing,
 /// its index in the copy (None for a hydrogen folded in).
-fn nuclides_off(e: &Doc) -> (Doc, Vec<Option<usize>>) {
+pub(crate) fn nuclides_off(e: &Doc) -> (Doc, Vec<Option<usize>>) {
     let n = e.atoms.len();
     let folded = |i: usize| e.atoms[i].el == 1 && e.atoms[i].charge == 0 && e.neighbors(i).len() == 1 && e.atoms[e.neighbors(i)[0]].el != 1;
     let keep: std::collections::BTreeSet<usize> = (0..n).filter(|&i| !folded(i)).collect();
@@ -2669,6 +2761,11 @@ pub(crate) fn labelled_centre_name(d: &Doc) -> Option<String> {
     if !base[..i].contains('′') || !base[..i].chars().all(|c| c.is_ascii_digit() || ",′″‴".contains(c)) {
         return None;
     }
+    // (A centre in marks has groups or locants of its own, and its descriptor goes inside them:
+    // "2,2′-[(¹³C)methylazanediyl]diacetic acid". On the atom that joins the units it stands
+    // before that atom's word: "2,2′-[methyl(¹⁵N)azanediyl]diacetic acid".)
+    let in_marks = base[i + 1..].starts_with(['(', '[', '{']) && !crate::smallacids::off();
+    let joint = if in_marks { Some(crate::multiplic::joining_atom(&u)?) } else { None };
     let classes = crate::multiplic::atom_classes(&u);
     let alone = |k: usize| classes.iter().filter(|c| **c == classes[k]).count() == 1;
     let mut parts: Vec<(u8, u16, usize, bool)> = Vec::new();
@@ -2681,7 +2778,7 @@ pub(crate) fn labelled_centre_name(d: &Doc) -> Option<String> {
                 (k, u.implicit_h(k) > 1)
             }
         };
-        if !alone(k) {
+        if !alone(k) || joint.is_some_and(|c| c != k) {
             return None;
         }
         match parts.iter_mut().find(|p| p.0 == a.el && p.1 == a.isotope) {
@@ -2692,7 +2789,14 @@ pub(crate) fn labelled_centre_name(d: &Doc) -> Option<String> {
     if parts.is_empty() || parts.iter().any(|p| p.2 > 1 && !p.3) {
         return None;
     }
-    let cand = format!("{}{}{}", &base[..=i], nuclide_descriptor(&parts), &base[i + 1..]);
+    let cand = match joint {
+        None => format!("{}{}{}", &base[..=i], nuclide_descriptor(&parts), &base[i + 1..]),
+        Some(_) => {
+            let (inner, rest) = crate::multiplic::enclosed(&base[i + 1..])?;
+            let (groups, word) = crate::multiplic::groups_and_word(inner)?;
+            crate::iupac::nest_enclosures(&format!("{}({groups}{}{word}){rest}", &base[..=i], nuclide_descriptor(&parts)))
+        }
+    };
     // (Read the one way such a name is read: the general reader would search long for
     // another meaning of a name this reading refuses.)
     let back = formats::expand_labels(&labelled_centre_structure(&cand)?);
@@ -3358,6 +3462,14 @@ pub fn structure_names(d: &Doc) -> (Option<String>, Option<String>) {
     // The finished name elides the "a" of a multiplying prefix before a suffix that begins
     // with "a" or "o": "tetrone", "hexol", "tetramine" (P-16.7.1 c).
     let (iupac, usual) = structure_names_whole(d);
+    if iupac.is_none() && !crate::smallacids::off() {
+        // (A salt or a group the newer rules for acids and their esters have no words for keeps
+        // the name it had: "sodium dimethoxyarsanolate".)
+        let former = crate::smallacids::without(|| structure_names_whole(d));
+        if former.0.is_some() {
+            return (former.0.map(|n| crate::iupac::elide_suffix_a(&n)), usual.or(former.1));
+        }
+    }
     (iupac.map(|n| crate::iupac::elide_suffix_a(&n)), usual)
 }
 
@@ -3395,6 +3507,13 @@ fn structure_names_whole(d: &Doc) -> (Option<String>, Option<String>) {
     // So are P⁺–O⁻ and P=O, and the ways to draw an isocyanide.
     if let Some(d2) = usual_charges(d) {
         return structure_names(&d2);
+    }
+    // R₃P=CR₂ is named as R₃P⁺–C⁻R₂: "2-(trimethylphosphaniumyl)propan-2-ide".
+    if let Some(d2) = crate::ylides::apart(d) {
+        let names = structure_names(&d2);
+        if names.0.is_some() {
+            return names;
+        }
     }
     // Ions or molecules drawn in the same numbers several times over: the name is that of the
     // smallest numbers, "sodium chloride" for two of each, "ethanol—pyridine (1/1)" for four.
@@ -3473,8 +3592,14 @@ fn structure_names_whole(d: &Doc) -> (Option<String>, Option<String>) {
     }
     // An oxoacid with no carbon at all, which the general namer's parent hydride needs
     // ("phosphorodichloridic acid").
+    if let Some(n) = crate::iupac::inorganic_anhydride_name(d) {
+        return (Some(n), None);
+    }
     if let Some(n) = crate::iupac::inorganic_oxoacid_name(d) {
         return (Some(crate::smallacids::retained(&n, &|x| x.to_string()).unwrap_or(n)), None);
+    }
+    if let Some(n) = crate::iupac::bare_onium_name(d) {
+        return (Some(n), None);
     }
     // Oxides, halides and other inorganic molecules, by their formula ("V2O5").
     (inorganic_name(d), None)

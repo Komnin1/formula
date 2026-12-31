@@ -887,13 +887,19 @@ fn double_bond_drawn(d: &Doc, g: &Around, run: &[usize]) -> Drawn {
     }
     let cumulated = |e: usize| g.adj[e].iter().filter(|n| n.1 >= 2).count() > 1;
     if bare_nh(x) || bare_nh(y) {
-        // (Nor is there anything to tell apart at a phosphorus with three other groups.)
-        if xn == y && (cumulated(x) || cumulated(y)) || (!bare_nh(x) && !ends_known(x)) || (!bare_nh(y) && !ends_known(y)) {
+        // (Nor is there anything to tell apart at a phosphorus with three other groups, or at a
+        // sulfur with two others.)
+        if three_bonded_sulfur(d, g, x) || three_bonded_sulfur(d, g, y) || xn == y && (cumulated(x) || cumulated(y)) || (!bare_nh(x) && !ends_known(x)) || (!bare_nh(y) && !ends_known(y)) {
             return Drawn::Nothing;
         }
         return Drawn::Open(bare_nh(x), bare_nh(y));
     }
     let Some((near, far)) = run_ends(g, run) else { return Drawn::Nothing };
+    // Sulfur with three groups and a lone pair is a centre of its own, not the flat end of a
+    // double bond: the S=N of a sulfinimidate or a sulfanimine has no E or Z (P-93.3.3.2).
+    if [x, y].iter().any(|&e| three_bonded_sulfur(d, g, e)) {
+        return Drawn::Nothing;
+    }
     // A cumulated double bond has no E or Z of its own, however it is drawn: an azide, an
     // isocyanate, an allene (whose configuration, where it has one, is axial).
     // Not so a sulfine, R₂C=S=O: its sulfur keeps a lone pair, the group is bent, and the oxygen
@@ -934,11 +940,17 @@ fn double_bond_drawn(d: &Doc, g: &Around, run: &[usize]) -> Drawn {
     match (side(&near, px), side(&far, py)) {
         (Ok(a), Ok(b)) => Drawn::Sides(near, far, a == b),
         (Err(true), _) | (_, Err(true)) => Drawn::Nothing,
-        // (A sulfine drawn in one line states nothing: that is how one is drawn whose
-        // configuration is open.)
-        _ if (g.adj[x].len() == 2 && g.adj[y].len() == 2) || sulfine => Drawn::Open(false, false),
+        // (Drawn in one line with the only group of an end it states nothing: that is how one is
+        // drawn whose configuration is open, a sulfine too. A crowded layout may come out so.)
+        _ if (g.adj[x].len() == 2 && g.adj[y].len() == 2) || sulfine || xn == y => Drawn::Open(false, false),
         _ => Drawn::Nothing,
     }
+}
+
+/// A sulfur, selenium or tellurium atom with one double and two single bonds, whose fourth place
+/// a lone pair has.
+fn three_bonded_sulfur(d: &Doc, g: &Around, e: usize) -> bool {
+    matches!(d.atoms[e].el, 16 | 34 | 52) && d.atoms[e].charge == 0 && g.adj[e].len() == 3
 }
 
 /// The side of a double bond that the group `x` at its end `at` is on, as the configuration is read

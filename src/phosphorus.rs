@@ -333,7 +333,18 @@ impl Core {
                 parts.push(put("O", g));
             }
         }
-        for hydrogens in [false, true] {
+        // Like groups without a letter are on like atoms, on sulfur where there are too few oxygen
+        // atoms: "sodium dibutyl phosphorotrithioate".
+        let plain: Vec<&Ester> = esters.iter().filter(|e| e.0.is_none() && e.1.is_some()).collect();
+        let on_heavy = !crate::smallacids::off() && plain.len() > at_o && plain.len() <= at_x && plain.windows(2).all(|w| w[0] == w[1]);
+        if on_heavy {
+            for (_, g) in &plain {
+                at_x -= 1;
+                parts.push(put(x, g));
+            }
+        }
+        for hydrogens in if on_heavy { &[true][..] } else { &[false, true] } {
+            let hydrogens = *hydrogens;
             for (_, g) in esters.iter().filter(|e| e.0.is_none() && e.1.is_none() == hydrogens) {
                 if at_o > 0 {
                     at_o -= 1;
@@ -742,8 +753,55 @@ pub(crate) fn structure(plain: &str) -> Option<Doc> {
     if !plain.contains("phosph") || READING.with(|r| r.get()) {
         return None;
     }
+    let written = heavy_letters(plain)?;
+    let plain = written.as_str();
     let smi = smiles(plain).or_else(|| phosphine(plain)).or_else(|| phosphazene(plain))?;
     formats::parse_smiles(&smi).ok()
+}
+
+/// The name with the letters of selenium or tellurium atoms, "O-ethyl Se-hydrogen
+/// phosphoroselenoate", written as those of sulfur: the acid's word says which element the one
+/// letter besides O stands for. None where the two do not agree.
+fn heavy_letters(plain: &str) -> Option<String> {
+    let acid = &plain[plain.rfind(' ').map_or(0, |k| k + 1)..];
+    let letter = |l: &str| plain.match_indices(l).map(|m| m.0).filter(|&k| (k == 0 || matches!(plain.as_bytes()[k - 1], b' ' | b',' | b'(' | b'[')) && plain[k + l.len()..].starts_with([',', '-'])).collect::<Vec<usize>>();
+    for (l, word) in [("se", "selen"), ("te", "tellur")] {
+        let at = letter(l);
+        if at.is_empty() {
+            continue;
+        }
+        if !acid.contains(word) || acid.contains("thio") || !letter("s").is_empty() {
+            return None;
+        }
+        let mut out = plain.to_string();
+        for k in at.into_iter().rev() {
+            out.replace_range(k..k + l.len(), "s");
+        }
+        return Some(out);
+    }
+    Some(plain.to_string())
+}
+
+/// The anion of a half ester of an arsenic or antimony acid, "methyl arsorate", "methyl
+/// phenylarsonate": read as that of phosphorus, whose atom then gives way.
+pub(crate) fn kin(plain: &str) -> Option<Doc> {
+    if plain.contains("phosph") || crate::smallacids::off() || !plain.trim_end_matches([')', ']', '}']).ends_with(['e']) {
+        return None;
+    }
+    let (stem, el) = [("ars", 33u8), ("stib", 51)].into_iter().find(|s| plain.matches(s.0).count() == 1)?;
+    let at = plain.find(stem)?;
+    let rest = &plain[at + stem.len()..];
+    let word = match (rest.strip_prefix("orate"), rest.strip_prefix("orite")) {
+        (Some(r), _) => format!("phosphate{r}"),
+        (_, Some(r)) => format!("phosphite{r}"),
+        _ if ["or", "on", "in"].iter().any(|w| rest.starts_with(w)) && ["ate", "ite"].iter().any(|w| rest.contains(w)) => format!("phosph{rest}"),
+        _ => return None,
+    };
+    let mut d = structure(&format!("{}{word}", &plain[..at]))?;
+    let centres: Vec<usize> = (0..d.atoms.len()).filter(|&a| d.atoms[a].el == 15).collect();
+    let [p] = centres[..] else { return None };
+    d.atoms[p].el = el;
+    Some(d)
 }
 
 /// Whether an acid's or an anion's word is that of phosphoric or phosphorous acid, whose
@@ -773,6 +831,12 @@ fn smiles(plain: &str) -> Option<String> {
     }
     if let Some(s) = chain_ester(&words, last) {
         return Some(s);
+    }
+    // "ethyl phosphinate": the ester of H₂P(=O)–OH. ("phenyl phosphinic acid" is phenylphosphinic
+    // acid in two words.)
+    if let ("phosphinate", [w], false) = (last, &words[..], acid || crate::smallacids::off()) {
+        let [(None, Some(g))] = &ester_word(bare(w))?[..] else { return None };
+        return Some(format!("[PH2](=O)O({g})"));
     }
     let mono = words.first() == Some(&"mono");
     if mono {
@@ -868,6 +932,11 @@ fn smiles(plain: &str) -> Option<String> {
         if c.on.len() > room && room > 0 && !unit.contains("id") {
             return None;
         }
+    }
+    // ("diethylphosphonic acid" has a group too many: only an ester can do without its space. But
+    // "diethylphosphoric acid" is the half ester: its phosphorus atom has no place for a group.)
+    if acid && !c.esters.is_empty() && !unit.contains("amid") && !of_phosphoric(&unit) && !crate::smallacids::off() {
+        return None;
     }
     // A phosphonic acid has one group on phosphorus, a phosphinic acid two.
     let on_p = c.on.iter().filter(|g| g.as_str() != OPEN).count() + framed as usize;
@@ -1032,6 +1101,43 @@ fn phosphine(plain: &str) -> Option<String> {
         return None;
     }
     Some(format!("P{}{}", said.map(|x| format!("({})", x.0)).unwrap_or_default(), gs.iter().map(|g| format!("({g})")).collect::<String>()))
+}
+
+/// The letter of the phosphorus atom beside the usual name of a natural compound, whose other
+/// centres have their configuration without being written: "(Rp)-adenosine 5'-O-(1-thio-
+/// triphosphate)", "adenosine 5'-[(Sp)-1-thiotriphosphate]", "Rp-cAMPS".
+pub(crate) fn letter_alone(name: &str) -> Option<Doc> {
+    if crate::smallacids::off() || !(name.contains("phosph") || name.contains("cAMPS")) || name.contains("ferrocen") || name.contains("phane-") {
+        return None;
+    }
+    let mark = |r: &str| -> Option<(String, char)> {
+        let front = [("Rp-", 'R'), ("Sp-", 'S'), ("RP-", 'R'), ("SP-", 'S')].into_iter().find(|m| r.starts_with(m.0)).map(|(m, c)| (r[m.len()..].to_string(), c));
+        front.or_else(|| {
+            [("(Rp)-", 'R'), ("(Sp)-", 'S'), ("(RP)-", 'R'), ("(SP)-", 'S'), ("(R\u{209a})-", 'R'), ("(S\u{209a})-", 'S')].into_iter().find(|m| r.contains(m.0)).map(|(m, c)| (r.replacen(m, "", 1), c))
+        })
+    };
+    let (bare, letter) = mark(name.trim())?;
+    if mark(&bare).is_some() || !crate::iupac::letters_stated(&bare).is_empty() {
+        return None;
+    }
+    let usual = || crate::usualnames::compound(&bare.to_lowercase().replace('\u{2032}', "'")).and_then(|n| crate::formats::parse_smiles(n.strip_prefix("smi:")?).ok());
+    let d = crate::names::name_to_structure(&bare).or_else(usual)?;
+    // (Where the name says all there is, the letter is read with the others.)
+    if crate::cip::descriptors(&d).centres.values().all(|c| *c == crate::cip::UNDEFINED) {
+        return None;
+    }
+    let mut found: Vec<Doc> = Vec::new();
+    let mut centres = 0;
+    for a in (0..d.atoms.len()).filter(|&a| d.atoms[a].el == 15) {
+        let at = |t: &Doc| crate::cip::descriptors(t).centres.get(&a).copied().filter(|c| *c != crate::cip::UNDEFINED);
+        if at(&d).is_some() {
+            return None;
+        }
+        let ways: Vec<(Option<char>, Doc)> = crate::iupac::both_at(&d, a).into_iter().map(|t| (at(&t), t)).collect();
+        centres += usize::from(ways.iter().any(|w| w.0.is_some()));
+        found.extend(ways.into_iter().filter(|w| w.0.map(crate::cip::usual) == Some(letter)).map(|w| w.1));
+    }
+    (centres == 1 && found.len() == 1).then(|| found.remove(0))
 }
 
 /// "(Rp)-", "(Sₚ,2R)-": the letter of a phosphorus centre as many authors write it, without
@@ -1219,7 +1325,7 @@ fn three_esters(s: &str) -> Option<String> {
 /// phosphonate": the amine's own letter, and the three groups on one carbon atom.
 fn amino_methyl(s: &str) -> String {
     let words = split_words(s);
-    let Some(last) = words.last() else { return s.to_string() };
+    let Some(last) = words.last().filter(|_| !s.ends_with(' ')) else { return s.to_string() };
     let Some(body) = last.strip_suffix("methylphosphonate") else { return s.to_string() };
     let Some(rest) = body.strip_prefix("n-") else { return s.to_string() };
     let Some(k) = crate::readwords::outside(rest, &["amino("]).filter(|&k| k > 0) else { return s.to_string() };

@@ -28,10 +28,541 @@ const RULES: &[Rule] = &[
     phosphoryl_chloride,
     morphinan,
     hemisulfate,
+    thiosulfuric,
+    chain_esters,
+    chain_with_two,
+    group_on_centre,
+    dioxo_middle,
+    phenylene_diacid,
+    phenylene_pair,
+    free_place,
+    counted_metal,
+    primed_letters,
+    boranuides,
+    on_hydrocarbon,
+    acid_salts,
+    amine_acids,
+    thiosulfonates,
+    iminodiacetates,
+    sulfosuccinates,
+    glycol_esters,
+    thiophosphoryl_chloride,
+    two_phenylenes,
     thioglycolic,
     thiodipropionic,
     words,
 ];
+
+/// "p,p'-diaminodiphenylmethane": the places by numbers.
+fn primed_letters(name: &str, _: &str) -> Option<String> {
+    crate::oldphosphorus::primed_letters(name)
+}
+
+/// The anions with four groups on boron as borates: "potassium phenyltrifluoroborate",
+/// "potassium trifluoro(4-methoxyphenyl)borate(1-)", "tetraphenylborate".
+fn boranuides(name: &str, low: &str) -> Option<String> {
+    let whole = low.strip_suffix("(1-)").or_else(|| low.strip_suffix("(1\u{2212})")).unwrap_or(low);
+    let head = whole.strip_suffix("borate").filter(|h| low.len() == name.len() && !h.ends_with(' '))?;
+    let start = crate::phosphorus::split_words(head).last().map_or(0, |w| head.len() - w.len());
+    let (salt, groups) = name[..head.len()].split_at(start);
+    let small = &head[start..];
+    let marked = |g: &str| -> Option<String> {
+        let g = crate::phosphorus::bare(g).trim_end_matches('-');
+        let g = [("vinyl", "ethenyl"), ("allyl", "prop-2-en-1-yl")].iter().find(|x| x.0 == g).map_or(g, |x| x.1);
+        (g.ends_with("yl") || g.ends_with(')') || g.ends_with("ylo")).then(|| format!("({g})"))
+    };
+    if small == "tetraphenyl" {
+        return Some(format!("{salt}tetraphenylboranuide"));
+    }
+    // Four groups on boron and nothing on oxygen: "tetrakis(4-fluorophenyl)borate",
+    // "butyltriphenylborate". (An ester would have its groups apart from the acid's name.)
+    if small == "tetra-p-tolyl" {
+        return Some(format!("{salt}tetrakis(4-methylphenyl)boranuide"));
+    }
+    if let Some(g) = small.strip_prefix("tetrakis").filter(|g| g.starts_with(['(', '[']) && crate::phosphorus::bare(g) != *g && crate::phosphorus::bare(g).ends_with("yl")) {
+        return Some(format!("{salt}tetrakis{}boranuide", &groups[groups.len() - g.len()..]));
+    }
+    if let Some(g) = small.strip_suffix("triphenyl").filter(|g| ["methyl", "ethyl", "propyl", "butyl", "benzyl", "hexyl"].contains(g)) {
+        return Some(format!("{salt}{g}triphenylboranuide"));
+    }
+    if let Some(g) = small.strip_suffix("trifluoro").filter(|g| !g.is_empty()) {
+        return Some(format!("{salt}trifluoro{}boranuide", marked(&groups[..g.len()])?));
+    }
+    for first in ["trifluoro", "trihydroxy"] {
+        // (With more than one group the rest is another compound.)
+        if let Some(g) = small.strip_prefix(first).filter(|g| *g == "phenyl" || g.starts_with(['(', '[']) && crate::phosphorus::bare(g) != *g) {
+            return Some(format!("{salt}{first}{}boranuide", marked(&groups[groups.len() - g.len()..])?));
+        }
+    }
+    None
+}
+
+/// The acids of arsenic, antimony and boron named on a hydrocarbon: "methanearsonic acid",
+/// "4-aminobenzenearsonic acid", "1-butaneboronic acid" (and "benzenephosphinic acid").
+fn on_hydrocarbon(name: &str, low: &str) -> Option<String> {
+    const ACIDS: [&str; 7] = ["arsonic acid", "arsonate", "stibonic acid", "stibonate", "boronic acid", "boronate", "phosphinic acid"];
+    // (Not an ester, whose groups stand apart: "dimethyl arsonate".)
+    let head = ACIDS.iter().find_map(|a| low.strip_suffix(a)).filter(|h| low.len() == name.len() && !h.ends_with(' '))?;
+    let acid = &name[head.len()..];
+    let start = crate::phosphorus::split_words(head).last().map_or(0, |w| head.len() - w.len());
+    let word = &head[start..];
+    let group = if let Some(front) = word.strip_suffix("benzene") {
+        // (With places for several of the acid, "1,4-benzenediboronic acid", it is not this.)
+        let only = |f: &str| f.is_empty() || !f.ends_with('-') && !f.ends_with(',');
+        let small = ["p-", "m-", "o-"].iter().find(|p| front.starts_with(**p));
+        if !only(front) {
+            return None;
+        } else if front.is_empty() {
+            "phenyl".to_string()
+        } else if let Some(p) = small {
+            let k = start + p.len();
+            format!("({}-{}phenyl)", ["4", "3", "2"][["p-", "m-", "o-"].iter().position(|x| x == p)?], &name[k..start + front.len()])
+        } else if front.starts_with(|c: char| c.is_ascii_digit()) {
+            format!("({}phenyl)", &name[start..start + front.len()])
+        } else {
+            return None;
+        }
+    } else {
+        let (at, chain) = match word.split_once('-') {
+            Some((at @ ("1" | "2"), rest)) => (at, rest),
+            _ => ("", word),
+        };
+        let stem = chain.strip_suffix("ane").filter(|s| ["meth", "eth", "prop", "but", "pent", "hex", "hept", "oct", "dec", "dodec"].contains(s))?;
+        match (at, stem) {
+            ("2", "prop") => "propan-2-yl".to_string(),
+            ("2", _) => return None,
+            _ => format!("{stem}yl"),
+        }
+    };
+    Some(format!("{}{group}{acid}", &name[..start]))
+}
+
+/// The salts called acid ones, for what they keep of the hydrogen of their acid: "potassium acid
+/// phthalate", "sodium acid sulfate".
+fn acid_salts(_: &str, low: &str) -> Option<String> {
+    let words: Vec<&str> = low.split(' ').collect();
+    let [metal, "acid", anion] = words[..] else { return None };
+    let known = ["sodium", "potassium", "lithium", "ammonium", "calcium", "cesium", "rubidium"].contains(&metal) && anion.ends_with("ate");
+    // (Of phosphoric acid, one of the three.)
+    known.then(|| format!("{metal} {}hydrogen {anion}", if anion == "phosphate" { "di" } else { "" }))
+}
+
+/// Acids of a diamine with a carboxymethyl group for every hydrogen atom on nitrogen, by the
+/// diamine: "1,2-diaminocyclohexane-N,N,N',N'-tetraacetic acid", "o-phenylenediaminetetraacetic acid".
+fn amine_acids(name: &str, low: &str) -> Option<String> {
+    let t = low.replace(['′', '’'], "'");
+    let amine = t.strip_suffix("tetraacetic acid").or_else(|| t.strip_suffix("tetra-acetic acid")).filter(|_| name.is_ascii() || low.len() == name.len())?;
+    let amine = amine.strip_suffix("-n,n,n',n'-").unwrap_or(amine);
+    let (front, amine) = ["trans-", "cis-"].iter().find_map(|p| amine.strip_prefix(p).map(|r| (*p, r))).unwrap_or(("", amine));
+    let places = |l: &str| -> Option<(String, String)> {
+        let (a, b) = l.split_once(',')?;
+        (a.len() == 1 && b.len() == 1 && a.chars().chain(b.chars()).all(|c| c.is_ascii_digit())).then(|| (a.to_string(), b.to_string()))
+    };
+    let (at, parent) = if let Some(ring) = amine.strip_suffix("phenylenediamine") {
+        let at = match ring {
+            "o-" | "1,2-" => "1,2",
+            "m-" | "1,3-" => "1,3",
+            "p-" | "1,4-" => "1,4",
+            _ => return None,
+        };
+        (at.to_string(), "benzene".to_string())
+    } else if let Some((at, parent)) = amine.split_once("-diamino") {
+        (at.to_string(), parent.to_string())
+    } else if let Some((at, parent)) = amine.split_once('-').and_then(|(at, r)| Some((at, r.strip_suffix("diamine")?))) {
+        (at.to_string(), parent.to_string())
+    } else if amine == "propylenediamine" {
+        ("1,2".to_string(), "propane".to_string())
+    } else if amine == "trimethylenediamine" {
+        ("1,3".to_string(), "propane".to_string())
+    } else {
+        return None;
+    };
+    let (a, b) = places(&at)?;
+    let known = ["benzene", "cyclohexane", "cyclopentane", "propane", "butane", "ethane", "pentane", "hexane"].contains(&parent.as_str());
+    known.then(|| format!("{front}N{a},N{a},N{b},N{b}-tetrakis(carboxymethyl){parent}-{a},{b}-diamine"))
+}
+
+/// Salts of phosphoric acid and its kin by the number of their metal ions alone, "disodium
+/// phosphate", "monopotassium phosphate", or as "sodium phosphate, dibasic": the acid keeps the
+/// rest of its hydrogen atoms.
+fn counted_metal(_: &str, low: &str) -> Option<String> {
+    const ACIDS: [&str; 10] = ["phosphate", "orthophosphate", "arsenate", "arsorate", "phosphorothioate", "thiophosphate", "phosphoroselenoate", "selenophosphate", "phosphorodithioate", "dithiophosphate"];
+    const METALS: [&str; 7] = ["sodium", "potassium", "lithium", "ammonium", "cesium", "caesium", "rubidium"];
+    let text = low.replace(", ", " ");
+    let mut words: Vec<&str> = text.split(' ').collect();
+    // ("sodium phosphate dibasic heptahydrate")
+    let water = words.pop_if(|w| w.ends_with("hydrate")).map_or(String::new(), |w| format!(" {w}"));
+    let basic = |w: &str| ["", "monobasic", "dibasic", "tribasic"].iter().skip(1).position(|b| *b == w).map(|k| k + 1);
+    let (n, metal, acid) = match words[..] {
+        [m, a, b] if basic(b).is_some() => (basic(b)?, m, a),
+        [b, m, a] if basic(b).is_some() => (basic(b)?, m, a),
+        [m, a] => {
+            let (n, m) = [("mono", 1), ("di", 2)].iter().find_map(|x| m.strip_prefix(x.0).map(|r| (x.1, r)))?;
+            (n, m, a)
+        }
+        _ => return None,
+    };
+    // (In "dicalcium phosphate" two ions of the metal stand for two phosphates.)
+    if matches!(metal, "calcium" | "magnesium") && acid == "phosphate" {
+        return Some(format!("{}{water}", ["".to_string(), format!("{metal} bis(dihydrogen phosphate)"), format!("{metal} hydrogen phosphate"), format!("tri{metal} bis(phosphate)")][n]));
+    }
+    if !METALS.contains(&metal) || !ACIDS.contains(&acid) {
+        return None;
+    }
+    let acid = acid.strip_prefix("ortho").unwrap_or(acid);
+    Some(format!("{}{metal} {}{acid}{water}", ["", "", "di", "tri"][n], ["", "dihydrogen ", "hydrogen ", ""][n]))
+}
+
+/// The places of the acid groups that a partial ester leaves unsaid, "4-methyl hydrogen
+/// 2-methylidenebutanedioate", "1,4-dimethyl dihydrogen benzene-1,2,4,5-tetracarboxylate": those no
+/// ester group is at.
+fn free_place(name: &str, low: &str) -> Option<String> {
+    let (word, n) = [(" hydrogen ", 1), (" dihydrogen ", 2), (" trihydrogen ", 3)].into_iter().find(|w| low.contains(w.0))?;
+    let k = low.find(word).filter(|&k| low[k + 1..].matches("hydrogen").count() == 1 && low.len() == name.len())?;
+    let (head, acid) = (&low[..k], &low[k + word.len()..]);
+    if acid.contains(' ') || !head.starts_with(|c: char| c.is_ascii_digit()) {
+        return None;
+    }
+    let mut taken: Vec<String> = Vec::new();
+    for w in crate::phosphorus::split_words(head) {
+        let (at, _) = crate::readmore::acid_place(w)?;
+        taken.extend(at.split(',').map(|l| l.replace('′', "'")));
+    }
+    let places: Vec<String> = if let Some(before) = ["-dicarboxylate", "-tricarboxylate", "-tetracarboxylate"].iter().find_map(|e| acid.strip_suffix(e)) {
+        let all: Vec<String> = before.rsplit(['-', ']', ')']).next()?.split(',').map(|l| l.replace('′', "'")).collect();
+        all.iter().all(|l| !l.is_empty() && l.trim_end_matches('\'').chars().all(|c| c.is_ascii_digit())).then_some(all)?
+    } else if acid.ends_with("dioate") && n == 1 {
+        (1..=24).map(|l| l.to_string()).collect()
+    } else {
+        return None;
+    };
+    let free: Vec<String> = places.into_iter().filter(|p| !taken.contains(p)).collect();
+    let with = |at: &str| format!("{} {at}-{}{}", &name[..k], &word[1..], &name[k + word.len()..]);
+    if acid.ends_with("dioate") {
+        return free.iter().map(|p| with(p)).find(|n| crate::names::name_to_structure(n).is_some());
+    }
+    // (Two free places of an acid for one hydrogen atom: the name does not say which.)
+    (free.len() == n).then(|| with(&free.join(","))).filter(|n| crate::names::name_to_structure(n).is_some())
+}
+
+/// The acyl group between two units by its chain, "(1,4-dioxobutane-1,4-diyl)bis(azanide)", for
+/// "butanedioylbis(azanide)".
+fn dioxo_middle(name: &str, low: &str) -> Option<String> {
+    let rest = low.strip_prefix("(1,")?;
+    let (last, rest) = rest.split_once("-dioxo")?;
+    let (chain, after) = rest.split_once(&format!("-1,{last}-diyl)"))?;
+    const CHAINS: [&str; 9] = ["ethane", "propane", "butane", "pentane", "hexane", "heptane", "octane", "nonane", "decane"];
+    let n = CHAINS.iter().position(|c| *c == chain)? + 2;
+    (last.parse() == Ok(n) && (after.starts_with("bis(") || after.starts_with("di"))).then(|| format!("{chain}dioyl{}", &name[name.len() - after.len()..]))
+}
+
+/// "p-phenylenediacetamide", "N,N'-m-phenylenedimaleimide", "1,3-phenylenebismaleimide",
+/// "p-phenylenediisocyanate": the places on the ring by numbers and the units as they are written now.
+fn phenylene_pair(name: &str, low: &str) -> Option<String> {
+    let front = ["n,n'-", "n,n′-"].iter().find(|w| low.starts_with(**w)).map_or(0, |w| w.len());
+    let (letter, rest) = low[front..].split_once("-phenylene")?;
+    let at = match letter {
+        "o" => "1,2",
+        "m" => "1,3",
+        "p" => "1,4",
+        "1,2" | "1,3" | "1,4" => letter,
+        _ => return None,
+    };
+    let (many, unit) = ["di", "bis"].iter().find_map(|m| rest.strip_prefix(m).map(|u| (*m, u)))?;
+    let bare = unit.strip_prefix('(').and_then(|u| u.strip_suffix(')')).unwrap_or(unit);
+    if bare.is_empty() || !bare.chars().all(|c| c.is_ascii_alphabetic()) {
+        return None;
+    }
+    let bare = &name[name.len() - unit.len() + usize::from(unit.starts_with('('))..][..bare.len()];
+    let ends = |w: &str| bare.to_ascii_lowercase().ends_with(w);
+    if front == 0 && (ends("isocyanate") || ends("isothiocyanate")) {
+        return Some(format!("{at}-phenylene di{bare}"));
+    }
+    if !(ends("amide") || ends("imide") || ends("nitrile") && front == 0) {
+        return None;
+    }
+    let units = if many == "di" { format!("di{bare}") } else { format!("bis({bare})") };
+    let said = if front == 0 { format!("{at}-phenylene{units}") } else { format!("{}({at}-phenylene){units}", &name[..front]) };
+    (said != name).then_some(said)
+}
+
+/// The thiosulfonic and thiosulfinic acids as sulfonothioic and sulfinothioic acids; an ester's
+/// group is on the sulfur atom: "methyl methanethiosulfonate", "S-phenyl benzenethiosulfonate",
+/// "potassium p-toluenethiosulfonate".
+fn thiosulfonates(name: &str, low: &str) -> Option<String> {
+    let (old, new) = [
+        ("thiosulfonate", "sulfonothioate"),
+        ("thiosulfinate", "sulfinothioate"),
+        ("thiosulfonic acid", "sulfonothioic s-acid"),
+        ("thiosulfinic acid", "sulfinothioic s-acid"),
+    ]
+    .into_iter()
+    .find(|x| low.ends_with(x.0))?;
+    let head = &name[..name.len() - old.len()];
+    let parent = head.rsplit(' ').next()?.to_lowercase();
+    if !["ane", "ene", "ine", "ole", "ane-1-", "ene-1-"].iter().any(|e| parent.ends_with(e)) {
+        return None;
+    }
+    let head = match head.to_lowercase().strip_suffix("toluene").map(str::len) {
+        Some(k) if head[..k].ends_with("p-") || head[..k].ends_with("4-") => format!("{}4-methylbenzene", &head[..k - 2]),
+        Some(_) => return None,
+        None => head.to_string(),
+    };
+    let new = new.replace("s-acid", "S-acid");
+    let group = head.split(' ').next().filter(|g| head.contains(' ') && (g.ends_with("yl") || g.ends_with(')')) && !g.starts_with(['S', 's', 'O', 'o']) && !g.starts_with("di"));
+    Some(match group {
+        Some(_) => format!("S-{head}{new}"),
+        None => format!("{head}{new}"),
+    })
+}
+
+/// "N-benzyliminodiacetic acid", "diethyl N-(2-hydroxyethyl)iminodiacetate", "methyliminodiacetic
+/// acid": the group is on the nitrogen atom. The anhydride is a ring: "N-methyliminodiacetic
+/// anhydride".
+fn iminodiacetates(name: &str, low: &str) -> Option<String> {
+    let k = low.rfind("iminodiacet").filter(|_| low.len() == name.len())?;
+    let start = crate::phosphorus::split_words(&low[..k]).last().filter(|_| !low[..k].ends_with(' ')).map_or(k, |w| k - w.len());
+    let group = &name[start..k];
+    let ring = matches!(&low[k + "iminodiacet".len()..], "ic anhydride" | "ic acid anhydride");
+    if ring && group.is_empty() {
+        return (start == 0).then(|| "morpholine-2,6-dione".to_string());
+    }
+    let group = group.strip_prefix("N-").or_else(|| group.strip_prefix("n-")).unwrap_or(group);
+    let inner = group.strip_prefix('(').and_then(|g| g.strip_suffix(')')).unwrap_or(group);
+    if !inner.ends_with("yl") || inner.contains(['[', '{', ' ']) {
+        return None;
+    }
+    if ring {
+        return Some(format!("{}4-({inner})morpholine-2,6-dione", &name[..start]));
+    }
+    if low[k..].contains("anhydride") {
+        return None;
+    }
+    let unit = if inner.starts_with(|c: char| c.is_ascii_alphabetic()) && !inner.contains(['-', '(']) { format!("({inner}azanediyl)") } else { format!("[({inner})azanediyl]") };
+    Some(format!("{}2,2'-{unit}diacet{}", &name[..start], &name[k + "iminodiacet".len()..]))
+}
+
+/// The esters of a diol that an acid with one centre closes to a ring, with the older word for the
+/// diol's group: "ethylene sulfite", "methyl ethylene phosphate", "o-phenylene chlorophosphite".
+fn glycol_esters(name: &str, low: &str) -> Option<String> {
+    let words = crate::phosphorus::split_words(low);
+    let (acid, front) = words.split_last().filter(|x| !x.1.is_empty() && x.1.len() < 3)?;
+    let acid = match *acid {
+        "chlorophosphate" => "phosphorochloridate",
+        "chlorophosphite" => "phosphorochloridite",
+        "chlorothiophosphate" | "thiophosphorochloridate" => "phosphorochloridothioate",
+        "fluorophosphate" => "phosphorofluoridate",
+        "sulphate" => "sulfate",
+        "sulphite" => "sulfite",
+        a if ["sulfate", "sulfite", "phosphate", "phosphite", "phosphorochloridate", "phosphorochloridite", "phosphorofluoridate", "phosphorobromidate", "phosphorochloridothioate"].contains(&a) => a,
+        a if ["phosphonate", "phosphonite", "boronate"].iter().any(|e| a.strip_suffix(e).is_some_and(|h| h.ends_with("yl") || h.ends_with(')'))) => a,
+        _ => return None,
+    };
+    let group = |w: &str| {
+        Some(match w {
+            "ethylene" | "1,2-ethylene" => "ethane-1,2-diyl",
+            "propylene" | "1,2-propylene" => "propane-1,2-diyl",
+            "trimethylene" | "1,3-propylene" => "propane-1,3-diyl",
+            "o-phenylene" | "1,2-phenylene" | "catechol" => "benzene-1,2-diyl",
+            _ => return None,
+        })
+    };
+    let at = front.iter().position(|w| group(w).is_some())?;
+    // ("Catechol sulfate" is met as the name of the ester with one hydroxy group left.)
+    if front[at] == "catechol" && matches!(acid, "sulfate" | "phosphate") {
+        return None;
+    }
+    // (A phosphate or phosphite needs a word for its third place, but for the ion of the ring.)
+    let other = front.iter().enumerate().find(|x| x.0 != at).map(|x| *x.1);
+    if other.is_some() != matches!(acid, "phosphate" | "phosphite") && !(acid == "phosphate" && other.is_none()) {
+        return None;
+    }
+    let other = other.map_or(String::new(), |w| {
+        let k = low.find(w).unwrap_or(0);
+        format!("{} ", &name[k..k + w.len()])
+    });
+    Some(format!("{other}{} {acid}", group(front[at])?))
+}
+
+/// The metal salts of the diesters of sulfosuccinic acid: "sodium diethyl sulfosuccinate",
+/// "diethyl sodium sulfosuccinate".
+fn sulfosuccinates(_: &str, low: &str) -> Option<String> {
+    let front = low.strip_suffix(" sulfosuccinate")?;
+    let words = crate::phosphorus::split_words(front);
+    let metal = |w: &str| ["sodium", "potassium", "lithium", "ammonium"].contains(&w);
+    let (m, group) = match words[..] {
+        [a, b] if metal(a) => (a, b),
+        [a, b] if metal(b) => (b, a),
+        _ => return None,
+    };
+    (group.starts_with("di") || group.starts_with("bis(")).then(|| format!("{m} 1,4-{group} 2-sulfonatobutanedioate"))
+}
+
+/// "p-phenylenediacetic acid", "m-phenylenedipropionic acid": the places by numbers.
+fn phenylene_diacid(name: &str, low: &str) -> Option<String> {
+    let (letter, rest) = low.split_once("-phenylenedi")?;
+    // The esters of such an acid have two groups before: "dimethyl 1,4-phenylenediacetate". (In
+    // one word without them it is the ion, or the ester of the diol.)
+    let (group, letter) = letter.rsplit_once(' ').map_or(("", letter), |x| x);
+    let at = match letter {
+        "o" => "1,2",
+        "m" => "1,3",
+        "p" => "1,4",
+        "1,2" | "1,3" | "1,4" if rest.starts_with("oxydi") || !group.is_empty() || rest.ends_with("yl chloride") => letter,
+        _ => return None,
+    };
+    let of_diester = |g: &str| ["di", "bis("].iter().any(|m| g.starts_with(m)) && !g.contains(' ') && (g.ends_with("yl") || g.ends_with("yl)"));
+    if rest == "acetate" && of_diester(group) {
+        return Some(format!("{} 2,2'-({at}-phenylene)diacetate", &name[..group.len()]));
+    }
+    if !group.is_empty() {
+        return None;
+    }
+    if matches!(rest, "acetyl chloride" | "acetyl dichloride") {
+        return Some(format!("2,2'-({at}-phenylene)diacetyl chloride"));
+    }
+    if let Some(acid) = rest.strip_prefix("oxydi").filter(|a| a.ends_with("ic acid")) {
+        let n = ["acetic", "propionic", "propanoic", "butyric", "butanoic"].iter().position(|w| acid == format!("{w} acid"))?;
+        // (The ring's oxygen atoms are on the last atom of the chain, which acetic acid alone has once.)
+        return (n == 0).then(|| format!("2,2'-({at}-phenylenedioxy)di{acid}"));
+    }
+    (rest.ends_with("ic acid") && !rest.starts_with("ox")).then(|| format!("{at}{}", &name[letter.len()..]))
+}
+
+/// "diethyl thiophosphoryl chloride", in trade for the chloride of the thiophosphoric diester:
+/// "O,O-diethyl phosphorochloridothioate".
+fn thiophosphoryl_chloride(name: &str, low: &str) -> Option<String> {
+    let h = low.strip_suffix(" thiophosphoryl chloride").or_else(|| low.strip_suffix("thiophosphoryl chloride"))?;
+    let groups = h.trim_end();
+    let groups = groups.strip_prefix("o,o-").or_else(|| groups.strip_prefix("o,o'-")).unwrap_or(groups);
+    let two = groups.starts_with("di") || groups.starts_with("bis(");
+    (two && group_end(groups)).then(|| format!("O,O-{} phosphorochloridothioate", &name[h.trim_end().len() - groups.len()..h.trim_end().len()]))
+}
+
+/// The ester of a phosphoric acid with three sulfur atoms and three like groups without their
+/// letters has them on the sulfur atoms: "tributyl phosphorotrithioate".
+fn on_three_sulfurs(name: &str, low: &str) -> Option<String> {
+    let (groups, acid) = low.split_once(' ')?;
+    let three = groups.strip_prefix("tri").or_else(|| groups.strip_prefix("tris(").and_then(|g| g.strip_suffix(')')))?;
+    (matches!(acid, "phosphorotrithioate" | "trithiophosphate") && group_end(three)).then(|| format!("S,S,S-{} phosphorotrithioate", &name[..groups.len()]))
+}
+
+/// "Diethylphosphite", "bis(2-ethylhexyl)phosphite": the diester with a hydrogen atom on
+/// phosphorus, as in two words, and not its anion.
+fn one_word_phosphite(name: &str, low: &str) -> Option<String> {
+    let groups = low.strip_suffix("phosphite")?;
+    let two = groups.starts_with("di") || groups.starts_with("bis(");
+    (two && !low.contains(' ') && group_end(groups)).then(|| format!("{} phosphite", &name[..groups.len()]))
+}
+
+/// Names that would be read as another compound, or without their configuration, as they stand:
+/// "ethylenediacetate" as the ion of a diacid, "diethyl O,O'-(ethane-1,2-diyl)bis(phosphonate)"
+/// with the chain on the phosphorus atoms, "1,1'-fumaroyldipiperidine" without its letter.
+pub(crate) fn other_compound(name: &str, low: &str) -> Option<String> {
+    if crate::smallacids::off() {
+        return None;
+    }
+    group_on_centre(name, low).filter(|_| low.starts_with("mono")).or_else(|| on_three_sulfurs(name, low)).or_else(|| one_word_phosphite(name, low)).or_else(|| chain_esters(name, low).filter(|_| !low.contains(' '))).or_else(|| crate::oldphosphorus::letters_of_centre(name, low)).or_else(|| butenedioyl(name, low))
+}
+
+/// The usual words for the two forms of butenedioic acid between like units keep their
+/// configuration: "1,1'-fumaroyldipiperidine", "4,4'-maleoyldimorpholine".
+fn butenedioyl(name: &str, low: &str) -> Option<String> {
+    [("fumaroyl", "[(2E)-but-2-enedioyl]"), ("maleoyl", "[(2Z)-but-2-enedioyl]")].iter().find_map(|(old, new)| {
+        let k = low.find(old).filter(|&k| k == 0 || low[..k].ends_with(['-', '(', '[']))?;
+        let end = k + old.len();
+        let marked = low[..k].ends_with(['(', '[']) && low[end..].starts_with([')', ']']);
+        let after = &low[end + usize::from(marked)..];
+        let (from, to) = if marked { (k - 1, end + 1) } else { (k, end) };
+        ["di", "bis("].iter().any(|m| after.starts_with(m)).then(|| format!("{}{new}{}", &name[..from], &name[to..]))
+    })
+}
+
+const CHAINS: [&str; 10] = ["methylene", "ethylene", "trimethylene", "tetramethylene", "pentamethylene", "hexamethylene", "heptamethylene", "octamethylene", "nonamethylene", "decamethylene"];
+
+/// The ester of a diol in one word, "ethylenediacetate", "tetramethylenedimethanesulfonate",
+/// "ethylenebis(methacrylate)", and the compounds named like one, "ethylenedibromide",
+/// "hexamethylenediisocyanate": the chain in a word of its own.
+fn chain_esters(name: &str, low: &str) -> Option<String> {
+    let chain = CHAINS.iter().find(|w| low.starts_with(**w))?;
+    let rest = &low[chain.len()..];
+    // ("trimethylene dibromide", "methylenebis(thiocyanate)": groups on the chain.)
+    const GROUPS: [(&str, &str); 8] = [("fluoride", "difluoro"), ("chloride", "dichloro"), ("bromide", "dibromo"), ("iodide", "diiodo"), ("isocyanate", "diisocyanato"), ("isothiocyanate", "diisothiocyanato"), ("thiocyanate", "bis(thiocyanato)"), ("azide", "diazido")];
+    let one = rest.trim_start_matches(' ');
+    let one = one.strip_prefix("di").or_else(|| one.strip_prefix("bis(").and_then(|r| r.strip_suffix(')'))).or_else(|| one.strip_prefix("bis"));
+    if let Some(g) = one.and_then(|w| GROUPS.iter().find(|g| g.0 == w)) {
+        const PARENTS: [&str; 10] = ["methane", "ethane", "propane", "butane", "pentane", "hexane", "heptane", "octane", "nonane", "decane"];
+        let n = CHAINS.iter().position(|w| w == chain)?;
+        return Some(if n == 0 { format!("{}methane", g.1) } else { format!("1,{}-{}{}", n + 1, g.1, PARENTS[n]) });
+    }
+    let acid = rest.strip_prefix("di").or_else(|| rest.strip_prefix("bis(").and_then(|r| r.strip_suffix(')'))).or_else(|| rest.strip_prefix("bis"))?;
+    const ACIDS: [&str; 24] = [
+        "acetate", "acrylate", "methacrylate", "propionate", "propanoate", "butyrate", "butanoate", "laurate", "myristate", "palmitate", "stearate", "oleate", "chloroacetate", "bromoacetate", "trifluoroacetate", "acetoacetate", "cyanoacetate",
+        "mercaptoacetate", "thioglycolate", "methanesulfonate", "mesylate", "tosylate", "triflate", "nitrate",
+    ];
+    // (With the chain of one carbon atom "methylenedibenzoate" may be the ion of the diacid.)
+    let more = *chain != "methylene" && ["benzoate", "benzenesulfonate", "toluenesulfonate", "nicotinate", "salicylate", "cinnamate"].contains(&acid);
+    (ACIDS.contains(&acid) || more).then(|| format!("{} {}", &name[..chain.len()], &name[chain.len()..]))
+}
+
+/// A salt whose cations leave the acid no place for an ester group: the group in a word of its own
+/// is on the acid's atom. "sodium diphenyl phosphinate", "disodium methyl arsonate", "monosodium
+/// methyl arsonate" for the salt of methylarsonic acid that keeps a hydrogen atom.
+fn group_on_centre(name: &str, low: &str) -> Option<String> {
+    const METALS: [&str; 6] = ["sodium", "potassium", "lithium", "cesium", "caesium", "ammonium"];
+    let words: Vec<&str> = low.split(' ').collect();
+    let [cation, group, acid] = words[..] else { return None };
+    let metal = METALS.iter().find(|m| cation.ends_with(**m))?;
+    let times = &cation[..cation.len() - metal.len()];
+    if !group_end(group) || group.starts_with("o-") || group.starts_with("s-") {
+        return None;
+    }
+    let (n, g) = (cation.len() + 1, cation.len() + 1 + group.len());
+    let joined = || format!("{}{}", &name[n..g], &name[g + 1..]);
+    match (times, acid) {
+        ("", "phosphinate" | "arsinate" | "stibinate" | "borinate" | "phosphinothioate" | "phosphinodithioate" | "phosphinite") => Some(format!("{} {}", &name[..cation.len()], joined())),
+        ("di", "phosphonate" | "arsonate" | "stibonate" | "boronate" | "phosphonothioate" | "phosphonodithioate" | "phosphonite" | "arsonite") => Some(format!("{} {}", &name[..cation.len()], joined())),
+        ("mono", "arsonate") => Some(format!("{metal} hydrogen {}", joined())),
+        _ => None,
+    }
+}
+
+/// Two like benzene rings on one centre, "thiodi-p-phenylene" for "thiodi-4,1-phenylene".
+fn two_phenylenes(name: &str, low: &str) -> Option<String> {
+    [("di-p-phenylene", "di-4,1-phenylene"), ("di-m-phenylene", "di-3,1-phenylene"), ("di-o-phenylene", "di-2,1-phenylene")].iter().find_map(|(old, new)| {
+        let k = low.find(old).filter(|&k| ["thio", "oxy", "sulfonyl", "sulfinyl", "imino", "methylene", "ethylene", "idene", "carbonyl"].iter().any(|w| low[..k].ends_with(w)))?;
+        Some(format!("{}{new}{}", &name[..k], &name[k + old.len()..]))
+    })
+}
+
+/// The group of a chain with an oxygen, sulfur or nitrogen atom at both ends, without its marks:
+/// "2,2'-ethylenedioxydiethanol" for "2,2'-(ethylenedioxy)diethanol".
+fn chain_with_two(name: &str, low: &str) -> Option<String> {
+    CHAINS.iter().filter(|w| low.contains(**w)).find_map(|chain| {
+        let k = low.find(chain).filter(|&k| k == 0 || low[..k].ends_with('-'))?;
+        let rest = &low[k + chain.len()..];
+        let group = ["dioxy", "dithio", "diimino", "dinitrilo", "diseleno"].iter().find(|g| rest.starts_with(**g))?;
+        let after = &rest[group.len()..];
+        let end = k + chain.len() + group.len();
+        // (A number or a ring in front is another matter: "3,4-ethylenedioxythiophene".)
+        (["di", "bis", "tetra", "tetrakis"].iter().any(|m| after.starts_with(m)) && !after.starts_with("dioxy")).then(|| format!("{}({}){}", &name[..k], &name[k..end], &name[end..]))
+    })
+}
+
+/// The esters of thiosulfuric acid: "sodium S-ethyl thiosulfate" for "sodium S-ethyl
+/// sulfurothioate", "S-(2-aminoethyl)thiosulfuric acid" for "S-(2-aminoethyl) hydrogen
+/// sulfurothioate" (P-67.1.2.4.1.1).
+fn thiosulfuric(name: &str, low: &str) -> Option<String> {
+    let (k, acid) = [(" thiosulfate", false), (" thiosulfuric acid", true), ("thiosulfuric acid", true)].iter().find_map(|w| low.strip_suffix(w.0).map(|h| (h.len(), w.1)))?;
+    let head = &low[..k];
+    // (The letter says that a group is on it: "sodium thiosulfate" is the salt.)
+    let from = [" s-", " o-"].iter().filter_map(|l| head.rfind(l)).max().map(|k| k + 1).or_else(|| (head.starts_with("s-") || head.starts_with("o-")).then_some(0))?;
+    let group = head[from..].trim_end_matches(" hydrogen");
+    if !group_end(group) || acid && head.contains("hydrogen") {
+        return None;
+    }
+    Some(if acid { format!("{} hydrogen sulfurothioate", &name[..k]) } else { format!("{} sulfurothioate", &name[..k]) })
+}
 
 pub(crate) fn said(name: &str) -> Option<String> {
     let low = name.to_ascii_lowercase();
@@ -490,6 +1021,7 @@ fn words(name: &str, low: &str) -> Option<String> {
         ("thiocarbonyldi", "carbonothioyldi"),
         ("2-mesitylenesulfon", "2,4,6-trimethylbenzene-1-sulfon"),
         ("mesitylenesulfon", "2,4,6-trimethylbenzene-1-sulfon"),
+        ("4-toluenesulfin", "4-methylbenzenesulfin"),
         ("oxanilic acid", "anilino(oxo)acetic acid"),
         ("oxanilate", "anilino(oxo)acetate"),
         ("oximino", "(hydroxyimino)"),

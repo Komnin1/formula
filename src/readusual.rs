@@ -264,6 +264,14 @@ fn double_places(acid: &str) -> Vec<usize> {
 pub(crate) fn acids(name: &str) -> Option<String> {
     let ws = words(name);
     for (k, w) in ws.iter().enumerate() {
+        // "N,N'-ethylenebis(stearamide)": the unit of a multiplied name by itself.
+        if let Some((front, unit)) = w.strip_suffix(')').and_then(|t| t.rsplit_once('(')).filter(|x| x.0.ends_with("bis") && x.1.ends_with("amide") && x.1.chars().all(|c| c.is_ascii_lowercase())) {
+            if let Some(new) = acids(unit) {
+                let mut all = ws.clone();
+                all[k] = if new.starts_with('(') { format!("{front}[{new}]") } else { format!("{front}({new})") };
+                return Some(all.join(" "));
+            }
+        }
         let (config, bare) = descriptors(w);
         let low = bare.to_lowercase();
         if low.len() != bare.len() {
@@ -886,7 +894,9 @@ pub(crate) fn whole(name: &str) -> Option<String> {
         return Some(new.to_string());
     }
     for (k, _) in low.match_indices(' ') {
-        if low[k + 1..].split(' ').all(|w| AFTER.contains(&w) && !unknown_share(&low[..k], w)) {
+        // ("Propylene sulfate" is the ester of the glycol.)
+        let glycol = low[..k] == *"propylene" && !crate::smallacids::off();
+        if !glycol && low[k + 1..].split(' ').all(|w| AFTER.contains(&w) && !unknown_share(&low[..k], w)) {
             if let Some(new) = find(&low[..k]) {
                 return Some(format!("{new}{}", &low[k..]));
             }
@@ -1425,6 +1435,7 @@ pub(crate) fn drawn(name: &str, reader: Reader) -> Option<Doc> {
         .or_else(|| carbodiimide(&low))
         .or_else(|| of_carbonyl(name, reader))
         .or_else(|| of_polyol(name, reader))
+        .or_else(|| crate::oldphosphorus::drawn(name, reader))
         .or_else(|| ring_oxide(name, reader))
         .or_else(|| azoxy(&low))
         .or_else(|| crate::readstereo::words_in_front(name, reader))
@@ -2216,6 +2227,9 @@ fn of_polyol(name: &str, reader: Reader) -> Option<Doc> {
     };
     let rest = rest.as_str();
     let oxygens: Vec<usize> = (0..d.atoms.len()).filter(|&a| d.atoms[a].el == 8 && d.neighbors(a).len() == 1 && d.implicit_h(a) == 1).collect();
+    if let Some(d) = acid_on_polyol(&d, &oxygens, known.is_some_and(|p| p.0.starts_with("glycer")), rest) {
+        return Some(d);
+    }
     let count = |t: &str| -> Option<(usize, String)> {
         for (m, n) in [("bis(", 2), ("tris(", 3), ("tetrakis(", 4)] {
             if let Some(g) = t.strip_prefix(m).and_then(|g| g.strip_suffix(')')) {
@@ -2291,6 +2305,41 @@ fn of_polyol(name: &str, reader: Reader) -> Option<Doc> {
     }
     let each: Vec<Doc> = oxygens.iter().map(|&o| put(&d, &[o])).collect::<Option<_>>()?;
     each[1..].iter().all(|e| crate::names::same_structure(e, &each[0])).then(|| each[0].clone())
+}
+
+/// An acid of phosphorus or sulfur with its own groups on the oxygen atoms of a polyol: "resorcinol
+/// bis(diphenyl phosphate)", "pentaerythritol tetrakis(dihydrogen phosphate)"; with their numbers on
+/// those of glycerol, which are numbered as its carbon atoms: "glycerol 1,3-bis(dihydrogen
+/// phosphate)", "glycerol 3-phosphate".
+fn acid_on_polyol(d: &Doc, oxygens: &[usize], glycerol: bool, rest: &str) -> Option<Doc> {
+    if crate::smallacids::off() || !["phosph", "sulf"].iter().any(|w| rest.contains(w)) {
+        return None;
+    }
+    let digit = |x: &str| x.len() == 1 && x.starts_with(|c: char| c.is_ascii_digit());
+    let (at, rest) = match rest.split_once('-').filter(|x| glycerol && x.0.split(',').all(digit)) {
+        Some((l, r)) => (Some(l.split(',').map(|x| x.parse::<usize>().ok()).collect::<Option<Vec<_>>>()?), r),
+        None => (None, rest),
+    };
+    let several = [("bis", 2), ("tris", 3), ("tetrakis", 4)].into_iter().find_map(|(m, n)| {
+        let r = rest.strip_prefix(m)?;
+        let inner = crate::phosphorus::bare(r);
+        (inner != r).then_some((n, inner))
+    });
+    let (n, words) = several.or_else(|| at.as_ref().filter(|a| a.len() == 1).map(|_| (1, crate::phosphorus::bare(rest))))?;
+    let places: Vec<usize> = match at {
+        // (One acid on each oxygen atom.)
+        Some(at) if at.len() == n && (1..n).all(|i| !at[..i].contains(&at[i])) => at.into_iter().map(|k| oxygens.get(k.checked_sub(1)?).copied()).collect::<Option<_>>()?,
+        None if n == oxygens.len() => oxygens.to_vec(),
+        _ => return None,
+    };
+    let host = smiles(&crate::phosphorus::on_oxygen(words).or_else(|| crate::polyesters::on_oxygen(words))?)?;
+    let mut d = d.clone();
+    for o in places {
+        let base = d.atoms.len();
+        d.merge(&host, egui::vec2(crate::doc::BOND_LEN * 6.0 * (base as f32), 0.0));
+        d.bonds.push(crate::doc::Bond { a: o, b: base, order: 1, stereo: Default::default(), dbl: Default::default(), color: None, extra: None });
+    }
+    redrawn(&d)
 }
 
 /// N-oxides of rings with two nitrogen atoms: "pyrazine N-oxide", "quinoxaline 1,4-dioxide",
@@ -2616,6 +2665,8 @@ pub(crate) fn usual_words(name: &str) -> Option<String> {
         ("2-naphthoxy", "[(naphthalen-2-yl)oxy]", false),
         ("α-naphthoxy", "[(naphthalen-1-yl)oxy]", false),
         ("β-naphthoxy", "[(naphthalen-2-yl)oxy]", false),
+        ("carbethoxymethyl", "[(ethoxycarbonyl)methyl]", true),
+        ("carbomethoxymethyl", "[(methoxycarbonyl)methyl]", true),
         ("carbethoxy", "(ethoxycarbonyl)", true),
         ("carbomethoxy", "(methoxycarbonyl)", true),
         ("carbobenzoxy", "[(benzyloxy)carbonyl]", true),
@@ -2635,7 +2686,7 @@ pub(crate) fn usual_words(name: &str) -> Option<String> {
                 continue;
             }
             let after = &low[k + old.len()..];
-            if after.starts_with("idene") {
+            if after.starts_with("idene") || old.ends_with("methyl") && after.starts_with("ene") {
                 continue;
             }
             // (In "3-tolylpropanoic acid" the number is that of the chain.)
@@ -2692,7 +2743,9 @@ pub(crate) fn usual_words(name: &str) -> Option<String> {
                 let end = k + joint.len();
                 let rest = &low[end..];
                 let level = low[..end].matches(['(', '[']).count() == low[..end].matches([')', ']']).count();
-                if level && (rest.starts_with("di") && !rest.starts_with("diyl") || rest.starts_with("bis(")) {
+                // (A phosphonate or boronate has the group on its own atom.)
+                let on_centre = ["phosphon", "phosphin", "boron", "borin", "arson", "arsin"].iter().any(|w| rest.contains(w));
+                if level && !on_centre && (rest.starts_with("di") && !rest.starts_with("diyl") || rest.starts_with("bis(")) {
                     return Some(format!("{} {}", &name[..end], &name[end..]));
                 }
             }

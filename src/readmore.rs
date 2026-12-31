@@ -103,6 +103,9 @@ const RULES: &[Rule] = &[
     chain_first,
     lettered_chain,
     first_carbon_groups,
+    crate::oldphosphorus::said,
+    crate::ylides::said,
+    |n| by_word(n, phosphonic),
     crate::oldpairs::unmarked_group,
     crate::oldpairs::numbers_in_biphenyl,
 ];
@@ -1191,6 +1194,12 @@ fn boronic(w: &str) -> Option<String> {
     Some(format!("({}){rest}", set_before(subs, &group)))
 }
 
+/// The phosphonic acids named after the ring's hydride: "1,4-benzenediphosphonic acid".
+fn phosphonic(w: &str) -> Option<String> {
+    let h = w.strip_suffix("phosphonic acid").filter(|_| !crate::smallacids::off())?;
+    boronic(&format!("{h}boronic acid"))?.strip_suffix("boronic acid").map(|t| format!("{t}phosphonic acid"))
+}
+
 /// "4-methoxyphenylboronic acid pinacol ester": the cyclic ester of the boronic acid.
 fn pinacol_ester(name: &str) -> Option<String> {
     let low = name.to_ascii_lowercase();
@@ -1311,7 +1320,7 @@ fn dihalide(name: &str) -> Option<String> {
 
 /// The older names of the hydrides of arsenic, antimony and bismuth and of the oxides made of
 /// them (P-68.3.1.2.3): "triphenylstibine", "triphenylbismuth", "triphenylarsine oxide".
-fn pnictogens(name: &str) -> Option<String> {
+pub(crate) fn pnictogens(name: &str) -> Option<String> {
     let low = name.to_ascii_lowercase();
     let (w, class) = low.split_once(' ').unwrap_or((low.as_str(), ""));
     let (head, stem) = [("arsine", "arsan"), ("stibine", "stiban"), ("bismuthine", "bismuthan"), ("antimony", "stiban"), ("bismuth", "bismuthan"), ("arsenic", "arsan")].into_iter().find_map(|(e, s)| w.strip_suffix(e).map(|h| (h, s)))?;
@@ -1665,6 +1674,116 @@ fn greek_methyl(w: &str) -> Option<String> {
     Some(format!("{}{base}", joined(&ring)))
 }
 
+/// The acid hydrogen atoms of an acid: how many, whether they are all alike, and on how many
+/// atoms their groups are; `carbon` when all of these are carbon atoms.
+#[derive(Clone, Copy, Default)]
+struct AcidHydrogens {
+    n: usize,
+    alike: bool,
+    centres: usize,
+    carbon: bool,
+}
+
+fn acid_hydrogens(acid: &str) -> AcidHydrogens {
+    let read = crate::names::name_to_structure(acid).or_else(|| read_as(acid, &crate::names::name_to_structure).map(|x| x.0));
+    let Some(d) = read.map(|d| crate::formats::expand_labels(&d)) else { return AcidHydrogens::default() };
+    let heavy = |a: usize| matches!(d.atoms[a].el, 8 | 16 | 34 | 52);
+    let own: Vec<usize> = (0..d.atoms.len())
+        .filter(|&a| heavy(a) && d.atoms[a].charge == 0 && d.implicit_h(a) == 1 && d.neighbors(a).len() == 1)
+        .filter(|&a| {
+            let c = d.neighbors(a)[0];
+            matches!(d.atoms[c].el, 5 | 15 | 33) || d.bonds.iter().any(|b| (b.a == c || b.b == c) && b.order == 2 && heavy(b.other(c)))
+        })
+        .collect();
+    let classes = crate::multiplic::atom_classes(&d);
+    let mut centres: Vec<usize> = own.iter().map(|&a| d.neighbors(a)[0]).collect();
+    centres.sort_unstable();
+    centres.dedup();
+    AcidHydrogens { n: own.len(), alike: own.iter().all(|&a| classes[a] == classes[own[0]]), centres: centres.len(), carbon: centres.iter().all(|&c| d.atoms[c].el == 6) }
+}
+
+/// How many groups an ester's words give: "diethyl", "O,O-diethyl", "monoethyl", "1-ethyl",
+/// "O,O-diethyl O-(4-nitrophenyl)".
+fn groups_of_ester(words: &str) -> usize {
+    crate::phosphorus::split_words(words).into_iter().map(groups_of_word).sum()
+}
+
+/// Groups an index names without a number in them.
+const PLAIN: &[&str] = &[
+    "methyl", "ethyl", "propyl", "butyl", "pentyl", "hexyl", "heptyl", "octyl", "nonyl", "decyl", "undecyl", "dodecyl", "tridecyl", "tetradecyl", "pentadecyl",
+    "hexadecyl", "heptadecyl", "octadecyl", "nonadecyl", "eicosyl", "docosyl", "isopropyl", "isobutyl", "isopentyl", "isoamyl", "amyl", "neopentyl", "isooctyl",
+    "isononyl", "isodecyl", "ethenyl", "vinyl", "allyl", "propargyl", "glycidyl", "phenyl", "tolyl", "cresyl", "naphthyl", "benzyl", "cyclopentyl", "cyclohexyl",
+    "tert-butyl", "sec-butyl",
+];
+
+/// How many like groups an index means by "diethyl", "di-n-butyl" or "bis(2-ethylhexyl)"; none
+/// for one group with others on it, "dichlorophenyl", or for "tetradecyl".
+fn several_groups(word: &str) -> Option<usize> {
+    if PLAIN.contains(&word) {
+        return None;
+    }
+    let marked = [("bis", 2), ("tris", 3), ("tetrakis", 4)].iter().find(|m| word.strip_prefix(m.0).is_some_and(|r| r.starts_with(['(', '['])));
+    let plain = || [("di", 2), ("tri", 3), ("tetra", 4)].iter().find(|m| word.strip_prefix(m.0).is_some_and(|r| r.starts_with('-') || PLAIN.contains(&r)));
+    marked.copied().or_else(|| plain().copied()).map(|m| m.1)
+}
+
+/// Whether the text is one group in enclosing marks.
+fn one_marked(text: &str) -> bool {
+    let mut depth = 0i32;
+    text.starts_with(['(', '[']) && text.char_indices().all(|(i, c)| {
+        depth += i32::from(matches!(c, '(' | '[' | '{')) - i32::from(matches!(c, ')' | ']' | '}'));
+        depth > 0 || i + c.len_utf8() == text.len()
+    })
+}
+
+/// The place of an ester's group among the acid groups, "1-ethyl", "4-(1-methylethyl)"; none for a
+/// number inside the group, "4-nitrophenyl".
+pub(crate) fn acid_place(word: &str) -> Option<(&str, &str)> {
+    let (at, rest) = word.split_once('-')?;
+    let numbers = at.split(',').map(|l| l.trim_end_matches(['\'', '′'])).all(|l| (1..=2).contains(&l.len()) && l.chars().all(|c| c.is_ascii_digit()));
+    (numbers && (PLAIN.contains(&rest) || one_marked(rest) || several_groups(rest).is_some_and(|n| n == at.split(',').count()))).then_some((at, rest))
+}
+
+/// The metal of two or more charges at the end of an index name, as the words of a salt have it,
+/// and its charge: "calcium salt", "copper(2+) salt", "aluminum salt".
+fn metal_salt(word: &str) -> Option<(String, usize)> {
+    let metal = word.strip_suffix(" salt").filter(|_| !crate::smallacids::off())?;
+    const ONE_CHARGE: [(&str, usize); 8] = [("calcium", 2), ("magnesium", 2), ("barium", 2), ("strontium", 2), ("zinc", 2), ("cadmium", 2), ("aluminum", 3), ("aluminium", 3)];
+    const SEVERAL: [&str; 14] = ["iron", "copper", "lead", "tin", "cobalt", "nickel", "manganese", "chromium", "mercury", "cerium", "lanthanum", "bismuth", "palladium", "titanium"];
+    if let Some(m) = ONE_CHARGE.iter().find(|x| x.0 == metal) {
+        return Some((if metal == "aluminum" { "aluminium" } else { metal }.to_string(), m.1));
+    }
+    let (name, q) = metal.strip_suffix("+)")?.split_once('(')?;
+    let q: usize = q.parse().ok().filter(|q| (2..=4).contains(q))?;
+    SEVERAL.contains(&name).then(|| (format!("{name}({})", ["", "i", "ii", "iii", "iv"][q]), q))
+}
+
+/// Whether the end of an index name is water, "monohydrate", "hydrate".
+fn water(word: &str) -> bool {
+    word.strip_suffix("hydrate").is_some_and(|m| ["", "mono", "di", "tri", "tetra", "penta", "hexa", "hepta", "octa", "nona", "deca", "dodeca"].contains(&m))
+}
+
+/// The ion of an inorganic acid whose salts an index names by the acid: "Nitric acid, calcium salt".
+fn inorganic_ion(acid: &str) -> Option<&'static str> {
+    const IONS: [(&str, &str); 14] = [
+        ("nitric", "nitrate"), ("nitrous", "nitrite"), ("sulfuric", "sulfate"), ("sulfurous", "sulfite"), ("phosphoric", "phosphate"), ("carbonic", "carbonate"), ("perchloric", "perchlorate"),
+        ("chloric", "chlorate"), ("hypochlorous", "hypochlorite"), ("thiocyanic", "thiocyanate"), ("cyanic", "cyanate"), ("boric", "borate"), ("chromic", "chromate"), ("permanganic", "permanganate"),
+    ];
+    let word = acid.strip_suffix(" acid")?;
+    IONS.iter().find(|x| x.0 == word).map(|x| x.1)
+}
+
+fn groups_of_word(word: &str) -> usize {
+    if word.starts_with("mono") {
+        return 1;
+    }
+    let bare = match word.split_once('-') {
+        Some((at, rest)) if at.split(',').all(|l| matches!(l.trim_end_matches('\''), "o" | "s" | "p" | "n")) => rest,
+        _ => acid_place(word).map_or(word, |x| x.1),
+    };
+    several_groups(bare).unwrap_or(1)
+}
+
 /// An index name with the parent first (CAS): "Benzene, 1-chloro-4-nitro-", "Acetic acid,
 /// chloro-, ethyl ester", "Ethanamine, N,N-diethyl-, hydrochloride (1:1)". The prefixes go
 /// back before the parent, and what follows them after it.
@@ -1690,10 +1809,20 @@ fn inverted(name: &str) -> Option<String> {
     if let ([parent, open], 1) = (&items[..], depth) {
         let inside = open.strip_suffix('-').filter(|t| t.contains("bis[") || t.contains("bis("))?;
         let shut = if inside.rfind('[') > inside.rfind('(') { ']' } else { ')' };
-        let parent = parent[..1].to_ascii_lowercase() + &parent[1..];
+        let parent = parent.get(..1)?.to_ascii_lowercase() + &parent[1..];
         return parent.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, ' ' | '-' | ',')).then(|| format!("{inside}{}{parent}{shut}", if parent.starts_with(|c: char| c.is_ascii_digit()) { "-" } else { "" }));
     }
-    if items.len() < 2 || depth != 0 || low.contains(';') {
+    // ("2-Butenedioic acid (2Z)-, dibutyl ester", "Boric acid (H3BO3), trimethyl ester": what an
+    // index puts behind the parent.)
+    let mut configured = "";
+    if let Some((p, d)) = items[0].rsplit_once(' ').filter(|_| !crate::smallacids::off()) {
+        if d.ends_with(")-") && d.starts_with('(') && descriptors(d).1.is_empty() {
+            (items[0], configured) = (p, d);
+        } else if p.ends_with("acid") && d.strip_prefix("(H").and_then(|f| f.strip_suffix(')')).is_some_and(|f| f.chars().all(|c| c.is_ascii_alphanumeric())) {
+            items[0] = p;
+        }
+    }
+    if items.len() < 2 && configured.is_empty() || depth != 0 || low.contains(';') {
         return None;
     }
     let mut parent = items[0].to_string();
@@ -1703,9 +1832,11 @@ fn inverted(name: &str) -> Option<String> {
         return None;
     }
     let mut prefix = String::new();
-    let mut lead = String::new();
+    let mut lead = configured.to_string();
     let mut esters: Vec<String> = Vec::new();
     let mut tail = String::new();
+    let mut ends: Vec<(String, Vec<usize>)> = Vec::new();
+    let mut ion: Option<(String, usize)> = None;
     for it in &items[1..] {
         let small = it.to_ascii_lowercase();
         // The ratio of a salt, "(1:1)", which the words say already.
@@ -1723,33 +1854,101 @@ fn inverted(name: &str) -> Option<String> {
             lead.push_str(d);
             prefix = rest.strip_suffix('-').unwrap_or(rest).to_string();
         } else if let Some(g) = bare.strip_suffix(" ester") {
-            // "1,2-diethyl ester": the places of the acid groups.
+            // "1,2-diethyl ester": the places of the acid groups. (Not in "2,2-dichloroethenyl
+            // dimethyl ester", where the first group has them.)
+            // (They are kept until it is known whether these are all of them.)
+            let several = |_: &str| crate::smallacids::off();
             let g = match crate::readmore::lead(g) {
-                Some((at, rest)) if at.iter().all(|l| l.chars().all(|c| c.is_ascii_digit())) && single(&Part { at: at.clone(), group: rest.to_string() }).is_some() && at.len() > 1 => rest.to_string(),
+                Some((at, rest)) if several(rest) && at.iter().all(|l| l.chars().all(|c| c.is_ascii_digit())) && single(&Part { at: at.clone(), group: rest.to_string() }).is_some() && at.len() > 1 => rest.to_string(),
                 _ => g.to_string(),
             };
+            // ("S-methyl ester": the letter of an atom, not that of a secondary group.)
+            let g = match g.split_once('-') {
+                Some((at, rest)) if !crate::smallacids::off() && at.split(',').all(|l| matches!(l.trim_end_matches('\''), "s" | "se" | "te")) && it.starts_with(|c: char| c.is_ascii_uppercase()) => {
+                    let at: Vec<String> = at.split(',').map(|l| l[..1].to_ascii_uppercase() + &l[1..]).collect();
+                    format!("{}-{rest}", at.join(","))
+                }
+                _ => g,
+            };
             esters.push(g);
-        } else if ["hydrochloride", "dihydrochloride", "hydrobromide", "sulfate", "hydrate", "monohydrate", "1-oxide", "n-oxide", "oxide", "1,1-dioxide", "sodium salt", "potassium salt", "disodium salt", "lithium salt", "ammonium salt", "monosodium salt", "monopotassium salt", "dipotassium salt", "acetate", "chloride", "bromide", "iodide"].contains(&bare.as_str()) {
-            tail.push(' ');
-            tail.push_str(&bare);
+        } else if let Some(x) = metal_salt(&bare).filter(|_| ion.is_none()) {
+            let ratio = small[bare.len()..].trim().strip_prefix('(').and_then(|r| r.strip_suffix(')'));
+            ends.push((format!("{} salt", x.0), ratio.map(|r| r.split(':').filter_map(|n| n.parse().ok()).collect()).unwrap_or_default()));
+            ion = Some(x);
+        } else if ["monohydrochloride", "monohydrobromide"].contains(&bare.as_str()) && !crate::smallacids::off() {
+            ends.push((bare["mono".len()..].to_string(), Vec::new()));
+        } else if water(&bare) && !crate::smallacids::off() || ["hydrochloride", "dihydrochloride", "hydrobromide", "sulfate", "hydrate", "monohydrate", "1-oxide", "n-oxide", "oxide", "1,1-dioxide", "sodium salt", "potassium salt", "disodium salt", "lithium salt", "ammonium salt", "monosodium salt", "monopotassium salt", "dipotassium salt", "trisodium salt", "tetrasodium salt", "tripotassium salt", "tetrapotassium salt", "dilithium salt", "diammonium salt", "acetate", "chloride", "bromide", "iodide"].contains(&bare.as_str()) {
+            // "(1:1)", "(1:2:7)" after the last of them: how many of each there are.
+            let ratio = small[bare.len()..].trim().strip_prefix('(').and_then(|r| r.strip_suffix(')'));
+            ends.push((bare.clone(), ratio.map(|r| r.split(':').filter_map(|n| n.parse().ok()).collect()).unwrap_or_default()));
         } else {
             return None;
         }
+    }
+    let all: Option<Vec<usize>> = ends.last().map(|e| e.1.clone()).filter(|r| r.len() == ends.len() + 1);
+    for (i, (word, own)) in ends.iter().enumerate() {
+        tail.push(' ');
+        let count = match &all {
+            // ("Acetic acid, zinc salt, hydrate (2:1:2)": the water of one metal ion.)
+            Some(r) if ends.len() > 1 && ion.is_some() && i > 0 => (r[1] == 1).then_some(r[i + 1]),
+            Some(r) if ends.len() > 1 => (r[0] == 1).then_some(r[i + 1]),
+            _ => (own.len() == 2 && own[0] == 1).then(|| own[1]),
+        };
+        // ("sodium salt (1:1)" of an acid with several hydrogen atoms: one of them is gone.)
+        let metal = ["sodium salt", "potassium salt", "lithium salt", "cesium salt", "ammonium salt"].contains(&word.as_str());
+        let more = ["hydrochloride", "hydrobromide", "hydrate", "chloride", "bromide", "iodide"].contains(&word.as_str());
+        if let Some(n) = count.filter(|&n| (metal || more && n > 1) && !crate::smallacids::off()) {
+            tail.push_str(["", "mono", "di", "tri", "tetra", "penta", "hexa", "hepta", "octa", "nona", "deca"].get(n)?);
+        }
+        tail.push_str(word);
     }
     if prefix.is_empty() && esters.is_empty() && tail.is_empty() && lead.is_empty() {
         return None;
     }
     // "Phosphine oxide, triphenyl-", "Benzoic acid, 4-amino-": the prefixes go on the first word.
-    parent = parent[..1].to_ascii_lowercase() + &parent[1..];
+    parent = parent.get(..1)?.to_ascii_lowercase() + &parent[1..];
     if parent.starts_with("n-") || parent.starts_with("l-") || parent.starts_with("d-") {
-        parent = parent[..1].to_ascii_uppercase() + &parent[1..];
+        parent = parent[..1].to_ascii_uppercase() + "-" + &parent[2..].to_ascii_lowercase();
     }
     // "Boronic acid, B-phenyl-", "Carbamic acid, N-phenyl-": the one atom they can be on.
     let plain = parent.to_ascii_lowercase();
     if plain == "boronic acid" || plain == "phosphonic acid" {
         prefix = prefix.strip_prefix("B-").or_else(|| prefix.strip_prefix("P-")).unwrap_or(&prefix).to_string();
+        // ("P,P-diethyl ester": the one phosphorus atom.)
+        if !prefix.ends_with("bis") && !crate::smallacids::off() {
+            for e in &mut esters {
+                *e = ["p,p-", "b,b-", "p-", "b-"].iter().find_map(|l| e.strip_prefix(l)).unwrap_or(e).to_string();
+            }
+        }
     }
-    let multiplied = [("methylenebis", "methylene"), ("oxybis", "oxy"), ("thiobis", "sulfanediyl"), ("iminobis", "azanediyl"), ("sulfonylbis", "sulfonyl"), ("(1-methylethylidene)bis", "(propane-2,2-diyl)"), ("dithiobis", "disulfanediyl"), ("ethylenebis", "(ethane-1,2-diyl)"), ("(1,2-ethanediyl)bis", "(ethane-1,2-diyl)")].into_iter().find_map(|(e, l)| prefix.strip_suffix(e).map(|h| (h.to_string(), l)));
+    // "Phosphonic acid, P,P'-methylenebis-, P,P,P',P'-tetraethyl ester".
+    if plain == "phosphonic acid" && prefix.ends_with("bis") && lead.is_empty() && !crate::smallacids::off() {
+        let link = prefix.strip_suffix("bis")?;
+        let link = link.strip_prefix("P,P'-").or_else(|| link.strip_prefix("P'-")).unwrap_or(link);
+        let link = crate::phosphorus::bare(link);
+        if esters.is_empty() {
+            return Some(format!("({link})bis(phosphonic acid){tail}"));
+        }
+        // The letters say which acid each group is on; the acids keep the rest of their hydrogen.
+        // (Four groups leave no choice: "tetrapropyl ester".)
+        if let ([e], true) = (&esters[..], esters[0].starts_with("tetra")) {
+            if !e.starts_with(|c: char| c == 'p') {
+                return Some(format!("{e} ({link})bis(phosphonate){tail}"));
+            }
+        }
+        let (mut words, mut letters) = (Vec::new(), 0);
+        for e in &esters {
+            let (at, group) = e.split_once('-').filter(|x| x.0.split(',').all(|l| l.trim_end_matches('\'') == "p"))?;
+            letters += at.split(',').count();
+            words.push(format!("{}-{group}", at.replace('p', "O")));
+        }
+        return Some(match letters {
+            4 => format!("{} ({link})bis(phosphonate){tail}", words.join(" ")),
+            1..=3 => format!("{} {}hydrogen ({link})bis(phosphonate){tail}", words.join(" "), ["", "tri", "di", ""][letters]),
+            _ => return None,
+        });
+    }
+    let multiplied = [("methylenebis", "methylene"), ("oxybis", "oxy"), ("dithiobis", "disulfanediyl"), ("thiobis", "sulfanediyl"), ("iminobis", "azanediyl"), ("sulfonylbis", "sulfonyl"), ("(1-methylethylidene)bis", "(propane-2,2-diyl)"), ("ethylenebis", "(ethane-1,2-diyl)"), ("(1,2-ethanediyl)bis", "(ethane-1,2-diyl)")].into_iter().find_map(|(e, l)| prefix.strip_suffix(e).map(|h| (h.to_string(), l)));
     let acid = if let Some((places, link)) = multiplied {
         // "Benzene, 1,1'-methylenebis-", "Phenol, 4,4'-(1-methylethylidene)bis-".
         let (at, more) = places.strip_suffix('-')?.rsplit_once('-').map_or((places.strip_suffix('-')?, ""), |(m, a)| (a, m));
@@ -1771,10 +1970,100 @@ fn inverted(name: &str) -> Option<String> {
         if described { format!("{prefix}-{parent}") } else { set_before(&prefix, &parent) }
     };
     let mut out = format!("{lead}{acid}");
+    // ("Acetic acid, calcium salt (2:1)": as many acids as the metal takes, without a hydrogen atom
+    // left. Another ratio is of an acid salt, which these words do not say.)
+    let last_word = tail.rsplit(' ').next().filter(|w| water(w)).map(|w| format!(" {w}")).unwrap_or_default();
+    if let Some((metal, charge)) = &ion {
+        let named: usize = esters.iter().map(|e| groups_of_ester(e)).sum();
+        let free = acid_hydrogens(&out).n.checked_sub(named)?;
+        let ratio = ends.iter().map(|e| &e.1).find(|r| !r.is_empty());
+        let fits = match ratio.map(|r| &r[..]) {
+            None => true,
+            Some([a, b, ..]) => charge * b == a * free,
+            _ => false,
+        };
+        if ends.iter().filter(|e| !water(&e.0)).count() != 1 || free == 0 || !fits {
+            return None;
+        }
+        if let Some(anion) = inorganic_ion(&plain).filter(|_| esters.is_empty() && prefix.is_empty()) {
+            return Some(format!("{metal} {anion}{last_word}"));
+        }
+    }
+    // ("Nitrous acid, sodium salt")
+    if let ([(word, _)], true, Some(anion)) = (&ends[..], esters.is_empty() && prefix.is_empty() && !crate::smallacids::off(), inorganic_ion(&plain)) {
+        if let Some(metal) = word.strip_suffix(" salt").filter(|m| ["sodium", "potassium", "lithium", "ammonium"].contains(m) && acid_hydrogens(&out).n == 1) {
+            return Some(format!("{metal} {anion}"));
+        }
+    }
     if !esters.is_empty() {
-        let stem = out.strip_suffix("ic acid").map(|h| format!("{h}ate")).or_else(|| out.strip_suffix("ous acid").map(|h| format!("{h}ite")))?;
+        let amino = || {
+            let last = out.rsplit(|c: char| !c.is_ascii_lowercase()).next().unwrap_or("");
+            // ("N-acetylglycine")
+            let last = last.strip_prefix("acetyl").or_else(|| last.strip_prefix("benzoyl")).or_else(|| last.strip_prefix("methyl")).unwrap_or(last);
+            let known = ["glycine", "alanine", "valine", "leucine", "isoleucine", "proline", "phenylalanine", "tyrosine", "serine", "threonine", "cysteine", "methionine", "lysine", "arginine", "histidine"];
+            (known.contains(&last) && !crate::smallacids::off()).then(|| format!("{}ate", &out[..out.len() - 1])).or_else(|| (last == "tryptophan" && !crate::smallacids::off()).then(|| format!("{out}ate")))
+        };
+        // ("4,4'-Methylenedi(benzoic acid)" from "Benzoic acid, 4,4'-methylenebis-".)
+        let in_marks = || out.strip_suffix("ic acid)").filter(|_| !crate::smallacids::off()).map(|h| format!("{h}ate)"));
+        let stem = out.strip_suffix("ic acid").map(|h| format!("{h}ate")).or_else(in_marks).or_else(|| out.strip_suffix("ous acid").map(|h| format!("{h}ite"))).or_else(amino)?;
+        // ("diphosphoric acid": its ion is the diphosphate.)
+        let stem = match stem.strip_suffix("phosphorate").filter(|h| ["di", "tri", "pyro", "tripoly"].contains(h) || h.is_empty() && !crate::smallacids::off()) {
+            Some(h) => format!("{h}phosphate"),
+            None if stem == "phosphorite" && !crate::smallacids::off() => "phosphite".to_string(),
+            None => stem,
+        };
+        // (An index says a salt apart, so an acid with fewer groups than hydrogen atoms keeps the
+        // rest of these: "Phosphoric acid, diethyl ester".)
+        // (Only the groups of the parent count: "Acetic acid, phosphono-, ethyl ester".)
+        let named: usize = esters.iter().map(|e| groups_of_ester(e)).sum();
+        let salt = tail.ends_with(" salt") || tail.ends_with("hydrate") && tail.contains(" salt ");
+        let whole = if crate::smallacids::off() { AcidHydrogens::default() } else { acid_hydrogens(&out) };
+        // (All groups of two acids joined: "Benzoic acid, 4,4'-oxybis-, 1,1'-diethyl ester".)
+        let alone = if prefix.is_empty() || whole.n == 0 || out.ends_with(')') { whole } else { acid_hydrogens(&parent) };
+        let (all, alike) = if alone.n > 0 && alone.n < whole.n { (alone.n, alone.centres == 1) } else { (whole.n, whole.alike) };
+        let left = if salt { 0 } else { all.saturating_sub(named) };
+        // ("1,4-dimethyl ester" of a diacid: all its groups. Of an acid with more of them, the numbers
+        // say which ones.)
+        if let ([e], true) = (&mut esters[..], left == 0) {
+            if let Some((at, rest)) = acid_place(e).filter(|x| x.0.contains(',') && several_groups(x.1) == Some(x.0.split(',').count())) {
+                if all == 0 || at.split(',').count() == all {
+                    *e = rest.to_string();
+                }
+            }
+        }
+        let hydrogen = ["", "hydrogen ", "dihydrogen ", "trihydrogen ", "tetrahydrogen "].get(left)?;
+        if left > 0 || salt && all > named {
+            for e in &mut esters {
+                *e = e.strip_prefix("mono").map_or(e.as_str(), |r| r.trim_start_matches('-')).to_string();
+            }
+            // ("1-ethyl ester" of an acid whose groups are alike: the number says nothing. Of one whose
+            // groups are not, it is needed: "monomethyl ester" of itaconic acid says no one compound.)
+            if alike {
+                // ("Dimethyl ester" of an acid with four carboxy groups: which two?)
+                if whole.carbon && named > 1 && left > 1 && !esters.iter().all(|e| crate::phosphorus::split_words(e).iter().all(|w| acid_place(w).is_some())) {
+                    return None;
+                }
+                if let ([e], 1) = (&mut esters[..], named) {
+                    if let Some(rest) = acid_place(e).filter(|x| x.0 == "1").map(|x| x.1.to_string()) {
+                        *e = rest;
+                    }
+                }
+            } else if whole.carbon && !esters.iter().all(|e| crate::phosphorus::split_words(e).iter().all(|w| acid_place(w).is_some())) {
+                return None;
+            }
+        }
         // The descriptor stands before the acid, after the ester's groups.
-        out = format!("{} {stem}", esters.join(" "));
+        // ("Phosphorous acid, diethyl ester" is the diester that has its hydrogen atom on phosphorus.)
+        let hydrogen = if stem == "phosphite" && named == 2 { "" } else { hydrogen };
+        out = format!("{} {hydrogen}{stem}", esters.join(" "));
+        // ("Phosphoric acid, diethyl ester, calcium salt (2:1)": "calcium diethyl phosphate".)
+        if let Some((metal, _)) = &ion {
+            return Some(format!("{metal} {out}{last_word}"));
+        }
+    }
+    // ("2,4-Decadienoic acid, ethyl ester, (E,Z)-")
+    if let Some(n) = crate::readstereo::polyene(&out, &|n| crate::names::name_to_structure(n)) {
+        out = n;
     }
     Some(format!("{out}{tail}"))
 }

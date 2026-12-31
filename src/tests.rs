@@ -3864,7 +3864,7 @@ fn acid_groups_of_the_oxoacids_as_prefixes() {
         ("P(Br)(Br)(=O)CCP(=O)(Cl)Cl", "(2-phosphorodibromidoylethyl)phosphonic dichloride"),
         ("P(=O)(Cl)(Cl)O", "phosphorodichloridic acid"),
         ("P(=O)(N)(Cl)O", "phosphoramidochloridic acid"),
-        ("P(=S)(Cl)(Cl)O", "phosphorodichloridothioic acid"),
+        ("P(=S)(Cl)(Cl)O", "phosphorodichloridothioic O-acid"),
     ] {
         let d = crate::formats::parse_smiles(smi).unwrap();
         let got = crate::names::structure_names(&d);
@@ -5202,9 +5202,9 @@ fn nitrogen_and_phosphorus_of_p_68_3() {
         ("C[Si](C)=S", "dimethylsilanethione"),
         ("COP(OC)(OC)(OC)OC", "pentamethoxy-λ⁵-phosphane"),
         ("CP(C)(=S)c1ccc(C(O)=O)cc1", "4-(dimethylphosphinothioyl)benzoic acid"),
-        ("CP(C)(=O)CCO", "2-(dimethylphosphinoyl)ethan-1-ol"),
+        ("CP(C)(=O)CCO", "(2-hydroxyethyl)di(methyl)-λ⁵-phosphanone"),
         ("COP(=O)(OC)CC(O)=O", "(dimethoxyphosphoryl)acetic acid"),
-        ("CC(C)(C)P(=O)(CO)C(C)(C)C", "(di-tert-butylphosphinoyl)methanol"),
+        ("CC(C)(C)P(=O)(CO)C(C)(C)C", "di-tert-butyl(hydroxymethyl)-λ⁵-phosphanone"),
         ("[SbH2]c1ccc([AsH2])cc1", "(4-stibanylphenyl)arsane"),
         ("NC(=O)NNCCC(O)=O", "3-(2-carbamoylhydrazin-1-yl)propanoic acid"),
         ("N=Nc1ccc(C(O)=O)cc1N=N", "3,4-bis(diazenyl)benzoic acid"),
@@ -5506,9 +5506,9 @@ fn oxoacids_of_phosphorus_arsenic_and_boron() {
         ("C(C)P(O)(=O)CC", "diethylphosphinic acid"),
         ("c1ccccc1P(O)O", "phenylphosphonous acid"),
         ("C1(=CC=CC=C1)P(S)C1=CC=CC=C1", "diphenylphosphinothious acid"),
-        ("CP(O)(O)=S", "methylphosphonothioic acid"),
+        ("CP(O)(O)=S", "methylphosphonothioic O,O-acid"),
         ("C(C)P(=S)(S)CC", "diethylphosphinodithioic acid"),
-        ("CP(O)(=[Se])C", "dimethylphosphinoselenoic acid"),
+        ("CP(O)(=[Se])C", "dimethylphosphinoselenoic O-acid"),
         ("C1(=CC=CC=C1)P(O)(=O)Cl", "phenylphosphonochloridic acid"),
         ("CP(O)(=O)OC#N", "methylphosphonocyanatidic acid"),
         ("C1(=CC=CC=C1)P(O)#N", "phenylphosphononitridic acid"),
@@ -8513,9 +8513,9 @@ fn descriptors_stay_when_a_name_is_rewritten() {
         ("(S)-2-(benzyloxymethyl)oxirane", "(S)-[(benzyloxy)methyl]oxirane"),
         ("(4R,6R)-6-acetoxymethyl-2,2-dimethyl-4-(2-hydroxyethyl)-1,3-dioxane", "[(4R,6R)-6-(2-hydroxyethyl)-2,2-dimethyl-1,3-dioxan-4-yl]methyl acetate"),
         ("(2S,3R)-3-ethoxymethoxybutan-2-ol", "(2S,3R)-3-(ethoxymethoxy)butan-2-ol"),
-        ("diethyl (2E,2′E)-3,3′-(1,4-phenylene)bis(prop-2-enoate)", "ethyl (2E)-3-{4-[(1E)-3-ethoxy-3-oxoprop-1-en-1-yl]phenyl}prop-2-enoate"),
-        ("dimethyl (2S,2′S)-3,3′-oxybis(2-methylpropanoate)", "methyl (2S)-3-[(2S)-3-methoxy-2-methyl-3-oxopropoxy]-2-methylpropanoate"),
-        ("diethyl (2E,2′E)-4,4′-{[(1R,2S)-cyclohexane-1,2-diyl]bis(oxy)}bis(but-2-enoate)", "ethyl (2E)-4-{[(1R,2S)-2-{[(2E)-4-ethoxy-4-oxobut-2-en-1-yl]oxy}cyclohexyl]oxy}but-2-enoate"),
+        ("diethyl (2E,2′E)-3,3′-(1,4-phenylene)bis(prop-2-enoate)", "diethyl (2E,2′E)-3,3′-(1,4-phenylene)di(prop-2-enoate)"),
+        ("dimethyl (2S,2′S)-3,3′-oxybis(2-methylpropanoate)", "dimethyl (2S,2′S)-3,3′-oxybis(2-methylpropanoate)"),
+        ("diethyl (2E,2′E)-4,4′-{[(1R,2S)-cyclohexane-1,2-diyl]bis(oxy)}bis(but-2-enoate)", "diethyl (2E,2′E)-4,4′-{[(1R,2S)-cyclohexane-1,2-diyl]bis(oxy)}di(but-2-enoate)"),
         ("(1R,1′R,2R,2′R)-N1,N1′-(2,2-dimethylpropane-1,3-diyl)bis(1,2-diphenylethane-1,2-diamine)", "N¹,N³-bis[(1R,2R)-2-amino-1,2-diphenylethyl]-2,2-dimethylpropane-1,3-diamine"),
     ] {
         let d = crate::names::name_to_structure(name).unwrap_or_else(|| panic!("{name} is not read"));
@@ -8530,7 +8530,7 @@ fn counted_groups_and_one_word_esters() {
         ("1,2-disulfanylethane", "ethane-1,2-dithiol"),
         ("2,3-disulfanylbutanedioic acid", "2,3-bis(sulfanyl)butanedioic acid"),
         ("1,2-diphosphanylbenzene", "(1,2-phenylene)bis(phosphane)"),
-        ("1,1-disilanylethane", "(1-silylethyl)silane"),
+        ("1,1-disilanylethane", "(ethane-1,1-diyl)bis(silane)"),
         ("4-disulfanylbenzoic acid", "4-disulfanylbenzoic acid"),
         ("ethylacetate", "ethyl acetate"),
         ("methylbenzoate", "methyl benzoate"),
@@ -8856,7 +8856,7 @@ fn names_of_published_compound_classes() {
         ("OI1OC(C2=C1C=CC=C2)=O", "1-hydroxy-1λ³,2-benziodoxol-3(1H)-one"),
         ("CC(=O)NSc1ccccc1", "N-(phenylsulfanyl)acetamide"),
         // 0.0.30.
-        ("BrC=1C=C(C=CC1)N(P(C1=CC=CC=C1)C1=CC=CC=C1)P(C1=CC=CC=C1)C1=CC=CC=C1", "1-[bis(diphenylphosphanyl)amino]-3-bromobenzene"),
+        ("BrC=1C=C(C=CC1)N(P(C1=CC=CC=C1)C1=CC=CC=C1)P(C1=CC=CC=C1)C1=CC=CC=C1", "N-(3-bromophenyl)-N-(diphenylphosphanyl)-P,P-diphenylphosphinous amide"),
         ("CC(=CCOP(=O)(OC1=CC=CC=C1)N[C@@H](C)C(=O)OC)C", "methyl (2S)-2-({[(3-methylbut-2-en-1-yl)oxy](phenoxy)phosphoryl}amino)propanoate"),
         ("OP(O)(O)=O", "phosphoric acid"),
         ("CCCCCCCCCCCCCCCCCCCCCC(=O)O", "docosanoic acid"),
@@ -8872,7 +8872,7 @@ fn names_of_published_compound_classes() {
         // The hydrazine is the parent, benzene being a carbocycle (P-44.1.2.2); the PIN
         // "benzenesulfonohydrazide" needs a suffix the namer has not got yet.
         ("NNS(=O)(=O)c1ccccc1", "benzenesulfonohydrazide"),
-        ("CS(C)(=O)=CC(=O)c1ccccc1", "2-[dimethyl(oxo)-λ⁶-sulfanylidene]-1-phenylethan-1-one"),
+        ("CS(C)(=O)=CC(=O)c1ccccc1", "dimethyl(2-oxo-2-phenylethylidene)-λ⁶-sulfanone"),
         ("OC(=O)CCC(=NS(=O)(=O)C)C", "4-[(methanesulfonyl)imino]pentanoic acid"),
         ("c1ccccc1Cn1cc(CCC)c(I)n1", "1-benzyl-3-iodo-4-propyl-1H-pyrazole"),
         ("c1ccccc1[Te](Cl)(Cl)Cl", "trichloro(phenyl)-λ⁴-tellane"),
@@ -8888,7 +8888,7 @@ fn names_of_published_compound_classes() {
         ("CCOP(OCC)OCC", "triethyl phosphite"),
         ("c1ccccc1P(c1ccccc1)(c1ccccc1)=NC(=O)c1ccccc1", "N-(triphenyl-λ⁵-phosphanylidene)benzamide"),
         ("CCOP(=Nc1ccccc1)(OCC)OCC", "triethyl N-phenylphosphorimidate"),
-        ("CCOP(=S)(OCC)[Se]c1ccccc1", "O,O-diethyl Se-phenyl phosphorothioselenoate"),
+        ("CCOP(=S)(OCC)[Se]c1ccccc1", "O,O-diethyl Se-phenyl phosphoroselenothioate"),
         ("[I-].CCCCC[S+]1CCCC1", "1-pentylthiolan-1-ium iodide"),
         ("c1ccc2[s+]c3ccccc3nc2c1.[Cl-]", "5\u{3bb}\u{2074}-phenothiazin-5-ylium chloride"),
         ("CNC(C)NCC", "N-ethyl-N′-methylethane-1,1-diamine"),
@@ -9948,7 +9948,7 @@ fn names_fixed_after_the_new_structures_check() {
         // The oxygen a chain heteroatom carries takes the "one" suffix, and the mark its bonding
         // number asks for, not the class term "oxide" (P-64.4.1).
         ("CC(C)[PH2]=O", "(propan-2-yl)-λ⁵-phosphanone"),
-        ("[PH2](=O)CC(O)CN", "1-amino-3-phosphinoylpropan-2-ol"),
+        ("[PH2](=O)CC(O)CN", "(3-amino-2-hydroxypropyl)-λ⁵-phosphanone"),
         ("c1ccccc1[As](O)(O)=O", "phenylarsonic acid"),
         ("CS(=O)[O-].[Na+]", "sodium methanesulfinate"),
         ("CS(=O)(=NC(C)=O)c1ccccc1", "N-[methyl(oxo)(phenyl)-λ⁶-sulfanylidene]acetamide"),
@@ -9956,7 +9956,7 @@ fn names_fixed_after_the_new_structures_check() {
         ("CN=S(=O)(CC(C)C)c1ccccc1", "(N,2-dimethylpropane-1-sulfonimidoyl)benzene"),
         ("N#CC(=S)Nc1cccc(C(=O)OCC)c1", "ethyl 3-(carbonocyanidothioylamino)benzoate"),
         ("C12(CC3CC(CC(C1)C3)C2)OSC(C(F)F)(F)F", "1-{[(1,1,2,2-tetrafluoroethyl)sulfanyl]oxy}adamantane"),
-        ("c1ccccc1C(c1ccccc1)(c1ccccc1)OOC(c1ccccc1)(c1ccccc1)c1ccccc1", "{diphenyl[(triphenylmethyl)peroxy]methyl}benzene"),
+        ("c1ccccc1C(c1ccccc1)(c1ccccc1)OOC(c1ccccc1)(c1ccccc1)c1ccccc1", "1,1′,1″-{[(triphenylmethyl)peroxy]methanetriyl}tribenzene"),
         ("C1C[BH-]2CCCC12", "1-borabicyclo[3.2.0]heptan-1-uide"),
         ("[13CH3]OC", "methoxy(¹³C)methane"),
         ("[11CH3]Oc1ccccc1", "(¹¹C)methoxybenzene"),
@@ -10396,7 +10396,7 @@ fn borane_parents_boron_rings_and_hydride_amines() {
         ("COB(OC)OC", "trimethyl borate"),
         ("CCOB(OC)OC", "ethyl dimethyl borate"),
         ("c1ccccc1OB(Oc1ccccc1)Oc1ccccc1", "triphenyl borate"),
-        ("CB(C)OCCOB(C)C", "2-[(dimethylboranyl)oxy]ethyl dimethylborinate"),
+        ("CB(C)OCCOB(C)C", "ethane-1,2-diyl bis(dimethylborinate)"),
         // Boron takes a ring double bond, so a saturated ring boron is said (P-68.1.1.3).
         ("B1C=CC=CC=C1", "1H-borepine"),
         ("B1C=CC=C1", "1H-borole"),
@@ -10420,8 +10420,8 @@ fn borane_parents_boron_rings_and_hydride_amines() {
         // A boron that took a hydride ion (P-72.3, P-74).
         ("CO[B-]1(C=C(C2=C1C=CC=C2)C)C", "1-methoxy-1,3-dimethyl-1H-1-benzoborol-1-uide"),
         ("F[B-]1(F)Oc2ccccc2C=[N+]1c1ccccc1", "2,2-difluoro-3-phenyl-2H-1,3,2-benzoxazaborinin-3-ium-2-uide"),
-        // Beside a cation at a fusion atom the fusion name is not readable yet: von Baeyer.
-        ("C1(=CC=CC=C1)[B-]1(OC2=[N+](C=CC=C2)O1)C1=CC=CC=C1", "8,8-diphenyl-7,9-dioxa-1-aza-8-borabicyclo[4.3.0]nona-1,3,5-trien-1-ium-8-uide"),
+        // Beside a cation at a fusion atom, too.
+        ("C1(=CC=CC=C1)[B-]1(OC2=[N+](C=CC=C2)O1)C1=CC=CC=C1", "2,2-diphenyl-2H-[1,3,4,2]dioxazaborolo[4,5-a]pyridin-4-ium-2-uide"),
     ] {
         let d = formats::parse_smiles(smiles).unwrap();
         assert_eq!(names::structure_names(&d).0.as_deref(), Some(want), "{smiles}");
@@ -12793,7 +12793,7 @@ fn names_in_common_use_are_read() {
         assert_eq!(name(common), name(systematic), "{common}");
     }
     // The configuration a class name states for its groups is drawn.
-    assert_eq!(name("(1R)-1-phenylethyl diphosphate"), "[(1R)-1-{[oxido(phosphonatooxy)phosphoryl]oxy}ethyl]benzene");
+    assert_eq!(name("(1R)-1-phenylethyl diphosphate"), "(1R)-1-phenylethyl diphosphate");
     assert_eq!(name("[(2R,3S)-3-hydroxyoxolan-2-yl]methyl phenyl sulfide"), "(2R,3S)-2-[(phenylsulfanyl)methyl]oxolan-3-ol");
     // The rings whose names have "phosphino" in them are no phosphino groups.
     assert_eq!(name("isophosphinoline"), "isophosphinoline");
@@ -12915,7 +12915,7 @@ fn phosphorus_names_of_papers() {
         ("1,2-phenylenebis(diphenylphosphine)", "(1,2-phenylene)bis(diphenylphosphane)"),
         ("(4-bromobutyl)triphenylphosphonium bromide", "(4-bromobutyl)tri(phenyl)phosphanium bromide"),
         ("1-butyl-1-ethylphospholanium iodide", "1-butyl-1-ethylphospholan-1-ium iodide"),
-        ("[(propylimino)bis(methylene)]bis(phosphonic acid)", "{[(phosphonomethyl)(propyl)amino]methyl}phosphonic acid"),
+        ("[(propylimino)bis(methylene)]bis(phosphonic acid)", "[(propylazanediyl)bis(methylene)]bis(phosphonic acid)"),
         ("3-chloro-2,2-diphenyl-1-oxa-2-phosphoniaspiro[4.4]non-3-ene chloride", "3-chloro-2,2-diphenyl-1-oxa-2-phosphaspiro[4.4]non-3-en-2-ium chloride"),
         // The rings of the groups and the ring they stand on keep apart.
         ("hexaphenoxycyclotriphosphazene", "2,2,4,4,6,6-hexaphenoxy-1,3,5,2λ⁵,4λ⁵,6λ⁵-triazatriphosphinine"),
@@ -14131,7 +14131,7 @@ fn spellings_the_check_of_0_0_195_found_unread() {
         ("benzamidinium chloride", "benzenecarboximidamidium chloride"),
         ("(1R,2S,5R)-2-isopropyl-5-methylcyclohexyl β-D-glucopyranoside", "(2R,3S,4S,5R,6R)-2-(hydroxymethyl)-6-{[(1R,2S,5R)-5-methyl-2-(propan-2-yl)cyclohexyl]oxy}oxane-3,4,5-triol"),
         ("(2S)-2,3-dihydroxypropyl β-D-galactopyranoside", "(2R,3R,4S,5R,6R)-2-[(2S)-2,3-dihydroxypropoxy]-6-(hydroxymethyl)oxane-3,4,5-triol"),
-        ("ethane-1,2-diyl bis(dihydrogen phosphate)", "[ethane-1,2-diylbis(oxy)]bis(phosphonic acid)"),
+        ("ethane-1,2-diyl bis(dihydrogen phosphate)", "ethane-1,2-diyl bis(dihydrogen phosphate)"),
         ("(1-13C)acetophenone", "1-phenyl(1-¹³C)ethan-1-one"),
         ("(R,R)-(ethane-1,2-diyl)bis[(2-methoxyphenyl)(phenyl)phosphane]", "(ethane-1,2-diyl)bis[(R)-(2-methoxyphenyl)(phenyl)phosphane]"),
         ("bis[4-(dimethylamino)pyridin-1-ium] sulfate", "bis[4-(dimethylamino)pyridin-1-ium] sulfate"),

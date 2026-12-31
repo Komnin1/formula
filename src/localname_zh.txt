@@ -796,7 +796,9 @@ arsonic acid | 胂酸
 arsinic acid | 次胂酸
 diphosphoric acid | 焦磷酸
 arsenic acid | 砷酸
+arsoric acid | 砷酸
 arsenous acid | 亚砷酸
+arsorous acid | 亚砷酸
 carbonic acid | 碳酸
 cyanic acid | 氰酸
 isocyanic acid | 异氰酸

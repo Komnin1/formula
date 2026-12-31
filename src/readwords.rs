@@ -318,6 +318,19 @@ const WORDS: &[(&str, &str)] = &[
     ("hydrochloride salt", "hydrochloride"),
     ("hydrobromide salt", "hydrobromide"),
     (" hcl salt", " hydrochloride"),
+    // "trimethylsulfoxonium iodide", "trimethyloxosulfonium iodide".
+    ("(oxo)sulfonium", "(oxo)-λ4-sulfanium"),
+    ("oxosulfonium", "(oxo)-λ4-sulfanium"),
+    ("sulfoxonium", "(oxo)-λ4-sulfanium"),
+    ("selenoxonium", "(oxo)-λ4-selanium"),
+    ("telluroxonium", "(oxo)-λ4-tellanium"),
+    // The older words of the acids of arsenic and antimony ("triethyl arsenite").
+    (" orthoarsenate", " arsorate"),
+    (" orthoarsenite", " arsorite"),
+    (" arsenate", " arsorate"),
+    (" arsenite", " arsorite"),
+    (" antimonate", " stiborate"),
+    (" antimonite", " stiborite"),
     // Acids of sulfur and phosphorus under their usual names.
     ("sulfamic acid", "sulfuramidic acid"),
     ("sulfamate", "sulfuramidate"),
@@ -329,6 +342,7 @@ const WORDS: &[(&str, &str)] = &[
     ("vinylsulfonyl fluoride", "ethenesulfonyl fluoride"),
     ("-λ5-phosphorane", "-λ5-phosphane"),
     ("phosphoranylidene", "-λ5-phosphanylidene"),
+    ("phosphoranyl", "-λ5-phosphanyl"),
     ("phosphorane", "-λ5-phosphane"),
     ("pentafluorosulfanyl", "pentafluoro-λ6-sulfanyl"),
     ("pentafluorothio", "pentafluoro-λ6-sulfanyl"),
@@ -1137,6 +1151,7 @@ const OMP: &[(&str, &str)] = &[
     ("tolunitrile", "{}-methylbenzonitrile"),
     ("toluenethiol", "{}-methylbenzenethiol"),
     ("toluenesulfon", "{}-methylbenzenesulfon"),
+    ("toluenesulfin", "{}-methylbenzenesulfin"),
     ("coumaric acid", "3-({}-hydroxyphenyl)prop-2-enoic acid"),
     ("coumarate", "3-({}-hydroxyphenyl)prop-2-enoate"),
     ("anisaldehyde", "{}-methoxybenzaldehyde"),
@@ -2220,10 +2235,17 @@ pub(crate) fn before(name: &str) -> Option<String> {
 }
 
 fn before_plain(name: &str) -> Option<String> {
+    // Suffixes behind an unsaturated chain or ring whose one number is that of the double bond:
+    // "2-propenethiol", "2-propenesulfonic acid", "allyl 2-propenethiosulfinate".
+    const ON_SULFUR: &[(&str, &str)] = &[
+        ("ethiol", "e-1-thiol"), ("eselenol", "e-1-selenol"), ("esulfonic acid", "e-1-sulfonic acid"), ("esulfonate", "e-1-sulfonate"), ("esulfonyl", "e-1-sulfonyl"), ("esulfonamide", "e-1-sulfonamide"),
+        ("esulfinic acid", "e-1-sulfinic acid"), ("esulfinate", "e-1-sulfinate"), ("esulfinyl", "e-1-sulfinyl"), ("ethiosulfinate", "e-1-thiosulfinate"), ("ethiosulfonate", "e-1-thiosulfonate"),
+        ("esulfinothioate", "e-1-sulfinothioate"), ("esulfonothioate", "e-1-sulfonothioate"),
+    ];
     if let Some(new) = crate::oldpairs::plain(name) {
         return Some(new);
     }
-    const STEMS: [&str; 12] = ["undec", "dodec", "tridec", "tetradec", "prop", "but", "pent", "hex", "hept", "oct", "non", "dec"];
+    const STEMS: [&str; 21] = ["undec", "dodec", "tridec", "tetradec", "pentadec", "hexadec", "heptadec", "octadec", "nonadec", "eicos", "icos", "docos", "tetracos", "prop", "but", "pent", "hex", "hept", "oct", "non", "dec"];
     // Two rings with a double bond each, which are no biphenyl.
     let bare: String = name.trim().to_ascii_lowercase().replace('′', "'");
     if let Some(n) = ["cyclopent", "cyclohex", "cyclohept"].iter().find(|c| [format!("1,1'-bi({c}ene)"), format!("1,1'-bi{c}ene"), format!("bi({c}ene)"), format!("1,1'-bi({c}-1-ene)"), format!("1,1'-bi{c}yl-1,1'-diene"), format!("1,1'-di{c}enyl")].contains(&bare)) {
@@ -2243,7 +2265,7 @@ fn before_plain(name: &str) -> Option<String> {
     if ascii == "hydrazin-1-ylium" {
         return Some("hydrazinylium".into());
     }
-    if let Some(new) = crate::oldwords::first(name).or_else(|| phosphino_groups(name)).or_else(|| ring_methyl(name)).or_else(|| ethyl_places(name)).or_else(|| crate::readmarks::said(name)) {
+    if let Some(new) = crate::oldwords::first(name).or_else(|| phosphino_groups(name)).or_else(|| crate::oldphosphorus::onium_groups(name)).or_else(|| ring_methyl(name)).or_else(|| ethyl_places(name)).or_else(|| crate::readmarks::said(name)) {
         return Some(new);
     }
     let mut out = name.to_string();
@@ -2271,7 +2293,7 @@ fn before_plain(name: &str) -> Option<String> {
                 Some(t) => ("cyclo", t),
                 None => ("", text),
             };
-            let mult = ["", "", "di", "tri", "tetra"].get(n).copied().unwrap_or("");
+            let mult = ["", "", "di", "tri", "tetra", "penta", "hexa"].get(n).copied().unwrap_or("");
             if mult.is_empty() {
                 continue;
             }
@@ -2282,7 +2304,9 @@ fn before_plain(name: &str) -> Option<String> {
             let used = cyclo.len() + stem.len() + 1 + mult.len() + 2;
             let tail = &text[used..];
             let ends: &[(&str, &str)] = if cyclo.is_empty() { &[("ol", "-1-ol"), ("amine", "-1-amine")] } else { &[("ol", "-1-ol"), ("one", "-1-one"), ("amine", "-1-amine")] };
-            let (cut, suffix) = ends.iter().find(|(e, _)| tail.strip_prefix(e).is_some_and(|t| !t.starts_with(|c: char| c.is_ascii_alphabetic()))).map_or((0, ""), |(e, x)| (e.len(), *x));
+            let (cut, suffix) = ends.iter().chain(ON_SULFUR).find(|(e, _)| tail.strip_prefix(e).is_some_and(|t| !t.starts_with(|c: char| c.is_ascii_alphabetic()))).map_or((0, ""), |(e, x)| (e.len(), *x));
+            // ("Eicosa" is written "icosa" now.)
+            let stem = if stem == "eicos" { "icos" } else { stem };
             hit = Some((i, j + 1 + used + cut, format!("{cyclo}{stem}a-{}-{mult}{bond}{suffix}", &low[i..j])));
             break;
         }
@@ -2313,8 +2337,9 @@ fn before_plain(name: &str) -> Option<String> {
             } else {
                 &[("ol", "-1-ol"), ("one", "-1-one"), ("amine", "-1-amine")]
             };
-            let Some((suffix, new_suffix)) = ends.iter().find(|(e, _)| tail.strip_prefix(e).is_some_and(|t| !t.starts_with(|c: char| c.is_ascii_alphabetic()))) else { continue };
+            let Some((suffix, new_suffix)) = ends.iter().chain(ON_SULFUR).find(|(e, _)| tail.strip_prefix(e).is_some_and(|t| !t.starts_with(|c: char| c.is_ascii_alphabetic()))) else { continue };
             let end = j + 1 + cyclo.len() + stem.len() + 2 + suffix.len();
+            let stem = if *stem == "eicos" { "icos" } else { stem };
             hit = Some((i, end, format!("{cyclo}{stem}-{}-{bond}{new_suffix}", &low[i..j])));
             break;
         }
@@ -4071,6 +4096,11 @@ pub(crate) fn cyclic_ester(name: &str) -> Option<Doc> {
         ("phosphate", [w]) => format!("P%91%92(=O)O{}", one(w)?),
         ("phosphite", [_]) if hydrogen => "P%91%92O".to_string(),
         ("phosphite", [w]) => format!("P%91%92O{}", one(w)?),
+        ("phosphorochloridate", []) => "P%91%92(=O)Cl".to_string(),
+        ("phosphorofluoridate", []) => "P%91%92(=O)F".to_string(),
+        ("phosphorobromidate", []) => "P%91%92(=O)Br".to_string(),
+        ("phosphorochloridite", []) => "P%91%92Cl".to_string(),
+        ("phosphorochloridothioate", []) => "P%91%92(=S)Cl".to_string(),
         (w, []) => {
             let (acid, open) = [("phosphonate", "P%91%92(=O)"), ("phosphonite", "P%91%92"), ("boronate", "B%91%92")].into_iter().find(|(e, _)| w.len() > e.len() && w.ends_with(e))?;
             format!("{open}{}", one(&w[..w.len() - acid.len()])?)

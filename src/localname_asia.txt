@@ -795,7 +795,9 @@ arsonic acid | アルソン酸 | 아손산
 arsinic acid | アルシン酸 | 아신산
 diphosphoric acid | 二リン酸 | 이인산
 arsenic acid | ヒ酸 | 비소산
+arsoric acid | ヒ酸 | 비소산
 arsenous acid | 亜ヒ酸 | 아비소산
+arsorous acid | 亜ヒ酸 | 아비소산
 carbonic acid | 炭酸 | 탄산
 cyanic acid | シアン酸 | 사이안산
 isocyanic acid | イソシアン酸 | 아이소사이안산

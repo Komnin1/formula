@@ -228,9 +228,10 @@ pub fn names(g: Option<&'static Grammar>, name: impl Fn() -> (Option<String>, Op
     let Some(g) = g else { return name() };
     let english = std::cell::Cell::new(false);
     let first = names_in(g, &name, &english);
-    // A class the language has no word for ("diphenylphosphinous hydrazide"): the name without
-    // it, where the language can write that one.
-    if english.get() && first.0.as_deref().is_some_and(crate::smallacids::newer) {
+    // A class or a form of name the language has no words for ("diphenylphosphinous hydrazide",
+    // "(triphenylphosphaniumyl)ethan-1-ide"): the name without it, where the language can write
+    // that one.
+    if english.get() && first.0.is_some() && !crate::smallacids::off() {
         english.set(false);
         let second = crate::smallacids::without(|| names_in(g, &name, &english));
         if !english.get() && second.0.is_some() {

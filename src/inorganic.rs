@@ -37,8 +37,9 @@ pub const NAMES: &[(&str, &str)] = &[
     ("phosphorous acid", "OP(O)O"),
     ("phosphinic acid", "O[PH2]=O"),
     ("diphosphoric acid", "OP(=O)(O)OP(=O)(O)O"),
-    ("arsenic acid", "O[As](=O)(O)O"),
-    ("arsenous acid", "O[As](O)O"),
+    // "arsoric acid" and "arsorous acid" are the names of P-67.1.1.1; the older ones are read.
+    ("arsoric acid", "O[As](=O)(O)O"),
+    ("arsorous acid", "O[As](O)O"),
     // "phosphane" is the PIN (P-21.1.1); "phosphine" stays for the reader.
     ("phosphane", "P"),
     ("phosphine", "P"),
@@ -116,6 +117,14 @@ pub const NAMES: &[(&str, &str)] = &[
 pub const READ: &[(&str, &str)] = &[
     ("stibine", "[SbH3]"),
     ("bismuthine", "[BiH3]"),
+    // The older names of the acids of arsenic and antimony (P-67.1.1.1).
+    ("arsenic acid", "O[As](=O)(O)O"),
+    ("orthoarsenic acid", "O[As](=O)(O)O"),
+    ("arsenous acid", "O[As](O)O"),
+    ("arsenious acid", "O[As](O)O"),
+    ("orthoarsenous acid", "O[As](O)O"),
+    ("antimonic acid", "O[Sb](=O)(O)O"),
+    ("antimonous acid", "O[Sb](O)O"),
     // The dioxide and trioxide of thiourea, by their usual names.
     ("aminoiminomethanesulfinic acid", "NC(=N)S(=O)O"),
     ("formamidinesulfinic acid", "NC(=N)S(=O)O"),
@@ -202,8 +211,8 @@ pub const WRITTEN: &[(&str, &str)] = &[
     ("H3PO3", "phosphonic acid"),
     ("H3PO2", "phosphinic acid"),
     ("H4P2O7", "diphosphoric acid"),
-    ("H3AsO4", "arsenic acid"),
-    ("H3AsO3", "arsenous acid"),
+    ("H3AsO4", "arsoric acid"),
+    ("H3AsO3", "arsorous acid"),
     ("PH3", "phosphane"),
     ("AsH3", "arsane"),
     ("H2CO3", "carbonic acid"),

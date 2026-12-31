@@ -15,7 +15,7 @@ pub const COMMON: &[(&str, &str)] = &[
     ("nitric acid", "азотная кислота"), ("nitrous acid", "азотистая кислота"), ("hydrazoic acid", "азотистоводородная кислота"),
     ("hydroxylamine", "гидроксиламин"), ("phosphoric acid", "фосфорная кислота"), ("phosphonic acid", "фосфоновая кислота"),
     ("phosphorous acid", "фосфористая кислота"), ("phosphinic acid", "фосфиновая кислота"), ("diphosphoric acid", "дифосфорная кислота"),
-    ("arsenic acid", "мышьяковая кислота"), ("arsenous acid", "мышьяковистая кислота"), ("carbonic acid", "угольная кислота"),
+    ("arsenic acid", "мышьяковая кислота"), ("arsenous acid", "мышьяковистая кислота"), ("arsoric acid", "мышьяковая кислота"), ("arsorous acid", "мышьяковистая кислота"), ("carbonic acid", "угольная кислота"),
     ("cyanic acid", "циановая кислота"), ("isocyanic acid", "изоциановая кислота"), ("thiocyanic acid", "тиоциановая кислота"),
     ("phosgene", "фосген"), ("hypochlorous acid", "хлорноватистая кислота"), ("chlorous acid", "хлористая кислота"),
     ("chloric acid", "хлорноватая кислота"), ("perchloric acid", "хлорная кислота"), ("hypobromous acid", "бромноватистая кислота"),

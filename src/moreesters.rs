@@ -197,7 +197,7 @@ pub(crate) fn silicate_name(d: &Doc) -> Option<String> {
     if !plain(d) || crate::smallacids::off() {
         return None;
     }
-    let ether = |s: usize, o: usize| d.atoms[o].el == 8 && order(d, s, o) == 1;
+    let ether = |s: usize, o: usize| matches!(d.atoms[o].el, 8 | 16 | 34 | 52) && order(d, s, o) == 1;
     let sites: Vec<usize> = (0..d.atoms.len()).filter(|&s| d.atoms[s].el == 14 && !atom_in_ring(d, s) && d.neighbors(s).len() == 4 && d.neighbors(s).iter().all(|&o| ether(s, o))).collect();
     let [s] = sites[..] else { return None };
     let other = |i: usize| i != s && (matches!(d.atoms[i].el, 5 | 14 | 15 | 32 | 33 | 50 | 51 | 82) || matches!(d.atoms[i].el, 16 | 34 | 52) && d.neighbors(i).iter().any(|&o| order(d, i, o) == 2));
@@ -206,20 +206,117 @@ pub(crate) fn silicate_name(d: &Doc) -> Option<String> {
     }
     let mut groups = Vec::new();
     let mut hydrogens = 0;
+    let mut placed: Vec<(String, u8)> = Vec::new();
+    let mut acid: Vec<u8> = Vec::new();
     for o in d.neighbors(s) {
         match d.neighbors(o).into_iter().find(|&r| r != s) {
-            None => hydrogens += 1,
-            Some(r) if d.atoms[r].el == 6 && !acyl_like(d, r) => groups.push(group(d, o, r)?.0),
+            None => {
+                hydrogens += 1;
+                acid.push(d.atoms[o].el);
+            }
+            Some(r) if d.atoms[r].el == 6 && !acyl_like(d, r) => {
+                groups.push(group(d, o, r)?.0);
+                placed.push((groups[groups.len() - 1].clone(), d.atoms[o].el));
+            }
             Some(_) => return None,
         }
     }
     if groups.is_empty() {
         return None;
     }
+    let heavy: Vec<u8> = d.neighbors(s).into_iter().map(|o| d.atoms[o].el).filter(|e| *e != 8).collect();
+    if !heavy.is_empty() {
+        return thio_silicate_name(d, placed, acid, heavy);
+    }
     let cited = groups.iter().map(|g| cited_descriptors(g)).sum();
     let mut words = ester_words(groups);
     words.extend(["", "hydrogen", "dihydrogen", "trihydrogen"].get(hydrogens).filter(|w| !w.is_empty()).map(|w| w.to_string()));
     checked_class_name(d, format!("{} silicate", words.join(" ")), cited)
+}
+
+/// The esters of silicic acid with sulfur, selenium or tellurium in place of oxygen, which
+/// prefixes say (P-67.1.2.2): "O-ethyl S,S,S-trimethyl trithiosilicate", "tetramethyl
+/// tetrathiosilicate". The letters tell the atoms apart where they are not all of one element.
+fn thio_silicate_name(d: &Doc, placed: Vec<(String, u8)>, acid: Vec<u8>, heavy: Vec<u8>) -> Option<String> {
+    let symbol = |e: u8| crate::elements::symbol(e);
+    let marked = heavy.len() < 4 || heavy.iter().any(|e| *e != heavy[0]);
+    let mut prefix = String::new();
+    for (e, word) in [(34u8, "seleno"), (52, "telluro"), (16, "thio")] {
+        let k = heavy.iter().filter(|x| **x == e).count();
+        if k > 0 {
+            prefix.push_str(&format!("{}{word}", crate::rules::MULT.get(k)?));
+        }
+    }
+    let cited = placed.iter().map(|g| cited_descriptors(&g.0)).sum();
+    let mut groups: Vec<(String, Vec<u8>)> = Vec::new();
+    for (w, e) in placed {
+        match groups.iter_mut().find(|g| g.0 == w) {
+            Some(g) => g.1.push(e),
+            None => groups.push((w, vec![e])),
+        }
+    }
+    groups.sort_by(|a, b| crate::iupac::alpha_cmp(&a.0, &b.0));
+    let mut words = Vec::new();
+    for (w, mut on) in groups {
+        on.sort_unstable();
+        let word = ester_words(vec![w; on.len()]).join(" ");
+        words.push(if marked { format!("{}-{word}", on.iter().map(|&e| symbol(e)).collect::<Vec<_>>().join(",")) } else { word });
+    }
+    if !acid.is_empty() {
+        let word = ["", "hydrogen", "dihydrogen", "trihydrogen"].get(acid.len())?;
+        let mut on = acid.clone();
+        on.sort_unstable();
+        words.push(if on.iter().any(|e| *e != 8) && marked { format!("{}-{word}", on.iter().map(|&e| symbol(e)).collect::<Vec<_>>().join(",")) } else { word.to_string() });
+    }
+    checked_class_name(d, format!("{} {prefix}silicate", words.join(" ")), cited)
+}
+
+/// The structure of such a name.
+fn thio_silicate(words: &str, prefix: &str) -> Option<Doc> {
+    let mut rest = prefix;
+    let mut heavy: Vec<u8> = Vec::new();
+    while !rest.is_empty() {
+        let (e, k, len) = [(16u8, "thio"), (34, "seleno"), (52, "telluro")].iter().find_map(|(e, w)| (1..5).find_map(|k| rest.starts_with(&format!("{}{w}", crate::rules::MULT[k])).then(|| (*e, k, crate::rules::MULT[k].len() + w.len()))))?;
+        heavy.extend(std::iter::repeat_n(e, k));
+        rest = &rest[len..];
+    }
+    if heavy.is_empty() || heavy.len() > 4 {
+        return None;
+    }
+    let mut a = crate::formats::parse_smiles("O[Si](O)(O)O").ok()?;
+    let places: Vec<usize> = (0..a.atoms.len()).filter(|&o| a.atoms[o].el == 8).collect();
+    for (i, &e) in heavy.iter().enumerate() {
+        a.atoms[places[i]].el = e;
+    }
+    // Every word with the atoms its groups are on; without letters the atoms are all alike.
+    let mut open = places.clone();
+    let mut hydrogens = 0;
+    for w in words.split(' ') {
+        let (letters, word) = match w.split_once('-').filter(|(l, _)| l.split(',').all(|l| ["o", "s", "se", "te"].contains(&l))) {
+            Some((l, r)) => (l.split(',').map(|l| match l { "o" => 8u8, "s" => 16, "se" => 34, _ => 52 }).collect::<Vec<_>>(), r),
+            None => (Vec::new(), w),
+        };
+        if letters.is_empty() && heavy.len() < 4 && !word.ends_with("hydrogen") {
+            return None;
+        }
+        if let Some(k) = ["hydrogen", "dihydrogen", "trihydrogen"].iter().position(|h| *h == word) {
+            hydrogens += k + 1;
+            continue;
+        }
+        let (k, g, o) = group_of_word(word)?;
+        if !letters.is_empty() && letters.len() != k {
+            return None;
+        }
+        for i in 0..k {
+            let at = open.iter().position(|&p| letters.get(i).is_none_or(|e| a.atoms[p].el == *e))?;
+            let at = open.remove(at);
+            graft(&mut a, at, &g, o)?;
+        }
+    }
+    if open.len() != hydrogens || open.len() == 4 {
+        return None;
+    }
+    crate::formats::parse_smiles(&crate::formats::write_smiles(&a)).ok()
 }
 
 /// Esters of one carboxylic acid with two or more hydroxy groups on one silicon, germanium, tin
@@ -366,6 +463,9 @@ pub(crate) fn structure(name: &str) -> Option<Doc> {
     }
     if acid == "carbonoperoxoate" {
         return carbonoperoxoate_structure(words);
+    }
+    if let Some(prefix) = acid.strip_suffix("silicate").filter(|p| ["thio", "seleno", "telluro"].iter().any(|w| p.ends_with(w))) {
+        return thio_silicate(words, prefix);
     }
     let dicarbonate = acid.starts_with("2-") && acid.ends_with("dicarbonate");
     if !(acid.ends_with("silicate") || acid.ends_with("peroxoate") || dicarbonate) {

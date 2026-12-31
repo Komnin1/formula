@@ -1153,6 +1153,19 @@ pub fn write_smiles(d0: &Doc) -> String {
     write_smiles_with(d0, false, &HashMap::new()).0
 }
 
+thread_local! {
+    /// The atom the writer starts from, where one is asked for.
+    static ROOT: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+}
+
+/// SMILES that starts with the atom `root`, for a group to be put on another atom.
+pub(crate) fn write_smiles_from(d: &Doc, root: usize) -> String {
+    let before = ROOT.with(|r| r.replace(Some(root)));
+    let text = write_smiles(d);
+    ROOT.with(|r| r.set(before));
+    text
+}
+
 /// SMILES that states, with "/" and "\\", the configuration of each double bond the drawing
 /// shows as E or Z. A double bond drawn as unspecified gets no marks, which is what their absence
 /// means. This is the SMILES that leaves the program; the plain one is for its own workings, where
@@ -1415,7 +1428,8 @@ fn write_smiles_with(d0: &Doc, stereo: bool, chir: &HashMap<usize, &'static str>
         // double bonds.
         let dbl = |i: usize| d.bonds.iter().any(|b| b.order == 2 && (b.a == i || b.b == i));
         let near = |i: usize| dbl(i) || d.neighbors(i).into_iter().any(dbl);
-        let start = frag.iter().copied().min_by_key(|&i| (adj[i].len(), near(i))).unwrap();
+        let root = ROOT.with(|r| r.get());
+        let start = frag.iter().copied().min_by_key(|&i| (Some(i) != root, adj[i].len(), near(i))).unwrap();
         let mut visited = vec![false; d.atoms.len()];
         let mut tree_bond = vec![false; d.bonds.len()];
         // DFS to find tree edges.

@@ -100,7 +100,8 @@ const ANIONS: &[(&[&str], &str, i32)] = &[
     (&["sulfite", "sulphite"], "[O-]S(=O)[O-]", 2),
     (&["hydrogen sulfite", "hydrogensulfite", "bisulfite"], "OS(=O)[O-]", 1),
     (&["thiosulfate"], "[O-]S(=O)(=S)[O-]", 2),
-    (&["disulfite", "metabisulfite"], "[O-]S(=O)S(=O)(=O)[O-]", 2),
+    (&["hydrogen thiosulfate"], "O=S(=O)([O-])S", 1),
+    (&["disulfite", "metabisulfite", "pyrosulfite"], "[O-]S(=O)S(=O)(=O)[O-]", 2),
     (&["peroxydisulfate", "persulfate"], "[O-]S(=O)(=O)OOS(=O)(=O)[O-]", 2),
     (&["phosphate", "orthophosphate"], "[O-]P(=O)([O-])[O-]", 3),
     (&["hydrogen phosphate", "hydrogenphosphate"], "OP(=O)([O-])[O-]", 2),
@@ -156,8 +157,8 @@ const ANIONS: &[(&[&str], &str, i32)] = &[
     (&["molybdate"], "[O-][Mo](=O)(=O)[O-]", 2),
     (&["tungstate"], "[O-][W](=O)(=O)[O-]", 2),
     (&["vanadate", "orthovanadate"], "[O-][V](=O)([O-])[O-]", 3),
-    (&["arsenate"], "[O-][As](=O)([O-])[O-]", 3),
-    (&["arsenite"], "[O-][As]([O-])[O-]", 3),
+    (&["arsorate", "arsenate", "orthoarsenate"], "[O-][As](=O)([O-])[O-]", 3),
+    (&["arsorite", "arsenite", "orthoarsenite"], "[O-][As]([O-])[O-]", 3),
     (&["selenate"], "[O-][Se](=O)(=O)[O-]", 2),
     (&["selenite"], "[O-][Se](=O)[O-]", 2),
 ];
@@ -302,6 +303,48 @@ pub(crate) fn suffix_sites(name: &str, d: &Doc, sites: &[usize]) -> Option<Vec<u
     suffix_sites_with(name, d, sites, true)
 }
 
+/// The element an acid's or an anion's last word is built on, where it is an oxoacid of
+/// phosphorus, arsenic, antimony, boron or sulfur itself: "(2-carboxyethyl)(methyl)phosphinate",
+/// "phosphorothioic", "sulfate". ("phosphonoacetate" has that acid as a prefix.)
+fn oxoacid_element(word: &str) -> Option<u8> {
+    let word = word.trim_end_matches([')', ']', '}']);
+    let word = word.rsplit(|c: char| !c.is_ascii_alphabetic()).next()?;
+    let stem = ["ic", "ous", "ate", "ite"].iter().find_map(|e| word.strip_suffix(e))?;
+    const STEMS: [(&str, u8); 15] = [
+        ("phosphor", 15), ("phosphon", 15), ("phosphin", 15), ("phosph", 15), ("arsor", 33), ("arson", 33), ("arsin", 33), ("arsen", 33), ("stibor", 51), ("stibon", 51), ("stibin", 51), ("bor", 5), ("borin", 5), ("sulfur", 16), ("sulf", 16),
+    ];
+    let whole = |tail: &str| tail.is_empty() || ["othio", "oseleno", "otelluro", "id", "ohydrazon", "operoxo"].iter().any(|e| tail.ends_with(e)) || tail.ends_with("thio") && !tail.starts_with("on");
+    STEMS.iter().chain(&[("boron", 5)]).find(|(s, _)| stem.rfind(s).is_some_and(|k| whole(&stem[k + s.len()..]))).map(|s| s.1)
+}
+
+/// Of several acid centres the one that the acid's own word names, by what is on it: that of
+/// "phosphorothioic" has sulfur and no carbon atom, that of "phosphoramidic" nitrogen, that of
+/// "phosphonic" one atom of carbon or hydrogen.
+fn centre_by_word(d: &Doc, centres: &[usize], word: &str) -> Option<usize> {
+    if crate::smallacids::off() {
+        return None;
+    }
+    let word = word.trim_end_matches([')', ']', '}']);
+    let word = word.rsplit(|c: char| !c.is_ascii_alphabetic()).next()?;
+    const STEMS: [(&str, usize); 12] = [("phosphor", 0), ("phosphon", 1), ("phosphin", 2), ("arsor", 0), ("arson", 1), ("arsin", 2), ("stibor", 0), ("stibon", 1), ("stibin", 2), ("sulfur", 0), ("phosph", 0), ("arsen", 0)];
+    let (carbons, rest) = STEMS.iter().find_map(|(s, n)| word.rfind(s).map(|k| (*n, &word[k + s.len()..])))?;
+    let has = |w: &str| rest.contains(w);
+    let lower = word.ends_with("ous") || word.ends_with("ite");
+    let fits = |c: usize| {
+        let nb = d.neighbors(c);
+        let on = |e: u8| nb.iter().filter(|&&n| d.atoms[n].el == e).count();
+        on(6) + d.implicit_h(c).max(0) as usize == carbons
+            && (on(16) > 0) == has("thio")
+            && (on(34) > 0) == has("seleno")
+            && (on(52) > 0) == has("telluro")
+            && (on(7) > 0) == (has("amid") || has("imid") || has("nitrid") || has("hydraz"))
+            && lower != d.bonds.iter().any(|b| b.order == 2 && (b.a == c || b.b == c))
+    };
+    let mut found = centres.iter().copied().filter(|&c| fits(c));
+    let c = found.next()?;
+    found.next().is_none().then_some(c)
+}
+
 /// As `suffix_sites`, for the reader of acid halides, which must not be asked for one itself.
 pub(crate) fn suffix_sites_plain(name: &str, d: &Doc, sites: &[usize]) -> Option<Vec<usize>> {
     suffix_sites_with(name, d, sites, false)
@@ -326,6 +369,37 @@ fn suffix_sites_with(name: &str, d: &Doc, sites: &[usize], halides: bool) -> Opt
     let oxoacid = [("phosphon", 15u8), ("phosphin", 15), ("arson", 33), ("arsin", 33), ("stibon", 51), ("stibin", 51), ("boron", 5), ("borin", 5)].iter().find_map(|&(w, el)| {
         ["ic acid", "ous acid"].iter().any(|e| bare.strip_suffix(e).is_some_and(|h| h.ends_with(w))).then_some((w, el)).filter(|_| d.atoms.iter().any(|a| a.el == el))
     });
+    // (So with its thio acids and the half esters: "(carboxymethyl)(methyl)phosphinothioic acid",
+    // "2-carboxyethyl methyl hydrogen borate", "S-(carboxymethyl) hydrogen sulfurothioate".)
+    if oxoacid.is_none() && sites.len() > 1 && !crate::smallacids::off() {
+        let words: Vec<&str> = bare.split(' ').collect();
+        let acid = match words[..] {
+            [.., w, last] if last == "acid" || last.ends_with("-acid") => Some(w).filter(|w| w.ends_with("ic") || w.ends_with("ous")),
+            [.., h, last] if h.ends_with("hydrogen") && (last.ends_with("ate") || last.ends_with("ite")) => Some(last),
+            _ => None,
+        };
+        if let Some(el) = acid.and_then(oxoacid_element) {
+            let centre = |i: usize| d.neighbors(i).first().copied().unwrap_or(i);
+            let own: Vec<usize> = sites.iter().copied().filter(|&i| d.atoms[centre(i)].el == el).collect();
+            if own.first().is_some_and(|&a| own.iter().all(|&i| centre(i) == centre(a))) && own.len() < sites.len() {
+                return Some(own);
+            }
+            let mut centres: Vec<usize> = own.iter().map(|&i| centre(i)).collect();
+            centres.sort_unstable();
+            centres.dedup();
+            if let Some(c) = acid.and_then(|w| centre_by_word(d, &centres, w)) {
+                return Some(own.into_iter().filter(|&i| centre(i) == c).collect());
+            }
+            // (Two of a kind, by the chloride: "N-[2-(phosphonoamino)ethyl]phosphoramidic acid".)
+            let chloride = name.strip_suffix(" acid").filter(|_| centres.len() > 1).and_then(|h| {
+                let thio = |h: &str| h.strip_suffix(" phosphorothioic").map(|g| format!("{g} phosphorodichloridothioate"));
+                if h.ends_with("amidic") { Some(format!("{h} dichloride")) } else { thio(h) }
+            });
+            if let Some(v) = chloride.and_then(|n| places_of_halide(&n, 17, d, &own)) {
+                return Some(v);
+            }
+        }
+    }
     if sites.len() < 2 || sites.len() > 8 || oxoacid.is_none() && !PREFIXES.iter().any(|p| name.contains(p)) {
         return None;
     }
@@ -334,6 +408,21 @@ fn suffix_sites_with(name: &str, d: &Doc, sites: &[usize], halides: bool) -> Opt
         let centre = |i: usize| d.neighbors(i).first().copied().unwrap_or(i);
         let own: Vec<usize> = sites.iter().copied().filter(|&i| matches!(d.atoms[centre(i)].el, 5 | 15 | 33 | 51)).collect();
         let several = own.iter().any(|&i| centre(i) != centre(own[0]));
+        // (Of unlike elements the one the acid's word names: "(2-phosphonoethyl)boronic acid".)
+        let named: Vec<usize> = own.iter().copied().filter(|&i| d.atoms[centre(i)].el == el).collect();
+        if several && !crate::smallacids::off() && named.first().is_some_and(|&a| named.iter().all(|&i| centre(i) == centre(a))) {
+            return Some(named);
+        }
+        // (Or the one that has on it what the word says: "[2-(phosphonooxy)ethyl]phosphonic acid".)
+        if several {
+            let mut centres: Vec<usize> = named.iter().map(|&i| centre(i)).collect();
+            centres.sort_unstable();
+            centres.dedup();
+            let word = bare.strip_suffix(" acid").unwrap_or(bare);
+            if let Some(c) = centre_by_word(d, &centres, word) {
+                return Some(named.into_iter().filter(|&i| centre(i) == c).collect());
+            }
+        }
         // Two such atoms, of which the suffix may be only one ("[2-(phosphonooxy)ethyl]phosphonic
         // acid"): it is the one with the chlorine atoms in the chloride of that name.
         if several && el != 5 {
@@ -342,6 +431,22 @@ fn suffix_sites_with(name: &str, d: &Doc, sites: &[usize], halides: bool) -> Opt
             if let Some(v) = places_of_halide(&chloride, 17, d, &own) {
                 return Some(v);
             }
+        }
+        // (Of two boron atoms by the ester of that name: "(2-boronoethyl)boronic acid".)
+        if several && !crate::smallacids::off() {
+            let ester = format!("dimethyl {}ate", name.strip_suffix("ic acid")?);
+            let m = formats::expand_labels(&crate::names::name_to_structure(&ester)?);
+            let mut centres: Vec<usize> = own.iter().map(|&i| centre(i)).collect();
+            centres.dedup();
+            return centres.into_iter().map(|c| own.iter().copied().filter(|&i| centre(i) == c).collect::<Vec<_>>()).find(|v| {
+                let mut t = d.clone();
+                for &o in v {
+                    let c = t.add_atom(d.atoms[o].pos, 6);
+                    t.add_bond(o, c, 1, crate::doc::Stereo::None);
+                    t.atoms[o].hydrogens = None;
+                }
+                v.len() == 2 && crate::names::same_structure(&t, &m)
+            });
         }
         return (!own.is_empty() && own.len() < sites.len()).then_some(own);
     }
@@ -423,6 +528,10 @@ fn places_of_halide(n: &str, el: u8, d: &Doc, sites: &[usize]) -> Option<Vec<usi
     }
 }
 
+/// The ion of phosphorous acid without its three hydrogen atoms, as three metal ions of one charge
+/// ask for it: "trisodium phosphite". ("Sodium phosphite" by itself is the salt of phosphonic acid.)
+const PHOSPHITE: &str = "[O-]P([O-])[O-]";
+
 /// Usual names of the anions of amines, imides and phosphanes, which name an ion only behind a
 /// cation: "potassium phthalimide", "lithium anilide". Formula gives the anion its own name.
 const SALT_ANIONS: &[(&[&str], &str)] = &[
@@ -478,11 +587,29 @@ fn capital_hydrogen(s: &str) -> String {
     (0..c.len()).map(|k| if c[k] == 'h' && matches!(c.get(k + 1), Some(',' | '-' | ')')) && locant(k) { 'H' } else { c[k] }).collect()
 }
 
+fn organic_anion(s: &str) -> Option<Anion> {
+    organic_anion_of(s).or_else(|| ion_of_like_esters(s))
+}
+
+/// The ion of two or more like esters without a hydrogen atom, where nothing else reads it:
+/// "disodium ethane-1,2-diyl bis(sulfate)", "calcium diethyl ethane-1,2-diyl bis(phosphate)".
+fn ion_of_like_esters(s: &str) -> Option<Anion> {
+    if crate::smallacids::off() || !s.ends_with([')', ']', '}']) || s.to_lowercase().contains("hydrogen") || crate::phosphorus::split_words(s).len() < 2 {
+        return None;
+    }
+    let d = crate::polyesters::structure(s).map(|d| formats::expand_labels(&d))?;
+    (d.fragments().len() == 1 && d.atoms.iter().map(|a| a.charge as i32).sum::<i32>() < 0).then(|| Anion::Organic(d, Vec::new(), 0, 0))
+}
+
 /// The acid (or alcohol) an organic anion comes from: "benzoate" → benzoic acid,
 /// "hexanoate" → hexanoic acid, "phenolate" / "phenoxide" → phenol.
-fn organic_anion(s: &str) -> Option<Anion> {
+fn organic_anion_of(s: &str) -> Option<Anion> {
     // ("ethane-1,2-bis(olate)" is read as "ethane-1,2-diolate", P-72.2.2.2.2.)
-    let plain = capital_hydrogen(&crate::iupac::ion_suffix_plain(s));
+    let mut plain = capital_hydrogen(&crate::iupac::ion_suffix_plain(s));
+    // ("S-butyl phenylphosphonothioite" may have its first letter small here, and is no sec-butyl.)
+    if let Some((small, large)) = [("s-", "S-"), ("o-", "O-"), ("se-", "Se-"), ("te-", "Te-")].iter().find(|x| plain.starts_with(x.0)).filter(|_| !crate::smallacids::off() && of_thio_acid(&plain.to_lowercase())) {
+        plain = format!("{large}{}", &plain[small.len()..]);
+    }
     let s: &str = &plain;
     let low = s.to_lowercase();
     // ("sodium trihydrogen (4-amino-1-hydroxybutane-1,1-diyl)bis(phosphonate)")
@@ -492,24 +619,85 @@ fn organic_anion(s: &str) -> Option<Anion> {
         _ => (0, s),
     };
     let s_low = s.to_lowercase();
+    // ("sodium trihydrogen diborate" is the salt of the acid itself.)
+    if crate::polyacid::mineral(&s_low) && (keep == 0 || crate::smallacids::off()) {
+        return None;
+    }
+    // "dihydrogen diphosphate", "methyl triphosphate": acids with several acid atoms in a row.
+    if let Some((d, sites, kept)) = crate::polyacid::acid_of_ion(&low) {
+        let n = sites.len();
+        return Some(Anion::Organic(d, sites, kept as u32, n));
+    }
+    // Two or more like acid groups with ester groups or hydrogen atoms of their own, as their ion is
+    // read alone: "calcium ethane-1,2-diyl bis(hydrogen phosphate)", "disodium dimethyl
+    // methylenebis(phosphonate)", "sodium hydrogen ethane-1,2-diyl bis(sulfate)".
+    if low.ends_with([')', ']', '}']) && !crate::smallacids::off() {
+        let words = crate::phosphorus::split_words(&plain);
+        let on_the_acid = words.last().is_some_and(|w| !["bis(", "tris(", "tetrakis(", "bis[", "tris["].iter().any(|m| w.starts_with(m)));
+        if words.len() > 1 && (low.contains("hydrogen") || on_the_acid) || low.contains("(hydrogen ") {
+            let ion = crate::polyesters::structure(&plain).map(|d| formats::expand_labels(&d));
+            if let Some(d) = ion.filter(|d| d.fragments().len() == 1 && d.atoms.iter().map(|a| a.charge as i32).sum::<i32>() < 0) {
+                return Some(Anion::Organic(d, Vec::new(), 0, 0));
+            }
+        }
+    }
+    // The ions of the thio acids of phosphorus and its kin with groups of their own, and those that
+    // keep a hydrogen atom: "phenylphosphonodithioate", "S-hydrogen propylphosphonothioate". (A
+    // hydrogen atom without its letter is on oxygen.)
+    if !crate::smallacids::off() && of_thio_acid(&low) && low.rsplit_once(' ').is_none_or(|x| matches!(x.0, "hydrogen" | "dihydrogen" | "o-hydrogen" | "s-hydrogen" | "se-hydrogen" | "te-hydrogen" | "o,s-dihydrogen" | "o,se-dihydrogen")) {
+        let whole = plain.as_str();
+        if let Some(d) = ester_ion_of_thio_acid(whole).or_else(|| ion_of_thio_acid(whole)) {
+            return Some(Anion::Organic(d, Vec::new(), 0, 0));
+        }
+    }
+    // A half ester that keeps a hydrogen atom, as its ion is read alone: "sodium O-ethyl hydrogen
+    // phosphorothioate", "sodium O-ethyl S-hydrogen phosphorothioate" (P-67.1.3.2).
+    // (So all esters of the thio acids of arsenic and antimony: "disodium S-ethyl arsorothioate".)
+    let of_arsenic = s.contains(' ') && ["arsor", "arson", "stibor", "stibon"].iter().any(|w| s_low.rsplit(' ').next().is_some_and(|l| l.contains(w)));
+    if keep == 0 && !crate::smallacids::off() && (s_low.contains("hydrogen ") || of_arsenic) && ["thioate", "selenoate", "telluroate", "thioite", "selenoite", "telluroite", "imidate"].iter().any(|w| s_low.ends_with(w)) {
+        if let Some(d) = ester_ion_of_thio_acid(s) {
+            return Some(Anion::Organic(d, Vec::new(), 0, 0));
+        }
+    }
+    // (Of the acids of three-bonded phosphorus and its kin too: "sodium diethyl phosphite".)
+    const LOWER: [&str; 12] = ["phosphorochloridite", "arsorochloridite", "stiborochloridite", "phosphite", "phosphoramidite", "phosphonite", "arsorite", "arsenite", "arsonite", "stiborite", "antimonite", "stibonite"];
     // The anion of an acid ester, "ethyl butanedioate" in "sodium ethyl butanedioate"
     // (P-65.6.3.2.3): the ester that keeps its last hydrogen, "ethyl hydrogen butanedioate".
     if keep == 0 && !s_low.ends_with(" phosphate") && !s_low.ends_with(" sulfate") && !s_low.ends_with("phosphonate") {
-        if let Some((head, last)) = s.rsplit_once(' ').filter(|(h, l)| (l.to_lowercase().ends_with("ate") || l.eq_ignore_ascii_case("sulfite")) && !h.to_lowercase().ends_with("hydrogen")) {
-            if let Some(d) = crate::names::name_to_structure(&format!("{head} hydrogen {last}")) {
+        if let Some((head, last)) = s.rsplit_once(' ').filter(|(h, l)| (l.to_lowercase().ends_with("ate") || l.eq_ignore_ascii_case("sulfite") || LOWER.iter().any(|w| l.to_lowercase().ends_with(w))) && !h.to_lowercase().ends_with("hydrogen")) {
+            let acid = format!("{head} hydrogen {last}");
+            if let Some(d) = acid_by_name(&acid) {
                 let d = formats::expand_labels(&d);
                 // ("O-ethyl hydrogen carbonodithioate": the hydrogen atom is on sulfur.)
-                let sites = [8u8, 16, 34, 52].into_iter().map(|e| acid_sites_of(&d, false, e)).find(|v| !v.is_empty()).unwrap_or_default();
+                // (On the acid the name ends in, not on a carboxy group in it.)
+                let hetero = !crate::smallacids::off() && ["phosph", "ars", "stib", "antimon", "sulf"].iter().any(|w| last.to_lowercase().contains(w));
+                let own = |e: u8| -> Vec<usize> { acid_sites_of(&d, false, e).into_iter().filter(|&o| !hetero || d.neighbors(o).iter().any(|&c| d.atoms[c].el != 6)).collect() };
+                let sites = [8u8, 16, 34, 52].into_iter().map(own).find(|v| !v.is_empty()).unwrap_or_default();
+                // (Beside another acid of sulfur, phosphorus or boron, that of the last word: "potassium
+                // S-(2-sulfoethyl) sulfurothioate", "sodium bis(2-phosphonoethyl) phosphite".)
+                let apart = sites.windows(2).any(|w| d.neighbors(w[0]) != d.neighbors(w[1]));
+                let sites = suffix_sites(&acid, &d, &sites).filter(|_| !hetero || apart).unwrap_or(sites);
                 // (An ester, in one piece and with no charge: "sodium carbonate" after another
                 // cation is no ester of sodium.)
-                if sites.len() == 1 && d.atoms.iter().all(|a| a.charge == 0 && !is_metal(a.el)) {
+                // (A cationic centre of organic chemistry may be in it, in an inner salt.)
+                let own_ion = !crate::smallacids::off() && d.fragments().len() == 1;
+                let neutral = |i: usize| d.atoms[i].charge == 0 || own_ion && (d.atoms[i].charge > 0 || of_nitro(&d, i));
+                if sites.len() == 1 && (0..d.atoms.len()).all(|i| neutral(i) && !is_metal(d.atoms[i].el)) {
                     let n = sites.len();
                     return Some(Anion::Organic(d, sites, 0, n));
                 }
             }
         }
     }
-    if s.contains(' ') && !s.contains(',') && !s.contains('-') && !s.ends_with(" phosphate") && !s.ends_with(" sulfate") && !s.ends_with("phosphonate") {
+    // The esters of such acids of three-bonded phosphorus: "S-(2-acetamidoethyl) phosphorodithioite".
+    if keep == 0 && !crate::smallacids::off() && s.contains(' ') && s_low.ends_with("ite") && of_thio_acid(&s_low) {
+        if let Some(d) = ester_ion_of_thio_acid(s) {
+            return Some(Anion::Organic(d, Vec::new(), 0, 0));
+        }
+    }
+    // (Of arsenic and antimony as of phosphorus: "disodium methyl arsorate".)
+    const KIN: [&str; 10] = [" arsorate", " arsenate", " stiborate", " antimonate", " phosphite", " arsorite", " arsenite", " stiborite", " antimonite", " borate"];
+    if s.contains(' ') && !s.contains(',') && !s.contains('-') && !s.ends_with(" phosphate") && !s.ends_with(" sulfate") && !s.ends_with("phosphonate") && !KIN.iter().any(|w| s.ends_with(w)) && (crate::smallacids::off() || !s.ends_with(" phosphorimidate")) {
         return None;
     }
     // (Two of an anion are counted, not read as one: "bis(dinitroazanide)".)
@@ -519,7 +707,7 @@ fn organic_anion(s: &str) -> Option<Anion> {
     // N⁻ anions are read with their charge: "bis(trifluoromethanesulfonyl)azanide"; so are
     // anions named with "oxido" ("…[methyl(oxido)phosphoryl]acetamide").
     if (["silanolate", "germanolate", "stannanolate"].iter().any(|w| s_low.ends_with(w)) || s_low.contains("oxido") || s_low.contains("sulfonato") || s_low.contains("sulfinato") || s_low.contains("phosphonato") || s_low.ends_with("fluoridodithioate") || hydride_anion(&s_low)) && keep == 0 {
-        let d = formats::expand_labels(&crate::names::name_to_structure(s)?);
+        let d = formats::expand_labels(&acid_by_name(s)?);
         return Some(Anion::Organic(d, Vec::new(), 0, 0));
     }
     if s_low.ends_with("aminoxide") {
@@ -529,7 +717,7 @@ fn organic_anion(s: &str) -> Option<Anion> {
     // "4,4′-(propane-2,2-diyl)diphenolate" is read with its charges.
     if keep == 0 && s_low.trim_end_matches([')', ']', '}']).ends_with("olate") && multiplied_units(s) > 1 {
         let charge = |d: &Doc| d.atoms.iter().map(|a| a.charge as i32).sum::<i32>();
-        if let Some(d) = crate::names::name_to_structure(s).map(|d| formats::expand_labels(&d)).filter(|d| charge(d) <= -2 && d.fragments().len() == 1) {
+        if let Some(d) = acid_by_name(s).map(|d| formats::expand_labels(&d)).filter(|d| charge(d) <= -2 && d.fragments().len() == 1) {
             return Some(Anion::Organic(d, Vec::new(), 0, 0));
         }
     }
@@ -551,10 +739,13 @@ fn organic_anion(s: &str) -> Option<Anion> {
     }
     // A phosphoric monoester that keeps one H: "sodium methyl hydrogen phosphate" from methyl
     // dihydrogen phosphate.
-    if let Some(head) = s.strip_suffix(" hydrogen phosphate").filter(|h| keep == 0 && !h.ends_with("di")) {
-        if let Some(d) = crate::names::name_to_structure(&format!("{} dihydrogen phosphate", head)) {
+    let one_left = [" phosphate"].into_iter().chain(KIN).find_map(|w| s.strip_suffix(w)?.strip_suffix(" hydrogen").map(|h| (h, w)));
+    // ("sodium ethyl hydrogen N-methylphosphorimidate")
+    let imidate = || s.rsplit_once(' ').filter(|x| x.1.ends_with("phosphorimidate") && !crate::smallacids::off()).and_then(|(h, w)| h.strip_suffix(" hydrogen").map(|h| (h, format!(" {w}"))));
+    if let Some((head, w)) = one_left.map(|(h, w)| (h, w.to_string())).or_else(imidate).filter(|x| keep == 0 && !x.0.ends_with("di")) {
+        if let Some(d) = acid_by_name(&format!("{head} dihydrogen{w}")) {
             let d = formats::expand_labels(&d);
-            let sites = acid_sites(&d, false);
+            let sites = places_of_the_acid(&d, head, &w);
             if sites.len() == 2 {
                 return Some(Anion::Organic(d, sites, 1, 2));
             }
@@ -564,6 +755,13 @@ fn organic_anion(s: &str) -> Option<Anion> {
     if let Some(head) = s.strip_suffix(" phosphate").filter(|h| !h.ends_with("hydrogen")) {
         acids.push((format!("{} hydrogen phosphate", head), false));
         acids.push((format!("{} dihydrogen phosphate", head), false));
+    }
+    if let Some((head, w)) = KIN.iter().find_map(|w| s.strip_suffix(w).map(|h| (h, w))).filter(|x| !x.0.ends_with("hydrogen")) {
+        acids.push((format!("{head} dihydrogen{w}"), false));
+    }
+    // ("dipotassium benzyl N-methylphosphorimidate")
+    if let Some((head, last)) = s.rsplit_once(' ').filter(|(h, l)| l.ends_with("phosphorimidate") && !h.ends_with("hydrogen") && !crate::smallacids::off()) {
+        acids.push((format!("{head} dihydrogen {last}"), false));
     }
     // Sulfuric monoesters' anions: "propyl sulfate" from propyl hydrogen sulfate.
     if let Some(head) = s.strip_suffix(" sulfate").filter(|h| !h.ends_with("hydrogen")) {
@@ -576,7 +774,10 @@ fn organic_anion(s: &str) -> Option<Anion> {
     if let Some(stem) = s.strip_suffix("olate") {
         acids.push((format!("{}ol", stem), true));
     }
-    if let Some(stem) = s.strip_suffix("ate") {
+    // (An ester that keeps hydrogen atoms has been read by now: "2-sulfoethyl hydrogen phosphate"
+    // is no salt of an acid of that name.)
+    let half = s.contains(" hydrogen phosph") && s.ends_with("phosphate") && !crate::smallacids::off();
+    if let Some(stem) = s.strip_suffix("ate").filter(|_| !half) {
         acids.push((format!("{}ic acid", stem), false));
         // A thio acid's anion: the acid with its hydrogen on the sulfur, "ethanethioate" from
         // "ethanethioic S-acid" (P-65.6.2.1).
@@ -594,12 +795,19 @@ fn organic_anion(s: &str) -> Option<Anion> {
         acids.push((format!("{}ous acid", stem), false));
     }
     for (acid, alcohol) in acids {
-        let Some(d) = crate::names::name_to_structure(&acid) else { continue };
+        let Some(d) = acid_by_name(&acid) else { continue };
         let d = formats::expand_labels(&d);
         let mut sites = match [("thiol", 16), ("selenol", 34), ("tellurol", 52)].iter().find(|x| acid.ends_with(x.0)) {
             Some(&(_, e)) => acid_sites_of(&d, true, e),
             None => acid_sites(&d, alcohol),
         };
+        // (An ester of a thio acid of phosphorus gives up that on oxygen and that on sulfur, before a
+        // carboxy group in it: "diammonium S-(4-carboxyphenyl) phosphorotrithioate".)
+        if !alcohol && !crate::smallacids::off() && of_thio_acid(&s_low) {
+            let on_centre = |&i: &usize| d.neighbors(i).first().is_some_and(|&c| matches!(d.atoms[c].el, 15 | 33 | 51));
+            let heavy: Vec<usize> = [16, 34, 52].into_iter().flat_map(|e| acid_sites_of(&d, false, e)).filter(on_centre).collect();
+            sites.extend(heavy.into_iter().filter(|_| sites.iter().any(on_centre)).collect::<Vec<_>>());
+        }
         // A thioacid gives up the hydrogen on sulfur: "benzenecarbodithioate" from
         // benzenecarbodithioic acid (P-65.1.5.1).
         if sites.is_empty() && !alcohol {
@@ -621,6 +829,12 @@ fn organic_anion(s: &str) -> Option<Anion> {
                 // (A hydroxy group that a prefix names is no acid place of the salt.)
                 sites = if alcohol { v } else { v.into_iter().chain(rest).collect() };
             }
+        }
+        // (All places on the one atom of phosphorus, boron or their kin lose their hydrogen; to ask
+        // the namer for each of them would lead back here.)
+        let centre = |i: usize| d.neighbors(i).first().copied();
+        if sites.len() > 1 && own.is_none() && !crate::smallacids::off() && centre(sites[0]).is_some_and(|c| d.atoms[c].el != elements::C) && sites.iter().all(|&i| centre(i) == centre(sites[0])) {
+            own = Some(sites.len());
         }
         if keep == 0 && sites.len() > 1 && own.is_none() {
             // Any one of them: where several bear it the molecule is symmetrical and they are
@@ -646,7 +860,200 @@ fn organic_anion(s: &str) -> Option<Anion> {
             return Some(Anion::Organic(d, sites, keep, own));
         }
     }
+    // Other esters of such thio acids.
+    if keep == 0 && !crate::smallacids::off() && s.contains(' ') && of_thio_acid(&s_low) {
+        return ester_ion_of_thio_acid(s).map(|d| Anion::Organic(d, Vec::new(), 0, 0));
+    }
     None
+}
+
+/// The acid places of the acid that an ester's name ends in (`word`), not those of another acid
+/// group among the ester's groups (`head`): "2-sulfoethyl dihydrogen phosphate",
+/// "1-(phosphonooxy)propan-2-yl dihydrogen phosphate".
+fn places_of_the_acid(d: &Doc, head: &str, word: &str) -> Vec<usize> {
+    let all = acid_sites(d, false);
+    if crate::smallacids::off() {
+        return all;
+    }
+    let el = [("ars", 33u8), ("stib", 51), ("antimon", 51), ("borate", 5)].iter().find(|x| word.contains(x.0)).map_or(15, |x| x.1);
+    let centre = |o: usize| d.neighbors(o).first().copied().unwrap_or(o);
+    let own: Vec<usize> = all.into_iter().filter(|&o| d.atoms[centre(o)].el == el && !d.neighbors(centre(o)).iter().any(|&n| d.atoms[n].el == 6)).collect();
+    if own.iter().all(|&o| centre(o) == centre(own[0])) {
+        return own;
+    }
+    // (By what the word says of its atom: "2-(phosphonoamino)ethyl hydrogen phosphite".)
+    let mut centres: Vec<usize> = own.iter().map(|&o| centre(o)).collect();
+    centres.sort_unstable();
+    centres.dedup();
+    if let Some(c) = centre_by_word(d, &centres, word) {
+        return own.into_iter().filter(|&o| centre(o) == c).collect();
+    }
+    let halide = match el {
+        15 if word.trim() == "phosphate" => "phosphorodichloridate",
+        33 => "arsorodichloridate",
+        _ => return Vec::new(),
+    };
+    places_of_halide(&format!("{head} {halide}"), 17, d, &own).unwrap_or_default()
+}
+
+/// The ion of such a half ester as the full one, with the hydrogen atoms that the name leaves out
+/// taken from oxygen: "S-ethyl hydrogen phosphoroselenothioate".
+fn from_the_full_ester(s: &str) -> Option<Doc> {
+    let (head, word) = s.rsplit_once(' ').filter(|x| !crate::smallacids::off() && x.1.contains("selenothio"))?;
+    let (groups, held) = head.strip_suffix(" hydrogen").map_or((head, 0), |g| (g, 1));
+    if groups.contains("hydrogen") {
+        return None;
+    }
+    let full = crate::names::name_to_structure(&format!("{groups} dihydrogen {word}"))?;
+    let mut d = formats::expand_labels(&full);
+    let sites = acid_sites(&d, false);
+    let [first, second] = sites[..] else { return None };
+    for o in [first, second].into_iter().skip(held) {
+        d.atoms[o].charge = -1;
+        d.atoms[o].hydrogens = None;
+    }
+    Some(d)
+}
+
+/// The ion of an ester of a thio acid of phosphorus, arsenic or antimony, in one piece.
+fn ester_ion_of_thio_acid(s: &str) -> Option<Doc> {
+    let written = s;
+    let s = &s.to_lowercase();
+    let d = crate::phosphorus::structure(s).or_else(|| crate::phosphorus::kin(s)).map(|d| formats::expand_labels(&d)).or_else(|| from_the_full_ester(written))?;
+    (d.fragments().len() == 1 && d.atoms.iter().map(|a| a.charge as i32).sum::<i32>() < 0 && !d.atoms.iter().any(|a| is_metal(a.el))).then_some(d)
+}
+
+/// Whether a name ends in the word of an ion of a thio, seleno or telluro acid of phosphorus,
+/// arsenic or antimony.
+fn of_thio_acid(low: &str) -> bool {
+    let last = low.rsplit(' ').next().unwrap_or_default();
+    ["phosphor", "phosphon", "phosphin", "arsor", "arson", "arsin", "stibor", "stibon", "stibin"].iter().any(|w| last.contains(w))
+        && ["thioate", "selenoate", "telluroate", "thioite", "selenoite", "telluroite"].iter().any(|w| last.ends_with(w))
+}
+
+/// The ion of a phosphinothioic acid or one of its kin with its two groups in one word, the second
+/// in marks, which is no ester: "methyl(phenyl)phosphinothioate".
+pub(crate) fn two_groups_on_thio_acid(name: &str) -> Option<Doc> {
+    let name = name.trim();
+    let rest = &name[name.rfind([')', ']', '}'])? + 1..];
+    let acid = ["phosphin", "arsin", "stibin"].iter().any(|w| rest.strip_prefix(w).is_some_and(|r| ["othio", "odithio", "oseleno", "odiseleno", "otelluro"].iter().any(|x| r.starts_with(x))));
+    // (One word: a space outside the marks makes the first group an ester's.)
+    if !acid || crate::smallacids::off() || !of_thio_acid(rest) || crate::phosphorus::split_words(name).len() != 1 || name.starts_with(['(', '[', '{']) && !name.contains(")(") && !name.contains("](") && !name.contains(")[") {
+        return None;
+    }
+    ion_of_thio_acid(name)
+}
+
+/// The ion of such an acid without its acid hydrogen atoms: "phenylphosphonodithioate". One that
+/// the name keeps is on oxygen, or on the atom of its letter: "S-hydrogen P-ethylphosphonimidothioate".
+pub(crate) fn ion_of_thio_acid(s: &str) -> Option<Doc> {
+    if let Some((front, last)) = s.rsplit_once(' ') {
+        const FRONTS: [(&str, &[u8]); 8] =
+            [("hydrogen", &[8]), ("dihydrogen", &[8, 8]), ("O-hydrogen", &[8]), ("S-hydrogen", &[16]), ("Se-hydrogen", &[34]), ("Te-hydrogen", &[52]), ("O,S-dihydrogen", &[8, 16]), ("O,Se-dihydrogen", &[8, 34])];
+        let held = FRONTS.iter().find(|x| x.0.eq_ignore_ascii_case(front))?.1;
+        let mut d = ion_of_thio_acid(last)?;
+        // (The heavier atom may have the double bond there: the hydrogen atom is on it all the same.)
+        let doubled = |b: &crate::doc::Bond, d: &Doc| b.order == 2 && held.iter().any(|&e| e != 8 && (d.atoms[b.a].el == e || d.atoms[b.b].el == e));
+        if let Some(k) = d.bonds.iter().position(|b| doubled(b, &d)).filter(|_| !(0..d.atoms.len()).any(|i| d.atoms[i].charge == -1 && d.atoms[i].el != 8)) {
+            let heavy = if d.atoms[d.bonds[k].a].el == 8 || matches!(d.atoms[d.bonds[k].a].el, 15 | 33 | 51) { d.bonds[k].b } else { d.bonds[k].a };
+            let centre = d.bonds[k].other(heavy);
+            let o = d.neighbors(centre).into_iter().find(|&o| d.atoms[o].el == 8 && d.atoms[o].charge == -1)?;
+            let to_oxygen = d.find_bond(centre, o)?;
+            d.bonds[k].order = 1;
+            d.bonds[to_oxygen].order = 2;
+            d.atoms[o].charge = 0;
+            d.atoms[heavy].charge = -1;
+        }
+        for &el in held {
+            let i = (0..d.atoms.len()).find(|&i| d.atoms[i].el == el && d.atoms[i].charge == -1 && !of_nitro(&d, i))?;
+            d.atoms[i].charge = 0;
+        }
+        return d.atoms.iter().any(|a| a.charge < 0 && a.el != 8 || a.charge < 0).then_some(d);
+    }
+    let acid = match s.strip_suffix("ate") {
+        Some(h) => format!("{h}ic acid"),
+        None => format!("{}ous acid", s.strip_suffix("oite")?),
+    };
+    let mut d = formats::expand_labels(&acid_by_name(&acid)?);
+    let own = |d: &Doc, i: usize| {
+        matches!(d.atoms[i].el, 8 | 16 | 34 | 52) && d.atoms[i].charge == 0 && d.implicit_h(i) == 1 && matches!(d.neighbors(i)[..], [c] if matches!(d.atoms[c].el, 15 | 33 | 51))
+    };
+    let sites: Vec<usize> = (0..d.atoms.len()).filter(|&i| own(&d, i)).collect();
+    for &i in &sites {
+        d.atoms[i].charge = -1;
+        d.atoms[i].hydrogens = None;
+    }
+    (!sites.is_empty()).then_some(d)
+}
+
+/// The name of a thio acid without the atoms its hydrogen is on: "propanethioic" of
+/// "propanethioic S-acid", "phenylphosphonothioic" of "phenylphosphonothioic O,O-acid".
+fn without_acid_letters(a: &str) -> Option<&str> {
+    let (stem, last) = a.rsplit_once(' ')?;
+    let letters = last.strip_suffix("-acid")?;
+    let several = letters.contains(',') && crate::smallacids::off();
+    (!several && letters.split(',').all(|l| ["O", "S", "Se", "Te"].contains(&l))).then_some(stem)
+}
+
+/// Whether an oxygen atom is one of a nitro group.
+fn of_nitro(d: &Doc, i: usize) -> bool {
+    d.atoms[i].el == 8 && d.neighbors(i).iter().any(|&n| d.atoms[n].el == 7 && d.atoms[n].charge == 1 && d.neighbors(n).iter().filter(|&&o| d.atoms[o].el == 8).count() == 2)
+}
+
+thread_local! {
+    /// Set while a name is tried as an ion by itself, which is the last thing it can be: the acids
+    /// it may come from are then read by the rules alone, not in every way a name can be meant.
+    static BY_RULES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// Set while the places of a group without a number are looked for, which takes many readings.
+    static NO_LONE_ION: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Reads without trying the names as ions by themselves.
+pub(crate) fn without_lone_ions<T>(f: impl FnOnce() -> T) -> T {
+    let before = NO_LONE_ION.with(|b| b.replace(true));
+    let r = f();
+    NO_LONE_ION.with(|b| b.set(before));
+    r
+}
+
+/// The structure of an acid an ion may come from.
+fn acid_by_name(name: &str) -> Option<Doc> {
+    if !BY_RULES.with(|b| b.get()) {
+        return crate::names::name_to_structure(name);
+    }
+    // (The usual words of the acids of arsenic are not among the rules: "diethyl hydrogen arsenate".)
+    if name.contains("arsen") {
+        return crate::names::name_to_structure(name);
+    }
+    crate::polyesters::structure(name).or_else(|| crate::iupac::name_to_structure(name)).or_else(|| crate::phosphorus::structure(&name.to_lowercase().replace('\'', "′")))
+}
+
+/// The anion of an acid of phosphorus and its kin or of boron by its name alone, read as its salts
+/// have it: "ethylboronate", "hydrogen ethylboronate", "N-ethylphosphoramidate", "diethyl borate".
+pub(crate) fn lone_ion(name: &str) -> Option<Doc> {
+    let last = name.rsplit(' ').next()?.trim_end_matches([')', ']', '}']).to_lowercase();
+    let acid = ["phosph", "ars", "stib", "boron", "borin", "borate", "borothio", "sulfurothio", "sulfurodithio", "sulfuroseleno"].iter().any(|w| last.contains(w));
+    if !acid || !last.ends_with("ate") && !last.ends_with("ite") || crate::smallacids::off() || NO_LONE_ION.with(|b| b.get()) {
+        return None;
+    }
+    let before = BY_RULES.with(|b| b.replace(true));
+    let anion = organic_anion(name);
+    BY_RULES.with(|b| b.set(before));
+    let Anion::Organic(mut d, sites, keep, own) = anion? else { return None };
+    if sites.is_empty() && of_thio_acid(&name.to_lowercase()) && d.atoms.iter().map(|a| a.charge as i32).sum::<i32>() < 0 {
+        return Some(d);
+    }
+    // (The hydrogen atoms the name counts have to be there.)
+    if keep == 0 && name.to_lowercase().split(' ').any(|w| w.ends_with("hydrogen")) {
+        return None;
+    }
+    // (With a cation in it, "disodium phosphate", it is no anion by itself.)
+    let charges = own.checked_sub(keep as usize).filter(|n| (1..=sites.len()).contains(n) && d.fragments().len() == 1)?;
+    for &o in &sites[..charges] {
+        d.atoms[o].charge = -1;
+        d.atoms[o].hydrogens = None;
+    }
+    Some(d)
 }
 
 /// Of the acid's sites, those whose anion alone bears the given name: the hydrogen the name
@@ -967,6 +1374,8 @@ pub fn name_smiles(name: &str) -> Option<String> {
                     }
                 }
             }
+            let three = words[i..] == ["phosphite"] && cats.iter().any(|c| c.count == Some(3)) && charges_adding_to(&cats, 3).is_some();
+            let an = if three && !crate::smallacids::off() { Anion::Ion(PHOSPHITE, 3) } else { an };
             if let Some(mut smi) = assemble(&cats, an) {
                 for _ in 0..water {
                     smi.push_str(".O");
@@ -1338,7 +1747,8 @@ fn structure_name_with(d: &Doc, multiply: bool) -> Option<String> {
             // the plain form.
             // (The ending may stand inside the marks of a multiplied unit: "…bis(phosphonate)".)
             let ending = n.trim_end_matches([')', ']', '}']);
-            let of_acid = (of_acid && ending.ends_with("ate") && !ending.ends_with("olate") && n != "oxalate") || hydride_anion(ending);
+            // (With "-ite" too: "calcium bis(ethyl hydrogen phosphite)".)
+            let of_acid = (of_acid && (ending.ends_with("ate") && !ending.ends_with("olate") || ending.ends_with("ite") && !crate::smallacids::off()) && n != "oxalate") || hydride_anion(ending);
             organic_anions &= of_acid;
             if of_acid {
                 acids.insert(n.clone());
@@ -1791,7 +2201,10 @@ fn ion_of_one_suffix(p: &Doc, acid: &Doc, name: &str, q: usize) -> Option<String
     }
     let ion = |acid_name: &str, keep: usize| -> Option<String> {
         let bare = acid_name.trim_end_matches([')', ']', '}']);
-        let ate = bare.strip_suffix("ic acid").map(|h| format!("{h}ate")).or_else(|| bare.strip_suffix("ous acid").map(|h| format!("{h}ite")))?;
+        // ("(carboxymethyl)(methyl)phosphinothioic O-acid": its letter goes with the hydrogen.)
+        let bare_acid = bare.strip_suffix("-acid").and_then(|h| h.rsplit_once(' ')).filter(|_| !crate::smallacids::off()).map(|x| format!("{} acid", x.0));
+        let whole = bare_acid.as_deref().unwrap_or(bare);
+        let ate = whole.strip_suffix("ic acid").map(|h| format!("{h}ate")).or_else(|| whole.strip_suffix("ous acid").map(|h| format!("{h}ite")))?;
         let ate = format!("{ate}{}", &acid_name[bare.len()..]);
         let n = match keep {
             0 => ate,
@@ -1824,7 +2237,124 @@ fn ion_of_one_suffix(p: &Doc, acid: &Doc, name: &str, q: usize) -> Option<String
     ion(&crate::iupac::structure_to_name(&d)?.replace("phosphonato", "phosphono"), all - there.len())
 }
 
-fn name_anion(p: &Doc, q: i32) -> Option<String> {
+pub(crate) fn name_anion(p: &Doc, q: i32) -> Option<String> {
+    crate::iupac::without_acid_ions(|| {
+        let mut usual = anion_of_acid(p, q);
+        // An anion on phosphorus or its kin comes before every neutral group, an acid of carbon as
+        // well: "sodium (2-carboxyethyl)(methyl)phosphinate" (P-41).
+        let centres: Vec<u8> = (0..p.atoms.len()).filter(|&i| p.atoms[i].charge < 0).filter_map(|i| p.neighbors(i).first().map(|&j| p.atoms[j].el)).collect();
+        // (Or a name of another kind that no such acid gives: "trioxidophosphate(3−)", "thiosulfate".)
+        let on_centre = |n: &String| {
+            let last = n.trim_end_matches([')', ']', '}']);
+            let last = last.rsplit(|c: char| !c.is_ascii_alphabetic()).next().unwrap_or(last);
+            oxoacid_element(last).is_some_and(|e| centres.contains(&e)) || !n.contains("ox") && !n.ends_with(" acid") && ["ate", "ite"].iter().any(|e| last.ends_with(e)) && last.contains("id")
+        };
+        // Of several such acids the one with the charge is the parent: "sodium 2-boronoethyl
+        // hydrogen phosphate", "disodium 2-(phosphonooxy)ethyl phosphate". The name says how many
+        // hydrogen atoms this one has left, so it is read back.
+        if let Some(c) = one_charged_acid(p) {
+            let fits = |n: &String| ion_reads(n, p, q);
+            // (Its hydrogen atoms alone are counted before it, those of a prefix are not.)
+            let held = p.neighbors(c).into_iter().filter(|&o| matches!(p.atoms[o].el, 8 | 16 | 34 | 52) && p.atoms[o].charge == 0 && p.degree(o) == 1 && p.implicit_h(o) == 1).count();
+            let counted = |n: &String| n.ends_with([')', ']', '}']) || hydrogens_said(n) == held;
+            // (A charge that a prefix says is on another acid than the parent.)
+            let in_prefix = |n: &String| ["(oxido", "oxido)", "oxido(", "onato)", "onatoo", "onatoa", "onatos", "onatom", "onatoe", "onatop", "onatob"].iter().any(|w| n.contains(w));
+            if !usual.as_ref().is_some_and(|n| on_centre(n) && !in_prefix(n) && counted(n) && fits(n)) {
+                if let Some(n) = crate::iupac::named_from_centre(p, c, || anion_of_acid(p, q)).filter(|n| on_centre(n) && counted(n) && fits(n)) {
+                    return Some(n);
+                }
+                usual = usual.filter(fits);
+            }
+        }
+        if crate::iupac::acid_parent() || usual.as_ref().is_some_and(on_centre) {
+            return usual;
+        }
+        // Several of them with charges that no multiplied name takes together: the one on which the
+        // acid itself is named, "tetrasodium 4-[(phosphonatooxy)methyl]phenyl phosphate" (P-41).
+        if let Some(c) = parent_of_charged_acids(p) {
+            if let Some(n) = crate::iupac::named_from_centre(p, c, || anion_of_acid(p, q)).filter(|n| on_centre(n) && ion_reads(n, p, q)) {
+                return Some(n);
+            }
+        }
+        crate::iupac::named_on_acid(p).or(usual)
+    })
+}
+
+/// Of two or more noncarbon acids that have all the charges of an ion, the one that the neutral
+/// compound has as its parent.
+fn parent_of_charged_acids(p: &Doc) -> Option<usize> {
+    if crate::smallacids::off() || crate::iupac::own_centre().is_some() {
+        return None;
+    }
+    let mut acid = p.clone();
+    let mut centres: Vec<usize> = Vec::new();
+    for i in (0..p.atoms.len()).filter(|&i| p.atoms[i].charge < 0 && !of_nitro(p, i)) {
+        let [c] = p.neighbors(i)[..] else { return None };
+        if !matches!(p.atoms[i].el, 8 | 16 | 34 | 52) || !crate::polyesters::acid_centre(p, c) || crate::iupac::atom_in_ring(p, c) {
+            return None;
+        }
+        acid.atoms[i].charge = 0;
+        acid.atoms[i].hydrogens = None;
+        centres.push(c);
+    }
+    centres.sort_unstable();
+    centres.dedup();
+    if centres.len() < 2 || centres.len() > 8 {
+        return None;
+    }
+    let own = crate::iupac::structure_to_name(&acid)?;
+    centres.into_iter().find(|&c| crate::iupac::named_from_centre(&acid, c, || crate::iupac::structure_to_name(&acid)).as_deref() == Some(own.as_str()))
+}
+
+/// The centre of the noncarbon acid with all the negative charges of an ion that has another such
+/// acid apart from it.
+fn one_charged_acid(p: &Doc) -> Option<usize> {
+    if crate::smallacids::off() || crate::iupac::own_centre().is_some() {
+        return None;
+    }
+    let negative: Vec<usize> = (0..p.atoms.len()).filter(|&i| p.atoms[i].charge < 0 && !of_nitro(p, i)).collect();
+    let centre = |i: usize| match p.neighbors(i)[..] {
+        [c] if matches!(p.atoms[i].el, 8 | 16 | 34 | 52) => Some(c),
+        _ => None,
+    };
+    let c = centre(*negative.first()?)?;
+    if !negative.iter().all(|&i| centre(i) == Some(c)) || !crate::polyesters::acid_centre(p, c) || crate::iupac::atom_in_ring(p, c) {
+        return None;
+    }
+    let other = |x: usize| x != c && matches!(p.atoms[x].el, 5 | 15 | 16 | 33 | 51) && crate::polyesters::acid_centre(p, x);
+    // (Not one that shares an atom with it, as in diphosphoric acid.)
+    let beside = |x: usize| p.neighbors(x).iter().any(|&o| o == c || p.neighbors(o).contains(&c) && p.atoms[o].el != 6);
+    let others: Vec<usize> = (0..p.atoms.len()).filter(|&x| other(x)).collect();
+    (!others.is_empty() && !others.iter().any(|&x| beside(x))).then_some(c)
+}
+
+/// How many hydrogen atoms the name of an acid salt or a half ester says in a word of its own.
+fn hydrogens_said(n: &str) -> usize {
+    let word = crate::phosphorus::split_words(n).into_iter().find_map(|w| w.strip_suffix("hydrogen"));
+    let Some(front) = word else { return 0 };
+    let times = front.rsplit('-').next().unwrap_or(front);
+    if times.is_empty() { 1 } else { crate::rules::MULT.iter().position(|m| *m == times).unwrap_or(1) }
+}
+
+/// Whether the name of an ion is read as this ion, alone or in its sodium salt.
+fn ion_reads(n: &str, p: &Doc, q: i32) -> bool {
+    let own = formats::expand_labels(p);
+    if crate::names::name_to_structure(n).is_some_and(|d| crate::names::same_structure(&formats::expand_labels(&d), &own)) {
+        return true;
+    }
+    let Some(times) = crate::rules::MULT.get(q as usize) else { return false };
+    let salt = formats::parse_smiles(&format!("{}{}", formats::write_smiles(&own), ".[Na+]".repeat(q as usize)));
+    let read = crate::names::name_to_structure(&format!("{times}sodium {n}"));
+    matches!((salt, read), (Ok(a), Some(b)) if crate::names::same_structure(&a, &formats::expand_labels(&b)))
+}
+
+fn anion_of_acid(p: &Doc, q: i32) -> Option<String> {
+    if let Some(n) = crate::polyesters::name(p).or_else(|| crate::polyacid::name(p)) {
+        return Some(n);
+    }
+    if q == 3 && !crate::smallacids::off() && same_ion(p, PHOSPHITE) {
+        return Some("phosphite".to_string());
+    }
     for &(names, smi, aq) in ANIONS {
         if aq == q && same_ion(p, smi) {
             return Some(names[0].to_string());
@@ -1844,13 +2374,15 @@ fn name_anion(p: &Doc, q: i32) -> Option<String> {
     // An ester's anion with sulfur in place of oxygen, "O-methyl phenylphosphonothioate", and one
     // whose phosphorus or sulfur atom has a configuration: the namer writes those as they are.
     let own_centre = p.bonds.iter().any(|b| matches!(b.stereo, crate::doc::Stereo::Wedge | crate::doc::Stereo::Hash) && crate::cip::hetero_centre(p, b.a).is_some());
-    let thio_ester = p.atoms.iter().filter(|a| matches!(a.el, 15 | 33)).count() == 1
+    // (A phosphonium centre is a group on it.)
+    let thio_ester = p.atoms.iter().filter(|a| matches!(a.el, 15 | 33) && (a.charge <= 0 || !crate::iupac::acid_parent())).count() == 1
         && p.bonds.iter().any(|b| matches!((p.atoms[b.a].el, p.atoms[b.b].el), (15 | 33, 16 | 34 | 52) | (16 | 34 | 52, 15 | 33)))
-        && p.atoms.iter().all(|a| a.charge <= 0);
+        && (crate::iupac::acid_parent() || p.atoms.iter().all(|a| a.charge <= 0));
+    let thio_ester = thio_ester || !crate::smallacids::off() && crate::iupac::thiosulfuric_centre(p).is_some();
     if own_centre || thio_ester {
         let ends = |n: &str| {
             let n = n.trim_end_matches([')', ']', '}']);
-            if own_centre { n.ends_with("ate") || n.ends_with("ite") } else { n.contains(' ') && ["thioate", "selenoate", "telluroate"].iter().any(|w| n.ends_with(w)) }
+            if own_centre { n.ends_with("ate") || n.ends_with("ite") } else { n.contains(' ') && ["thioate", "selenoate", "telluroate", "thioite", "selenoite", "telluroite"].iter().any(|w| n.ends_with(w)) }
         };
         if let Some(n) = crate::iupac::structure_to_name(p).filter(|n| ends(n)) {
             return Some(n);
@@ -1897,6 +2429,9 @@ fn name_anion(p: &Doc, q: i32) -> Option<String> {
         // (With a cationic centre in it as well the ion has a name of its own:
         // "1-(2-carboxylatoethyl)pyridin-1-ium-3-carboxylate".)
         let own = charged > q && p.atoms.iter().any(|a| a.charge > 0);
+        if let Some(n) = own.then(|| crate::iupac::named_on_acid(p)).flatten() {
+            return Some(n);
+        }
         return own.then(|| crate::iupac::structure_to_name(p)).flatten().filter(|n| !n.contains(' ') && n.trim_end_matches([')', ']', '}']).ends_with("ate"));
     }
     // Two acids of sulfur in one ion: the acid's name says one of them as a prefix that keeps its
@@ -1915,6 +2450,17 @@ fn name_anion(p: &Doc, q: i32) -> Option<String> {
             return Some(format!("{h} {last}"));
         }
     }
+    // And those of the acids of three-bonded phosphorus and its kin, and of arsoric acid: "diethyl
+    // hydrogen phosphite" gives "sodium diethyl phosphite".
+    const HALF: [&str; 18] = ["phosphorimidate", "phosphonimidate", "sulfurothioate", "sulfurodithioate", "sulfuroselenoate", "phosphorochloridite", "arsorochloridite", "stiborochloridite", "phosphite", "phosphoramidite", "phosphonite", "arsorite", "arsonite", "stiborite", "stibonite", "arsorate", "stiborate", "borate"];
+    let half = iupac.as_deref().filter(|_| !crate::smallacids::off()).and_then(|n| n.rsplit_once(' ')).filter(|x| HALF.iter().any(|w| x.1.ends_with(w)));
+    if let Some((groups, word, last)) = half.and_then(|(head, last)| head.rsplit_once(' ').map(|(g, w)| (g, w, last))) {
+        let there = ["", "hydrogen", "dihydrogen"].iter().position(|w| *w == word).unwrap_or(0) as i32;
+        if there >= q {
+            let left = ["", "hydrogen "].get((there - q) as usize)?;
+            return Some(format!("{groups} {left}{last}"));
+        }
+    }
     // A thio suffix set off in parentheses, "propane(dithioic acid)", is read here without the
     // closing one, which goes back on the anion: "propane(dithioate)"; so is a name enclosed for
     // its configuration, "(R)-[methyl(phenyl)phosphinothioic acid]".
@@ -1928,14 +2474,15 @@ fn name_anion(p: &Doc, q: i32) -> Option<String> {
         // The oxoacids of the other elements, by the centre the charge sits on: "potassium
         // dimethylarsinate", "sodium methylphosphonite" (P-67.1.3.1). Not where a carbon acid
         // group is there as well, since that one is the senior acid and names the compound.
-        Some(_) if !(0..p.atoms.len()).any(|i| {
+        // (Unless the ion is named on its own acid.)
+        Some(_) if crate::iupac::acid_parent() || !(0..p.atoms.len()).any(|i| {
             p.atoms[i].el == 6
                 && p.neighbors(i).iter().any(|&j| p.atoms[j].el == 8 && p.find_bond(i, j).is_some_and(|k| p.bonds[k].order == 2))
                 && p.neighbors(i).iter().any(|&j| matches!(p.atoms[j].el, 8 | 16) && p.degree(j) == 1 && p.find_bond(i, j).is_some_and(|k| p.bonds[k].order == 1))
         }) => {
             let centres: Vec<u8> = (0..p.atoms.len())
-                .filter(|&i| p.atoms[i].el == 8 && p.atoms[i].charge == -1 && !nitro_o.contains(&i))
-                .filter_map(|i| p.neighbors(i).first().map(|&j| p.atoms[j].el))
+                .filter(|&i| p.atoms[i].charge == -1 && !nitro_o.contains(&i))
+                .filter_map(|i| p.neighbors(i).first().map(|&j| p.atoms[j].el).filter(|&e| p.atoms[i].el == 8 || !crate::smallacids::off() && matches!(p.atoms[i].el, 16 | 34 | 52) && matches!(e, 15 | 33 | 51)))
                 .collect();
             match centres.first() {
                 Some(&e) if matches!(e, 5 | 15 | 16 | 33 | 51) && centres.iter().all(|&x| x == e) => e,
@@ -1950,7 +2497,9 @@ fn name_anion(p: &Doc, q: i32) -> Option<String> {
     let acid_c = |j: usize| !is_acid || on != 6 || adj[j].iter().any(|&(k, bi)| p.bonds[bi].order == 2 && matches!(p.atoms[k].el, 8 | 16 | 34 | 52));
     if p.atoms.iter().enumerate().any(|(i, a)| a.charge < 0 && a.el == 8 && !nitro_o.contains(&i) && !adj[i].iter().all(|&(j, _)| p.atoms[j].el == on && acid_c(j))) {
         // Not the acid's anion: maybe a phenolate with its acid group kept ("2-carboxyphenolate").
-        return if on == 6 { crate::iupac::structure_to_name(p).filter(|n| n.ends_with("ate") || n.contains("oxido") || n.contains("sulfonato") || n.contains("sulfinato") || n.contains("phosphonato")) } else { None };
+        // (Or the ion of two acids, of which that of sulfur is the parent: "2-(phosphonatooxy)ethane-1-
+        // sulfonate".)
+        return if on == 6 || on == 16 && !crate::smallacids::off() { crate::iupac::structure_to_name(p).filter(|n| n.ends_with("ate") || n.contains("oxido") || n.contains("sulfonato") || n.contains("sulfinato") || n.contains("phosphonato")) } else { None };
     }
     if matches!(on, 5 | 15 | 33 | 51) {
         if let Some(n) = pick.as_deref().and_then(|a| ion_of_one_suffix(p, &acid, a, q as usize)) {
@@ -1960,14 +2509,20 @@ fn name_anion(p: &Doc, q: i32) -> Option<String> {
     let base = if let Some(a) = pick {
         if a == "tartaric acid" {
             "tartrate".to_string()
+        } else if a == "thiosulfuric acid" && !crate::smallacids::off() {
+            "thiosulfate".to_string()
         } else if let Some(s) = a.strip_suffix("ic acid") {
             format!("{s}ate{set_off}")
-        } else if let Some(s) = [" S-acid", " O-acid", " Se-acid", " Te-acid"].iter().find_map(|w| a.strip_suffix(w)).and_then(|s| s.strip_suffix("ic")) {
+        } else if let Some(s) = without_acid_letters(&a).and_then(|s| s.strip_suffix("ic")) {
             // A thio acid names the atom with its hydrogen, its anion does not:
             // "ethanethioic S-acid", "sodium ethanethioate" (P-65.6.2.1).
             format!("{s}ate{set_off}")
         } else if let Some(s) = a.strip_suffix("ous acid") {
-            format!("{s}ite{set_off}")
+            // ("phenylphosphonothious acid": its ion is the "phosphonothioite".)
+            let o = if !crate::smallacids::off() && (s.ends_with("othi") || s.ends_with("oselen") || s.ends_with("otellur") || s.ends_with("idithi")) { "o" } else { "" };
+            // ("phosphorous acid": its ions are the phosphites.)
+            let s = s.strip_suffix("or").filter(|s| s.ends_with("phosph") && !crate::smallacids::off()).unwrap_or(s);
+            format!("{s}{o}ite{set_off}")
         } else {
             return None;
         }
@@ -2011,7 +2566,11 @@ fn name_anion(p: &Doc, q: i32) -> Option<String> {
         (acid_sites(&acid, alcohol).len() as i32).min(suffix_ols) - q
     } else {
         // A thioacid's hydrogen sits on sulfur: "benzenecarbodithioate" (P-65.1.5.1).
-        (acid_sites(&acid, alcohol).len() + [16, 34, 52].iter().map(|&e| acid_sites_of(&acid, false, e).len()).sum::<usize>()) as i32 - q
+        // (Those of the acid named, not of a carboxy group in it.)
+        let hetero = matches!(on, 15 | 33 | 51) && !crate::smallacids::off();
+        let own = crate::iupac::own_centre();
+        let count = |v: Vec<usize>| v.into_iter().filter(|&o| !hetero && own.is_none() || acid.neighbors(o).iter().any(|&c| own.map_or(acid.atoms[c].el != 6, |w| w == c))).count();
+        (count(acid_sites(&acid, alcohol)) + [16, 34, 52].iter().map(|&e| count(acid_sites_of(&acid, false, e))).sum::<usize>()) as i32 - q
     };
     if keep == 0 {
         // A second acid group that is a prefix has lost its hydrogen as well, which the acid's
@@ -2038,8 +2597,16 @@ fn name_anion(p: &Doc, q: i32) -> Option<String> {
             return Some(n);
         }
     }
+    // (One on sulfur beside a charged oxygen atom has its letter: "S-hydrogen propylphosphonothioate".)
+    let letter = [(16u8, "S-"), (34, "Se-"), (52, "Te-")].iter().find(|x| {
+        let there = |i: usize| p.atoms[i].el == x.0 && p.atoms[i].charge == 0 && p.implicit_h(i) == 1 && p.neighbors(i).iter().any(|&c| matches!(p.atoms[c].el, 15 | 33 | 51) && p.neighbors(c).iter().any(|&o| p.atoms[o].charge < 0));
+        (keep == 1 || keep == 2) && !crate::smallacids::off() && of_thio_acid(&base) && (0..p.atoms.len()).any(there)
+    });
+    if let (2, Some((_, letter))) = (keep, letter) {
+        return Some(format!("O,{letter}dihydrogen {base}"));
+    }
     Some(match keep {
-        1 => format!("hydrogen {}", base),
+        1 => format!("{}hydrogen {}", letter.map_or("", |x| x.1), base),
         // (A bis(phosphonic acid) can keep three: "sodium trihydrogen methylenebis(phosphonate)".)
         2..=8 => format!("{}hydrogen {}", times(keep as usize, false)?, base),
         _ => return None,

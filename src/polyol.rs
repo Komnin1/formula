@@ -11,10 +11,10 @@ use std::collections::HashSet;
 
 /// One ester group: the oxygen, the alcohol's atom on it, and all atoms on the acid's side,
 /// the oxygen among them.
-struct Link {
-    o: usize,
-    x: usize,
-    acid: Vec<usize>,
+pub(crate) struct Link {
+    pub(crate) o: usize,
+    pub(crate) x: usize,
+    pub(crate) acid: Vec<usize>,
 }
 
 thread_local! {
@@ -250,11 +250,18 @@ pub(crate) fn name(d: &Doc, mono: &str) -> Option<String> {
             return unlike(d, &head, &sites, &acids, mono);
         }
     }
+    heads(d, &links, &main).into_iter().find_map(|(head, set)| checked(d, format!("{head} {}", crate::salts::multiplied_anion(senior, set.len())), mono))
+}
+
+/// The names of the polyol's group with a free valence for each of the acid's groups `main` that
+/// one ring or chain has, or that like parts have one each, with these groups; the senior first.
+pub(crate) fn heads(d: &Doc, links: &[Link], main: &[usize]) -> Vec<(String, Vec<usize>)> {
+    let units = units(d);
     // The ring or chain with the most ester groups of the senior acid; a ring before a chain,
     // the senior ring, the longer chain (P-44.1.1, P-44.1.2.2, P-44.2, P-44.3).
     let mut found: Vec<((usize, bool, Vec<i64>), Vec<usize>)> = Vec::new();
     for unit in &units {
-        for set in sets(d, unit, &links, &main) {
+        for set in sets(d, unit, links, main) {
             let on: Vec<usize> = set.iter().map(|&l| links[l].x).collect();
             let rank = if unit.ring {
                 let els: Vec<u8> = unit.atoms.iter().map(|&a| d.atoms[a].el).collect();
@@ -267,30 +274,86 @@ pub(crate) fn name(d: &Doc, mono: &str) -> Option<String> {
         }
     }
     found.sort();
-    let best = found.first()?.0.clone();
+    let Some(best) = found.first().map(|f| f.0.clone()) else { return Vec::new() };
     let count = usize::MAX - best.0;
-    let mut names: Vec<(Vec<Vec<i64>>, String)> = Vec::new();
+    let mut names: Vec<(Vec<Vec<i64>>, String, Vec<usize>)> = Vec::new();
     if count >= 2 {
         for (_, set) in found.iter().filter(|f| f.0 == best).take(12) {
-            let Some((centre, sites, pos)) = group(d, &links, set) else { continue };
-            names.extend(crate::multiplic::ester_centre(d, &centre, &sites, &pos).map(|n| (rank_of(&n), n)));
+            let Some((centre, sites, pos)) = group(d, links, set) else { continue };
+            names.extend(crate::multiplic::ester_centre(d, &centre, &sites, &pos).map(|n| (rank_of(&n), n, set.clone())));
         }
         names.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| crate::iupac::alpha_cmp(&a.1, &b.1)));
-        names.dedup();
+        names.dedup_by(|a, b| a.1 == b.1);
     } else {
         // One on each of like parts: "oxydi(ethane-2,1-diyl) diacetate" (P-15.3.0, P-51.3.1).
         let inner = |l: usize| main.iter().any(|&s| s != l && links[s].acid.contains(&links[l].o));
         let set: Vec<usize> = main.iter().copied().filter(|&l| !inner(l)).collect();
         if set.len() < 2 {
-            return None;
+            return Vec::new();
         }
-        let (centre, sites, pos) = group(d, &links, &set)?;
-        names.extend(crate::multiplic::ester_centre(d, &centre, &sites, &pos).map(|n| (Vec::new(), n)));
-        names.extend(crate::multiplic::ester_centres_of_parts(d, &centre, &sites).into_iter().map(|n| (Vec::new(), n)));
-        let k = set.len();
-        return names.into_iter().find_map(|(_, head)| checked(d, format!("{head} {}", crate::salts::multiplied_anion(senior, k)), mono));
+        let Some((centre, sites, pos)) = group(d, links, &set) else { return Vec::new() };
+        names.extend(crate::multiplic::ester_centre(d, &centre, &sites, &pos).map(|n| (Vec::new(), n, set.clone())));
+        names.extend(crate::multiplic::ester_centres_of_parts(d, &centre, &sites).into_iter().map(|n| (Vec::new(), n, set.clone())));
+        // Not all of them the same way from one middle: those that are, the others being groups
+        // (P-51.3.2.2): "({2-[bis(…methyl)amino]ethyl}azanediyl)bis(methylene)".
+        if names.is_empty() && set.len() > 2 && !crate::smallacids::off() {
+            for some in around(d, links, &set).into_iter().take(6) {
+                let Some((centre, sites, _)) = group(d, links, &some) else { continue };
+                names.extend(crate::multiplic::ester_centres_of_parts(d, &centre, &sites).into_iter().map(|n| (Vec::new(), n, some.clone())));
+            }
+        }
     }
-    names.into_iter().find_map(|(_, head)| checked(d, format!("{head} {}", crate::salts::multiplied_anion(senior, count)), mono))
+    names.into_iter().map(|(_, head, set)| (head, set)).collect()
+}
+
+/// The sets of these groups that stand the same way around one atom of the alcohol, one on each
+/// of its branches: the larger sets first, then the nearer.
+fn around(d: &Doc, links: &[Link], set: &[usize]) -> Vec<Vec<usize>> {
+    let gone: HashSet<usize> = set.iter().flat_map(|&l| links[l].acid.iter().copied()).collect();
+    let mut found: Vec<(usize, usize, Vec<usize>)> = Vec::new();
+    for c in (0..d.atoms.len()).filter(|&c| !gone.contains(&c) && d.neighbors(c).len() > 2) {
+        let mut from: Vec<Option<usize>> = vec![None; d.atoms.len()];
+        from[c] = Some(c);
+        let mut line = vec![c];
+        let mut at = 0;
+        while at < line.len() {
+            for y in d.neighbors(line[at]) {
+                if from[y].is_none() && !gone.contains(&y) {
+                    from[y] = Some(line[at]);
+                    line.push(y);
+                }
+            }
+            at += 1;
+        }
+        // The way to each group: its atoms, and the branch it starts with.
+        let mut ways: Vec<(Vec<u8>, usize, usize)> = Vec::new();
+        for &l in set {
+            let mut x = links[l].x;
+            let (mut els, mut first) = (Vec::new(), x);
+            while x != c {
+                els.push(d.atoms[x].el);
+                first = x;
+                let Some(y) = from[x] else { break };
+                x = y;
+            }
+            if x == c && !els.is_empty() {
+                ways.push((els, first, l));
+            }
+        }
+        ways.sort();
+        for like in ways.chunk_by(|a, b| a.0 == b.0) {
+            let one_each = like.windows(2).all(|w| w[0].1 != w[1].1);
+            if like.len() >= 2 && like.len() < set.len() && one_each {
+                let mut s: Vec<usize> = like.iter().map(|w| w.2).collect();
+                s.sort_unstable();
+                if !found.iter().any(|f| f.2 == s) {
+                    found.push((usize::MAX - s.len(), like[0].0.len(), s));
+                }
+            }
+        }
+    }
+    found.sort();
+    found.into_iter().map(|f| f.2).collect()
 }
 
 /// The name, if it reads as the same compound in every detail: the structure it gives has the

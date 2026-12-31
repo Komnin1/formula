@@ -1160,6 +1160,10 @@ fn read_at(s: &str, at: usize) -> Option<Reading> {
             return None;
         }
         for l in locs {
+            // (No atom is replaced twice: "1,7,7,10-tetraaza…" is a slip.)
+            if elements[l - 1] != 6 && !crate::smallacids::off() {
+                return None;
+            }
             elements[l - 1] = *el;
         }
         pre = body[..from].strip_suffix('-').unwrap_or(&body[..from]);

@@ -19,6 +19,9 @@ mod phosphorus;
 mod places;
 mod polyol;
 mod thiocarbonic;
+mod polyacid;
+mod polyanhydride;
+mod polyesters;
 mod imidic;
 mod app;
 mod arrange;
@@ -74,10 +77,12 @@ mod sugars;
 mod templates;
 mod usualnames;
 mod variable;
+mod ylides;
 mod sequence;
 mod spectrum;
 mod ionwords;
 mod oldpairs;
+mod oldphosphorus;
 mod oldwords;
 mod moreesters;
 mod smallacids;
@@ -85,6 +90,8 @@ mod spirofused;
 mod xml;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_acids;
 #[cfg(test)]
 mod tests_added;
 #[cfg(test)]

@@ -303,6 +303,17 @@ fn ligand_name(f: &Found, atoms: &[usize]) -> Option<(String, i32, bool)> {
         // A carbanion ligand bound by one bond: "[(4-fluorophenyl)ethynyl]", "(1,3-selenazol-5-yl)" (IR-10.2.2).
         let simple = matches!(simple_ligand(d, atoms, c, f.delta[&c]), Some(Some(_)));
         if d.atoms[c].el == 6 && f.delta[&c] == -1 && !simple && !f.carbene.contains(&c) && !f.hapto.contains(&c) && atoms.len() > 1 {
+            // (A group with a carboxy group of its own is named by its free valence: on benzoic acid
+            // it could become the parent itself. "(2-carboxyphenyl)chloridomercury(II)")
+            let acid = |a: usize| {
+                let on = |k: u8, free: bool| d.bonds.iter().any(|b| (b.a == a || b.b == a) && b.order == k && d.atoms[b.other(a)].el == 8 && (!free || d.degree(b.other(a)) == 1));
+                d.atoms[a].el == 6 && on(2, false) && on(1, true)
+            };
+            if !crate::smallacids::off() && atoms.iter().any(|&a| acid(a)) && atoms.iter().all(|&a| d.atoms[a].charge == 0) {
+                if let Some(p) = crate::thiocarbonic::group_name(d, f.metal, c) {
+                    return Some((format!("({p})"), -1, true));
+                }
+            }
             let (l, map) = ligand_doc(d, atoms, &HashMap::new());
             let all: Vec<usize> = (0..l.atoms.len()).collect();
             if let Some(p) = host_prefix(&l, &all, map[&c], 1).filter(|p| p.ends_with("yl") || p.ends_with("yl)")) {
@@ -366,6 +377,14 @@ fn ligand_name(f: &Found, atoms: &[usize]) -> Option<(String, i32, bool)> {
         let acid_o = |a: usize| d.neighbors(a).into_iter().filter(|&c| c != f.metal).any(|c| d.atoms[c].el == 6 && d.bonds.iter().any(|b| (b.a == c || b.b == c) && b.order == 2 && d.atoms[b.other(c)].el == 8));
         let all_acid = anionic.iter().all(|&a| d.atoms[a].el == 8 && acid_o(a));
         let none_acid = anionic.iter().all(|&a| !acid_o(a));
+        // (A phosphanone is no hydroxy compound by name, but its anion is an olate:
+        // "2-(diphenylphosphinoyl)phenolato".)
+        if none_acid && !name.ends_with("ol") && !crate::smallacids::off() {
+            let ends: Vec<usize> = anionic.iter().map(|a| map[a]).collect();
+            if let Some((n, m)) = crate::iupac::raw_with_suffix_on(&l, &ends).filter(|x| x.0.ends_with("ol")) {
+                (name, numbering) = (n, m);
+            }
+        }
         let k = anionic.len();
         let count_of = |word: &str| -> usize {
             // "…-1,7-dicarboxylic acid": the multiplier just before the suffix word.

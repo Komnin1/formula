@@ -173,7 +173,7 @@ fn other_places_for_the_hydrogen_are_read() {
 fn configurations_beside_these_groups_are_read() {
     for (name, wanted) in [
         ("[(2R)-2-(hydroxymethyl)-1,2,3,4-tetrahydroquinoxaline-1,4-diyl]bis(phenylmethanone)", "[(2R)-2-(hydroxymethyl)-2,3-dihydroquinoxaline-1,4-diyl]bis(phenylmethanone)"),
-        ("dimethyl (2E,2'E)-4,4'-{[(1R,2S)-cyclopentane-1,2-diyl]bis(oxy)}bis(but-2-enoate)", "methyl (2E)-4-{[(1R,2S)-2-{[(2E)-4-methoxy-4-oxobut-2-en-1-yl]oxy}cyclopentyl]oxy}but-2-enoate"),
+        ("dimethyl (2E,2'E)-4,4'-{[(1R,2S)-cyclopentane-1,2-diyl]bis(oxy)}bis(but-2-enoate)", "dimethyl (2E,2′E)-4,4′-{[(1R,2S)-cyclopentane-1,2-diyl]bis(oxy)}di(but-2-enoate)"),
         // (The places of the groups and those of the letters counted by one numbering.)
         ("((1R,2S,4S)-bicyclo[2.2.1]heptane-2,3-diyl)bis(methylene) diacetate", "[(1R,2S,4S)-bicyclo[2.2.1]heptane-2,3-diyl]bis(methylene) diacetate"),
         ("[(1R,2S,3R,4S)-bicyclo[2.2.1]heptane-2,3-diyl]bis(methylene) diacetate", "[(1R,2S,3R,4S)-bicyclo[2.2.1]heptane-2,3-diyl]bis(methylene) diacetate"),

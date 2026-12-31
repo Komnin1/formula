@@ -279,6 +279,44 @@ impl Parts {
     }
 }
 
+/// "3-thiotriphosphate" in the usual names of nucleotides: the number is that of the phosphorus
+/// atom, and the third is the atom 5 of the chain. SMILES from the first of them. (A larger number
+/// is the chain's, and so are the numbers of a name that says its hydrogen atoms.)
+fn by_atoms(acid: &str) -> Option<String> {
+    let (h, n) = [("diphosphate", 2), ("triphosphate", 3), ("tetraphosphate", 4), ("pentaphosphate", 5)].iter().rev().find_map(|(w, n)| acid.strip_suffix(w).map(|h| (h, *n)))?;
+    let (at, group) = h.split_once('-')?;
+    let at = at.split(',').map(|l| l.parse::<usize>().ok().filter(|&k| (1..=n).contains(&k))).collect::<Option<Vec<_>>>()?;
+    let group = match at.len() {
+        1 => group,
+        2 => group.strip_prefix("di")?,
+        _ => return None,
+    };
+    let (double, single) = match group {
+        "thio" => ("=S", "S"),
+        "seleno" => ("=[Se]", "[SeH]"),
+        "fluoro" => ("", "F"),
+        "chloro" => ("", "Cl"),
+        "bromo" => ("", "Br"),
+        "azido" => ("", "N=[N+]=[N-]"),
+        "amino" | "amido" => ("", "N"),
+        _ => return None,
+    };
+    let mut out = String::new();
+    for i in 1..=n {
+        let here = at.iter().filter(|&&k| k == i).count();
+        let first = if here > 0 && !double.is_empty() { double } else { "=O" };
+        let left = here - usize::from(first == double);
+        let mut free = vec!["O"; 1 + usize::from(i == n)];
+        for x in 0..left {
+            *free.get_mut(x)? = single;
+        }
+        out.push_str(if i > 1 { "OP" } else { "P" });
+        out.push_str(&format!("({first})"));
+        out.extend(free.iter().map(|f| format!("({f})")));
+    }
+    Some(out)
+}
+
 /// The structure a lower-cased name built on a nucleoside or on glycerophosphoric acid stands
 /// for.
 pub(crate) fn structure(plain: &str) -> Option<Doc> {
@@ -322,22 +360,35 @@ fn nucleotide(plain: &str) -> Option<String> {
     // What is written after the parent: the acid on an oxygen atom. (A salt of it is read with
     // the salts, which ask for the acid here.)
     let tail = tail.trim().trim_start_matches('-').trim();
-    if !tail.is_empty() {
+    let is_place = |w: &str| w.split_once('-').is_some_and(|(l, _)| l.split(',').all(|x| place(x).is_some()));
+    let mut tails = crate::phosphorus::split_words(tail);
+    // ("5′-acetate 3′-(trihydrogen diphosphate)": each acid with its place.)
+    if tails.len() < 2 || !tails.iter().all(|w| is_place(w)) {
+        tails = vec![tail];
+    }
+    for tail in tails.into_iter().filter(|t| !t.is_empty()) {
         let (at, acid) = match tail.split_once('-').and_then(|(l, r)| Some((l.split(',').map(place).collect::<Option<Vec<_>>>()?, r))) {
             Some((at, r)) => (at, r),
             // "adenosine triphosphate": on 5′.
             None => (vec![Place { letter: None, number: 5, sugar: true }], tail),
         };
         let acid = acid.strip_prefix("o-").unwrap_or(acid);
+        // ("tetrahydrogen triphosphate": all the acid's groups are said, P-106.2.)
+        let on = |acid: &str| {
+            let simple = [("acetate", "C(C)=O"), ("benzoate", "C(=O)c1ccccc1")].iter().find(|a| a.0 == acid && !crate::smallacids::off()).map(|a| a.1.to_string());
+            let acid = crate::phosphorus::bare(acid);
+            simple.or_else(|| on_oxygen(acid)).or_else(|| by_atoms(acid).filter(|_| !crate::smallacids::off())).or_else(|| crate::polyesters::on_oxygen(acid))
+        };
         let fragments: Vec<String> = if at.len() == 1 {
-            vec![on_oxygen(acid)?]
+            vec![on(acid)?]
         } else {
             // "3′,5′-diacetate", "3′,5′-bisphosphate".
             let one = match acid {
                 "diacetate" | "triacetate" => "C(C)=O".to_string(),
                 "dibenzoate" | "tribenzoate" => "C(=O)c1ccccc1".to_string(),
                 "diphosphate" | "bisphosphate" | "bis(phosphate)" => "P(=O)(O)O".to_string(),
-                _ => return None,
+                // "3′,5′-bis(dihydrogen phosphate)".
+                _ => on(acid.strip_prefix(*["", "", "bis", "tris"].get(at.len())?).filter(|a| crate::phosphorus::bare(a) != *a)?)?,
             };
             vec![one; at.len()]
         };
@@ -348,6 +399,11 @@ fn nucleotide(plain: &str) -> Option<String> {
             p.sugar.insert(a.number, format!("O({f})"));
         }
     }
+    assembled(&p, stem)
+}
+
+/// SMILES of a nucleoside with all its groups.
+fn assembled(p: &Parts, stem: &str) -> Option<String> {
     let base = p.base(if stem == "thymidine" { "uridine" } else { stem })?;
     let mut smi = base.replace(&format!("({OPEN})"), OPEN).replace(OPEN, &format!("({})", p.sugar()));
     // The rings of the parent have numbers of their own, which none of the groups uses.
@@ -356,6 +412,119 @@ fn nucleotide(plain: &str) -> Option<String> {
         smi = smi.replace(letter, &rings_moved(&(k + 1).to_string(), most).0);
     }
     Some(smi)
+}
+
+/// The abbreviations of nucleotides and their analogues, "dGMP", "ddCTP", "ATPγS", "AMP-PNP", and
+/// the names of the analogues, "adenosine 5'-[γ-thio]triphosphate", "guanosine 5'-[β,γ-imido]-
+/// triphosphate", with the nuclide of one phosphorus or sulfur atom: "[γ-32P]ATP". (Not "TMP",
+/// "TDP" and "TTP", which have other meanings.)
+pub(crate) fn abbreviated(name: &str) -> Option<Doc> {
+    if crate::smallacids::off() || name.len() > 90 || name.contains(' ') && !name.contains("phosph") {
+        return None;
+    }
+    let mut t = name.trim().replace('\u{2032}', "'");
+    for (word, letter) in [("alpha", "α"), ("beta", "β"), ("gamma", "γ"), ("Alpha", "α"), ("Beta", "β"), ("Gamma", "γ")] {
+        t = t.replace(word, letter);
+    }
+    let greek = |c: char| "αβγδ".chars().position(|g| g == c);
+    // "[γ-32P]", "[α-³⁵S]", "[35S]" before the sulfur atom's own place.
+    let mut nuclide: Option<(Option<usize>, u16, char)> = None;
+    if let Some((open, close)) = t.find('[').and_then(|o| Some((o, o + t[o..].find(']')?))) {
+        let inner: String = t[open + 1..close].chars().filter(|c| !"()".contains(*c)).map(|c| "⁰¹²³⁴⁵⁶⁷⁸⁹".chars().position(|u| u == c).map_or(c, |k| (b'0' + k as u8) as char)).collect();
+        let (at, rest) = match inner.chars().next().and_then(greek) {
+            Some(k) => (Some(k), inner.chars().skip(1).collect::<String>().trim_start_matches('-').to_string()),
+            None => (None, inner),
+        };
+        let mass = rest.trim_end_matches(['P', 'S']);
+        if let (Some(el), Ok(m @ (32 | 33 | 35))) = (rest.chars().last().filter(|c| matches!(c, 'P' | 'S') && rest.len() == mass.len() + 1), mass.parse::<u16>()) {
+            nuclide = Some((at, m, el));
+            t = format!("{}{}", &t[..open], t[close + 1..].trim_start_matches(['-', ' ']));
+        }
+    }
+    let n_of = |w: &str| ["mono", "di", "tri", "tetra"].iter().position(|m| *m == w).map(|k| k + 1);
+    // The nucleoside, the hydroxy groups it lacks, and how the acid is said.
+    let (deoxy, stem, n, said): (Vec<u8>, &str, usize, String) = if !t.contains("phosph") {
+        let (head, less) = t.strip_prefix("dd").map(|r| (r, vec![2, 3])).or_else(|| t.strip_prefix('d').map(|r| (r, vec![2]))).unwrap_or((&t, Vec::new()));
+        // "α,β-methylene-ATP"
+        let (front, head) = head.rsplit_once("ene-").map(|(f, h)| (format!("{f}ene"), h)).or_else(|| head.rsplit_once("imido-").map(|(f, h)| (format!("{f}imido"), h))).unwrap_or((String::new(), head));
+        const LETTERS: [(char, &str); 7] = [('A', "adenosine"), ('G', "guanosine"), ('C', "cytidine"), ('U', "uridine"), ('T', "thymidine"), ('I', "inosine"), ('X', "xanthosine")];
+        let stem = LETTERS.iter().find(|l| head.starts_with(l.0))?.1;
+        if stem == "thymidine" && less.is_empty() {
+            return None;
+        }
+        let mut rest = head[1..].to_string();
+        for (short, long) in [("ppNHp", "TP(β,γ-imido)"), ("ppCH2p", "TP(β,γ-methylene)"), ("ppCp", "TP(β,γ-methylene)"), ("pCpp", "TP(α,β-methylene)"), ("MP-PNP", "TP(β,γ-imido)"), ("MPPNP", "TP(β,γ-imido)"), ("MP-PCP", "TP(β,γ-methylene)"), ("MPPCP", "TP(β,γ-methylene)"), ("MP-CPP", "TP(α,β-methylene)"), ("MPCPP", "TP(α,β-methylene)"), ("MP-CP", "DP(α,β-methylene)"), ("MPCP", "DP(α,β-methylene)")] {
+            if rest == short {
+                rest = long.to_string();
+            }
+        }
+        let n = ["MP", "DP", "TP"].iter().position(|w| rest.starts_with(w))? + 1;
+        let mut said = rest[2..].trim_matches(['-', '(', ')', '[', ']']).to_string();
+        if let Some(g) = said.strip_suffix('S').map(|g| g.trim_end_matches('-').to_string()).filter(|g| g.chars().count() == 1) {
+            said = format!("{g}-thio");
+        }
+        if !front.is_empty() {
+            if !said.is_empty() {
+                return None;
+            }
+            said = front;
+        }
+        (less, stem, n, said)
+    } else {
+        let low = t.to_lowercase();
+        let (head, tail) = if let Some(r) = low.strip_suffix(" imidodiphosphate") { (r.to_string(), "β,γ-imidotriphosphate".to_string()) } else {
+            let k = low.find(" 5'-").or_else(|| low.find("-5'-"))?;
+            (low[..k].to_string(), low[k + 4..].to_string())
+        };
+        let (less, stem) = [("2',3'-dideoxy", vec![2, 3]), ("dideoxy", vec![2, 3]), ("2'-deoxy", vec![2]), ("deoxy", vec![2])].into_iter().find_map(|(w, l)| head.strip_prefix(w).map(|r| (l, r.to_string()))).unwrap_or((Vec::new(), head.clone()));
+        let stem = ["adenosine", "guanosine", "cytidine", "uridine", "thymidine", "inosine", "xanthosine"].into_iter().find(|s| *s == stem || matches!((stem.as_str(), *s), ("adenylyl", "adenosine") | ("guanylyl", "guanosine")))?;
+        let bare: String = tail.strip_prefix("o-").unwrap_or(&tail).chars().filter(|c| !"()[]{}".contains(*c)).collect();
+        let word = bare.strip_suffix("phosphate")?;
+        let (m, n) = ["mono", "di", "tri", "tetra"].iter().find_map(|m| Some((word.strip_suffix(m)?, n_of(m)?))).or((word == "o-" || word.is_empty()).then_some(("", 1)))?;
+        (less, stem, n, m.trim_end_matches('-').to_string())
+    };
+    // What stands in the chain: "γ-thio", "β,γ-imido".
+    let (mut links, mut sulfur) = (vec!["O"; n], None);
+    if !said.is_empty() {
+        let (at, what) = said.split_once('-')?;
+        // ("3-thiotriphosphate": the number is that of the phosphorus atom, as the letters are.)
+        let place = |c: char| greek(c).or_else(|| c.to_digit(10).and_then(|k| (k as usize).checked_sub(1)));
+        let at: Vec<usize> = at.split(',').map(|g| g.chars().next().and_then(place).filter(|&k| k < n && g.chars().count() == 1)).collect::<Option<_>>()?;
+        match (&at[..], what) {
+            ([k], "thio") => sulfur = Some(*k),
+            ([a, b], "imido" | "imino") if b - a.min(b) == 1 => links[*b] = "N",
+            ([a, b], "methylene" | "methyleno") if b - a.min(b) == 1 => links[*b] = "C",
+            _ => return None,
+        }
+    } else if nuclide.is_none() && t.contains("phosph") {
+        return None;
+    }
+    let mut on_p = None;
+    match nuclide {
+        Some((at, m, 'P')) => on_p = Some((at.or((n == 1).then_some(0)).filter(|&k| k < n)?, m)),
+        // ("[α-35S]dATP": the sulfur atom is said with its nuclide.)
+        Some((at, 35, 'S')) => sulfur = Some(at.or(sulfur).filter(|&k| k < n && sulfur.is_none_or(|s| s == k))?),
+        Some(_) => return None,
+        None => {}
+    }
+    let mut acid = String::new();
+    for (i, link) in links.iter().enumerate() {
+        let p = on_p.filter(|x| x.0 == i).map_or("P".to_string(), |x| format!("[{}P]", x.1));
+        let double = match (sulfur == Some(i), nuclide) {
+            (true, Some((_, 35, _))) => "=[35S]",
+            (true, _) => "=S",
+            _ => "=O",
+        };
+        acid.push_str(&format!("{}{p}({double})(O)", if i > 0 { link } else { "" }));
+    }
+    let mut p = Parts::default();
+    p.deoxy.extend(deoxy);
+    if stem == "thymidine" {
+        p.deoxy.insert(2);
+        p.ring.insert(5, "C".to_string());
+    }
+    p.sugar.insert(5, format!("O({acid}O)"));
+    formats::parse_smiles(&assembled(&p, stem)?).ok()
 }
 
 /// "1-palmitoyl-2-oleoyl-sn-glycero-3-phosphocholine", "sn-glycero-3-phosphoethanolamine".

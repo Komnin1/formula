@@ -1622,11 +1622,66 @@ pub(crate) fn one_word_ester(low: &str) -> Option<String> {
         "malonate", "oxalate", "succinate", "glutarate", "adipate", "maleate", "fumarate", "phthalate", "terephthalate", "isophthalate", "sebacate", "carbonate",
         "sulfate",
     ];
+    // The esters of phosphorus acids with a group of their own, of phosphonoacetic acid and of
+    // acids with three or four acid groups: "diethylvinylphosphonate", "triethylphosphonoacetate",
+    // "tetraethylorthosilicate". Every ester group is counted, so none is left for the acid.
+    const PHOSPHONATES: &[&str] = &[
+        "methylphosphonate", "ethylphosphonate", "vinylphosphonate", "allylphosphonate", "benzylphosphonate", "phenylphosphonate", "cyanomethylphosphonate",
+        "cyanophosphonate", "acetylphosphonate", "hydroxymethylphosphonate", "chlorophosphate", "phosphorochloridate", "chlorophosphite", "fluorophosphate",
+        "phosphorofluoridate", "phosphoramidate",
+    ];
+    const THREE: &[&str] = &["phosphonoacetate", "phosphonopropionate", "phosphonoformate", "citrate", "orthoformate", "orthoacetate", "orthobenzoate", "borate", "arsenate", "arsenite"];
+    const FOUR: &[&str] = &["orthosilicate", "orthocarbonate", "orthotitanate", "titanate", "methylenediphosphonate", "methylenebisphosphonate"];
+    for (many, acids) in [("di", PHOSPHONATES), ("tri", THREE), ("tetra", FOUR)] {
+        let Some(t) = low.strip_prefix(many).map(|t| t.strip_prefix('-').unwrap_or(t)) else { continue };
+        let found = GROUPS.iter().chain(&["phenyl"]).find_map(|g| {
+            // ("diphenylmethylphosphonate" may be the acid of diphenylmethane.)
+            t.strip_prefix(g).filter(|a| acids.contains(a) && !(*g == "phenyl" && (a.starts_with("methyl") || a.starts_with("phosphorami"))))
+        });
+        if let Some(a) = found {
+            let acid = if a == "citrate" { "2-hydroxypropane-1,2,3-tricarboxylate" } else { a };
+            return Some(format!("{} {acid}", &low[..low.len() - a.len()]));
+        }
+    }
     // ("dimethylphthalate": both ester groups.)
     if let Some(t) = low.strip_prefix("di").map(|t| t.strip_prefix('-').unwrap_or(t)) {
         return GROUPS.iter().find_map(|g| t.strip_prefix(g).filter(|a| DIACIDS.contains(a)).map(|a| format!("{} {a}", &low[..low.len() - a.len()])));
     }
     GROUPS.iter().find_map(|g| low.strip_prefix(g).filter(|a| ACIDS.contains(a)).map(|a| format!("{g} {a}")))
+}
+
+/// Two words of a class name written as one: "sodium dodecylsulfate" (sulfuric acid has no group on
+/// its sulfur atom), "triphenylphosphineoxide", "methyltriphenylphosphoniumbromide",
+/// "phenylphosphonicdichloride".
+fn words_run_together(low: &str) -> Option<String> {
+    let (front, last) = low.rsplit_once(' ').map_or(("", low), |(f, l)| (f, l));
+    let split = |k: usize| Some(format!("{}{}{} {}", front, if front.is_empty() { "" } else { " " }, &last[..k], &last[k..]));
+    if let Some(h) = last.strip_suffix("sulfate").filter(|h| h.ends_with("yl") && h.len() > 4) {
+        return split(h.len());
+    }
+    if !front.is_empty() {
+        return None;
+    }
+    for w in ["oxide", "sulfide", "selenide", "dioxide", "disulfide", "imide"] {
+        if let Some(h) = last.strip_suffix(w).filter(|h| h.len() > 9 && ["phosphine", "arsine", "stibine"].iter().any(|p| h.ends_with(p))) {
+            // (The words of arsenic and antimony go on to their λ⁵ hydrides, and so does an imide.)
+            let further = if w == "imide" {
+                [("phosphine", "phosphan"), ("arsine", "arsan"), ("stibine", "stiban")].iter().find_map(|(old, new)| h.strip_suffix(old).map(|g| format!("{g}-λ⁵-{new}imine")))
+            } else {
+                crate::readmore::pnictogens(&format!("{h} {w}"))
+            };
+            return further.filter(|_| !crate::smallacids::off()).or_else(|| split(h.len()));
+        }
+    }
+    const HALIDES: [&str; 4] = ["chloride", "bromide", "iodide", "fluoride"];
+    for w in HALIDES {
+        let Some(h) = last.strip_suffix(w) else { continue };
+        let h = h.strip_suffix("di").or_else(|| h.strip_suffix("tri")).filter(|h| !h.ends_with("ium")).unwrap_or(h);
+        if h.len() > 9 && ["onium", "inium", "olium", "phonic", "phinic", "phonous", "phinous", "sulfonic", "sulfinic"].iter().any(|e| h.ends_with(e)) {
+            return split(h.len());
+        }
+    }
+    None
 }
 
 /// The name with what it leaves unsaid, where one of these ways of writing is found in it.
@@ -1649,6 +1704,7 @@ pub(crate) fn said(name: &str) -> Option<String> {
     fixed(low)
         .or_else(|| carbamate_with_hyphen(name))
         .or_else(|| one_word_ester(low))
+        .or_else(|| words_run_together(low))
         .or_else(|| onium_rings(low))
         .or_else(|| bipyridinium(low))
         .or_else(|| ring_nitrogen(low))

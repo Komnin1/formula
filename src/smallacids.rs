@@ -74,7 +74,7 @@ thread_local! {
     static OFF: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-/// Names something without the class names that not every language has words for: the
+/// Names something without the newer names that not every language has words for: the
 /// hydrazides of phosphorus acids, the amides of halogen acids, two cyanates on one group.
 pub(crate) fn without<T>(f: impl FnOnce() -> T) -> T {
     struct Back(bool);
@@ -89,11 +89,6 @@ pub(crate) fn without<T>(f: impl FnOnce() -> T) -> T {
 
 pub(crate) fn off() -> bool {
     OFF.with(|o| o.get())
-}
-
-/// Whether an English name may have such a class name.
-pub(crate) fn newer(name: &str) -> bool {
-    ["hydrazid", " amide", "cyanate)", " dicyanate", "silicate", "silicic", "carbononitridic", "cyanic acid", "nitramide", "idothioic", "peroxoate", "dicarbonate", "anediyl ", "-oxide", "carboxylate"].iter().any(|w| name.contains(w))
 }
 
 /// The retained name for a finished one, where the compound has it. `carbamates` writes the

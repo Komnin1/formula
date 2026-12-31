@@ -163,12 +163,23 @@ pub(crate) fn first(name: &str, reader: Reader) -> Option<First> {
     if carbon_without_place(&plain) {
         return Some(First::Refused);
     }
+    if let Some(n) = crate::readstereo::polyene(&plain, reader) {
+        return Some(First::Read(n));
+    }
     if let Some(f) = front_label(&plain, reader).or_else(|| label_of_an_ion(&plain, reader)).or_else(|| labelled(&plain, reader)).or_else(|| hydrazides(&plain, reader)) {
         return Some(f);
     }
     // The usual names whose words say something else.
     const WHOLE: &[(&str, &str)] = &[
         ("tetramethylethylenediamine", "N1,N1,N2,N2-tetramethylethane-1,2-diamine"),
+        ("tetraacetylethylenediamine", "N,N'-(ethane-1,2-diyl)bis(N-acetylacetamide)"),
+        // (Its four groups are on the nitrogen atoms, not on the ring.)
+        ("o-phenylenediaminetetraacetic acid", "N1,N1,N2,N2-tetrakis(carboxymethyl)benzene-1,2-diamine"),
+        ("m-phenylenediaminetetraacetic acid", "N1,N1,N3,N3-tetrakis(carboxymethyl)benzene-1,3-diamine"),
+        ("p-phenylenediaminetetraacetic acid", "N1,N1,N4,N4-tetrakis(carboxymethyl)benzene-1,4-diamine"),
+        ("1,2-phenylenediaminetetraacetic acid", "N1,N1,N2,N2-tetrakis(carboxymethyl)benzene-1,2-diamine"),
+        ("1,3-phenylenediaminetetraacetic acid", "N1,N1,N3,N3-tetrakis(carboxymethyl)benzene-1,3-diamine"),
+        ("1,4-phenylenediaminetetraacetic acid", "N1,N1,N4,N4-tetrakis(carboxymethyl)benzene-1,4-diamine"),
         ("indoleacetic acid", "(1H-indol-3-yl)acetic acid"),
         ("indole acetic acid", "(1H-indol-3-yl)acetic acid"),
         ("indolepropionic acid", "3-(1H-indol-3-yl)propanoic acid"),
@@ -181,6 +192,15 @@ pub(crate) fn first(name: &str, reader: Reader) -> Option<First> {
     if let Some((_, new)) = WHOLE.iter().find(|w| w.0 == low) {
         return Some(First::Read(new.to_string()));
     }
+    if let Some(n) = crate::ylides::first(&low) {
+        return Some(First::Read(n));
+    }
+    if let Some(d) = crate::nucleic::abbreviated(&plain) {
+        return Some(First::Drawn(d));
+    }
+    if let Some(n) = crate::oldwords::other_compound(&plain, &low) {
+        return Some(First::Read(n));
+    }
     if let Some(d) = crate::readusual::with_configuration(&low, reader) {
         return Some(First::Drawn(d));
     }
@@ -192,7 +212,12 @@ pub(crate) fn first(name: &str, reader: Reader) -> Option<First> {
     }
     // (Two ammonium ions and six nitrate ions, which the words do not say; thiamine is an ion
     // that has its chloride besides the hydrogen chloride.)
-    if ["ceric ammonium nitrate", "ammonium cerium(iv) nitrate", "ammonium ceric nitrate", "thiamine hydrochloride", "thiamin hydrochloride", "vitamin b1 hydrochloride"].contains(&low.as_str()) {
+    // (And its diphosphate is an ester, not a salt.)
+    if low == "thiamine tetraphosphate" {
+        return Some(First::Refused);
+    }
+    // (And "BOP-Cl" is no chain of four atoms.)
+    if ["bop-cl", "bopcl", "thiamine pyrophosphate", "thiamine diphosphate", "thiamin pyrophosphate", "thiamin diphosphate", "thiamine triphosphate", "thiamin triphosphate", "thiamine phosphate", "thiamin phosphate", "ceric ammonium nitrate", "ammonium cerium(iv) nitrate", "ammonium ceric nitrate", "thiamine hydrochloride", "thiamin hydrochloride", "vitamin b1 hydrochloride"].contains(&low.as_str()) {
         let d = crate::usualnames::compound(&low).and_then(|n| crate::formats::parse_smiles(n.strip_prefix("smi:")?).ok());
         return d.map(First::Drawn);
     }

@@ -826,7 +826,9 @@ arsonic acid | Arsonsäure | acide arsonique | ácido arsónico | ácido arsôni
 arsinic acid | Arsinsäure | acide arsinique | ácido arsínico | ácido arsínico
 diphosphoric acid | Diphosphorsäure | acide diphosphorique | ácido difosfórico | ácido difosfórico
 arsenic acid | Arsensäure | acide arsénique | ácido arsénico | ácido arsênico
+arsoric acid | Arsensäure | acide arsénique | ácido arsénico | ácido arsênico
 arsenous acid | Arsenige Säure | acide arsénieux | ácido arsenioso | ácido arsenioso
+arsorous acid | Arsenige Säure | acide arsénieux | ácido arsenioso | ácido arsenioso
 carbonic acid | Kohlensäure | acide carbonique | ácido carbónico | ácido carbônico
 cyanic acid | Cyansäure | acide cyanique | ácido ciánico | ácido ciânico
 isocyanic acid | Isocyansäure | acide isocyanique | ácido isociánico | ácido isociânico

@@ -993,6 +993,24 @@ fn words(t: &str) -> Vec<&str> {
     out
 }
 
+/// The places and the group of an acid with all it carries said (P-102.5.6.1.2):
+/// "6-(dihydrogen phosphate)", "1,6-bis(phosphate)", "1-(trihydrogen diphosphate)".
+fn said_ester(word: &str) -> Option<(Vec<Vec<usize>>, String)> {
+    let (l, rest) = word.split_once('-')?;
+    let l = locants(l)?;
+    let count: usize = l.iter().map(Vec::len).sum();
+    let rest = if count == 1 { rest } else { MULTS.iter().filter(|x| x.1 == count).find_map(|x| rest.strip_prefix(x.0))? };
+    let inner = crate::phosphorus::bare(rest);
+    if crate::smallacids::off() || l.len() != 1 || inner == rest {
+        return None;
+    }
+    let f = match inner {
+        "sulfate" | "hydrogen sulfate" => "S(=O)(=O)O".to_string(),
+        _ => crate::phosphorus::on_oxygen(inner).or_else(|| crate::polyesters::on_oxygen(inner))?,
+    };
+    Some((l, f))
+}
+
 /// A name whose parent is a sugar: "methyl 2,3-di-O-benzyl-α-D-glucopyranoside".
 fn whole(t: &str, st: &mut St) -> Option<String> {
     // ("β-L-rhamnose-1-phosphate": the ester written on.)
@@ -1026,6 +1044,9 @@ fn whole(t: &str, st: &mut St) -> Option<String> {
             (l.len() == 1 && ((m.is_empty() && count == 1) || MULTS.iter().any(|(x, n)| *x == m && *n == count))).then_some((l, *f))
         }) {
             esters.push(Item { locs, kind: Kind::On('O', f.to_string()) });
+            k -= 1;
+        } else if let Some((locs, f)) = said_ester(&last) {
+            esters.push(Item { locs, kind: Kind::On('O', f) });
             k -= 1;
         }
     }

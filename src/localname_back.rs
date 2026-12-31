@@ -232,8 +232,11 @@ pub fn check(code: &str, english: &dyn Fn(&str) -> Vec<String>, skip: &dyn Fn(&s
         }
         // A descriptor that says the configuration is not specified states nothing to read back.
         let tries = english(&crate::iupac::without_unspecified(&local).unwrap_or_else(|| local.clone()));
+        // (A usual word the language keeps for the former English name: "acide trithionique" for
+        // "2-thiodisulfuric acid".)
+        let usual = || crate::smallacids::without(|| crate::names::structure_names(&d)).0.is_some_and(|former| former != en && skip(&former));
         match tries.iter().find_map(|t| same(&d, t)) {
-            _ if tries.iter().any(|t| same(&d, t) == Some(true)) => read += 1,
+            _ if tries.iter().any(|t| same(&d, t) == Some(true)) || usual() => read += 1,
             Some(_) => wrong.push(format!("{s}: {en} = {local}; read {:?}", tries.first())),
             None => unread.push(format!("{s}: {en} = {local}; tried {:?}", tries.first())),
         }

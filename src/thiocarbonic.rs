@@ -167,8 +167,13 @@ pub(crate) fn checked(d: &Doc, cand: String) -> Option<String> {
     if stated_descriptors(&cand) != descriptor_count(d) {
         return None;
     }
-    let back = crate::names::name_to_structure(&crate::iupac::without_descriptors(&cand))?;
-    crate::names::same_structure(&formats::expand_labels(&back), &formats::expand_labels(d)).then_some(cand)
+    let plain = crate::iupac::without_descriptors(&cand);
+    // (While a labelled compound is named its nuclides are set aside, and the name has them.)
+    let back = match crate::iupac::p8() {
+        true => crate::names::nuclides_off(&crate::iupac::p8_back(&plain)?).0,
+        false => formats::expand_labels(&crate::names::name_to_structure(&plain)?),
+    };
+    crate::names::same_structure(&back, &formats::expand_labels(d)).then_some(cand)
 }
 
 /// The preferred name of an ester, an acid, a halide or an amide of a replaced carbonic acid.
@@ -785,6 +790,12 @@ pub(crate) fn lettered_diesters(name: &str) -> Option<Vec<String>> {
 /// carbonochloridate" as "methyl chloroformate", "N,N-dimethylcarbonochloridic amide" as
 /// "dimethylcarbamoyl chloride".
 pub(crate) fn usual_words(name: &str) -> String {
+    // (And the acids of arsenic, "arsoric acid" and its salts and esters, as "arsenic acid".)
+    for (w, usual) in [("arsoric acid", "arsenic acid"), ("arsorous acid", "arsenous acid"), ("arsorate", "arsenate"), ("arsorite", "arsenite")] {
+        if let Some(h) = name.strip_suffix(w).filter(|h| h.is_empty() || h.ends_with(' ')) {
+            return format!("{h}{usual}");
+        }
+    }
     for (w, usual) in [("carbonochloridate", "chloroformate"), ("carbonofluoridate", "fluoroformate"), ("carbonobromidate", "bromoformate"), ("carbonoiodidate", "iodoformate"), ("carbonocyanidate", "cyanoformate"), ("carbonazidate", "azidoformate"), ("carbonotrithioate", "trithiocarbonate")] {
         if let Some(h) = name.strip_suffix(w).filter(|h| h.ends_with(' ') && (w != "carbonotrithioate" || !h.contains("yl"))) {
             return format!("{h}{usual}");

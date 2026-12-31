@@ -201,7 +201,7 @@ fn read(text: &str) -> Option<Doc> {
         return None;
     }
     let start = std::time::Instant::now();
-    let d = names::name_to_structure(text);
+    let d = crate::salts::without_lone_ions(|| names::name_to_structure(text));
     LEFT.set(left.saturating_sub(text.len() + start.elapsed().as_millis() as usize * 5));
     READ.with_borrow_mut(|m| m.insert(text.to_string(), d.clone()));
     d
@@ -239,13 +239,31 @@ pub fn from_variant(name: &str) -> Option<Said> {
     if !OLD.iter().any(|o| o.0 == text) && names::all_names().any(|n| n.0.eq_ignore_ascii_case(&text)) {
         return None;
     }
-    if LEFT.get() == 0 {
+    // ("diethylbenzylphosphonate" is an ester without its space.)
+    if LEFT.get() == 0 || crate::polyacid::numbered(&text) || crate::readmarks::one_word_ester(&text).is_some_and(|n| n.ends_with("phosphonate")) {
         return None;
     }
-    let said = told(&text);
+    let said = told(&text).filter(|_| !says_it_all(&text));
     READ.with_borrow_mut(HashMap::clear);
     GROUPS.with_borrow_mut(HashMap::clear);
     said
+}
+
+/// Whether a name is the one written here for the structure it is read as: the numbers it leaves
+/// out are those that say nothing, where every free place has the same group (P-14.3.4.5),
+/// "tetramethyl[2,2'-bipyrimidine]-5,5'-dicarboxylic acid". So is a name that leaves out only the
+/// numbers in front of this one, where no ring has a hydrogen atom left:
+/// "hexafluoro-2,2'-bipyrimidine".
+fn says_it_all(text: &str) -> bool {
+    let plain = |n: &str| n.replace('′', "'").replace('″', "''").to_lowercase();
+    let Some(d) = read(text) else { return false };
+    let Some(own) = names::structure_names(&d).0.map(|n| plain(&n)) else { return false };
+    let behind = own.trim_start_matches(|c: char| c.is_ascii_digit() || matches!(c, ',' | '\'')).strip_prefix('-');
+    // (With or without the brackets of a pair of rings: "…-2,2'-bipyrazine-3,3'-dicarboxylic acid".)
+    let bare = |n: &str| n.chars().filter(|c| !matches!(c, '[' | ']' | '-')).collect::<String>();
+    let text = bare(&plain(text));
+    let rings = chem::sssr(&d);
+    bare(&own) == text || behind.is_some_and(|n| bare(n) == text) && !rings.is_empty() && rings.iter().flatten().all(|&a| d.implicit_h(a) == 0)
 }
 
 fn told(text: &str) -> Option<Said> {
@@ -1256,6 +1274,10 @@ fn linked(text: &str, deep: usize) -> Tried<Made> {
         };
         // ("methylenedibenzene-4,1-diyl diisocyanate": bound at both ends, no unit of its own.)
         if own.split(' ').next().is_some_and(|w| w.len() < own.len() && w.ends_with("yl")) {
+            continue;
+        }
+        // (Ethylenedianiline is joined by its nitrogen atoms.)
+        if own == "aniline" && now.contains("ethane") && !crate::smallacids::off() {
             continue;
         }
         let Some(part) = ring_part(own, deep) else { continue };

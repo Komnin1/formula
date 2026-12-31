@@ -12,6 +12,98 @@
 use crate::doc::{Doc, Stereo};
 use crate::readmore::Reader;
 
+/// Unlike letters or words of the double bonds of a chain that have no numbers of their own, with
+/// the numbers the chain's name gives, in their order: "(E,Z)-2,4-decadienoic acid", "trans,cis-
+/// 2,6-nonadienal", "cis-9,trans-11-octadecadienoic acid". Where the chain has more double bonds
+/// than letters, "(Z,E)-3,7,11-trimethyl-2,6,10-dodecatrien-1-ol", the letters are those of the
+/// bonds that can have them.
+pub(crate) fn polyene(name: &str, reader: Reader) -> Option<String> {
+    if !["dien", "trien", "tetraen", "pentaen", "hexaen"].iter().any(|w| name.contains(w)) {
+        return None;
+    }
+    let (from, to, letters, own) = (0..name.len()).filter(|&i| name.is_char_boundary(i) && (i == 0 || matches!(name.as_bytes()[i - 1], b' ' | b'-' | b'(' | b'['))).find_map(|i| letters_at(&name[i..]).map(|(n, l, own)| (i, i + n, l, own)))?;
+    let (front, rest) = (&name[..from], &name[to..]);
+    let said = |at: &[&str]| -> String { at.iter().zip(letters.iter().cycle()).map(|(l, c)| format!("{l}{c}")).collect::<Vec<_>>().join(",") };
+    if !own.is_empty() {
+        let at: Vec<&str> = own.iter().map(String::as_str).collect();
+        let new = format!("{front}({})-{}-{rest}", said(&at), own.join(","));
+        return reader(&new).map(|_| new);
+    }
+    let every = letters.len() == 1;
+    if !every && letters.iter().all(|c| *c == letters[0]) {
+        return None;
+    }
+    // The numbers of the double bonds: "2,4-decadien…" or "deca-2,4-dien…".
+    let b = rest.as_bytes();
+    let at: Vec<&str> = (0..b.len()).filter(|&j| b[j].is_ascii_digit() && (j == 0 || matches!(b[j - 1], b'-' | b' ' | b'(' | b'['))).find_map(|j| {
+        let end = j + rest[j..].find(|c: char| !(c.is_ascii_digit() || c == ','))?;
+        let list: Vec<&str> = rest[j..end].split(',').collect();
+        let many = ["", "", "di", "tri", "tetra", "penta", "hexa"].get(list.len()).filter(|m| !m.is_empty())?;
+        let text = rest[end..].strip_prefix('-')?;
+        let bonds = format!("a{many}en");
+        let older = || text.find(&bonds).is_some_and(|k| (3..=9).contains(&k) && !text.starts_with("cyclo") && text[..k].chars().all(|c| c.is_ascii_alphabetic()));
+        let newer = || rest[..j].ends_with("a-") && text.starts_with(&bonds[1..]);
+        (list.iter().all(|l| !l.is_empty()) && (older() || newer())).then_some(list)
+    })?;
+    if at.len() < letters.len() {
+        return None;
+    }
+    // ("all-cis-": of all that can have a letter.)
+    let counts: Vec<usize> = if every { (2..=at.len()).rev().collect() } else { vec![letters.len()] };
+    for n in counts {
+        let mut found = None;
+        for pick in (0u32..1 << at.len()).filter(|p| p.count_ones() as usize == n) {
+            let some: Vec<&str> = at.iter().enumerate().filter(|(k, _)| pick >> k & 1 == 1).map(|x| *x.1).collect();
+            // (In front of the groups too: "N-isobutyl-(E,Z)-2,4-decadienamide".)
+            let ways = [Some(format!("{front}({})-{rest}", said(&some))), (!front.is_empty() && !front.contains([' ', '(', '['])).then(|| format!("({})-{front}{rest}", said(&some)))];
+            let new = ways.into_iter().flatten().find(|w| reader(w).is_some_and(|d| letters_of(&d).len() >= n));
+            if new.is_some() && std::mem::replace(&mut found, new).is_some() {
+                return None;
+            }
+        }
+        if found.is_some() {
+            return found;
+        }
+    }
+    None
+}
+
+/// The letters of double bonds at the start of a text, how long that part is, and the numbers of
+/// the bonds where they stand among the words: "(E,Z)-", "trans,cis-", "cis-9,trans-11-". One
+/// letter alone is that of every bond: "all-cis-", "(all-Z)-".
+fn letters_at(text: &str) -> Option<(usize, Vec<char>, Vec<String>)> {
+    const EVERY: [(&str, char); 8] = [("all-cis-", 'Z'), ("all-trans-", 'E'), ("(all-Z)-", 'Z'), ("(all-E)-", 'E'), ("(all-cis)-", 'Z'), ("(all-trans)-", 'E'), ("all-(Z)-", 'Z'), ("all-(E)-", 'E')];
+    if let Some((w, c)) = EVERY.iter().find(|w| text.starts_with(w.0)) {
+        return Some((w.len(), vec![*c], Vec::new()));
+    }
+    if let Some(inner) = text.strip_prefix('(') {
+        let e = inner.find(")-")?;
+        let letters: Vec<char> = inner[..e].split(',').map(|l| match l.trim() { "E" => Some('E'), "Z" => Some('Z'), _ => None }).collect::<Option<_>>()?;
+        return (letters.len() > 1).then_some((e + 3, letters, Vec::new()));
+    }
+    let (mut letters, mut own, mut at) = (Vec::new(), Vec::new(), 0);
+    loop {
+        let (word, c) = [("cis", 'Z'), ("trans", 'E')].into_iter().find(|w| text[at..].starts_with(w.0))?;
+        letters.push(c);
+        at += word.len();
+        let after = &text[at..];
+        if let Some(n) = after.strip_prefix('-').map(|r| r.len() - r.trim_start_matches(|c: char| c.is_ascii_digit()).len()).filter(|n| (1..=2).contains(n)) {
+            // ("trans-2,cis-6-nonadienal"; but "trans,cis-2,6-nonadienal" has its numbers behind.)
+            let more = text[at + 1 + n..].starts_with(",cis-") || text[at + 1 + n..].starts_with(",trans-");
+            if more || !own.is_empty() && own.len() + 1 == letters.len() {
+                own.push(after[1..=n].to_string());
+                at += n + 1;
+            }
+        }
+        match text.as_bytes().get(at)? {
+            b',' => at += 1,
+            b'-' => break,
+            _ => return None,
+        }
+    }
+    (letters.len() > 1 && (own.is_empty() || own.len() == letters.len())).then_some((at + 1, letters, own))
+}
+
 /// The drawing with the configuration of its name, or none where it cannot have it.
 pub(crate) fn settled(name: &str, d: Doc, reader: Reader) -> Option<Doc> {
     if !name.contains('-') || d.atoms.len() > 120 {
