@@ -1,6 +1,6 @@
 # Formula: user manual
 
-For Formula 0.0.47. The shortcuts are the Mac ones; on Windows and Linux use Ctrl for ⌘ and Alt
+For Formula 0.0.214. The shortcuts are the Mac ones; on Windows and Linux use Ctrl for ⌘ and Alt
 for ⌥. In the menus, ▸ means "then choose".
 
 - [1. First steps](#1-first-steps)
@@ -79,7 +79,7 @@ With a selection tool you can drag a sign elsewhere; a double-click sends it bac
 The masses and the NMR spectra take isotopes into account.
 
 **Clean up.** Structure ▸ Clean Up Structure (⇧⌘K) evens out the bond lengths and angles of the
-selected structures, or of the whole drawing.
+selected structures, or of the whole drawing. The compound and its configuration stay the same.
 
 **Check.** Structure ▸ Check Structure counts the atoms with too many bonds. They are marked with
 a red box. View ▸ Show Chemical Warnings hides or shows the marks.
@@ -225,7 +225,8 @@ common names and SMILES are read. Names are typed in English or Russian.
 
 **Names without a number.** "Chlorobenzoic acid" doesn't say where on the ring the chlorine is, so
 its bond is drawn ending inside the ring (see *Drawing*). In "chloroacetophenone" the chlorine may
-be on the ring or beside it. No one drawing shows both, and Formula asks for the number.
+be on the ring or beside it. No one drawing shows both, and Formula asks for the number. In the
+name of a chain, always write the numbers: Formula draws "dibromobutane" as 1,1-dibromobutane.
 
 **What is named.** Most organic structures, with bridged, caged and spiro rings and R/S and E/Z;
 common salts and inorganic compounds; complexes with one d-block metal, including those with

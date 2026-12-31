@@ -56,7 +56,8 @@ yourself, see [BUILD.md](BUILD.md).
   NH₂ group, "6" a six-membered ring and "j" a cyclohexane chair. The full list is in
   Help ▸ Hot Keys Cheat Sheet.
 - Structure clean-up (Structure ▸ Clean Up Structure): evens out the bond lengths and angles
-  of the selected structures, or of the whole drawing.
+  of the selected structures, or of the whole drawing. The compound and its configuration stay
+  the same.
 - Aligning and distributing objects: line up structures, arrows, captions and shapes by
   their left, right, top or bottom edges or by their centres, and space them evenly or with
   a fixed gap. Objects can also be flipped and rotated, with rulers and a grid to help.
@@ -143,10 +144,11 @@ the analysis, NMR and naming tools.
   products, reagents) also get their trivial names, shown next to the systematic one:
   "2-(acetyloxy)benzoic acid (aspirin)". Checked with 39,403 structures from recent articles:
   99.7 % get a name that reads back to the same structure, and most of the others get no name.
-  Ring anions and zwitterions, salts and adducts, isotope labels, cyclic sulfoximines,
-  iodine(III) rings and ferrocenes with groups on both rings are named too.
-- **Usual names** of many drugs, pesticides, dyes, ligands and reagents are read as well, in
-  English and in Russian: "lidocaine hydrochloride", "rhodamine B", "стрихнин".
+  Ring anions and zwitterions, ylides, di- and triphosphates, salts and adducts, isotope labels,
+  cyclic sulfoximines, iodine(III) rings and ferrocenes with groups on both rings are named too.
+- **Usual names** of many drugs, pesticides, dyes, ligands, reagents and compounds of the living
+  cell are read as well, in English and in Russian: "lidocaine hydrochloride", "rhodamine B",
+  "ATP", "стрихнин".
 - The letters IUPAC prints in italics are italic in names: indicated hydrogen ("2*H*-pyran"),
   heteroatom locants ("*N*,*N*-"), stereodescriptors, "*tert*-" and fusion letters.
 - **Metal complexes** with one d-block metal get additive names (IUPAC Red Book, IR-9):
