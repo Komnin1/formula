@@ -13,6 +13,15 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.215
+
+Two corrections of spelling in Russian names. English names and drawings are as in 0.0.214.
+
+- "Гидро" in the name of an acid ester or an acid salt has no space before the bracket that follows: "гидро(2-карбоксиэтил)фосфонат натрия", "этилгидро(4-хлорфенил)фосфонат". Before a word without a bracket it keeps its hyphen, as in "этилгидро-фенилфосфонат".
+- An ester of two like acids with one group between them is written as one word: "бис(2-метилпропил)этан-1,2-диилбис(этенилфосфонат)" instead of "бис(2-метилпропил)-(этан-1,2-диил)-бис(этенилфосфонат)".
+- Name to Structure takes the new spelling and the old one. "Тетраэтилэтан-1,2-диилбис(фосфат)" is read as the ester that it names, no longer as an ion.
+- Of 71,560 compounds in the test collection, 110 have another Russian name than before, all of these two kinds, and all are read back as the same compound.
+
 ## 0.0.214
 
 The letters of di- and triphosphates and of bisphosphonates no longer lie on each other, "monoethyl phosphate" is read as the acid that it is, and "butoxyethanol" and "thiophosphoryl chloride" as the compounds that are sold under these names. The numbers in brackets are the rules in the IUPAC recommendations of 2008 on structure diagrams.

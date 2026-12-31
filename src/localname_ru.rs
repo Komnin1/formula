@@ -420,9 +420,11 @@ fn ester_of_p_or_s(words: &[&str]) -> Option<String> {
     let plain_acid = find(ANIONS, last);
     let acid = plain_acid.map(str::to_string).or_else(|| piece(last))?;
     let mut out = groups.join("-");
-    // "гидро" is one word with the alcohol's group and stands apart from an acid word with a
-    // group of its own: "этилгидро-фенилфосфонат", "этилгидро (4-хлорфенил)фосфонат".
-    let tail = if !hyd.is_empty() && plain_acid.is_none() { format!("{hyd}{}{acid}", if stands_apart(&acid) { " " } else { "-" }) } else { format!("{hyd}{acid}") };
+    // "гидро" is one word with the alcohol's group and with an acid word that opens a bracket, and
+    // has a hyphen before another one with a group of its own: "этилгидро(4-хлорфенил)фосфонат",
+    // "этилгидро-фенилфосфонат".
+    let glued = hyd.is_empty() || plain_acid.is_some() || acid.starts_with(['(', '[', '{']);
+    let tail = format!("{hyd}{}{acid}", if glued { "" } else if stands_apart(&acid) { " " } else { "-" });
     // Also before an acid word with its own group after two or more ester groups:
     // "метил-(2-фенилэтил)-этенилфосфонат", or the acid's group would read as part of the last
     // ester group.
@@ -1075,6 +1077,11 @@ fn multiplied(group: &str) -> bool {
     ["бис", "трис", "тетракис"].iter().any(|m| group.starts_with(m)) || MULTIPLIERS.iter().any(|(_, m)| group.strip_prefix(m).is_some_and(|r| r.starts_with(['(', '[', '{'])))
 }
 
+/// Whether a group is counted: "дибутил", "бис(2-метилпропил)".
+fn many_like(group: &str) -> bool {
+    ["ди", "три", "тетра", "бис(", "бис[", "бис{", "трис(", "трис[", "трис{"].iter().any(|m| group.starts_with(m))
+}
+
 /// Esters of one acid with two alcohols: "метил-этил-карбонат", "метилэтилпропандиоат",
 /// "(2-ацетамидоэтил)-метил-карбонат".
 fn two_alcohols(words: &[&str]) -> Option<String> {
@@ -1097,6 +1104,13 @@ fn two_alcohols(words: &[&str]) -> Option<String> {
     let chain = |w: &str| ["methyl", "ethyl", "propyl", "butyl", "pentyl", "hexyl", "heptyl", "octyl", "nonyl", "decyl"].contains(&w);
     if chain(a) && chain(b) && last.ends_with("диоат") && last.starts_with(|c: char| c.is_lowercase()) {
         return Some(format!("{first}{second}{last}"));
+    }
+    // The group between two like acids is one word with them and with the groups at the ends:
+    // "бис(2-метилпропил)этан-1,2-диилбис(этенилфосфонат)". (Its brackets stay where it begins
+    // with a number or has brackets of its own.)
+    if twice && many_like(&first) && ["diyl", "triyl"].iter().any(|e| unclosed(b).ends_with(e)) {
+        let between = if stands_apart(&second) || second.contains(['(', '[', '{']) { enclose(&second) } else { second };
+        return Some(format!("{first}{between}{last}"));
     }
     let apart = |g: String| if g.chars().any(|c| c.is_ascii_digit() || "([{".contains(c)) && !multiplied(&g) { enclose(&g) } else { g };
     Some(format!("{}-{}{}{last}", apart(first), apart(second), if stands_apart(&last) { " " } else { "-" }))
@@ -1198,7 +1212,10 @@ fn acids_of_phosphorus_and_ylides_in_russian() {
         ("OP(=O)(O)OCCOP(=O)(O)O", "(этан-1,2-диил)бис(дигидрофосфат)"),
         ("OP(=O)(O)OCC(COP(=O)(O)O)OP(=O)(O)O", "(пропан-1,2,3-триил)трис(дигидрофосфат)"),
         ("OP(=O)(O)Oc1ccc(OP(=O)(O)O)cc1", "(1,4-фенилен)бис(дигидрофосфат)"),
-        ("CC(C)COP(=O)(C=C)OCCOP(=O)(C=C)OCC(C)C", "бис(2-метилпропил)-(этан-1,2-диил)-бис(этенилфосфонат)"),
+        ("CC(C)COP(=O)(C=C)OCCOP(=O)(C=C)OCC(C)C", "бис(2-метилпропил)этан-1,2-диилбис(этенилфосфонат)"),
+        ("CCCCOP(=O)(C=C)OCCCCCCOP(=O)(C=C)OCCCC", "дибутилгексан-1,6-диилбис(этенилфосфонат)"),
+        ("CC(C)COP(=O)(C=C)OCC(c1ccccc1)OP(=O)(C=C)OCC(C)C", "бис(2-метилпропил)(1-фенилэтан-1,2-диил)бис(этенилфосфонат)"),
+        ("[Na+].OC(=O)CCP(=O)(O)[O-]", "гидро(2-карбоксиэтил)фосфонат натрия"),
         ("OP(=O)(Cl)OP(=O)(O)Cl", "1,3-дихлордифосфорная кислота"),
         ("CNP(=O)(O)OP(=O)(O)O", "N-метиламидодифосфорная кислота"),
         ("COP(=O)(C)CCC(=O)O", "3-[метокси(метилфосфоноил)]пропановая кислота"),
@@ -1264,7 +1281,7 @@ fn names_in_russian() {
         ("[Na+].OC(=O)[O-]", "гидрокарбонат натрия"),
         ("CC(C)OC(=O)CCC(=O)OC(C)C", "ди(пропан-2-ил)бутандиоат"),
         // An acid ester of phosphorus: the hydrogen it keeps is written with the alcohol.
-        ("CCOP(O)(=O)c1ccc(Cl)cc1", "этилгидро (4-хлорфенил)фосфонат"),
+        ("CCOP(O)(=O)c1ccc(Cl)cc1", "этилгидро(4-хлорфенил)фосфонат"),
         ("CCOP(O)(=O)c1ccccc1", "этилгидро-фенилфосфонат"),
         // Pairs of like rings, one of them hydrogenated.
         ("C1CC=C(CC1)c1ccccc1", "2,3,4,5-тетрагидро-1,1′-бифенил"),
@@ -1700,9 +1717,45 @@ pub(super) fn ring_letters(name: &str) -> String {
     out
 }
 
+/// Names of two kinds written as one word, with what parts them:
+/// "этилгидро(4-хлорфенил)фосфонат" → "этилгидро (4-хлорфенил)фосфонат",
+/// "бис(2-метилпропил)этан-1,2-диилбис(этенилфосфонат)" →
+/// "бис(2-метилпропил)-(этан-1,2-диил)-бис(этенилфосфонат)".
+fn parted(name: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    if !["фосфонат", "фосфинат", "фосфат", "фосфит"].iter().any(|e| unclosed(name).ends_with(e)) {
+        return out;
+    }
+    // The hydrogen an acid keeps, before a bracket. (Not that of a ring: "1,2-дигидро[1,3]…".)
+    for (k, _) in name.match_indices(['(', '[', '{']) {
+        let kept = ["дигидро", "гидро"].iter().find_map(|h| name[..k].strip_suffix(h));
+        if kept.is_some_and(|g| g.is_empty() || unclosed(g.trim_end_matches([' ', '-'])).ends_with("ил")) {
+            out.push(format!("{} {}", &name[..k], &name[k..]));
+        }
+    }
+    // The group between two like acids, after those at the ends.
+    let acids = last_bracket(name).and_then(|open| ["бис", "трис"].iter().find_map(|m| name[..open].strip_suffix(m)));
+    if let Some(head) = acids.filter(|h| many_like(h) && !h.contains(' ') && ["диил", "триил"].iter().any(|e| unclosed(h).ends_with(e))) {
+        for k in super::back::group_ends(head, "ил").into_iter().take(3) {
+            let between = head[k..].trim_start_matches('-');
+            if between.starts_with(|c: char| c.is_lowercase() || "([{".contains(c)) {
+                let between = if in_brackets(between).is_some() { between.to_string() } else { enclose(between) };
+                out.push(format!("{}-{between}-{}", &head[..k], &name[head.len()..]));
+            }
+        }
+    }
+    out.retain(|x| x != name);
+    out
+}
+
 /// English readings of a whole Russian name, for Name to Structure: the usual names first,
 /// then the name cut into parts.
 pub fn readings(name: &str) -> Vec<String> {
+    let as_words: Vec<String> = parted(name).iter().flat_map(|x| readings_one(x)).collect();
+    if !as_words.is_empty() {
+        let more = readings_one(name).into_iter().filter(|x| !as_words.contains(x)).collect::<Vec<_>>();
+        return as_words.iter().cloned().chain(more).collect();
+    }
     // "иодоксибензол" is the older word for "иодилбензол", C₆H₅IO₂.
     if name.contains("иодокси") {
         let r = readings_one(&ring_letters(&name.replace("иодокси", "иодил")));
