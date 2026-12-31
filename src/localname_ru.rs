@@ -1105,12 +1105,14 @@ fn two_alcohols(words: &[&str]) -> Option<String> {
     if chain(a) && chain(b) && last.ends_with("диоат") && last.starts_with(|c: char| c.is_lowercase()) {
         return Some(format!("{first}{second}{last}"));
     }
-    // The group between two like acids is one word with them and with the groups at the ends:
-    // "бис(2-метилпропил)этан-1,2-диилбис(этенилфосфонат)". (Its brackets stay where it begins
-    // with a number or has brackets of its own.)
+    // The group between two like acids is one word with them and with the groups at the ends, with
+    // a hyphen where no bracket parts it from these: "бис(2-метилпропил)этан-1,2-диилбис(…)",
+    // "дибутил-октан-1,8-диилбис(…)". (Its brackets stay where it begins with a number or has
+    // brackets of its own.)
     if twice && many_like(&first) && ["diyl", "triyl"].iter().any(|e| unclosed(b).ends_with(e)) {
         let between = if stands_apart(&second) || second.contains(['(', '[', '{']) { enclose(&second) } else { second };
-        return Some(format!("{first}{between}{last}"));
+        let hyphen = if first.ends_with([')', ']', '}']) || between.starts_with(['(', '[', '{']) { "" } else { "-" };
+        return Some(format!("{first}{hyphen}{between}{last}"));
     }
     let apart = |g: String| if g.chars().any(|c| c.is_ascii_digit() || "([{".contains(c)) && !multiplied(&g) { enclose(&g) } else { g };
     Some(format!("{}-{}{}{last}", apart(first), apart(second), if stands_apart(&last) { " " } else { "-" }))
@@ -1213,7 +1215,8 @@ fn acids_of_phosphorus_and_ylides_in_russian() {
         ("OP(=O)(O)OCC(COP(=O)(O)O)OP(=O)(O)O", "(пропан-1,2,3-триил)трис(дигидрофосфат)"),
         ("OP(=O)(O)Oc1ccc(OP(=O)(O)O)cc1", "(1,4-фенилен)бис(дигидрофосфат)"),
         ("CC(C)COP(=O)(C=C)OCCOP(=O)(C=C)OCC(C)C", "бис(2-метилпропил)этан-1,2-диилбис(этенилфосфонат)"),
-        ("CCCCOP(=O)(C=C)OCCCCCCOP(=O)(C=C)OCCCC", "дибутилгексан-1,6-диилбис(этенилфосфонат)"),
+        ("CCCCOP(=O)(C=C)OCCCCCCOP(=O)(C=C)OCCCC", "дибутил-гексан-1,6-диилбис(этенилфосфонат)"),
+        ("CCCCOP(=O)(C=C)OCC(c1ccccc1)OP(=O)(C=C)OCCCC", "дибутил(1-фенилэтан-1,2-диил)бис(этенилфосфонат)"),
         ("CC(C)COP(=O)(C=C)OCC(c1ccccc1)OP(=O)(C=C)OCC(C)C", "бис(2-метилпропил)(1-фенилэтан-1,2-диил)бис(этенилфосфонат)"),
         ("[Na+].OC(=O)CCP(=O)(O)[O-]", "гидро(2-карбоксиэтил)фосфонат натрия"),
         ("OP(=O)(Cl)OP(=O)(O)Cl", "1,3-дихлордифосфорная кислота"),

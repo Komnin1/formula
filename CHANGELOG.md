@@ -13,6 +13,13 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.216
+
+One more correction of spelling in Russian names. English names and drawings are as in 0.0.214.
+
+- In an ester of two like acids, a group without brackets has a hyphen before the group between the acids: "дибутил-октан-1,8-диилбис(этенилфосфонат)". Without it the name looked like that of an octane with two butyl groups. A bracket parts the two by itself, so "бис(2-метилпропил)этан-1,2-диилбис(этенилфосфонат)" stays one word. Name to Structure takes the name with the hyphen and without it.
+- Of 71,560 compounds in the test collection, 23 have another Russian name than in 0.0.215.
+
 ## 0.0.215
 
 Two corrections of spelling in Russian names. English names and drawings are as in 0.0.214.
