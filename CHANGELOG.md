@@ -13,6 +13,28 @@ To release a new version:
    - Mac: `sh installer/macos/build-dmg.sh`
    - Windows: `installer/windows/build-installer.bat`
 
+## 0.0.218
+
+Corrects the names of metal complexes and a few ferrocenes, in which 0.0.217 had made new faults, and removes ways in which a typed label, a caption or a damaged file could close Formula or fill the memory of the computer.
+
+- The name of a metal complex again says by which atom the ligand is bound: "chlorido(1-methyl-1H-imidazole-κN³)gold(I)". In 0.0.217 it was "…-κN¹…", another complex, and so for most ligands with several atoms of one kind, such as purines, tetrazoles and the esters and ions of oxygen acids. Of like atoms the lowest place is given, as 0.0.217 had brought in: "(2,2′-bipyridine-κN¹)chloridogold(I)", which was "…-κN¹′…" in 0.0.216.
+- A double bond in a ligand of a metal complex whose configuration the drawing leaves open is named so, with Ξ: "chlorido{4-[(1Ξ)-2-phenylethen-1-yl]pyridine}silver(I)". It was named E or Z, as the drawing happened to lie.
+- Amides and amines of ferrocene with a group on a numbered nitrogen atom are read: "N¹-methylferrocene-1,1′-dicarboxamide", "N,N′-dimethylferrocene-1,1′-dicarboxamide".
+- Names that Formula gave up to 0.0.216 to ferrocenes with a group of several parts are read again: "1′-hydrazinecarbonylferrocene-1-carboxylic acid", "1′-methoxycarbonothioylferrocene-1-carboxamide".
+- "N-methyl1′-hydroxymethylferrocene-1-carboxamide", a name of 0.0.216 without its hyphen, was read as another compound in 0.0.217. Each group on a ferrocene needs its own number now.
+- Where only one atom of a chain has room for a group, its number may be missing: "oxopropanedial" and "hydroxypropanedial", for which 0.0.217 asked for a number, and "dioxobutanedioic acid", which was not read.
+- A radical or an anion whose name leaves open which atom is meant is no longer guessed: "hydroxyethanyl", "pyridinyl", "naphthalenide". 0.0.217 read the first one with the free electron on oxygen. Formula gives the number itself now: "benzoat-2-yl", which was "benzoatyl".
+- Structure codes of aryl anions such as `[c-]1ccccc1` are opened.
+- Atoms and groups are counted in whole numbers from 1 on, wherever Formula takes their number from a text. Zero, fractions and impossible numbers are refused:
+  - A label that ends with a zero typed for the letter O, "CO0" or "NO0", filled the whole memory of the computer. Such a label is now reported as not understood, and so is "CO0H", which was drawn as "COH" and counted without its oxygen atoms.
+  - A caption with a zero behind the symbol of a metal, "Na0Cl", closed Formula when the panel Name ↔ Structure was open.
+  - A name with an absurd proportion, "zinc chloride—ethanol (1/4294967296)", filled the memory as well; "(1/0)" was read as zinc chloride alone.
+  - "toluene-d0" and "(²H0)methane" were read with one deuterium atom.
+  - A place, a mass number or a bonding number that the compound cannot have was left out without a word: "sodium 5-methoxyethoxide" was drawn as the 2-methoxy compound, "N99-methyladenine" as N⁶-methyladenine, "(⁵C)methane" with a nucleus lighter than its six protons. Such names, "quinolin-8-ol 99-oxide" and "λ⁰-sulfane" among them, are not read.
+  - A structure code with a charge or a mass number out of range is not opened. `[Ba+1000]` was drawn with the charge −24, and `C[99999CH3]` as plain ethane.
+  - Labels with very large numbers, "C65536" or "BF41000", no longer keep the window waiting.
+- A damaged file with an atom, an arrow or a caption far beyond the page opens with that point brought back within reach, at most 70 m from the corner of the page. A hashed bond to such an atom, drawn line by line, filled the whole memory of the computer.
+
 ## 0.0.217
 
 Compounds with several acid groups, like or unlike, have the names that the rules give them: biurets and Boc₂N compounds, esters of a diol with two acids, mixed anhydrides, peroxy and thioperoxy acids, dithiocarbamates, and the salts of complex ions. A name that leaves out a number is no longer guessed: where "dibromobutane" can be several compounds, Formula asks for the numbers. The numbers in brackets are the sections of the IUPAC recommendations of 2013.

@@ -848,6 +848,9 @@ fn nuclide_in_front(name: &str) -> Option<(u8, usize, &str)> {
 /// try all places one after another, or take the lowest ones.
 fn front_label(name: &str, reader: Reader) -> Option<First> {
     let (el, n, rest) = nuclide_in_front(name)?;
+    if n == 0 {
+        return Some(First::Refused);
+    }
     let of_all = rest.starts_with('-') || rest.starts_with(|c: char| c.is_ascii_digit()) || ["N-", "N,", "O-", "S-"].iter().any(|l| rest.starts_with(l));
     let bare = rest.trim_start_matches('-');
     if el != 1 {

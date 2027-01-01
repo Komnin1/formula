@@ -177,6 +177,9 @@ fn read_typed_name(name: &str) -> Result<Doc, bool> {
     }
     let even = even_letters(name);
     let name = even.as_ref();
+    if crate::wholenumbers::impossible(name) {
+        return Err(false);
+    }
     if let Some(d) = formula_in_russian_letters(name) {
         return Ok(d);
     }
@@ -189,6 +192,9 @@ fn read_typed_name(name: &str) -> Result<Doc, bool> {
         let text = ester.map_or(text, |e| e.1);
         // ("[2,2']bi(1H-benzimidazolyl)": the ring in marks is no group without a place.)
         let text = crate::oldpairs::plain(&text).unwrap_or(text);
+        if crate::wholenumbers::beyond(&text, &d) {
+            return Err(false);
+        }
         return match from_name(&text) {
             Some(Said::Drawn(d)) => Ok(*d),
             Some(Said::Missing) => Err(true),
@@ -2743,7 +2749,8 @@ fn one_unit(d: &Doc) -> Option<Doc> {
 /// The structure of "A—B (1/1)".
 fn mixture_structure(name: &str) -> Option<Doc> {
     let given = name.trim().rsplit_once(" (").and_then(|(body, ratio)| {
-        let counts: Vec<usize> = ratio.strip_suffix(')')?.split('/').map(|x| x.parse().ok()).collect::<Option<_>>()?;
+        // (None of a compound, and more than a hundred, is no proportion.)
+        let counts: Vec<usize> = ratio.strip_suffix(')')?.split('/').map(|x| x.parse().ok().filter(|k| (1..=100).contains(k))).collect::<Option<_>>()?;
         Some((body, counts))
     });
     // (With no proportions given, one of each.)

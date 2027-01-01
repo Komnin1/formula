@@ -7958,8 +7958,10 @@ fn place_prefixes(sk: &mut Skel, list: &[Pref], first_taken: bool, held: Option<
                         let chain: i32 = [before, after].iter().flatten().map(|&b| b.max(1) as i32).sum();
                         let branches: i32 = sk.branches[k].iter().map(|b| if b.starts_with('=') { 2 } else if b.starts_with('#') { 3 } else { 1 }).sum();
                         // The hydrogen of a formyl group is not substitutable (P-14.3.4.5); the
-                        // suffix sits on the first atom ("acetaldehyde", "acetic acid").
-                        let formyl = if k == 0 && sk.branches[k].iter().any(|b| b.starts_with("=O")) { 1 } else { 0 };
+                        // suffix sits on the first atom ("acetaldehyde", "acetic acid"), or on both
+                        // ends of a chain ("oxopropanedial"). An "oxo" placed there is none.
+                        let end = k == 0 || !sk.ring && k + 1 == n && suffix.contains(&k);
+                        let formyl = if end && sk.branches[k].iter().any(|b| b.starts_with("=O")) { 1 } else { 0 };
                         v - chain - branches - formyl - i32::from(held == Some(k))
                     })
                     .collect();
@@ -7986,12 +7988,15 @@ fn place_prefixes(sk: &mut Skel, list: &[Pref], first_taken: bool, held: Option<
                 if plain && p.count == 2 && p.smiles == "N" && n > 3 && carbon_chain {
                     locs = vec![1, n];
                 } else {
-                    if no_number(!(plain && p.count == 1) && !one_way(sk, &room, held, p.count)) {
+                    // (A group with a double bond, "oxo", takes the place of two hydrogen atoms.)
+                    let need = if p.smiles.starts_with('=') { 2 } else { 1 };
+                    let free: Vec<i32> = room.iter().map(|r| (*r).max(0) / need).collect();
+                    if no_number(!(plain && p.count == 1) && !one_way(sk, &free, held, p.count)) {
                         return None;
                     }
                     for _ in 0..p.count {
-                        let k = (0..n).find(|&k| room[k] > 0)?;
-                        room[k] -= 1;
+                        let k = (0..n).find(|&k| room[k] >= need)?;
+                        room[k] -= need;
                         locs.push(k + 1);
                     }
                 }
@@ -9046,6 +9051,9 @@ fn template_compound(s: &str, yl: bool, ester: Option<&str>, depth: usize) -> Op
             level += i32::from("([{".contains(c)) - i32::from(")]}".contains(c));
             level == 0 && c.is_ascii_digit()
         });
+        // (Each group has to have its place, and "N¹" is one as well:
+        // "N¹-methylferrocene-1,1′-dicarboxamide".)
+        let said = if i == 0 { said } else { parse_prefixes(&s[..i], depth).map_or(said, |p| p.list.iter().all(|q| !q.locs.is_empty())) };
         let one_each = |r: &(GSkel, usize)| {
             let groups = r.0.branches.iter().map(Vec::len).sum::<usize>() + usize::from(yl);
             one_each(r) && (i == 0 || said || groups < 2 || groups == 10 || !no_number(true))
@@ -13256,7 +13264,7 @@ fn read_nuclides(name: &str) -> Option<String> {
                 return None;
             }
             let count: String = nuc.chars().filter(|c| SUB.contains(*c)).map(|c| char::from(b'0' + SUB.chars().position(|x| x == c).unwrap_or(0) as u8)).collect();
-            let k: usize = count.parse().unwrap_or(1);
+            let k: usize = if count.is_empty() { 1 } else { count.parse().ok().filter(|&k| k > 0)? };
             let mass: u16 = mass.parse().ok()?;
             match need.iter_mut().find(|x| x.0 == el && x.1 == mass) {
                 Some(x) => x.2 += k,
@@ -24761,7 +24769,11 @@ fn read_sites_at(name: &str, end: &str, sites: usize, dots: u8) -> Option<String
             // named after ("dimethylphosphanide"), or a parent whose atoms are all alike
             // ("methanide", "benzenide", "ethanide").
             let cand: Vec<usize> = (0..h.atoms.len()).filter(|&i| h.implicit_h(i) > 0 && h.atoms[i].label.is_none()).collect();
-            // (A centre that is an ion already, an anionic prefix's, is not the one meant:
+            // (The atom of a group on a hydrocarbon is not the one meant: "hydroxyethanyl",
+            // "aminobenzenyl".)
+            let hydrocarbon = hyd.ends_with("benzene") || ["ane", "ene", "yne"].iter().filter_map(|e| hyd.strip_suffix(e)).any(|s| STEMS[1..].iter().any(|x| s.ends_with(x)));
+            let cand: Vec<usize> = cand.into_iter().filter(|&i| !hydrocarbon || crate::smallacids::off() || h.atoms[i].el == crate::elements::C).collect();
+            // (Nor is a centre that is an ion already, an anionic prefix's:
             // "(2-silanidylethyl)phosphanide", P-72.7.)
             let hetero: Vec<usize> = cand.iter().copied().filter(|&i| h.atoms[i].el != crate::elements::C).collect();
             let neutral: Vec<usize> = hetero.iter().copied().filter(|&i| h.atoms[i].charge == 0).collect();
@@ -24769,8 +24781,13 @@ fn read_sites_at(name: &str, end: &str, sites: usize, dots: u8) -> Option<String
                 continue;
             }
             let hetero = if dots == 0 && neutral.len() == 1 { neutral } else { hetero };
+            // (Where the groups have their numbers, the first atom left is number 1, "4-chloro-
+            // benzenide", unless that one has a group. An iodine atom there is a marker, with
+            // which the places of other groups are looked for.)
+            let classes = crate::multiplic::atom_classes(&h);
+            let counted = crate::smallacids::off() || hyd.contains(|c: char| c.is_ascii_digit()) && (cand.first() == Some(&0) || h.atoms.iter().any(|a| a.el == 53));
             let alike = |i: usize, j: usize| {
-                h.atoms[i].el == h.atoms[j].el && h.implicit_h(i) == h.implicit_h(j) && h.degree(i) == h.degree(j)
+                h.atoms[i].el == h.atoms[j].el && h.implicit_h(i) == h.implicit_h(j) && h.degree(i) == h.degree(j) && (counted || classes[i] == classes[j])
             };
             // As many places as there are centres, each with just the one hydrogen to give: they
             // can stand nowhere else ("ethynediide").

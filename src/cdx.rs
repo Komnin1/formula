@@ -506,6 +506,10 @@ macro_rules! group_reading {
 group_reading!(Reader);
 
 pub fn read_cdx(buf: &[u8]) -> Result<Doc, String> {
+    cdx_as_written(buf).map(Doc::within_reach)
+}
+
+fn cdx_as_written(buf: &[u8]) -> Result<Doc, String> {
     if buf.len() < 24 || &buf[0..8] != HEADER {
         return Err(tr("This is not a CDX file (its header is missing).").into());
     }
@@ -2742,6 +2746,10 @@ fn keep_attrs(n: &Node, handled: &[&str]) -> Vec<(String, String)> {
 }
 
 pub fn read_cdxml(text: &str) -> Result<Doc, String> {
+    cdxml_as_written(text).map(Doc::within_reach)
+}
+
+fn cdxml_as_written(text: &str) -> Result<Doc, String> {
     let root = xml::parse(text)?;
     if root.name != "CDXML" {
         return Err(tr("This is not a CDXML file.").into());

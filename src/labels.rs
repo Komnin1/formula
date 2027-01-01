@@ -234,6 +234,9 @@ fn splits(label: &str) -> Vec<Vec<LabelToken>> {
 
 const MOST_SPLITS: usize = 12;
 
+/// The largest number that counts atoms or groups in a label.
+const MOST_OF_ONE: u32 = 99_999;
+
 fn split_from(c: &[char], i: usize, done: &mut Vec<LabelToken>, dead: &mut [bool], out: &mut Vec<Vec<LabelToken>>) {
     if i >= c.len() {
         if done.iter().any(|t| matches!(t.kind, Kind::Element | Kind::Group)) {
@@ -246,13 +249,15 @@ fn split_from(c: &[char], i: usize, done: &mut Vec<LabelToken>, dead: &mut [bool
     }
     let before = out.len();
     let last = done.last().map(|t| t.kind);
-    // The digits from `k` on, and where they end.
+    // The number from `k` on (1 where there is none), and where it ends. Zero ("CO0H" typed for
+    // "COOH") and an absurd one are none: the label can't be read then.
     let number = |mut k: usize| {
         let s = k;
         while k < c.len() && c[k].is_ascii_digit() {
             k += 1;
         }
-        (c[s..k].iter().collect::<String>(), k)
+        let n = if s == k { Some(1) } else { c[s..k].iter().collect::<String>().parse::<u32>().ok().filter(|n| (1..=MOST_OF_ONE).contains(n)) };
+        (n, k)
     };
     let mut go = |text: String, kind: Kind, count: u32, next: usize, done: &mut Vec<LabelToken>, dead: &mut [bool], out: &mut Vec<Vec<LabelToken>>| {
         done.push(LabelToken { text, count, kind });
@@ -263,14 +268,16 @@ fn split_from(c: &[char], i: usize, done: &mut Vec<LabelToken>, dead: &mut [bool
     let mut named: Vec<&str> = GROUPS.iter().flat_map(|g| g.0.iter().copied()).filter(|g| starts(c, i, g)).collect();
     named.sort_by_key(|g| std::cmp::Reverse(g.len()));
     for g in &named {
-        let (n, next) = number(i + g.chars().count());
-        go(g.to_string(), Kind::Group, n.parse().unwrap_or(1), next, done, dead, out);
+        if let (Some(n), next) = number(i + g.chars().count()) {
+            go(g.to_string(), Kind::Group, n, next, done, dead, out);
+        }
     }
     match c[i] {
         '(' | '[' => go("(".into(), Kind::Open, 1, i + 1, done, dead, out),
         ')' | ']' => {
-            let (n, next) = number(i + 1);
-            go(")".into(), Kind::Close, n.parse().unwrap_or(1), next, done, dead, out);
+            if let (Some(n), next) = number(i + 1) {
+                go(")".into(), Kind::Close, n, next, done, dead, out);
+            }
         }
         '-' | '=' | '≡' if i + 1 < c.len() && last != Some(Kind::Bond) && (c[i] != '-' || i > 0) => {
             go(c[i].to_string(), Kind::Bond, 1, i + 1, done, dead, out);
@@ -301,8 +308,9 @@ fn split_from(c: &[char], i: usize, done: &mut Vec<LabelToken>, dead: &mut [bool
                 // (A symbol that is a group's name too stands for the group: "Ac", "Pr", "Ts".)
                 let known = elements::by_symbol(&sym).is_some() || (!long && matches!(x, 'D' | 'T'));
                 if known && !named.contains(&sym.as_str()) {
-                    let (n, next) = number(i + sym.len());
-                    go(sym, Kind::Element, n.parse().unwrap_or(1), next, done, dead, out);
+                    if let (Some(n), next) = number(i + sym.len()) {
+                        go(sym, Kind::Element, n, next, done, dead, out);
+                    }
                 }
             }
         }
@@ -1551,6 +1559,31 @@ thread_local! {
 /// Entries kept of labels already read.
 const MOST_KEPT: usize = 4096;
 
+/// The most atoms besides hydrogen, a group taken for one, with which a label is written out as a
+/// structure: "BF41000" would keep the app busy for minutes.
+const MOST_ATOMS: u64 = 1_000;
+
+/// How many atoms besides hydrogen a label stands for, a group taken for one.
+fn heavy(t: &[LabelToken]) -> u64 {
+    let mut level = vec![0u64];
+    for x in t {
+        let n = match x.kind {
+            Kind::Open => {
+                level.push(0);
+                continue;
+            }
+            Kind::Close if level.len() > 1 => level.pop().unwrap_or(0),
+            Kind::Element if !matches!(x.text.as_str(), "H" | "D" | "T") => 1,
+            Kind::Group => 1,
+            _ => continue,
+        };
+        if let Some(l) = level.last_mut() {
+            *l = l.saturating_add(n.saturating_mul(x.count as u64));
+        }
+    }
+    level.iter().fold(0, |a, b| a.saturating_add(*b))
+}
+
 /// The reading of a label (already plain): outwards, and only where nothing comes of that towards
 /// its bond.
 fn found(label: &str, site: Site) -> Option<Rc<Found>> {
@@ -1584,7 +1617,7 @@ fn found(label: &str, site: Site) -> Option<Rc<Found>> {
         let text = if label == "O2N" { "NO2" } else { label };
         out = Some(Found { cost: 0, smiles: smi.into(), end: None, hydrogens: vec![Some(0); atoms_in(smi)], text: text.into(), split: 0, inward: text != label });
     }
-    let texts = splits(label);
+    let texts: Vec<Vec<LabelToken>> = splits(label).into_iter().filter(|t| heavy(t) <= MOST_ATOMS).collect();
     if out.is_none() && site.bonds == 0 {
         // The oxygens of an acid take its hydrogens: "HSO4".
         out = texts.iter().find_map(|t| acid(t)).and_then(|t| best(&units(&t)?, site, Way::Outward));

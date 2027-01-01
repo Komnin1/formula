@@ -380,8 +380,12 @@ fn looks_like_formula(s: &str) -> bool {
         && s.chars().filter(|&c| c == '·').count() <= 1
 }
 
-/// Element counts of a formula ("Ca(OH)2" → Ca 1, O 2, H 2); None if it isn't one.
+/// Element counts of a formula ("Ca(OH)2" → Ca 1, O 2, H 2); None if it isn't one. Atoms and
+/// groups are counted in whole numbers from 1 on: "Na0Cl" is no formula.
 pub fn composition(s: &str) -> Option<Vec<(String, u32)>> {
+    if !s.split(|c: char| !c.is_ascii_digit()).filter(|n| !n.is_empty()).all(|n| n.parse::<u32>().is_ok_and(|n| (1..10_000).contains(&n))) {
+        return None;
+    }
     fn group(ch: &[char], i: &mut usize, out: &mut Vec<(String, u32)>, mult: u32, depth: usize) -> Option<()> {
         while *i < ch.len() {
             let c = ch[*i];
@@ -494,9 +498,10 @@ pub fn anion_formula(name: &str) -> Option<&'static str> {
 /// One ion read from the front of `s`: the ion, how many there are, and what is left.
 /// Accepts "SO4", "(SO4)3", "NH4" and "(NH4)2".
 fn take<'a, T: Copy>(s: &'a str, table: &[(&str, T)]) -> Vec<(T, u32, &'a str)> {
+    // (None, "Na0Cl", and more than any formula has are no number: 0.)
     let count = |rest: &'a str| -> (u32, &'a str) {
         let d: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
-        if d.is_empty() { (1, rest) } else { (d.parse().unwrap_or(0), &rest[d.len()..]) }
+        if d.is_empty() { (1, rest) } else { (d.parse().ok().filter(|&n| n < 10_000).unwrap_or(0), &rest[d.len()..]) }
     };
     let mut out = Vec::new();
     for &(w, t) in table {
@@ -511,7 +516,9 @@ fn take<'a, T: Copy>(s: &'a str, table: &[(&str, T)]) -> Vec<(T, u32, &'a str)> 
                 continue;
             }
             let (n, rest) = count(rest);
-            out.push((t, n, rest));
+            if n > 0 {
+                out.push((t, n, rest));
+            }
         }
     }
     out

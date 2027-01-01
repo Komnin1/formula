@@ -201,8 +201,15 @@ impl Ion {
     }
 }
 
+/// Beyond this many atoms ("C1000000" in a damaged file) no isotope pattern is worked out: it
+/// goes atom by atom and would keep the window waiting.
+const MOST_ATOMS: i64 = 20_000;
+
 /// Isotope peaks (m/z, % of the strongest) at least `min_pct` high, the `max` strongest, by m/z.
 pub fn isotope_peaks(f: &Formula, charge: i32, min_pct: f64, max: usize) -> Vec<(f64, f64)> {
+    if f.values().map(|&n| n.max(0) as i64).sum::<i64>() > MOST_ATOMS {
+        return vec![];
+    }
     // Distribution by nominal mass offset: (probability, weighted mass sum).
     let mut dist: Vec<(f64, f64)> = vec![(1.0, 0.0)];
     for (&z, &n) in f {
@@ -236,6 +243,12 @@ pub fn isotope_peaks(f: &Formula, charge: i32, min_pct: f64, max: usize) -> Vec<
             }
             while next.len() > 1 && next.last().unwrap().0 < 1e-9 {
                 next.pop();
+            }
+            // (The light end fades too where the heavier isotope prevails, as in boron. What is
+            // left out above adds nothing here either.)
+            let gone = next.iter().take_while(|x| x.0 < 1e-12).count();
+            if gone < next.len() {
+                next.drain(..gone);
             }
             dist = next;
         }

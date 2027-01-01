@@ -23,6 +23,8 @@ mod look;
 mod menubar;
 mod menus;
 mod nmrui;
+#[cfg(test)]
+pub(crate) mod panel_tests;
 mod panels;
 mod seq;
 mod shapeui;

@@ -453,7 +453,7 @@ pub fn structure(name: &str) -> Option<Doc> {
     if let Some((_, d)) = benzo().iter().find(|b| b.0 == low) {
         return Some(d.clone());
     }
-    if let Some(new) = phane_word(&low, stem) {
+    if let Some(new) = phane_word(&low, stem).or_else(|| in_marks(&low, stem)) {
         return crate::names::name_to_structure(&new);
     }
     // The chain, or the bridge, and its two atoms.
@@ -586,6 +586,14 @@ fn phane_word(low: &str, stem: &str) -> Option<String> {
         [m, n] if tail == "e" => Some(format!("1,{}(1,1')-di{stem}acyclo{}phane", m.min(n) + 2, crate::phane::numeral(m + n + 2)?)),
         _ => None,
     }
+}
+
+/// A group of several parts on the second ring put in marks, where the name has none: Formula wrote
+/// "1′-hydrazinecarbonylferrocene-1-carboxylic acid" up to version 0.0.216.
+fn in_marks(low: &str, stem: &str) -> Option<String> {
+    let (head, tail) = low.split_at(low.rfind(stem)?);
+    let (before, group) = head.rsplit_once("1'-")?;
+    (!group.is_empty() && group.chars().all(|c| c.is_ascii_alphabetic()) && !before.ends_with(',')).then(|| format!("{before}1'-({group}){tail}"))
 }
 
 /// The metallocenes with one benzene ring fused to a ring of theirs, by name: "benzoferrocene".

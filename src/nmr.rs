@@ -103,12 +103,12 @@ impl Mol {
             let (Some(first), rest) = (toks.first(), &toks[1.min(toks.len())..]) else { continue };
             let Some(z) = crate::elements::by_symbol(&first.text) else { continue };
             let halo: Vec<(u8, u32)> = rest.iter().filter_map(|t| crate::elements::by_symbol(&t.text).map(|x| (x, t.count))).collect();
-            if first.count != 1 || rest.is_empty() || halo.len() != rest.len() || !halo.iter().all(|(x, _)| matches!(x, 9 | 17 | 35 | 53)) {
+            let total: u32 = halo.iter().map(|x| x.1).sum();
+            if first.count != 1 || rest.is_empty() || halo.len() != rest.len() || !halo.iter().all(|(x, _)| matches!(x, 9 | 17 | 35 | 53)) || total > 12 {
                 continue;
             }
             d.atoms[i].el = z;
             d.atoms[i].label = None;
-            let total: u32 = halo.iter().map(|x| x.1).sum();
             let p = d.atoms[i].pos;
             let mut k = 0;
             for (x, c) in halo {

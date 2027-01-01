@@ -4485,7 +4485,10 @@ pub(crate) fn deuterium(name: &str) -> Vec<String> {
                 let (start, locs) = if l < i && l > 0 && cs[l - 1] == '-' && cs[l].is_ascii_digit() { (l - 1, cs[l..i].iter().collect::<String>()) } else { (i, String::new()) };
                 // (A letter or a closing mark before: the name of what is labelled.)
                 if start > 0 && (cs[start - 1].is_alphabetic() || matches!(cs[start - 1], ')' | ']')) {
-                    let n = if digits.is_empty() { locs.split(',').filter(|x| !x.is_empty()).count().max(1) } else { digits.parse().unwrap_or(1) };
+                    let n = if digits.is_empty() { locs.split(',').filter(|x| !x.is_empty()).count().max(1) } else { digits.parse().unwrap_or(0) };
+                    if n == 0 {
+                        return Vec::new();
+                    }
                     marks.push((start, j, locs, n));
                     i = j;
                     continue;

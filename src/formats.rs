@@ -859,6 +859,13 @@ fn parse_bracket(s: &str) -> Result<(u8, bool, i32, i32, u16, u8), String> {
         }
         (elements::by_symbol(&sym).ok_or_else(|| trf!("unknown element {}", sym))?, false)
     };
+    // (Numbers without sense, "[99999CH4]", "[13C2]", are an error in the text. The namer and the
+    // reader mark atoms with mass numbers that no nucleus has, so these are taken as they are.)
+    let wrong = || trf!("unknown element {}", s);
+    let mass: u16 = if iso.is_empty() { 0 } else { iso.parse().map_err(|_| wrong())? };
+    if ch.get(i).is_some_and(|c| c.is_ascii_digit()) {
+        return Err(wrong());
+    }
     let mut chirality = 0u8;
     while i < ch.len() && ch[i] == '@' {
         chirality += 1;
@@ -887,9 +894,9 @@ fn parse_bracket(s: &str) -> Result<(u8, bool, i32, i32, u16, u8), String> {
             n.push(ch[i]);
             i += 1;
         }
-        charge += sign * n.parse::<i32>().unwrap_or(1);
+        charge += if n.is_empty() { sign } else { sign * n.parse().ok().filter(|&k: &i32| k < 100).ok_or_else(wrong)? };
     }
-    Ok((z, arom, h, charge, iso.parse().unwrap_or(0), chirality.min(2)))
+    Ok((z, arom, h, charge, mass, chirality.min(2)))
 }
 
 fn kekulize(d: &mut Doc, arom: &[bool], bond_arom: &[bool], explicit_h: &[Option<i32>], donors: &[usize]) -> Result<(), String> {
@@ -966,6 +973,22 @@ fn kekulize(d: &mut Doc, arom: &[bool], bond_arom: &[bool], explicit_h: &[Option
     let mut chosen = Vec::new();
     let mut steps = 0;
     let mut done = solve(d, &need, &mut matched, &cand, &mut chosen, &mut steps);
+    // A charge in the plane of the ring, on a carbon atom without hydrogen and without a group,
+    // leaves that atom its double bond: "[c-]1ccccc1", the phenyl anion.
+    let in_plane: Vec<usize> = (0..n).filter(|&i| arom[i] && !need[i] && d.atoms[i].el == 6 && d.atoms[i].charge != 0 && explicit_h[i] == Some(0) && d.degree(i) == 2).collect();
+    if !done && !in_plane.is_empty() {
+        let mut with = need.clone();
+        in_plane.iter().for_each(|&i| with[i] = true);
+        matched = vec![false; n];
+        chosen.clear();
+        steps = 0;
+        done = solve(d, &with, &mut matched, &cand, &mut chosen, &mut steps);
+        if !done {
+            matched = vec![false; n];
+            chosen.clear();
+            steps = 0;
+        }
+    }
     // A ring nitrogen that holds a metal by its lone pair has a double bond like any other of its
     // kind, also where no arrow says so: "c1cc[n]([Pt])cc1".
     let holding: Vec<usize> = (0..n)
@@ -1745,6 +1768,10 @@ fn atom_from_symbol(sym: &str, pos: egui::Pos2) -> Atom {
 
 /// Read a molfile (V2000 or V3000). Coordinates are rescaled to the drawing bond length.
 pub fn read_molfile(text: &str) -> Result<Doc, String> {
+    molfile_as_written(text).map(Doc::within_reach)
+}
+
+fn molfile_as_written(text: &str) -> Result<Doc, String> {
     let lines: Vec<&str> = text.lines().collect();
     if lines.len() < 4 {
         return Err(tr("molfile too short").into());
@@ -2110,6 +2137,10 @@ pub fn write_cml(d0: &Doc) -> String {
 }
 
 pub fn read_cml(text: &str) -> Result<Doc, String> {
+    cml_as_written(text).map(Doc::within_reach)
+}
+
+fn cml_as_written(text: &str) -> Result<Doc, String> {
     let root = xml::parse(text)?;
     let mut d = Doc::default();
     let mut raw = Vec::new();

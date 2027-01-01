@@ -593,7 +593,7 @@ fn olate(word: &str) -> Option<String> {
     }
     // ("2,2,2-trifluoroethoxide", "2-ethylhexoxide": the whole words of the table with their numbers.)
     if matches!(*old, "trifluoroethoxide" | "methoxyethoxide" | "ethylhexoxide" | "hexafluoroisopropoxide" | "hexafluoro-tert-butoxide" | "nonafluoro-tert-butoxide" | "perfluoro-tert-butoxide") {
-        return head.chars().all(|c| c.is_ascii_digit() || matches!(c, ',' | '-')).then(|| new.to_string());
+        return (head.ends_with('-') && new.starts_with(head)).then(|| new.to_string());
     }
     // (Three of them: "triethoxide".)
     if !groups || head.ends_with('-') || parts(head).is_none() || ["di", "tri", "tetra", "penta", "hexa"].contains(&head.to_ascii_lowercase().as_str()) {

@@ -541,3 +541,101 @@ fn numbers_without_sense() {
     // (The largest rings that have a name are read as before.)
     read_as(&[("bicyclo[20.20.1]tritetracontane", "C1CCCCCCCCCCCCCCCCCCCC2CCCCCCCCCCCCCCCCCCCCC1C2")]);
 }
+
+/// Where only one atom of a chain has room for a group, its number may be left out: the hydrogen
+/// atom of an aldehyde group is no such place, and "oxo" needs two hydrogen atoms.
+#[test]
+fn one_place_on_a_dialdehyde() {
+    both(&[("O=CC(=O)C=O", "oxopropanedial"), ("O=CC(O)C=O", "hydroxypropanedial")]);
+    read_as(&[("oxobutanedial", "O=CC(=O)CC=O"), ("dioxobutanedioic acid", "OC(=O)C(=O)C(=O)C(=O)O"), ("dichloropropanedial", "O=CC(Cl)(Cl)C=O"), ("ethyl oxo(quinolin-3-yl)acetate", "CCOC(=O)C(=O)c1cnc2ccccc2c1")]);
+    for name in ["oxopentanedial", "hydroxypentanedial", "dichlorobutanedial"] {
+        assert!(crate::names::name_to_structure(name).is_none(), "{name}");
+    }
+}
+
+/// A radical whose name leaves open where its free electron is: no atom is guessed, and that of a
+/// group on a hydrocarbon is not the one meant.
+#[test]
+fn radicals_without_a_place() {
+    read_as(&[("ethanyl", "[CH2]C"), ("hydroxymethanyl", "[CH2]O"), ("piperidinyl", "C1CC[N]CC1"), ("benzenyl", "[c]1ccccc1"), ("dimethylphosphanyl", "C[P]C"), ("4-chlorobenzenide", "[c-]1ccc(Cl)cc1"), ("pentafluorobenzenide", "Fc1[c-]c(F)c(F)c(F)c1F")]);
+    for name in ["hydroxyethanyl", "sulfanylpropanyl", "aminobenzenyl", "chlorobenzenide", "1-chloro-4-nitrobenzenyl"] {
+        assert!(crate::names::name_to_structure(name).is_none(), "{name}");
+    }
+}
+
+/// Structure codes of aryl anions, with the charge in the plane of the ring.
+#[test]
+fn codes_of_aryl_anions() {
+    for (code, other) in [("[c-]1ccccc1", "[C-]1=CC=CC=C1"), ("[Li+].[c-]1ccc(C)cc1", "[Li+].[C-]1=CC=C(C)C=C1"), ("[c-]1cccs1", "[C-]1=CC=CS1"), ("[c-]1nccn1C", "[C-]1=NC=CN1C"), ("[c-]1cccc2ccccc12", "[C-]1=CC=CC2=CC=CC=C12")] {
+        let (a, b) = (crate::formats::parse_smiles(code).unwrap(), crate::formats::parse_smiles(other).unwrap());
+        assert!(crate::names::same_structure(&a, &b), "{code}");
+    }
+    // (That of cyclopentadienide belongs to the ring as before.)
+    for code in ["[cH-]1cccc1", "C[c-]1cccc1"] {
+        assert!(crate::formats::parse_smiles(code).is_ok(), "{code}");
+    }
+}
+
+/// A damaged file with points beyond every page: they are brought within reach. The strokes of a
+/// hashed bond to such a point filled the memory of the computer.
+#[test]
+fn points_out_of_reach() {
+    let file = |p: &str| {
+        let others = r#"<n id="4" p="100 100"/><n id="5" p="85.6 100"/><n id="6" p="71.2 100"/>"#;
+        let bonds = r#"<b id="7" B="3" E="4" Display="WedgedHashBegin"/><b id="8" B="4" E="5"/><b id="9" B="5" E="6"/>"#;
+        crate::cdx::read_cdxml(&format!(r#"<?xml version="1.0"?><CDXML BondLength="14.4"><page id="1"><fragment id="2"><n id="3" p="{p}"/>{others}{bonds}</fragment></page></CDXML>"#)).unwrap()
+    };
+    for p in ["4294967296 340.27", "1e30 -1e30", "NaN inf", "100 -99999999999"] {
+        let d = file(p);
+        assert_eq!((d.atoms.len(), d.bonds.len()), (4, 3), "{p}");
+        assert!(d.atoms.iter().all(|a| a.pos.x.abs() <= 2.0e5 && a.pos.y.abs() <= 2.0e5), "{p}");
+    }
+    // (A large sheet stays as it is: here the atoms are four metres apart.)
+    let d = file("11438.6 100");
+    assert!(((d.atoms[0].pos.x - d.atoms[1].pos.x) / crate::doc::BOND_LEN - 11338.6 / 14.4).abs() < 1.0);
+}
+
+/// Amides of ferrocene with a group on a nitrogen atom, and the names that Formula gave before.
+#[test]
+fn numbered_nitrogens_of_ferrocene() {
+    both(&[
+        ("[Fe+2].[C-]1(C(=O)NC)C=CC=C1.[C-]1(C(=O)N)C=CC=C1", "N¹-methylferrocene-1,1′-dicarboxamide"),
+        ("[Fe+2].[C-]1(C(=O)NC)C=CC=C1.[C-]1(C(=O)NC)C=CC=C1", "N¹,N¹′-dimethylferrocene-1,1′-dicarboxamide"),
+        ("[Ru+2].[C-]1(NC)C=CC=C1.[C-]1(N)C=CC=C1", "N¹-methylruthenocene-1,1′-diamine"),
+    ]);
+    read_as(&[
+        ("N,N′-diethylferrocene-1,1′-dicarboxamide", "[Fe+2].[C-]1(C(=O)NCC)C=CC=C1.[C-]1(C(=O)NCC)C=CC=C1"),
+        ("1′-hydrazinecarbonylferrocene-1-carboxylic acid", "[Fe+2].[C-]1(C(=O)NN)C=CC=C1.[C-]1(C(=O)O)C=CC=C1"),
+        ("(1′-methoxycarbonothioylferrocen-1-yl)methyl acetate", "[Fe+2].[C-]1(C(=S)OC)C=CC=C1.[C-]1(COC(=O)C)C=CC=C1"),
+        ("N-methyl1′-hydroxymethylferrocene-1-carboxamide", "[Fe+2].[C-]1(CO)C=CC=C1.[C-]1(C(=O)NC)C=CC=C1"),
+    ]);
+    // (Two groups without their places are asked about as before.)
+    assert!(crate::names::name_to_structure("bromochloroferrocene").is_none());
+}
+
+/// The atom by which a ligand is bound has its own number, and of like atoms the lowest.
+#[test]
+fn places_on_ligands() {
+    both(&[
+        ("Cn1ccn(c1)->[Au]Cl", "chlorido(1-methyl-1H-imidazole-κN³)gold(I)"),
+        ("c1cn(->[Au]Cl)[nH]c1", "chlorido(1H-pyrazole-κN²)gold(I)"),
+        ("Cc1ccn(->[Au]Cl)cn1", "chlorido(4-methylpyrimidine-κN¹)gold(I)"),
+        ("Cc1ccncn1->[Au]Cl", "chlorido(4-methylpyrimidine-κN³)gold(I)"),
+        ("NC(=O)c1cnccn1->[Cu]Br", "bromido(pyrazinecarboxamide-κN¹)copper(I)"),
+        ("c1ccnc(c1)-c1ccccn1->[Au]Cl", "(2,2′-bipyridine-κN¹)chloridogold(I)"),
+        ("c1cnc2c(c1)ccc1cccn(->[Au]Cl)c21", "chlorido(1,10-phenanthroline-κN¹)gold(I)"),
+        ("O=P1(O[Au]P(C)(C)C)OCCCO1", "(2-oxo-1,3,2λ⁵-dioxaphosphinan-2-olato-κO²)(trimethylphosphane)gold(I)"),
+        ("CP(C)(C)[Au]OC(=O)C1CCCO1", "(oxolane-2-carboxylato-κO²)(trimethylphosphane)gold(I)"),
+        ("CP(C)(C)[Au]OC1CCOC1=O", "(2-oxooxolan-3-olato-κO³)(trimethylphosphane)gold(I)"),
+    ]);
+}
+
+/// A double bond of a ligand whose configuration is open has Ξ, as in the free ligand.
+#[test]
+fn open_double_bonds_of_ligands() {
+    both(&[
+        ("c1cc(C=Cc2ccccc2)ccn1->[Ag]Cl", "chlorido{4-[(1Ξ)-2-phenylethen-1-yl]pyridine}silver(I)"),
+        ("c1cc(/C=C/c2ccccc2)ccn1->[Ag]Cl", "chlorido{4-[(1E)-2-phenylethen-1-yl]pyridine}silver(I)"),
+        ("c1cc(/C=C\\c2ccccc2)ccn1->[Ag]Cl", "chlorido{4-[(1Z)-2-phenylethen-1-yl]pyridine}silver(I)"),
+    ]);
+}

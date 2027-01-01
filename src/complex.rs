@@ -63,7 +63,7 @@ fn label_hydride(label: &str) -> Option<(u8, i32)> {
             num.push(ch[i]);
             i += 1;
         }
-        let k: i32 = if num.is_empty() { 1 } else { num.parse().ok()? };
+        let k: i32 = if num.is_empty() { 1 } else { num.parse().ok().filter(|k| (1..=99).contains(k))? };
         if sym == "H" {
             h += k;
         } else {
@@ -235,7 +235,11 @@ fn ligand_doc(d: &Doc, atoms: &[usize], charges: &HashMap<usize, i32>) -> (Doc, 
             let mut nb: Bond = b.clone();
             nb.a = x;
             nb.b = y;
-            nb.stereo = Default::default();
+            // (A wavy bond stays: it says that the configuration of a double bond is open, and the
+            // drawing would tell E or Z otherwise.)
+            if nb.stereo != crate::doc::Stereo::Wavy {
+                nb.stereo = Default::default();
+            }
             l.bonds.push(nb);
         }
     }
@@ -465,17 +469,22 @@ fn ligand_name(f: &Found, atoms: &[usize]) -> Option<(String, i32, bool)> {
             // (Of like places on a symmetrical ligand the lowest: "(2,2′-bipyridine-κN¹)".)
             if donors.len() == ds.len() && ds.len() < 4 {
                 let same: Vec<usize> = atoms.iter().copied().filter(|&a| d.atoms[a].el == e).collect();
+                // (Two sets of atoms are alike when the ligand with a mark on each atom of the
+                // one and of the other holds the same kinds of atoms, hydrogens and charges
+                // counted: N1 and N2 of pyrazole are not.)
                 let marked = |at: &[usize]| {
                     let mut u = l.clone();
                     at.iter().for_each(|a| u.atoms[map[a]].isotope = 99);
-                    u
+                    let mut kinds = crate::multiplic::atom_classes(&u);
+                    kinds.sort_unstable();
+                    kinds
                 };
                 let own = marked(&ds);
                 for set in crate::polyol::choose(&same, ds.len()) {
                     let other: Option<Vec<(u32, String)>> = set.iter().map(|&x| loc_of(x).and_then(|loc| Some((loc.chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse().ok()?, loc)))).collect();
                     let Some(mut other) = other else { continue };
                     other.sort();
-                    if other < locs && crate::names::same_structure(&marked(&set), &own) {
+                    if other < locs && marked(&set) == own {
                         locs = other;
                     }
                 }

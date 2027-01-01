@@ -144,6 +144,8 @@ the analysis, NMR and naming tools.
   products, reagents) also get their trivial names, shown next to the systematic one:
   "2-(acetyloxy)benzoic acid (aspirin)". Checked with 39,403 structures from recent articles:
   99.7 % get a name that reads back to the same structure, and most of the others get no name.
+  A name that leaves out a number and so fits several compounds, such as "dibromobutane", is not
+  guessed: Formula asks for the number.
   Ring anions and zwitterions, ylides, di- and triphosphates, salts and adducts, isotope labels,
   cyclic sulfoximines, iodine(III) rings and ferrocenes with groups on both rings are named too.
 - **Usual names** of many drugs, pesticides, dyes, ligands, reagents and compounds of the living
@@ -155,7 +157,8 @@ the analysis, NMR and naming tools.
   ligands in alphabetical order, the κ convention for chelating ligands and the metal's
   oxidation number, as in "tetraamminecopper(II)" or "bis(acetato-κO)copper(II)". Bonds to
   the metal may be drawn plain, dashed or wedged. Hydrogens written in a label decide
-  between aqua, hydroxido and oxido ("OH2", "OH", "O").
+  between aqua, hydroxido and oxido ("OH2", "OH", "O"). Salts of complex ions are named as
+  salts: "hexaamminecobalt(III) chloride", "potassium tetrachloridoplatinate(II)".
 - **η-bonded ligands** (IR-9.2.4.3, IR-10): rings and chains bonded to the metal through
   several neighbouring carbons get the hapto symbol, as in "bis(η⁵-cyclopentadienyl)iron
   (ferrocene)", "(η⁶-benzene)tricarbonylchromium", "bis(η⁴-cycloocta-1,5-diene)nickel" or

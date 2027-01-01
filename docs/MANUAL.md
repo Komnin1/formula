@@ -1,6 +1,6 @@
 # Formula: user manual
 
-For Formula 0.0.214. The shortcuts are the Mac ones; on Windows and Linux use Ctrl for ⌘ and Alt
+For Formula 0.0.218. The shortcuts are the Mac ones; on Windows and Linux use Ctrl for ⌘ and Alt
 for ⌥. In the menus, ▸ means "then choose".
 
 - [1. First steps](#1-first-steps)

@@ -883,6 +883,33 @@ pub struct Selection {
     pub shapes: BTreeSet<usize>,
 }
 
+/// How far from the corner of the page a point may be, in points (about 70 m).
+const REACH: f32 = 2.0e5;
+
+impl Doc {
+    /// The drawing with every point within reach, as it has to be after reading a file: a damaged
+    /// one can hold any number, and the strokes of a hashed or dashed line take as much memory
+    /// as the line is long.
+    pub fn within_reach(mut self) -> Doc {
+        let near = |p: &mut Pos2| {
+            for v in [&mut p.x, &mut p.y] {
+                *v = if v.is_finite() { v.clamp(-REACH, REACH) } else { 0.0 };
+            }
+        };
+        self.atoms.iter_mut().for_each(|a| near(&mut a.pos));
+        self.captions.iter_mut().for_each(|c| near(&mut c.pos));
+        for a in &mut self.arrows {
+            near(&mut a.from);
+            near(&mut a.to);
+        }
+        for s in &mut self.shapes {
+            near(&mut s.min);
+            near(&mut s.max);
+        }
+        self
+    }
+}
+
 impl Selection {
     pub fn is_empty(&self) -> bool {
         self.atoms.is_empty() && self.arrows.is_empty() && self.captions.is_empty() && self.shapes.is_empty()
