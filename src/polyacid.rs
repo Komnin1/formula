@@ -17,6 +17,9 @@ use crate::iupac::{alpha_cmp, assemble_list, atom_in_ring, ester_words, name_par
 use crate::phosphorus::{bare, groups, split_words};
 use crate::thiocarbonic::{after_letter, checked, marked, on_nitrogen, order};
 
+#[path = "dicarbonic.rs"]
+mod dicarbonic;
+
 /// –O–O– and –S–S– in the place of one oxygen atom; beside the atomic numbers of the others.
 const OO: u8 = 1;
 const SS: u8 = 2;
@@ -60,7 +63,13 @@ const KINDS: &[Kind] = &[
     kind("selenous", "selenite", 34, 1, 2, false),
     kind("telluric", "tellurate", 52, 2, 2, false),
     kind("tellurous", "tellurite", 52, 1, 2, false),
+    kind("carbonic", "carbonate", 6, 1, 2, false),
 ];
+
+/// Whether a row of `KINDS` is the acid of carbon, whose chains have rules of their own (P-65.2.3).
+fn of_carbon(kind: usize) -> bool {
+    KINDS[kind].el == 6
+}
 
 /// What takes the place of a whole acid group: the word of its class, its prefix, and its SMILES;
 /// in the order in which one is senior to the next (P-67.2.3, P-67.2.4), the halogens being of
@@ -188,11 +197,18 @@ impl Chain {
     }
 
     /// The same acid with what stands on each centre in order, and the charge of P(=O)–S⁻ on the
-    /// oxygen atom, as these two are one ion.
+    /// oxygen atom, as these two are one ion; that of C(=O)–S⁻ on the sulfur atom.
     fn settled(mut self) -> Chain {
         let ion = self.hydrogens < self.free();
+        let carbon = of_carbon(self.kind);
         for c in &mut self.centres {
-            while ion {
+            while ion && carbon {
+                let (Some(f), Some(t)) = (c.free.iter().position(|&e| e == 8), c.twos.iter().position(|t| matches!(t, Two::Y(e) if *e > 8))) else { break };
+                let Two::Y(e) = c.twos[t] else { break };
+                c.twos[t] = Two::Y(8);
+                c.free[f] = e;
+            }
+            while ion && !carbon {
                 let (Some(f), Some(t)) = (c.free.iter().position(|&e| e > 8), c.twos.iter().position(|t| *t == Two::Y(8))) else { break };
                 c.twos[t] = Two::Y(c.free[f]);
                 c.free[f] = 8;
@@ -337,6 +353,7 @@ impl Chain {
         let places = self.charge_order();
         let charges = if numbered { 0 } else { self.free().saturating_sub(self.hydrogens) };
         let symbol = match KINDS[self.kind].el {
+            6 => "C",
             5 => "B",
             15 => "P",
             16 => "S",
@@ -478,6 +495,10 @@ struct Said {
     classes: Vec<(usize, usize, Vec<usize>)>,
     /// "…ic acid", with the letters it may have: every acid group left has its hydrogen atom.
     acid: Option<Vec<(u8, usize)>>,
+    /// =NH or =N–NH₂ on every centre, said by an infix: "dicarbonimidic", "dicarbonohydrazonic".
+    every: Option<Op>,
+    /// The descriptors of the double bonds of centres, "1Ξ,3Ξ".
+    ez: String,
 }
 
 /// No name has more acids to choose from.
@@ -485,7 +506,12 @@ const MOST: usize = 3000;
 
 /// Every acid the words can stand for, each once.
 fn fits(s: &Said) -> Option<Vec<Chain>> {
-    fits_from(s, Chain::plain(s.kind, s.hypo, s.n)?)
+    let mut start = Chain::plain(s.kind, s.hypo, s.n)?;
+    if let Some(op) = s.every {
+        let two = if op == Op::Hydrazono { Two::Hydrazono } else { Two::N(None) };
+        start.centres.iter_mut().flat_map(|c| &mut c.twos).for_each(|t| *t = two.clone());
+    }
+    fits_from(s, start)
 }
 
 fn fits_from(s: &Said, start: Chain) -> Option<Vec<Chain>> {
@@ -568,9 +594,12 @@ fn fits_from(s: &Said, start: Chain) -> Option<Vec<Chain>> {
             }
         })?;
     }
-    // Sulfur with nothing said of it is on a double bond as far as there is room for it.
-    let least = now.iter().map(heavy).min()?;
-    now.retain(|c| heavy(c) == least);
+    // Sulfur with nothing said of it is on a double bond as far as there is room for it. (In an
+    // acid of carbon and its ion it is the atom of the acid group, as in every thioic acid.)
+    let least = if of_carbon(s.kind) { now.iter().map(heavy).max()? } else { now.iter().map(heavy).min()? };
+    if !without_letter(s) {
+        now.retain(|c| heavy(c) == least);
+    }
     let mut out: BTreeSet<Chain> = BTreeSet::new();
     for mut c in now {
         if s.acid.is_none() && s.hydrogens > c.free() {
@@ -596,6 +625,12 @@ fn fits_from(s: &Said, start: Chain) -> Option<Vec<Chain>> {
         }
     }
     (!out.is_empty()).then(|| out.into_iter().collect())
+}
+
+/// Whether a group of an acid of carbon has no letter: with sulfur in the acid group it could be
+/// on either atom.
+fn without_letter(s: &Said) -> bool {
+    of_carbon(s.kind) && s.esters.iter().any(|e| e.0.is_none() && e.2.is_some())
 }
 
 /// The groups of a name put on the nitrogen atoms of an acid in every way it allows.
@@ -639,6 +674,8 @@ struct Found {
     chain: Chain,
     bonds: Vec<Bond>,
     atoms: Vec<usize>,
+    /// The centres in their order in the chain.
+    row: Vec<usize>,
 }
 
 /// What a group of the acid is on.
@@ -657,12 +694,20 @@ fn mark(bonds: &mut Vec<Bond>, from: usize, to: usize, on: On) -> String {
     format!("@{:04}", bonds.len() - 1)
 }
 
-/// Every row of two or more centres alike.
+/// Every row of two or more centres alike, of other elements than carbon.
 fn find(d: &Doc) -> Vec<Found> {
+    find_of(d, None)
+}
+
+/// The same; `carbon`: the carbon atoms that make such rows instead.
+fn find_of(d: &Doc, carbon: Option<&[usize]>) -> Vec<Found> {
     let plain = |i: usize| d.atoms[i].charge == 0 && d.atoms[i].label.is_none();
     let end = |i: usize| d.neighbors(i).len() == 1;
     let two = |c: usize, x: usize| order(d, c, x) == 2 && plain(x) && (matches!(d.atoms[x].el, 8 | 16 | 34 | 52) && end(x) || d.atoms[x].el == 7);
     let is_centre = |i: usize| {
+        if let Some(c) = carbon {
+            return c.contains(&i);
+        }
         plain(i)
             && match d.atoms[i].el {
                 5 | 14 | 15 | 33 | 51 => true,
@@ -754,7 +799,7 @@ fn row_at(d: &Doc, first: usize, n: usize, next: &dyn Fn(usize) -> Vec<(Vec<usiz
                         atoms.push(*r);
                         Two::Hydrazono
                     }
-                    (7, [r]) if order(d, a, *r) == 1 && d.atoms[*r].el == 6 => Two::N(Some(mark(&mut bonds, a, *r, On::Nitrogen))),
+                    (7, [r]) if order(d, a, *r) == 1 && (d.atoms[*r].el == 6 || d.atoms[now].el == 6) => Two::N(Some(mark(&mut bonds, a, *r, On::Nitrogen))),
                     (7, _) => return None,
                     (e, _) => Two::Y(e),
                 });
@@ -790,7 +835,7 @@ fn row_at(d: &Doc, first: usize, n: usize, next: &dyn Fn(usize) -> Vec<(Vec<usiz
                 let far: Vec<usize> = d.neighbors(a).into_iter().filter(|&x| x != now && x != *b).collect();
                 links.push(match far[..] {
                     [] => Link::N(None),
-                    [r] if d.atoms[r].el == 6 && order(d, a, r) == 1 => Link::N(Some(mark(&mut bonds, a, r, On::Nitrogen))),
+                    [r] if (d.atoms[r].el == 6 || d.atoms[now].el == 6) && order(d, a, r) == 1 => Link::N(Some(mark(&mut bonds, a, r, On::Nitrogen))),
                     _ => return None,
                 });
             }
@@ -811,7 +856,7 @@ fn row_at(d: &Doc, first: usize, n: usize, next: &dyn Fn(usize) -> Vec<(Vec<usiz
     }
     atoms.sort_unstable();
     atoms.dedup();
-    Some(Found { chain: Chain { kind: kind?, hypo: direct > 0, centres, links, hydrogens }, bonds, atoms })
+    Some(Found { chain: Chain { kind: kind?, hypo: direct > 0, centres, links, hydrogens }, bonds, atoms, row: done })
 }
 
 /// What stands on a single bond of a centre.
@@ -820,7 +865,8 @@ fn single(d: &Doc, c: usize, a: usize, far: &[usize], out: &mut Centre, bonds: &
     let charge = |i: usize| d.atoms[i].charge;
     let el = |i: usize| d.atoms[i].el;
     // An atom an ester's group is bound by. (An acyl group makes an anhydride.)
-    let holds = |y: usize, r: usize| matches!(el(r), 6 | 14 | 32 | 50) && charge(r) == 0 && order(d, y, r) == 1 && (atom_in_ring(d, r) || !d.neighbors(r).iter().any(|&z| el(z) != 6 && order(d, r, z) > 1));
+    // (On carbonic acid also a ring's nitrogen atom, that of an activated ester.)
+    let holds = |y: usize, r: usize| (matches!(el(r), 6 | 14 | 32 | 50) && charge(r) == 0 && order(d, y, r) == 1 && (atom_in_ring(d, r) || !d.neighbors(r).iter().any(|&z| el(z) != 6 && order(d, r, z) > 1))) || el(c) == 6 && el(r) == 7 && charge(r) == 0 && atom_in_ring(d, r);
     match (el(a), far) {
         (9 | 17 | 35 | 53, []) => out.ones.push(One::Class([35, 17, 9, 53].iter().position(|&e| e == el(a))?)),
         (8 | 16 | 34 | 52, []) => match (charge(a), d.implicit_h(a)) {
@@ -882,7 +928,7 @@ fn single(d: &Doc, c: usize, a: usize, far: &[usize], out: &mut Centre, bonds: &
             }
             // (A ring joined by its nitrogen atom is a group on the centre: "1,3-di(morpholin-4-
             // yl)diphosphonic acid", P-67.1.2.4.2.)
-            if charge(a) == 0 && atom_in_ring(d, a) && !atom_in_ring(d, c) && out.carbon.is_none() {
+            if charge(a) == 0 && el(c) != 6 && atom_in_ring(d, a) && !atom_in_ring(d, c) && out.carbon.is_none() {
                 out.carbon = Some(mark(bonds, c, a, On::Centre));
                 return Some(());
             }
@@ -896,7 +942,7 @@ fn single(d: &Doc, c: usize, a: usize, far: &[usize], out: &mut Centre, bonds: &
                     return Some(());
                 }
             }
-            if far.iter().any(|&r| el(r) != 6 || charge(r) != 0) {
+            if far.iter().any(|&r| el(c) != 6 && (el(r) != 6 || charge(r) != 0)) {
                 return None;
             }
             let gs = far.iter().map(|&r| mark(bonds, a, r, On::Nitrogen)).collect();
@@ -910,7 +956,7 @@ fn single(d: &Doc, c: usize, a: usize, far: &[usize], out: &mut Centre, bonds: &
                     return Some(());
                 }
             }
-            if charge(a) != 0 || out.carbon.is_some() {
+            if charge(a) != 0 || out.carbon.is_some() || el(c) == 6 {
                 return None;
             }
             out.carbon = Some(mark(bonds, c, a, On::Centre));
@@ -1019,11 +1065,17 @@ fn say(c: &Chain, class: Class) -> Said {
         }
     }
     s.classes = classes.into_iter().map(|(r, at)| (r, at.len(), at)).collect();
+    if of_carbon(c.kind) {
+        dicarbonic::say_more(&mut s, c, class);
+    }
     let acid = class == Class::Acid && c.hydrogens == c.free() && !s.esters.iter().any(|e| e.2.is_some());
     if acid {
         s.esters.clear();
         s.hydrogens = 0;
-        if letters.iter().all(|l| l.0 == 8) {
+        if of_carbon(c.kind) {
+            letters.retain(|l| dicarbonic::unlike(c, l.1));
+        }
+        if !of_carbon(c.kind) && letters.iter().all(|l| l.0 == 8) {
             letters.clear();
         }
         letters.sort_by_key(|l| (letter(l.0), l.1));
@@ -1046,6 +1098,16 @@ fn letter(e: u8) -> &'static str {
 impl Said {
     /// The numbers in the order in which each lower set decides (P-67.2.2.1, P-31.1.4).
     fn key(&self, c: &Chain) -> Vec<Vec<usize>> {
+        let mut k = self.key_of_acid(c);
+        if of_carbon(self.kind) {
+            // (What takes the place of oxygen before the acid groups, "1-amido-2-thiodicarbonic
+            // acid", P-65.2.3.1.4, and before the class words, P-65.5.3.2.)
+            k[..4].rotate_left(2);
+        }
+        k
+    }
+
+    fn key_of_acid(&self, c: &Chain) -> Vec<Vec<usize>> {
         let sorted = |mut v: Vec<usize>| {
             v.sort_unstable();
             v
@@ -1100,6 +1162,10 @@ impl Said {
             let mut at: Vec<(&str, usize)> = self.esters.iter().filter(|e| e.2.as_ref() == Some(g)).map(|e| (e.0.map_or("", letter), e.1.unwrap_or(0))).collect();
             at.sort();
             let word = ester_words(vec![g.clone(); at.len()]).concat();
+            if of_carbon(self.kind) {
+                words.push(dicarbonic::ester_word(&at, g, word));
+                continue;
+            }
             if at.iter().all(|a| a.0.is_empty()) {
                 words.push(word);
                 continue;
@@ -1111,7 +1177,17 @@ impl Said {
         let mut own: Vec<(&str, usize)> = self.esters.iter().filter(|e| e.2.is_none()).map(|e| (e.0.map_or("", letter), e.1.unwrap_or(0))).collect();
         own.sort();
         if !own.is_empty() {
-            let locants: Vec<String> = own.iter().map(|a| format!("{}{}", a.0, if a.1 == 0 { String::new() } else { up(a.1) })).collect();
+            // ("3-phenyl 1-S-hydrogen 1-thiodicarbonate", P-65.6.3.3.7.2.1.)
+            let first = of_carbon(self.kind);
+            if first {
+                own.sort_by_key(|a| a.1);
+            }
+            let place = |a: &(&str, usize)| match a.1 {
+                0 => a.0.to_string(),
+                k if first => format!("{k}-{}", a.0),
+                k => format!("{}{}", a.0, up(k)),
+            };
+            let locants: Vec<String> = own.iter().map(place).collect();
             words.push(format!("{}-{}hydrogen", locants.join(","), MULT[own.len().min(14)]));
         }
         if self.hydrogens > 0 {
@@ -1120,7 +1196,7 @@ impl Said {
         // The groups, then what takes the place of oxygen, then the acid.
         let mut prefixes: Vec<(String, String)> = Vec::new();
         for (k, g) in &self.on_centre {
-            prefixes.push((k.map_or("1".to_string(), |k| k.to_string()), marked(g)));
+            prefixes.push((k.map_or("1".to_string(), |k| k.to_string()), if of_carbon(self.kind) { dicarbonic::in_marks(g) } else { marked(g) }));
         }
         for (at, g) in &self.on_n {
             let l = match at {
@@ -1128,7 +1204,7 @@ impl Said {
                 OnN::Letter(p) => format!("N{}", "′".repeat(*p)),
                 OnN::Number(p, k) => format!("N{}{}", "′".repeat(*p), up(*k)),
             };
-            prefixes.push((l, marked(g)));
+            prefixes.push((l, if of_carbon(self.kind) { dicarbonic::in_marks(g) } else { marked(g) }));
         }
         let bare_locants = self.on_centre.iter().all(|g| g.0.is_none());
         let mut core = assemble_list(&prefixes, bare_locants);
@@ -1143,7 +1219,7 @@ impl Said {
         for (op, mut at) in ops {
             at.sort_unstable();
             let k = at.len();
-            let word = if op == Op::Y(SS) && k > 1 { format!("{}{}", ["", "", "bis", "tris", "tetrakis"][k.min(4)], op.word()) } else { format!("{}{}", MULT[k.min(14)], op.word()) };
+            let word = if op == Op::Y(SS) && of_carbon(self.kind) && k == 1 { "dithioperoxy".to_string() } else if op == Op::Y(SS) && k > 1 { format!("{}{}", ["", "", "bis", "tris", "tetrakis"][k.min(4)], op.word()) } else { format!("{}{}", MULT[k.min(14)], op.word()) };
             let places: Vec<String> = at.iter().flatten().map(|k| k.to_string()).collect();
             if !places.is_empty() {
                 if !core.is_empty() {
@@ -1156,7 +1232,7 @@ impl Said {
         let kind = &KINDS[self.kind];
         // Dithionic and dithionous acid have names of their own.
         let own = self.hypo && kind.el == 16;
-        let stem = |t: &str| if own { t.replace("sulfuric", "dithionic").replace("sulfurous", "dithionous").replace("sulfate", "dithionate").replace("sulfite", "dithionite") } else { format!("{}{}{t}", if self.hypo { "hypo" } else { "" }, MULT[self.n.min(12)]) };
+        let stem = |t: &str| if let Some(op) = self.every { dicarbonic::infixed(op, self.n, t) } else if own { t.replace("sulfuric", "dithionic").replace("sulfurous", "dithionous").replace("sulfate", "dithionate").replace("sulfite", "dithionite") } else { format!("{}{}{t}", if self.hypo { "hypo" } else { "" }, MULT[self.n.min(12)]) };
         let acid = self.acid.as_ref().map(|letters| {
             let l: Vec<String> = letters.iter().map(|l| format!("{}{}", letter(l.0), up(l.1))).collect();
             if l.is_empty() { "acid".to_string() } else { format!("{}-acid", l.join(",")) }
@@ -1171,6 +1247,9 @@ impl Said {
                 let at: Vec<String> = at.iter().map(|k| k.to_string()).collect();
                 core += &format!(" {}{}{}{}", at.join(","), if at.is_empty() { "" } else { "-" }, MULT[(*k).min(14)], CLASSES[*r].0);
             }
+        }
+        if !self.ez.is_empty() {
+            core = format!("({})-{core}", self.ez);
         }
         words.push(core);
         words.join(" ")
@@ -1230,6 +1309,9 @@ struct Less {
 
 /// The shortest way to say it that says it all.
 fn shortest(s: &Said, me: &Chain, numbered: bool) -> Option<Said> {
+    if of_carbon(s.kind) {
+        return dicarbonic::shortest(s, me);
+    }
     // Sulfur and oxygen for the groups to be on, and hydrogen atoms or charges beside them: the
     // letter says which atom the group has ("S-methyl hydrogen thiohypodiphosphonite").
     let mixed = me.free() > 0 && {
@@ -1315,17 +1397,25 @@ fn shortest(s: &Said, me: &Chain, numbered: bool) -> Option<Said> {
 /// (Where two groups or more go, "diethyl diphosphate", the name does not say.)
 fn usual(s: &Said, all: Vec<Chain>) -> Option<Chain> {
     let loose = s.esters.iter().filter(|e| e.1.is_none() && e.2.is_some()).count();
+    let open = without_letter(s);
     let score = |c: &Chain| -> Vec<usize> {
         let (mut off, mut thio, mut inner) = (0, 0, 0);
         for (i, x) in c.centres.iter().enumerate() {
             off += x.twos.iter().filter(|t| matches!(t, Two::N(_))).count() + x.free.iter().filter(|&&e| e == OO || e == SS).count();
             let s = x.twos.iter().filter(|t| matches!(t, Two::Y(e) if *e > 8)).count();
             thio += s * s;
+            // (A group on a nitrogen atom of carbonic acid's amides is on that of an amino group.)
+            if of_carbon(c.kind) {
+                off += x.twos.iter().filter(|t| matches!(t, Two::N(Some(_)))).count();
+            }
             let g = x.ones.iter().filter(|o| matches!(o, One::Y(_, Some(_)))).count();
             inner += if i > 0 && i + 1 < c.centres.len() && loose == 1 { g } else { 0 };
         }
+        if of_carbon(c.kind) && c.centres.iter().flat_map(|x| &x.ones).any(|o| matches!(o, One::N(_))) {
+            off += c.links.iter().filter(|l| matches!(l, Link::N(Some(_)))).count();
+        }
         let lone = c.links.iter().filter(|l| matches!(l, Link::Y(e) if *e > 8)).count() + c.centres.iter().flat_map(|x| &x.ones).filter(|o| matches!(o, One::Y(e, _) if *e > 8)).count();
-        vec![off, lone, thio, inner]
+        if open { vec![off] } else { vec![off, lone, thio, inner] }
     };
     let best = all.iter().map(score).min()?;
     let mut first = all.into_iter().filter(|c| score(c) == best);
@@ -1341,7 +1431,7 @@ pub(crate) fn name(d: &Doc) -> Option<String> {
     if d.atoms.iter().any(|a| a.isotope != 0) {
         return labelled_name(d);
     }
-    if d.bonds.iter().any(|b| matches!(b.stereo, Stereo::Wedge | Stereo::Hash) && KINDS.iter().any(|k| k.el == d.atoms[b.a].el)) {
+    if d.bonds.iter().any(|b| matches!(b.stereo, Stereo::Wedge | Stereo::Hash) && d.atoms[b.a].el != 6 && KINDS.iter().any(|k| k.el == d.atoms[b.a].el)) {
         return configured_name(d);
     }
     named(d, false)
@@ -1350,6 +1440,9 @@ pub(crate) fn name(d: &Doc) -> Option<String> {
 /// The name of a compound without nuclides and configurations on the acid's centres. `numbered`:
 /// the acid's own prefixes keep their numbers, as something else needs a number (P-14.3.3).
 fn named(d: &Doc, numbered: bool) -> Option<String> {
+    if let Some(n) = dicarbonic::name(d) {
+        return Some(n);
+    }
     let found = find(d);
     // The senior acid of several (P-42.4); two alike each give a name.
     let best = found.iter().map(|f| rank(&f.chain)).min()?;
@@ -1563,10 +1656,30 @@ fn name_as(d: &Doc, f: &Found, numbered: bool) -> Option<String> {
     let ion = f.chain.hydrogens < f.chain.free();
     let mut names: Vec<String> = Vec::new();
     for &bond in &f.bonds {
-        names.push(group(d, f, bond, class, ion)?);
+        names.push(if of_carbon(f.chain.kind) { dicarbonic::group(d, f, bond, class, ion)? } else { group(d, f, bond, class, ion)? });
     }
+    let c = with_names(&f.chain, &names);
+    let a = c.settled();
+    let b = a.mirror();
+    let (sa, sb) = (say(&a, class), say(&b, class));
+    let (ka, kb) = (sa.key(&a), sb.key(&b));
+    if of_carbon(f.chain.kind) {
+        let n = f.row.len();
+        // (Of two ways to number it alike, the one with the lower numbers for its descriptors.)
+        let (ea, eb) = (dicarbonic::descriptors(d, f, &|i| 2 * i + 1), dicarbonic::descriptors(d, f, &|i| 2 * (n - 1 - i) + 1));
+        let turned = (&kb, &eb) < (&ka, &ea);
+        let mut s = shortest(if turned { &sb } else { &sa }, &a.canonical(), numbered)?;
+        s.ez = if turned { eb } else { ea };
+        return checked(d, s.text());
+    }
+    let s = if kb < ka { sb } else { sa };
+    checked(d, shortest(&s, &a.canonical(), numbered)?.text())
+}
+
+/// The chain with the names of its groups in place of their marks.
+fn with_names(c: &Chain, names: &[String]) -> Chain {
     let known = |g: &String| -> String { g.strip_prefix('@').and_then(|k| k.parse::<usize>().ok()).and_then(|k| names.get(k)).unwrap_or(g).clone() };
-    let mut c = f.chain.clone();
+    let mut c = c.clone();
     for x in &mut c.centres {
         x.carbon = x.carbon.as_ref().map(known);
         for t in &mut x.twos {
@@ -1587,11 +1700,7 @@ fn name_as(d: &Doc, f: &Found, numbered: bool) -> Option<String> {
             *g = g.as_ref().map(known);
         }
     }
-    let a = c.settled();
-    let b = a.mirror();
-    let (sa, sb) = (say(&a, class), say(&b, class));
-    let s = if sb.key(&b) < sa.key(&a) { sb } else { sa };
-    checked(d, shortest(&s, &a.canonical(), numbered)?.text())
+    c
 }
 
 /// Whether nothing in the group on one bond of the acid is senior to a ketone: tried with
@@ -1659,12 +1768,12 @@ fn group(d: &Doc, f: &Found, (from, to, on): Bond, class: Class, ion: bool) -> O
         for y in beyond.iter().copied().filter(|&y| crate::polyesters::acid_centre(d, y)) {
             for a in d.neighbors(y).into_iter().filter(|&a| a != o && beyond.contains(&a) && d.atoms[a].el != 6) {
                 for r in d.neighbors(a).into_iter().filter(|&r| r != y && d.atoms[r].el == 6 && order(d, a, r) == 1) {
-                    let plain = Found { chain: f.chain.clone(), bonds: Vec::new(), atoms: vec![a] };
+                    let plain = Found { chain: f.chain.clone(), bonds: Vec::new(), atoms: vec![a], row: Vec::new() };
                     group(d, &plain, (a, r, On::Acid), Class::Acid, false)?;
                 }
             }
             for r in d.neighbors(y).into_iter().filter(|&r| beyond.contains(&r) && d.atoms[r].el == 6) {
-                let plain = Found { chain: f.chain.clone(), bonds: Vec::new(), atoms: vec![y] };
+                let plain = Found { chain: f.chain.clone(), bonds: Vec::new(), atoms: vec![y], row: Vec::new() };
                 group(d, &plain, (y, r, On::Centre), Class::Acid, false)?;
             }
         }
@@ -1854,7 +1963,26 @@ pub(crate) fn structure(plain: &str) -> Option<Doc> {
     if matches!(plain, "disulfite" | "hydrogen disulfite") || plain.starts_with("disulfurous ") {
         return None;
     }
-    formats::parse_smiles(&read(plain)?.smiles()).ok()
+    if let Some(d) = dicarbonic::older(plain).or_else(|| dicarbonic::multiplied(plain)) {
+        return Some(d);
+    }
+    if let Some(c) = read(plain) {
+        return formats::parse_smiles(&c.smiles()).ok();
+    }
+    // (With the letters of its places as they are written, "N¹,N¹-dimethyl…".)
+    let small = dicarbonic::small_letters(plain)?;
+    structure(&small)
+}
+
+/// Whether an atom is the carbon atom of carbonic acid or of a derivative of it that can be a part
+/// of dicarbonic acid.
+pub(crate) fn carbonic_centre(d: &Doc, c: usize) -> bool {
+    dicarbonic::centre(d, c)
+}
+
+/// Whether the preferred name of a compound is one of a carbamic acid, not of dicarbonic acid.
+pub(crate) fn is_allophanic(d: &Doc) -> bool {
+    dicarbonic::is_allophanic(d)
 }
 
 /// Whether a name has groups on the centres of such an acid or something in place of its oxygen
@@ -1897,7 +2025,7 @@ fn marks_apart(plain: &str) -> Option<(String, Marks)> {
     loop {
         if let Some(c) = rest.chars().next().filter(|&c| crate::iupac::is_nuc_char(c)) {
             for (locs, text, el, count) in crate::iupac::marks_of_char(c)? {
-                if el != 0 && !KINDS.iter().any(|k| k.el == el) {
+                if el != 0 && (el == 6 || !KINDS.iter().any(|k| k.el == el)) {
                     return None;
                 }
                 out.push((locs.iter().map(|l| l.parse().ok()).collect::<Option<_>>()?, text, if el == 0 { 0 } else { count.max(1) }));
@@ -1925,7 +2053,7 @@ fn label(t: &str) -> Option<(Vec<usize>, String, usize, &str)> {
     };
     let low = symbol.trim_end_matches(|c: char| "₀₁₂₃₄₅₆₇₈₉".contains(c));
     let count = symbol[low.len()..].chars().filter_map(|c| "₀₁₂₃₄₅₆₇₈₉".chars().position(|u| u == c)).fold(0, |n, v| n * 10 + v);
-    let sign = KINDS.iter().map(|k| crate::elements::symbol(k.el)).find(|s| s.eq_ignore_ascii_case(low))?;
+    let sign = KINDS.iter().filter(|k| k.el != 6).map(|k| crate::elements::symbol(k.el)).find(|s| s.eq_ignore_ascii_case(low))?;
     if mass == 0 || mass > 300 {
         return None;
     }
@@ -2099,6 +2227,9 @@ fn core(word: &str) -> Option<(usize, bool, bool, usize, &str)> {
             return Some((KINDS.iter().position(|x| x.acid == k)?, ion, true, 2, h));
         }
     }
+    if let Some(x) = dicarbonic::core_with_infix(word) {
+        return Some(x);
+    }
     let (k, ion, h) = KINDS.iter().enumerate().find_map(|(k, x)| word.strip_suffix(x.acid).map(|h| (k, false, h)).or_else(|| word.strip_suffix(x.ion).map(|h| (k, true, h))))?;
     let (n, h) = (2..=12).rev().find_map(|n| h.strip_suffix(MULT[n]).map(|h| (n, h)))?;
     let (hypo, h) = h.strip_suffix("hypo").map_or((false, h), |h| (true, h));
@@ -2144,7 +2275,7 @@ fn of_ring(head: &str) -> bool {
 
 /// What a name says, the groups as SMILES from their free valence.
 fn said(plain: &str) -> Option<Said> {
-    let text = renamed(plain);
+    let text = dicarbonic::renamed(&renamed(plain));
     let mut words = split_words(&text);
     let mut s = Said::default();
     let last = *words.last()?;
@@ -2167,7 +2298,9 @@ fn said(plain: &str) -> Option<Said> {
             words.pop();
         }
     }
-    let (k, ion, hypo, n, head) = core(words.pop()?)?;
+    let core_word = words.pop()?;
+    let (k, ion, hypo, n, head) = core(core_word)?;
+    s.every = dicarbonic::infix_of(core_word);
     if ion != (s.acid.is_none() && classes.is_empty()) || of_ring(head) {
         return None;
     }
@@ -2192,7 +2325,7 @@ fn said(plain: &str) -> Option<Said> {
         let count = count.unwrap_or(if places.is_empty() && alone { left } else { places.len().max(1) });
         s.classes.push((r, count, places));
     }
-    let nitrogen = s.ops.iter().any(|o| matches!(o.0, Op::Imido | Op::Class(AMIDE))) || s.classes.iter().any(|c| c.0 == AMIDE);
+    let nitrogen = s.every == Some(Op::Imido) || s.ops.iter().any(|o| matches!(o.0, Op::Imido | Op::Class(AMIDE))) || s.classes.iter().any(|c| c.0 == AMIDE);
     let mut esters: Vec<(Option<u8>, Place, Option<String>)> = Vec::new();
     for (ls, t) in pieces(head, true) {
         if ls.is_empty() {
@@ -2209,7 +2342,9 @@ fn said(plain: &str) -> Option<Said> {
             }
             continue;
         }
-        let gs = one_bond(&t, Some(ls.len()))?;
+        // (On a nitrogen atom of carbonic acid's amides also "hydroxy", "benzenesulfonyl", "nitroso".)
+        let on_n = of_carbon(k) && ls.iter().all(|l| l.0 == "n" || l.0.is_empty() && matches!(l.1, Place::Number(k) if k % 2 == 0));
+        let gs = if on_n { groups(&t, Some(ls.len())).filter(|gs| gs.iter().all(|g| !g.starts_with(['=', '#', '-'])))? } else { one_bond(&t, Some(ls.len()))? };
         if gs.len() != ls.len() {
             return None;
         }
@@ -2239,7 +2374,9 @@ fn said(plain: &str) -> Option<Said> {
             return None;
         }
         let w = if w.starts_with(['(', '[', '{']) { bare(w) } else { w };
-        for (ls, t) in pieces(w, false) {
+        let turned = of_carbon(k).then(|| dicarbonic::letter_first(w)).flatten();
+        let w = turned.as_deref().unwrap_or(w);
+        for (ls, t) in pieces(w, of_carbon(k) && dicarbonic::numbered(w)) {
             let hydrogen = (1..=14).find(|&k| t.strip_suffix("hydrogen") == Some(MULT[k]));
             if ls.is_empty() {
                 esters.extend(one_bond(&t, None)?.into_iter().map(|g| (None, Place::None, Some(g))));
@@ -2256,6 +2393,8 @@ fn said(plain: &str) -> Option<Said> {
                 // ("P1,P2-diphenyl diphosphate": the phosphorus atoms.)
                 let el = match l {
                     "p" => None,
+                    // ("3-ethyl 1-S-methyl 1-thiodicarbonate".)
+                    "" if of_carbon(k) => None,
                     "" => return None,
                     l => Some(element(l)?),
                 };
@@ -2366,8 +2505,13 @@ fn replacement(t: &str) -> Option<(Op, usize, Vec<usize>, &str)> {
     }
     let Some(b) = h.strip_suffix('-') else {
         // ("Methylthio" is a group's name, "methyldithio…" on an acid is not.)
-        return (replacement(h).is_some() || h.ends_with(['l', ')', ']', '}']) && (op != Op::Y(16) || count > 1)).then_some((op, count, Vec::new(), h));
+        let group = h.ends_with(['l', ')', ']', '}']) || op == Op::Imido && ["oxy", "nitro", "nitroso", "cyano"].iter().any(|e| h.ends_with(e));
+        return (replacement(h).is_some() || group && (op != Op::Y(16) || count > 1)).then_some((op, count, Vec::new(), h));
     };
+    // ("N¹-cyano": a group on a nitrogen atom.)
+    if b.rsplit('-').next().is_some_and(|l| l.strip_prefix('n').is_some_and(|r| r.chars().all(|c| c.is_ascii_digit() || "n′,¹²³⁴⁵⁶⁷⁸⁹".contains(c)))) {
+        return None;
+    }
     let from = b.len() - b.chars().rev().take_while(|c| c.is_ascii_digit() || *c == ',').count();
     let places: Option<Vec<usize>> = b[from..].split(',').map(|x| x.parse().ok()).collect();
     match places {

@@ -221,8 +221,17 @@ pub(crate) fn name(d: &Doc) -> Option<String> {
             continue;
         }
         // A chain of three or more nitrogen atoms is a parent hydride senior to any carbon
-        // unit (P-44.1.2.2): "1,3-diphenyltriaz-1-ene".
-        if centre.iter().filter(|&&a| d.atoms[a].el == 7).count() >= 3 && nb.iter().all(|&u| d.neighbors(u).into_iter().any(|y| centre.contains(&y) && d.atoms[y].el == 7)) && centre.iter().all(|&a| matches!(d.atoms[a].el, 6 | 7)) && centre.iter().filter(|&&a| d.atoms[a].el == 6).count() <= 2 {
+        // unit (P-44.1.2.2): "1,3-diphenyltriaz-1-ene". (Unless the units have a suffix, P-41:
+        // "4,4′-(triaz-1-ene-1,3-diyl)dibenzoic acid", "2,2′-(3-cyanoformazan-1,5-diyl)dibenzoic
+        // acid".)
+        let with_suffix = || {
+            !crate::smallacids::off()
+                && parts.iter().all(|part| {
+                    let u = d.extract(&crate::doc::Selection { atoms: part.iter().copied().collect(), ..Default::default() });
+                    crate::iupac::has_principal_group(&u)
+                })
+        };
+        if centre.iter().filter(|&&a| d.atoms[a].el == 7).count() >= 3 && nb.iter().all(|&u| d.neighbors(u).into_iter().any(|y| centre.contains(&y) && d.atoms[y].el == 7)) && centre.iter().all(|&a| matches!(d.atoms[a].el, 6 | 7)) && centre.iter().filter(|&&a| d.atoms[a].el == 6).count() <= 2 && !with_suffix() {
             continue;
         }
         // The centre's own atoms that carry the units.
@@ -347,11 +356,23 @@ pub(crate) fn name(d: &Doc) -> Option<String> {
         }
         // A composite centre: a core with the same arm to each unit. The longest arms, so the
         // smallest core, come first (P-15.3.1.2.2.2).
+        // (Between acids the core or the arms may be the acyl groups of other acids.)
+        // (Or an ester of an acid of phosphorus, arsenic or boron, which is junior to them:
+        // "2,2′-[(methylphosphonoyl)bis(oxy)]diacetic acid".)
+        // (But in an ion the acid that has the charge is the parent, whatever is beside it.)
+        let charged = crate::iupac::own_centre().is_some_and(|c| centre.contains(&c));
+        let of_p = |a: usize| !charged && matches!(d.atoms[a].el, 5 | 15 | 33 | 51) && d.neighbors(a).into_iter().any(|y| centre.contains(&y) && matches!(d.atoms[y].el, 8 | 16 | 34 | 52) && d.neighbors(y).len() == 2);
+        let acyls = !crate::smallacids::off() && centre.iter().any(|&a| links_as_acyl(d, a) || of_p(a)) && parts.iter().all(|part| {
+            let u = d.extract(&crate::doc::Selection { atoms: part.iter().copied().collect(), ..Default::default() });
+            crate::iupac::structure_to_name(&u).is_some_and(|n| n.ends_with(" acid"))
+        });
+        let before = OF_ACIDS.with(|o| o.replace(acyls));
         for arm in (1..=((centre.len() - 1) / parts.len()).min(16)).rev() {
             words.extend(composite_prefix(d, &centre, &sites, arm, 0));
         }
         // (Arms with a ring in them: "oxydi(4,1-phenylene)".)
         words.extend(ring_arm_prefixes(d, &centre, &sites));
+        OF_ACIDS.with(|o| o.set(before));
         // Arms that end in a nitrogen with two units on it: "ethane-1,2-diyldinitrilo"
         // (P-15.3.2.1). The units must carry a suffix senior to the amine, or the nitrogen is
         // the amine of the senior parent (P-44.1.1): "N,N,N′,N′-tetramethylethane-1,2-diamine".
@@ -970,7 +991,8 @@ fn unit_gate(d: &Doc, centre: &[usize], nb: &[usize], part: &[usize], ring_atoms
             }
             at += 1;
         }
-        if !crate::iupac::principal_group_atoms(&unit).iter().any(|a| chain.contains(a)) {
+        // (The carbon atom of a formazan is one of the parent's own.)
+        if !crate::iupac::principal_group_atoms(&unit).iter().any(|a| chain.contains(a)) && !crate::iupac::formazan_carbon(&unit, index) {
             return (false, true);
         }
     }
@@ -982,7 +1004,7 @@ fn unit_gate(d: &Doc, centre: &[usize], nb: &[usize], part: &[usize], ring_atoms
     let site_carbon = d.neighbors(attach).into_iter().filter(|y| centre.contains(y)).all(|y| d.atoms[y].el == 6);
     // (Whatever rings the unit has elsewhere: "N¹,N⁶-diphenylhexanediamide".)
     let chain_unit = site_carbon && d.atoms[c].el == 6 && unit.atoms[index].el == 6 && !unit_rings.contains(&index);
-    (!(chain_unit && !on_ring), false)
+    (!(chain_unit && !on_ring) || crate::iupac::formazan_carbon(&unit, index), false)
 }
 
 /// The name of a centre of two rings with the configuration of the axis between them, which is
@@ -1105,7 +1127,7 @@ fn make(d: &Doc, centre: &[usize], central: &str, nb: &[usize], parts: &[Vec<usi
                     }
                     at += 1;
                 }
-                if !crate::iupac::principal_group_atoms(&unit).iter().any(|a| chain.contains(a)) {
+                if !crate::iupac::principal_group_atoms(&unit).iter().any(|a| chain.contains(a)) && !crate::iupac::formazan_carbon(&unit, index) {
                     CHEAP.with(|c| c.set(true));
                     return None;
                 }
@@ -1122,7 +1144,7 @@ fn make(d: &Doc, centre: &[usize], central: &str, nb: &[usize], parts: &[Vec<usi
             // (Judged at the atom the unit is on: the oxygen of "[ethane-1,2-diylbis(oxy)]" ends a chain too.)
             let site_carbon = d.neighbors(attach).into_iter().filter(|y| centre.contains(y)).all(|y| d.atoms[y].el == 6);
             let chain_unit = site_carbon && d.atoms[c].el == 6 && unit.atoms[index].el == 6 && !unit_rings.contains(&index);
-            if chain_unit && !on_ring {
+            if chain_unit && !on_ring && !crate::iupac::formazan_carbon(&unit, index) {
                 let _ = (&centre, attach);
                 return None;
             }
@@ -1192,7 +1214,9 @@ fn make(d: &Doc, centre: &[usize], central: &str, nb: &[usize], parts: &[Vec<usi
                 let alone = crate::ionwords::without(|| crate::iupac::structure_to_name(&unit))?;
                 // (Its configuration aside, which is cited in front of the whole name.)
                 let alone = unit_front(&alone).map(|x| x.1).unwrap_or(alone);
-                if letters(&alone) != letters(&text) || (text.contains(' ') && !text.ends_with(" acid")) {
+                // ("propanethioic S-acid", "propane(dithioic acid)".)
+                let acid = text.ends_with(" acid") || !crate::smallacids::off() && (text.ends_with("-acid") || text.ends_with(" acid)"));
+                if letters(&alone) != letters(&text) || (text.contains(' ') && !acid) {
                     return None;
                 }
             }
@@ -1276,6 +1300,8 @@ fn make(d: &Doc, centre: &[usize], central: &str, nb: &[usize], parts: &[Vec<usi
             // (Letters as locants too: "bis(P,P-dimethylphosphinous amide)".)
             let lettered = ["P", "S", "O", "B", "As", "Sb", "Si"].iter().any(|l| own.strip_prefix(l).is_some_and(|r| r.starts_with([',', '-', '′', '¹', '²'])));
             substituted = own.starts_with(|c: char| c.is_ascii_digit()) || own.starts_with('N') || lettered;
+            // (Acetic and oxamic acid have no locants: "bis(oxoacetic acid)".)
+            substituted = substituted || !crate::smallacids::off() && ["acetic acid", "oxamic acid"].iter().any(|w| own.strip_suffix(w).is_some_and(|h| !h.is_empty()));
             names.push(text);
             locants.push(loc);
         }
@@ -1326,7 +1352,7 @@ fn make(d: &Doc, centre: &[usize], central: &str, nb: &[usize], parts: &[Vec<usi
     let numerical = crate::rules::MULT[2..].iter().any(|m| !m.is_empty() && unit.strip_prefix(m).is_some_and(|rest| rest.starts_with('n')));
     let unit_text = if let Some(c) = letters[0] {
         format!("(({c})-{unit})")
-    } else if ambiguous || numerical || unit.contains(|ch: char| ch.is_ascii_digit()) {
+    } else if ambiguous || numerical || unit.contains(|ch: char| ch.is_ascii_digit()) || unit.ends_with("-acid") || unit.ends_with(" acid)") {
         format!("({})", unit)
     } else {
         unit.clone()
@@ -1337,7 +1363,9 @@ fn make(d: &Doc, centre: &[usize], central: &str, nb: &[usize], parts: &[Vec<usi
     // (So does any such unit whose nitrogen takes groups: "1,1′-(1,3-phenylene)dimethanamine",
     // P-14.3.4.6.)
     let on_nitrogen = ["amine", "imine", "aminium", "iminium", "sulfonamide", "sulfinamide"].iter().any(|w| names[0].ends_with(w));
-    let locant_text = if mononuclear && locants[0] == "1" && !names[0].starts_with('N') && !on_nitrogen {
+    // (Oxamic acid takes groups on its nitrogen atom alone, P-65.1.6.1.)
+    let oxamic = !crate::smallacids::off() && names[0].ends_with("oxamic acid");
+    let locant_text = if oxamic || mononuclear && locants[0] == "1" && !names[0].starts_with('N') && !on_nitrogen {
         String::new()
     } else {
         // (The third nitrogen of two guanidines has two primes and three more: "N″,N‴″-(ethane-
@@ -1821,7 +1849,9 @@ fn marked_name(marked: &Doc, index: usize, marker: &str) -> Option<(String, Stri
     // "6-amino-2-(dicyanomethylidene)-…", not "6-amino2-…".)
     let locant_next = tail.starts_with(|c: char| c.is_ascii_digit()) || (tail.starts_with('N') && tail[1..].starts_with(|c: char| c == '-' || c == ',' || "¹²³⁴⁵⁶⁷⁸⁹′″".contains(c)));
     let kept = keep.trim_end_matches('-');
-    let mut text = if locant_next && !kept.is_empty() { format!("{kept}-{tail}") } else { format!("{kept}{tail}") };
+    // (So does the unit's own descriptor: "(Z)-benzene-1-carbohydrazonamide".)
+    let config = !crate::smallacids::off() && crate::iupac::cited_descriptors(kept) > 0 && enclosed(kept).is_some_and(|x| x.1.is_empty());
+    let mut text = if (locant_next || config) && !kept.is_empty() { format!("{kept}-{tail}") } else { format!("{kept}{tail}") };
     // Every other place taken by one kind of atom or group: no locants
     // ("1,1′-methylenebis(pentafluorodisilane)", P-14.3.4.5).
     if let Some((locs, rest)) = text.split_once('-') {
@@ -1956,6 +1986,12 @@ pub(crate) fn typed<T>(f: impl FnOnce() -> T) -> T {
     let out = f();
     TYPED.with(|t| t.set(before));
     out
+}
+
+/// The switches of this reader, as a number; none while it tries out configurations.
+pub(crate) fn reading_state() -> Option<u64> {
+    let plain = FLIP.with(|f| f.get()) == 0 && OTHERS.with(|o| o.borrow().is_empty()) && UNITS_TOLD.with(|u| u.get()) == 0;
+    plain.then(|| 4 * depth() as u64 + 2 * u64::from(TYPED.with(|t| t.get())) + u64::from(OFF.with(|o| o.get())))
 }
 
 /// Whether a typed name is being read, and not a candidate inside the making of a name.
@@ -2160,6 +2196,10 @@ fn may_be_multiplied(unit: &Doc) -> bool {
     if (0..unit.atoms.len()).any(|a| chalcogen_chain(unit, a).len() >= 3) {
         return true;
     }
+    // Formazan: "3,3′-methylenediformazan".
+    if (0..unit.atoms.len()).any(|a| unit.atoms[a].el == 6 && crate::iupac::formazan_carbon(unit, a)) {
+        return true;
+    }
     // A suffix group (alcohol, acid, amine…): the namer's own list.
     crate::iupac::has_principal_group(unit) || crate::iupac::has_carbonic_amide(unit)
 }
@@ -2190,6 +2230,9 @@ mod tests {
             ("OC(=O)COCCOCCOCC(=O)O", "2,2′-[oxybis(ethane-2,1-diyloxy)]diacetic acid"),
             ("OC(=O)c1ccc(OCCOc2ccc(cc2)C(=O)O)cc1", "4,4′-[ethane-1,2-diylbis(oxy)]dibenzoic acid"),
             ("Oc1ccc(OCC(C)COc2ccc(O)cc2)cc1", "4,4′-[(2-methylpropane-1,3-diyl)bis(oxy)]diphenol"),
+            ("OC(=O)COP(=O)(CC)OCC(=O)O", "2,2′-[(ethylphosphonoyl)bis(oxy)]diacetic acid"),
+            ("CCC(=O)OCOP(=O)(CC)OCOC(=O)CC", "(ethylphosphonoyl)bis(oxymethylene) dipropanoate"),
+            ("CCC(=O)OCCN(CCOC(=O)CC)[N+](=O)[O-]", "(nitroazanediyl)di(ethane-2,1-diyl) dipropanoate"),
             ("[SiH3]CCCCCCCCCCCCCCOCCCCCCCCCCCCCC[SiH3]", "[oxydi(tetradecane-14,1-diyl)]bis(silane)"),
             ("OC(=O)C1CCCCC1COCCOCC1CCCCC1C(=O)O", "2,2′-[ethane-1,2-diylbis(oxymethylene)]di(cyclohexane-1-carboxylic acid)"),
             ("OC(=O)c1ccc(cc1)C(c1ccc(cc1)C(=O)O)Cc1ccc(cc1)C(=O)O", "4,4′,4″-(ethane-1,1,2-triyl)tribenzoic acid"),
@@ -2518,7 +2561,7 @@ fn copies_in_centre(d: &Doc, centre: &[usize], nb: &[usize], unit: &[usize]) -> 
 
 /// A centre of one atom that carries every unit and at most one group:
 /// "hydroxyphosphoryl" for P(=O)(OH) between two units (P-67.1.4.1.1.3), "acetylazanediyl".
-fn one_atom_centre(d: &Doc, centre: &[usize], sites: &[usize]) -> Option<String> {
+pub(crate) fn one_atom_centre(d: &Doc, centre: &[usize], sites: &[usize]) -> Option<String> {
     let x = *sites.first()?;
     let k = sites.len();
     // (With a hydrogen atom of its own: "phosphonoyl", –PH(=O)–.)
@@ -2707,6 +2750,11 @@ fn one_atom_from_prefix(central: &str, k: usize) -> Option<(Doc, Vec<usize>)> {
             nb.a += off;
             nb.b += off;
             out.bonds.push(nb);
+        }
+        // (Alone, the nitrogen atom of a nitro group has a free valence, which is the bond now.)
+        if out.atoms[off].charge != 0 && !crate::smallacids::off() {
+            out.atoms[off].hydrogens = None;
+            out.atoms[off].radical = 0;
         }
         out.add_bond(0, off, 1, Default::default())?;
     }
@@ -2982,6 +3030,8 @@ fn read_marked(name: &str) -> Option<String> {
     // (A name comes here in lower case, and a unit is read by its own name, descriptors and all.)
     let uncased = !lower.chars().any(|c| c.is_ascii_uppercase());
     let lower = if uncased { upper_descriptors(&lower) } else { lower };
+    // (So the letter of a thio acid: "3,3′-oxydi(propaneselenoic Se-acid)".)
+    let lower = if crate::smallacids::off() { lower } else { lower.replace(" se-acid", " Se-acid").replace(" te-acid", " Te-acid").replace(" s-acid", " S-acid").replace(" o-acid", " O-acid") };
     // "(1E,1′E)-1,1′-sulfanediyldi(cyclooct-1-ene)": the units' own configuration, which is
     // that of the whole compound. A unit is read with a marker where the centre goes, and a
     // marker may rank otherwise than the centre does, so the other letters are tried as well
@@ -3323,11 +3373,51 @@ fn join_unit(out: &mut Doc, site: usize, off: usize, attach: usize, order: u8, m
     Some(())
 }
 
+thread_local! {
+    /// The level at which the units of the name read are told apart, by marks in the place of a
+    /// mass number (0: none).
+    static UNITS_TOLD: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// The first of the marks, above all mass numbers.
+const FIRST_MARK: u16 = 900;
+
+/// The compound of a multiplied name, with the unit that each atom belongs to (None: the centre).
+pub(crate) fn read_with_units(name: &str) -> Option<(Doc, Vec<Option<usize>>)> {
+    let was = UNITS_TOLD.with(|u| u.replace(depth() + 1));
+    let text = read(name);
+    UNITS_TOLD.with(|u| u.set(was));
+    let mut d = crate::formats::parse_smiles(&text?).ok()?;
+    let units: Vec<Option<usize>> = d.atoms.iter().map(|a| a.isotope.checked_sub(FIRST_MARK).map(usize::from)).collect();
+    for a in d.atoms.iter_mut().filter(|a| a.isotope >= FIRST_MARK) {
+        a.isotope = 0;
+    }
+    units.iter().any(Option::is_some).then_some((d, units))
+}
+
+/// The compound with the marks of `read_with_units`: where the atoms of each unit begin and end.
+fn with_units_told(out: &Doc, units: impl Iterator<Item = (usize, usize)>) -> Option<String> {
+    if UNITS_TOLD.with(|u| u.get()) != depth() || depth() == 0 {
+        return None;
+    }
+    let mut told = out.clone();
+    for (k, (from, to)) in units.enumerate() {
+        for a in told.atoms.get_mut(from..to)? {
+            a.isotope = FIRST_MARK + k as u16;
+        }
+    }
+    Some(crate::formats::write_smiles(&told))
+}
+
 /// The SMILES of a compound put together from a centre and `k` units. A configuration inside
 /// the units ("4-[(2R)-butan-2-yl]benzene") is written out where the compound then shows each
 /// unit's own letters and no others; the joints themselves have no layout to speak of, so
 /// anything else is written without configuration.
 pub(crate) fn write_joined(out: &Doc, unit: &Doc, attach: usize, k: usize, centre_stereo: bool) -> String {
+    let n = unit.atoms.len();
+    if let Some(told) = out.atoms.len().checked_sub(k * n).and_then(|base| with_units_told(out, (0..k).map(|u| (base + u * n, base + (u + 1) * n)))) {
+        return told;
+    }
     if centre_stereo {
         return crate::formats::write_smiles_stereo(out);
     }
@@ -3360,6 +3450,9 @@ pub(crate) fn write_joined(out: &Doc, unit: &Doc, attach: usize, k: usize, centr
 /// each unit shows the letters it must; where it does not, nothing for a configuration cited
 /// in front of the name, and the structure without configuration for one inside the units.
 fn finish_marked(out: &Doc, ranges: &[(usize, usize)], mark: &UnitMark) -> Option<String> {
+    if let Some(told) = with_units_told(out, ranges.iter().copied()) {
+        return Some(told);
+    }
     // A unit with letters of its own: its centres that differ from the first unit's are turned
     // over. (Not a double bond, which is no matter of wedges.)
     let turned;
@@ -3473,7 +3566,8 @@ fn place_in_order(locant: &str) -> (usize, String, usize) {
 /// spiro compound of two ring systems, and one for most. The numbers of the next unit have so
 /// many primes more (P-16.9.4): "4,4″-oxybis(1,1′-biphenyl)", "4′,4‴-…".
 fn number_sets(unit: &str) -> usize {
-    let primed = unit.char_indices().any(|(k, c)| matches!(c, '′' | '″' | '‴') && unit[..k].ends_with(|c: char| c.is_ascii_digit()));
+    // (A metallocene has a 1 and a 1′ as well, which its name alone does not show.)
+    let primed = crate::metallocene::word_in(unit).is_some() || unit.char_indices().any(|(k, c)| matches!(c, '′' | '″' | '‴') && unit[..k].ends_with(|c: char| c.is_ascii_digit()));
     let numbers = |d: Doc| crate::iupac::structure_to_name_raw_plain(&crate::formats::expand_labels(&d));
     match primed.then(|| crate::names::name_to_structure(unit).and_then(numbers)).flatten() {
         Some((_, numbers)) => 1 + numbers.values().map(|l| primes_apart(l).1).max().unwrap_or(0),
@@ -4062,6 +4156,10 @@ fn acyl_centre(d: &Doc, centre: &[usize], attach: &[usize]) -> Option<String> {
     let acyl = |&a: &usize| {
         let nb: Vec<usize> = d.neighbors(a).into_iter().filter(|x| centre.contains(x)).collect();
         let oxo = |o: usize| d.atoms[o].el == 8 && d.atoms[o].charge == 0 && d.find_bond(a, o).is_some_and(|b| d.bonds[b].order == 2);
+        // ("benzene-1,4-disulfonyl", between acids.)
+        if d.atoms[a].el == 16 && OF_ACIDS.with(|o| o.get()) {
+            return d.atoms[a].charge == 0 && nb.len() == 3 && attach.iter().filter(|&&b| b == a).count() == 1 && nb.iter().filter(|&&o| oxo(o)).count() == 2 && nb.iter().filter(|&&o| d.atoms[o].el == 6).count() == 1;
+        }
         d.atoms[a].el == 6 && d.atoms[a].charge == 0 && nb.len() == 2 && attach.iter().filter(|&&b| b == a).count() == 1 && nb.iter().filter(|&&o| oxo(o)).count() == 1 && nb.iter().filter(|&&o| d.atoms[o].el == 6).count() == 1
     };
     if !attach.iter().all(acyl) {
@@ -4080,7 +4178,7 @@ fn acyl_centre(d: &Doc, centre: &[usize], attach: &[usize]) -> Option<String> {
     }
     // (A group that is no part of the acid's own chain or ring has its words in front.)
     let word = |end: &str, new: &str| name.strip_suffix(&format!("{mult}{end}")).filter(|h| !h.is_empty()).map(|h| format!("{h}{mult}{new}"));
-    word("oic acid", "oyl").or_else(|| word("carboxylic acid", "carbonyl"))
+    word("oic acid", "oyl").or_else(|| word("carboxylic acid", "carbonyl")).or_else(|| word("sulfonic acid", "sulfonyl"))
 }
 
 /// The acid whose acyl group a middle group is: "oxalyl" → "oxalic acid", "butanedioyl" →
@@ -4113,7 +4211,7 @@ fn acid_of_acyl(central: &str, k: usize) -> Option<String> {
         return Some(format!("{}-{mult}carboxylic acid", ring.strip_suffix("-diyl")?));
     }
     let of = |end: &str, new: &str| central.strip_suffix(&format!("{mult}{end}")).filter(|h| !h.is_empty()).map(|h| format!("{h}{mult}{new}"));
-    of("oyl", "oic acid").or_else(|| of("carbonyl", "carboxylic acid"))
+    of("oyl", "oic acid").or_else(|| of("carbonyl", "carboxylic acid")).or_else(|| of("sulfonyl", "sulfonic acid"))
 }
 
 /// Whether the acyl group has groups of its own: "methylpropanedioyl".
@@ -4128,7 +4226,7 @@ fn acyl_from_prefix(central: &str, k: usize) -> Option<(Doc, Vec<usize>)> {
     let single = |d: &Doc, a: usize, b: usize| d.find_bond(a, b).is_some_and(|x| d.bonds[x].order == 1);
     let acid = |d: &Doc, o: usize| {
         let [c] = d.neighbors(o)[..] else { return None };
-        let acyl = d.atoms[o].el == 8 && d.atoms[o].charge == 0 && d.atoms[c].el == 6 && single(d, o, c) && d.neighbors(c).iter().any(|&x| x != o && d.atoms[x].el == 8 && !single(d, c, x));
+        let acyl = d.atoms[o].el == 8 && d.atoms[o].charge == 0 && matches!(d.atoms[c].el, 6 | 16) && single(d, o, c) && d.neighbors(c).iter().any(|&x| x != o && d.atoms[x].el == 8 && !single(d, c, x));
         acyl.then_some(c)
     };
     let ends: Vec<(usize, usize)> = (0..doc.atoms.len()).filter_map(|o| acid(&doc, o).map(|c| (o, c))).collect();
@@ -4230,10 +4328,12 @@ thread_local! {
 /// (P-15.3.0, P-51.3.1). The longest parts come first.
 pub(crate) fn ester_centres_of_parts(d: &Doc, centre: &[usize], sites: &[usize]) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
+    let before = OF_ACIDS.with(|o| o.replace(!crate::smallacids::off()));
     for arm in (1..=(centre.len().saturating_sub(1) / sites.len().max(1)).min(16)).rev() {
         out.extend(composite_prefix(d, centre, sites, arm, 0));
     }
     out.extend(ring_arm_prefixes(d, centre, sites));
+    OF_ACIDS.with(|o| o.set(before));
     out
 }
 
@@ -4684,6 +4784,15 @@ const ARM_PLAIN: u8 = 0;
 const ARM_NITRILO: u8 = 1;
 const ARM_YLIDENE: u8 = 2;
 
+/// A carbonyl group of a chain that is an ester's or an amide's: C(=O) next to oxygen, nitrogen
+/// or the like.
+fn links_as_acyl(d: &Doc, a: usize) -> bool {
+    let nb = d.neighbors(a);
+    let double = |y: usize| d.find_bond(a, y).is_some_and(|b| d.bonds[b].order == 2);
+    let oxo = |y: usize| d.atoms[y].el == 8 && d.atoms[y].charge == 0 && d.neighbors(y).len() == 1 && double(y);
+    d.atoms[a].el == 6 && d.atoms[a].charge == 0 && d.atoms[a].isotope == 0 && nb.len() == 3 && nb.iter().filter(|&&y| oxo(y)).count() == 1 && nb.iter().any(|&y| !double(y) && matches!(d.atoms[y].el, 7 | 8 | 16 | 34 | 52)) && nb.iter().all(|&y| oxo(y) || !double(y))
+}
+
 fn plain_arm(d: &Doc, arm: &[usize], end: u8, subs: &std::collections::HashMap<usize, Vec<usize>>) -> bool {
     let arm = if end == ARM_NITRILO {
         // The nitrogen at the end of a nitrilo arm: no hydrogen, three single bonds.
@@ -4729,11 +4838,19 @@ fn plain_arm(d: &Doc, arm: &[usize], end: u8, subs: &std::collections::HashMap<u
         let at = &d.atoms[a];
         // A carbon atom of a plain arm may carry groups of its own: "1-fluoroethane-2,1-diyl".
         let extra = subs.get(&a).map_or(0, |v| v.len());
+        // ("[ethane-1,2-diylbis(oxycarbonyl)]", between acids.)
+        if extra == 1 && end == ARM_PLAIN && OF_ACIDS.with(|o| o.get()) && unsaturated.is_none() && links_as_acyl(d, a) && subs[&a].iter().all(|&o| d.atoms[o].el == 8 && d.neighbors(o).len() == 1) {
+            return true;
+        }
         if extra > 0 && (end != ARM_PLAIN || at.el != 6 || unsaturated.is_some_and(|u| i == u || i == u + 1)) {
             return false;
         }
         if at.charge != 0 || at.isotope != 0 || d.neighbors(a).len() != 2 + extra {
             return false;
+        }
+        // (Of a triple bond between carbon atoms of the arm: "di(ethyne-2,1-diyl)".)
+        if end == ARM_PLAIN && extra == 0 && at.el == 6 && arm_triple(d, arm, i) {
+            return d.implicit_h(a) == 0 && !crate::smallacids::off();
         }
         if unsaturated.is_some_and(|u| i == u || i == u + 1) {
             let orders: i32 = d.bonds.iter().filter(|b| b.a == a || b.b == a).map(|b| b.order as i32).sum();
@@ -4742,6 +4859,13 @@ fn plain_arm(d: &Doc, arm: &[usize], end: u8, subs: &std::collections::HashMap<u
         let Some(&(_, _, h)) = ARM_WORDS.iter().find(|w| w.1 == at.el) else { return false };
         d.implicit_h(a) == h - extra as i32 && d.bonds.iter().filter(|b| b.a == a || b.b == a).all(|b| b.order == 1)
     })
+}
+
+/// Whether the atom at a place of an arm has a triple bond to a neighbour in the arm, both being
+/// carbon.
+fn arm_triple(d: &Doc, arm: &[usize], i: usize) -> bool {
+    let beside = [i.checked_sub(1), Some(i + 1)].into_iter().flatten().filter_map(|k| arm.get(k));
+    d.atoms[arm[i]].el == 6 && beside.into_iter().any(|&y| d.atoms[y].el == 6 && d.find_bond(arm[i], y).is_some_and(|b| d.bonds[b].order == 3))
 }
 
 /// Where an arm has its imine bond, C=N or N=C between two of its own atoms: the index of the
@@ -4806,6 +4930,18 @@ const PREFIX_ENDS: [&str; 24] = [
 /// no group: "biphenyldicarboxylicacid", "quinolinone" of "…quinolin-2(1H)-one", "imidazopyridine".
 fn parent_end(name: &str) -> String {
     let letters = |t: &str| t.chars().filter(|c| c.is_lowercase()).collect::<String>();
+    // (An ending in marks is the parent's: "propane(dithioic acid)", "hexanebis(thioic S-acid)".)
+    let open;
+    let name = if name.contains("oic ") && !crate::smallacids::off() {
+        let mut t = name.to_string();
+        for w in ["dithioic acid", "diselenoic acid", "ditelluroic acid", "thioic S-acid", "thioic O-acid", "selenoic Se-acid", "selenoic O-acid", "telluroic Te-acid", "telluroic O-acid"] {
+            t = t.replace(&format!("({w})"), w);
+        }
+        open = t;
+        open.as_str()
+    } else {
+        name
+    };
     let mut rest = enclosed(name).filter(|x| x.1.is_empty()).map_or(name, |x| x.0);
     let mut end = String::new();
     while let Some(k) = rest.rfind([')', ']', '}']) {
@@ -4838,7 +4974,7 @@ fn parent_end(name: &str) -> String {
 
 /// The place of a name's class in the order of P-41, by its last word.
 fn class_of_end(end: &str) -> usize {
-    const CLASSES: [&[&str]; 9] = [
+    const CLASSES: [&[&str]; 10] = [
         &["acid"],
         &["ate", "ite"],
         &["amide", "imide", "urea", "guanidine"],
@@ -4848,6 +4984,7 @@ fn class_of_end(end: &str) -> usize {
         &["one"],
         &["ol"],
         &["amine", "aniline"],
+        &["imine"],
     ];
     CLASSES.iter().position(|c| c.iter().any(|w| end.ends_with(w))).unwrap_or(CLASSES.len())
 }
@@ -4971,6 +5108,8 @@ fn arm_name(d: &Doc, arm: &[usize], end: u8, subs: &std::collections::HashMap<us
             if n == 1 {
                 if located.is_empty() {
                     parts.push("methylene".to_string());
+                } else if located.len() == 1 && located[0].1 == "oxo" && links_as_acyl(d, arm[i]) {
+                    parts.push("carbonyl".to_string());
                 } else {
                     let names: Vec<String> = located.into_iter().map(|x| x.1).collect();
                     parts.push(format!("({}methylene)", crate::iupac::mononuclear_prefix(&names)));
@@ -4983,7 +5122,16 @@ fn arm_name(d: &Doc, arm: &[usize], end: u8, subs: &std::collections::HashMap<us
                 let stem = crate::rules::STEMS.get(n).copied().filter(|s| !s.is_empty())?;
                 // Within the chain, locant 1 is the end towards the unit, and the locants are
                 // cited from the core's side first.
-                if located.is_empty() {
+                let triple: Vec<usize> = (i..j - 1).rev().filter(|&t| d.find_bond(arm[t], arm[t + 1]).is_some_and(|b| d.bonds[b].order == 3)).map(|t| n - (t + 1 - i)).collect();
+                if !triple.is_empty() {
+                    let at = triple.iter().map(|k| k.to_string()).collect::<Vec<_>>().join(",");
+                    parts.push(match (triple.len(), n) {
+                        _ if !located.is_empty() => return None,
+                        (1, 2) => "ethyne-2,1-diyl".to_string(),
+                        (1, _) => format!("{stem}-{at}-yne-{n},1-diyl"),
+                        (k, _) => format!("{stem}a-{at}-{}yne-{n},1-diyl", crate::rules::MULT.get(k)?),
+                    });
+                } else if located.is_empty() {
                     parts.push(format!("{stem}ane-{n},1-diyl"));
                 } else {
                     parts.push(format!("({}{stem}ane-{n},1-diyl)", crate::iupac::located_prefixes(&located)));
@@ -5054,19 +5202,24 @@ fn composite_core(d: &Doc, core: &[usize], firsts: &[usize], k: usize) -> Option
     }
     // A chalcogen on a carbonyl core is an ester of carbonic acid, a class of its own (P-65.6.3).
     // (Likewise on a sulfur or selenium core with oxygen: a sulfate or sulfite ester.)
-    if firsts.iter().zip(&core_sites).any(|(&f, &cs)| matches!(d.atoms[f].el, 8 | 16 | 34 | 52) && matches!(d.atoms[cs].el, 6 | 16 | 34) && d.bonds.iter().any(|b| b.order == 2 && (b.a == cs || b.b == cs) && matches!(d.atoms[b.other(cs)].el, 8 | 16 | 34 | 52))) {
+    // (Acids are senior to all of these, and the group between two of them is named as it is:
+    // "2,2′-[butanedioylbis(oxy)]dibenzoic acid", "butanedioylbis(oxy-2,1-phenylene)".)
+    let of_acids = OF_ACIDS.with(|o| o.get());
+    if !of_acids && firsts.iter().zip(&core_sites).any(|(&f, &cs)| matches!(d.atoms[f].el, 8 | 16 | 34 | 52) && matches!(d.atoms[cs].el, 6 | 16 | 34) && d.bonds.iter().any(|b| b.order == 2 && (b.a == cs || b.b == cs) && matches!(d.atoms[b.other(cs)].el, 8 | 16 | 34 | 52))) {
         return None;
     }
     // A chalcogen on a phosphorus, arsenic, antimony or boron core is an ester of its acid
     // ("triphenyl phosphite"). (In a ring the atom is one of a heterocycle's, and no acid:
     // "[(…triazatriphosphinine-2,2-diyl)bis(oxy)]".)
-    let of_a_ring = |a: usize| in_rings.contains(&a) && !crate::smallacids::off();
+    // (Between acids or ester groups of acids senior to it, it is the middle of their name:
+    // "(methylphosphonoyl)bis(oxymethylene) diacetate", P-29.4.2.)
+    let of_a_ring = |a: usize| (in_rings.contains(&a) || of_acids) && !crate::smallacids::off();
     if firsts.iter().zip(&core_sites).any(|(&f, &cs)| matches!(d.atoms[f].el, 8 | 16 | 34 | 52) && matches!(d.atoms[cs].el, 15 | 33 | 51 | 5) && !of_a_ring(cs)) {
         return None;
     }
     // Nitrogen on a sulfur or selenium core with oxygen is an amide of that acid
     // ("N,N′-diphenylsulfuric diamide").
-    if firsts.iter().zip(&core_sites).any(|(&f, &cs)| d.atoms[f].el == 7 && matches!(d.atoms[cs].el, 16 | 34) && d.bonds.iter().any(|b| b.order == 2 && (b.a == cs || b.b == cs))) {
+    if !of_acids && firsts.iter().zip(&core_sites).any(|(&f, &cs)| d.atoms[f].el == 7 && matches!(d.atoms[cs].el, 16 | 34) && d.bonds.iter().any(|b| b.order == 2 && (b.a == cs || b.b == cs))) {
         return None;
     }
     // The core's own prefix.
@@ -5431,6 +5584,11 @@ fn composite_prefix(d: &Doc, centre: &[usize], sites: &[usize], arm_len: usize, 
     }
     let core: Vec<usize> = centre.iter().copied().filter(|a| !used.contains(a)).collect();
     if core.is_empty() {
+        return None;
+    }
+    // (An acyl group on a carbon atom of the core belongs to the core: "benzene-1,4-dicarbonyl",
+    // P-65.1.7.4.)
+    if arms.iter().any(|a| a.first().is_some_and(|&x| links_as_acyl(d, x) && d.neighbors(x).into_iter().any(|y| core.contains(&y) && d.atoms[y].el == 6))) {
         return None;
     }
     // The arms must be alike and plain, and each must sit on the core by one bond.
@@ -6349,7 +6507,7 @@ pub(crate) fn is_joined(text: &str, k: usize) -> bool {
 
 /// The core of a joined group: a central group of the table, a polyvalent prefix, one of the
 /// older words for either, or a joined group itself.
-fn core_or_group(core: &str, k: usize) -> Option<(Doc, Vec<usize>)> {
+pub(crate) fn core_or_group(core: &str, k: usize) -> Option<(Doc, Vec<usize>)> {
     let bare = match enclosed(core) {
         Some((inner, "")) => inner,
         _ => core,
@@ -6494,15 +6652,17 @@ fn build_composite(central: &str, k: usize, unit_text: &str, locant: Option<&str
             }
             off
         };
+        let mut ranges: Vec<(usize, usize)> = Vec::new();
         for &site in &core_sites {
             let r0 = append(&mut out, &ring);
             out.add_bond(site, r0 + to_core, 1, Default::default())?;
             for &u in &to_units {
                 let u0 = append(&mut out, &unit);
                 join_unit(&mut out, r0 + u, u0, attach, 1, None, true)?;
+                ranges.push((u0, out.atoms.len()));
             }
         }
-        return Some(write_joined(&out, &unit, attach, k, false));
+        return Some(with_units_told(&out, ranges.into_iter()).unwrap_or_else(|| write_joined(&out, &unit, attach, k, false)));
     }
     let (arm, way, to_unit) = arm_structure(arm_text)?;
     let arm_len = way.len();
@@ -6561,5 +6721,6 @@ fn build_composite(central: &str, k: usize, unit_text: &str, locant: Option<&str
     if let Some(m) = &mark {
         return finish_marked(&out, &ranges, m);
     }
-    Some(write_joined(&out, &unit, attach, k, double.is_some() && config.is_some()))
+    // (The arms stand between the units.)
+    Some(with_units_told(&out, ranges.into_iter()).unwrap_or_else(|| write_joined(&out, &unit, attach, k, double.is_some() && config.is_some())))
 }

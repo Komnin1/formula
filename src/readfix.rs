@@ -74,7 +74,17 @@ fn mended(name: &str) -> String {
         let before = if out.len() > 1 { out[out.len() - 2] } else { ' ' };
         let listed = matches!(p, ',' | ':') && n.is_ascii_digit() && (locant(before) || before.is_ascii_alphabetic() && out.len() > 2 && out[out.len() - 3].is_ascii_digit())
             || p == ',' && n == 'N' && before == 'N';
+        // A space inside the letter of a nitrogen atom, "N′′′ ′1", "N 3-methyl".
+        let mark = |c: char| like(c) || c == '‴';
+        let raised = |c: char| c.is_ascii_digit() || "⁰¹²³⁴⁵⁶⁷⁸⁹".contains(c);
+        // (Not that of a drawing's letters in front of the name, "N Me H N 5-chloro-…".)
+        let a_word = |k: usize| out[..k].iter().rev().skip(1).take_while(|c| **c != ' ').count() > 3;
+        let of_nitrogen = (p == 'N' || mark(p))
+            && out.iter().rposition(|c| !mark(*c)).is_some_and(|k| out[k] == 'N' && (k == 0 || matches!(out[k - 1], '-' | ',' | '(' | '[' | '{') || out[k - 1] == ' ' && a_word(k)))
+            && cs[i + 1..].iter().find(|c| !mark(**c) && !raised(**c) && **c != ' ').is_some_and(|c| *c == ',' || is_hyphen(*c))
+            && (mark(n) || raised(n));
         let drop = is_hyphen(p) && !is_hyphen(n) && out.len() > 1 && out[out.len() - 2] != ' '
+            || of_nitrogen
             || spaced
             || matches!(p, '(' | '[' | '{')
             || matches!(n, ')' | ']' | '}' | ',')
@@ -250,6 +260,23 @@ fn separated_digits(name: &str) -> String {
     out
 }
 
+/// "dimethyl2-oxo-2-phenylethylphosphonate": the space between the group of an ester and the
+/// number that its acid begins with.
+fn space_before_number(name: &str) -> String {
+    const GROUPS: [&str; 9] = ["methyl", "ethyl", "propyl", "isopropyl", "butyl", "isobutyl", "tert-butyl", "allyl", "benzyl"];
+    let low = name.to_ascii_lowercase();
+    let whole = || name.to_string();
+    if !["ate", "ite"].iter().any(|e| low.ends_with(e)) || name.len() != low.len() {
+        return whole();
+    }
+    let Some(k) = low.find(|c: char| c.is_ascii_digit()).filter(|&k| k > 0) else { return whole() };
+    let group = ["di", "tri", ""].iter().find_map(|m| low[..k].strip_prefix(m)).unwrap_or(&low[..k]);
+    if !GROUPS.contains(&group) {
+        return whole();
+    }
+    format!("{} {}", &name[..k], name[k..].replace(" -", "-"))
+}
+
 /// The name without the hyphens between two small letters, which is where a word broken at the
 /// end of a line keeps one; not those a prefix is written with ("tert-butyl", "cis-…"). `all`:
 /// without those between a closing bracket and a small letter as well.
@@ -311,6 +338,7 @@ pub fn repairs(name: &str) -> Vec<String> {
         }
     }
     add(separated_digits(&cut), &mut out);
+    add(space_before_number(&cut), &mut out);
     // A hyphen after a space: the space or the hyphen came with the break ("methyl -4-…").
     let cs: Vec<char> = cut.chars().collect();
     let stray: Vec<usize> = (1..cs.len().saturating_sub(1)).filter(|&i| cs[i - 1] == ' ' && is_hyphen(cs[i]) && (cs[i + 1].is_ascii_alphanumeric() || matches!(cs[i + 1], '(' | '[' | '{'))).collect();
@@ -982,7 +1010,9 @@ fn ester_space(s: &str) -> String {
     for alkyl in ["tert-butyl", "benzyl", "methyl", "ethyl", "propyl", "isopropyl", "butyl", "allyl", "phenyl"] {
         if let Some(rest) = s.strip_prefix(alkyl) {
             let rest_t = rest.strip_prefix('-').unwrap_or(rest);
-            if rest_t.starts_with(|c: char| c.is_ascii_digit() || c == '(' || c == '[') {
+            // ("benzyl(carboxy)carbamodithioate" is the ion with both groups on nitrogen.)
+            let ion = rest.starts_with(['(', '[']) && !crate::smallacids::off() && rest.get(crate::readwords::level_end(rest, 1) + 1..).is_some_and(|w| w.starts_with("carbamo"));
+            if !ion && rest_t.starts_with(|c: char| c.is_ascii_digit() || c == '(' || c == '[') {
                 return format!("{} {}", alkyl, rest_t);
             }
         }

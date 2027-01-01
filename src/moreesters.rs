@@ -131,6 +131,42 @@ pub(crate) fn carbonoperoxoate_name(d: &Doc) -> Option<String> {
     checked_class_name(d, format!("{} carbonoperoxoate", words.join(" ")), cited)
 }
 
+/// The esters of carbonodiperoxoic acid, HO–O–CO–O–OH: "diethyl carbonodiperoxoate", "ethyl
+/// methyl carbonodiperoxoate", "ethyl hydrogen carbonodiperoxoate". Its two places are alike, so
+/// that no letters say which group is where.
+pub(crate) fn carbonodiperoxoate_name(d: &Doc) -> Option<String> {
+    if !plain(d) || crate::smallacids::off() {
+        return None;
+    }
+    let oxygen = |a: usize, b: usize| d.atoms[b].el == 8 && order(d, a, b) == 1;
+    let sites: Vec<(usize, Vec<(usize, usize)>)> = (0..d.atoms.len())
+        .filter(|&c| carbonic(d, c))
+        .filter_map(|c| {
+            let sides: Vec<(usize, usize)> = d.neighbors(c).into_iter().filter(|&o| oxygen(c, o)).filter_map(|o| Some((o, d.neighbors(o).into_iter().find(|&p| p != c && oxygen(o, p))?))).collect();
+            (sides.len() == 2).then_some((c, sides))
+        })
+        .collect();
+    let [(c, sides)] = &sites[..] else { return None };
+    let core: Vec<usize> = d.neighbors(*c).into_iter().chain([*c]).chain(sides.iter().map(|s| s.1)).collect();
+    if beside_senior_acid(d, &core) {
+        return None;
+    }
+    let mut groups = Vec::new();
+    for &(o, p) in sides {
+        match d.neighbors(p).into_iter().find(|&r| r != o) {
+            None => {}
+            Some(r) if d.atoms[r].el == 6 && order(d, p, r) == 1 && !acyl_like(d, r) && !carbonic(d, r) => groups.push(group(d, p, r)?.0),
+            Some(_) => return None,
+        }
+    }
+    if groups.is_empty() {
+        return None;
+    }
+    let cited = groups.iter().map(|g| cited_descriptors(g)).sum();
+    let hydrogen = if groups.len() == 1 { " hydrogen" } else { "" };
+    checked_class_name(d, format!("{}{hydrogen} carbonodiperoxoate", ester_words(groups).join(" ")), cited)
+}
+
 /// Esters of dicarbonic acid with another link between its halves (P-65.2.3.1.3): "dimethyl
 /// 2-peroxydicarbonate", "ethyl methyl 2-thiodicarbonate".
 pub(crate) fn dicarbonate_name(d: &Doc) -> Option<String> {
@@ -325,7 +361,7 @@ pub(crate) fn silanediyl_name(d: &Doc) -> Option<String> {
     if !plain(d) || crate::smallacids::off() {
         return None;
     }
-    let centres: Vec<usize> = (0..d.atoms.len()).filter(|&s| matches!(d.atoms[s].el, 14 | 32 | 50 | 82)).collect();
+    let centres: Vec<usize> = (0..d.atoms.len()).filter(|&s| matches!(d.atoms[s].el, 14 | 32 | 50 | 82 | 83)).collect();
     let [s] = centres[..] else { return None };
     // An acyloxy group of the centre: its oxygen atom and its carbon atom.
     let acyloxy = |o: usize| -> Option<(usize, usize)> {
@@ -359,17 +395,94 @@ pub(crate) fn silanediyl_name(d: &Doc) -> Option<String> {
     if beside_senior_acid(d, &inside) {
         return None;
     }
-    let silanol = if core.len() == on.len() + 1 && on.len() == 4 {
+    let silanol = if core.len() == on.len() + 1 && d.atoms[s].el == 83 && on.len() == 3 {
+        "bismuthanetriol".to_string()
+    } else if core.len() == on.len() + 1 && on.len() == 4 {
         format!("{}etetrol", match d.atoms[s].el { 14 => "silan", 32 => "german", 50 => "stannan", _ => "plumban" })
     } else {
         name_part(d, &part(d, &core), &core)?
     };
     let group = [("etetrol", "etetrayl"), ("etriol", "etriyl"), ("ediol", "ediyl")].iter().find_map(|e| silanol.strip_suffix(e.0).map(|h| format!("{h}{}", e.1)))?;
-    if group.contains(' ') || !["silane", "germane", "stannane", "plumbane"].iter().any(|h| group.trim_end_matches("diyl").trim_end_matches("triyl").trim_end_matches("tetrayl").ends_with(h)) {
+    if group.contains(' ') || !["silane", "germane", "stannane", "plumbane", "bismuthane"].iter().any(|h| group.trim_end_matches("diyl").trim_end_matches("triyl").trim_end_matches("tetrayl").ends_with(h)) {
         return None;
     }
     let ate = format!("{}ate", acid.strip_suffix("ic acid")?);
     checked_class_name(d, format!("{group} {}", crate::salts::multiplied_anion(&ate, on.len())), on.len() * cited_descriptors(&acid) + cited_descriptors(&group))
+}
+
+/// Esters with the hydroxy groups of a chain of silicon, germanium, tin or lead atoms joined
+/// directly or through chalcogen atoms (P-65.6.3.4.1, P-68.2.2): "pentamethyldisiloxanyl acetate",
+/// "1,1,3,3-tetramethyldistannoxane-1,3-diyl dipropanoate".
+pub(crate) fn chain_hydride_ester_name(d: &Doc) -> Option<String> {
+    if !plain(d) || crate::smallacids::off() {
+        return None;
+    }
+    let metal = |i: usize| matches!(d.atoms[i].el, 14 | 32 | 50 | 82) && !atom_in_ring(d, i);
+    // An acyloxy group: its oxygen atom and the carbon or sulfur atom of the acid.
+    let acyloxy = |s: usize, o: usize| -> Option<(usize, usize, usize)> {
+        let c = d.neighbors(o).into_iter().find(|&c| c != s)?;
+        let nb = d.neighbors(c);
+        let oxo = nb.iter().filter(|&&x| d.atoms[x].el == 8 && order(d, c, x) == 2).count();
+        let single = d.atoms[o].el == 8 && order(d, s, o) == 1 && d.neighbors(o).len() == 2 && order(d, o, c) == 1;
+        let acid = match d.atoms[c].el {
+            6 => oxo == 1 && !atom_in_ring(d, c),
+            16 => oxo == 2 && nb.len() == 4,
+            _ => false,
+        };
+        (single && acid && nb.iter().all(|&x| x == o || order(d, c, x) == 2 || d.atoms[x].el == 6)).then_some((s, o, c))
+    };
+    let on: Vec<(usize, usize, usize)> = (0..d.atoms.len()).filter(|&s| metal(s)).flat_map(|s| d.neighbors(s).into_iter().filter_map(|o| acyloxy(s, o)).collect::<Vec<_>>()).collect();
+    let &(first, ..) = on.first()?;
+    // The chain they are on.
+    let (mut chain, mut inside) = (vec![first], vec![first]);
+    let mut at = 0;
+    while at < chain.len() {
+        let s = chain[at];
+        at += 1;
+        for x in d.neighbors(s) {
+            let bridge = matches!(d.atoms[x].el, 8 | 16 | 34 | 52) && d.neighbors(x).len() == 2;
+            let next = if d.atoms[x].el == d.atoms[s].el { Some(x) } else if bridge { d.neighbors(x).into_iter().find(|&y| y != s && d.atoms[y].el == d.atoms[s].el) } else { None };
+            if let Some(y) = next.filter(|y| metal(*y) && !chain.contains(y)) {
+                chain.push(y);
+                inside.extend([x, y]);
+            }
+        }
+    }
+    if chain.len() < 2 || !on.iter().all(|x| chain.contains(&x.0)) {
+        return None;
+    }
+    let mut core: Vec<usize> = (0..d.atoms.len()).collect();
+    let mut acids: Vec<(String, usize)> = Vec::new();
+    let mut cited = 0;
+    for &(_, o, c) in &on {
+        let (_, mut side) = sides_of(d, o, c)?;
+        core.retain(|i| !side.contains(i));
+        inside.extend([o, c]);
+        side.push(o);
+        side.sort_unstable();
+        let n = name_part(d, &part(d, &side), &side)?;
+        let n = Some(n).filter(|a| a.matches(' ').count() == 1 && a.ends_with("ic acid"))?;
+        cited += cited_descriptors(&n);
+        match acids.iter_mut().find(|a| a.0 == n) {
+            Some(a) => a.1 += 1,
+            None => acids.push((n, 1)),
+        }
+    }
+    inside.sort_unstable();
+    inside.dedup();
+    if beside_senior_acid(d, &inside) {
+        return None;
+    }
+    let group = if let [(s, o, _)] = on[..] {
+        crate::thiocarbonic::group_name(d, o, s)?
+    } else {
+        let (ol, yl) = [("diol", "diyl"), ("triol", "triyl"), ("tetrol", "tetrayl")].get(on.len() - 2)?;
+        let silanol = name_part(d, &part(d, &core), &core)?;
+        format!("{}{yl}", silanol.strip_suffix(ol).filter(|h| !h.contains(' ') && h.ends_with('-'))?)
+    };
+    acids.sort_by(|a, b| crate::iupac::alpha_cmp(&a.0, &b.0));
+    let words: Option<Vec<String>> = acids.iter().map(|(n, k)| Some(crate::salts::multiplied_anion(&format!("{}ate", n.strip_suffix("ic acid")?), *k))).collect();
+    checked_class_name(d, format!("{group} {}", words?.join(" ")), cited + cited_descriptors(&group))
 }
 
 /// The structure of "dibutylstannanediyl diacetate": the acid on each hydroxy group of
@@ -378,12 +491,13 @@ fn silanediyl_structure(group: &str, anions: &str) -> Option<Doc> {
     let (head, k, ol) = [("etetrayl", 4, "etetrol"), ("etriyl", 3, "etriol"), ("ediyl", 2, "ediol")].into_iter().find_map(|e| group.strip_suffix(e.0).map(|h| (h, e.1, e.2)))?;
     // (Iodine as well, "phenyl-λ³-iodanediyl diacetate", though its acyloxy groups are prefixes in
     // the preferred name.)
-    let hydride = ["silan", "german", "stannan", "plumban", "iodan"].into_iter().zip(["[Si]", "[Ge]", "[Sn]", "[Pb]", "[I]"]).find(|w| head.ends_with(w.0))?;
+    let hydride = ["silan", "german", "stannan", "plumban", "iodan", "bismuthan"].into_iter().zip(["[Si]", "[Ge]", "[Sn]", "[Pb]", "[I]", "[Bi]"]).find(|w| head.ends_with(w.0))?;
     let (times, ate) = crate::salts::counted_anion(anions)?;
     if times as usize != k {
         return None;
     }
-    let mut a = if head == hydride.0 && k == 4 { crate::formats::parse_smiles(&format!("O{}(O)(O)O", hydride.1)).ok()? } else { crate::names::name_to_structure(&format!("{head}{ol}"))? };
+    let bare = head == hydride.0 && !crate::smallacids::off() && k == 3 && head == "bismuthan";
+    let mut a = if bare { crate::formats::parse_smiles("O[Bi](O)O").ok()? } else if head == hydride.0 && k == 4 { crate::formats::parse_smiles(&format!("O{}(O)(O)O", hydride.1)).ok()? } else { crate::names::name_to_structure(&format!("{head}{ol}"))? };
     let acid = crate::names::name_to_structure(&format!("{}ic acid", ate.strip_suffix("ate")?))?;
     let hydroxy: Vec<usize> = (0..acid.atoms.len())
         .filter(|&o| acid.atoms[o].el == 8 && acid.neighbors(o).len() == 1)
@@ -393,7 +507,7 @@ fn silanediyl_structure(group: &str, anions: &str) -> Option<Doc> {
         })
         .collect();
     let [o] = hydroxy[..] else { return None };
-    let places: Vec<usize> = (0..a.atoms.len()).filter(|&x| a.atoms[x].el == 8 && a.neighbors(x).len() == 1 && matches!(a.atoms[a.neighbors(x)[0]].el, 14 | 32 | 50 | 82 | 53)).collect();
+    let places: Vec<usize> = (0..a.atoms.len()).filter(|&x| a.atoms[x].el == 8 && a.neighbors(x).len() == 1 && matches!(a.atoms[a.neighbors(x)[0]].el, 14 | 32 | 50 | 82 | 53 | 83)).collect();
     if places.len() != k {
         return None;
     }
@@ -485,6 +599,8 @@ pub(crate) fn structure(name: &str) -> Option<Doc> {
     let mut hydrogens = 0;
     let mut kinds = 0;
     for w in words.split(' ') {
+        // ("OO-tert-butyl OO-ethyl carbonodiperoxoate".)
+        let w = if acid == "carbonodiperoxoate" { w.strip_prefix("OO-").or_else(|| w.strip_prefix("oo-")).unwrap_or(w) } else { w };
         match w {
             "hydrogen" => hydrogens += 1,
             "dihydrogen" => hydrogens += 2,
@@ -496,8 +612,15 @@ pub(crate) fn structure(name: &str) -> Option<Doc> {
             }
         }
     }
-    // (Unlike groups on a dibasic peroxy acid could be either way round.)
-    if groups.is_empty() || groups.len() + hydrogens != places.len() || !(silicate || dicarbonate) && (kinds > 1 || hydrogens > 0) {
+    // (Unlike groups on a dibasic peroxy acid could be either way round, but not on the two like
+    // places of carbonodiperoxoic acid.)
+    // (A hydroperoxy group of a prefix is none of the ending's: "4-(2-hydroperoxy-2-
+    // oxoethyl)benzene-1-carboperoxoate" has one place for a group.)
+    let said = acid.strip_suffix("peroxoate").map(|h| h.strip_suffix("carbo").unwrap_or(h)).map(|h| [("di", 2), ("tri", 3), ("tetra", 4)].iter().find(|m| h.ends_with(m.0)).map_or(1, |m| m.1));
+    if said.is_some_and(|n| n != places.len()) && acid != "carbonodiperoxoate" && !crate::smallacids::off() {
+        return None;
+    }
+    if groups.is_empty() || groups.len() + hydrogens != places.len() || !(silicate || dicarbonate || acid == "carbonodiperoxoate") && (kinds > 1 || hydrogens > 0) {
         return None;
     }
     for ((g, o), &at) in groups.iter().zip(&places) {

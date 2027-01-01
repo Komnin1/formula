@@ -70,6 +70,7 @@ const WORDS: &[(&str, Kind)] = &[
     ("chloro", Kind::Atom),
     ("bromo", Kind::Atom),
     ("iodo", Kind::Atom),
+    ("astato", Kind::Atom),
     ("hydroxy", Kind::Atom),
     ("cyano", Kind::Atom),
     ("nitro", Kind::Atom),
@@ -587,6 +588,40 @@ fn onium_rings(low: &str) -> Option<String> {
     Some(format!("{}{sep}{ring}{rest}", parts.join("-")))
 }
 
+/// The cations of rings with several nitrogen atoms, whose charge is on the second of the two that
+/// carry groups: "2,3,5-triphenyltetrazolium", "1,4-dimethyl-1,2,4-triazolium",
+/// "1,2-dimethylpyrazolium".
+fn azolium(low: &str) -> Option<String> {
+    const RINGS: &[(&str, &str)] = &[("1,2,4-triazol", "124"), ("1,2,3-triazol", "123"), ("benzotriazol", "123"), ("tetrazol", "1234"), ("indazol", "12"), ("pyrazol", "12")];
+    let (w, rest) = first_word(low);
+    let stem = w.strip_suffix("ium")?;
+    let (ring, nitrogens) = RINGS.iter().find(|r| stem.ends_with(r.0))?;
+    let head = stem[..stem.len() - ring.len()].trim_end_matches('-');
+    let head = ["-1h", "-2h", "-4h"].iter().find_map(|h| head.strip_suffix(h)).unwrap_or(head);
+    // The places at the top of the name that are nitrogen atoms.
+    let chars: Vec<char> = head.chars().collect();
+    let mut on: Vec<char> = Vec::new();
+    let (mut depth, mut i, mut begins) = (0i32, 0, true);
+    while i < chars.len() {
+        if depth == 0 && begins && chars[i].is_ascii_digit() {
+            let end = (i..chars.len()).find(|&k| !(chars[k].is_ascii_digit() || chars[k] == ','))?;
+            if chars[end] == '-' {
+                let list: String = chars[i..end].iter().collect();
+                on.extend(list.split(',').filter(|l| l.len() == 1 && nitrogens.contains(l)).filter_map(|l| l.chars().next()));
+            }
+            i = end;
+            begins = false;
+            continue;
+        }
+        depth += i32::from("([{".contains(chars[i])) - i32::from(")]}".contains(chars[i]));
+        begins = chars[i] == '-';
+        i += 1;
+    }
+    on.sort_unstable();
+    let [a, b] = on[..] else { return None };
+    (a != b).then(|| format!("{head}-{a}h-{ring}-{b}-ium{rest}"))
+}
+
 /// "1,1'-dimethyl-4,4'-bipyridinium dichloride" → "…-4,4'-bipyridine-1,1'-diium dichloride".
 fn bipyridinium(low: &str) -> Option<String> {
     let k = low.find("-bipyridinium").or_else(|| low.find("-bipyridylium"))?;
@@ -814,7 +849,7 @@ fn plain_groups(t: &str) -> Option<Vec<Piece>> {
         let kind = match kind {
             Kind::One if rest[..len].ends_with("methyl") => Kind::Chain,
             Kind::Chain | Kind::Ring => kind,
-            Kind::Atom if ["nitroso", "nitro", "chloro", "bromo", "fluoro", "iodo"].contains(&&rest[..len]) => Kind::Atom,
+            Kind::Atom if ["nitroso", "nitro", "chloro", "bromo", "fluoro", "iodo", "astato"].contains(&&rest[..len]) => Kind::Atom,
             _ => return None,
         };
         out.push(Piece { text: rest[..len].to_string(), count, kind, made: false });
@@ -1147,6 +1182,30 @@ fn phosphono_esters(low: &str) -> Option<String> {
     Some(format!("{}({group}phosphoryl){}", &low[..start], &low[k + "phosphono".len()..]))
 }
 
+/// A group at the end of the chain of a carboxylic acid whose number the name leaves out, for
+/// the groups that are known there and from the length on at which nobody means another place:
+/// "mercaptoundecanoic acid", "aminocaprylic acid", "phenylvaleric acid". (Of bromohexanoic and
+/// hydroxydecanoic acids more than one is in use.)
+fn acid_end(name: &str, low: &str) -> Option<String> {
+    const ACIDS: &[(&str, usize)] = &[
+        ("propion", 3), ("propano", 3), ("butyr", 4), ("butano", 4), ("valer", 5), ("pentano", 5), ("capro", 6), ("hexano", 6), ("heptano", 7), ("capryl", 8), ("octano", 8), ("nonano", 9), ("decano", 10), ("undecano", 11),
+        ("dodecano", 12), ("laur", 12), ("tetradecano", 14), ("hexadecano", 16), ("palmit", 16),
+    ];
+    const GROUPS: &[(&str, usize)] = &[("maleimido", 3), ("phenyl", 3), ("azido", 5), ("amino", 6), ("mercapto", 6), ("sulfanyl", 6), ("bromo", 11)];
+    if name.len() != low.len() {
+        return None;
+    }
+    GROUPS.iter().find_map(|(g, least)| {
+        low.match_indices(g).find_map(|(k, _)| {
+            let after = &low[k + g.len()..];
+            let free = k == 0 || low.as_bytes()[k - 1] == b' ';
+            let (stem, n) = ACIDS.iter().find(|a| after.strip_prefix(a.0).is_some_and(|t| t.starts_with("ic acid") || t.starts_with("ate")) && a.1 >= *least)?;
+            let end = after[stem.len()..].strip_prefix("ic acid").or_else(|| after[stem.len()..].strip_prefix("ate"))?;
+            (free && (end.is_empty() || end.starts_with(' '))).then(|| format!("{}{n}-{}", &name[..k], &name[k..]))
+        })
+    })
+}
+
 /// A group at the end of a chain that no number places: "6-aminohexanol" for "aminohexanol",
 /// "4-hydroxybutyl acrylate" for "hydroxybutyl acrylate", "(3-phenylpropyl)…". On the chain's
 /// first atom it would share the carbon atom with the other group, which nobody means.
@@ -1158,6 +1217,9 @@ fn chain_end(name: &str) -> Option<String> {
     const STEMS: &[(&str, usize)] = &[("undec", 11), ("dodec", 12), ("prop", 3), ("but", 4), ("pent", 5), ("hex", 6), ("hept", 7), ("oct", 8), ("non", 9), ("dec", 10)];
     let low = name.to_ascii_lowercase();
     let newer = !crate::smallacids::off();
+    if let Some(n) = acid_end(name, &low) {
+        return Some(n);
+    }
     for g in GROUPS.iter().chain(crate::readwords::AT_CHAIN_END.iter().filter(|_| newer)) {
         for (k, _) in low.match_indices(g) {
             let head = &low[..k];
@@ -1295,8 +1357,10 @@ fn other_classes(name: &str) -> Option<String> {
         return Some(format!("{}benzene-1-carboperoxoic acid", &name[..h.len()]));
     }
     // Peroxy esters.
-    // (Those with several groups are read by `moreesters`.)
-    if let Some((group, acid)) = low.rsplit_once(' ').filter(|x| !x.0.contains(' ') && x.1.contains("per") && !["di", "tri", "tetra"].iter().any(|k| x.1.contains(&format!("{k}carboperoxoate")))) {
+    // (Those with several groups are read by `moreesters`, or as those of a multiplied acid,
+    // "dimethyl 3,3′-oxydipropaneperoxoate", and a salt is no ester.)
+    let many = |g: &str, acid: &str| ["di", "tri", "tetra", "bis(", "tris("].iter().any(|m| g.starts_with(m)) && acid.contains(['\'', '′']) && !crate::smallacids::off();
+    if let Some((group, acid)) = low.rsplit_once(' ').filter(|x| !x.0.contains(' ') && x.1.contains("per") && !many(x.0, x.1) && !crate::salts::is_cation(x.0) && !["di", "tri", "tetra"].iter().any(|k| x.1.contains(&format!("{k}carboperoxoate")))) {
         let ends = [
             ("benzoperoxoate", "benzoyl"),
             ("benzene-1-carboperoxoate", "benzoyl"),
@@ -1420,6 +1484,55 @@ fn fixed(low: &str) -> Option<String> {
         ("diiodoethane", "1,2-diiodoethane"),
         ("tetrachloroethane", "1,1,2,2-tetrachloroethane"),
         ("tetrabromoethane", "1,1,2,2-tetrabromoethane"),
+        ("trichloroethane", "1,1,1-trichloroethane"),
+        ("trichloropropane", "1,2,3-trichloropropane"),
+        ("dimethoxypropane", "2,2-dimethoxypropane"),
+        ("diethoxypropane", "2,2-diethoxypropane"),
+        ("tetraphenylethane", "1,1,2,2-tetraphenylethane"),
+        ("diphenylbutadiene", "1,4-diphenylbuta-1,3-diene"),
+        ("diphenylbutadiyne", "1,4-diphenylbuta-1,3-diyne"),
+        ("butadiyne", "buta-1,3-diyne"),
+        ("tetraphenylbutadiene", "1,1,4,4-tetraphenylbuta-1,3-diene"),
+        ("diphenylhexatriene", "1,6-diphenylhexa-1,3,5-triene"),
+        ("diphenyloctatetraene", "1,8-diphenylocta-1,3,5,7-tetraene"),
+        ("butanetriol", "butane-1,2,4-triol"),
+        ("hexanetriol", "hexane-1,2,6-triol"),
+        ("butynediol", "but-2-yne-1,4-diol"),
+        ("butenediol", "but-2-ene-1,4-diol"),
+        // The fluorinated refrigerants and alcohols.
+        ("difluoroethane", "1,1-difluoroethane"),
+        ("trifluoroethane", "1,1,1-trifluoroethane"),
+        ("tetrafluoroethane", "1,1,1,2-tetrafluoroethane"),
+        ("heptafluoropropane", "1,1,1,2,3,3,3-heptafluoropropane"),
+        ("chlorodifluoroethane", "1-chloro-1,1-difluoroethane"),
+        ("dichlorofluoroethane", "1,1-dichloro-1-fluoroethane"),
+        ("dichlorotrifluoroethane", "2,2-dichloro-1,1,1-trifluoroethane"),
+        ("chlorotetrafluoroethane", "2-chloro-1,1,1,2-tetrafluoroethane"),
+        ("dichlorotetrafluoroethane", "1,2-dichloro-1,1,2,2-tetrafluoroethane"),
+        ("trichlorotrifluoroethane", "1,1,2-trichloro-1,2,2-trifluoroethane"),
+        ("tetrafluoropropanol", "2,2,3,3-tetrafluoropropan-1-ol"),
+        ("pentafluoropropanol", "2,2,3,3,3-pentafluoropropan-1-ol"),
+        ("difluoroethanol", "2,2-difluoroethan-1-ol"),
+        ("difluoroethylamine", "2,2-difluoroethan-1-amine"),
+        ("dichloroethanol", "2,2-dichloroethan-1-ol"),
+        ("dibromoethanol", "2,2-dibromoethan-1-ol"),
+        // Acids and a thiol known by one place each.
+        ("diaminopropionic acid", "2,3-diaminopropanoic acid"),
+        ("diaminopropanoic acid", "2,3-diaminopropanoic acid"),
+        ("diaminobutyric acid", "2,4-diaminobutanoic acid"),
+        ("diaminobutanoic acid", "2,4-diaminobutanoic acid"),
+        ("diaminopimelic acid", "2,6-diaminoheptanedioic acid"),
+        ("diaminosuccinic acid", "2,3-diaminobutanedioic acid"),
+        ("dimercaptosuccinic acid", "2,3-bis(sulfanyl)butanedioic acid"),
+        ("dihydroxysuccinic acid", "2,3-dihydroxybutanedioic acid"),
+        ("dibromosuccinic acid", "2,3-dibromobutanedioic acid"),
+        ("dimercaptopropanol", "2,3-bis(sulfanyl)propan-1-ol"),
+        ("aminoadipic acid", "2-aminohexanedioic acid"),
+        ("hydroxymethylglutaric acid", "3-hydroxy-3-methylpentanedioic acid"),
+        ("acetonedicarboxylic acid", "3-oxopentanedioic acid"),
+        ("butanediol dimethanesulfonate", "butane-1,4-diyl dimethanesulfonate"),
+        ("dichloroethyl ether", "1-chloro-2-(2-chloroethoxy)ethane"),
+        ("dichlorodiethyl ether", "1-chloro-2-(2-chloroethoxy)ethane"),
         ("sodium diacetate", "sodium acetate—acetic acid (1/1)"),
         ("phenylpropionic acid", "3-phenylpropanoic acid"),
         ("phenylpropanoic acid", "3-phenylpropanoic acid"),
@@ -1442,6 +1555,31 @@ fn fixed(low: &str) -> Option<String> {
     let one = t.strip_prefix("n,n'-").or_else(|| t.strip_prefix("n,n′-")).filter(|r| GROUPS.iter().any(|g| r.strip_prefix(g).is_some_and(|p| PARENTS.contains(&p))));
     if let Some(r) = one {
         return Some(format!("N,N-{r}"));
+    }
+    // Acids with a group that is always next to the carboxy group, and their esters and salts.
+    for (old, new) in [
+        ("cyanoacryl", "2-cyanoacryl"),
+        ("trifluoromethylacryl", "2-(trifluoromethyl)acryl"),
+        ("ketoglutar", "2-oxoglutar"),
+        ("oxoglutar", "2-oxoglutar"),
+    ] {
+        let Some(k) = t.find(old).filter(|&k| k == 0 || t.as_bytes()[k - 1] == b' ') else { continue };
+        let end = &t[k + old.len()..];
+        if ["ic acid", "ate"].iter().any(|e| end.strip_prefix(e).is_some_and(|r| r.is_empty() || r.starts_with(' '))) {
+            return Some(format!("{}{new}{end}", &t[..k]));
+        }
+    }
+    // The diols of polymers, "hexanediol diacrylate": at the two ends of the chain.
+    if let Some((chain, ester)) = t.split_once("anediol di") {
+        const CHAINS: &[(&str, usize)] = &[("but", 4), ("pent", 5), ("hex", 6), ("hept", 7), ("oct", 8), ("non", 9), ("dec", 10), ("dodec", 12)];
+        if let Some((_, n)) = CHAINS.iter().find(|c| c.0 == chain) {
+            match ester {
+                "acrylate" | "methacrylate" => return Some(format!("{chain}ane-1,{n}-diyl di{ester}")),
+                "glycidyl ether" => return Some(format!("1,{n}-bis((oxiran-2-yl)methoxy){chain}ane")),
+                "vinyl ether" => return Some(format!("1,{n}-bis(ethenyloxy){chain}ane")),
+                _ => {}
+            }
+        }
     }
     // The one place that keeps the class the name states: "propenal", "propanone".
     const ENDS: &[(&str, &str)] = &[("propenal", "prop-2-enal"), ("butenal", "but-2-enal"), ("propenol", "prop-2-en-1-ol"), ("propynol", "prop-2-yn-1-ol"), ("propanone", "propan-2-one"), ("propenone", "prop-2-en-1-one")];
@@ -1475,7 +1613,7 @@ fn fixed(low: &str) -> Option<String> {
         }
     }
     // Three halogens on an ethyl group, and the ethylhexyl group of plasticisers.
-    for (old, places) in [("trifluoroethan", "2,2,2-"), ("trifluoroethyl", "2,2,2-"), ("trichloroethan", "2,2,2-"), ("trichloroethyl", "2,2,2-"), ("tribromoethan", "2,2,2-"), ("ethylhexyl", "2-")] {
+    for (old, places) in [("trifluoroethan", "2,2,2-"), ("trifluoroethyl", "2,2,2-"), ("trichloroethan", "2,2,2-"), ("trichloroethyl", "2,2,2-"), ("tribromoethan", "2,2,2-"), ("ethylhexyl", "2-"), ("difluoroethyl ", "2,2-")] {
         let Some(k) = low.find(old) else { continue };
         let free = k == 0 || matches!(low.as_bytes()[k - 1], b' ' | b'(' | b'[' | b'{');
         let suffix = &low[k + old.len()..];
@@ -1710,6 +1848,7 @@ pub(crate) fn said(name: &str) -> Option<String> {
         .or_else(|| one_word_ester(low))
         .or_else(|| words_run_together(low))
         .or_else(|| onium_rings(low))
+        .or_else(|| azolium(low))
         .or_else(|| bipyridinium(low))
         .or_else(|| ring_nitrogen(low))
         .or_else(|| hydrazine_letters(low))

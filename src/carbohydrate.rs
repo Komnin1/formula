@@ -1208,6 +1208,11 @@ thread_local! {
     static DEPTH: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
+/// How many glycosyl groups of the name being read have a mark in their place.
+pub(crate) fn depth() -> usize {
+    DEPTH.with(|d| d.get())
+}
+
 /// A name with a glycosyl group among its prefixes: "1-(β-D-ribofuranosyl)uracil". The rest
 /// of the name is read with another group in its place, and the sugar is then put there.
 fn embedded(t: &str, st: &mut St) -> Option<String> {
@@ -1241,7 +1246,7 @@ fn embedded(t: &str, st: &mut St) -> Option<String> {
             }
         }
     }
-    let depth = DEPTH.with(|d| d.get());
+    let depth = depth();
     let &(mark, token) = MARKS.get(depth)?;
     for (a, b, inner) in spans {
         let saved = st.clone();

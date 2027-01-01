@@ -31,7 +31,7 @@ pub(crate) fn without<T>(f: impl FnOnce() -> T) -> T {
 }
 
 /// The ester groups of carboxylic, carbamic, sulfonic and sulfinic acids.
-fn links(d: &Doc) -> Vec<Link> {
+pub(crate) fn links(d: &Doc) -> Vec<Link> {
     let order = |a: usize, b: usize| d.find_bond(a, b).map_or(0, |k| d.bonds[k].order);
     let oxo = |c: usize| d.neighbors(c).into_iter().filter(|&y| d.atoms[y].el == 8 && order(c, y) == 2 && d.neighbors(y).len() == 1).count();
     let mut out = Vec::new();
@@ -49,8 +49,10 @@ fn links(d: &Doc) -> Vec<Link> {
             d.atoms[c].charge == 0 && plain && (d.atoms[c].el == 6 && oxo(c) == 1 || d.atoms[c].el == 16 && (1..=2).contains(&oxo(c)) && rest.len() == 1)
         };
         for (c, x) in [(p, q), (q, p)] {
-            // (An alcohol, or a silanol or its like: "dibutylstannanediyl diacetate".)
-            if !acyl(c) || !matches!(d.atoms[x].el, 6 | 14 | 32 | 50 | 82) || d.atoms[x].charge != 0 || acyl(x) || d.neighbors(x).into_iter().any(|y| order(x, y) == 2 && d.atoms[y].el != 6) {
+            // (An alcohol, or a silanol or its like: "dibutylstannanediyl diacetate". A ring's C=N bond
+            // may stand on either side of the carbon atom in "pyridine-2,5-diyl diacetate".)
+            let imidic = |x: usize| d.neighbors(x).into_iter().any(|y| order(x, y) == 2 && d.atoms[y].el != 6) && (crate::smallacids::off() || !crate::iupac::atom_in_ring(d, x));
+            if !acyl(c) || !matches!(d.atoms[x].el, 6 | 14 | 32 | 50 | 82) || d.atoms[x].charge != 0 || acyl(x) || imidic(x) {
                 continue;
             }
             // Everything on the acid's side. (In a lactone the alcohol is there too.)
@@ -238,7 +240,8 @@ pub(crate) fn name(d: &Doc, mono: &str) -> Option<String> {
     // All ester groups on one ring or chain, of unlike acids: each acid is cited with the
     // locants of its groups (P-65.6.3.3.3.2).
     let every: Vec<usize> = (0..links.len()).collect();
-    for unit in &units {
+    // (A language without words for such a name has the one with the others as prefixes.)
+    for unit in units.iter().filter(|_| !crate::smallacids::off()) {
         for set in sets(d, unit, &links, &every) {
             let inner = |l: usize| set.iter().any(|&s| s != l && links[s].acid.contains(&links[l].o));
             if set.len() < 2 || !set.iter().any(|l| main.contains(l)) || set.iter().all(|l| anions[*l] == anions[set[0]]) || every.iter().any(|&l| !set.contains(&l) && !inner(l)) {
@@ -250,7 +253,27 @@ pub(crate) fn name(d: &Doc, mono: &str) -> Option<String> {
             return unlike(d, &head, &sites, &acids, mono);
         }
     }
+    if let Some(n) = on_like_parts(d, &links, &anions, &main, mono) {
+        return Some(n);
+    }
     heads(d, &links, &main).into_iter().find_map(|(head, set)| checked(d, format!("{head} {}", crate::salts::multiplied_anion(senior, set.len())), mono))
+}
+
+/// Unlike acids on a group made of like parts, whose places are all alike: "oxydi(ethane-2,1-diyl)
+/// acetate propanoate" (P-65.6.3.3.3.2).
+fn on_like_parts(d: &Doc, links: &[Link], anions: &[Option<String>], main: &[usize], mono: &str) -> Option<String> {
+    if crate::smallacids::off() {
+        return None;
+    }
+    let outer: Vec<usize> = (0..links.len()).filter(|&l| !(0..links.len()).any(|s| s != l && links[s].acid.contains(&links[l].o))).collect();
+    if !(2..=6).contains(&outer.len()) || !outer.iter().any(|l| main.contains(l)) || outer.iter().all(|&l| anions[l] == anions[outer[0]]) {
+        return None;
+    }
+    let (centre, sites, pos) = group(d, links, &outer)?;
+    let acids: Vec<String> = outer.iter().map(|&l| anions[l].clone()).collect::<Option<_>>()?;
+    // ("[1,1′-biphenyl]-3,4′-diyl 3-acetate 4′-propanoate")
+    let whole = crate::multiplic::ester_centre(d, &centre, &sites, &pos);
+    whole.into_iter().chain(crate::multiplic::ester_centres_of_parts(d, &centre, &sites)).take(4).find_map(|head| unlike(d, &head, &sites, &acids, mono))
 }
 
 /// The names of the polyol's group with a free valence for each of the acid's groups `main` that
@@ -417,7 +440,7 @@ fn unlike(d: &Doc, head: &str, sites: &[usize], acids: &[String], mono: &str) ->
 }
 
 /// The ways to take `n` of the items, in order.
-fn choose(items: &[usize], n: usize) -> Vec<Vec<usize>> {
+pub(crate) fn choose(items: &[usize], n: usize) -> Vec<Vec<usize>> {
     if n == 0 {
         return vec![Vec::new()];
     }
@@ -480,12 +503,76 @@ fn parent_of(group: &str) -> Option<(String, Vec<String>, usize)> {
     (locants.len() == k).then_some((parent, locants, k))
 }
 
+/// The reverse of `on_like_parts`: "oxydi(ethane-2,1-diyl) acetate propanoate". Every way to
+/// share out the acids must give the same compound.
+fn on_joined(group: &str, acids: &[&str]) -> Option<String> {
+    let ate = |w: &str| w.trim_end_matches([')', ']', '}']).ends_with("ate");
+    if crate::smallacids::off() || !(2..=4).contains(&acids.len()) || !acids.iter().all(|w| ate(w)) {
+        return None;
+    }
+    let head = crate::iupac::diyl_spelling(group);
+    let bare = |w: &str| crate::phosphorus::bare(w).to_string();
+    let mut readings: Vec<Vec<(usize, String)>> = vec![Vec::new()];
+    for w in acids {
+        let mut forms = vec![(1usize, bare(w))];
+        forms.extend(crate::salts::counted_anion(w).filter(|c| !crate::iupac::two_meanings(w, c.1)).map(|c| (c.0 as usize, c.1.to_string())));
+        readings = readings.iter().flat_map(|r| forms.iter().map(|f| [r.clone(), vec![f.clone()]].concat())).collect();
+    }
+    let total = |r: &[(usize, String)]| r.iter().map(|x| x.0).sum::<usize>();
+    let list = readings.into_iter().find(|r| (2..=6).contains(&total(r)) && crate::multiplic::is_joined(&head, total(r)))?;
+    let k = total(&list);
+    let hosts: Vec<(Doc, usize)> = list.iter().map(|(_, a)| crate::iupac::acid_and_site(a, &|| true)).collect::<Option<_>>()?;
+    // The group with a marker on each free valence, whose place the oxygen atom takes.
+    let marked = crate::iupac::on_group(&head, k as u32, &crate::formats::parse_smiles("[PoH2]").ok()?, 0)?;
+    let base = crate::formats::parse_smiles(&marked).ok()?;
+    let ends: Vec<usize> = (0..base.atoms.len()).filter(|&a| base.atoms[a].el == 84).collect();
+    if ends.len() != k {
+        return None;
+    }
+    let build = |w: &[Vec<usize>]| -> Option<String> {
+        let mut d = base.clone();
+        for ((acid, site), at) in hosts.iter().zip(w) {
+            for &i in at {
+                let (p, first) = (ends[i], d.atoms.len());
+                d.merge(acid, d.atoms[p].pos - acid.atoms[*site].pos);
+                for b in d.bonds.iter_mut() {
+                    if b.a == p {
+                        b.a = first + site;
+                    }
+                    if b.b == p {
+                        b.b = first + site;
+                    }
+                }
+            }
+        }
+        d.remove_atoms(&ends.iter().copied().collect());
+        Some(crate::formats::write_smiles_stereo(&d))
+    };
+    let mut ways: Vec<Vec<Vec<usize>>> = vec![Vec::new()];
+    for (n, _) in &list {
+        ways = ways
+            .iter()
+            .flat_map(|w| {
+                let left: Vec<usize> = (0..k).filter(|i| !w.iter().flatten().any(|x| x == i)).collect();
+                choose(&left, *n).into_iter().map(|c| [w.clone(), vec![c]].concat()).collect::<Vec<_>>()
+            })
+            .collect();
+    }
+    let first = build(ways.first()?)?;
+    let one = crate::formats::parse_smiles(&first).ok()?;
+    let alike = |w: &Vec<Vec<usize>>| build(w).and_then(|s| crate::formats::parse_smiles(&s).ok()).is_some_and(|e| crate::names::same_structure(&e, &one));
+    ways.iter().skip(1).take(30).all(alike).then_some(first)
+}
+
 /// The reverse of the names with unlike acids: "ethane-1,2-diyl acetate propanoate",
 /// "propane-1,2,3-triyl 1,2-diacetate 3-propanoate". The compound is read from the name that
 /// has all its ester groups as prefixes. Without locants the name must fit one compound only.
 pub(crate) fn read(name: &str) -> Option<String> {
     let all = words(name);
     let (group, acids) = all.split_first()?;
+    if let Some(s) = on_joined(group, acids) {
+        return Some(s);
+    }
     let ate = |w: &str| w.trim_end_matches([')', ']', '}']).ends_with("ate");
     // (One acid with its number too: "hexane-1,2,3,4,5,6-hexayl hexaacetate".)
     if !(1..=4).contains(&acids.len()) || !acids.iter().all(|w| ate(w)) || !["yl", "ylene"].iter().any(|e| group.ends_with(e)) {
@@ -503,7 +590,11 @@ pub(crate) fn read(name: &str) -> Option<String> {
     };
     // The acyloxy prefix of an acid named by its anion.
     let acyloxy = |acid: &str| -> Option<String> {
-        let simple = plain_acid(acid);
+        // ("hexane-1,2,3,4,5,6-hexayl hexanitrate", "ethane-1,2-diyl acetate nitrate".)
+        if let Some(w) = [("nitrate", "(nitrooxy)"), ("nitrite", "(nitrosooxy)")].iter().find(|w| w.0 == acid) {
+            return Some(w.1.to_string());
+        }
+        let simple = plain_acid(acid) && !["sulfonate", "sulfinate", "carboxylate"].iter().any(|e| acid.ends_with(e));
         let acid = format!("{}ic acid", acid.strip_suffix("ate")?);
         let acyl = match acid.strip_suffix("carbamic acid") {
             Some(b) => format!("{b}carbamoyl"),

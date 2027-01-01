@@ -18,6 +18,11 @@ thread_local! {
     static READING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
+/// Whether a name made here is being read.
+pub(crate) fn reading() -> bool {
+    READING.with(|r| r.get())
+}
+
 /// The structure of a name made here.
 fn read(name: &str) -> Option<Doc> {
     let before = READING.with(|r| r.replace(true));

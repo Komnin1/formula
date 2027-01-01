@@ -160,6 +160,15 @@ pub fn name_to_drawing(name: &str) -> Option<Doc> {
 /// The drawing of a typed name; Err(true) where the name leaves open where a group is, and no
 /// drawing can show that.
 pub fn typed_name(name: &str) -> Result<Doc, bool> {
+    let _kept = NotRead::kept();
+    // (A metallocene with groups is drawn as its ions, each ring laid out by itself.)
+    read_typed_name(name).map(|d| match crate::metallocene::apart(&d).filter(|_| d.atoms.len() > 11) {
+        Some(e) => formats::parse_smiles(&formats::write_smiles_stereo(&e)).unwrap_or(e),
+        None => d,
+    })
+}
+
+fn read_typed_name(name: &str) -> Result<Doc, bool> {
     use crate::variable::{Said, from_name, from_variant};
     // A pasted page is no name. (The longest of 262,000 names has 449 letters, and the one copied
     // with most labels around it 53 words. A page full of names would take minutes to try.)
@@ -171,6 +180,7 @@ pub fn typed_name(name: &str) -> Result<Doc, bool> {
     if let Some(d) = formula_in_russian_letters(name) {
         return Ok(d);
     }
+    crate::iupac::number_missed();
     // A group at a place the name does not say: "chlorobenzoic acid".
     if let Some((d, text)) = read_copied_as(name, &|n| ester_alternatives(n).or_else(|| name_to_structure(n))) {
         // (Read as an ester without its space: "ethyl[1,1'-biphenyl]-4-carboxylate".)
@@ -198,7 +208,12 @@ pub fn typed_name(name: &str) -> Result<Doc, bool> {
                 Said::Drawn(d) => Some(*d),
                 Said::Missing => None,
             })
-            .ok_or(false),
+            // "Dibromobutane", "hexenol": read where the numbers that it leaves out are guessed.
+            .ok_or_else(|| {
+                let missed = crate::iupac::number_missed() || crate::readmarks::unclear(name);
+                let low = name.to_lowercase();
+                crate::readfirst::open_places(&low) || crate::readfirst::open_ring(&low) || missed && crate::iupac::with_first_places(|| read_copied_as(name, &name_to_structure).is_some() || matches!(from_name(name), Some(Said::Drawn(_))))
+            }),
     }
 }
 
@@ -337,7 +352,9 @@ fn meant_reading(name: &str, readings: &[String], reader: &dyn Fn(&str) -> Optio
             break;
         }
     }
-    let best = match (0..found.len()).filter(|&k| found[k].0.is_some()).min_by_key(|&k| found[k].0) {
+    // (A name typed to the letter comes first, also that of an ion: "гептилэтенилфосфонат" is the
+    // ion's, "гептил-этенилфосфонат" the ester's.)
+    let best = match (0..found.len()).filter(|&k| found[k].0.is_some()).min_by_key(|&k| found[k].0.map(|(charged, far)| (far, charged))) {
         Some(k) => k,
         None if anion => (1..found.len()).find(|&k| ester_as_said(&found[k].1, &found[k].2)).unwrap_or(0),
         None => 0,
@@ -446,6 +463,7 @@ fn read_typed(name: &str, reader: &dyn Fn(&str) -> Option<Doc>) -> Option<(Doc, 
     let two_groups = |n: &str| {
         let rest = n.rfind([')', ']', '}']).map_or("", |k| &n[k + 1..]);
         ["phosphin", "arsin", "stibin", "borin"].iter().any(|w| rest.starts_with(w)) && (rest.ends_with("ate") || rest.ends_with("ite"))
+            || rest.starts_with("carbamo") && rest.ends_with("thioate")
     };
     if let Some(d) = read.as_ref().filter(|d| net_charge(d) < 0 && !crate::polyacid::numbered(name) && !two_groups(name.trim())) {
         if let Some(e) = ester_without_space(name).filter(|e| net_charge(&e.0) == 0 && e.0.atoms.len() == d.atoms.len()) {
@@ -504,7 +522,12 @@ fn ester_without_space(name: &str) -> Option<(Doc, String)> {
         // ("N-butyl-N-ethylcarbamate", "N-butyl-P-methylphosphonamidate": where the acid's groups
         // have letters, so has this one, and it is no n-butyl ester.)
         let on_nitrogen = group.rsplit(' ').next().is_some_and(|w| w.starts_with("N-")) && ["N-", "N,", "N'", "N′", "P-", "P,"].iter().any(|l| acid.starts_with(l));
-        if acid.is_empty() || on_nitrogen {
+        // ("3-phenyl-2-sulfanylpropanoate": a number that the group itself has no use for is its place
+        // on the acid, and the name that of the ion.)
+        let placed = ["phenyl", "benzyl", "methyl", "ethyl", "isopropyl", "isobutyl", "tert-butyl", "vinyl", "allyl", "cyclopropyl", "cyclobutyl", "cyclopentyl", "cyclohexyl", "cycloheptyl", "cyclooctyl"].iter().any(|g| {
+            low[..=i].strip_suffix(g).and_then(|h| h.strip_suffix('-')).is_some_and(|h| h.ends_with(|c: char| c.is_ascii_digit()) && matches!(h.trim_end_matches(|c: char| c.is_ascii_digit()).chars().next_back(), None | Some('-')))
+        });
+        if acid.is_empty() || on_nitrogen || placed && !crate::smallacids::off() {
             continue;
         }
         let spaced = format!("{group} {acid}");
@@ -593,10 +616,73 @@ fn ester_alternatives(name: &str) -> Option<Doc> {
 /// "(1R*,2R*)-…", "(1RS,2RS)-…", "(±)-…", "trans-" for two groups on a ring) gives one
 /// enantiomer with the words "or enantiomer" or "and enantiomer" under it (P-93.1.2, P-93.1.3).
 pub fn name_to_structure(name: &str) -> Option<Doc> {
+    // (The same pieces of a name that is not understood are asked for thousands of times.)
+    let state = NOT_READ.with(|n| n.borrow().is_some()).then(reading_state).flatten();
+    let Some(key) = state.map(|s| (name.to_string(), s)) else { return name_to_structure_now(name) };
+    if let Some(missed) = NOT_READ.with(|n| n.borrow().as_ref().and_then(|n| n.get(&key).copied())) {
+        if missed {
+            crate::iupac::note_number_missed();
+        }
+        return None;
+    }
+    let before = crate::iupac::number_missed();
+    let d = name_to_structure_now(name);
+    let missed = crate::iupac::number_missed();
+    if before || missed {
+        crate::iupac::note_number_missed();
+    }
+    if d.is_none() && !crate::apart::too_deep() {
+        NOT_READ.with(|n| n.borrow_mut().as_mut().map(|n| n.insert(key, missed)));
+    }
+    d
+}
+
+thread_local! {
+    /// The names not read so far while one typed name is being read: each with the state of the
+    /// reader, and whether it failed for want of a number. None where no typed name is read.
+    #[allow(clippy::type_complexity)]
+    static NOT_READ: std::cell::RefCell<Option<HashMap<(String, u64), bool>>> = const { std::cell::RefCell::new(None) };
+    /// Set while the ion of a thio acid is read as its sodium salt.
+    static AS_SALT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The memory of names not read, for as long as this is kept.
+struct NotRead(Option<HashMap<(String, u64), bool>>);
+
+impl NotRead {
+    fn kept() -> NotRead {
+        NotRead(NOT_READ.with(|n| n.replace(Some(HashMap::new()))))
+    }
+}
+
+impl Drop for NotRead {
+    fn drop(&mut self) {
+        NOT_READ.with(|n| *n.borrow_mut() = self.0.take());
+    }
+}
+
+/// All the switches that decide how a name is read, as one number; none where more than such
+/// switches decides it.
+fn reading_state() -> Option<u64> {
+    let parts = [
+        (crate::salts::reading_state(), 3),
+        (u64::from(crate::phosphorus::reading()), 1),
+        (u64::from(crate::places::busy()), 1),
+        (u64::from(crate::amidium::is_off()), 1),
+        (u64::from(crate::smallacids::off()), 1),
+        (u64::from(AS_SALT.with(|a| a.get())), 1),
+        (crate::carbohydrate::depth() as u64, 4),
+        (crate::multiplic::reading_state()?, 12),
+    ];
+    let first = crate::iupac::reading_state()?;
+    Some(parts.iter().fold(first, |all, (n, bits)| all << bits | n))
+}
+
+fn name_to_structure_now(name: &str) -> Option<Doc> {
     let even = even_letters(name);
     let name = even.as_ref();
     // (A name that could be any of several compounds is not drawn as one of them.)
-    if crate::readmarks::unclear(name) {
+    if !crate::iupac::first_places() && crate::readmarks::unclear(name) {
         return None;
     }
     let d = crate::iupac::apart(|| crate::cip::without_ring_charges(|| name_to_structure_any(name)))?;
@@ -772,7 +858,8 @@ fn name_to_structure_written(name: &str) -> Option<Doc> {
     .or_else(|| crate::iupac::methane_suffixes_structure(name))
     .or_else(|| plain_o_ester(name))
     .or_else(|| n_amino_acid(name))
-    .or_else(|| crate::aminoacid::derivative(name));
+    .or_else(|| crate::aminoacid::derivative(name))
+    .or_else(|| crate::metallocene::structure(name));
     let Some(d) = d else {
         let (plain, _) = crate::readwords::unwrapped(name)?;
         return crate::iupac::with_own_only(|| name_to_structure_written(&plain));
@@ -1208,7 +1295,11 @@ pub(crate) fn read_tagged(tok: &str) -> Option<Doc> {
             return Some(d);
         }
     }
-    name_to_structure_plain(tok)
+    name_to_structure_plain(tok).or_else(|| {
+        // ("… {4-[C-methoxycarbonohydrazonoyl]phenyl} …": by its plain prefixes, as without marks.)
+        let plain = crate::iupac::carbonimidoyl_prefix_plain(tok).filter(|_| !crate::smallacids::off())?;
+        name_to_structure_plain(&plain)
+    })
 }
 
 fn labelled_structure(name: &str) -> Option<Doc> {
@@ -1367,9 +1458,6 @@ fn thial_structure(name: &str) -> Option<Doc> {
     // A thio acid's anion by itself: read as its sodium salt would be, without the sodium.
     if ["thioate", "selenoate", "telluroate"].iter().any(|e| name.ends_with(e)) && !name.contains(' ') {
         // (The salt reader asks for the anion by its own name again: once is enough.)
-        thread_local! {
-            static AS_SALT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-        }
         if AS_SALT.with(|a| a.replace(true)) {
             return None;
         }
@@ -1410,6 +1498,12 @@ fn thial_structure(name: &str) -> Option<Doc> {
     Some(d)
 }
 
+/// An amide with selenium in place of oxygen whose usual name was written anew:
+/// "4-phenylselenosemicarbazide" as "N-phenylhydrazine-1-carboselenoamide".
+fn seleno_amide(name: &str) -> Option<Doc> {
+    (name.ends_with("hydrazinecarboselenoamide") || name.ends_with("hydrazine-1-carboselenoamide")).then(|| crate::iupac::seleno_carbon_structure(name)).flatten()
+}
+
 fn name_to_structure_plain(name: &str) -> Option<Doc> {
     let _level = crate::apart::Level::down()?;
     if let Some(plain) = crate::phane::plain_locants(name) {
@@ -1424,7 +1518,7 @@ fn name_to_structure_plain(name: &str) -> Option<Doc> {
     // "5-hexenol", "6-chloro-9-methylpurine": what the name leaves unsaid, said.
     // (Never by the same name once more.)
     if let Some(said) = crate::readwords::before(name).filter(|s| s != name) {
-        return respelled(name_to_structure_plain(&said));
+        return respelled(name_to_structure_plain(&said).or_else(|| seleno_amide(&said)));
     }
     // A labelled metal or one-atom ion, in any language: "хлорид [⁶⁴Cu]меди(II)".
     if name.contains(['[', '(']) && name.chars().any(|c| "⁰¹²³⁴⁵⁶⁷⁸⁹".contains(c)) && !name.contains("²H") && !name.contains("³H") {
@@ -1440,6 +1534,9 @@ fn name_to_structure_plain(name: &str) -> Option<Doc> {
         if let Some(d) = adduct_structure(name) {
             return Some(d);
         }
+    }
+    if let Some(d) = crate::metallocene::on_one_atom(name) {
+        return Some(d);
     }
     if name.contains("diyl ") {
         if let Some(d) = crate::readwords::cyclic_ester(name) {
@@ -1467,7 +1564,7 @@ fn name_to_structure_plain(name: &str) -> Option<Doc> {
         return Some(d);
     }
     // Acids with several acid atoms in a row: "methyl trihydrogen diphosphate".
-    if let Some(d) = crate::polyacid::structure(&plain).or_else(|| crate::polyanhydride::structure(&plain)).or_else(|| crate::polyesters::structure(&plain)) {
+    if let Some(d) = crate::polyacid::structure(&plain).or_else(|| crate::polyanhydride::structure(&plain)).or_else(|| crate::polyesters::structure(&plain)).or_else(|| crate::thioperoxy::structure(&plain)).or_else(|| crate::polythiol::structure(&plain)).or_else(|| crate::onoxygen::structure(&plain)).or_else(|| crate::iupac::read_thio_ion(&plain)).or_else(|| crate::thiocarbonic::read_ions_on_one_group(&plain)).or_else(|| crate::thiocarbonic::read_half_ester_ion(&plain)) {
         return Some(d);
     }
     // The acids of carbon with sulfur in place of oxygen: "S-ethyl phenylcarbamothioate".
@@ -1555,7 +1652,7 @@ fn name_to_structure_plain(name: &str) -> Option<Doc> {
     }
     // Published spellings the reader doesn't know ("p-tolyl", "4-fluorobenzyl", "benzo[d]thiazol").
     if let Some(r) = crate::readfix::rewrite(&plain) {
-        if let Some(d) = respelled(crate::salts::name_to_structure(&r).or_else(|| crate::iupac::name_to_structure(&r))) {
+        if let Some(d) = respelled(crate::salts::name_to_structure(&r).or_else(|| crate::iupac::name_to_structure(&r)).or_else(|| seleno_amide(&r))) {
             return Some(d);
         }
     }
@@ -2004,6 +2101,11 @@ pub(crate) fn same_structure(a: &Doc, b: &Doc) -> bool {
     if same_structure_inner(a, b) {
         return true;
     }
+    // A metallocene drawn as ions and as one molecule is the same.
+    let (ma, mb) = (crate::metallocene::joined(a), crate::metallocene::joined(b));
+    if ma.is_some() || mb.is_some() {
+        return same_structure(ma.as_ref().unwrap_or(a), mb.as_ref().unwrap_or(b));
+    }
     // An N⁺=C–S⁻ drawing and its neutral form N–C=S are one compound.
     let na = crate::iupac::neutral_thioamide(a);
     let nb = crate::iupac::neutral_thioamide(b);
@@ -2393,9 +2495,6 @@ fn structure_to_name_plain(d: &Doc) -> Option<String> {
     let complex = crate::complex::has_metal(d).then(|| crate::complex::complex_name(d));
     // Labels are expanded first so "OMe" etc. compare as atoms.
     let d = formats::expand_labels(d);
-    if let Some(n) = ionic_ferrocene(&d) {
-        return Some(n);
-    }
     if d.fragments().len() != 1 {
         return None;
     }
@@ -2406,9 +2505,6 @@ fn structure_to_name_plain(d: &Doc) -> Option<String> {
         if c.atoms.len() == n && chem::atoms_formula(c, &(0..n).collect::<Vec<_>>()) == formula && same_structure(&d, c) && same_geometry(name, || systematic(&d)) {
             return Some(name.to_string());
         }
-    }
-    if complex.as_ref().is_some_and(|c| c.as_deref() == Some(crate::complex::FERROCENE)) {
-        return Some("ferrocene".to_string());
     }
     // Otherwise a systematic name worked out from the structure.
     match complex {
@@ -2424,13 +2520,19 @@ const WATERS: [&str; 7] = ["", "hydrate", "dihydrate", "trihydrate", "tetrahydra
 const TIMES: [&str; 11] = ["", "", "di", "tri", "tetra", "penta", "hexa", "hepta", "octa", "nona", "deca"];
 
 /// The name of what is drawn: one structure, or several named together (ions drawn apart
-/// as a salt, a ferrocene drawn as Fe²⁺ and two rings, "ethanol—zinc chloride (1/1)").
+/// as a salt, a metallocene drawn as a metal ion and two rings, "ethanol—zinc chloride (1/1)").
 pub(crate) fn name_together(d: &Doc) -> Option<String> {
     if crate::variable::any(d) {
         return crate::variable::structure_name(d, 1, &name_together);
     }
+    if let Some((n, _)) = crate::metallocene::benzo_name(d) {
+        return Some(n);
+    }
+    if let Some(j) = crate::metallocene::joined(d) {
+        return name_together(&j);
+    }
     if d.fragments().len() > 1 {
-        crate::salts::structure_name(d).or_else(|| ionic_ferrocene(&crate::formats::expand_labels(d))).or_else(|| adduct_name(d)).or_else(|| structure_names(d).0)
+        crate::salts::structure_name(d).or_else(|| adduct_name(d)).or_else(|| structure_names(d).0)
     } else {
         structure_names(d).0
     }
@@ -3185,119 +3287,6 @@ pub(crate) fn with_adducts(base: &str, charge: i32, extra: &str) -> String {
     format!("{base}.{}", parts.join("."))
 }
 
-/// A ferrocene drawn as Fe²⁺ with two cyclopentadienide rings, one of them substituted:
-/// "ferrocenylmethanol", "1-ferrocenylethan-1-one", "ferrocenecarboxylic acid". The plain
-/// one is "ferrocene". Groups on both rings aren't named here.
-pub fn ionic_ferrocene(d: &Doc) -> Option<String> {
-    let frags = d.fragments();
-    let fe: Vec<usize> = (0..frags.len()).filter(|&k| frags[k].len() == 1 && d.atoms[frags[k][0]].el == 26 && d.atoms[frags[k][0]].charge == 2).collect();
-    if fe.is_empty() || frags.len() != 2 * fe.len() + 1 {
-        return None;
-    }
-    let cp = |f: &Vec<usize>| f.len() == 5 && f.iter().all(|&i| d.atoms[i].el == 6) && f.iter().map(|&i| d.atoms[i].charge as i32).sum::<i32>() == -1;
-    let others: Vec<&Vec<usize>> = frags.iter().enumerate().filter(|(k, _)| !fe.contains(k)).map(|x| x.1).collect();
-    let plain = others.iter().filter(|f| cp(f)).count();
-    if fe.len() == 1 && plain == 2 {
-        return Some("ferrocene".into());
-    }
-    // One iron and a group on each ring: "1-(1′-acetylferrocen-1-yl)ethan-1-one".
-    if fe.len() == 1 && plain == 0 && others.len() == 2 {
-        // The principal group goes in the parent: the group named as a prefix at 1′ should
-        // be the one with fewer groups that could have been a suffix.
-        let suffixable = |n: &(String, String)| ["hydroxy", "oxo", "carboxy", "amino", "sulfanyl", "oyl", "acetyl", "formyl", "imino", "cyano", "carbamoyl"].iter().map(|w| n.1.matches(w).count()).sum::<usize>();
-        let mut both: Vec<(String, String)> = [ferrocene_two_rings(d, others[0], others[1]), ferrocene_two_rings(d, others[1], others[0])].into_iter().flatten().collect();
-        both.sort_by_key(suffixable);
-        if let Some((n, _)) = both.into_iter().next() {
-            return Some(n);
-        }
-    }
-    // One iron and one plain ring for each ferrocene unit, and the rest in one piece.
-    if plain != fe.len() {
-        return None;
-    }
-    let sub = others.iter().find(|f| !cp(f))?;
-    let part = d.extract(&crate::doc::Selection { atoms: sub.iter().copied().collect(), ..Default::default() });
-    // (The rings' charges; an ion of a salt carries its own charge too: "…ferrocenyl…phosphonium".)
-    let ring_carbanions = part.atoms.iter().filter(|a| a.el == 6 && a.charge == -1).count() as i32;
-    if ring_carbanions != fe.len() as i32 {
-        return None;
-    }
-    // The rings: five carbons, one of them C⁻; each must carry one group to drop its locant.
-    let rings: Vec<Vec<usize>> = chem::sssr(&part).into_iter().filter(|r| r.len() == 5 && r.iter().all(|&i| part.atoms[i].el == 6) && r.iter().any(|&i| part.atoms[i].charge == -1)).collect();
-    if rings.len() != fe.len() {
-        return None;
-    }
-    let groups: Vec<usize> = rings.iter().map(|ring| ring.iter().map(|&i| part.neighbors(i).iter().filter(|j| !ring.contains(j)).count()).sum()).collect();
-    let groups = if groups.iter().all(|&g| g == 1) { 1 } else { 0 };
-    // One group: no locant, "ferrocenyl", "ferrocenecarbaldehyde".
-    let one = groups == 1;
-    let name = crate::iupac::with_ferrocene(|| {
-        crate::iupac::structure_to_name_with(&part, |n| {
-            if !one {
-                return n;
-            }
-            n.replace("bis(ferrocen-1-yl)", "diferrocenyl").replace("tris(ferrocen-1-yl)", "triferrocenyl").replace("(ferrocen-1-yl)", "ferrocenyl").replace("ferrocen-1-yl", "ferrocenyl").replace("ferrocene-1-", "ferrocene").replace("ferrocen-1-", "ferrocen")
-        })
-    })?;
-    name.contains("ferrocen").then_some(name)
-}
-
-/// A ring of a ferrocene with one group: the ring atoms, the ring atom and group atom joined,
-/// and the group's atoms.
-fn ferrocene_ring(part: &Doc) -> Option<(Vec<usize>, usize, usize, Vec<usize>)> {
-    let rings: Vec<Vec<usize>> = chem::sssr(part).into_iter().filter(|r| r.len() == 5 && r.iter().all(|&i| part.atoms[i].el == 6) && r.iter().any(|&i| part.atoms[i].charge == -1)).collect();
-    let [ring] = &rings[..] else { return None };
-    let out: Vec<(usize, usize)> = ring.iter().flat_map(|&i| part.neighbors(i).into_iter().filter(|j| !ring.contains(j)).map(move |j| (i, j))).collect();
-    let [(r, g)] = out[..] else { return None };
-    let mut group = vec![g];
-    let mut k = 0;
-    while k < group.len() {
-        for y in part.neighbors(group[k]) {
-            if y != r && !group.contains(&y) {
-                if ring.contains(&y) {
-                    return None;
-                }
-                group.push(y);
-            }
-        }
-        k += 1;
-    }
-    Some((ring.clone(), r, g, group))
-}
-
-/// Fe²⁺ with two cyclopentadienide rings, one group on each: the name of the one on `a`, with
-/// the group on `b` at 1′ of its ferrocenyl.
-fn ferrocene_two_rings(d: &Doc, a: &[usize], b: &[usize]) -> Option<(String, String)> {
-    let pick = |f: &[usize]| d.extract(&crate::doc::Selection { atoms: f.iter().copied().collect(), ..Default::default() });
-    let (pa, pb) = (pick(a), pick(b));
-    if pa.atoms.iter().map(|x| x.charge as i32).sum::<i32>() != -1 || pb.atoms.iter().map(|x| x.charge as i32).sum::<i32>() != -1 {
-        return None;
-    }
-    ferrocene_ring(&pa)?;
-    let (_, _, g, group) = ferrocene_ring(&pb)?;
-    if group.iter().any(|&i| pb.atoms[i].charge != 0) {
-        return None;
-    }
-    let p2 = crate::complex::host_prefix(&pb, &group, g, 1)?;
-    let bare = p2.strip_prefix('(').and_then(|x| x.strip_suffix(')')).filter(|x| !x.contains(')') || x.find(')') > x.find('(')).unwrap_or(&p2).to_string();
-    let p2 = if bare.chars().all(|c| c.is_alphabetic()) { bare.clone() } else { format!("({})", bare) };
-    let name = crate::iupac::with_ferrocene(|| {
-        crate::iupac::structure_to_name_with(&pa, |n| {
-            for f in ["ferrocen-1-yl", "ferrocene-1-", "ferrocen-1-"] {
-                if n.matches(f).count() == 1 {
-                    return n.replacen(f, &format!("1′-{}{}", p2, f), 1);
-                }
-            }
-            String::new()
-        })
-    })?;
-    if !name.contains("1′-") {
-        return None;
-    }
-    let back = name_to_structure(&name)?;
-    same_structure(&formats::expand_labels(&back), &formats::expand_labels(d)).then_some((name, bare))
-}
-
 /// Characters of a name written in italics (as char positions), as IUPAC prints them (P-14.7,
 /// P-16.6): the "H" of indicated and added hydrogen ("2H-pyran", "quinolin-2(1H)-one"),
 /// the letters of atoms as locants ("N,N-dimethyl", "N′-", "S-acid", "C-hydroxycarbonimidoyl"),
@@ -3507,6 +3496,13 @@ fn structure_names_whole(d: &Doc) -> (Option<String>, Option<String>) {
     if let Some(d2) = five_bonded_nitrogen(d) {
         return structure_names(&d2);
     }
+    if let Some((n, other)) = crate::metallocene::benzo_name(d) {
+        return (Some(n), Some(other));
+    }
+    // A metallocene drawn as a metal ion and two rings is one molecule.
+    if let Some(d2) = crate::metallocene::joined(d) {
+        return structure_names(&d2);
+    }
     // So are P⁺–O⁻ and P=O, and the ways to draw an isocyanide.
     if let Some(d2) = usual_charges(d) {
         return structure_names(&d2);
@@ -3555,7 +3551,7 @@ fn structure_names_whole(d: &Doc) -> (Option<String>, Option<String>) {
     }
     // Ions that aren't a balanced salt, or ions with a neutral molecule: each part by its name.
     // A metal complex drawn beside another molecule counts too ("…—(…ylidene)gold(I) (1/1)"),
-    // but not a lone metal ion (ionic ferrocenes, salts).
+    // but not a lone metal ion (salts).
     let lone_metal = d.atoms.iter().enumerate().any(|(i, a)| crate::complex::is_metal(a.el) && d.neighbors(i).is_empty());
     // A salt beside a neutral molecule: "ethanol—zinc chloride (1/1)".
     if d.fragments().len() > 2 {
@@ -3572,6 +3568,9 @@ fn structure_names_whole(d: &Doc) -> (Option<String>, Option<String>) {
         // A well-known name is kept as the trivial one ("water").
         let (_, t) = structure_names_plain(d);
         return (Some(n.clone()), t.filter(|t| *t != n));
+    }
+    if let Some(n) = crate::thioperoxy::small_acid(d) {
+        return (Some(n.to_string()), None);
     }
     let (i, t) = structure_names_plain(d);
     // A compound with no carbon: its usual name is the IUPAC one ("phosphoric acid").
@@ -3595,7 +3594,7 @@ fn structure_names_whole(d: &Doc) -> (Option<String>, Option<String>) {
     }
     // An oxoacid with no carbon at all, which the general namer's parent hydride needs
     // ("phosphorodichloridic acid").
-    if let Some(n) = crate::iupac::inorganic_anhydride_name(d) {
+    if let Some(n) = crate::iupac::inorganic_anhydride_name(d).or_else(|| crate::thioperoxy::name(d).or_else(|| crate::onoxygen::name(d)).filter(|_| d.atoms.iter().all(|a| a.el != 6))) {
         return (Some(n), None);
     }
     if let Some(n) = crate::iupac::inorganic_oxoacid_name(d) {
@@ -3608,47 +3607,10 @@ fn structure_names_whole(d: &Doc) -> (Option<String>, Option<String>) {
     (inorganic_name(d), None)
 }
 
-/// A metal complex whose ligands carry ferrocenyl groups, drawn as Fe²⁺ and two
-/// cyclopentadienide rings each: the complex named with the substituted rings as ferrocenyl,
-/// "bis{1-(ferrocenylmethyl)-3-…-1,3-dihydro-2H-imidazol-2-ylidene}chloridogold(I)".
-fn ferrocenyl_complex(d: &Doc) -> Option<String> {
-    let frags = d.fragments();
-    let fe: Vec<usize> = (0..frags.len()).filter(|&k| frags[k].len() == 1 && d.atoms[frags[k][0]].el == 26 && d.atoms[frags[k][0]].charge == 2).collect();
-    if fe.is_empty() {
-        return None;
-    }
-    let cp = |f: &Vec<usize>| f.len() == 5 && f.iter().all(|&i| d.atoms[i].el == 6) && f.iter().map(|&i| d.atoms[i].charge as i32).sum::<i32>() == -1;
-    let others: Vec<&Vec<usize>> = frags.iter().enumerate().filter(|(k, _)| !fe.contains(k)).map(|x| x.1).collect();
-    let plain = others.iter().filter(|f| cp(f)).count();
-    let rest: Vec<&&Vec<usize>> = others.iter().filter(|f| !cp(f)).collect();
-    let [main] = rest[..] else { return None };
-    if plain != fe.len() || !main.iter().any(|&i| crate::complex::is_metal(d.atoms[i].el)) {
-        return None;
-    }
-    let part = d.extract(&crate::doc::Selection { atoms: main.iter().copied().collect(), ..Default::default() });
-    // As many substituted rings as irons.
-    let rings = chem::sssr(&part).into_iter().filter(|r| r.len() == 5 && r.iter().all(|&i| part.atoms[i].el == 6) && r.iter().any(|&i| part.atoms[i].charge == -1)).count();
-    if rings != fe.len() {
-        return None;
-    }
-    let name = crate::iupac::with_ferrocene(|| crate::complex::complex_name(&part))?;
-    if !name.contains("ferrocen") {
-        return None;
-    }
-    let back = name_to_structure(&name)?;
-    same_structure(&formats::expand_labels(&back), &formats::expand_labels(d)).then_some(name)
-}
-
 fn structure_names_plain(d: &Doc) -> (Option<String>, Option<String>) {
-    if let Some(n) = ferrocenyl_complex(d) {
-        return (Some(n), None);
-    }
     // Metal complexes: additive names (before labels such as "NH3" lose their hydrogens).
     let complex = crate::complex::has_metal(d).then(|| crate::complex::complex_name(d));
     let d = formats::expand_labels(d);
-    if let Some(n) = ionic_ferrocene(&d) {
-        return (Some(n), None);
-    }
     if d.fragments().len() != 1 {
         return (None, None);
     }
@@ -3668,7 +3630,8 @@ fn structure_names_plain(d: &Doc) -> (Option<String>, Option<String>) {
     let trivial = trivial.and_then(|t| crate::aminoacid::usual(&d, t));
     // A monosaccharide drawn with its configuration: "D-glucose", "β-D-glucopyranose" (P-102).
     let trivial = crate::carbohydrate::usual(&d, iupac.as_deref(), trivial);
-    let trivial = trivial.or_else(|| (iupac.as_deref() == Some(crate::complex::FERROCENE)).then(|| "ferrocene".to_string()));
+    // (The name of a bare metallocene as a complex: "bis(η⁵-cyclopentadienyl)iron".)
+    let trivial = trivial.or_else(|| iupac.as_deref().and_then(crate::metallocene::additive));
     // A trivial name that is the systematic name itself ("benzene", "naphthalene") is shown once.
     let trivial = trivial.filter(|t| iupac.as_deref().is_none_or(|i| !i.eq_ignore_ascii_case(t)));
     (iupac, trivial)
@@ -3700,7 +3663,10 @@ fn systematic_full(d: &Doc) -> Option<String> {
     let thio_anion = || {
         let heavy = |e: u8| matches!(e, 16 | 34 | 52);
         let chalc = |e: u8| e == 8 || heavy(e);
-        let lone = d.fragments().len() == 1 && d.atoms.iter().filter(|a| a.charge != 0).count() == 1;
+        // (The charges inside a nitro group, an azide or an N-oxide are no charges of their own.)
+        let oxide = |i: usize| crate::iupac::paired_anion(d, i) || d.atoms[i].charge == 1 && d.neighbors(i).into_iter().any(|j| crate::iupac::paired_anion(d, j));
+        let own = |i: usize| if crate::smallacids::off() { d.atoms[i].charge != 0 } else { crate::iupac::own_charge(d, i) && !oxide(i) };
+        let lone = d.fragments().len() == 1 && (0..d.atoms.len()).filter(|&i| own(i)).count() == 1;
         let at_acid = (0..d.atoms.len()).any(|i| {
             d.atoms[i].charge == -1
                 && chalc(d.atoms[i].el)
@@ -3708,7 +3674,15 @@ fn systematic_full(d: &Doc) -> Option<String> {
         });
         (lone && at_acid).then(|| crate::salts::anion_name(d)).flatten().filter(|n| ["thioate", "selenoate", "telluroate"].iter().any(|e| n.ends_with(e)) && !n.contains(' '))
     };
+    // That of a half ester of dithiocarbonic acid and its kin, "O-ethyl carbonodithioate".
+    let half_ester = || {
+        let n = crate::thiocarbonic::ion_name(d)?;
+        let back = name_to_structure(&n)?;
+        let other = || crate::thiocarbonic::charge_moved(d).is_some_and(|u| same_structure(&back, &u));
+        (same_structure(&back, d) || other()).then_some(n)
+    };
     thio_anion()
+        .or_else(|| if crate::smallacids::off() { None } else { half_ester() })
         .or_else(|| crate::iupac::structure_to_name(d))
         .or_else(|| if d.atoms.iter().any(|a| a.isotope != 0) { None } else { hydrocarbon_name(d) })
         // A zwitterion drawn in a form the namer has no words for: one of its other forms.

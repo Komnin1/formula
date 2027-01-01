@@ -15,6 +15,9 @@ use crate::phosphorus::{bare, groups, split_words};
 use crate::polyol::Link;
 use crate::thiocarbonic::{checked, order};
 
+#[path = "dibasic.rs"]
+mod dibasic;
+
 /// The group that stands for the carbon group, and its word.
 const STAND_IN: &str = "bromomethyl";
 
@@ -297,8 +300,12 @@ fn unprimed(letter: &str) -> (&str, usize) {
     (l, letter[l.len()..].chars().map(|c| match c { '′' => 1, '″' => 2, _ => 3 }).sum())
 }
 
-/// The name of a compound with several groups of one noncarbon acid on one carbon group.
+/// The name of a compound with several groups of one acid on one carbon group.
 pub(crate) fn name(d: &Doc) -> Option<String> {
+    noncarbon_name(d).or_else(|| dibasic::name(d))
+}
+
+fn noncarbon_name(d: &Doc) -> Option<String> {
     if d.atoms.len() > 400 || crate::smallacids::off() || crate::iupac::names_a_unit() || d.atoms.iter().any(|a| a.isotope != 0 || a.radical != 0) || d.fragments().len() != 1 {
         return None;
     }
@@ -515,11 +522,18 @@ fn senior(d: &Doc, links: &[Link], set: &[usize], words: &Words) -> bool {
 /// The structure of such a name. The acid may have its groups inside its marks: "S,S′-methylene
 /// bis(O,O-diethyl phosphorodithioate)".
 pub(crate) fn structure(plain: &str) -> Option<Doc> {
+    if crate::smallacids::off() {
+        return None;
+    }
+    of_noncarbon_acids(plain).or_else(|| dibasic::structure(plain))
+}
+
+fn of_noncarbon_acids(plain: &str) -> Option<Doc> {
     // (Primes typed as apostrophes.)
     if plain.contains('\'') {
-        return structure(&plain.replace("''", "″").replace('\'', "′"));
+        return of_noncarbon_acids(&plain.replace("''", "″").replace('\'', "′"));
     }
-    if crate::smallacids::off() || !plain.ends_with([')', ']', '}']) && !plain.ends_with("ate") {
+    if !plain.ends_with([')', ']', '}']) && !plain.ends_with("ate") {
         return None;
     }
     // ("methylenediphosphonate" and "2-carbadiphosphate" are older words, P-106.3.)

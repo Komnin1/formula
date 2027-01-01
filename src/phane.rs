@@ -97,6 +97,7 @@ fn place(node: usize, at: &str, style: Style) -> Option<String> {
     for c in at.chars() {
         match c.to_digit(10) {
             Some(d) => out.push("⁰¹²³⁴⁵⁶⁷⁸⁹".chars().nth(d as usize)?),
+            None if c == '′' => out.push(c),
             None => out.push(crate::hetero::SUP_LETTERS.iter().find(|x| x.0 == c).map(|x| x.1).or("⁰¹²³⁴⁵⁶⁷⁸⁹".contains(c).then_some(c))?),
         }
     }
@@ -235,13 +236,23 @@ struct Parts {
     seats: Vec<Seat>,
 }
 
+/// How a skeleton's name says the number of its nodes: "tri", "tetra", "penta", "hepta" (P-26.2.1).
+pub(crate) fn numeral(n: usize) -> Option<String> {
+    Some(match n {
+        3 => "tri".to_string(),
+        4 => "tetra".to_string(),
+        _ => format!("{}a", STEMS.get(n).filter(|s| !s.is_empty())?),
+    })
+}
+
 /// The number a simplified skeleton's numeral stands for, with the "a" it ends in: "hepta" → 7,
 /// "tetradeca" → 14; the longest one the text ends with, and what stands before it.
 fn numerals(s: &str) -> Vec<(usize, &str)> {
     let mut out: Vec<(usize, &str)> = (3..=LARGEST)
         .filter_map(|n| {
             let stem = STEMS.get(n).filter(|x| !x.is_empty())?;
-            Some((n, s.strip_suffix('a')?.strip_suffix(*stem)?))
+            // (Also "cyclobutaphane", after the hydrocarbon.)
+            numeral(n).and_then(|w| s.strip_suffix(w.as_str())).or_else(|| s.strip_suffix('a')?.strip_suffix(*stem)).map(|h| (n, h))
         })
         .collect();
     out.sort_by_key(|x| x.1.len());
@@ -253,7 +264,7 @@ fn skeletons(s: &str) -> Vec<(Skeleton, &str)> {
     let mut out = Vec::new();
     for (n, head) in numerals(s) {
         if let Some(h) = head.strip_suffix("cyclo").filter(|h| !h.ends_with(|c: char| c.is_ascii_digit())) {
-            out.push((Skeleton { word: format!("cyclo{}a", STEMS[n]), nodes: n, bonds: (0..n).map(|k| (k, (k + 1) % n)).collect() }, h));
+            out.push((Skeleton { word: format!("cyclo{}", numeral(n).unwrap_or_default()), nodes: n, bonds: (0..n).map(|k| (k, (k + 1) % n)).collect() }, h));
         }
         if head.ends_with(')') {
             // "bicyclo(6.6.0)", "spiro(5.7)": the bracket, and the word before it.
@@ -267,7 +278,7 @@ fn skeletons(s: &str) -> Vec<(Skeleton, &str)> {
             let hydride = format!("{}{}ane", &head[from..], STEMS[n]);
             let Some(r) = crate::bridged::read(&hydride).into_iter().find(|r| r.start == 0 && r.end == hydride.len() && r.template.atoms.len() == n) else { continue };
             let bonds = r.template.bonds.iter().map(|&(a, b)| (a as usize, b as usize)).collect();
-            out.push((Skeleton { word: format!("{}{}a", &head[from..], STEMS[n]), nodes: n, bonds }, &s[..from]));
+            out.push((Skeleton { word: format!("{}{}", &head[from..], numeral(n).unwrap_or_default()), nodes: n, bonds }, &s[..from]));
         }
         // (The numeral of an open chain: "…benzenaheptaphane".)
         if head.ends_with('a') {
@@ -848,7 +859,8 @@ fn drawn_mancude(d: &Doc, own: &[usize]) -> bool {
 /// mancude ring whatever hydrogen the drawing gives it; a carbocycle or a von Baeyer system as
 /// its saturated hydrocarbon.
 fn amplificant(d: &Doc, own: &[usize]) -> Option<Amplificant> {
-    let mancude = drawn_mancude(d, own);
+    // (A metallocene counts as a mancude ring system: its rings are aromatic.)
+    let mancude = drawn_mancude(d, own) || own.iter().any(|&a| crate::metallocene::is_centre(d, a));
     let benzene = own.len() == 6 && own.iter().all(|&a| d.atoms[a].el == 6 && double_in(d, a, own));
     let mut bare = d.clone();
     for b in bare.bonds.iter_mut() {
@@ -931,14 +943,18 @@ pub(crate) fn name_cyclic(d: &Doc, atoms: &[usize], rings: &[Vec<usize>]) -> Opt
     if own.len() < 2 {
         return None;
     }
+    // (A metallocene is one ring system with its metal, which a large ring runs through.)
+    let ocenes: Vec<Vec<usize>> = atoms.iter().filter(|&&a| crate::metallocene::is_centre(d, a)).filter_map(|&a| Some(crate::metallocene::rings(d, a)?.into_iter().flatten().chain([a]).collect())).collect();
+    let in_ocene = |r: &[usize]| ocenes.iter().any(|o| r.iter().all(|a| o.contains(a)));
+    let through = |r: &[usize]| !in_ocene(r) && ocenes.iter().any(|o| r.iter().any(|a| o.contains(a)));
     // A ring with double bonds all round, by itself or in its ring system.
     let full: Vec<bool> = own.iter().map(|r| r.len() <= 8 && r.iter().all(|&a| d.atoms[a].el != 6 || double_in(d, a, atoms))).collect();
     let shared = |r: &[usize], s: &[usize]| r.iter().filter(|a| s.contains(a)).count();
     // The large rings: those that run through another ring by a path of three atoms or more.
     let large: Vec<bool> = (0..own.len())
-        .map(|i| (0..own.len()).any(|j| i != j && shared(own[i], own[j]) >= 3 && own[j].len() < own[i].len() && (own[i].len() > 8 || (full[j] && !full[i]))))
+        .map(|i| through(own[i]) || !in_ocene(own[i]) && (0..own.len()).any(|j| i != j && shared(own[i], own[j]) >= 3 && own[j].len() < own[i].len() && (own[i].len() > 8 || (full[j] && !full[i]))))
         .collect();
-    if !large.contains(&true) || !(0..own.len()).any(|j| !large[j] && full[j]) {
+    if !large.contains(&true) || ocenes.is_empty() && !(0..own.len()).any(|j| !large[j] && full[j]) {
         return None;
     }
     // The ring systems left without them.
@@ -1245,7 +1261,8 @@ fn cyclic_orders(n: usize, edges: &[(usize, usize, usize, usize)]) -> Option<(St
                 at
             })
             .collect();
-        return Some((t.name.strip_suffix("ne")?.to_string(), orders));
+        let word = t.name.strip_suffix("ne")?;
+        return Some((word.strip_suffix(&format!("{}a", STEMS[n])).and_then(|h| Some(format!("{h}{}", numeral(n)?))).unwrap_or_else(|| word.to_string()), orders));
     }
     let mut walk = vec![0usize];
     while walk.len() < n {
@@ -1262,7 +1279,7 @@ fn cyclic_orders(n: usize, edges: &[(usize, usize, usize, usize)]) -> Option<(St
             orders.push(at);
         }
     }
-    Some((format!("cyclo{}a", STEMS.get(n).filter(|s| !s.is_empty())?), orders))
+    Some((format!("cyclo{}", numeral(n)?), orders))
 }
 
 /// The two numberings of a row of nodes.

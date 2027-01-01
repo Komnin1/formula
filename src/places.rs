@@ -84,10 +84,16 @@ fn is_suffix(s: &str) -> bool {
     SUFFIX.iter().any(|w| s.starts_with(w)) && !s.starts_with("yl")
 }
 
+thread_local!(static BUSY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+
+/// Whether a name with the locants it had left out is being read.
+pub(crate) fn busy() -> bool {
+    BUSY.with(|b| b.get())
+}
+
 /// Reads the name with the locants it leaves out; none where it leaves none out. (Once for a
 /// name: the reader comes here again with the longer name, which has all it needs.)
 pub fn read_numbered<T>(name: &str, read: impl FnOnce(&str) -> Option<T>) -> Option<T> {
-    thread_local!(static BUSY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
     struct Done;
     impl Drop for Done {
         fn drop(&mut self) {
@@ -109,7 +115,8 @@ fn numbered(name: &str) -> Option<String> {
     let mut changed = false;
     // (The words are all in small letters, but a name may start with a capital.)
     let low = |s: &str| s.to_ascii_lowercase();
-    for (stem, at) in ONE_KIND {
+    // (And the metallocenes: "ferrocenecarboxylic acid".)
+    for (stem, at) in ONE_KIND.into_iter().chain(crate::metallocene::ALL.iter().map(|t| (t.name.trim_end_matches('e'), "1"))) {
         let mut from = 0;
         while let Some(i) = low(&out)[from..].find(stem).map(|i| i + from) {
             let end = i + stem.len();

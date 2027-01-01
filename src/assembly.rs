@@ -78,6 +78,17 @@ pub(crate) fn name_system(d: &Doc, a: &[usize], b: &[usize], ja: usize, jb: usiz
     name_system_as(d, a, b, ja, jb, true)
 }
 
+/// A number of the second component, whose own numbers are `locs`. The prime stands after the
+/// number and before a letter: "3′a" (P-28.2.3). A metallocene has a 1′ of its own, and the
+/// second one goes on from there: "1,1″-biferrocene", with a 1‴.
+fn second_number(l: &str, locs: &[String]) -> String {
+    if locs.iter().any(|x| x.contains('′')) {
+        return if l.contains('′') { l.replace('′', "‴") } else { format!("{l}″") };
+    }
+    let k = l.find(|c: char| !c.is_ascii_digit()).unwrap_or(l.len());
+    format!("{}′{}", &l[..k], &l[k..])
+}
+
 /// `strict`: the drawing's own hydrogens have to be the ones the name states. The reader builds
 /// its template from two rings drawn any way, and asks without.
 fn name_system_as(d: &Doc, a: &[usize], b: &[usize], ja: usize, jb: usize, strict: bool) -> Option<(&'static Template, Vec<Vec<usize>>)> {
@@ -124,11 +135,8 @@ fn name_system_as(d: &Doc, a: &[usize], b: &[usize], ja: usize, jb: usize, stric
         name_a.clone()
     };
     let n = locs_a.len();
-    // The prime stands after the number and before a letter: "3′a" (P-28.2.3).
-    let primed = |l: &str| -> String {
-        let k = l.find(|c: char| !c.is_ascii_digit()).unwrap_or(l.len());
-        format!("{}′{}", &l[..k], &l[k..])
-    };
+    let primed = |l: &str| second_number(l, locs_a);
+    let most = if locs_a.iter().any(|l| l.contains('′')) { 800 } else { 48 };
     let locants: Vec<String> = locs_a.iter().cloned().chain(locs_a.iter().map(|l| primed(l))).collect();
     // Every numbering the junction locants allow: the first component's atoms in its numbering
     // order, then the second's with primed locants. Where both junctions take the same locant
@@ -143,14 +151,14 @@ fn name_system_as(d: &Doc, a: &[usize], b: &[usize], ja: usize, jb: usize, stric
         for m0 in m0s.iter().filter(|m| at(m, j0, &lf)) {
             for m1 in m1s.iter().filter(|m| at(m, j1, &ls)) {
                 let whole: Vec<usize> = m0.iter().chain(m1.iter()).copied().collect();
-                if !cands.contains(&whole) && cands.len() < 400 {
+                if !cands.contains(&whole) && cands.len() < most.max(400) {
                     cands.push(whole);
                 }
             }
         }
     }
     let replaced = pa.replaced || pb.replaced;
-    let maps: Vec<Vec<usize>> = if replaced { low_heteroatoms(d, cands, &locants) } else { cands }.into_iter().take(48).collect();
+    let maps: Vec<Vec<usize>> = if replaced { low_heteroatoms(d, cands, &locants) } else { cands }.into_iter().take(most).collect();
     let whole = maps.first()?.clone();
     // The template: the atoms in that order, each component's own bonds and the junction.
     let els: Vec<u8> = whole.iter().map(|&i| d.atoms[i].el).collect();
@@ -1522,8 +1530,7 @@ fn built(cname: &str, l1: &str, l2: &str, dbl: bool, hetero: &[(String, u8)]) ->
     // ones: the groups of "2,2′-dichloro-5,5′-bipyridine" are beside the nitrogen atoms.
     let said = |x: usize| -> Option<String> {
         let l = &locs[mp.iter().position(|&y| y == x % n)?];
-        let k = l.find(|c: char| !c.is_ascii_digit()).unwrap_or(l.len());
-        Some(if x < n { l.clone() } else { format!("{}′{}", &l[..k], &l[k..]) })
+        Some(if x < n { l.clone() } else { second_number(l, &locs) })
     };
     let given: Vec<String> = orders.first()?.iter().map(|&x| said(x)).collect::<Option<_>>()?;
     let same = |w: &Vec<usize>| w.iter().enumerate().all(|(k, &x)| said(x).is_some_and(|l| l == tpl.atoms[k].1));

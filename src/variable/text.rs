@@ -240,7 +240,8 @@ pub fn from_variant(name: &str) -> Option<Said> {
         return None;
     }
     // ("diethylbenzylphosphonate" is an ester without its space.)
-    if LEFT.get() == 0 || crate::polyacid::numbered(&text) || crate::readmarks::one_word_ester(&text).is_some_and(|n| n.ends_with("phosphonate")) {
+    // (The places of a metallocene are on two rings, which one bond into a ring cannot show.)
+    if LEFT.get() == 0 || crate::metallocene::word_in(&text).is_some() || crate::polyacid::numbered(&text) || crate::readmarks::one_word_ester(&text).is_some_and(|n| n.ends_with("phosphonate")) {
         return None;
     }
     let said = told(&text).filter(|_| !says_it_all(&text));

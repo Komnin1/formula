@@ -225,8 +225,10 @@ common names and SMILES are read. Names are typed in English or Russian.
 
 **Names without a number.** "Chlorobenzoic acid" doesn't say where on the ring the chlorine is, so
 its bond is drawn ending inside the ring (see *Drawing*). In "chloroacetophenone" the chlorine may
-be on the ring or beside it. No one drawing shows both, and Formula asks for the number. In the
-name of a chain, always write the numbers: Formula draws "dibromobutane" as 1,1-dibromobutane.
+be on the ring or beside it. No one drawing shows both, and Formula asks for the number. It also
+asks where a chain leaves a choice: "dibromobutane", "hexenol", "ethyl methyl
+2-methylbutanedioate". Short names that everybody understands in one way are read: "bromobutane"
+is 1-bromobutane, "hexanediamine" has its amino groups at the two ends.
 
 **What is named.** Most organic structures, with bridged, caged and spiro rings and R/S and E/Z;
 common salts and inorganic compounds; complexes with one d-block metal, including those with

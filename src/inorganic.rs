@@ -117,6 +117,10 @@ pub const NAMES: &[(&str, &str)] = &[
 pub const READ: &[(&str, &str)] = &[
     ("stibine", "[SbH3]"),
     ("bismuthine", "[BiH3]"),
+    // (Given by `thioperoxy::small_acid`.)
+    ("sulfuroperoxoic acid", "OOS(=O)(=O)O"),
+    ("peroxynitric acid", "OO[N+](=O)[O-]"),
+    ("peroxynitrous acid", "OON=O"),
     // The older names of the acids of arsenic and antimony (P-67.1.1.1).
     ("arsenic acid", "O[As](=O)(O)O"),
     ("orthoarsenic acid", "O[As](=O)(O)O"),

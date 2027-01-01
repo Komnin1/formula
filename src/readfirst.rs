@@ -270,6 +270,12 @@ pub(crate) fn first(name: &str, reader: Reader) -> Option<First> {
     const WHOLE: &[(&str, &str)] = &[
         // Ethers of glycols, as they are sold.
         ("methoxypropanol", "1-methoxypropan-2-ol"),
+        // (The methyl groups are on silicon.)
+        ("hexamethylcyclotrisilazane", "2,2,4,4,6,6-hexamethyl-1,3,5,2,4,6-triazatrisilinane"),
+        ("octamethylcyclotetrasilazane", "2,2,4,4,6,6,8,8-octamethyl-1,3,5,7,2,4,6,8-tetrazatetrasilocane"),
+        // (With sulfur between its halves, as "thiodicarbonic acid" is used.)
+        ("thiodicarbonic dichloride", "2-thiodicarbonic dichloride"),
+        ("thiodicarbonyl dichloride", "2-thiodicarbonic dichloride"),
         ("ethoxypropanol", "1-ethoxypropan-2-ol"),
         ("propoxypropanol", "1-propoxypropan-2-ol"),
         ("butoxypropanol", "1-butoxypropan-2-ol"),
@@ -381,6 +387,14 @@ pub(crate) fn first(name: &str, reader: Reader) -> Option<First> {
         }
     }
     let mut now = plain.clone();
+    if let Some(d) = crate::everyday::protected(&plain, reader) {
+        return Some(First::Drawn(d));
+    }
+    // "N-methylthioacetamide", "Boc-methylamine", "ethylmethylcarbamic chloride".
+    let mut sure = false;
+    if let Some((n, only)) = crate::everyday::first(&now) {
+        (now, sure) = (n, only);
+    }
     if let Some(n) = on_ring_cation(&now) {
         now = n;
     }
@@ -397,7 +411,7 @@ pub(crate) fn first(name: &str, reader: Reader) -> Option<First> {
     if let Some(n) = crate::readusual::stated(&now) {
         now = n;
     }
-    (now != plain).then_some(First::Read(now))
+    (now != plain).then(|| if sure { First::Only(now) } else { First::Read(now) })
 }
 
 /// "(4-nitrobenzyl)pyridinium bromide", "phenacylpyridinium bromide": the one group is on the
@@ -575,7 +589,7 @@ fn phthalic(low: &str) -> Option<First> {
 /// Names whose groups have no certain place, which the reader would give one: "4-chloromethyl-
 /// benzene" may be 1-chloro-4-methylbenzene, "naphthaleneacetic acid" does not say where,
 /// "hexanone" is no aldehyde, "dimethylpropanamide" may have its groups on nitrogen or carbon.
-fn open_places(low: &str) -> bool {
+pub(crate) fn open_places(low: &str) -> bool {
     // One number before two words, of which either may be the group: only the benzene's own
     // other places tell ("1-chloro-4-methylbenzene").
     // ("2-nitro-4-chloromethylbenzene" the same way.)
@@ -601,6 +615,15 @@ fn open_places(low: &str) -> bool {
         }
     }
     false
+}
+
+/// Whether a name that nothing reads leaves out a number of a ring: "dibromoferrocene",
+/// "ferrocenedicarboxylic acid", "piperidinone", "4-methylcyclohexenone".
+pub(crate) fn open_ring(low: &str) -> bool {
+    if crate::metallocene::word_in(low).is_some() && !low.contains(|c: char| c.is_ascii_digit()) {
+        return ["1,1'-", "1'-", "1,2,3,4,5-"].iter().any(|at| crate::names::name_to_structure(&format!("{at}{low}")).is_some());
+    }
+    !low.starts_with("poly") && crate::readwords::PARENTS.iter().any(|r| r.2.len() > 1 && low.strip_suffix(r.0).is_some_and(|h| h.strip_suffix('-').is_none_or(|h| !h.ends_with(|c: char| c.is_ascii_digit()))))
 }
 
 /// Groups that stand on the acetyl group they are written with: "chloroacetylamino" is
@@ -1088,7 +1111,8 @@ fn deuterio(name: &str, reader: Reader) -> Option<First> {
     }
     let (word, el) = [("fluoro", 9u8), ("chloro", 17), ("bromo", 35), ("iodo", 53)].into_iter().find(|w| !low.contains(&w.0[..w.0.len() - 1]))?;
     let twin = name.replace("deuterio", word).replace("Deuterio", word);
-    let mut d = formats::expand_labels(&reader(&twin).or_else(|| crate::readmore::read(&twin, reader))?);
+    // (Without a number they are on the first atom, as "(²H₃)ethane" has them.)
+    let mut d = formats::expand_labels(&crate::iupac::with_first_places(|| reader(&twin).or_else(|| crate::readmore::read(&twin, reader)))?);
     let before = crate::cip::descriptors(&d);
     for a in &mut d.atoms {
         if a.el == el {

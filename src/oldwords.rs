@@ -207,6 +207,10 @@ fn counted_metal(_: &str, low: &str) -> Option<String> {
     if matches!(metal, "calcium" | "magnesium") && acid == "phosphate" {
         return Some(format!("{}{water}", ["".to_string(), format!("{metal} bis(dihydrogen phosphate)"), format!("{metal} hydrogen phosphate"), format!("tri{metal} bis(phosphate)")][n]));
     }
+    // ("monosodium citrate" has its rule.)
+    if METALS.contains(&metal) && acid == "citrate" && basic(words.last()?).is_some() {
+        return Some(format!("{}{metal} {}citrate{water}", ["", "", "di", "tri"][n], ["", "dihydrogen ", "hydrogen ", ""][n]));
+    }
     if !METALS.contains(&metal) || !ACIDS.contains(&acid) {
         return None;
     }
@@ -1119,13 +1123,52 @@ pub(crate) fn first(name: &str) -> Option<String> {
             return Some(n);
         }
     }
-    oxalo_acid(name, &low).or_else(|| iminium(name, &low)).or_else(|| acyloxy_iodo(name, &low)).or_else(|| iodoarene(name, &low)).or_else(|| joined_esters(&low)).or_else(|| two_on_sulfamate(&low))
+    oxalo_acid(name, &low).or_else(|| thiocarbonyl(name, &low)).or_else(|| iminium(name, &low)).or_else(|| acyloxy_iodo(name, &low)).or_else(|| iodoarene(name, &low)).or_else(|| joined_esters(&low)).or_else(|| two_on_sulfamate(&low))
         .or_else(|| propylene_oxide(&low))
         .or_else(|| two_hydroxamic(&low))
         .or_else(|| aryl_ketone(name, &low))
         .or_else(|| lettered_azines(name, &low))
         // ("Ethyl phenylsulfamate"; one word alone may be the ester as well.)
         .or_else(|| sulfamic(name, &low).filter(|_| name.contains(' ') && !low.starts_with(|c: char| c == '(' || c == '[')))
+}
+
+/// "(Ethoxythiocarbonyl)thio", "dimethylaminothiocarbonyl", "[(ethylthio)thiocarbonyl]thio": behind
+/// an oxygen, nitrogen or sulfur atom the group is C=S. ("Ethylthiocarbonyl" is EtS–CO–.)
+fn thiocarbonyl(name: &str, low: &str) -> Option<String> {
+    const OLD: &str = "thiocarbonyl";
+    if !low.contains(OLD) || name.len() != low.len() {
+        return None;
+    }
+    let hetero = |t: &str| ["oxy", "amino", "anilino", "thio", "sulfanyl", "morpholino", "piperidino"].iter().any(|e| t.ends_with(e));
+    let mut out = String::new();
+    let mut from = 0;
+    while let Some(k) = low[from..].find(OLD).map(|k| k + from) {
+        let before = &low[..k];
+        let group = if before.ends_with([')', ']', '}']) {
+            let mut depth = 0;
+            before.char_indices().rev().find(|&(_, c)| {
+                depth += match c { ')' | ']' | '}' => 1, '(' | '[' | '{' => -1, _ => 0 };
+                depth == 0
+            }).map(|(i, _)| before[i + 1..].trim_end_matches([')', ']', '}']))
+        } else {
+            Some(before)
+        };
+        out += &name[from..k];
+        from = k + OLD.len();
+        if !group.is_some_and(hetero) {
+            out += &name[k..from];
+            continue;
+        }
+        out += "carbonothioyl";
+        // "(ethoxycarbonothioylthio)" as "((ethoxycarbonothioyl)thio)".
+        if low[from..].starts_with("thio") || low[from..].starts_with("sulfanyl") {
+            let start = out.rfind(['(', '[', '{']).filter(|&i| !out[i..].contains([')', ']', '}']))?;
+            out.insert(start + 1, '(');
+            out.push(')');
+        }
+    }
+    out += &name[from..];
+    (out != name).then_some(out)
 }
 
 /// "Diphenylthiophosphinic acid", "phenylthiophosphonic dichloride", "O,O-diethyl

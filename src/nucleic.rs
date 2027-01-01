@@ -320,7 +320,7 @@ fn by_atoms(acid: &str) -> Option<String> {
 /// The structure a lower-cased name built on a nucleoside or on glycerophosphoric acid stands
 /// for.
 pub(crate) fn structure(plain: &str) -> Option<Doc> {
-    let smi = nucleotide(plain).or_else(|| phospholipid(plain))?;
+    let smi = nucleotide(plain).or_else(|| phospholipid(plain)).or_else(|| glyceride(plain))?;
     formats::parse_smiles(&smi).ok()
 }
 
@@ -527,15 +527,90 @@ pub(crate) fn abbreviated(name: &str) -> Option<Doc> {
     formats::parse_smiles(&assembled(&p, stem)?).ok()
 }
 
+/// A group on an oxygen atom of glycerol, `None` inside where the word says a hydroxy group.
+fn on_glycerol(t: &str) -> Option<Option<String>> {
+    let t = t.trim_matches('-');
+    let t = t.strip_prefix("o-").unwrap_or(t);
+    if matches!(t, "hydroxy" | "lyso") {
+        return Some(None);
+    }
+    const ACIDS: &[(&str, &str)] = &[
+        ("palmitoyl", "C(=O)CCCCCCCCCCCCCCC"),
+        ("stearoyl", "C(=O)CCCCCCCCCCCCCCCCC"),
+        ("myristoyl", "C(=O)CCCCCCCCCCCCC"),
+        ("lauroyl", "C(=O)CCCCCCCCCCC"),
+        ("oleoyl", "C(=O)CCCCCCC/C=C\\CCCCCCCC"),
+        ("linoleoyl", "C(=O)CCCCCCC/C=C\\C/C=C\\CCCCC"),
+        ("linolenoyl", "C(=O)CCCCCCC/C=C\\C/C=C\\C/C=C\\CC"),
+        ("arachidonoyl", "C(=O)CCC/C=C\\C/C=C\\C/C=C\\C/C=C\\CCCCC"),
+        ("docosahexaenoyl", "C(=O)CC/C=C\\C/C=C\\C/C=C\\C/C=C\\C/C=C\\C/C=C\\CC"),
+        ("palmitoleoyl", "C(=O)CCCCCCC/C=C\\CCCCCC"),
+        ("veratroyl", "C(=O)c1ccc(OC)c(OC)c1"),
+    ];
+    if let Some(x) = ACIDS.iter().find(|x| x.0 == t) {
+        return Some(Some(x.1.to_string()));
+    }
+    group(t).filter(|g| g.starts_with('C') || g.starts_with('c')).map(Some)
+}
+
+/// "1,2-dipalmitoyl-sn-glycerol", "1-palmitoyl-2-oleoyl-3-stearoylglycerol", "2-oleoylglycerol",
+/// "trioleoylglycerol".
+fn glyceride(plain: &str) -> Option<String> {
+    if crate::smallacids::off() {
+        return None;
+    }
+    let head = plain.strip_suffix("glycerol")?;
+    let (head, sn) = match head.strip_suffix("-sn-") {
+        Some(h) => (h, true),
+        None => (head.strip_suffix("-rac-").unwrap_or(head).trim_end_matches('-'), false),
+    };
+    let mut rest = head.strip_prefix("rac-").unwrap_or(head);
+    let mut on: [Option<String>; 3] = [None, None, None];
+    if let Some(r) = rest.strip_prefix("tri") {
+        let g = on_glycerol(r)??;
+        on = [Some(g.clone()), Some(g.clone()), Some(g)];
+        rest = "";
+    } else if !rest.starts_with(['1', '2', '3']) {
+        return None;
+    }
+    let mut taken = [false; 3];
+    while !rest.is_empty() {
+        let (at, text) = rest.split_once('-')?;
+        let at: Vec<usize> = at.split(',').map(|n| ["1", "2", "3"].iter().position(|x| *x == n)).collect::<Option<_>>()?;
+        // The next group begins with the number of its place.
+        let next = (1..=3).filter_map(|n| [format!("-{n}-"), format!("-{n},")].iter().filter_map(|w| crate::readwords::outside(text, &[w.as_str()])).min()).min();
+        let (word, after) = next.map_or((text, ""), |j| (&text[..j], &text[j + 1..]));
+        let word = match at.len() {
+            1 => word.strip_prefix("mono").unwrap_or(word),
+            2 => word.strip_prefix("bis").or_else(|| word.strip_prefix("di"))?,
+            _ => word.strip_prefix("tris").or_else(|| word.strip_prefix("tri"))?,
+        };
+        let g = on_glycerol(word)?;
+        for &k in &at {
+            if std::mem::replace(&mut taken[k], true) {
+                return None;
+            }
+            on[k] = g.clone();
+        }
+        rest = after;
+    }
+    if on.iter().all(|g| g.is_none()) {
+        return None;
+    }
+    let o = |g: &Option<String>| g.as_ref().map_or("O".to_string(), |g| format!("O({g})"));
+    let centre = if sn { "[C@H]" } else { "C" };
+    Some(format!("{}C{centre}(C{}){}", o(&on[0]), o(&on[2]), o(&on[1])))
+}
+
 /// "1-palmitoyl-2-oleoyl-sn-glycero-3-phosphocholine", "sn-glycero-3-phosphoethanolamine".
 fn phospholipid(plain: &str) -> Option<String> {
-    let k = plain.rfind("glycero-3-phospho")?;
-    let end = match &plain[k + 17..] {
-        "choline" => "([O-])OCC[N+](C)(C)C",
-        "ethanolamine" => "([O-])OCC[NH3+]",
-        "serine" | "-l-serine" => "([O-])OC[C@H]([NH3+])C(=O)[O-]",
-        "glycerol" => "(O)OCC(O)CO",
-        "ric acid" | "phate" | "ate" => "(O)O",
+    let k = plain.rfind("glycero-3-phosph")?;
+    let end = match &plain[k + 16..] {
+        "ocholine" => "([O-])OCC[N+](C)(C)C",
+        "oethanolamine" => "([O-])OCC[NH3+]",
+        "oserine" | "o-l-serine" => "([O-])OC[C@H]([NH3+])C(=O)[O-]",
+        "oglycerol" | "o-(1′-rac-glycerol)" => "(O)OCC(O)CO",
+        "oric acid" | "ate" | "atidic acid" => "(O)O",
         _ => return None,
     };
     let head = &plain[..k];
@@ -546,27 +621,7 @@ fn phospholipid(plain: &str) -> Option<String> {
     let head = head.trim_end_matches('-');
     let mut on: [Option<String>; 2] = [None, None];
     // The groups with their places: "1,2-dipalmitoyl", "1-o-hexadecyl-2-acetyl".
-    let acyl = |t: &str| -> Option<Option<String>> {
-        let t = t.trim_matches('-');
-        let t = t.strip_prefix("o-").unwrap_or(t);
-        if matches!(t, "hydroxy" | "lyso") {
-            return Some(None);
-        }
-        const ACIDS: &[(&str, &str)] = &[
-            ("palmitoyl", "C(=O)CCCCCCCCCCCCCCC"),
-            ("stearoyl", "C(=O)CCCCCCCCCCCCCCCCC"),
-            ("myristoyl", "C(=O)CCCCCCCCCCCCC"),
-            ("lauroyl", "C(=O)CCCCCCCCCCC"),
-            ("oleoyl", "C(=O)CCCCCCC/C=C\\CCCCCCCC"),
-            ("linoleoyl", "C(=O)CCCCCCC/C=C\\C/C=C\\CCCCC"),
-            ("palmitoleoyl", "C(=O)CCCCCCC/C=C\\CCCCCC"),
-            ("veratroyl", "C(=O)c1ccc(OC)c(OC)c1"),
-        ];
-        if let Some(x) = ACIDS.iter().find(|x| x.0 == t) {
-            return Some(Some(x.1.to_string()));
-        }
-        group(t).filter(|g| g.starts_with('C') || g.starts_with('c')).map(Some)
-    };
+    let acyl = on_glycerol;
     if let Some(r) = head.strip_prefix("1,2-") {
         let r = r.strip_prefix("bis").or_else(|| r.strip_prefix("di"))?;
         let g = acyl(r)?;

@@ -234,7 +234,7 @@ pub(crate) fn split(s: &str) -> Option<(&str, &'static str)> {
     let word = URONIUMS.iter().map(|w| w.0).chain(["guanidinium"]).find(|w| s.ends_with(w))?;
     let head = &s[..s.len() - word.len()];
     // (Not the "di" of a name with two of them.)
-    let group = ["yl", "nitro", "nitroso", "cyano", "amino", "oxy", "fluoro", "chloro", "bromo", "iodo", "ylidene"].iter().any(|e| head.ends_with(e));
+    let group = ["yl", "nitro", "nitroso", "cyano", "amino", "oxy", "fluoro", "chloro", "bromo", "iodo", "astato", "ylidene"].iter().any(|e| head.ends_with(e));
     (group || !head.ends_with(|c: char| c.is_ascii_alphabetic())).then_some((head, word))
 }
 

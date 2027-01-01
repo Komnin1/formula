@@ -204,10 +204,9 @@ fn acid<const L: usize>(ate: &str) -> Option<String> {
 /// "iron(III)" → "鉄(III)".
 fn cation<const L: usize>(w: &str) -> Option<String> {
     let (name, state) = w.find('(').map_or((w, ""), |k| w.split_at(k));
-    if !state.chars().all(|c| "()0IVX".contains(c)) {
-        return None;
-    }
-    find::<L>("elements", name).map(|e| format!("{e}{state}"))
+    let bare = if state.chars().all(|c| "()0IVX".contains(c)) { find::<L>("elements", name).map(|e| format!("{e}{state}")) } else { None };
+    // (A complex too: "テトラアンミン銅(II)".)
+    bare.or_else(|| complex::<L>(w).filter(|_| w.ends_with(')') && !w[..w.rfind('(').unwrap_or(0)].ends_with("ate")))
 }
 
 /// The negative part of a salt, and whether it comes first as an acid does ("酢酸ナトリウム") or
@@ -389,6 +388,10 @@ fn class<const L: usize>(words: &[&str]) -> Option<String> {
     let two_acids = a.ends_with("ylene") && b.ends_with("ate") && ["di", "bis("].iter().any(|m| b.starts_with(m));
     if !a.trim_end_matches([')', ']', '}']).ends_with("yl") && !two_acids {
         return None;
+    }
+    // "硝酸エチル", "亜硝酸エチル": the acid's word is an anion of the table.
+    if matches!(b, "nitrate" | "nitrite") {
+        return Some(format!("{}{space}{first}", find::<L>("anions", b)?));
     }
     if b.ends_with("ate") {
         return Some(format!("{}{space}{first}", acid::<L>(b)?));

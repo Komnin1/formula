@@ -26,7 +26,7 @@ pub(crate) fn read_as(name: &str, reader: Reader) -> Option<(Doc, String)> {
     if start.len() > 600 || !start.chars().any(|c| c.is_ascii_alphabetic()) {
         return None;
     }
-    if let Some(d) = crate::readusual::drawn(&start, reader) {
+    if let Some(d) = crate::readusual::drawn(&start, reader).or_else(|| crate::everyday::drawn(&start, reader)) {
         return Some((d, String::new()));
     }
     let mut seen = ways(name);
@@ -38,7 +38,7 @@ pub(crate) fn read_as(name: &str, reader: Reader) -> Option<(Doc, String)> {
         return Some((d, now));
     }
     if now != start {
-        if let Some(d) = crate::readusual::drawn(&now, reader) {
+        if let Some(d) = crate::readusual::drawn(&now, reader).or_else(|| crate::everyday::drawn(&now, reader)) {
             return Some((d, String::new()));
         }
     }
@@ -64,7 +64,11 @@ type Rule = fn(&str) -> Option<String>;
 
 /// The rules in the order they are tried: the whole name first, then its words.
 const RULES: &[Rule] = &[
+    crate::everyday::index_diester,
     inverted,
+    |n| by_word(n, number_before_letter),
+    number_before_ester,
+    needless_prime,
     crate::readusual::whole,
     crate::oldwords::said,
     crate::readorder::number_last,
@@ -84,6 +88,7 @@ const RULES: &[Rule] = &[
     |n| by_word(n, greek_methyl),
     |n| by_word(n, crate::readorder::greek_chain),
     |n| by_word(n, crate::readusual::benzenes),
+    |n| by_word(n, filled_hydride),
     |n| by_word(n, benzene_last),
     |n| by_word(n, conjunctive),
     |n| by_word(n, cas_order),
@@ -112,6 +117,7 @@ const RULES: &[Rule] = &[
     |n| by_word(n, phosphonic),
     crate::oldpairs::unmarked_group,
     crate::oldpairs::numbers_in_biphenyl,
+    crate::everyday::said,
 ];
 
 /// The name with its marks as this module looks for them: hyphens and primes in one form,
@@ -363,8 +369,8 @@ pub(crate) fn single(p: &Part) -> Option<String> {
 }
 
 /// Groups whose name is one word with one meaning, whatever stands beside it.
-const SIMPLE: &[&str] = &[
-    "fluoro", "chloro", "bromo", "iodo", "nitro", "nitroso", "cyano", "azido", "amino", "hydroxy", "mercapto", "sulfanyl", "formyl", "acetyl", "carboxy", "sulfo", "methyl", "ethyl",
+pub(crate) const SIMPLE: &[&str] = &[
+    "fluoro", "chloro", "bromo", "iodo", "astato", "nitro", "nitroso", "cyano", "azido", "amino", "hydroxy", "mercapto", "sulfanyl", "formyl", "acetyl", "carboxy", "sulfo", "methyl", "ethyl",
     "propyl", "isopropyl", "butyl", "isobutyl", "sec-butyl", "tert-butyl", "t-butyl", "n-propyl", "n-butyl", "pentyl", "n-pentyl", "hexyl", "n-hexyl", "heptyl", "octyl", "n-octyl", "nonyl",
     "decyl", "dodecyl", "cyclopropyl", "cyclopentyl", "cyclohexyl", "phenyl", "benzyl", "vinyl", "ethenyl", "ethynyl", "allyl", "methoxy", "ethoxy", "propoxy", "isopropoxy", "butoxy",
     "tert-butoxy", "phenoxy", "benzyloxy", "acetoxy", "acetamido", "benzamido", "benzoyl", "carbamoyl", "sulfamoyl", "isocyanato", "isothiocyanato", "boronato", "borono", "phosphono",
@@ -418,6 +424,137 @@ pub(crate) fn numbered_letter(w: &str) -> Option<String> {
     (!OWN.iter().any(|o| low[low.len() - rest.len()..].starts_with(o)) && !numbered).then(|| format!("{letter}-{rest}"))
 }
 
+/// "4-N-ethyl-2-N-methyl-1,3,5-triazine-2,4-diamine": the number of the amine before the letter of
+/// its nitrogen atom, "N4-ethyl-N2-methyl…". Only where the name ends in groups with such an atom
+/// and has the number there, unlike "4-N-methylaminobenzoic acid".
+fn number_before_letter(w: &str) -> Option<String> {
+    const ENDS: [&str; 10] = ["amine", "triamine", "amide", "thioamide", "imidamide", "hydrazide", "imine", "aminium", "sulfonamide", "amidine"];
+    if !ENDS.iter().any(|e| w.ends_with(e)) {
+        return None;
+    }
+    // The numbers of the last suffix: "…-2,4-diamine".
+    let cut = w.rfind(|c: char| c.is_ascii_digit())?;
+    let list = w[..=cut].rsplit(|c: char| !c.is_ascii_digit() && !matches!(c, ',' | '\'' | '′')).next()?;
+    let places: Vec<&str> = list.split(',').collect();
+    let mut out = String::new();
+    let mut rest = w;
+    let mut changed = false;
+    while !rest.is_empty() {
+        let at_start = out.is_empty() || out.ends_with(['-', ',', '(', '[', '{']);
+        let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+        let found = (at_start && !digits.is_empty()).then(|| rest[digits.len()..].strip_prefix("-N")).flatten().and_then(|r| {
+            let after = r.trim_start_matches(['\'', '′', '″', '‴']);
+            (after.starts_with(['-', ',']) && places.contains(&digits.as_str())).then(|| (&r[..r.len() - after.len()], after))
+        });
+        match found {
+            Some((primes, after)) => {
+                out.push_str(&format!("N{primes}{digits}"));
+                rest = after;
+                changed = true;
+            }
+            None => {
+                let n = if digits.is_empty() { rest.chars().next()?.len_utf8() } else { digits.len() };
+                out.push_str(&rest[..n]);
+                rest = &rest[n..];
+            }
+        }
+    }
+    changed.then_some(out)
+}
+
+/// "N1,N′4-dihydroxybenzene-1,4-dicarboximidic acid", also with raised numbers: a prime that tells
+/// nothing, since each of the two groups has one nitrogen atom and a number of its own.
+fn needless_prime(name: &str) -> Option<String> {
+    let low = name.to_lowercase();
+    let one = ["amine", "amide", "imidic acid", "imidothioic acid"].iter().any(|e| low.ends_with(e)) && !["imidamide", "hydrazonamide"].iter().any(|e| low.ends_with(e));
+    if !one || !name.contains(['\'', '′']) {
+        return None;
+    }
+    let cut = name.rfind(|c: char| c.is_ascii_digit())?;
+    let list = name[..=cut].rsplit(|c: char| !c.is_ascii_digit() && c != ',').next()?;
+    let places: Vec<&str> = list.split(',').collect();
+    if places.len() < 2 || (1..places.len()).any(|i| places[..i].contains(&places[i])) {
+        return None;
+    }
+    let mut out = name.to_string();
+    for p in places {
+        for at in [p.to_string(), p.parse::<u16>().map(crate::elements::superscript_number).unwrap_or_default()] {
+            for prime in ['\'', '′'] {
+                for end in [',', '-'] {
+                    out = out.replace(&format!("N{prime}{at}{end}"), &format!("N{at}{end}"));
+                }
+            }
+        }
+    }
+    (out != name).then_some(out)
+}
+
+/// "3-O-methyl 5-O-propan-2-yl …pyridine-3,5-dicarboxylate": the number of the acid group before
+/// the letter of its ester's atom. Oxygen needs no letter ("3-methyl 5-(propan-2-yl)"), sulfur
+/// stands before its number ("S1-methyl").
+fn number_before_ester(name: &str) -> Option<String> {
+    let ws = words(name);
+    let (acid, groups) = ws.split_last()?;
+    if groups.is_empty() || !["ate", "ate)", "ite"].iter().any(|e| acid.ends_with(e)) {
+        return None;
+    }
+    let mut changed = false;
+    let mut out: Vec<String> = Vec::new();
+    for w in groups {
+        // The places, "1-O" or "1-O,4-O", and the group after them.
+        let mut rest: &str = w;
+        let mut at: Vec<(String, &str)> = Vec::new();
+        loop {
+            let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+            let Some(r) = rest[digits.len()..].strip_prefix('-').filter(|_| !digits.is_empty()) else { break };
+            let Some(el) = ["O", "Se", "S", "Te"].into_iter().find(|e| r.strip_prefix(*e).is_some_and(|t| t.starts_with(['-', ',']))) else { break };
+            at.push((digits, el));
+            rest = &r[el.len() + 1..];
+            if r[el.len()..].starts_with('-') {
+                break;
+            }
+        }
+        if at.is_empty() || rest.is_empty() {
+            out.push(w.to_string());
+            continue;
+        }
+        changed = true;
+        let places: Vec<String> = at.iter().map(|(n, el)| if *el == "O" { n.clone() } else { format!("{el}{n}") }).collect();
+        let group = if rest.starts_with(|c: char| c.is_ascii_digit()) { format!("({rest})") } else { rest.to_string() };
+        out.push(format!("{}-{group}", places.join(",")));
+    }
+    out.push(acid.to_string());
+    changed.then(|| out.join(" "))
+}
+
+/// "1,3-dichlorotetrabutyldistannoxane": the last groups of a disiloxane or a disilane have no
+/// numbers because they fill all the places that are left.
+fn filled_hydride(w: &str) -> Option<String> {
+    const HYDRIDES: [(&str, &[usize]); 8] = [
+        ("disiloxane", &[1, 1, 1, 3, 3, 3]), ("digermoxane", &[1, 1, 1, 3, 3, 3]), ("distannoxane", &[1, 1, 1, 3, 3, 3]), ("disilane", &[1, 1, 1, 2, 2, 2]), ("digermane", &[1, 1, 1, 2, 2, 2]), ("distannane", &[1, 1, 1, 2, 2, 2]),
+        ("trisiloxane", &[1, 1, 1, 3, 3, 5, 5, 5]), ("trisilane", &[1, 1, 1, 2, 2, 3, 3, 3]),
+    ];
+    let low = w.to_ascii_lowercase();
+    let (hydride, places) = HYDRIDES.iter().find(|h| low.ends_with(h.0))?;
+    let mut ps = parts(low.strip_suffix(hydride)?)?;
+    let last = ps.pop()?;
+    let numbers = |p: &Part| p.at.iter().map(|l| l.parse().ok()).collect::<Option<Vec<usize>>>();
+    let mut free = places.to_vec();
+    for l in ps.iter().chain([&last]).map(numbers).collect::<Option<Vec<_>>>()?.concat() {
+        let k = free.iter().position(|f| *f == l)?;
+        free.remove(k);
+    }
+    let times = crate::rules::MULT.get(free.len()).filter(|t| t.len() > 1)?;
+    let (own, rest) = SIMPLE.iter().find_map(|g| last.group.strip_suffix(g)?.strip_suffix(times).map(|h| (h.trim_end_matches('-'), *g)))?;
+    if last.at.is_empty() || own.is_empty() || single(&Part { at: last.at.clone(), group: own.to_string() }).is_none_or(|g| !SIMPLE.contains(&g.as_str())) {
+        return None;
+    }
+    let at: Vec<String> = free.iter().map(|f| f.to_string()).collect();
+    ps.push(Part { at: last.at, group: own.to_string() });
+    ps.push(Part { at, group: format!("{times}{rest}") });
+    Some(format!("{}{hydride}", joined(&ps)))
+}
+
 /// Two groups on benzene of which only the first has a number: the last one is at 1.
 /// "4-chloronitrobenzene" → "1-nitro-4-chlorobenzene", "2,4-dinitrofluorobenzene",
 /// "p-bromoiodobenzene". Only where the last group is one that nothing can stand on: in
@@ -428,7 +565,7 @@ fn benzene_last(w: &str) -> Option<String> {
     let low = w.to_ascii_lowercase();
     let head = low.strip_suffix("benzene")?;
     const LAST: &[&str] = &[
-        "(trifluoromethyl)", "(trifluoromethoxy)", "trifluoromethyl", "trifluoromethoxy", "isothiocyanato", "isocyanato", "nitroso", "nitro", "cyano", "azido", "fluoro", "chloro", "bromo", "iodo",
+        "(trifluoromethyl)", "(trifluoromethoxy)", "trifluoromethyl", "trifluoromethoxy", "isothiocyanato", "isocyanato", "nitroso", "nitro", "cyano", "azido", "fluoro", "chloro", "bromo", "iodo", "astato",
     ];
     let mut ps = parts(head)?;
     let last = ps.last()?.clone();
@@ -963,6 +1100,10 @@ fn chain_yl(name: &str) -> Option<String> {
         let Some(front) = text[..text.len() - stem.len()].strip_suffix('-') else { continue };
         let groups = front.trim_end_matches(|c: char| c.is_ascii_digit());
         let Some(at) = front[groups.len()..].parse::<usize>().ok().filter(|at| (1..*n).contains(at)) else { continue };
+        // ("1-ethyl dihydrogen citrate": one of its three acid groups.)
+        if word && at == 1 && low.contains("hydrogen ") && ["citrate", "tricarboxylate", "dioate"].iter().any(|e| low.ends_with(e)) {
+            continue;
+        }
         let chain = format!("{stem}an-{at}-yl");
         let new = match groups.strip_suffix('-') {
             None if groups.is_empty() => chain,
@@ -1896,7 +2037,7 @@ fn groups_of_word(word: &str) -> usize {
 /// An index name with the parent first (CAS): "Benzene, 1-chloro-4-nitro-", "Acetic acid,
 /// chloro-, ethyl ester", "Ethanamine, N,N-diethyl-, hydrochloride (1:1)". The prefixes go
 /// back before the parent, and what follows them after it.
-fn inverted(name: &str) -> Option<String> {
+pub(crate) fn inverted(name: &str) -> Option<String> {
     let low = name.to_ascii_lowercase();
     let mut items: Vec<&str> = Vec::new();
     let mut depth = 0i32;

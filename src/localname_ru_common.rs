@@ -90,4 +90,6 @@ pub const COMMON: &[(&str, &str)] = &[
     ("camphor", "камфора"), ("carvone", "карвон"), ("eugenol", "эвгенол"), ("thymol", "тимол"), ("carvacrol", "карвакрол"),
     ("cinnamaldehyde", "коричный альдегид"), ("coumarin", "кумарин"), ("safrole", "сафрол"), ("anethole", "анетол"), ("alpha-pinene", "α-пинен"),
     ("curcumin", "куркумин"), ("resveratrol", "ресвератрол"), ("quercetin", "кверцетин"), ("ferrocene", "ферроцен"),
+    ("ruthenocene", "рутеноцен"), ("osmocene", "осмоцен"), ("nickelocene", "никелоцен"), ("cobaltocene", "кобальтоцен"), ("chromocene", "хромоцен"), ("vanadocene", "ванадоцен"),
+   
 ];

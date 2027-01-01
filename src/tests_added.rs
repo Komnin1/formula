@@ -326,7 +326,7 @@ fn names_of_carbothiohydrazides_and_sulfamates_read_back() {
     for (smi, want) in [
         ("CNS(=O)(=O)OCC(=O)Nc1cccc(C(N)=O)c1", "2-(3-carbamoylanilino)-2-oxoethyl N-methylsulfamate"),
         ("Cc1cccc(NCCOS(N)(=O)=O)c1", "2-(3-methylanilino)ethyl sulfamate"),
-        ("c1ccccc1NNC(=S)N=Nc1ccccc1", "(1Ξ)-N′,2-diphenyldiazene-1-carbothiohydrazide"),
+        ("c1ccccc1NNC(=S)N=Nc1ccccc1", "(1Ξ)-N′,2-diphenyldiazenecarbothiohydrazide"),
         ("CC(C)=NNC(=S)NNc1ccccc1", "N′-phenyl-2-(propan-2-ylidene)hydrazine-1-carbothiohydrazide"),
         ("c1ccccc1/C=N/NC(=S)N/N=C/c1ccco1", "(2E)-N′-[(E)-benzylidene]-2-[(furan-2-yl)methylidene]hydrazine-1-carbothiohydrazide"),
     ] {
@@ -497,11 +497,78 @@ fn small_names_of_imines_and_hydrazines() {
         ("FNN=[SiH2]", "fluoro(silylidene)hydrazine"),
         ("O=C=NN(C)[N+](=O)[O-]", "isocyanato(methyl)nitramide"),
         ("N#CO[Si](O)(O)O", "cyanatosilicic acid"),
-        ("N=NC(=O)NNCC(=O)O", "(diazenecarbohydrazido)acetic acid"),
+        ("N=NC(=O)NNCC(=O)O", "[(Ξ)-diazenecarbohydrazido]acetic acid"),
     ] {
         let d = drawn(smiles);
         assert_eq!(structure_names(&d).0.as_deref(), Some(name), "{smiles}");
         let back = name_to_drawing(name).unwrap_or_else(|| panic!("{name} is not read"));
         assert!(crate::names::same_structure(&crate::formats::expand_labels(&back), &d), "{name} reads as another structure");
     }
+}
+
+/// A metallocene is one ring system with its metal (P-69.2.7): suffixes and prefixes on it, a
+/// group of it, two of them, and larger names with it. The drawing shows the ions.
+#[test]
+fn metallocenes_are_ring_systems() {
+    const CP: &str = "[CH-]1C=CC=C1";
+    for (smiles, name) in [
+        (format!("{CP}.{CP}.[Fe+2]"), "ferrocene"),
+        (format!("{CP}.{CP}.[Os+2]"), "osmocene"),
+        (format!("C[C-]1C=CC=C1.{CP}.[Fe+2]"), "methylferrocene"),
+        ("C[C-]1C=CC=C1.C[C-]1C=CC=C1.[Ru+2]".to_string(), "1,1′-dimethylruthenocene"),
+        ("C[C-]1C=CC(C)=C1.C[C-]1C=CC=C1.[Fe+2]".to_string(), "1,1′,3-trimethylferrocene"),
+        ("Br[C-]1C=CC=C1.C[C-]1C=CC=C1.[Fe+2]".to_string(), "1-bromo-1′-methylferrocene"),
+        (format!("OC(=O)[C-]1C=CC=C1.{CP}.[Fe+2]"), "ferrocenecarboxylic acid"),
+        ("OC(=O)[C-]1C=CC=C1.OC(=O)[C-]1C=CC=C1.[Fe+2]".to_string(), "ferrocene-1,1′-dicarboxylic acid"),
+        ("OC(=O)[C-]1C=CC=C1.N[C-]1C=CC=C1.[Fe+2]".to_string(), "1′-aminoferrocene-1-carboxylic acid"),
+        ("COC(=O)[C-]1C=CC=C1.COC(=O)[C-]1C=CC=C1.[Fe+2]".to_string(), "dimethyl ferrocene-1,1′-dicarboxylate"),
+        ("OC[C-]1C=CC=C1.OC[C-]1C=CC=C1.[Fe+2]".to_string(), "(ferrocene-1,1′-diyl)dimethanol"),
+        (format!("OCC[C-]1C=CC=C1.{CP}.[Os+2]"), "2-osmocenylethan-1-ol"),
+        (format!("c1ccccc1C(=O)c1ccccc1C(=O)[C-]1C=CC=C1.{CP}.[Fe+2]"), "(2-benzoylphenyl)(ferrocenyl)methanone"),
+        (format!("OC(=O)c1ccccc1C(=O)[C-]1C=CC=C1.{CP}.[Fe+2]"), "2-(ferrocenecarbonyl)benzoic acid"),
+        (format!("C([C-]1C=CC=C1)(=O)[C-]1C=CC=C1.{CP}.[Fe+2].{CP}.[Fe+2]"), "diferrocenylmethanone"),
+        (format!("C(C[C-]1C=CC=C1)[C-]1C=CC=C1.{CP}.[Ru+2].{CP}.[Ru+2]"), "1,1″-(ethane-1,2-diyl)diruthenocene"),
+        (format!("[C-]1(C=CC=C1)[C-]1C=CC=C1.{CP}.[Fe+2].{CP}.[Fe+2]"), "1,1″-biferrocene"),
+        ("[C-]1(C=CC=C1)[C-]1C=CC=C1.C[C-]1C=CC=C1.[Fe+2].C[C-]1C=CC=C1.[Fe+2]".to_string(), "1′,1‴-dimethyl-1,1″-biferrocene"),
+        ("C([C-]1C=CC=C1)[C-]1C=CC=C1.C([C-]1C=CC=C1)[C-]1C=CC=C1.[Fe+2].[Fe+2]".to_string(), "1,3(1,1′)-diferrocenacyclotetraphane"),
+        ("[C-]1(CCC[C-]2C=CC=C2)C=CC=C1.[Fe+2]".to_string(), "1(1,1′)-ferrocenacyclotetraphane"),
+        ("[C-]1([Si](C)(C)[C-]2C=CC=C2)C=CC=C1.[Fe+2]".to_string(), "(ferrocene-1,1′-diyl)di(methyl)silane"),
+        ("[C-]1(C(CCC(=O)O)CC[C-]2C=CC=C2)C=CC=C1.[Fe+2]".to_string(), "4,6-(ferrocene-1,1′-diyl)hexanoic acid"),
+        ("[CH-]1C=CC2=CC=CC=C12.[CH-]1C=CC=C1.[Ru+2]".to_string(), "benzoruthenocene"),
+        (format!("C[N+](C)(C)C[C-]1C=CC=C1.{CP}.[Fe+2].[I-]"), "1-ferrocenyl-N,N,N-trimethylmethanaminium iodide"),
+    ] {
+        let d = drawn(&smiles);
+        assert_eq!(crate::names::name_together(&d).as_deref(), Some(name), "{smiles}");
+        let back = name_to_drawing(name).unwrap_or_else(|| panic!("{name} is not read"));
+        assert!(crate::names::same_structure(&crate::formats::expand_labels(&back), &d), "{name} reads as another structure");
+    }
+}
+
+/// Older names of such compounds, and names that leave out a number they need.
+#[test]
+fn older_names_of_metallocenes() {
+    for (older, now) in [
+        ("bis(cyclopentadienyl)iron", "ferrocene"),
+        ("dicyclopentadienylruthenium(II)", "ruthenocene"),
+        ("bis(pentamethylcyclopentadienyl)iron", "decamethylferrocene"),
+        ("1,1'-ferrocenedicarboxylic acid", "ferrocene-1,1′-dicarboxylic acid"),
+        ("1,1'-ferrocenedimethanol", "(ferrocene-1,1′-diyl)dimethanol"),
+        ("ferroceneboronic acid", "ferrocenylboronic acid"),
+        ("ferrocenoyl chloride", "ferrocenecarbonyl chloride"),
+        ("ferrocenecarboxaldehyde", "ferrocenecarbaldehyde"),
+        ("1,1'-diacetylferrocene", "1,1′-(ferrocene-1,1′-diyl)di(ethan-1-one)"),
+        ("biferrocene", "1,1″-biferrocene"),
+        ("[3]ferrocenophane", "1(1,1′)-ferrocenacyclotetraphane"),
+        ("[3]ferrocenophan-1-one", "1(1,1′)-ferrocenacyclotetraphan-2-one"),
+        ("[1.1]ferrocenophane", "1,3(1,1′)-diferrocenacyclotetraphane"),
+        ("1,1'-trimethyleneferrocene", "1(1,1′)-ferrocenacyclotetraphane"),
+        ("1,1′-(4-carboxybutane-1,3-diyl)ferrocene", "3,5-(ferrocene-1,1′-diyl)pentanoic acid"),
+    ] {
+        let d = name_to_drawing(older).unwrap_or_else(|| panic!("{older} is not read"));
+        assert_eq!(crate::names::name_together(&d).as_deref(), Some(now), "{older}");
+    }
+    for unclear in ["dimethylferrocene", "(methylferrocenyl)methanol", "4-(bromoferrocenyl)benzoic acid"] {
+        assert!(name_to_drawing(unclear).is_none(), "{unclear}");
+    }
+    assert!(name_to_drawing("ferrocenium hexafluorophosphate").is_some_and(|d| d.fragments().len() == 4));
 }

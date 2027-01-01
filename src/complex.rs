@@ -34,7 +34,12 @@ pub fn is_metal(z: u8) -> bool {
 
 /// True when the drawing holds a metal atom (named here, not by the organic namer).
 pub fn has_metal(d: &Doc) -> bool {
-    d.atoms.iter().any(|a| is_metal(a.el) && a.label.is_none())
+    (0..d.atoms.len()).any(|i| is_metal(d.atoms[i].el) && d.atoms[i].label.is_none() && !ocene(d, i))
+}
+
+/// Whether a metal atom is that of a metallocene, which is named as a ring system.
+fn ocene(d: &Doc, i: usize) -> bool {
+    crate::metallocene::rank(d.atoms[i].el).is_some() && crate::metallocene::is_centre(d, i)
 }
 
 /// Element and hydrogen count of a simple hydride label: "NH3", "H3N", "OH2", "H2O", "OH".
@@ -90,7 +95,7 @@ struct Found {
 }
 
 fn find(d0: &Doc) -> Option<Found> {
-    let metals: Vec<usize> = (0..d0.atoms.len()).filter(|&i| is_metal(d0.atoms[i].el) && d0.atoms[i].label.is_none()).collect();
+    let metals: Vec<usize> = (0..d0.atoms.len()).filter(|&i| is_metal(d0.atoms[i].el) && d0.atoms[i].label.is_none() && !ocene(d0, i)).collect();
     let [metal] = metals.as_slice() else { return None };
     let metal = *metal;
     // Hydrogens written in labels of donor atoms, before the labels become atoms.
@@ -457,6 +462,24 @@ fn ligand_name(f: &Found, atoms: &[usize]) -> Option<(String, i32, bool)> {
                 continue;
             }
             locs.sort();
+            // (Of like places on a symmetrical ligand the lowest: "(2,2′-bipyridine-κN¹)".)
+            if donors.len() == ds.len() && ds.len() < 4 {
+                let same: Vec<usize> = atoms.iter().copied().filter(|&a| d.atoms[a].el == e).collect();
+                let marked = |at: &[usize]| {
+                    let mut u = l.clone();
+                    at.iter().for_each(|a| u.atoms[map[a]].isotope = 99);
+                    u
+                };
+                let own = marked(&ds);
+                for set in crate::polyol::choose(&same, ds.len()) {
+                    let other: Option<Vec<(u32, String)>> = set.iter().map(|&x| loc_of(x).and_then(|loc| Some((loc.chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse().ok()?, loc)))).collect();
+                    let Some(mut other) = other else { continue };
+                    other.sort();
+                    if other < locs && crate::names::same_structure(&marked(&set), &own) {
+                        locs = other;
+                    }
+                }
+            }
             if locs.windows(2).any(|w| w[0].1 == w[1].1) {
                 return None;
             }
@@ -813,17 +836,12 @@ pub fn complex_name(d0: &Doc) -> Option<String> {
             None => names.push((n, 1, enclosed)),
         }
     }
-    // A ferrocenyl ring's C⁻ is the ferrocene's, not the complex's: its Fe²⁺ and other ring are
-    // drawn apart ("{1-(ferrocenylmethyl)-…ylidene}…gold(I)").
-    let fc_rings = if crate::iupac::ferrocene_mode() {
-        crate::chem::sssr(d).into_iter().filter(|r| r.len() == 5 && r.iter().all(|&i| d.atoms[i].el == 6) && r.iter().any(|&i| d.atoms[i].charge == -1)).count() as i32
-    } else {
-        0
-    };
-    let total: i32 = d.atoms.iter().map(|a| a.charge as i32).sum::<i32>() + 2 * f.carbene.len() as i32 + fc_rings;
+    let total: i32 = d.atoms.iter().map(|a| a.charge as i32).sum::<i32>() + 2 * f.carbene.len() as i32;
     let ox = total - lig_charge;
     let key = |n: &str| crate::localname::spelling(n).chars().filter(|c| c.is_lowercase() && !matches!(c, 'κ' | 'η')).collect::<String>();
-    names.sort_by_key(|x| key(&x.0));
+    // (Ligands that differ in their donor atoms alone: the one with more of them first.)
+    let donors = |n: &str| n.split_once('κ').and_then(|x| "⁰¹²³⁴⁵⁶⁷⁸⁹".chars().position(|c| x.1.starts_with(c))).unwrap_or(1);
+    names.sort_by(|a, b| key(&a.0).cmp(&key(&b.0)).then_with(|| donors(&b.0).cmp(&donors(&a.0))).then_with(|| a.0.cmp(&b.0)));
     let mut out = String::new();
     for (n, k, enclosed) in &names {
         // ("diazanido" would be a ligand of two joined nitrogen atoms: "bis(azanido)".)
@@ -843,10 +861,6 @@ pub fn complex_name(d0: &Doc) -> Option<String> {
     } else if total != 0 {
         // Organometallics: the charge number of an ion, no oxidation number (IR-10).
         out.push_str(&format!("({}{})", total.abs(), if total > 0 { '+' } else { '−' }));
-    }
-    // Ferrocenyl groups with one group per ring drop the locant: "(ferrocenylmethyl)".
-    if fc_rings > 0 {
-        out = out.replace("(ferrocen-1-yl)", "ferrocenyl").replace("ferrocen-1-yl", "ferrocenyl");
     }
     Some(crate::iupac::nest_enclosures(&out))
 }
@@ -913,6 +927,19 @@ pub fn read(name: &str) -> Option<String> {
     let mut text = &head[..head.len() - wl];
     // Ligands that are ions by a nitrogen or phosphorus atom, drawn with nothing to show it.
     let mut amides = 0;
+    // What the rings and allyl groups give as ions, which an oxidation number counts: the
+    // cyclopentadienyl and the allyl ion have one charge less, the tropylium ion one more.
+    let mut rings = 0;
+    // Beside them ligands by their older names, and groups without marks:
+    // "dichlorobis(η5-cyclopentadienyl)titanium(IV)", "…dimethylzirconium(IV)".
+    const OLDER: [(&str, &str); 9] = [
+        ("chloro", "chlorido"), ("bromo", "bromido"), ("iodo", "iodido"), ("fluoro", "fluorido"), ("cyano", "cyanido"), ("hydroxo", "hydroxido"), ("methyl", "methyl"), ("phenyl", "phenyl"), ("hydro", "hydrido"),
+    ];
+    let hapto = name.contains('η');
+    let simple = |rest: &str| -> Option<(&'static str, usize)> {
+        let older = || OLDER.iter().filter(|_| hapto).find(|o| rest.starts_with(o.0)).map(|o| (o.1, o.0.len()));
+        SIMPLE.iter().find(|s| rest.starts_with(s.0)).map(|s| (s.0, s.0.len())).or_else(older)
+    };
     let mut d = Doc::default();
     d.atoms.push(Atom::new(Default::default(), z));
     while !text.is_empty() {
@@ -922,7 +949,7 @@ pub fn read(name: &str) -> Option<String> {
             if text.starts_with(w) && text[w.len()..].len() > 2 {
                 let rest = &text[w.len()..];
                 let enclosed = rest.starts_with(['(', '[', '{']);
-                if MULT_X.contains(w) == enclosed || (!enclosed && SIMPLE.iter().any(|s| rest.starts_with(s.0))) {
+                if MULT_X.contains(w) == enclosed || (!enclosed && simple(rest).is_some()) {
                     k = m;
                     text = rest;
                     break;
@@ -948,8 +975,8 @@ pub fn read(name: &str) -> Option<String> {
             let e = end?;
             (&text[1..e], &text[e + 1..])
         } else {
-            let s = SIMPLE.iter().find(|s| text.starts_with(s.0))?;
-            (s.0, &text[s.0.len()..])
+            let s = simple(text)?;
+            (s.0, &text[s.1..])
         };
         for _ in 0..k {
             add_ligand(&mut d, word)?;
@@ -957,16 +984,26 @@ pub fn read(name: &str) -> Option<String> {
         if word.ends_with("ido") && !SIMPLE.iter().any(|s| s.0 == word) {
             amides += k as i32;
         }
+        if word.starts_with('η') {
+            rings += k as i32 * if word.ends_with("cyclopentadienyl") || word.ends_with("allyl") { -1 } else if word.ends_with("cycloheptatrienyl") { 1 } else { 0 };
+        }
         text = after;
     }
     // The metal's drawn charge: the oxidation number less what the donors gave, or the
     // charge of the whole ion (its ligands are drawn neutral).
-    let f = find(&d)?;
-    let given: i32 = f.delta.values().sum::<i32>() - amides;
+    // (The two rings of a metallocene give it nothing: "bis(η⁵-cyclopentadienyl)iron(1+)".)
+    let (given, carbenes) = if ocene(&d, 0) {
+        (0, 0)
+    } else {
+        let f = find(&d)?;
+        (f.delta.values().sum::<i32>() - amides, f.carbene.len() as i32)
+    };
     d.atoms[0].charge = (match ox {
-        Some(ox) => ox + given,
+        // (A metallocene "of iron(0)" is the compound itself.)
+        Some(0) if ocene(&d, 0) => 0,
+        Some(ox) => ox + given + rings,
         None => charge,
-    } - 2 * f.carbene.len() as i32) as i8;
+    } - 2 * carbenes) as i8;
     Some(crate::formats::write_smiles(&d))
 }
 

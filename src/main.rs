@@ -22,6 +22,9 @@ mod polyol;
 mod thiocarbonic;
 mod polyacid;
 mod polyanhydride;
+mod thioperoxy;
+mod polythiol;
+mod onoxygen;
 mod polyesters;
 mod imidic;
 mod app;
@@ -39,6 +42,7 @@ mod digraph;
 mod doc;
 mod elements;
 mod emf;
+mod everyday;
 mod export;
 mod formats;
 mod fused;
@@ -82,9 +86,11 @@ mod ylides;
 mod sequence;
 mod spectrum;
 mod ionwords;
+mod likeesters;
 mod oldpairs;
 mod oldphosphorus;
 mod oldwords;
+mod metallocene;
 mod moreesters;
 mod smallacids;
 mod spirofused;
@@ -96,9 +102,13 @@ mod tests_acids;
 #[cfg(test)]
 mod tests_added;
 #[cfg(test)]
+mod tests_everyday;
+#[cfg(test)]
 mod tests_places;
 #[cfg(test)]
 mod tests_reader;
+#[cfg(test)]
+mod tests_several;
 #[cfg(all(test, windows))]
 mod tests_windows;
 

@@ -326,10 +326,9 @@ fn acid(ate: &str) -> Option<String> {
 /// "iron(III)" → "铁(III)".
 fn cation(w: &str) -> Option<String> {
     let (name, state) = w.find('(').map_or((w, ""), |k| w.split_at(k));
-    if !state.chars().all(|c| "()0IVX".contains(c)) {
-        return None;
-    }
-    find("elements", name).map(|e| format!("{e}{state}"))
+    let bare = if state.chars().all(|c| "()0IVX".contains(c)) { find("elements", name).map(|e| format!("{e}{state}")) } else { None };
+    // (A complex too: "四氨合铜(II)".)
+    bare.or_else(|| complex(w).filter(|_| w.ends_with(')') && !w[..w.rfind('(').unwrap_or(0)].ends_with("ate")))
 }
 
 /// The negative part of a salt, which comes first: "硫酸", "碳酸氢", "3-甲基丁酸".
@@ -500,10 +499,12 @@ fn class(words: &[&str]) -> Option<String> {
     }
     // "二(十二烷基)" keeps its bracket.
     let group = first.strip_suffix('基').unwrap_or(&first);
-    if b.ends_with("ate") {
+    if b.ends_with("ate") || b == "nitrite" {
         // "乙酯", but "丙-2-基酯" and "乙-1,2-二基酯".
         let whole_group = group.ends_with(|c: char| c == '-' || c == '酰' || NUMBERS.contains(c));
-        return Some(format!("{}{}酯", acid(b)?, if whole_group { first.as_str() } else { group }));
+        // ("硝酸乙酯", "亚硝酸乙酯": the acid's word is an anion of the table.)
+        let of = if matches!(b, "nitrate" | "nitrite") { find("anions", b)?.to_string() } else { acid(b)? };
+        return Some(format!("{of}{}酯", if whole_group { first.as_str() } else { group }));
     }
     // Acid halides: "丁二酰氯", "吡啶-2-甲酰氯", "苯-1,4-二甲酰氯" (one halogen word, whatever the
     // number of groups; "-carbonyl" of an acid halide is 甲酰).

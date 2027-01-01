@@ -241,6 +241,69 @@ const OTHERS: [(&str, &str, i32); 41] = [
     ("phosphate", "[O-]P(=O)([O-])[O-]", -3),
 ];
 
+/// An ion that is none of the list, from its salt with sodium or chloride: its charge, and its
+/// number where the word says one, "tris(benzoate)".
+fn other_ion(word: &str, sign: i32) -> Option<(String, i32, Option<usize>)> {
+    if let Some(x) = other_ion_alone(word, sign) {
+        return Some((x.0, x.1, None));
+    }
+    MANY.iter().find_map(|m| {
+        let one = word.strip_prefix(m.0)?;
+        let one = [('(', ')'), ('[', ']'), ('{', '}')].iter().find_map(|(a, b)| one.strip_prefix(*a)?.strip_suffix(*b)).unwrap_or(one);
+        other_ion_alone(one, sign).map(|x| (x.0, x.1, Some(m.2)))
+    })
+}
+
+fn other_ion_alone(word: &str, sign: i32) -> Option<(String, i32)> {
+    let bare = word.trim_end_matches([')', ']', '}']);
+    let ends: &[&str] = if sign > 0 { &["ium"] } else { &["ate", "ide"] };
+    if crate::smallacids::off() || !ends.iter().any(|e| bare.ends_with(e)) {
+        return None;
+    }
+    let (salt, other) = if sign > 0 { (format!("{word} chloride"), 17) } else { (format!("sodium {word}"), 11) };
+    let d = crate::formats::expand_labels(&crate::names::name_to_structure(&salt)?);
+    let parts: Vec<Vec<usize>> = d.fragments().into_iter().filter(|f| !(f.len() == 1 && d.atoms[f[0]].el == other)).collect();
+    let [part] = &parts[..] else { return None };
+    let ion = d.extract(&crate::doc::Selection { atoms: part.iter().copied().collect(), ..Default::default() });
+    let charge: i32 = ion.atoms.iter().map(|a| a.charge as i32).sum();
+    (charge * sign > 0).then(|| (crate::formats::write_smiles_stereo(&ion), charge.abs()))
+}
+
+/// A complex ion with anions of two kinds beside it, one of each or as many as their numbers say:
+/// "hexaamminecobalt(III) benzoate dichloride", "hexaamminecobalt(III) chloride sulfate".
+fn two_anions(front: &str, back: &str) -> Option<String> {
+    let words = crate::phosphorus::split_words(back);
+    let [a, b] = words[..] else { return None };
+    let c = complex(front)?.filter(|c| c.charge > 1)?;
+    let mut out = vec![c.smiles(&[])?];
+    let mut given = 0;
+    for w in [a, b] {
+        let (ion, q, n) = match listed_ion(w, -1) {
+            Some((o, n)) => {
+                let n = n.unwrap_or(1);
+                // (None of them may be on the metal.)
+                if on_metal(&c, Some(o.0), n)? {
+                    return None;
+                }
+                (o.1.to_string(), -o.2, n)
+            }
+            None => other_ion(w, -1).map(|x| (x.0, x.1, x.2.unwrap_or(1)))?,
+        };
+        given += q * n as i32;
+        out.extend(std::iter::repeat_n(ion, n));
+    }
+    (given == c.charge && a != b).then(|| out.join("."))
+}
+
+/// One of the ions of the list, with its number: "disodium", "bis(tetrafluoroborate)".
+fn listed_ion(word: &str, sign: i32) -> Option<(&'static (&'static str, &'static str, i32), Option<usize>)> {
+    let listed = |w: &str| OTHERS.iter().find(|o| o.0 == w && o.2 * sign > 0);
+    let bare = |w: &str| listed(w.trim_start_matches('(').trim_end_matches(')'));
+    // ("disulfate" and "diphosphate" are other anions, not two of one.)
+    let of_two = ["sulfate", "phosphate", "sulfide", "carbonate", "chromate"].iter().any(|a| word.strip_prefix("di").or(word.strip_prefix("tri")).or(word.strip_prefix("tetra")) == Some(a));
+    listed(word).map(|o| (o, None)).or_else(|| MANY.iter().filter(|_| !of_two).find_map(|m| Some((bare(word.strip_prefix(m.0)?)?, Some(m.2)))))
+}
+
 /// The structure for the name of a complex or of its salt, given in small letters.
 pub(crate) fn read(low: &str) -> Option<String> {
     // "… trihydrate": water stands beside the salt.
@@ -252,17 +315,9 @@ pub(crate) fn read(low: &str) -> Option<String> {
         return complex(low)?.filter(|c| c.held() > 1)?.smiles(&[]);
     };
     if back.contains(' ') {
-        return None;
+        return two_anions(front, back);
     }
-    // One of the ions of the list, with its number: "disodium", "bis(tetrafluoroborate)".
-    let other = |word: &str, sign: i32| {
-        let listed = |w: &str| OTHERS.iter().find(|o| o.0 == w && o.2 * sign > 0);
-        let bare = |w: &str| listed(w.trim_start_matches('(').trim_end_matches(')'));
-        // ("disulfate" and "diphosphate" are other anions, not two of one.)
-        let of_two = ["sulfate", "phosphate", "sulfide", "carbonate", "chromate"].iter().any(|a| word.strip_prefix("di").or(word.strip_prefix("tri")).or(word.strip_prefix("tetra")) == Some(a));
-        listed(word).map(|o| (o, None)).or_else(|| MANY.iter().filter(|_| !of_two).find_map(|m| Some((bare(word.strip_prefix(m.0)?)?, Some(m.2)))))
-    };
-    let (cation, anion) = (other(front, 1), other(back, -1));
+    let (cation, anion) = (listed_ion(front, 1), listed_ion(back, -1));
     if cation.is_some() && anion.is_some() {
         return None;
     }
@@ -282,18 +337,35 @@ pub(crate) fn read(low: &str) -> Option<String> {
         let charge: i32 = crate::formats::parse_smiles(&smi).ok()?.atoms.iter().map(|a| a.charge as i32).sum();
         (charge * sign > 0).then_some((smi, charge.abs(), None))
     };
-    let (front, p, held) = match cation {
-        Some((o, _)) => (o.1.to_string(), o.2, None),
-        None => ion(front, 1)?,
-    };
-    let (back, q, _) = match anion {
-        Some((o, _)) => (o.1.to_string(), -o.2, None),
-        None => ion(back, -1)?,
+    // (Another ion, where the one beside it is a complex: "N,N,N-tributylbutan-1-aminium
+    // tetrachloridoaurate(III)".)
+    let (front, p, held, back, q, said) = {
+        let first = match cation {
+            Some((o, _)) => Some((o.1.to_string(), o.2, None)),
+            None => ion(front, 1),
+        };
+        let second = match anion {
+            Some((o, _)) => Some((o.1.to_string(), -o.2, None)),
+            None if first.is_some() || front.trim_end_matches([')', ']', '}']).ends_with("ium") => ion(back, -1),
+            None => None,
+        };
+        match (first, second) {
+            (Some(a), Some(b)) => (a.0, a.1, a.2, b.0, b.1, [None, None]),
+            (Some(a), None) if cation.is_none() => {
+                let b = other_ion(back, -1)?;
+                (a.0, a.1, a.2, b.0, b.1, [None, b.2])
+            }
+            (None, Some(b)) if anion.is_none() => {
+                let a = other_ion(front, 1)?;
+                (a.0, a.1, None, b.0, b.1, [a.2, None])
+            }
+            _ => return None,
+        }
     };
     let common = (1..=p.min(q)).rev().find(|k| p % k == 0 && q % k == 0)?;
     let (n, m) = ((q / common) as usize, (p / common) as usize);
     // A number in the name has to be the one the charges ask for.
-    if cation.and_then(|c| c.1).is_some_and(|x| x != n) || anion.and_then(|a| a.1).is_some_and(|x| x != m) {
+    if cation.and_then(|c| c.1).or(said[0]).is_some_and(|x| x != n) || anion.and_then(|a| a.1).or(said[1]).is_some_and(|x| x != m) {
         return None;
     }
     if let Some(c) = held {

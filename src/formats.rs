@@ -874,7 +874,8 @@ fn parse_bracket(s: &str) -> Result<(u8, bool, i32, i32, u16, u8), String> {
             i += 1;
         }
         if !n.is_empty() {
-            h = n.parse().unwrap();
+            // (A count without sense, "[NH99999999999]", is an error in the text, not in the app.)
+            h = n.parse().ok().filter(|&k: &i32| k < 100).ok_or_else(|| trf!("unknown element {}", s))?;
         }
     }
     let mut charge = 0;

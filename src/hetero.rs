@@ -388,18 +388,6 @@ pub static TEMPLATES: &[Template] = &[
     },
 ];
 
-/// The substituted ring of a ferrocene drawn as Fe²⁺ with two cyclopentadienide rings: named
-/// "ferrocene", "ferrocenyl" (P-69.5? the retained name). Used only while such a ring is named or
-/// read, never matched against other drawings.
-pub static FERROCENE: Template = Template {
-    name: "ferrocene",
-    atoms: &[(C, "1"), (C, "2"), (C, "3"), (C, "4"), (C, "5")],
-    bonds: R5,
-    indicated: 0,
-    saturated: false,
-    fixed_prefix: Some(""),
-};
-
 /// Names that were used before the IUPAC 2013 preferred names, still read in names that are
 /// typed in: (current name, older name). ChemDraw and many papers write the older ones.
 pub const OLDER_NAMES: &[(&str, &str)] = &[

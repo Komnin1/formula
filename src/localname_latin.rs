@@ -147,13 +147,11 @@ fn capital(s: &str) -> String {
     s.to_string()
 }
 
-/// "iron(III)" → "hierro(III)".
+/// "iron(III)" → "hierro(III)", and a complex: "hexaaminocobalto(III)".
 fn cation<const L: usize>(w: &str) -> Option<String> {
     let (name, state) = w.find('(').map_or((w, ""), |k| w.split_at(k));
-    if !state.chars().all(|c| "()0IVX".contains(c)) {
-        return None;
-    }
-    find::<L>("elements", name).map(|e| format!("{e}{state}"))
+    let bare = if state.chars().all(|c| "()0IVX".contains(c)) { find::<L>("elements", name).map(|e| format!("{e}{state}")) } else { None };
+    bare.or_else(|| complex::<L>(w).filter(|_| w.ends_with(')') && !w[..w.rfind('(').unwrap_or(0)].ends_with("ate")))
 }
 
 /// "dihydrogen phosphate" → "dihidrogenofosfato", "3-methylbutanoate" → "3-metilbutanoato".
@@ -166,7 +164,8 @@ fn anion<const L: usize>(words: &[&str]) -> Option<String> {
     };
     // As in Russian: "hydrogenbenzol-…" would be something else, so only with the short names.
     let systematic = || if acid.is_empty() && (word.ends_with("ate") || word.ends_with("methanide")) { piece::<L>(word) } else { None };
-    let name = find::<L>("anions", word).map(str::to_string).or_else(systematic)?;
+    let whole_complex = || if acid.is_empty() && word.ends_with(')') { complex::<L>(word) } else { None };
+    let name = find::<L>("anions", word).map(str::to_string).or_else(systematic).or_else(whole_complex)?;
     Some(joined::<L>(acid, &name))
 }
 
@@ -360,8 +359,8 @@ fn class<const L: usize>(words: &[&str]) -> Option<String> {
     }
     let [a, b] = *words else { return None };
     let first = piece::<L>(a)?;
-    if b.ends_with("ate") {
-        // "4-methoxyphenyl phosphate": the acid's word is an anion of the table.
+    if b.ends_with("ate") || b == "nitrite" {
+        // "4-methoxyphenyl phosphate", "ethyl nitrite": the acid's word is an anion of the table.
         let acid = piece::<L>(b).or_else(|| find::<L>("anions", b).map(str::to_string))?;
         if L != DE {
             return Some(format!("{acid} {}", of::<L>(&group::<L>(&first)?)));

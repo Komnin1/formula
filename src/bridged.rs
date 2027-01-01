@@ -830,7 +830,7 @@ fn parse_spiro_descriptor(d: &str) -> Option<Vec<(usize, Option<usize>)>> {
     let mut out = Vec::new();
     for part in d.split('.') {
         let len = part.chars().take_while(|c| c.is_ascii_digit()).count();
-        let size: usize = part[..len].parse().ok()?;
+        let size: usize = part[..len].parse().ok().filter(|&k| k < STEMS.len())?;
         let rest = &part[len..];
         let sup = if rest.is_empty() { None } else { Some(rest.strip_prefix('(')?.strip_suffix(')')?.parse().ok()?) };
         out.push((size, sup));
@@ -848,7 +848,9 @@ fn parse_descriptor(d: &str) -> Option<Vec<(usize, Option<(usize, usize)>)>> {
         if len == 0 {
             return None;
         }
-        let size: usize = rest[..len].parse().ok()?;
+        // (No ring is larger than the longest chain that has a name. Without this limit
+        // "spiro[3.4294967296]heptane" filled the whole memory.)
+        let size: usize = rest[..len].parse().ok().filter(|&k| k < STEMS.len())?;
         rest = &rest[len..];
         let mut sup = None;
         if let Some(r) = rest.strip_prefix('(') {

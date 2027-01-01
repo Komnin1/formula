@@ -144,8 +144,10 @@ impl<'a> Digraph<'a> {
         for &(b, order) in &s.adj[a] {
             let twin = |nodes: &mut Vec<Node>| {
                 for _ in 1..order {
-                    let z = if s.mean[a] != 0 && s.mean[b] != 0 { s.mean[a] } else { 6 * s.z[b] as u16 };
-                    nodes.push(Node { atom: b, z, mass: s.mass[b], ..blank.clone() });
+                    // (Nor does its mass number say where the double bonds of a ring are drawn: two
+                    // pyridin-2-yl groups are the same.)
+                    let (z, mass) = if s.mean[a] != 0 && s.mean[b] != 0 { (s.mean[a], 0) } else { (6 * s.z[b] as u16, crate::cip::mass_rank(s.z[b], 0)) };
+                    nodes.push(Node { atom: b, z, mass, ..blank.clone() });
                 }
             };
             if b == up {

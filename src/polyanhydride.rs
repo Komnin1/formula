@@ -9,6 +9,9 @@ use crate::iupac::{acid_hydroxys, alpha_cmp, name_part, nest_enclosures, substit
 use crate::rules::MULT;
 use crate::thiocarbonic::{checked, order};
 
+#[path = "anhydrides.rs"]
+mod anhydrides;
+
 /// The atoms on one side of a bond, `from` among them, not going over `to`. None where a ring
 /// leads back.
 fn side(d: &Doc, from: usize, to: usize) -> Option<Vec<usize>> {
@@ -57,8 +60,12 @@ fn acid_word(d: &Doc, atoms: &[usize], links: &[usize]) -> Option<String> {
     n.strip_suffix(" acid").map(str::to_string)
 }
 
-/// The name of such an anhydride.
+/// The name of such an anhydride, or of another with several links.
 pub(crate) fn name(d: &Doc) -> Option<String> {
+    noncarbon_name(d).or_else(|| anhydrides::name(d))
+}
+
+fn noncarbon_name(d: &Doc) -> Option<String> {
     if d.atoms.len() > 250 || crate::smallacids::off() || crate::iupac::names_a_unit() || d.fragments().len() != 1 || d.atoms.iter().any(|a| a.isotope != 0 || a.radical != 0) || d.atoms.iter().map(|a| a.charge as i32).sum::<i32>() != 0 {
         return None;
     }
@@ -169,8 +176,12 @@ fn words(name: &str) -> Vec<&str> {
 /// The structure of "triacetic boric trianhydride", "acetic boric trianhydride", "tetraacetic
 /// hypodiphosphoric tetraanhydride", "acetic sulfuric monoanhydride".
 pub(crate) fn structure(plain: &str) -> Option<Doc> {
+    of_noncarbon_acid(plain).or_else(|| anhydrides::structure(plain))
+}
+
+fn of_noncarbon_acid(plain: &str) -> Option<Doc> {
     if plain.contains('\'') {
-        return structure(&plain.replace("''", "″").replace('\'', "′"));
+        return of_noncarbon_acid(&plain.replace("''", "″").replace('\'', "′"));
     }
     let head = plain.strip_suffix("anhydride")?;
     let k = (1..MULT.len().min(9)).rev().find(|&k| head.ends_with(&format!(" {}", if k == 1 { "mono" } else { MULT[k] })))?;

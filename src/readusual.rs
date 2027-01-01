@@ -463,6 +463,9 @@ const WHOLE: &[(&str, &str)] = &[
     ("dithiocyanogen", "smi:N#CSSC#N"),
     ("bisphenol a dicyanate", "smi:N#COc1ccc(cc1)C(C)(C)c1ccc(OC#N)cc1"),
     ("silicon tetraacetate", "silanetetrayl tetraacetate"),
+    ("boron triacetate", "smi:CC(=O)OB(OC(C)=O)OC(C)=O"),
+    ("triacetoxyborane", "smi:CC(=O)OB(OC(C)=O)OC(C)=O"),
+    ("triacetyl borate", "smi:CC(=O)OB(OC(C)=O)OC(C)=O"),
     ("2-butanone peroxide", "smi:CCC(C)(OO)OOC(C)(CC)OO"),
     ("methyl ethyl ketone peroxide", "smi:CCC(C)(OO)OOC(C)(CC)OO"),
     ("monoperoxyphthalic acid", "2-carbonoperoxoylbenzoic acid"),
@@ -471,6 +474,21 @@ const WHOLE: &[(&str, &str)] = &[
     ("monoperoxysuccinic acid", "4-hydroperoxy-4-oxobutanoic acid"),
     ("perpropionic acid", "propaneperoxoic acid"),
     ("potassium peroxymonosulfate", "smi:[K+].OOS(=O)(=O)[O-]"),
+    ("isosorbide", "1,4:3,6-dianhydro-D-glucitol"),
+    ("isomannide", "1,4:3,6-dianhydro-D-mannitol"),
+    ("isosorbide mononitrate", "(3R,3aS,6S,6aR)-6-hydroxyhexahydrofuro[3,2-b]furan-3-yl nitrate"),
+    ("isosorbide 5-mononitrate", "(3R,3aS,6S,6aR)-6-hydroxyhexahydrofuro[3,2-b]furan-3-yl nitrate"),
+    ("isosorbide 2-mononitrate", "(3S,3aS,6R,6aR)-6-hydroxyhexahydrofuro[3,2-b]furan-3-yl nitrate"),
+    ("peroxysulfuric acid", "sulfuroperoxoic acid"),
+    ("peroxomonosulfuric acid", "sulfuroperoxoic acid"),
+    ("permonosulfuric acid", "sulfuroperoxoic acid"),
+    ("peroxodisulfuric acid", "2-peroxydisulfuric acid"),
+    ("peroxymonophosphoric acid", "phosphoroperoxoic acid"),
+    ("peroxomonophosphoric acid", "phosphoroperoxoic acid"),
+    ("peroxodiphosphoric acid", "2-peroxydiphosphoric acid"),
+    ("acetyl peroxynitrate", "acetic nitric peroxyanhydride"),
+    ("peroxyacetyl nitrate", "acetic nitric peroxyanhydride"),
+    ("peroxybenzoyl nitrate", "benzoic nitric peroxyanhydride"),
     ("biurea", "hydrazine-1,2-dicarboxamide"),
     ("hydrazodicarbonamide", "hydrazine-1,2-dicarboxamide"),
     ("dithiobiuret", "smi:NC(=S)NC(N)=S"),
@@ -637,6 +655,31 @@ const WHOLE: &[(&str, &str)] = &[
     ("dicyandiamide", "smi:NC(N)=NC#N"),
     ("dicyanodiamide", "smi:NC(N)=NC#N"),
     ("dicyanamide", "smi:N#CNC#N"),
+    ("boc2nh", "smi:CC(C)(C)OC(=O)NC(=O)OC(C)(C)C"),
+    ("hn(boc)2", "smi:CC(C)(C)OC(=O)NC(=O)OC(C)(C)C"),
+    ("nh(boc)2", "smi:CC(C)(C)OC(=O)NC(=O)OC(C)(C)C"),
+    ("di-boc-amine", "smi:CC(C)(C)OC(=O)NC(=O)OC(C)(C)C"),
+    ("potassium di-tert-butyl iminodicarboxylate", "smi:[K+].CC(C)(C)OC(=O)[N-]C(=O)OC(C)(C)C"),
+    ("potassium di-tert-butyl imidodicarbonate", "smi:[K+].CC(C)(C)OC(=O)[N-]C(=O)OC(C)(C)C"),
+    ("di-tert-butyl iminodicarboxylate potassium salt", "smi:[K+].CC(C)(C)OC(=O)[N-]C(=O)OC(C)(C)C"),
+    ("di-tert-butyl imidodicarbonate potassium salt", "smi:[K+].CC(C)(C)OC(=O)[N-]C(=O)OC(C)(C)C"),
+    ("formamidine disulfide", "smi:NC(=N)SSC(N)=N"),
+    ("dithiobisformamidine", "smi:NC(=N)SSC(N)=N"),
+    ("dithiobis(formamidine)", "smi:NC(=N)SSC(N)=N"),
+    ("alpha,alpha'-dithiobisformamidine", "smi:NC(=N)SSC(N)=N"),
+    ("dipentamethylenethiuram disulfide", "smi:S=C(N1CCCCC1)SSC(=S)N1CCCCC1"),
+    ("dipentamethylenethiuram tetrasulfide", "smi:S=C(N1CCCCC1)SSSSC(=S)N1CCCCC1"),
+    ("dipentamethylenethiuram hexasulfide", "smi:S=C(N1CCCCC1)SSSSSSC(=S)N1CCCCC1"),
+    ("dicyandiamidine", "N-carbamimidoylurea"),
+    ("amidinourea", "N-carbamimidoylurea"),
+    ("n-amidinourea", "N-carbamimidoylurea"),
+    ("n-guanylurea", "N-carbamimidoylurea"),
+    ("1-guanylurea", "N-carbamimidoylurea"),
+    ("amidinothiourea", "N-carbamimidoylthiourea"),
+    ("n-amidinothiourea", "N-carbamimidoylthiourea"),
+    ("guanylthiourea", "N-carbamimidoylthiourea"),
+    ("n-guanylthiourea", "N-carbamimidoylthiourea"),
+    ("1-guanylthiourea", "N-carbamimidoylthiourea"),
     ("biuret", "N-carbamoylurea"),
     ("biguanide", "N-carbamimidoylguanidine"),
     ("1-phenylbiguanide", "N-carbamimidoyl-N'-phenylguanidine"),
@@ -644,8 +687,12 @@ const WHOLE: &[(&str, &str)] = &[
     ("dithizone", "smi:S=C(NNc1ccccc1)N=Nc1ccccc1"),
     ("diphenylthiocarbazone", "smi:S=C(NNc1ccccc1)N=Nc1ccccc1"),
     ("1,5-diphenylthiocarbazone", "smi:S=C(NNc1ccccc1)N=Nc1ccccc1"),
+    ("1,5-diphenyl-3-thiocarbazone", "smi:S=C(NNc1ccccc1)N=Nc1ccccc1"),
+    ("thiocarbodiazone", "smi:S=C(N=N)N=N"),
+    ("carbodiazone", "smi:O=C(N=N)N=N"),
     ("n',2-diphenyldiazene-1-carbothiohydrazide", "smi:S=C(NNc1ccccc1)N=Nc1ccccc1"),
     ("diphenylcarbazone", "smi:O=C(NNc1ccccc1)N=Nc1ccccc1"),
+    ("sym-diphenylcarbazone", "smi:O=C(NNc1ccccc1)N=Nc1ccccc1"),
     ("1,5-diphenylcarbazone", "smi:O=C(NNc1ccccc1)N=Nc1ccccc1"),
     ("n',2-diphenyldiazene-1-carbohydrazide", "smi:O=C(NNc1ccccc1)N=Nc1ccccc1"),
     ("(1ξ)-n',2-diphenyldiazene-1-carbohydrazide", "smi:O=C(NNc1ccccc1)N=Nc1ccccc1"),
@@ -1813,9 +1860,14 @@ fn nitroso(low: &str) -> Option<Doc> {
         if groups.starts_with("n-") || groups.starts_with("bis(2-chloro") && start == "ClN" {
             return None;
         }
-        let gs = if groups == "diethanol" { vec!["CCO".to_string(), "CCO".to_string()] } else { crate::readwords::groups_of(&plain_alkyls(groups))? };
-        // ("methylethyl" with two places to fill: a methyl and an ethyl group.)
-        let gs = if gs.len() == 1 && least == 2 { run_of_groups(&plain_alkyls(groups), 2)? } else { gs };
+        // ("methylethyl": a methyl and an ethyl group.)
+        let known = if groups == "diethanol" { Some(vec!["CCO".to_string(), "CCO".to_string()]) } else { crate::readwords::groups_of(&plain_alkyls(groups)) };
+        let gs = match known {
+            // (A nitramine may have one group: "butylnitramine" has, "ethylmethylnitramine" not.)
+            Some(gs) if gs.len() == 1 && least == 1 && !groups.contains('(') => run_of_groups(&plain_alkyls(groups), 2).unwrap_or(gs),
+            Some(gs) if gs.len() != 1 || least != 2 => gs,
+            _ => run_of_groups(&plain_alkyls(groups), 2)?,
+        };
         (gs.len() >= least && gs.len() <= 2).then_some(())?;
         smiles(&format!("{start}{}", gs.iter().map(|g| format!("({g})")).collect::<String>()))
     };
@@ -2186,6 +2238,11 @@ const POLYOLS: &[(&str, &str)] = &[
     ("glycerol", "OCC(O)CO"),
     ("glyceryl", "OCC(O)CO"),
     ("trimethylolpropane", "CCC(CO)(CO)CO"),
+    ("trimethylolethane", "CC(CO)(CO)CO"),
+    ("erythritol", "OC[C@H](O)[C@H](O)CO"),
+    ("mannitol", "OC[C@@H](O)[C@@H](O)[C@H](O)[C@H](O)CO"),
+    ("d-mannitol", "OC[C@@H](O)[C@@H](O)[C@H](O)[C@H](O)CO"),
+    ("isosorbide", "O[C@H]1CO[C@H]2[C@@H]1OC[C@H]2O"),
     ("pentaerythritol", "OCC(CO)(CO)CO"),
     ("hydroquinone", "Oc1ccc(O)cc1"),
     ("resorcinol", "Oc1cccc(O)c1"),
@@ -2198,6 +2255,26 @@ const POLYOLS: &[(&str, &str)] = &[
     ("4,4'-biphenol", "Oc1ccc(cc1)-c1ccc(O)cc1"),
     ("1,4-cyclohexanedimethanol", "OCC1CCC(CO)CC1"),
 ];
+
+/// A diol or dithiol with the acid of a word such as "diacetate" on each of its groups.
+fn with_acid_on_each(d: &Doc, acid: &str, reader: Reader) -> Option<Doc> {
+    let name = crate::iupac::structure_to_name(d)?;
+    let (chain, thio) = match name.strip_suffix("thiol") {
+        Some(c) => (c.to_string(), true),
+        None => (name.strip_suffix("ol")?.to_string(), false),
+    };
+    let group = format!("{chain}yl");
+    // ("ethanethioate" for the acetate of a thiol.)
+    let plain = acid.trim_start_matches("tri").trim_start_matches("di");
+    if !thio {
+        return reader(&format!("{group} {acid}"));
+    }
+    let of = crate::iupac::structure_to_name(&formats::expand_labels(&reader(&format!("methyl {plain}"))?))?;
+    let of = of.strip_prefix("methyl ")?;
+    let word = if of == "acetate" { "ethanethioate".to_string() } else if of == "formate" { "methanethioate".to_string() } else if of == "benzoate" { "benzenecarbothioate".to_string() } else { format!("{}thioate", of.strip_suffix("oate")?) };
+    let (letters, times) = if acid.starts_with("tri") { ("S,S′,S″", "tris") } else { ("S,S′", "bis") };
+    reader(&format!("{letters}-({group}) {times}({word})"))
+}
 
 /// "ethylene glycol dimethyl ether", "hydroquinone monomethyl ether", "resorcinol diglycidyl
 /// ether", "ethylene glycol dimethacrylate", "hydroquinone diacetate", "propylene glycol
@@ -2212,13 +2289,20 @@ fn of_polyol(name: &str, reader: Reader) -> Option<Doc> {
         // hydroxy group. (Not of an amine, whose salt it could be.)
         None => {
             let (alcohol, acid) = name.rsplit_once(' ')?;
-            const ACIDS: &[&str] = &["acetate", "benzoate", "propionate", "propanoate", "butyrate", "butanoate", "isobutyrate", "pivalate", "acrylate", "methacrylate", "palmitate", "stearate", "oleate", "formate", "trifluoroacetate"];
+            const ACIDS: &[&str] = &["acetate", "benzoate", "propionate", "propanoate", "butyrate", "butanoate", "isobutyrate", "pivalate", "acrylate", "methacrylate", "palmitate", "stearate", "oleate", "formate", "trifluoroacetate", "nitrate", "nitrite"];
             let acid = acid.to_ascii_lowercase();
-            if !alcohol.to_ascii_lowercase().ends_with("ol") || !ACIDS.contains(&acid.as_str()) {
+            let end = alcohol.to_ascii_lowercase();
+            // "1,2-ethanedithiol diacetate", "1,2-propanediol dibenzoate": an acid for each.
+            let many = [("di", 2), ("tri", 3)].into_iter().find(|m| acid.strip_prefix(m.0).is_some_and(|a| ACIDS.contains(&a)) && ["ol", "thiol"].iter().any(|w| end.ends_with(&format!("{}{w}", m.0))));
+            if !end.ends_with("ol") || !ACIDS.contains(&acid.as_str()) && many.is_none() {
                 return None;
             }
             let d = formats::expand_labels(&reader(alcohol).or_else(|| crate::readmore::read(alcohol, reader))?);
             let bearing = |el: u8| (0..d.atoms.len()).filter(|&a| d.atoms[a].el == el && d.implicit_h(a) == 1).count();
+            if let Some((_, n)) = many {
+                let (o, s) = (bearing(8), bearing(16));
+                return (d.fragments().len() == 1 && (o, s) == if end.ends_with("thiol") { (0, n) } else { (n, 0) }).then(|| with_acid_on_each(&d, &acid, reader)).flatten();
+            }
             if bearing(8) != 1 || bearing(16) != 0 || d.fragments().len() != 1 || d.atoms.iter().enumerate().any(|(i, a)| a.el == 7 && a.charge == 0 && !d.bonds.iter().any(|b| (b.a == i || b.b == i) && b.order == 3)) {
                 return None;
             }
@@ -2230,13 +2314,31 @@ fn of_polyol(name: &str, reader: Reader) -> Option<Doc> {
     if let Some(d) = acid_on_polyol(&d, &oxygens, known.is_some_and(|p| p.0.starts_with("glycer")), rest) {
         return Some(d);
     }
+    if let Some((polyol, _)) = known {
+        // "ethylene glycol monomethyl ether acrylate": the ether has one hydroxy group left.
+        if let Some((ether, acid)) = rest.split_once(" ether ").filter(|x| !x.1.contains(' ')) {
+            let half = of_polyol(&format!("{polyol} {ether} ether"), reader)?;
+            let free: Vec<usize> = (0..half.atoms.len()).filter(|&a| half.atoms[a].el == 8 && half.neighbors(a).len() == 1 && half.implicit_h(a) == 1).collect();
+            return acids_on_polyol(&half, &free, &[], acid);
+        }
+        // (The numbers of the oxygen atoms, in the order of the table.)
+        let numbers: &[&str] = match *polyol {
+            "glycerol" | "glyceryl" => &["1", "2", "3"],
+            "propylene glycol" => &["2", "1"],
+            "1,3-butanediol" => &["3", "1"],
+            _ => &[],
+        };
+        if let Some(d) = acids_on_polyol(&d, &oxygens, numbers, rest) {
+            return Some(d);
+        }
+    }
     let count = |t: &str| -> Option<(usize, String)> {
         for (m, n) in [("bis(", 2), ("tris(", 3), ("tetrakis(", 4)] {
             if let Some(g) = t.strip_prefix(m).and_then(|g| g.strip_suffix(')')) {
                 return Some((n, g.to_string()));
             }
         }
-        [("mono", 1), ("di", 2), ("tri", 3), ("tetra", 4)].into_iter().find_map(|(m, n)| t.strip_prefix(m).map(|g| (n, g.trim_start_matches('-').to_string())))
+        [("mono", 1), ("di", 2), ("tri", 3), ("tetra", 4), ("penta", 5), ("hexa", 6)].into_iter().find_map(|(m, n)| t.strip_prefix(m).map(|g| (n, g.trim_start_matches('-').to_string())))
     };
     // The group as a drawing of its own with the oxygen atom it is on: its alcohol or its acid.
     let (n, host, acyl) = if let Some(g) = rest.strip_suffix(" ether") {
@@ -2304,7 +2406,80 @@ fn of_polyol(name: &str, reader: Reader) -> Option<Doc> {
         return None;
     }
     let each: Vec<Doc> = oxygens.iter().map(|&o| put(&d, &[o])).collect::<Option<_>>()?;
-    each[1..].iter().all(|e| crate::names::same_structure(e, &each[0])).then(|| each[0].clone())
+    // (With a configuration the two hydroxy groups of "isosorbide" are not alike.)
+    let drawn = each[0].bonds.iter().any(|b| b.stereo != Default::default());
+    let same = |e: &Doc| crate::names::same_structure(e, &each[0]) && (!drawn || crate::iupac::structure_to_name(e) == crate::iupac::structure_to_name(&each[0]));
+    each[1..].iter().all(same).then(|| each[0].clone())
+}
+
+/// Several acids on the oxygen atoms of a polyol, or acids with their numbers: "hydroquinone
+/// acetate benzoate", "glycerol 1,3-dipalmitate 2-oleate", "glycerol 1,2-diacetate". Without
+/// numbers there is an acid for each oxygen atom, and every way to share them out gives the same
+/// compound.
+fn acids_on_polyol(d: &Doc, oxygens: &[usize], numbers: &[&str], rest: &str) -> Option<Doc> {
+    if crate::smallacids::off() || oxygens.is_empty() || oxygens.len() > 6 {
+        return None;
+    }
+    let words = crate::phosphorus::split_words(rest);
+    if !(1..=4).contains(&words.len()) || !words.iter().all(|w| w.trim_end_matches([')', ']', '}']).ends_with("ate")) {
+        return None;
+    }
+    // Each word: the oxygen atoms its numbers say, how many, and the acid without the oxygen
+    // atom that the ester group is on, with the atom next to it.
+    let mut list: Vec<(Vec<usize>, usize, Doc, usize)> = Vec::new();
+    for w in words {
+        let (at, word) = match w.split_once('-').filter(|(l, _)| l.split(',').all(|x| numbers.contains(&x))) {
+            Some((l, r)) => (l.split(',').map(|x| numbers.iter().position(|n| *n == x).and_then(|i| oxygens.get(i).copied())).collect::<Option<Vec<_>>>()?, r),
+            None => (Vec::new(), w),
+        };
+        let once = word.strip_prefix("mono").unwrap_or(word);
+        let counted = crate::salts::counted_anion(once).filter(|c| !crate::iupac::two_meanings(once, c.1));
+        let (n, acid) = counted.map_or((1, crate::phosphorus::bare(once)), |c| (c.0 as usize, c.1));
+        if !at.is_empty() && at.len() != n || (1..at.len()).any(|i| at[..i].contains(&at[i])) {
+            return None;
+        }
+        let (mut host, site) = crate::iupac::acid_and_site(acid, &|| true)?;
+        let [c] = host.neighbors(site)[..] else { return None };
+        if host.atoms[site].el != 8 {
+            return None;
+        }
+        host.remove_atoms(&[site].into_iter().collect());
+        list.push((at, n, host, c - usize::from(site < c)));
+    }
+    let numbered = list.iter().filter(|x| !x.0.is_empty()).count();
+    let put = |ways: &[Vec<usize>]| -> Option<Doc> {
+        let mut d = d.clone();
+        for ((_, _, host, c), at) in list.iter().zip(ways) {
+            for &o in at {
+                let base = d.atoms.len();
+                d.merge(host, egui::vec2(crate::doc::BOND_LEN * 6.0 * (base as f32), 0.0));
+                d.bonds.push(crate::doc::Bond { a: o, b: base + c, order: 1, stereo: Default::default(), dbl: Default::default(), color: None, extra: None });
+            }
+        }
+        redrawn(&d)
+    };
+    if numbered == list.len() {
+        let all: Vec<usize> = list.iter().flat_map(|x| x.0.iter().copied()).collect();
+        let own = (1..all.len()).all(|i| !all[..i].contains(&all[i]));
+        return own.then(|| put(&list.iter().map(|x| x.0.clone()).collect::<Vec<_>>())).flatten();
+    }
+    if numbered > 0 || list.iter().map(|x| x.1).sum::<usize>() != oxygens.len() {
+        return None;
+    }
+    let mut ways: Vec<Vec<Vec<usize>>> = vec![Vec::new()];
+    for (_, n, _, _) in &list {
+        ways = ways
+            .iter()
+            .flat_map(|w| {
+                let left: Vec<usize> = oxygens.iter().copied().filter(|o| !w.iter().flatten().any(|x| x == o)).collect();
+                crate::polyol::choose(&left, *n).into_iter().map(|c| [w.clone(), vec![c]].concat()).collect::<Vec<_>>()
+            })
+            .collect();
+    }
+    let first = put(ways.first()?)?;
+    let drawn = first.bonds.iter().any(|b| b.stereo != Default::default());
+    let same = |w: &Vec<Vec<usize>>| put(w).is_some_and(|e| crate::names::same_structure(&e, &first) && (!drawn || crate::iupac::structure_to_name(&e) == crate::iupac::structure_to_name(&first)));
+    ways.iter().skip(1).take(30).all(same).then_some(first)
 }
 
 /// An acid of phosphorus or sulfur with its own groups on the oxygen atoms of a polyol: "resorcinol
@@ -2312,7 +2487,7 @@ fn of_polyol(name: &str, reader: Reader) -> Option<Doc> {
 /// those of glycerol, which are numbered as its carbon atoms: "glycerol 1,3-bis(dihydrogen
 /// phosphate)", "glycerol 3-phosphate".
 fn acid_on_polyol(d: &Doc, oxygens: &[usize], glycerol: bool, rest: &str) -> Option<Doc> {
-    if crate::smallacids::off() || !["phosph", "sulf"].iter().any(|w| rest.contains(w)) {
+    if crate::smallacids::off() || !["phosph", "sulf", "nitr"].iter().any(|w| rest.contains(w)) {
         return None;
     }
     let digit = |x: &str| x.len() == 1 && x.starts_with(|c: char| c.is_ascii_digit());
@@ -2325,6 +2500,8 @@ fn acid_on_polyol(d: &Doc, oxygens: &[usize], glycerol: bool, rest: &str) -> Opt
         let inner = crate::phosphorus::bare(r);
         (inner != r).then_some((n, inner))
     });
+    // ("glycerol 1,3-dinitrate", "glyceryl 1-mononitrate")
+    let several = several.or_else(|| [("mono", 1), ("di", 2), ("tri", 3)].into_iter().find_map(|(m, n)| rest.strip_prefix(m).filter(|r| matches!(*r, "nitrate" | "nitrite")).map(|r| (n, r))));
     let (n, words) = several.or_else(|| at.as_ref().filter(|a| a.len() == 1).map(|_| (1, crate::phosphorus::bare(rest))))?;
     let places: Vec<usize> = match at {
         // (One acid on each oxygen atom.)
@@ -2332,7 +2509,12 @@ fn acid_on_polyol(d: &Doc, oxygens: &[usize], glycerol: bool, rest: &str) -> Opt
         None if n == oxygens.len() => oxygens.to_vec(),
         _ => return None,
     };
-    let host = smiles(&crate::phosphorus::on_oxygen(words).or_else(|| crate::polyesters::on_oxygen(words))?)?;
+    let of_nitrogen = match words {
+        "nitrate" => Some("[N+](=O)[O-]".to_string()),
+        "nitrite" => Some("N=O".to_string()),
+        _ => None,
+    };
+    let host = smiles(&of_nitrogen.or_else(|| crate::phosphorus::on_oxygen(words)).or_else(|| crate::polyesters::on_oxygen(words))?)?;
     let mut d = d.clone();
     for o in places {
         let base = d.atoms.len();
@@ -2709,6 +2891,8 @@ pub(crate) fn usual_words(name: &str) -> Option<String> {
         ("2-naphthoxy", "[(naphthalen-2-yl)oxy]", false),
         ("α-naphthoxy", "[(naphthalen-1-yl)oxy]", false),
         ("β-naphthoxy", "[(naphthalen-2-yl)oxy]", false),
+        ("carbethoxyethylidene", "[1-(ethoxycarbonyl)ethylidene]", true),
+        ("carbomethoxyethylidene", "[1-(methoxycarbonyl)ethylidene]", true),
         ("carbethoxymethyl", "[(ethoxycarbonyl)methyl]", true),
         ("carbomethoxymethyl", "[(methoxycarbonyl)methyl]", true),
         ("carbethoxy", "(ethoxycarbonyl)", true),
@@ -2731,6 +2915,10 @@ pub(crate) fn usual_words(name: &str) -> Option<String> {
             }
             let after = &low[k + old.len()..];
             if after.starts_with("idene") || old.ends_with("methyl") && after.starts_with("ene") {
+                continue;
+            }
+            // ("(1-carbethoxyethylidene)…": with its number.)
+            if new.starts_with("[1-") && before.ends_with("1-") {
                 continue;
             }
             // (In "3-tolylpropanoic acid" the number is that of the chain.)

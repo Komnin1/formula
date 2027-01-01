@@ -13,6 +13,11 @@ thread_local! {
     static OFF: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
+/// Whether the neutral compound is named or read at this moment.
+pub(crate) fn is_off() -> bool {
+    OFF.with(|o| o.get())
+}
+
 fn off<T>(f: impl FnOnce() -> T) -> T {
     let old = OFF.with(|o| o.replace(true));
     let out = f();
@@ -356,7 +361,7 @@ pub(crate) fn read(name: &str) -> Option<Doc> {
     let name = capital_n(name.trim());
     let name = name.as_str();
     let inner = name.trim_end_matches([')', ']', '}']);
-    if OFF.with(|o| o.get()) || !inner.ends_with("ium") || name.contains(' ') {
+    if is_off() || !inner.ends_with("ium") || name.contains(' ') {
         return None;
     }
     let marks = &name[inner.len()..];

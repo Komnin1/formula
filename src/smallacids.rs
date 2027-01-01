@@ -235,9 +235,56 @@ pub(crate) fn structure(name: &str) -> Option<crate::doc::Doc> {
     crate::formats::parse_smiles(smi).ok()
 }
 
+/// Whether a text is a group of several free valences with the number of acids on it:
+/// "(ethane-1,2-diyl)di", "methylenedi", "(propane-1,2,3-triyl)tri".
+fn joined_front(text: &str) -> bool {
+    [("di", 2), ("tri", 3), ("tetra", 4)].iter().any(|(m, k)| {
+        let head = text.strip_suffix(m).map(|h| h.trim_end_matches([')', ']', '}']));
+        head.is_some_and(|h| ["", "", "diyl", "triyl", "tetrayl"][*k].len() < h.len() && (h.ends_with(["", "", "diyl", "triyl", "tetrayl"][*k]) || *k == 2 && (h.ends_with("ylene") || h.ends_with("ylidene"))))
+    })
+}
+
+/// Oxamic acids joined by their nitrogen atoms, which need no letters: "(ethane-1,2-diyl)dioxamic
+/// acid" as "n,n′-(ethane-1,2-diyl)dioxamic acid", "(butane-1,4-diyl)bis(ethyloxamate)" as
+/// "n,n′-(butane-1,4-diyl)bis(n-ethyloxamate)".
+fn joined_oxamic(name: &str) -> Option<String> {
+    let letters = |k: usize| ["", "", "n,n′-", "n,n′,n″-", "n,n′,n″,n‴-"][k];
+    let front = |text: &str| -> Option<(usize, usize)> {
+        let k = [("di", 2), ("tri", 3), ("tetra", 4)].iter().find(|m| text.ends_with(m.0))?.1;
+        let at = last_word(text);
+        (joined_front(&text[at..]) && !text[at..].starts_with("n,")).then_some((k, at))
+    };
+    for end in ["oxamic acid", "oxamate"] {
+        if let Some(h) = name.strip_suffix(end) {
+            let (k, at) = front(h)?;
+            return Some(format!("{}{}{}{end}", &h[..at], letters(k), &h[at..]));
+        }
+        for (open, close) in [('(', ')'), ('[', ']'), ('{', '}')] {
+            let Some(h) = name.strip_suffix(close).and_then(|n| n.strip_suffix(end)) else { continue };
+            // The bracket that holds the acid.
+            let mut depth = 1;
+            let at = h.char_indices().rev().find(|&(_, c)| {
+                depth += i32::from(matches!(c, ')' | ']' | '}')) - i32::from(matches!(c, '(' | '[' | '{'));
+                depth == 0
+            })?;
+            let (head, group) = (&h[..at.0], &h[at.0 + 1..]);
+            if at.1 != open || group.is_empty() || group.starts_with("n-") || group.starts_with("n,") {
+                return None;
+            }
+            let (word, di) = [("bis", "di"), ("tris", "tri"), ("tetrakis", "tetra")].iter().find_map(|m| Some((head.strip_suffix(m.0)?, m)))?;
+            let (k, at) = front(&format!("{word}{}", di.1))?;
+            return Some(format!("{}{}{}{}{open}n-{group}{end}{close}", &word[..at], letters(k), &word[at..], di.0));
+        }
+    }
+    None
+}
+
 /// A typed name with the retained words written out as the reader knows them: "ethyl
 /// phenyloxamate" is "ethyl (phenylcarbamoyl)formate", "oxalonitrile" "ethanedinitrile".
 pub(crate) fn written_out(name: &str) -> Option<String> {
+    if let Some(n) = joined_oxamic(name) {
+        return Some(n);
+    }
     if let Some(head) = name.strip_suffix("cyanohydrazide").filter(|h| !h.is_empty()) {
         let head = head.replace('\'', "′");
         let groups = numbered_groups(&head)?;
@@ -266,7 +313,7 @@ pub(crate) fn written_out(name: &str) -> Option<String> {
     let (head, end) = [("oxamic acid", "formic acid"), ("oxamate", "formate")].iter().find_map(|w| Some((name.strip_suffix(w.0)?, w.1)))?;
     let (before, groups) = head.split_at(last_word(head));
     // (Two units joined, "(ethane-1,2-diyl)dioxamic acid", are read as other multiplied names.)
-    if groups.ends_with("yl)di") || groups.ends_with("yl)bis(") {
+    if joined_front(groups) || groups.ends_with("yl)bis(") {
         return None;
     }
     Some(if groups.is_empty() { format!("{before}carbamoyl{end}") } else { format!("{before}({groups}carbamoyl){end}") })
